@@ -1,6 +1,7 @@
 // Chat con la Comisaria Cogitador: comenta la partida por iniciativa propia (DeepSeek decide cuándo hablar) y te contesta.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Ink, useInkQueue } from './Ink';
+import { speak } from './voice';
 import Cogitator from '../tutorial/Cogitator';
 import type { Mood } from '../tutorial/scenes';
 import { FRIENDLY_TEMPLATES } from './battle';
@@ -130,6 +131,14 @@ export default function CogitatorPanel({ g, selected, mood, mem }: Props) {
   const [watching, setWatching] = useState(false);
   const bottom = useRef<HTMLDivElement | null>(null);
   useEffect(() => bottom.current?.scrollIntoView({ block: 'end' }), [msgs, typing, watching]);
+  // Voz: dice cada mensaje suyo cuando ya ha llegado entero y le toca escribirse
+  const voiced = useRef(-1);
+  useEffect(() => {
+    const m = msgs[ink.cursor];
+    if (!m || m.role !== 'assistant' || m.streaming || voiced.current >= ink.cursor) return;
+    voiced.current = ink.cursor;
+    speak(m.content, 'cogitador');
+  }, [ink.cursor, msgs]);
   const history = (): ChatMsg[] => msgsRef.current.filter((m) => !m.local && !m.streaming && m.content).map(({ role, content }) => ({ role, content }));
 
   // ── comentarios por iniciativa propia ──

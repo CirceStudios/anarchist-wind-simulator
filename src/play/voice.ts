@@ -1,0 +1,137 @@
+// Voces (Amazon Polly a través de /api/voz): cola ordenada, una frase tras otra, con caché en memoria.
+// Se activa/desactiva con el botón 🔊 (localStorage 'aw-voz'); si el servidor no tiene credenciales, calla.
+import { useEffect, useState } from 'react';
+
+export type VoiceRole = 'cogitador' | 'circe' | 'rival';
+
+const KEY = 'aw-voz';
+let enabled = typeof localStorage !== 'undefined' ? localStorage.getItem(KEY) !== '0' : false;
+let available: Promise<boolean> | null = null;
+const listeners = new Set<() => void>();
+
+export function voiceAvailable(): Promise<boolean> {
+  if (!available)
+    available = fetch('/api/voz')
+      .then((r) => r.json())
+      .then((d: { ok?: boolean }) => !!d.ok)
+      .catch(() => false);
+  return available;
+}
+
+export const voiceEnabled = () => enabled;
+
+export function setVoiceEnabled(on: boolean) {
+  enabled = on;
+  try {
+    localStorage.setItem(KEY, on ? '1' : '0');
+  } catch {
+    /* sin almacenamiento */
+  }
+  if (!on) hush();
+  listeners.forEach((f) => f());
+}
+
+/** Estado del botón: [disponible en el servidor, activado]. */
+export function useVoice(): [boolean, boolean] {
+  const [, bump] = useState(0);
+  const [ok, setOk] = useState(false);
+  useEffect(() => {
+    let live = true;
+    voiceAvailable().then((v) => live && setOk(v));
+    const f = () => bump((n) => n + 1);
+    listeners.add(f);
+    return () => {
+      live = false;
+      listeners.delete(f);
+    };
+  }, []);
+  return [ok, enabled];
+}
+
+/** Quita lo que no se lee bien en voz alta: emojis, markdown, glitches, identificadores. */
+export function speakable(text: string): string {
+  return text
+    .replace(/‹[^›]*›/g, ' ')
+    .replace(/[▓░▒█]+/g, ' ')
+    .replace(/\*\*|__|`|#+\s/g, '')
+    .replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, '')
+    .replace(/[«»"]/g, '')
+    .replace(/^\s*[•·-]\s*/gm, '')
+    .replace(/(\d+)"/g, '$1 pulgadas')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const cache = new Map<string, Promise<string | null>>(); // texto → URL del MP3
+function fetchAudio(text: string, role: VoiceRole): Promise<string | null> {
+  const k = `${role}|${text}`;
+  let p = cache.get(k);
+  if (!p) {
+    p = fetch('/api/voz', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, role }) })
+      .then((r) => (r.ok ? r.blob() : null))
+      .then((b) => (b ? URL.createObjectURL(b) : null))
+      .catch(() => null);
+    cache.set(k, p);
+    if (cache.size > 80) {
+      const first = cache.keys().next().value as string;
+      cache.get(first)?.then((u) => u && URL.revokeObjectURL(u));
+      cache.delete(first);
+    }
+  }
+  return p;
+}
+
+const queue: { text: string; role: VoiceRole; audio: Promise<string | null> }[] = [];
+let current: HTMLAudioElement | null = null;
+let playing = false;
+let gen = 0; // cambia al callar: las reproducciones viejas ya no siguen la cola
+let stop: (() => void) | null = null;
+
+async function pump() {
+  if (playing) return;
+  const item = queue.shift();
+  if (!item) return;
+  playing = true;
+  const my = gen;
+  const url = await item.audio; // (la siguiente ya se está pidiendo: se piden al encolar)
+  if (my !== gen) return;
+  if (url && enabled) {
+    await new Promise<void>((done) => {
+      stop = done;
+      const a = new Audio(url);
+      current = a;
+      a.volume = 0.95;
+      a.onended = a.onerror = () => done();
+      a.play().catch(() => done()); // el navegador puede bloquearlo hasta la primera interacción
+    });
+  }
+  if (my !== gen) return;
+  current = null;
+  stop = null;
+  playing = false;
+  void pump();
+}
+
+/** Encola una frase. Si hay mucha cola, las más viejas se saltan para no ir por detrás de la partida. */
+export function speak(raw: string, role: VoiceRole) {
+  if (!enabled) return;
+  const text = speakable(raw);
+  if (text.length < 2) return;
+  void voiceAvailable().then((ok) => {
+    if (!ok || !enabled) return;
+    queue.push({ text, role, audio: fetchAudio(text, role) });
+    while (queue.length > 4) queue.shift();
+    void pump();
+  });
+}
+
+/** Calla ya (al desactivar o al salir de la partida). */
+export function hush() {
+  gen++;
+  queue.length = 0;
+  current?.pause();
+  current = null;
+  stop?.();
+  stop = null;
+  playing = false;
+}

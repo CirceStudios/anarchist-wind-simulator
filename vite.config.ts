@@ -3,12 +3,16 @@ import react from '@vitejs/plugin-react';
 import path from 'path';
 import {defineConfig, loadEnv} from 'vite';
 import {cogitadorProxy} from './cogitador-proxy.ts';
+import {vozProxy} from './voz-proxy.ts';
 
 export default defineConfig(({mode}) => {
   // DEEPSEEK_API_KEY se lee aquí (servidor) y no se expone al navegador: no lleva prefijo VITE_
   const env = loadEnv(mode, process.cwd(), '');
   return {
-    plugins: [react(), tailwindcss(), cogitadorProxy(env.DEEPSEEK_API_KEY?.trim())],
+    plugins: [react(), tailwindcss(), cogitadorProxy(env.DEEPSEEK_API_KEY?.trim()),
+      // Amazon Polly (voces): credenciales solo en el servidor
+      vozProxy({keyId: env.AWS_ACCESS_KEY_ID?.trim(), secret: env.AWS_SECRET_ACCESS_KEY?.trim(), region: env.AWS_REGION?.trim(), engine: env.POLLY_ENGINE?.trim()}),
+    ],
     resolve: {
       alias: {
         '@': path.resolve(import.meta.dirname, '.'),

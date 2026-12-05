@@ -1,6 +1,7 @@
 // Canal de vox del modo película: Circe (Caos) y el Cogitador (Imperio) se dan órdenes, se hablan y se maldicen.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Ink, useInkQueue } from './Ink';
+import { speak } from './voice';
 import type { Mood } from '../tutorial/scenes';
 import { BattleMemory } from './cogitatorAI';
 import { Avatar, Rich } from './CogitatorPanel';
@@ -39,6 +40,14 @@ export default function FilmPanel({ g, step, mem, vox, live }: Props) {
   const ink = useInkQueue(vox.length, never);
   const bottom = useRef<HTMLDivElement | null>(null);
   useEffect(() => bottom.current?.scrollIntoView({ block: 'end' }), [vox.length, talking, ink.cursor]);
+  // Voz: cada frase se dice cuando empieza a escribirse
+  const spoken = useRef(-1);
+  useEffect(() => {
+    const l = vox[ink.cursor];
+    if (!l || spoken.current >= ink.cursor) return;
+    spoken.current = ink.cursor;
+    if (!l.quiet) speak(l.text, l.who);
+  }, [ink.cursor, vox.length, vox]);
 
   // Órdenes y arengas que salen de la propia partida (quedan en el registro: también en las repeticiones)
   useEffect(() => {
@@ -48,10 +57,10 @@ export default function FilmPanel({ g, step, mem, vox, live }: Props) {
     if (m) push({ who: m[1] === 'Circe' ? 'circe' : 'cogitador', text: m[2], kind: 'orden' });
     if (step.title?.startsWith('Circe · ') && step.say?.includes('«')) {
       const why = /«(.+)»/s.exec(step.say)?.[1];
-      if (why) push({ who: 'circe', text: `${step.title.slice(8)}: ${why}`, kind: 'orden' });
+      if (why) push({ who: 'circe', text: `${step.title.slice(8)}: ${why}`, kind: 'orden', quiet: true });
     }
     if (/^(Movimiento rival|Disparo rival|Carga rival)/.test(step.title ?? ''))
-      for (const line of (step.say ?? '').split('\n')) if (line.startsWith('• ')) push({ who: 'cogitador', text: line.slice(2), kind: 'orden' });
+      for (const line of (step.say ?? '').split('\n')) if (line.startsWith('• ')) push({ who: 'cogitador', text: line.slice(2), kind: 'orden', quiet: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step]);
 

@@ -1,0 +1,121 @@
+// Puente local hacia Amazon Polly: las voces del Cogitador, de Circe y del comandante rival.
+// Las credenciales (AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY en .env.local) solo viven en el servidor de Vite:
+// el navegador pide /api/voz con un papel ('cogitador' | 'circe' | 'rival') y recibe el MP3.
+// La petición se firma con AWS Signature V4 a mano (sin dependencias).
+import { createHash, createHmac } from 'crypto';
+import type { IncomingMessage, ServerResponse } from 'http';
+import type { Plugin } from 'vite';
+
+export interface PollyEnv {
+  keyId?: string;
+  secret?: string;
+  region?: string;
+  engine?: string; // 'standard' (el más barato) o 'neural'
+}
+
+type Role = 'cogitador' | 'circe' | 'rival';
+
+// Voces en español de España (Circe en neural usa Lupe, es-US: Conchita no existe en neural)
+const VOICES: Record<'standard' | 'neural', Record<Role, { id: string; pitch?: string; rate?: string }>> = {
+  standard: {
+    cogitador: { id: 'Lucia', rate: '96%' },
+    circe: { id: 'Conchita', pitch: '+14%', rate: '104%' },
+    rival: { id: 'Enrique', pitch: '-8%', rate: '95%' },
+  },
+  neural: {
+    cogitador: { id: 'Lucia', rate: '96%' },
+    circe: { id: 'Lupe', rate: '104%' },
+    rival: { id: 'Sergio', rate: '95%' },
+  },
+};
+
+const MAX_CHARS = 1200;
+
+function readBody(req: IncomingMessage, limit = 20_000): Promise<string> {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const parts: Buffer[] = [];
+    req.on('data', (c: Buffer) => {
+      size += c.length;
+      if (size > limit) {
+        reject(new Error('demasiado grande'));
+        req.destroy();
+      } else parts.push(c);
+    });
+    req.on('end', () => resolve(Buffer.concat(parts).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
+const sendJson = (res: ServerResponse, code: number, data: unknown) => {
+  res.statusCode = code;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.end(JSON.stringify(data));
+};
+
+const sha256 = (s: string) => createHash('sha256').update(s, 'utf8').digest('hex');
+const hmac = (k: Buffer | string, s: string) => createHmac('sha256', k).update(s, 'utf8').digest();
+
+const escapeXml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** Firma AWS SigV4 de una petición POST JSON. */
+function signedHeaders(env: Required<Pick<PollyEnv, 'keyId' | 'secret' | 'region'>>, host: string, path: string, body: string) {
+  const now = new Date();
+  const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, ''); // 20261205T130000Z
+  const day = amzDate.slice(0, 8);
+  const service = 'polly';
+  const canonical = ['POST', path, '', `content-type:application/json\nhost:${host}\nx-amz-date:${amzDate}\n`, 'content-type;host;x-amz-date', sha256(body)].join('\n');
+  const scope = `${day}/${env.region}/${service}/aws4_request`;
+  const toSign = ['AWS4-HMAC-SHA256', amzDate, scope, sha256(canonical)].join('\n');
+  const kSigning = hmac(hmac(hmac(hmac(`AWS4${env.secret}`, day), env.region), service), 'aws4_request');
+  const signature = createHmac('sha256', kSigning).update(toSign, 'utf8').digest('hex');
+  return {
+    'Content-Type': 'application/json',
+    'X-Amz-Date': amzDate,
+    Authorization: `AWS4-HMAC-SHA256 Credential=${env.keyId}/${scope}, SignedHeaders=content-type;host;x-amz-date, Signature=${signature}`,
+  };
+}
+
+export function vozProxy(env: PollyEnv): Plugin {
+  const ready = !!(env.keyId && env.secret);
+  const region = env.region || 'eu-west-1';
+  const engine: 'standard' | 'neural' = env.engine === 'neural' ? 'neural' : 'standard';
+  const handler = async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
+    if (!req.url?.startsWith('/api/voz')) return next();
+    if (req.method === 'GET') return sendJson(res, 200, { ok: ready, engine });
+    if (req.method !== 'POST') return sendJson(res, 405, { error: 'método no permitido' });
+    if (!ready) return sendJson(res, 503, { error: 'Faltan AWS_ACCESS_KEY_ID y AWS_SECRET_ACCESS_KEY en .env.local' });
+    try {
+      const { text, role } = JSON.parse(await readBody(req)) as { text?: string; role?: string };
+      const r = (['cogitador', 'circe', 'rival'] as Role[]).find((x) => x === role);
+      const clean = typeof text === 'string' ? text.replace(/\s+/g, ' ').trim().slice(0, MAX_CHARS) : '';
+      if (!r || !clean) return sendJson(res, 400, { error: 'petición inválida' });
+      const v = VOICES[engine][r];
+      const prosody = [v.pitch && engine === 'standard' ? `pitch="${v.pitch}"` : '', v.rate ? `rate="${v.rate}"` : ''].filter(Boolean).join(' ');
+      const ssml = `<speak>${prosody ? `<prosody ${prosody}>` : ''}${escapeXml(clean)}${prosody ? '</prosody>' : ''}</speak>`;
+      const host = `polly.${region}.amazonaws.com`;
+      const path = '/v1/speech';
+      const body = JSON.stringify({ Text: ssml, TextType: 'ssml', VoiceId: v.id, Engine: engine, OutputFormat: 'mp3', SampleRate: engine === 'neural' ? '24000' : '22050' });
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 20_000);
+      const out = await fetch(`https://${host}${path}`, { method: 'POST', signal: ctrl.signal, headers: signedHeaders({ keyId: env.keyId!, secret: env.secret!, region }, host, path, body), body });
+      clearTimeout(timer);
+      if (!out.ok) {
+        const msg = (await out.text()).slice(0, 300);
+        return sendJson(res, 502, { error: `Polly ${out.status}: ${msg}` });
+      }
+      const audio = Buffer.from(await out.arrayBuffer());
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'audio/mpeg');
+      res.setHeader('Cache-Control', 'no-store');
+      res.end(audio);
+    } catch (e) {
+      sendJson(res, 500, { error: e instanceof Error ? e.message : 'error' });
+    }
+  };
+  return {
+    name: 'voz-proxy',
+    configureServer: (server) => void server.middlewares.use(handler),
+    configurePreviewServer: (server) => void server.middlewares.use(handler),
+  };
+}

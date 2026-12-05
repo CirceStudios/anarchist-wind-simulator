@@ -8,6 +8,7 @@ import FilmPanel from './FilmPanel';
 import { COGITADOR, decideFilm, FilmRecord, forgetFilms, learnFilm, loadFilms, VoxLine } from './film';
 import StratagemMenu from './StratagemMenu';
 import type { BattleMemory } from './cogitatorAI';
+import { hush, setVoiceEnabled, speak, useVoice } from './voice';
 import { decide, forgetBrain, learn, loadBrain, PERSONA, pickDetachments, STYLES, AiStyle } from './enemyBrain';
 import { attackOdds } from '../tutorial/odds';
 import ResolutionRoom, { BANNER_ART, loadSpeed, saveSpeed, Speed } from './ResolutionRoom';
@@ -108,6 +109,8 @@ export default function PlayMode({ onExit }: Props) {
   const [shake, setShake] = useState(0);
   const [flash, setFlash] = useState(0);
   const [auto, setAuto] = useState(false);
+  const [voiceOk, voiceOn] = useVoice();
+  useEffect(() => () => hush(), []);
   const [music, setMusic] = useState(sfx.isMusicOn());
   const [effects, setEffects] = useState(sfx.isSfxOn());
   const [report, setReport] = useState<BattleRecord | null>(null);
@@ -347,6 +350,8 @@ export default function PlayMode({ onExit }: Props) {
     if (step.radio) {
       sfx.radio();
       setRadio(step.radio);
+      // voz del comandante rival (en la película habla el canal de vox)
+      if (!sessionRef.current?.g.cfg.film) speak(step.radio.replace(/^[^«]*«/, '').replace(/»\s*$/, ''), 'rival');
     }
     if (step.sound === 'pact') sfx.chant();
     if (step.sound === 'victory') sfx.victory();
@@ -856,6 +861,11 @@ export default function PlayMode({ onExit }: Props) {
             {running && (
               <button onClick={() => setAuto((a) => !a)} className={`rounded-lg px-4 py-1.5 font-semibold ${auto ? 'bg-emerald-600 text-black' : 'bg-white/5 hover:bg-white/10'}`} title="Avanza solo en los pasos sin decisiones">
                 {auto ? '⏸ Pausa' : g?.cfg.film ? '▶ Reanudar película' : '▶▶ Auto'}
+              </button>
+            )}
+            {voiceOk && (
+              <button onClick={() => setVoiceEnabled(!voiceOn)} className={`rounded-lg px-3 py-1.5 font-semibold ${voiceOn ? 'bg-fuchsia-700 text-white' : 'bg-white/5 hover:bg-white/10'}`} title="Voces de Amazon Polly: el Cogitador, Circe y el comandante rival">
+                {voiceOn ? '🔊 Voces' : '🔇 Voces'}
               </button>
             )}
             <div className="ml-auto hidden text-[11px] text-slate-500 2xl:block">Clic en tus unidades para actuar · Esc cancela · espacio = siguiente · Ctrl+Z deshace · se guarda sola</div>
