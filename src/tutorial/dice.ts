@@ -8,6 +8,24 @@ export interface Die {
   crit?: boolean;
   rerolled?: boolean;
   note?: string;
+  weapon?: number; // índice del arma (en AttackSpec.weapons) que tiró este dado
+}
+
+/** Lo que hizo cada arma en una tirada real (para la Sala de Resolución). */
+export interface WeaponTally {
+  name: string;
+  attacks: number;
+  hits: number; // incluidos los extra de Sustained
+  critHits: number;
+  wounds: number; // incluidas las Lethal y las Devastating
+  critWounds: number;
+  mortalPackets: number; // heridas convertidas en mortales (Devastating)
+  saved: number;
+  unsaved: number;
+  rawDamage: number; // daño de los paquetes antes de perder el sobrante
+  damage: number; // daño que hizo de verdad
+  kills: number;
+  mortalDamage: number;
 }
 
 export interface DiceRow {
@@ -95,34 +113,45 @@ export interface RollResult {
   total?: number;
   rerolledByCommand?: boolean;
   woundsLeftOnModel?: number; // heridas de la miniatura dañada tras la tirada
+  perWeapon?: WeaponTally[]; // desglose arma por arma (solo ataques)
 }
 
-function allocate(damagePackets: number[], t: TargetProfile): { damage: number; killed: number; current: number } {
+function allocate(damagePackets: number[], t: TargetProfile, owners?: number[], tally?: WeaponTally[]): { damage: number; killed: number; current: number } {
   let killed = 0;
   let current = t.currentWounds ?? t.woundsPerModel;
   let damage = 0;
-  for (const d of damagePackets) {
+  for (let i = 0; i < damagePackets.length; i++) {
+    const d = damagePackets[i];
     if (killed >= t.models) break;
     const applied = Math.min(current, d); // el daño sobrante se pierde
     damage += applied;
     current -= applied;
+    const who = owners && tally ? tally[owners[i]] : undefined;
+    if (who) who.damage += applied;
     if (current <= 0) {
       killed++;
+      if (who) who.kills++;
       current = t.woundsPerModel;
     }
   }
   return { damage, killed, current };
 }
 
-function allocateMortals(mortals: number, t: TargetProfile, prior: { killed: number; current: number }) {
+function allocateMortals(mortals: number, t: TargetProfile, prior: { killed: number; current: number }, owners?: number[], tally?: WeaponTally[]) {
   // Las heridas mortales sí pasan a la siguiente miniatura.
   let { killed, current } = prior;
   let dmg = 0;
   for (let i = 0; i < mortals && killed < t.models; i++) {
     current -= 1;
     dmg++;
+    const who = owners && tally ? tally[owners[i]] : undefined; // owners: un dueño por punto de daño mortal
+    if (who) {
+      who.damage++;
+      who.mortalDamage++;
+    }
     if (current <= 0) {
       killed++;
+      if (who) who.kills++;
       current = t.woundsPerModel;
     }
   }
@@ -143,18 +172,22 @@ function resolveAttack(spec: AttackSpec): RollResult {
   const woundRow: DiceRow = { label: 'Herir', hint: '', dice: [] };
   const saveRow: DiceRow = { label: 'Salvar (rival)', hint: '', dice: [] };
 
-  const normalWounds: { w: WeaponProfile }[] = [];
+  const normalWounds: { w: WeaponProfile; i: number }[] = [];
   const devastatingPackets: number[] = [];
-  const hitsToWound: { w: WeaponProfile; autoWound: boolean }[] = [];
+  const devastatingOwners: number[] = [];
+  const hitsToWound: { w: WeaponProfile; autoWound: boolean; i: number }[] = [];
+  const tally: WeaponTally[] = spec.weapons.map((w) => ({ name: w.name, attacks: 0, hits: 0, critHits: 0, wounds: 0, critWounds: 0, mortalPackets: 0, saved: 0, unsaved: 0, rawDamage: 0, damage: 0, kills: 0, mortalDamage: 0 }));
   const hintsHit: string[] = [];
   const hintsWound: string[] = [];
 
-  for (const w of spec.weapons) {
+  for (const [wi, w] of spec.weapons.entries()) {
     let attacks = 0;
     const countRolls = w.countInUnit;
     for (let i = 0; i < countRolls; i++) attacks += resolveDiceExpr(w.attacks).total;
+    tally[wi].attacks = attacks;
     if (w.skill === null) {
-      for (let i = 0; i < attacks; i++) hitsToWound.push({ w, autoWound: false });
+      for (let i = 0; i < attacks; i++) hitsToWound.push({ w, autoWound: false, i: wi });
+      tally[wi].hits += attacks;
       hintsHit.push(`${w.name}: impacta solo (Torrent)`);
       continue;
     }
@@ -179,10 +212,13 @@ function resolveAttack(spec: AttackSpec): RollResult {
         crit,
         rerolled,
         note: sustained ? '+1 impacto' : lethal ? 'hiere solo' : undefined,
+        weapon: wi,
       });
       if (ok) {
-        hitsToWound.push({ w, autoWound: lethal });
-        if (sustained) hitsToWound.push({ w, autoWound: false });
+        hitsToWound.push({ w, autoWound: lethal, i: wi });
+        if (sustained) hitsToWound.push({ w, autoWound: false, i: wi });
+        tally[wi].hits += sustained ? 2 : 1;
+        if (crit) tally[wi].critHits++;
       }
     }
   }
@@ -198,8 +234,9 @@ function resolveAttack(spec: AttackSpec): RollResult {
       hintsWound.push(key);
     }
     if (h.autoWound) {
-      woundRow.dice.push({ value: 6, ok: true, crit: false, note: 'automática' });
-      normalWounds.push({ w: h.w });
+      woundRow.dice.push({ value: 6, ok: true, crit: false, note: 'automática', weapon: h.i });
+      normalWounds.push({ w: h.w, i: h.i });
+      tally[h.i].wounds++;
       continue;
     }
     let r = rollD6();
@@ -215,13 +252,21 @@ function resolveAttack(spec: AttackSpec): RollResult {
     const crit = r === 6 || (anti !== null && r >= anti);
     const ok = !fails(r);
     const devastating = crit && (m.devastating || h.w.abilities.includes('DEVASTATING_WOUNDS'));
-    woundRow.dice.push({ value: r, ok, crit, rerolled, note: devastating ? 'mortal' : undefined });
+    woundRow.dice.push({ value: r, ok, crit, rerolled, note: devastating ? 'mortal' : undefined, weapon: h.i });
     if (!ok) continue;
-    if (devastating) devastatingPackets.push(resolveDiceExpr(h.w.damage).total);
-    else normalWounds.push({ w: h.w });
+    tally[h.i].wounds++;
+    if (crit) tally[h.i].critWounds++;
+    if (devastating) {
+      const d = resolveDiceExpr(h.w.damage).total;
+      devastatingPackets.push(d);
+      devastatingOwners.push(h.i);
+      tally[h.i].mortalPackets++;
+      tally[h.i].rawDamage += d;
+    } else normalWounds.push({ w: h.w, i: h.i });
   }
 
   const packets: number[] = [];
+  const packetOwners: number[] = [];
   const saveHints = new Set<string>();
   for (const nw of normalWounds) {
     const ap = nw.w.ap - (m.apBonus ?? 0) + (m.apPenalty ?? 0); // ap negativo = mejor
@@ -232,13 +277,21 @@ function resolveAttack(spec: AttackSpec): RollResult {
     saveHints.add(`FP ${effAp === 0 ? '0' : effAp} → salva a ${need > 6 ? 'imposible' : `${need}+`}${t.invuln && t.invuln <= armour ? ' (invulnerable)' : coverOk ? ' (cobertura)' : ''}`);
     const r = rollD6();
     const saved = r !== 1 && r >= need;
-    saveRow.dice.push({ value: r, ok: !saved }); // ok = bueno para nosotros
-    if (!saved) packets.push(resolveDiceExpr(nw.w.damage).total);
+    saveRow.dice.push({ value: r, ok: !saved, weapon: nw.i }); // ok = bueno para nosotros
+    if (saved) tally[nw.i].saved++;
+    else {
+      const d = resolveDiceExpr(nw.w.damage).total;
+      packets.push(d);
+      packetOwners.push(nw.i);
+      tally[nw.i].unsaved++;
+      tally[nw.i].rawDamage += d;
+    }
   }
 
-  const normal = allocate(packets, t);
+  const normal = allocate(packets, t, packetOwners, tally);
   const mortalDamage = devastatingPackets.reduce((a, b) => a + b, 0);
-  const mort = allocateMortals(mortalDamage, t, { killed: normal.killed, current: normal.current });
+  const mortalOwners = devastatingPackets.flatMap((d, j) => new Array(d).fill(devastatingOwners[j]));
+  const mort = allocateMortals(mortalDamage, t, { killed: normal.killed, current: normal.current }, mortalOwners, tally);
 
   hitRow.hint = hintsHit.join(' · ');
   woundRow.hint = hintsWound.join(' · ');
@@ -257,6 +310,7 @@ function resolveAttack(spec: AttackSpec): RollResult {
     damage,
     modelsKilled: killed,
     woundsLeftOnModel: mort.current,
+    perWeapon: tally,
   };
 }
 
