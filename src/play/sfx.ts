@@ -1,0 +1,275 @@
+// Sonido de la partida libre: la BSO de fondo (sube en combate) y efectos sintetizados.
+let ctx: AudioContext | null = null;
+let master: GainNode | null = null;
+let music: HTMLAudioElement | null = null;
+let musicOn = true;
+let sfxOn = true;
+let intensity = 0.3;
+
+function ac(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  if (!ctx) {
+    ctx = new AudioContext();
+    master = ctx.createGain();
+    master.gain.value = 0.5;
+    master.connect(ctx.destination);
+  }
+  if (ctx.state === 'suspended') void ctx.resume();
+  return ctx;
+}
+
+function noise(c: AudioContext, seconds: number): AudioBufferSourceNode {
+  const buf = c.createBuffer(1, Math.ceil(c.sampleRate * seconds), c.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const src = c.createBufferSource();
+  src.buffer = buf;
+  return src;
+}
+
+function env(c: AudioContext, g: GainNode, t: number, peak: number, attack: number, decay: number) {
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(peak, t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
+}
+
+// ───────────── música ─────────────
+
+const TRACKS = {
+  anarchy: `${import.meta.env.BASE_URL}music/wind-of-anarchy.mp3`,
+  veterans: `${import.meta.env.BASE_URL}music/veterans-of-the-long-war.mp3`,
+};
+export type Track = keyof typeof TRACKS;
+// En batalla se alternan los temas; en el menú suena el himno de la banda.
+const BATTLE_LIST: Track[] = ['veterans', 'anarchy'];
+let current: Track | null = null;
+let playlist: Track[] | null = null;
+
+function targetVolume() {
+  return 0.18 + intensity * 0.32;
+}
+
+function play(track: Track) {
+  if (music && current === track && !music.paused) return;
+  music?.pause();
+  current = track;
+  music = new Audio(TRACKS[track]);
+  music.volume = targetVolume();
+  music.loop = !playlist;
+  music.onended = () => {
+    if (!playlist) return;
+    const i = playlist.indexOf(track);
+    play(playlist[(i + 1) % playlist.length]);
+  };
+  if (musicOn) void music.play().catch(() => {});
+}
+
+/** Música de batalla: lista de reproducción con los dos temas. */
+export function startMusic() {
+  playlist = BATTLE_LIST;
+  if (current && BATTLE_LIST.includes(current) && music && !music.paused) {
+    music.loop = false;
+    return;
+  }
+  play(BATTLE_LIST[0]);
+}
+
+/** Música del menú: Wind of Anarchy en bucle. */
+export function menuMusic() {
+  playlist = null;
+  play('anarchy');
+  if (music) music.loop = true;
+}
+
+export function stopMusic() {
+  music?.pause();
+}
+
+/** 0 = calma, 1 = combate. La música sube poco a poco. */
+export function setIntensity(v: number) {
+  intensity = Math.max(0, Math.min(1, v));
+  if (!music) return;
+  const from = music.volume;
+  const to = targetVolume();
+  let k = 0;
+  const id = setInterval(() => {
+    k++;
+    if (music) music.volume = from + ((to - from) * k) / 20;
+    if (k >= 20) clearInterval(id);
+  }, 60);
+}
+
+export function setMusic(on: boolean) {
+  musicOn = on;
+  if (!on) stopMusic();
+  else if (music) void music.play().catch(() => {});
+  else startMusic();
+}
+
+export function setSfx(on: boolean) {
+  sfxOn = on;
+}
+
+export const isMusicOn = () => musicOn;
+export const isSfxOn = () => sfxOn;
+
+/** Mientras dura un momento cinematográfico, la música baja para oír el redoble. */
+export function duck(ms: number) {
+  if (!music) return;
+  const v = music.volume;
+  music.volume = v * 0.35;
+  setTimeout(() => {
+    if (music) music.volume = targetVolume();
+  }, ms);
+}
+
+// ───────────── efectos ─────────────
+
+export function dice() {
+  const c = ac();
+  if (!c || !sfxOn || !master) return;
+  const t = c.currentTime;
+  for (let i = 0; i < 4; i++) {
+    const n = noise(c, 0.05);
+    const f = c.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.value = 2200 + Math.random() * 1800;
+    const g = c.createGain();
+    env(c, g, t + i * 0.045, 0.35, 0.002, 0.04);
+    n.connect(f).connect(g).connect(master);
+    n.start(t + i * 0.045);
+  }
+}
+
+/** Redoble de tambor que acelera (tirada decisiva). */
+export function drumroll(seconds = 1.6) {
+  const c = ac();
+  if (!c || !sfxOn || !master) return;
+  const t0 = c.currentTime;
+  let t = 0;
+  let gap = 0.11;
+  while (t < seconds) {
+    const n = noise(c, 0.08);
+    const f = c.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = 900;
+    const g = c.createGain();
+    env(c, g, t0 + t, 0.25 + (t / seconds) * 0.35, 0.003, 0.07);
+    n.connect(f).connect(g).connect(master);
+    n.start(t0 + t);
+    t += gap;
+    gap = Math.max(0.035, gap * 0.93);
+  }
+}
+
+export function boom() {
+  const c = ac();
+  if (!c || !sfxOn || !master) return;
+  const t = c.currentTime;
+  const o = c.createOscillator();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(120, t);
+  o.frequency.exponentialRampToValueAtTime(30, t + 0.8);
+  const g = c.createGain();
+  env(c, g, t, 0.9, 0.01, 0.9);
+  o.connect(g).connect(master);
+  o.start(t);
+  o.stop(t + 1);
+  const n = noise(c, 1.2);
+  const f = c.createBiquadFilter();
+  f.type = 'lowpass';
+  f.frequency.setValueAtTime(3000, t);
+  f.frequency.exponentialRampToValueAtTime(200, t + 1.1);
+  const g2 = c.createGain();
+  env(c, g2, t, 0.6, 0.005, 1.1);
+  n.connect(f).connect(g2).connect(master);
+  n.start(t);
+}
+
+/** Coro grave y disonante: los dioses escuchan el Pacto Oscuro. */
+export function chant() {
+  const c = ac();
+  if (!c || !sfxOn || !master) return;
+  const t = c.currentTime;
+  const f = c.createBiquadFilter();
+  f.type = 'lowpass';
+  f.frequency.setValueAtTime(300, t);
+  f.frequency.linearRampToValueAtTime(1100, t + 1);
+  f.frequency.linearRampToValueAtTime(250, t + 2.2);
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.22, t + 0.5);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 2.4);
+  f.connect(g).connect(master);
+  for (const hz of [55, 82.4, 77.8, 110.6]) {
+    for (const det of [-7, 7]) {
+      const o = c.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.value = hz;
+      o.detune.value = det;
+      o.connect(f);
+      o.start(t);
+      o.stop(t + 2.5);
+    }
+  }
+}
+
+/** Grito distorsionado: cae una de tus unidades. */
+export function scream() {
+  const c = ac();
+  if (!c || !sfxOn || !master) return;
+  const t = c.currentTime;
+  const n = noise(c, 1);
+  const f = c.createBiquadFilter();
+  f.type = 'bandpass';
+  f.Q.value = 6;
+  f.frequency.setValueAtTime(1400, t);
+  f.frequency.exponentialRampToValueAtTime(220, t + 0.9);
+  const o = c.createOscillator();
+  o.type = 'sawtooth';
+  o.frequency.setValueAtTime(420, t);
+  o.frequency.exponentialRampToValueAtTime(90, t + 0.9);
+  const g = c.createGain();
+  env(c, g, t, 0.35, 0.03, 0.9);
+  n.connect(f).connect(g);
+  o.connect(g);
+  g.connect(master);
+  n.start(t);
+  o.start(t);
+  o.stop(t + 1);
+}
+
+/** Chasquido de radio antes de que hable el Capitán rival. */
+export function radio() {
+  const c = ac();
+  if (!c || !sfxOn || !master) return;
+  const t = c.currentTime;
+  const n = noise(c, 0.35);
+  const f = c.createBiquadFilter();
+  f.type = 'bandpass';
+  f.frequency.value = 1800;
+  f.Q.value = 1.5;
+  const g = c.createGain();
+  env(c, g, t, 0.18, 0.005, 0.3);
+  n.connect(f).connect(g).connect(master);
+  n.start(t);
+}
+
+function fanfare(notes: number[], type: OscillatorType) {
+  const c = ac();
+  if (!c || !sfxOn || !master) return;
+  const t = c.currentTime;
+  notes.forEach((hz, i) => {
+    const o = c.createOscillator();
+    o.type = type;
+    o.frequency.value = hz;
+    const g = c.createGain();
+    env(c, g, t + i * 0.28, 0.25, 0.02, 0.6);
+    o.connect(g).connect(master!);
+    o.start(t + i * 0.28);
+    o.stop(t + i * 0.28 + 0.8);
+  });
+}
+
+export const victory = () => fanfare([196, 247, 294, 392], 'sawtooth');
+export const defeat = () => fanfare([220, 207.7, 196, 146.8], 'triangle');

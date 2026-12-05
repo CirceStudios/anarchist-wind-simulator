@@ -1,0 +1,106 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Barlow Condensed', system-ui, sans-serif;
+    --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #0E1318;
+    color: #F1F5F9;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle custom scrollbars matching dark tactical slate */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0E1318;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #27323F;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #39485A;
+}
+
+/* ───────── Tutorial: el Cogitador ───────── */
+.cogitator .cog-body { animation: cog-bob 2.4s ease-in-out infinite; transform-origin: 60px 90px; }
+.cogitator.is-walking .cog-body { animation: cog-hop 0.32s ease-in-out infinite; }
+.cogitator .cog-tent { animation: cog-sway 2.2s ease-in-out infinite; transform-box: fill-box; transform-origin: top center; }
+.cogitator .cog-tent.t2, .cogitator .cog-tent.t4, .cogitator .cog-tent.t6 { animation-delay: -1.1s; }
+.cogitator.is-walking .cog-tent { animation-duration: 0.32s; }
+.cogitator .cog-eyes { animation: cog-blink 4.5s infinite; transform-origin: 60px 44px; }
+.cogitator.is-talking .cog-mouth { animation: cog-talk 0.18s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center top; }
+.cogitator .cog-led-r { animation: cog-led 1.3s steps(2) infinite; }
+.cogitator .cog-led-g { animation: cog-led 0.9s steps(2) infinite reverse; }
+.cogitator .cog-flag { animation: cog-flag 1.8s ease-in-out infinite; transform-origin: 0 0; }
+.cogitator.is-walking .cog-shadow { animation: cog-shadow 0.32s ease-in-out infinite; transform-origin: 60px 108px; }
+
+@keyframes cog-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2.5px); } }
+@keyframes cog-hop { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-6px) rotate(2deg); } }
+@keyframes cog-sway { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } }
+@keyframes cog-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+@keyframes cog-talk { from { transform: scaleY(1); } to { transform: scaleY(0.45); } }
+@keyframes cog-led { 0% { opacity: 1; } 100% { opacity: 0.25; } }
+@keyframes cog-flag { 0%, 100% { transform: skewY(0deg); } 50% { transform: skewY(-6deg); } }
+@keyframes cog-shadow { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(0.8); } }
+
+/* ───────── Tutorial: tablero ───────── */
+.tb-pulse { animation: tb-pulse 1.6s ease-in-out infinite; }
+@keyframes tb-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+.tb-fade-in { animation: tb-fade 0.8s ease both; }
+@keyframes tb-fade { from { opacity: 0; } to { opacity: 1; } }
+.tb-arrow { stroke-dashoffset: 0; animation: tb-fade 0.6s ease 0.9s both; }
+.tb-banner { animation: tb-banner 2.2s ease both; }
+@keyframes tb-banner {
+  0% { opacity: 0; transform: translate(-50%, 10px) scale(0.9); }
+  15%, 75% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -10px) scale(1); }
+}
+.tb-card { animation: tb-card 0.45s cubic-bezier(.2,.9,.3,1.2) both; }
+@keyframes tb-card { from { opacity: 0; transform: translateY(12px) scale(0.97); } to { opacity: 1; transform: none; } }
+.tb-die { animation: tb-die 0.35s cubic-bezier(.2,.9,.3,1.4) both; }
+@keyframes tb-die { from { opacity: 0; transform: translateY(-14px) rotate(-90deg) scale(0.5); } to { opacity: 1; transform: none; } }
+
+/* Partida libre: sacudida del tablero y momentos cinematográficos */
+@keyframes tb-shake {
+  0%, 100% { transform: translate(0, 0); }
+  15% { transform: translate(-6px, 3px) rotate(-0.4deg); }
+  30% { transform: translate(5px, -4px) rotate(0.3deg); }
+  45% { transform: translate(-4px, 2px); }
+  60% { transform: translate(3px, -2px); }
+  80% { transform: translate(-1px, 1px); }
+}
+.tb-shake { animation: tb-shake 0.6s ease-out; }
+@keyframes pl-flash { 0% { opacity: 0.85; } 100% { opacity: 0; } }
+.pl-flash { animation: pl-flash 0.9s ease-out forwards; }
+@keyframes pl-tumble {
+  0% { transform: rotate(0) scale(0.6); }
+  50% { transform: rotate(200deg) scale(1.15); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+.pl-tumble { animation: pl-tumble 0.35s linear infinite; }
+@keyframes pl-pop { 0% { transform: scale(0.3); opacity: 0; } 70% { transform: scale(1.25); opacity: 1; } 100% { transform: scale(1); } }
+.pl-pop { animation: pl-pop 0.35s ease-out both; }
+@keyframes pl-breath { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+.pl-breath { animation: pl-breath 0.9s ease-in-out infinite; }
