@@ -45,8 +45,17 @@ const BATTLE_LIST: Track[] = ['veterans', 'anarchy'];
 let current: Track | null = null;
 let playlist: Track[] | null = null;
 
+let voicing = false; // alguien habla (Polly): la música sigue, pero un poco más baja
+
 function targetVolume() {
-  return 0.18 + intensity * 0.32;
+  return (0.18 + intensity * 0.32) * (voicing ? 0.55 : 1);
+}
+
+/** Mientras suena una voz, la música baja suavemente; al acabar, vuelve. Nunca se para. */
+export function setVoicing(on: boolean) {
+  if (voicing === on) return;
+  voicing = on;
+  if (music) music.volume = targetVolume();
 }
 
 function play(track: Track) {

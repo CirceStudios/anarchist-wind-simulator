@@ -1,6 +1,7 @@
 // Voces (Amazon Polly a través de /api/voz): cola ordenada, una frase tras otra, con caché en memoria.
 // Se activa/desactiva con el botón 🔊 (localStorage 'aw-voz'); si el servidor no tiene credenciales, calla.
 import { useEffect, useState } from 'react';
+import { setVoicing } from './sfx';
 
 export type VoiceRole = 'cogitador' | 'circe' | 'rival';
 
@@ -101,6 +102,7 @@ async function pump() {
       const a = new Audio(url);
       current = a;
       a.volume = 0.95;
+      setVoicing(true);
       a.onended = a.onerror = () => done();
       a.play().catch(() => done()); // el navegador puede bloquearlo hasta la primera interacción
     });
@@ -109,6 +111,7 @@ async function pump() {
   current = null;
   stop = null;
   playing = false;
+  if (!queue.length) setVoicing(false);
   void pump();
 }
 
@@ -134,4 +137,5 @@ export function hush() {
   stop?.();
   stop = null;
   playing = false;
+  setVoicing(false);
 }
