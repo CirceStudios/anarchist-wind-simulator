@@ -52,6 +52,7 @@ export interface ChargeSpec {
   bonus: number;
   needed: number;
   noAutoReroll?: boolean; // partida libre: el jugador decide si repetir
+  dice?: number; // Bloodlust: 3D6
 }
 
 export interface AdvanceSpec {
@@ -267,25 +268,24 @@ export function resolveRoll(spec: RollSpec): RollResult {
     case 'attack':
       return resolveAttack(spec);
     case 'charge': {
-      let [a, b] = roll2D6();
-      let total = a + b + spec.bonus;
+      const n = spec.dice ?? 2;
+      const rollN = () => Array.from({ length: n }, () => rollD6());
+      let ds = rollN();
+      let total = ds.reduce((x, y) => x + y, 0) + spec.bonus;
       let rerolled = false;
       if (total < spec.needed && !spec.noAutoReroll) {
-        // Command Re-roll (1 PM): repite los 2D6 completos.
-        [a, b] = roll2D6();
-        total = a + b + spec.bonus;
+        // Command Re-roll (1 PM): repite todos los dados.
+        ds = rollN();
+        total = ds.reduce((x, y) => x + y, 0) + spec.bonus;
         rerolled = true;
       }
       const ok = total >= spec.needed;
       return {
         rows: [
           {
-            label: 'Carga 2D6',
-            hint: `${a} + ${b}${spec.bonus ? ` + ${spec.bonus} de bonus` : ''} = ${total}" (necesitas ${spec.needed}")`,
-            dice: [
-              { value: a, ok, rerolled },
-              { value: b, ok, rerolled },
-            ],
+            label: `Carga ${n}D6`,
+            hint: `${ds.join(' + ')}${spec.bonus ? ` + ${spec.bonus} de bonus` : ''} = ${total}" (necesitas ${spec.needed}")`,
+            dice: ds.map((value) => ({ value, ok, rerolled })),
           },
         ],
         headline: ok ? `¡Carga de ${total}"! Llegamos.` : `Solo ${total}"... la carga falla.`,

@@ -638,6 +638,28 @@ export default function PlayMode({ onExit }: Props) {
                 ✕ Cancelar (Esc)
               </button>
             )}
+            {g &&
+              step?.free &&
+              !busy &&
+              g.phase === 'MOVIMIENTO' &&
+              Object.values(g.units)
+                .filter((u) => u.side === 'P' && u.reserve && u.alive > 0 && actionsFor(g, u.id).length > 0)
+                .map((u) => (
+                  <button
+                    key={u.id}
+                    onClick={() => {
+                      const s = sessionRef.current;
+                      if (!s || s.busy || revealing) return;
+                      setSelected(u.id);
+                      s.startAction(u.id, actionsFor(g, u.id)[0].id);
+                      refresh();
+                    }}
+                    className="rounded-lg bg-purple-700 px-4 py-2.5 font-bold text-white hover:bg-purple-600"
+                    title="Baja desde la Reserva a más de 9 pulgadas de cualquier enemigo"
+                  >
+                    ☄ Bajar {u.name}
+                  </button>
+                ))}
             {step?.free && !busy && (
               <button onClick={() => advance()} className="rounded-lg bg-red-600 px-6 py-2.5 font-bold text-white hover:bg-red-500">
                 Terminar fase de {g ? PHASE_NAME[g.phase] : ''} ▶

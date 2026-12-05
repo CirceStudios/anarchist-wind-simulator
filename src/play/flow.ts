@@ -1081,7 +1081,7 @@ function phaseIntro(g: Game, ph: Phase): string {
   switch (ph) {
     case 'MOVIMIENTO':
       return `Fase de Movimiento. Haz clic en una de tus unidades y elige qué hace.${
-        inRes.length && g.round >= 2 ? ` Tienes en Reserva: ${inRes.map((u) => u.name).join(', ')}.${g.round === 3 ? ' ¡ÚLTIMA OPORTUNIDAD: si no bajan esta ronda, se pierden!' : ''}` : ''
+        inRes.length && g.round >= 2 ? ` Tienes en Reserva: ${inRes.map((u) => u.name).join(', ')}: pulsa «☄ Bajar…» abajo (o haz clic en ellos en el recuadro de Reserva).${g.round === 3 ? ' ¡ÚLTIMA OPORTUNIDAD: si no bajan esta ronda, se pierden!' : ''}` : ''
       } Cuando acabes, pulsa «Terminar fase».`;
     case 'DISPARO':
       return 'Fase de Disparo. Elige una unidad y dispara arma por arma. Unidad que retrocedió o está trabada en combate no dispara.';
