@@ -711,7 +711,15 @@ export function weaponsInRange(g: Game, id: string, target: string, type: 'RANGE
       if (m.advanced && !m.pivotal && !w.abilities.includes('ASSAULT')) continue;
       if (pointBlank && w.abilities.includes('BLAST')) continue;
       if (g.ms?.twist === 'night' && dist > 18) continue;
-      out.push(melta(rapidFire(w, dist), dist));
+      let ww = w;
+      if (battle().cfg.modelRange) {
+        // cada miniatura mide su propio alcance: solo disparan tantas copias como portadores lleguen
+        const tm = squadModels(g, target);
+        const reach = unitModels(m).filter((a) => tm.some((b) => Math.hypot(a.x - b.x, a.y - b.y) - a.r - b.r <= w.rangeInches)).length;
+        if (!reach) continue;
+        if (reach < w.countInUnit) ww = { ...w, countInUnit: reach };
+      }
+      out.push(melta(rapidFire(ww, dist), dist));
     }
   }
   return out;

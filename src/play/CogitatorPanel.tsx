@@ -1,12 +1,12 @@
-// El Cogitador en su propio panel: análisis extenso de lo que pasa en el mapa, simulaciones de combate y chat.
-import { useEffect, useMemo, useRef, useState } from 'react';
+// Chat con la Comisaria Cogitador: comenta la partida por iniciativa propia (DeepSeek decide cuándo hablar) y te contesta.
+import { useEffect, useRef, useState } from 'react';
 import Cogitator from '../tutorial/Cogitator';
 import type { Mood } from '../tutorial/scenes';
 import { FRIENDLY_TEMPLATES } from './battle';
-import { AiReply, askCogitator, BattleMemory, cogitatorAvailable, matchup, simulate, snapshot } from './cogitatorAI';
-import { chat, ChatMsg } from './enemyBrain';
+import { BattleMemory, cogitatorAvailable, matchup } from './cogitatorAI';
+import { chat, ChatMsg, comment } from './enemyBrain';
 import { advice } from './flow';
-import { engagedWith, Game, hasLeader, members, objectiveOf, squadEdge, squadOf, squads, statsOf, unitName, woundsLeft } from './game';
+import { engagedWith, Game, hasLeader, members, objectiveOf, PHASE_NAME, squadEdge, squadOf, squads, statsOf, unitName, woundsLeft } from './game';
 
 type Tone = 'now' | 'warn' | 'rule' | 'combo' | 'praise' | 'scold' | 'sim';
 interface Tip {
@@ -56,32 +56,21 @@ export function unitTips(g: Game, sel: string | null): Tip[] {
   return out;
 }
 
-const STYLE: Record<Tone, string> = {
-  now: 'border-emerald-400/50 bg-emerald-950/40',
-  warn: 'border-orange-400/60 bg-orange-950/30',
-  rule: 'border-slate-500/50 bg-slate-900/50',
-  combo: 'border-purple-400/50 bg-purple-950/30',
-  praise: 'border-amber-400/60 bg-amber-950/30',
-  scold: 'border-red-500/60 bg-red-950/30',
-  sim: 'border-fuchsia-400/60 bg-gradient-to-b from-fuchsia-950/40 to-black/40',
-};
-const ICON: Record<Tone, string> = { now: '💡', warn: '⚠', rule: '📜', combo: '✦', praise: '🏆', scold: '☠', sim: '⚔' };
-const LABEL: Record<Tone, string> = { now: 'Consejo', warn: 'Peligro', rule: 'Regla', combo: 'Sinergia', praise: 'Acierto', scold: 'Error', sim: 'Simulación de combate' };
 const AI_KEY = 'aw-cogitador-ia';
 
 /** Texto con párrafos y **negritas**. */
 function Rich({ text }: { text: string }) {
   return (
     <>
-      {text.split(/\n{1,}/).map((par, i) => (
-        <p key={i} className="mb-2 last:mb-0">
+      {text.split(/\n+/).map((par, i) => (
+        <p key={i} className="mb-1.5 last:mb-0">
           {par.split(/(\*\*[^*]+\*\*|\[COGITADOR:[^\]]+\])/g).map((bit, j) =>
             bit.startsWith('**') ? (
-              <b key={j} className="text-white">
+              <b key={j} className="text-fuchsia-200">
                 {bit.slice(2, -2)}
               </b>
             ) : bit.startsWith('[COGITADOR:') ? (
-              <span key={j} className="mx-0.5 rounded bg-emerald-500/20 px-1 font-mono text-[12px] text-emerald-300">
+              <span key={j} className="mx-0.5 rounded bg-white/15 px-1 font-mono text-[12px] text-white">
                 {bit.slice(1, -1)}
               </span>
             ) : (
@@ -94,6 +83,11 @@ function Rich({ text }: { text: string }) {
   );
 }
 
+interface Msg extends ChatMsg {
+  auto?: boolean; // comentario por iniciativa propia
+  local?: boolean; // consejo fijo (sin IA)
+}
+
 interface Props {
   g: Game;
   selected: string | null;
@@ -102,259 +96,190 @@ interface Props {
   mem: BattleMemory;
 }
 
-type Tab = 'analisis' | 'sim' | 'chat';
+/** Qué ha pasado desde la última vez, en una frase para la IA. */
+function describe(g: Game, mem: BattleMemory, prev: { phase: string; turn: string; round: number; rolls: number; sel: string | null } | null, sel: string | null) {
+  const out: string[] = [];
+  if (g.over) out.push(`La partida ha terminado: ${g.over.reason}`);
+  if (!prev || prev.round !== g.round || prev.turn !== g.turn || prev.phase !== g.phase) out.push(`Empieza la fase de ${PHASE_NAME[g.phase] ?? g.phase} (ronda ${g.round}, turno ${g.turn === 'P' ? 'del cadete' : 'del rival'})`);
+  if (prev && mem.rolls.length > prev.rolls) out.push(`Nuevas tiradas: ${mem.rolls.slice(prev.rolls - mem.rolls.length).map((r) => JSON.stringify(r)).join(' | ')}`);
+  if (prev && sel !== prev.sel && sel) out.push(`El cadete selecciona ${unitName(sel)}`);
+  return out.join('. ');
+}
 
-export default function CogitatorPanel({ g, selected, mood, version, mem }: Props) {
-  const [tab, setTab] = useState<Tab>('analisis');
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const tips = useMemo(() => unitTips(g, selected), [g, selected, version, g.phase, g.round]);
-
-  // ── análisis con IA ──
+export default function CogitatorPanel({ g, selected, mood, mem }: Props) {
   const [aiOn, setAiOn] = useState(() => localStorage.getItem(AI_KEY) !== 'off');
   const [avail, setAvail] = useState<boolean | null>(null);
-  const [reply, setReply] = useState<AiReply | null>(null);
-  const [thinking, setThinking] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const abort = useRef<AbortController | null>(null);
   useEffect(() => {
     cogitatorAvailable().then(setAvail);
   }, []);
   const ai = aiOn && !!avail;
-  const trigger = `${selected ?? '-'}|${g.round}|${g.turn}|${g.phase}|${mem.rolls.length}|${g.over ? 1 : 0}`;
+
+  const [msgs, setMsgs] = useState<Msg[]>([]);
+  const msgsRef = useRef<Msg[]>([]);
+  msgsRef.current = msgs;
+  const push = (m: Msg) => setMsgs((xs) => [...xs, m].slice(-80));
+  const [draft, setDraft] = useState('');
+  const [typing, setTyping] = useState(false);
+  const [watching, setWatching] = useState(false);
+  const bottom = useRef<HTMLDivElement | null>(null);
+  useEffect(() => bottom.current?.scrollIntoView({ block: 'end' }), [msgs, typing, watching]);
+  const history = (): ChatMsg[] => msgsRef.current.filter((m) => !m.local).map(({ role, content }) => ({ role, content }));
+
+  // ── comentarios por iniciativa propia ──
+  const sel = selected ? squadOf(g, selected) : null;
+  const prev = useRef<{ phase: string; turn: string; round: number; rolls: number; sel: string | null } | null>(null);
+  const busy = useRef(false);
+  const spoken = useRef({ key: '', n: 0 }); // comentarios en la fase actual
+  const trigger = `${g.round}|${g.turn}|${g.phase}|${mem.rolls.length}|${sel ?? '-'}|${g.over ? 1 : 0}`;
   useEffect(() => {
-    if (!ai || g.over) return;
     const t = setTimeout(() => {
-      abort.current?.abort();
-      const ctrl = new AbortController();
-      abort.current = ctrl;
-      setThinking(true);
-      askCogitator(snapshot(g, selected, mem, unitTips(g, selected).map((x) => x.text)), ctrl.signal)
-        .then((r) => {
-          if (ctrl.signal.aborted) return;
-          setReply(r);
-          setErr(null);
-          mem.told.push(...r.bubbles.map((b) => (b.title ? `${b.title}: ` : '') + b.text.slice(0, 200)));
-          if (mem.told.length > 30) mem.told.splice(0, mem.told.length - 30);
-          mem.later = r.later;
+      const event = describe(g, mem, prev.current, sel);
+      const snap = { phase: g.phase, turn: g.turn, round: g.round, rolls: mem.rolls.length, sel };
+      if (!event || busy.current) return; // si está hablando, lo verá en el siguiente evento
+      prev.current = snap;
+      if (!ai) {
+        // sin IA: consejo fijo de la unidad que seleccionas (sin repetirse)
+        if (sel) {
+          const tip = unitTips(g, sel).find((x) => !msgsRef.current.some((m) => m.content === x.text));
+          if (tip) push({ role: 'assistant', content: tip.text, local: true });
+        }
+        return;
+      }
+      busy.current = true;
+      setWatching(true);
+      const extra = sel
+        ? {
+            unidad_seleccionada: unitName(sel),
+            consejos_del_motor: unitTips(g, sel).map((x) => x.text),
+            simulaciones_exactas: squads(g, g.units[sel].side === 'P' ? 'E' : 'P')
+              .sort((x, y) => squadEdge(g, sel, x) - squadEdge(g, sel, y))
+              .slice(0, 2)
+              .map((foe) => {
+                const m = matchup(g, sel, foe);
+                return { ...m, disparo: m.disparo && { ...m.disparo, odds: undefined }, combate: m.combate && { ...m.combate, odds: undefined } };
+              }),
+          }
+        : undefined;
+      const phaseKey = `${g.round}|${g.turn}|${g.phase}`;
+      if (spoken.current.key !== phaseKey) spoken.current = { key: phaseKey, n: 0 };
+      comment(g, mem, history(), event, extra, spoken.current.n)
+        .then((text) => {
+          if (text) {
+            spoken.current.n++;
+            push({ role: 'assistant', content: text, auto: true });
+            mem.told.push(text.slice(0, 200));
+            if (mem.told.length > 30) mem.told.splice(0, mem.told.length - 30);
+          }
         })
-        .catch((e: unknown) => {
-          if (!ctrl.signal.aborted) setErr(e instanceof Error ? e.message : 'sin conexión');
-        })
+        .catch(() => {})
         .finally(() => {
-          if (!ctrl.signal.aborted) setThinking(false);
+          busy.current = false;
+          setWatching(false);
         });
-    }, 1600);
+    }, 1800);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trigger, ai]);
-  useEffect(() => () => abort.current?.abort(), []);
+
+  const send = () => {
+    const text = draft.trim();
+    if (!text || typing) return;
+    const next: Msg[] = [...msgsRef.current, { role: 'user', content: text }];
+    setMsgs(next);
+    setDraft('');
+    if (!avail) {
+      push({ role: 'assistant', content: 'Sin conexión con mis cogitadores (falta la clave de DeepSeek). Solo puedo darte mis consejos fijos al seleccionar unidades.', local: true });
+      return;
+    }
+    setTyping(true);
+    chat(g, mem, next.filter((m) => !m.local).map(({ role, content }) => ({ role, content })))
+      .then((r) => push({ role: 'assistant', content: r.trim() }))
+      .catch((e: unknown) => push({ role: 'assistant', content: `⚠ Interferencia en el vox (${e instanceof Error ? e.message : 'sin conexión'}).`, local: true }))
+      .finally(() => setTyping(false));
+  };
   const toggleAi = () => {
     const v = !aiOn;
     setAiOn(v);
     localStorage.setItem(AI_KEY, v ? 'on' : 'off');
-    if (!v) abort.current?.abort();
   };
-
-  // ── simulación de combate ──
-  const sel = selected ? squadOf(g, selected) : null;
-  const foes = sel ? squads(g, g.units[sel].side === 'P' ? 'E' : 'P').sort((x, y) => squadEdge(g, sel, x) - squadEdge(g, sel, y)) : [];
-  const [vs, setVs] = useState<string | null>(null);
-  const target = vs && foes.includes(vs) ? vs : foes[0] ?? null;
-  const [simText, setSimText] = useState<string | null>(null);
-  const [simBusy, setSimBusy] = useState(false);
-  const runSim = () => {
-    if (!sel || !target || simBusy) return;
-    setSimBusy(true);
-    setSimText(null);
-    simulate(g, sel, target, mem)
-      .then(setSimText)
-      .catch((e: unknown) => setSimText(`⚠ Interferencia en el vox (${e instanceof Error ? e.message : 'sin conexión'}).`))
-      .finally(() => setSimBusy(false));
-  };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const mu = useMemo(() => (sel && target ? { a: matchup(g, sel, target), b: matchup(g, target, sel) } : null), [g, sel, target, version]);
-
-  // ── chat ──
-  const [msgs, setMsgs] = useState<ChatMsg[]>([]);
-  const [draft, setDraft] = useState('');
-  const [typing, setTyping] = useState(false);
-  const bottom = useRef<HTMLDivElement | null>(null);
-  useEffect(() => bottom.current?.scrollIntoView({ block: 'end' }), [msgs, typing, tab]);
-  const sendChat = () => {
-    const text = draft.trim();
-    if (!text || typing) return;
-    const next: ChatMsg[] = [...msgs, { role: 'user', content: text }];
-    setMsgs(next);
-    setDraft('');
-    setTyping(true);
-    chat(g, mem, next)
-      .then((r) => setMsgs((m) => [...m, { role: 'assistant', content: r.trim() }]))
-      .catch((e: unknown) => setMsgs((m) => [...m, { role: 'assistant', content: `⚠ Interferencia en el vox (${e instanceof Error ? e.message : 'sin conexión'}).` }]))
-      .finally(() => setTyping(false));
-  };
-
-  const sections: Tip[] = ai && reply ? reply.bubbles : tips;
-  const face: Mood = ai && reply ? reply.mood : mood;
 
   return (
-    <section className="flex h-[34vh] min-h-[180px] flex-col overflow-hidden rounded-xl border border-emerald-500/40 bg-[#07110b] lg:h-[24vh]">
-      <div className="flex items-center gap-2 border-b border-emerald-500/30 bg-black/40 px-2 py-0.5">
-        <Cogitator mood={face} talking={thinking || typing || simBusy} walking={false} facing="right" size={34} />
-        <div className="min-w-0 shrink">
-          <div className="font-display text-sm font-bold uppercase leading-tight tracking-widest text-emerald-300">Comisaria Cogitador</div>
-          <div className="truncate text-[10px] text-emerald-200/60">{thinking ? '⚙ analizando…' : sel ? unitName(sel) : 'visión general'}</div>
-        </div>
-        <div className="mx-auto flex text-[13px]">
-          {(
-            [
-              ['analisis', '📡 Análisis'],
-              ['sim', '⚔ Simulación'],
-              ['chat', '💬 Chat'],
-            ] as [Tab, string][]
-          ).map(([k, l]) => (
-            <button key={k} onClick={() => setTab(k)} className={`px-3 py-1 font-semibold ${tab === k ? 'border-b-2 border-emerald-400 text-emerald-200' : 'text-slate-500 hover:text-slate-300'}`}>
-              {l}
-            </button>
-          ))}
-        </div>
+    <section className="flex h-[34vh] min-h-[180px] flex-col overflow-hidden rounded-xl border border-fuchsia-400/50 bg-gradient-to-b from-[#1a0b24] to-[#0f0716] text-white lg:h-[24vh]">
+      <div className="flex items-center gap-2 border-b border-fuchsia-400/30 bg-fuchsia-950/50 px-2 py-0.5">
+        <Avatar mood={mood} talking={typing || watching} d={34} ring="ring-2 ring-fuchsia-300" />
+        <div className="font-display text-sm font-bold uppercase tracking-widest text-white">Comisaria Cogitador</div>
+        <div className="text-[11px] text-fuchsia-200/70">{typing ? 'escribiendo…' : watching ? 'observando la partida…' : ai ? 'en línea · comenta la partida' : avail === false ? 'sin IA · consejos fijos' : 'IA en pausa'}</div>
         {avail && (
-          <button onClick={toggleAi} title={aiOn ? 'Piensa con DeepSeek: clic para volver a los consejos fijos' : 'Activar la IA (DeepSeek)'} className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${aiOn ? 'bg-emerald-600 text-black' : 'bg-white/10 text-slate-400'}`}>
+          <button onClick={toggleAi} title={aiOn ? 'Comenta y contesta con DeepSeek: clic para pausarla' : 'Activar la IA (DeepSeek)'} className={`ml-auto rounded-full px-2 py-0.5 text-[11px] font-bold ${aiOn ? 'bg-fuchsia-500 text-white' : 'bg-white/10 text-fuchsia-200/60'}`}>
             🧠 IA {aiOn ? 'ON' : 'OFF'}
           </button>
         )}
       </div>
-
-      {tab === 'analisis' && (
-        <div className="min-h-0 flex-1 overflow-y-auto p-2 text-[13.5px] leading-relaxed text-slate-200">
-          {thinking && <div className="pl-breath mb-2 text-center text-[12px] text-emerald-300">⚙ La comisaria estudia el mapa…</div>}
-          <div className="gap-2 md:columns-2 xl:columns-3">
-          {sections.map((t, i) => (
-            <div key={`${t.title ?? ''}${i}${t.text.slice(0, 20)}`} className={`cog-bubble mb-2 break-inside-avoid rounded-lg border px-3 py-2 ${STYLE[t.tone]} ${thinking ? 'opacity-60' : ''}`} style={{ animationDelay: `${i * 150}ms` }}>
-              <div className="mb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                {ICON[t.tone]} {t.title ?? LABEL[t.tone]}
-              </div>
-              <Rich text={t.text} />
+      <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto px-3 py-2 text-[13.5px] leading-relaxed">
+        {!msgs.length && (
+          <Bubble mood={mood}>
+            Aquí me tienes, cadete. Comentaré la partida cuando haya algo que merezca la pena, y puedes preguntarme lo que quieras: reglas, qué hacer ahora o que te simule un choque.
+          </Bubble>
+        )}
+        {msgs.map((m, i) =>
+          m.role === 'user' ? (
+            <div key={i} className="ml-auto w-fit max-w-[75%] rounded-2xl rounded-br-sm bg-white px-3 py-1.5 text-slate-900">
+              {m.content}
             </div>
-          ))}
-          </div>
-          {ai && err && <div className="rounded-lg bg-red-950/70 px-2 py-1 text-[11px] text-red-200">Sin conexión con DeepSeek ({err}). Te dejo mis consejos de siempre.</div>}
-          {!ai && avail === false && <div className="text-[11px] text-slate-500">Sin la clave de DeepSeek uso mis consejos fijos.</div>}
-        </div>
-      )}
-
-      {tab === 'sim' && (
-        <div className="min-h-0 flex-1 overflow-y-auto p-2 text-[13.5px] leading-relaxed text-slate-200">
-          {!sel ? (
-            <div className="text-slate-400">Selecciona una unidad en el tablero (tuya o del rival) y te simulo su choque contra quien quieras.</div>
           ) : (
-            <>
-              <div className="mb-2 flex flex-wrap items-center gap-2">
-                <b className="text-red-200">{unitName(sel)}</b> contra
-                <select value={target ?? ''} onChange={(e) => setVs(e.target.value)} className="rounded bg-black/60 px-2 py-1 text-sm ring-1 ring-white/15">
-                  {foes.map((f) => (
-                    <option key={f} value={f}>
-                      {unitName(f)} ({squadEdge(g, sel, f).toFixed(0)}")
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="grid gap-3 lg:grid-cols-[400px_minmax(0,1fr)]">
-                <div>
-                  {mu && <MatchupTable a={mu.a} b={mu.b} />}
-                  <button onClick={runSim} disabled={simBusy || !avail} className="mt-3 w-full rounded-lg bg-fuchsia-700 px-4 py-2 font-bold text-white hover:bg-fuchsia-600 disabled:opacity-50">
-                    {simBusy ? '⚙ Simulando el choque…' : '⚔ Simular el combate'}
-                  </button>
-                </div>
-                <div>
-                  {simText ? (
-                    <div className="cog-bubble rounded-xl border border-fuchsia-400/50 bg-black/40 p-4 text-[14px]">
-                      <Rich text={simText} />
-                    </div>
-                  ) : (
-                    <div className="flex h-full min-h-[120px] items-center justify-center rounded-xl border border-dashed border-fuchsia-400/30 p-4 text-center text-slate-500">
-                      {simBusy ? '⚙ La comisaria proyecta el choque en sus cogitadores…' : 'Pulsa «Simular el combate» y te narro el choque golpe a golpe, con las cifras exactas del motor.'}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </>
-          )}
-        </div>
-      )}
-
-      {tab === 'chat' && (
-        <>
-          <div className="mx-auto min-h-0 w-full max-w-4xl flex-1 space-y-2 overflow-y-auto p-2 text-[14px] leading-relaxed">
-            {!msgs.length && <div className="text-slate-400">Pregúntame lo que quieras, cadete: qué hacer ahora, una regla, por qué hice tal jugada, o pídeme que simule un choque. Tu maestra (y enemiga) te escucha.</div>}
-            {msgs.map((m, i) => (
-              <div key={i} className={`max-w-[80%] rounded-xl px-3 py-2 ${m.role === 'user' ? 'ml-auto bg-red-900/60 text-red-50' : 'bg-emerald-950/80 text-emerald-50'}`}>
-                <Rich text={m.content} />
-              </div>
-            ))}
-            {typing && <div className="pl-breath text-emerald-300">⚙ la comisaria teclea…</div>}
-            <div ref={bottom} />
-          </div>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              sendChat();
-            }}
-            className="mx-auto flex w-full max-w-4xl gap-1.5 border-t border-emerald-500/30 p-1.5"
-          >
-            <input
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => e.stopPropagation()}
-              placeholder="Escribe a tu comisaria…"
-              className="flex-1 rounded-lg bg-black/60 px-2.5 py-1.5 text-sm text-slate-100 outline-none ring-1 ring-white/10 focus:ring-emerald-500"
-            />
-            <button disabled={typing || !draft.trim() || !avail} className="rounded-lg bg-emerald-600 px-3 text-sm font-bold text-black disabled:opacity-40">
-              ➤
-            </button>
-          </form>
-        </>
-      )}
+            <Bubble key={i} mood={mood} dim={m.local}>
+              <Rich text={m.content} />
+            </Bubble>
+          )
+        )}
+        {(typing || watching) && (
+          <Bubble mood={mood}>
+            <span className="pl-breath text-fuchsia-200">{typing ? '⚙ tecleando…' : '⚙ observa el campo de batalla…'}</span>
+          </Bubble>
+        )}
+        <div ref={bottom} />
+      </div>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          send();
+        }}
+        className="flex gap-1.5 border-t border-fuchsia-400/30 bg-black/20 p-1.5"
+      >
+        <input
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => e.stopPropagation()}
+          placeholder="Escribe a tu comisaria…"
+          className="flex-1 rounded-full bg-white/10 px-3 py-1.5 text-sm text-white placeholder:text-fuchsia-200/50 outline-none ring-1 ring-fuchsia-400/30 focus:ring-fuchsia-300"
+        />
+        <button disabled={typing || !draft.trim()} className="rounded-full bg-fuchsia-500 px-4 text-sm font-bold text-white hover:bg-fuchsia-400 disabled:opacity-40">
+          ➤
+        </button>
+      </form>
     </section>
   );
 }
 
-/** Cifras exactas del choque, calculadas por el motor (no por la IA). */
-function MatchupTable({ a, b }: { a: ReturnType<typeof matchup>; b: ReturnType<typeof matchup> }) {
-  const row = (label: string, x: ReturnType<typeof matchup>['disparo']) =>
-    x ? (
-      <div className="rounded-lg bg-white/[0.04] p-2">
-        <div className="text-[11px] font-bold uppercase text-slate-400">{label}</div>
-        <div className="mt-0.5 flex flex-wrap gap-x-3 text-[12.5px]">
-          <span>💥 {x.danio_esperado} daño</span>
-          <span>☠ {x.bajas_esperadas} bajas</span>
-          <span className="text-amber-300">{x.prob_aniquilar} aniquilar</span>
-        </div>
-        <KillBars p={x.odds.killDist} />
-      </div>
-    ) : (
-      <div className="rounded-lg bg-white/[0.02] p-2 text-[11px] text-slate-500">{label}: fuera de alcance / sin armas</div>
-    );
+/** Mensaje suyo, con su avatar. */
+function Bubble({ mood, dim, children }: { mood: Mood; dim?: boolean; children: React.ReactNode }) {
   return (
-    <div className="grid gap-1.5">
-      <div className="text-[11px] text-slate-500">Cifras exactas del motor · distancia {a.distancia} · carga: {a.carga}</div>
-      {row(`🎯 ${a.atacante} dispara`, a.disparo)}
-      {row(`⚔ ${a.atacante} en combate`, a.combate)}
-      {row(`🎯 ${b.atacante} responde a tiros`, b.disparo)}
-      {row(`⚔ ${b.atacante} en combate`, b.combate)}
+    <div className="flex max-w-[88%] items-end gap-2">
+      <Avatar mood={mood} d={30} ring="ring-1 ring-fuchsia-300/70" />
+      <div className={`rounded-2xl rounded-bl-sm px-3 py-1.5 ${dim ? 'bg-fuchsia-900/50 text-fuchsia-100/90' : 'bg-fuchsia-700/80 text-white'}`}>{children}</div>
     </div>
   );
 }
 
-function KillBars({ p }: { p: number[] }) {
-  const max = Math.max(...p, 0.0001);
+/** Avatar circular: la pantalla del Cogitador recortada. */
+function Avatar({ mood, talking = false, d, ring }: { mood: Mood; talking?: boolean; d: number; ring: string }) {
+  const size = Math.round((d * 120) / 62);
+  const k = size / 120;
   return (
-    <div className="mt-1 flex h-8 items-end gap-0.5">
-      {p.map((x, k) => (
-        <div key={k} className="flex flex-1 flex-col items-center justify-end" title={`${k} bajas: ${Math.round(x * 100)}%`}>
-          <div className="w-full rounded-t bg-emerald-500/70" style={{ height: `${(x / max) * 24}px`, minHeight: x > 0 ? 1 : 0 }} />
-          <div className="text-[8px] text-slate-500">{k}</div>
-        </div>
-      ))}
+    <div className={`relative shrink-0 overflow-hidden rounded-full bg-[#2a1d18] ${ring}`} style={{ width: d, height: d }}>
+      <div className="absolute" style={{ left: d / 2 - 60 * k, top: d / 2 - 47 * k }}>
+        <Cogitator mood={mood} talking={talking} walking={false} facing="right" size={size} />
+      </div>
     </div>
   );
 }

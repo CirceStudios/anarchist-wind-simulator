@@ -42,6 +42,7 @@ export interface BattleConfig {
   aiSecondaries?: boolean; // la IA juega sus secundarias (partidas guardadas antiguas: no, para no cambiar lo ya jugado)
   scouts?: boolean; // Mark of the Hound: Scouts 6" antes de la ronda 1 (partidas antiguas: no)
   rerolls?: boolean; // reglas de repetir completas: Despoilers, Warp-sighted Butcher, Veterans of the Long War en CaC (partidas antiguas: no)
+  modelRange?: boolean; // cada miniatura mide su alcance: las armas de las que no llegan no disparan (partidas antiguas: no)
   heavyInRuins?: boolean; // 11ª: todas las unidades pueden atravesar ruinas y quedarse dentro (partidas guardadas antiguas: no)
 }
 

@@ -217,7 +217,7 @@ export async function chat(g: Game | null, mem: BattleMemory, history: ChatMsg[]
   const deepseekRival = g?.cfg.brain === 'deepseek';
   const system = `${PERSONA}
 
-Estás charlando con tu cadete durante la partida. Responde a sus observaciones y dudas sobre qué hacer a continuación: explica reglas, opciones y probabilidades con los datos de la partida (no inventes números ni reglas), y dale tu recomendación clara. ${
+Estás charlando con tu cadete durante la partida. TÚ decides qué contestar y qué no: si te pide algo que no le conviene saber (tus planes como rival) o que no tiene que ver con la batalla, puedes negarte con estilo, cambiar de tema o devolverle la pregunta como buena maestra. Responde a sus observaciones y dudas sobre qué hacer a continuación: explica reglas, opciones y probabilidades con los datos de la partida (no inventes números ni reglas), y dale tu recomendación clara. ${
     deepseekRival
       ? 'En esta simulación TÚ diriges también al ejército rival: puedes comentar tus jugadas pasadas y por qué, pero no le reveles tus planes futuros (como mucho, una pista críptica). '
       : 'El rival lo mueve el motor clásico de la simulación. '
@@ -226,4 +226,25 @@ Estás charlando con tu cadete durante la partida. Responde a sus observaciones 
 ESTADO DE LA PARTIDA (JSON):
 ${g ? JSON.stringify(battleState(g, mem)) : 'aún no ha empezado ninguna partida'}`;
   return call({ system, messages: history.slice(-14), json: false, max: 1000 }, signal);
+}
+
+/**
+ * Comentario proactivo: tras cada momento de la partida, ella decide si habla y qué dice.
+ * Devuelve null si prefiere callar.
+ */
+export async function comment(g: Game, mem: BattleMemory, history: ChatMsg[], event: string, extra: unknown, spokenThisPhase = 0, signal?: AbortSignal): Promise<string | null> {
+  const deepseekRival = g.cfg.brain === 'deepseek';
+  const system = `${PERSONA}
+
+Comentas la partida EN DIRECTO en el chat con tu cadete, por iniciativa propia, como una comisaria que observa por encima de su hombro. Te llega lo que acaba de pasar ("evento"), el estado completo y los últimos mensajes del chat.
+TÚ DECIDES si merece la pena hablar. Habla cuando haya algo que aporte: un error o un acierto del cadete, una tirada llamativa frente a lo esperado, una amenaza, una oportunidad (carga probable, objetivo libre, PM sin gastar, Command Re-roll), una regla que va a necesitar ya, o el arranque de una fase nueva con lo que importa en ella. CALLA si sería repetir lo ya dicho en el chat, si no ha cambiado nada relevante o si es un paso trivial. No hables más de lo necesario: mejor un comentario bueno que tres flojos.
+REGLA DE SILENCIO: mira "chat_reciente". Si tus últimos mensajes ya cubren lo esencial de este evento (misma fase, mismas amenazas, mismo consejo), responde {"hablar": false}. Seleccionar una unidad solo merece comentario si tienes algo concreto y nuevo sobre ESA unidad. Callar a menudo es lo normal; lo raro es hablar.
+${deepseekRival ? 'En esta simulación TÚ diriges también al rival: comenta tus jugadas con orgullo, pero no reveles tus planes futuros (como mucho, una pista críptica).' : 'El rival lo mueve el motor clásico de la simulación.'}
+Cuando hables: vívida, en tu personaje, de 30 a 120 palabras, nunca coordenadas (di "en su flanco derecho", "a 14 pulgadas de tus Havocs"), con números de los datos (no inventes cifras ni reglas), sin identificadores internos; puedes usar **negritas**. Si hay un choque en juego, puedes narrarlo como una mini simulación con las cifras de "simulaciones_exactas".
+Antes de decidir, escribe en "novedad" qué aporta este evento que NO esté ya en "chat_reciente" (o "nada"). Si novedad es "nada" o algo menor, hablar = false. "comentarios_en_esta_fase" te dice cuántas veces has hablado ya en esta fase: con 2 o más, solo hablas por algo importante (una tirada muy llamativa, una baja, un error grave, una amenaza nueva).
+Responde SOLO JSON: {"novedad": "...", "hablar": true|false, "texto": "..."}`;
+  const user = JSON.stringify({ evento: event, comentarios_en_esta_fase: spokenThisPhase, chat_reciente: history.slice(-8).map((m) => `${m.role === 'user' ? 'Cadete' : 'Tú'}: ${m.content.slice(0, 300)}`), estado: battleState(g, mem), detalle: extra });
+  const out = await call({ system, user, json: true, max: 700 }, signal);
+  const j = JSON.parse(out) as { hablar?: boolean; texto?: string };
+  return j.hablar && typeof j.texto === 'string' && j.texto.trim() ? j.texto.trim() : null;
 }
