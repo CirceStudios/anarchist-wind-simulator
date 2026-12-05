@@ -110,6 +110,8 @@ export default function PlayMode({ onExit }: Props) {
   const [flash, setFlash] = useState(0);
   const [auto, setAuto] = useState(false);
   const [voiceOk, voiceOn] = useVoice();
+  const paceRef = useRef({ busy: false }); // película: ellas siguen comentando
+  const [frozen, setFrozen] = useState(false); // película: resultado analizado, espera a «Continuar»
   useEffect(() => () => hush(), []);
   const [music, setMusic] = useState(sfx.isMusicOn());
   const [effects, setEffects] = useState(sfx.isSfxOn());
@@ -291,8 +293,15 @@ export default function PlayMode({ onExit }: Props) {
   // Repetición automática
   useEffect(() => {
     if (!replay?.playing || revealing || roomBusy) return;
-    const t = setTimeout(replayForward, step?.roll ? 2200 : step?.free ? 500 : 1100);
-    return () => clearTimeout(t);
+    const isFilm = !!sessionRef.current?.g.cfg.film;
+    const t0 = Date.now();
+    const wait = step?.roll ? 3800 : step?.free ? 800 : 2000;
+    const id = setInterval(() => {
+      if (Date.now() - t0 < wait || (isFilm && paceRef.current.busy)) return; // en la película espera a que acaben de hablar
+      clearInterval(id);
+      replayForward();
+    }, 250);
+    return () => clearInterval(id);
   }, [replay, revealing, roomBusy, step, replayForward]);
 
   // El Cogitador al mando del rival: cuando la partida le pregunta, piensa con DeepSeek y responde.
@@ -422,9 +431,22 @@ export default function PlayMode({ onExit }: Props) {
 
   // Modo automático: los pasos sin decisiones avanzan solos.
   useEffect(() => {
+    setFrozen(false);
     if (!auto || !step || interactive || revealing || roomBusy || !running) return;
-    const t = setTimeout(() => advance(), step.roll ? 3200 : 2200);
-    return () => clearTimeout(t);
+    if (!sessionRef.current?.g.cfg.film) {
+      const t = setTimeout(() => advance(), step.roll ? 5000 : 3500);
+      return () => clearTimeout(t);
+    }
+    // Película: no avanza mientras comentan; tras cada RESULTADO se congela hasta que pulses «Continuar»
+    const t0 = Date.now();
+    const wait = step.roll ? 2600 : 1600; // da tiempo a que arranque su análisis
+    const id = setInterval(() => {
+      if (Date.now() - t0 < wait || paceRef.current.busy) return;
+      clearInterval(id);
+      if (step.roll) setFrozen(true);
+      else advance();
+    }, 250);
+    return () => clearInterval(id);
   }, [auto, step, interactive, revealing, roomBusy, advance]);
 
   useEffect(() => {
@@ -894,7 +916,14 @@ export default function PlayMode({ onExit }: Props) {
         {g && (
           <div className="lg:col-span-2">
             {g.cfg.film ? (
-              <FilmPanel g={g} step={step} mem={memRef.current} vox={voxRef.current} live={!replay} />
+              <>
+              <FilmPanel g={g} step={step} mem={memRef.current} vox={voxRef.current} live={!replay} pace={paceRef.current} />
+              {frozen && (
+                <button onClick={() => { setFrozen(false); advance(); }} className="pl-breath mx-auto -mt-1 block rounded-xl bg-gradient-to-r from-red-700 to-fuchsia-700 px-8 py-2 font-display text-base font-bold uppercase tracking-widest text-white shadow-lg ring-1 ring-white/30 hover:brightness-110">
+                  ▶ Continuar
+                </button>
+              )}
+              </>
             ) : (
               <CogitatorPanel g={g} selected={selected} mood={revealing ? 'preocupado' : step?.mood ?? 'pensando'} version={version} mem={memRef.current} />
             )}

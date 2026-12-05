@@ -2,20 +2,21 @@
 // letras aún «empapan» el papel (borrosas y tenues) y se secan al avanzar. Pausas en los signos de puntuación,
 // y una cola: cada mensaje espera a que el anterior termine y a que dé tiempo a leerlo.
 import { ReactNode, useEffect, useRef, useState } from 'react';
+import { speaking } from './voice';
 
 const WET = 14; // letras que aún están secándose
-const BASE_MS = 22; // ritmo de escritura (≈45 letras/s)
+const BASE_MS = 46; // ritmo de escritura pausado (≈20 letras/s, como quien habla)
 
 /** Pausa extra tras cada carácter: la pluma respira en la puntuación. */
 function pauseAfter(ch: string, next: string | undefined): number {
-  if (ch === '\n') return 380;
-  if ('.!?…'.includes(ch) && (!next || next === ' ' || next === '\n')) return 320;
-  if (',;:—'.includes(ch)) return 120;
+  if (ch === '\n') return 800;
+  if ('.!?…'.includes(ch) && (!next || next === ' ' || next === '\n')) return 700;
+  if (',;:—'.includes(ch)) return 260;
   return 0;
 }
 
 /** Tiempo para leer un mensaje ya escrito antes de pasar al siguiente. */
-export const readPause = (text: string) => Math.min(3200, 700 + text.split(/\s+/).length * 45);
+export const readPause = (text: string) => Math.min(9000, 1600 + text.split(/\s+/).length * 140);
 
 interface InkProps {
   text: string;
@@ -36,17 +37,25 @@ export function Ink({ text, streaming, hurry, onDone, startAt = 0, render }: Ink
   cb.current = onDone;
   useEffect(() => {
     if (n >= text.length) {
-      if (!streaming && !done.current) {
-        done.current = true;
-        const t = setTimeout(() => cb.current?.(), hurry ? 250 : readPause(text));
-        return () => clearTimeout(t);
-      }
-      return;
+      if (streaming || done.current) return;
+      // tiempo de lectura y, si hay voz, que termine de hablar (máx. 30 s); luego pasa al siguiente
+      let t: ReturnType<typeof setTimeout>;
+      const started = Date.now();
+      const finish = () => {
+        if (speaking() && Date.now() - started < 30_000) {
+          t = setTimeout(finish, 300);
+          return;
+        }
+        done.current = true; // se marca al avisar de verdad (si se cancela la espera, se vuelve a programar)
+        cb.current?.();
+      };
+      t = setTimeout(finish, hurry ? 900 : readPause(text));
+      return () => clearTimeout(t);
     }
     const backlog = text.length - n;
-    const step = hurry ? Math.max(3, Math.ceil(backlog / 40)) : backlog > 400 ? 2 : 1;
+    const step = hurry ? 2 : backlog > 600 ? 2 : 1;
     const end = Math.min(text.length, n + step);
-    const wait = BASE_MS + (hurry ? 0 : pauseAfter(text[end - 1], text[end]));
+    const wait = (hurry ? BASE_MS * 0.6 : BASE_MS) + pauseAfter(text[end - 1], text[end]) * (hurry ? 0.5 : 1);
     const t = setTimeout(() => setN(end), wait);
     return () => clearTimeout(t);
   }, [n, text, streaming, hurry]);
@@ -82,5 +91,5 @@ export function useInkQueue(count: number, instant: (i: number) => boolean) {
     if (cursor > count) setCursor(count); // la lista se ha recortado o reiniciado
   }, [cursor, count]);
   const advance = () => setCursor((c) => Math.min(count, c + 1));
-  return { cursor, advance, hurry: count - cursor > 2 };
+  return { cursor, advance, hurry: count - cursor > 5 };
 }

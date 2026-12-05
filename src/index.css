@@ -77,9 +77,9 @@
   15%, 75% { opacity: 1; transform: translate(-50%, 0) scale(1); }
   100% { opacity: 0; transform: translate(-50%, -10px) scale(1); }
 }
-.tb-card { animation: tb-card 0.45s cubic-bezier(.2,.9,.3,1.2) both; }
+.tb-card { animation: tb-card 0.8s cubic-bezier(.2,.9,.3,1.2) both; }
 @keyframes tb-card { from { opacity: 0; transform: translateY(12px) scale(0.97); } to { opacity: 1; transform: none; } }
-.tb-die { animation: tb-die 0.35s cubic-bezier(.2,.9,.3,1.4) both; }
+.tb-die { animation: tb-die 0.65s cubic-bezier(.2,.9,.3,1.4) both; }
 @keyframes tb-die { from { opacity: 0; transform: translateY(-14px) rotate(-90deg) scale(0.5); } to { opacity: 1; transform: none; } }
 
 /* Partida libre: sacudida del tablero y momentos cinematográficos */

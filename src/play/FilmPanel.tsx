@@ -1,7 +1,7 @@
 // Canal de vox del modo película: Circe (Caos) y el Cogitador (Imperio) se dan órdenes, se hablan y se maldicen.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Ink, useInkQueue } from './Ink';
-import { speak } from './voice';
+import { speak, speaking } from './voice';
 import type { Mood } from '../tutorial/scenes';
 import { BattleMemory } from './cogitatorAI';
 import { Avatar, Rich } from './CogitatorPanel';
@@ -15,6 +15,7 @@ interface Props {
   mem: BattleMemory;
   vox: VoxLine[]; // compartido con PlayMode (las IAs lo leen al decidir)
   live: boolean; // false en las repeticiones: no se llama a DeepSeek
+  pace: { busy: boolean }; // compartido con PlayMode: la película no avanza mientras ellas hablan
 }
 
 /** Sigilo de Circe: estrella del Caos en un círculo carmesí. */
@@ -26,7 +27,7 @@ function CirceSigil({ d, pulse }: { d: number; pulse?: boolean }) {
   );
 }
 
-export default function FilmPanel({ g, step, mem, vox, live }: Props) {
+export default function FilmPanel({ g, step, mem, vox, live, pace }: Props) {
   const [, setN] = useState(0);
   const bump = () => setN((n) => n + 1);
   const push = (l: VoxLine) => {
@@ -46,12 +47,20 @@ export default function FilmPanel({ g, step, mem, vox, live }: Props) {
     const l = vox[ink.cursor];
     if (!l || spoken.current >= ink.cursor) return;
     spoken.current = ink.cursor;
-    if (!l.quiet) speak(l.text, l.who);
+    speak(l.text, l.who); // todo con voz: órdenes, planes y análisis
   }, [ink.cursor, vox.length, vox]);
+  // ¿siguen hablando? (comentario en camino, texto por escribir o voz sonando)
+  useEffect(() => {
+    const id = setInterval(() => {
+      pace.busy = busy.current || ink.cursor < vox.length || speaking();
+    }, 200);
+    return () => clearInterval(id);
+  });
 
   // Órdenes y arengas que salen de la propia partida (quedan en el registro: también en las repeticiones)
   useEffect(() => {
     if (!step) return;
+    if (step.vox) push({ who: step.vox.who, text: step.vox.text, kind: 'duelo' });
     const r = step.radio ?? '';
     const m = /^(Circe|El Cogitador): «(.+)»$/s.exec(r);
     if (m) push({ who: m[1] === 'Circe' ? 'circe' : 'cogitador', text: m[2], kind: 'orden' });

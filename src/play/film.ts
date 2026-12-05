@@ -8,6 +8,7 @@ import { BattleMemory, unitLine } from './cogitatorAI';
 import type { AiAsk } from './flow';
 import { Game, PHASE_NAME, Side, squads, unitName } from './game';
 import * as Mi from './missions';
+import { detachmentDoc, DOCTRINE_NAME } from '../data/codex11';
 import type { SavedGame } from './session';
 
 export type Voice = 'circe' | 'cogitador';
@@ -120,8 +121,10 @@ const RULES = `Recibes en JSON el estado de la batalla desde TU bando, tu memori
 
 Juegas a GANAR como un gran general: coordina las unidades, concentra fuego, juega la primaria y tus secundarias, protege a tus personajes, anticipa al rival y usa tus lecciones. Elige UNA opción por unidad, SOLO entre las ids que te dan.
 
+Además, COMENTAS TU JUGADA POR EL VOX, como en una conversación natural con tu rival mientras jugáis: con calma, sin prisa, explicando qué vas a hacer en esta fase y POR QUÉ (qué amenaza ves, qué objetivo buscas, qué cálculo te convence, qué esperas que haga ella), igual que dos jugadoras veteranas que piensan en voz alta. Frases normales, de las que se dicen hablando; nada de discursos teatrales. Puedes soltar alguna pulla suave o una ironía, pero lo importante es el análisis táctico. Comenta también las SINERGIAS (qué líder va unido a qué escuadra y qué le aporta, cómo se combinan la regla de ejército, el destacamento y las Combat Doctrines, qué unidad cubre o prepara a otra) las ESTRATAGEMAS (las que acabáis de usar, las que tenéis en la recámara con los PM que quedan y cuándo conviene gastarlas) y los PACTOS OSCUROS de Circe (qué eligió, Lethal o Sustained y por qué, si pasó el chequeo, cuántas mortales se comió y si mereció la pena el riesgo). Esto es un escenario de prueba para estudiar la batalla al milímetro: sé concreta y didáctica.
+
 Responde SOLO con JSON:
-{"o":{"<id unidad>":"<id opción>"},"why":{"<id unidad>":"por qué, 1 frase en tu personaje (máx 160 caracteres)"},"arenga":"una frase corta por el vox, dirigida a tu rival para provocarle o maldecirle"}
+{"o":{"<id unidad>":"<id opción>"},"why":{"<id unidad>":"por qué, 1 frase (máx 160 caracteres)"},"comentario":"tu comentario táctico hablado de esta fase: 3 a 6 frases naturales (máx 750 caracteres)","arenga":"opcional: una frase corta para tu rival"}
 Nombres de unidades y reglas en inglés como en el juego; sin identificadores internos ni coordenadas en los textos.`;
 
 /** Plan de fase para el bando que pregunta (P = Circe, E = el Cogitador). Devuelve el JSON para el registro. */
@@ -135,8 +138,8 @@ export async function decideFilm(g: Game, ask: AiAsk, mem: BattleMemory, vox: Vo
     memoria: record(loadFilms(), me),
     duelo_reciente: vox.slice(-8).map((l) => `${NAME[l.who]}: ${l.text}`),
   };
-  const raw = await call({ system: `${persona(side)}\n\n${RULES}`, user: JSON.stringify(user), max: 1400 }, signal);
-  const j = JSON.parse(raw) as { o?: Record<string, string>; why?: Record<string, string>; arenga?: string };
+  const raw = await call({ system: `${persona(side)}\n\n${RULES}`, user: JSON.stringify(user), max: 1600 }, signal);
+  const j = JSON.parse(raw) as { o?: Record<string, string>; why?: Record<string, string>; arenga?: string; comentario?: string };
   const o: Record<string, string> = {};
   const why: Record<string, string> = {};
   for (const u of ask.units) {
@@ -146,7 +149,7 @@ export async function decideFilm(g: Game, ask: AiAsk, mem: BattleMemory, vox: Vo
       if (typeof j.why?.[u.id] === 'string') why[u.id] = j.why[u.id].slice(0, 240);
     }
   }
-  return JSON.stringify({ o, why, arenga: typeof j.arenga === 'string' ? j.arenga.slice(0, 220) : undefined });
+  return JSON.stringify({ o, why, comentario: typeof j.comentario === 'string' ? j.comentario.slice(0, 900) : undefined, arenga: typeof j.arenga === 'string' ? j.arenga.slice(0, 220) : undefined });
 }
 
 /** Duelo de vox: tras algo que pasa en la mesa, ellas deciden si se dicen algo (y se maldicen). */
@@ -154,23 +157,29 @@ export async function banter(g: Game, mem: BattleMemory, vox: VoxLine[], event: 
   const system = `Escribes el CANAL DE VOX entre dos IAs que se enfrentan en una batalla de Warhammer 40.000 (11ª edición):
 — ${CIRCE}
 — ${COGITADOR}
-Se comunican y se maldicen: pullas, maldiciones grimdark creativas, amenazas teatrales, burlas sobre las tiradas, orgullo herido, algún momento de respeto a regañadientes. Circe trata al Cogitador de vieja tele oxidada, carcelera, perra del Trono…; el Cogitador a Circe de hereje, error de compilación, niña de la disformidad… Varía los insultos, no repitas los del "vox_reciente".
-Te llega lo que acaba de pasar ("evento") y el marcador. DECIDE si merece una réplica: habla tras golpes duros, bajas, tiradas llamativas, objetivos tomados, el arranque de una ronda o una provocación pendiente. Si es un paso trivial o ya se dijo algo parecido, devuelve "lineas": [].
-Cuando hablen: 1 a 3 líneas alternas, cada una de 1 a 2 frases (máx 220 caracteres), basadas en los hechos (no inventes bajas ni números). Español de España; nombres de unidades en inglés; sin coordenadas ni identificadores internos.
+Hablan entre ellas durante TODA la partida como en una conversación natural de dos jugadoras veteranas: con calma y tono pausado, comentando tácticamente lo que acaba de pasar, qué significa para la batalla (objetivos, puntos, amenazas, qué unidad queda expuesta, qué tirada ha cambiado las cuentas) y qué piensa hacer cada una a continuación y por qué. Comenta también las SINERGIAS (qué líder va unido a qué escuadra y qué le aporta, cómo se combinan la regla de ejército, el destacamento y las Combat Doctrines, qué unidad cubre o prepara a otra) las ESTRATAGEMAS (las que acabáis de usar, las que tenéis en la recámara con los PM que quedan y cuándo conviene gastarlas) y los PACTOS OSCUROS de Circe (qué eligió, Lethal o Sustained y por qué, si pasó el chequeo, cuántas mortales se comió y si mereció la pena el riesgo). Esto es un escenario de prueba para estudiar la batalla al milímetro: sé concreta y didáctica. Se escuchan y se contestan: una comenta y la otra responde a lo que ha dicho. De vez en cuando sueltan una pulla, una ironía o una maldición grimdark (Circe llama al Cogitador vieja tele oxidada o carcelera; el Cogitador a Circe hereje o error de compilación), pero sin teatro: suena a charla real, no a discurso. No repitas frases del "vox_reciente".
+Te llega lo que acaba de pasar ("evento"), el marcador y el contexto. Casi siempre hay algo que comentar. Si el evento trae RESULTADOS (tiradas, bajas, cargas, objetivos), hablan SIEMPRE LAS DOS, analizándolos. Solo devuelve "lineas": [] si de verdad no ha pasado nada nuevo.
+Cuando hablen: 2 a 4 líneas alternas, cada una de 2 a 4 frases naturales (máx 420 caracteres), basadas en los hechos (no inventes bajas ni números). Español de España; nombres de unidades y reglas en inglés; sin coordenadas ni identificadores internos.
 Responde SOLO JSON: {"lineas":[{"quien":"circe"|"cogitador","texto":"..."}]}`;
   const user = JSON.stringify({
     evento: event,
     marcador: `Caos (Circe) ${g.vp.P} – ${g.vp.E} Imperio (el Cogitador), ronda ${g.round}/5, fase ${PHASE_NAME[g.phase] ?? g.phase}`,
-    unidades_vivas: { caos: squads(g, 'P').map(unitName), imperio: squads(g, 'E').map(unitName) },
+    unidades_vivas: { caos: squads(g, 'P').map((id) => unitLine(g, id)), imperio: squads(g, 'E').map((id) => unitLine(g, id)) },
+    contexto: {
+      caos: 'Renegade Raiders (Raiders and Reavers: [ASSAULT] y +1 FP contra unidades en objetivo) · regla de ejército Dark Pacts',
+      imperio: g.detachments?.length ? `${g.detachments.map((d) => detachmentDoc(d)?.name).join(' + ')} · Combat Doctrines${g.doctrine ? ` (activa: ${DOCTRINE_NAME[g.doctrine]})` : ''}` : battle().scenario.faction,
+      puntos_de_mando: { circe: g.cp.P, cogitador: g.cp.E },
+      estratagemas_usadas_por_circe: g.stats.strats,
+    },
     tiradas_recientes: mem.rolls.slice(-4),
     vox_reciente: vox.slice(-10).map((l) => `${NAME[l.who]}: ${l.text}`),
   });
-  const raw = await call({ system, user, max: 600 }, signal);
+  const raw = await call({ system, user, max: 1200 }, signal);
   const j = JSON.parse(raw) as { lineas?: { quien?: string; texto?: string }[] };
   return (j.lineas ?? [])
     .filter((l) => (l.quien === 'circe' || l.quien === 'cogitador') && typeof l.texto === 'string' && l.texto.trim())
-    .slice(0, 3)
-    .map((l) => ({ who: l.quien as Voice, text: l.texto!.trim().slice(0, 300), kind: 'duelo' as const }));
+    .slice(0, 4)
+    .map((l) => ({ who: l.quien as Voice, text: l.texto!.trim().slice(0, 500), kind: 'duelo' as const }));
 }
 
 /** Al acabar: cada una escribe sus lecciones y su veredicto; la batalla entra en el registro con su grabación. */

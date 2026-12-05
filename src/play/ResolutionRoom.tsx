@@ -117,7 +117,7 @@ export default function ResolutionRoom({ g, step, nameOf, speed, onSpeed, onCont
     if (done || speed !== 'cine') return;
     const st = stages[si];
     const n = st.kind === 'result' ? 0 : diceOf(r, st).length;
-    const ms = st.kind === 'dmg' ? 1100 : st.kind === 'dice' ? 1400 : Math.min(1700, 600 + n * 70);
+    const ms = st.kind === 'dmg' ? 2000 : st.kind === 'dice' ? 2400 : Math.min(3200, 1200 + n * 120); // pausado: da tiempo a ver cada dado
     if (st.kind !== 'dmg') sfx.dice();
     const t = setTimeout(() => setSi((x) => x + 1), ms);
     return () => clearTimeout(t);
@@ -246,7 +246,7 @@ function diceOf(r: RollResult, st: Stage): Die[] {
 function DieFace({ d, enemy, i, n, big, animate }: { d: Die; enemy: boolean; i: number; n: number; big?: boolean; animate: boolean }) {
   // d.ok = éxito de quien ataca: verde si atacas tú, rojo si ataca el rival
   const lit = d.ok ? (enemy ? 'bg-red-500 text-black' : 'bg-emerald-500 text-black') : 'bg-slate-700 text-slate-400';
-  const step = Math.min(70, 1100 / Math.max(1, n));
+  const step = Math.min(130, 1900 / Math.max(1, n));
   return (
     <div
       title={d.note}

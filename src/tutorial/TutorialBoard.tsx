@@ -308,7 +308,7 @@ export default function TutorialBoard({
               className={onUnitClick && visible && !destroyed ? 'cursor-pointer' : undefined}
               style={{
                 transform: `translate(${p.x}px, ${p.y}px)`,
-                transition: 'transform 1.4s cubic-bezier(.45,.05,.25,1), opacity .6s',
+                transition: 'transform 2.4s cubic-bezier(.45,.05,.25,1), opacity 1s',
                 opacity: visible ? (focused ? 1 : 0.35) : 0,
               }}
             >
@@ -425,7 +425,7 @@ export default function TutorialBoard({
           left: `${(target.x / W) * 100}%`,
           top: `${(target.y / H) * 100}%`,
           transform: 'translate(-50%, -60%)',
-          transition: 'left 1.5s cubic-bezier(.45,.05,.25,1), top 1.5s cubic-bezier(.45,.05,.25,1)',
+          transition: 'left 2.5s cubic-bezier(.45,.05,.25,1), top 2.5s cubic-bezier(.45,.05,.25,1)',
           zIndex: 20,
         }}
       >

@@ -89,6 +89,7 @@ export interface AiAsk {
 export interface Step {
   title?: string;
   aiAsk?: AiAsk; // el rival DeepSeek decide: la interfaz responde con su plan (JSON) y queda en el registro
+  vox?: { who: 'circe' | 'cogitador'; text: string }; // película: una de ellas explica su plan por el vox
   say?: string;
   mood?: Mood;
   radio?: string;
@@ -1207,6 +1208,7 @@ interface AiPlan {
   o: Record<string, string>; // unidad → opción elegida
   why: Record<string, string>; // unidad → por qué
   arenga?: string;
+  comentario?: string; // película: explicación táctica de la fase, en conversación
 }
 
 /** Lee la respuesta del comandante (JSON). Vacía o rota: el motor decide como siempre. */
@@ -1214,7 +1216,7 @@ function parsePlan(a: Answer): AiPlan | null {
   if (typeof a !== 'string' || !a.startsWith('{')) return null;
   try {
     const j = JSON.parse(a) as Partial<AiPlan>;
-    return { o: j.o ?? {}, why: j.why ?? {}, arenga: typeof j.arenga === 'string' ? j.arenga : undefined };
+    return { o: j.o ?? {}, why: j.why ?? {}, arenga: typeof j.arenga === 'string' ? j.arenga : undefined, comentario: typeof j.comentario === 'string' ? j.comentario : undefined };
   } catch {
     return null;
   }
@@ -1409,7 +1411,10 @@ function* askBrain(g: Game, ask: AiAsk): Generator<Step, AiPlan | null, Answer> 
   if (!ask.units.length) return null;
   const who = ask.side === 'P' ? 'Circe' : film() ? 'El Cogitador' : boss();
   const a = yield { title: `${who} piensa…`, aiAsk: ask, say: `${who} estudia el campo de batalla: ${PHASE_NAME[ask.phase]}.`, mood: 'pensando' };
-  return parsePlan(a);
+  const plan = parsePlan(a);
+  const talk = plan?.comentario?.replace(/\s+/g, ' ').trim().slice(0, 900);
+  if (film() && talk) yield { title: `${who} · ${PHASE_NAME[ask.phase]}`, vox: { who: ask.side === 'P' ? 'circe' : 'cogitador', text: talk }, say: `${who} explica su plan por el vox.`, mood: 'pensando' };
+  return plan;
 }
 
 // ───────────── Modo película: Circe (Caos) contra el Cogitador (Imperio) ─────────────
