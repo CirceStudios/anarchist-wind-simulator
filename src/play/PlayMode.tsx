@@ -246,7 +246,7 @@ export default function PlayMode({ onExit }: Props) {
     if (!s || !r || r.idx >= r.saved.log.length) return;
     const inp = r.saved.log[r.idx];
     if (inp.k === 'next') s.next(inp.a, inp.cp);
-    else if (inp.k === 'arm') s.arm(inp.on);
+    else if (inp.k === 'arm') s.arm(inp.on, inp.key);
     else {
       s.startAction(inp.unit, inp.action);
       setSelected(squadOf(s.g, inp.unit));
@@ -558,7 +558,7 @@ export default function PlayMode({ onExit }: Props) {
               title="Puntos de Mando (rival) · clic: menú de estratagemas"
             >
               ⚡ {g.cp.P} PM <span className="text-xs font-normal text-blue-300">· rival {g.cp.E}</span>
-              {g.cmdArmed && <span className="ml-1.5 rounded bg-emerald-500 px-1 text-[10px] text-black">↻ RE-ROLL LISTO</span>}
+              {(g.cmdArmed || !!g.armed?.length) && <span className="ml-1.5 rounded bg-emerald-500 px-1 text-[10px] text-black">✔ {(g.armed?.length ?? 0) + (g.cmdArmed ? 1 : 0)} PREPARADA{(g.armed?.length ?? 0) + (g.cmdArmed ? 1 : 0) > 1 ? 'S' : ''}</span>}
             </button>
           )}
           <button
@@ -608,11 +608,15 @@ export default function PlayMode({ onExit }: Props) {
       {stratOpen && g && session && (
         <StratagemMenu
           g={g}
-          selected={selected}
-          busy={busy || !step?.free}
-          onArm={(on) => {
-            session.arm(on);
+          step={step ?? null}
+          busy={busy || revealing || inRoom}
+          onArm={(on, key) => {
+            session.arm(on, key);
             refresh();
+          }}
+          onAnswer={(id) => {
+            setStratOpen(false);
+            advance(id);
           }}
           onUse={(unit, action) => {
             if (session.busy) return;
@@ -809,7 +813,7 @@ export default function PlayMode({ onExit }: Props) {
             )}
             {running && !replay && (
               <button onClick={() => setStratOpen(true)} className="rounded-lg border border-amber-500/40 bg-amber-950/30 px-4 py-1.5 font-semibold text-amber-200 hover:bg-amber-900/40" title="Todas tus estratagemas: cuándo se usan y si puedes ahora">
-                📜 Estratagemas{g?.cmdArmed ? ' · ↻' : ''}
+                📜 Estratagemas{g && (g.cmdArmed || g.armed?.length) ? ` · ✔${(g.armed?.length ?? 0) + (g.cmdArmed ? 1 : 0)}` : ''}
               </button>
             )}
             {running && (

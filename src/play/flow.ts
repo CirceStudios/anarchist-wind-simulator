@@ -58,6 +58,7 @@ import {
   unitName,
   unitValue,
   updateControl,
+  takeArmed,
   useStrat,
   weaponsInRange,
   weaponsOf,
@@ -432,7 +433,7 @@ function* moveFlow(g: Game, id: string, mode: 'move' | 'advance' | 'fallback'): 
       fixed = true;
     }
     if (!fixed && id === 'lord_discordant' && canUse(g, 'P', 'warpcharged')) {
-      const a = yield {
+      const a = takeArmed(g, 'warpcharged') ? 'yes' : yield {
         say: 'Vas a avanzar con el Lord Discordant. ¿Usas WARPCHARGED ENGINES (1 PM) para sumar +6" seguros en vez de tirar el dado?',
         choice: [
           { id: 'yes', label: `Warpcharged Engines (1 PM): ${M + 6}" fijos`, tone: 'purple' },
@@ -872,12 +873,14 @@ function* askPrecision(g: Game, id: string, t: string): Generator<Step, string[]
   if (chars.length && canUse(g, 'P', 'epic')) opts.push({ id: 'epic', label: 'Epic Challenge (1 PM)', hint: `las armas de tu PERSONAJE ganan Precision: todas a por ${leaderName(t)}`, tone: 'gold' });
   if (onObj && canUse(g, 'P', 'scour')) opts.push({ id: 'scour', label: 'Scour and Seize (1 PM)', hint: `el rival pisa un objetivo: TODA la unidad gana Precision`, tone: 'gold' });
   if (opts.length === 1) return [];
-  const a = yield {
+  const pre = opts.some((o) => o.id === 'epic') && takeArmed(g, 'epic') ? 'epic' : opts.some((o) => o.id === 'scour') && takeArmed(g, 'scour') ? 'scour' : null;
+  const a = pre ?? (yield {
     say: `${unitName(t)} protege a ${leaderName(t)} (${tu.leaderWounds} heridas). Con PRECISION puedes saltarte a los guardaespaldas y atacarle directamente.`,
     choice: opts,
     focus: [id, t],
     mood: 'malvado',
-  };
+  });
+  if (pre) yield { title: pre === 'epic' ? 'Epic Challenge' : 'Scour and Seize', say: `Usas ${pre === 'epic' ? 'EPIC CHALLENGE' : 'SCOUR AND SEIZE'} (1 PM, preparada desde el menú): a por ${leaderName(t)}.`, focus: [id, t], mood: 'malvado' };
   if (a === 'inherent') return inherent.map((e) => e.w.id);
   if (a === 'epic') {
     useStrat(g, 'P', 'epic');
@@ -937,7 +940,7 @@ function* fightOne(g: Game, id: string): Generator<Step, void, Answer> {
     t = aiMeleeTarget(g, id);
     if (canUse(g, 'P', 'obdurate')) {
       const e = expected(g, id, t, 'MELEE', {}, 20);
-      const a = yield {
+      const a = takeArmed(g, 'obdurate') ? 'yes' : yield {
         title: `${unitName(id)} ataca a ${unitName(t)}`,
         say: `Te van a pegar (~${e.dmg.toFixed(1)} de daño esperado). ¿UNFAILINGLY OBDURATE (1 PM)? Su FP empeora en 1 toda la fase. Te quedan ${g.cp.P} PM.`,
         choice: [
@@ -1019,7 +1022,7 @@ function* fightPhase(g: Game, side: Side): Flow {
       const u = g.units[id];
       if (!u.fought || u.alive <= 0 || !canUse(g, 'P', 'raiders')) continue;
       const max = keywordsOf(id).includes('MOUNTED') ? 12 : 6;
-      const a = yield {
+      const a = takeArmed(g, 'raiders') ? 'yes' : yield {
         say: `¿OPPORTUNISTIC RAIDERS (1 PM) con ${unitName(id)}? Se retira hasta ${max}" y no se queda trabada en el turno rival.`,
         choice: [
           { id: 'yes', label: `Retirarse ${max}" (1 PM)`, tone: 'gold' },
@@ -1420,7 +1423,7 @@ function* enemyShot(g: Game, id: string, t: string, why = ''): Generator<Step, v
     let penalty = false;
     if (canUse(g, 'P', 'obdurate')) {
       const e = expected(g, id, t, 'RANGED', {}, 20);
-      const a = yield {
+      const a = takeArmed(g, 'obdurate') ? 'yes' : yield {
         title: `${unitName(id)} apunta a ${unitName(t)}`,
         say: `Daño esperado: ~${e.dmg.toFixed(1)}${e.killChance > 0.05 ? ` (${Math.round(e.killChance * 100)}% de que la destruyan)` : ''}. ¿UNFAILINGLY OBDURATE (1 PM)? Te quedan ${g.cp.P} PM.`,
         choice: [

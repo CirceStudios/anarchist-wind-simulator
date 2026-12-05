@@ -89,6 +89,7 @@ export interface Game {
   objs: ObjectiveMarker[]; // objetivos que siguen en la mesa (algunas misiones los mueven o queman)
   ms: MissionState;
   cmdArmed?: boolean; // Command Re-roll preparado desde el menú de estratagemas
+  armed?: string[]; // otras estratagemas preparadas desde el menú: se gastan solas al llegar su momento
 }
 
 export type Difficulty = 'recluta' | 'veterano' | 'senor';
@@ -656,6 +657,13 @@ export function placeInContact(g: Game, id: string, target: string) {
 
 export function canUse(g: Game, side: Side, key: string, cost = 1): boolean {
   return g.cp[side] >= cost && !g.used.includes(`${side}:${key}`);
+}
+
+/** ¿Está preparada (desde el menú) y se puede pagar? Si es así, la retira de las preparadas. */
+export function takeArmed(g: Game, key: string, cost = 1): boolean {
+  if (!g.armed?.includes(key) || !canUse(g, 'P', key, cost)) return false;
+  g.armed = g.armed.filter((k) => k !== key);
+  return true;
 }
 
 export function useStrat(g: Game, side: Side, key: string, cost = 1) {

@@ -9,7 +9,7 @@ import { Difficulty, Game, newGame } from './game';
 export type Input =
   | { k: 'next'; a?: Answer; cp: boolean } // cp = punto de control (una decisión tuya)
   | { k: 'action'; unit: string; action: string }
-  | { k: 'arm'; on: boolean }; // Command Re-roll preparado / retirado desde el menú
+  | { k: 'arm'; on: boolean; key?: string }; // estratagema preparada / retirada desde el menú (sin key: Command Re-roll)
 
 const isCheckpoint = (i: Input) => i.k === 'action' || i.k === 'arm' || i.cp;
 
@@ -89,10 +89,16 @@ export class Session {
   }
 
   /** Prepara (o retira) el Command Re-roll: se gasta en la próxima tirada fallida que pueda repetir. */
-  arm(on: boolean) {
+  arm(on: boolean, key?: string) {
     if (this.done) return;
-    this.log.push({ k: 'arm', on });
-    this.g.cmdArmed = on;
+    if (!key || key === 'reroll') {
+      this.log.push({ k: 'arm', on });
+      this.g.cmdArmed = on;
+      return;
+    }
+    this.log.push({ k: 'arm', on, key });
+    const rest = (this.g.armed ?? []).filter((k) => k !== key);
+    this.g.armed = on ? [...rest, key] : rest;
   }
 
   private advanceFlow(a: Answer) {
@@ -136,7 +142,7 @@ export class Session {
     const out = new Session(s.seed, s.mission, s.difficulty, s.cfg);
     for (const inp of log) {
       if (inp.k === 'next') out.next(inp.a, inp.cp);
-      else if (inp.k === 'arm') out.arm(inp.on);
+      else if (inp.k === 'arm') out.arm(inp.on, inp.key);
       else out.startAction(inp.unit, inp.action);
     }
     return out;
