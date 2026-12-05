@@ -793,6 +793,178 @@ function aiPrefers(_g: Game, a: SecKey, b: SecKey): SecKey {
   return bad(a) <= bad(b) ? a : b;
 }
 
+// ───────────── IA: jugar sus propias secundarias ─────────────
+
+const hasAction = (g: Game, side: Side, key: string) =>
+  g.ms.actions.some((a) => a.side === side && a.key === key) || g.ms.done.some((d) => d.side === side && d.key === key);
+
+/** Cuánto le interesa a la IA tener esta unidad AQUÍ por sus secundarias (la unidad ya está colocada en el punto). */
+export function aiSecondaryBonus(g: Game, id: string, side: Side): number {
+  const hand = g.ms.hand[side];
+  if (!hand.length) return 0;
+  let s = 0;
+  const onObj = objInRange(g, id);
+  const dC = distToCenter(g, id);
+  const others = squads(g, side).filter((x) => x !== id);
+  for (const c of hand) {
+    switch (c.key) {
+      case 'tempting': {
+        const o = g.objs.find((x) => x.id === c.obj);
+        if (!o) break;
+        if (onObj.some((x) => x.id === o.id)) s += 10;
+        else s -= Math.min(...squadModels(g, id).map((m) => Math.hypot(m.x - o.x, m.y - o.y))) * 0.12;
+        break;
+      }
+      case 'behind':
+        if (whollyIn(g, id, 'E', side)) s += 7;
+        else if (anyIn(g, id, 'E', side)) s += 2;
+        break;
+      case 'denial':
+        s += dC <= 3 ? 6 : -dC * 0.1;
+        break;
+      case 'locus':
+        if (!hasAction(g, side, 'locus')) s += anyIn(g, id, 'E', side) ? 4 : dC <= 6 ? 2.5 : 0;
+        break;
+      case 'might':
+        if (whollyIn(g, id, 'NML', side)) s += 3;
+        break;
+      case 'fronts': {
+        if (dC <= 6) break;
+        const pts = squadModels(g, id);
+        const q = new Set(pts.map((m) => (m.x < CENTER.x ? 0 : 1) + (m.y < CENTER.y ? 0 : 2)));
+        if (q.size !== 1) break;
+        const mine = [...q][0];
+        const taken = others.some((o) => distToCenter(g, o) > 6 && squadModels(g, o).every((m) => (m.x < CENTER.x ? 0 : 1) + (m.y < CENTER.y ? 0 : 2) === mine));
+        if (!taken) s += 3;
+        break;
+      }
+      case 'nml':
+        if (onObj.some((o) => objZoneFor(o, side) === 'NML')) s += 5;
+        break;
+      case 'lines':
+        if (onObj.some((o) => objZoneFor(o, side) === 'NML')) s += 3;
+        if (onObj.some((o) => objZoneFor(o, side) === 'P')) s += 2;
+        break;
+      case 'stronghold':
+        if (onObj.some((o) => objZoneFor(o, side) === 'P')) s += 3;
+        break;
+      case 'storm':
+        if (onObj.some((o) => g.control[o.id] === other(side))) s += 5;
+        break;
+      case 'cleanse':
+        if (onObj.some((o) => objZoneFor(o, side) !== 'P')) s += 4;
+        break;
+      case 'sabotage':
+        if (!hasAction(g, side, 'sabotage') && inTerrain(g, id) && !anyIn(g, id, 'P', side)) s += anyIn(g, id, 'E', side) ? 6 : 4;
+        break;
+      case 'recover': {
+        const used = g.ms.actions.filter((a) => a.key === 'recover' && a.side === side).map((a) => a.area);
+        if ((['P', 'NML', 'E'] as Area[]).some((a) => !used.includes(a) && whollyIn(g, id, a, side))) s += 1.5;
+        break;
+      }
+    }
+  }
+  return s;
+}
+
+/** PV que le daría a la IA destruir esta unidad (por sus secundarias de matar). */
+export function aiKillBonus(g: Game, side: Side, target: string): number {
+  let s = 0;
+  for (const c of g.ms.hand[side]) {
+    switch (c.key) {
+      case 'assassination':
+        if (isCharacterUnit(target) || hasLeader(g.units[target])) s += 5;
+        break;
+      case 'cull':
+        if (keywordsOf(target).includes('INFANTRY') && battle().infos[target].models >= 13) s += 5;
+        break;
+      case 'bringdown':
+        if (isVehicle(target)) s += 4;
+        break;
+      case 'marked':
+        if (c.alpha?.includes(target)) s += 5;
+        else if (c.gamma === target) s += 2;
+        break;
+      case 'prisoners':
+        s += 2;
+        break;
+      case 'overwhelming':
+        if (g.ms.startOnObj.includes(target)) s += 3;
+        break;
+    }
+  }
+  return s;
+}
+
+/** PV que espera sacar la IA si empieza esta acción. */
+export function aiActionValue(g: Game, id: string, side: Side, off: ActionOffer): number {
+  switch (off.key) {
+    case 'burn': {
+      const o = g.objs.find((x) => x.id === off.obj);
+      return o && objZoneFor(o, side) === 'E' ? 8 : 4;
+    }
+    case 'terraform':
+      return 3;
+    case 'cleanse':
+      return 4;
+    case 'sabotage':
+      return anyIn(g, id, 'E', side) ? 6 : 3;
+    case 'locus':
+      return anyIn(g, id, 'E', side) ? 4 : distToCenter(g, id) <= 6 ? 2 : 0;
+    case 'recover':
+      return 2.5;
+    case 'comms':
+    case 'extraction':
+      return 3;
+    case 'selfpres':
+      return minEnemyDist(g, id, side) > 18 ? 3 : 0;
+  }
+  return 0;
+}
+
+/** Qué secundaria ve más difícil la IA (para descartarla por 1 PM), o -1 si todas le sirven. */
+export function aiDiscardIndex(g: Game, side: Side): number {
+  const hand = g.ms.hand[side];
+  const opp = other(side);
+  const mine = squads(g, side);
+  const reach = (p: Pos) => Math.min(99, ...mine.map((id) => Math.min(...squadModels(g, id).map((m) => Math.hypot(m.x - p.x, m.y - p.y)))));
+  const outlook = (c: Card): number => {
+    switch (c.key) {
+      case 'tempting': {
+        const o = g.objs.find((x) => x.id === c.obj);
+        return !o ? 0 : reach(o) <= 10 ? 0.6 : reach(o) <= 18 ? 0.35 : 0.1;
+      }
+      case 'behind':
+        return mine.some((id) => anyIn(g, id, 'E', side)) ? 0.7 : mine.some((id) => squadModels(g, id).some((m) => areaOfPoint({ x: m.x + (side === 'E' ? -10 : 10), y: m.y }) === opp)) ? 0.4 : 0.15;
+      case 'assassination':
+        return charactersAlive(g, opp) === 0 ? 1 : 0.35;
+      case 'marked':
+        return 0.4;
+      case 'stronghold':
+        return controlled(g, side, 'P').length ? 0.8 : 0.3;
+      case 'denial':
+      case 'locus':
+        return reach(CENTER) <= 10 ? 0.5 : 0.2;
+      case 'sabotage':
+      case 'cleanse':
+      case 'recover':
+        return 0.45;
+      default:
+        return 0.5;
+    }
+  };
+  let worst = -1;
+  let low = 0.25; // solo descarta lo que ve casi imposible
+  hand.forEach((c, i) => {
+    const v = outlook(c);
+    if (v < low) {
+      low = v;
+      worst = i;
+    }
+  });
+  return worst;
+}
+
 // ───────────── evaluación de secundarias ─────────────
 
 type When = 'yourEnd' | 'eitherEnd' | 'oppEnd' | 'active';

@@ -46,11 +46,11 @@ const MAP_NAME: Record<DeploymentMapType, string> = {
 function loadConfig(): BattleConfig {
   try {
     const c = JSON.parse(localStorage.getItem(CONFIG_KEY) ?? 'null');
-    if (c && typeof c.scenario === "number") return { ...DEFAULT_CONFIG, ...c, loadout: { ...DEFAULT_CONFIG.loadout, ...c.loadout }, mission: { ...DEFAULT_CONFIG.mission, ...c.mission, twist: 'none', challenger: false }, heavyInRuins: true }; // giros y Challenger desactivados; vehículos en ruinas
+    if (c && typeof c.scenario === "number") return { ...DEFAULT_CONFIG, ...c, loadout: { ...DEFAULT_CONFIG.loadout, ...c.loadout }, mission: { ...DEFAULT_CONFIG.mission, ...c.mission, twist: 'none', challenger: false }, heavyInRuins: true, aiSecondaries: true }; // giros y Challenger desactivados; vehículos en ruinas
   } catch {
     /* config por defecto */
   }
-  return { ...DEFAULT_CONFIG, heavyInRuins: true };
+  return { ...DEFAULT_CONFIG, heavyInRuins: true, aiSecondaries: true };
 }
 
 /** Configuración pedida por la URL (?rival=N&mapa=...&despliegue=0), para probar. */

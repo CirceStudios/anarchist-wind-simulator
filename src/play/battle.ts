@@ -37,6 +37,7 @@ export interface BattleConfig {
   loadout: Record<string, string>;
   deploy: boolean; // despliegue propio antes de empezar
   mission: MissionConfig;
+  aiSecondaries?: boolean; // la IA juega sus secundarias (partidas guardadas antiguas: no, para no cambiar lo ya jugado)
   heavyInRuins?: boolean; // 11ª: todas las unidades pueden atravesar ruinas y quedarse dentro (partidas guardadas antiguas: no)
 }
 

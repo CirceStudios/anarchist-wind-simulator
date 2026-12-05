@@ -101,6 +101,8 @@ function line(k: string): string {
 }
 
 const boss = () => battle().commander.name;
+/** La IA juega sus secundarias (en partidas guardadas con versiones anteriores, no: así no cambia lo ya jugado). */
+const aiSec = () => !!battle().cfg.aiSecondaries;
 
 // ───────────── twists que tocan las cargas y el movimiento ─────────────
 
@@ -1043,6 +1045,9 @@ function scoreSpot(g: Game, id: string, p: Pos, role: Role): number {
     }
     if (role === 'assault' && d <= chargeRange(g)) bestCharge = Math.max(bestCharge, value * chargeP(g, Math.ceil(d - 1)));
   }
+  // sus secundarias: centro, zona rival, objetivos concretos, ruinas para sabotear...
+  const secW = role === 'gun' ? 0.4 : role === 'guardian' ? 0.6 : 1;
+  if (aiSec()) s += Mi.aiSecondaryBonus(g, id, 'E') * secW;
   for (const m of members(g, id)) {
     m.x -= dx;
     m.y -= dy;
@@ -1084,7 +1089,7 @@ function aiShootTarget(g: Game, id: string): string | null {
     if (only && !only.includes(t)) continue;
     if (!canSee(g, id, t) || !weaponsInRange(g, id, t, 'RANGED').length) continue;
     const e = expected(g, id, t, 'RANGED', {}, 16);
-    const v = e.dmg * unitValue(t) + e.killChance * 8 + (objectiveOf(g, t) ? 1 : 0);
+    const v = e.dmg * unitValue(t) + e.killChance * (8 + (aiSec() ? Mi.aiKillBonus(g, 'E', t) * 1.5 : 0)) + (objectiveOf(g, t) ? 1 : 0);
     if (v > bestV) {
       bestV = v;
       best = t;
@@ -1184,10 +1189,20 @@ function* enemyTurn(g: Game): Flow {
   for (const id of squads(g, 'E')) {
     if ((isEngaged(g, id) && g.ms.twist !== 'blank') || g.units[id].alive <= 0) continue;
     const t = aiShootTarget(g, id);
-    // acción de la primaria: si no tiene a quién disparar con provecho, la hace
+    // acciones (de la primaria o de sus secundarias): si vale más que su disparo, la hace
     const prim = Mi.PRIMARIES[g.ms.primary].action;
-    const off = prim ? Mi.actionOffers(g, id, 'E').find((o) => o.key === prim.key) : undefined;
-    if (off && (!t || expected(g, id, t, 'RANGED', {}, 12).dmg < 3)) {
+    const offers = aiSec()
+      ? Mi.actionOffers(g, id, 'E')
+          .map((o) => ({ o, v: Mi.aiActionValue(g, id, 'E', o) }))
+          .filter((x) => x.v >= 2)
+          .sort((a, b) => b.v - a.v)
+      : Mi.actionOffers(g, id, 'E') // partidas antiguas: solo la acción de la primaria, como antes
+          .filter((o) => prim && o.key === prim.key)
+          .slice(0, 1)
+          .map((o) => ({ o, v: 0 }));
+    const off = offers[0]?.o;
+    const shotDmg = off && t ? expected(g, id, t, 'RANGED', {}, 12).dmg : 0;
+    if (off && (!t || shotDmg < 3 || (aiSec() && offers[0].v >= 5 && shotDmg < 5))) {
       const txt = Mi.startAction(g, 'E', id, off);
       yield { title: 'Acción rival', say: `${txt.replace(/^/, '')}`, focus: [id], guide: off.obj ?? id, mood: 'preocupado' };
       continue;
@@ -1237,7 +1252,8 @@ function* enemyTurn(g: Game): Flow {
     if (u.alive <= 0 || isEngaged(g, id) || roleOf(g, id) !== 'assault') continue;
     const cands = squads(g, 'P').filter((t) => squadEdge(g, id, t) <= chargeRange(g));
     if (!cands.length) continue;
-    const t = cands.sort((a, b) => unitValue(b) * chargeP(g, chargeNeeded(g, id, b)) - unitValue(a) * chargeP(g, chargeNeeded(g, id, a)))[0];
+    const worth = (x: string) => (unitValue(x) + (aiSec() ? Mi.aiKillBonus(g, 'E', x) * 0.3 : 0)) * chargeP(g, chargeNeeded(g, id, x));
+    const t = cands.sort((a, b) => worth(b) - worth(a))[0];
     if (chargeP(g, chargeNeeded(g, id, t)) < 0.17) continue;
     const ok = yield* chargeRoll(g, 'E', id, t, false);
     if (!ok) yield { radio: line('failCharge'), mood: 'feliz', say: '¡Se han quedado cortos! Respira.' };
@@ -1308,10 +1324,11 @@ function* endOfTurn(g: Game, side: Side): Flow {
       }
     }
     if (side === 'E') {
-      const i = g.ms.hand.E.findIndex((c) => Mi.SECONDARIES[c.key].action);
+      const i = aiSec() ? Mi.aiDiscardIndex(g, 'E') : g.ms.hand.E.findIndex((c) => Mi.SECONDARIES[c.key].action);
       if (i >= 0) {
-        g.ms.hand.E.splice(i, 1);
+        const [c] = g.ms.hand.E.splice(i, 1);
         g.cp.E += 1;
+        yield { say: `El rival descarta ${Mi.SECONDARIES[c.key].name}, que ve imposible, y gana 1 PM (tiene ${g.cp.E}).`, mood: 'pensando' };
       }
     }
   }
