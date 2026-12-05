@@ -1301,6 +1301,21 @@ function moveOptions(g: Game, id: string, foe: Side = 'P', adv = false) {
 
 // ───────────── Despliegue alterno: una unidad cada bando, por turnos, como en la mesa ─────────────
 
+/** Unidades rivales con Deep Strike en su ficha (sus datos antiguos no traen la palabra clave). */
+const E_DEEP = new Set(['en_sm_terminators', 'en_sm_vanguard', 'en_dw_terms', 'en_dw_assault', 'en_ac_allarus']);
+export const canDeepStrike = (id: string) => keywordsOf(id).includes('DEEP_STRIKE') || E_DEEP.has(id);
+
+/** El hueco legal de Deep Strike (a más de 9" de todo enemigo) más cercano a `target`. */
+function deepSpot(g: Game, id: string, target: Pos): Pos | null {
+  const pts: Pos[] = [];
+  for (let x = 1.5; x <= 58.5; x += 1.5) for (let y = 1.5; y <= 42.5; y += 1.5) pts.push({ x, y });
+  pts.sort((a, b) => Math.hypot(a.x - target.x, a.y - target.y) - Math.hypot(b.x - target.x, b.y - target.y));
+  return pts.find((p) => !checkDestination(g, id, p, 99, 'deep')) ?? null;
+}
+
+/** Escuadras rivales esperando en la Reserva. */
+const enemyReserves = (g: Game) => Object.values(g.units).filter((u) => u.side === 'E' && u.reserve && u.alive > 0 && !(u.attachedTo && g.units[u.attachedTo])).map((u) => u.id);
+
 /** Cabezas de escuadra (los personajes unidos bajan con su unidad). */
 const deployHeads = (g: Game, side: Side) => Object.values(g.units).filter((u) => u.side === side && u.alive > 0 && !(u.attachedTo && g.units[u.attachedTo])).map((u) => u.id);
 
@@ -1361,11 +1376,11 @@ function* alternateDeploy(g: Game): Flow {
   for (const s of ['P', 'E'] as Side[]) for (const id of pending[s]) offTable(g, id);
   updateControl(g);
   const maxRes = Math.floor(pending.P.length / 2);
-  const res = { n: 0, max: maxRes };
+  const res: Record<Side, { n: number; max: number }> = { P: { n: 0, max: maxRes }, E: { n: 0, max: Math.floor(pending.E.length / 2) } };
   const human = !film() && g.cfg.deploy;
   yield {
     title: 'Despliegue alterno',
-    say: `DESPLIEGUE ALTERNO, como en la mesa: cada bando coloca UNA unidad por turno, entera dentro de su zona; los personajes bajan con la unidad a la que van unidos. El Imperio defiende y despliega primero. ${human ? 'Cuando te toque, elige qué unidad colocas y haz clic en tu zona (la franja roja).' : ''} Las unidades con Deep Strike del Caos pueden quedarse en la Reserva (como mucho ${maxRes}). Si un bando termina, el otro coloca el resto.`,
+    say: `DESPLIEGUE ALTERNO, como en la mesa: cada bando coloca UNA unidad por turno, entera dentro de su zona; los personajes bajan con la unidad a la que van unidos. El Imperio defiende y despliega primero. ${human ? 'Cuando te toque, elige qué unidad colocas y haz clic en tu zona (la franja roja).' : ''} Las unidades con Deep Strike pueden quedarse en la Reserva (como mucho la mitad de las de cada bando) y caer desde la ronda 2; si siguen ahí al final de la ronda 3, se pierden. Si un bando termina, el otro coloca el resto.`,
     mood: 'pensando',
     intensity: 0.25,
   };
@@ -1378,11 +1393,13 @@ function* alternateDeploy(g: Game): Flow {
   }
   updateControl(g);
   const inRes = Object.values(g.units).filter((u) => u.side === 'P' && u.reserve && u.alive > 0 && !u.attachedTo).map((u) => unitName(u.id));
-  yield { title: 'Despliegue completo', say: `Los dos ejércitos están sobre la mesa.${inRes.length ? ` En la Reserva del Caos: ${inRes.join(', ')}.` : ''}`, mood: 'emocionado', intensity: 0.3 };
+  const eRes = enemyReserves(g).map(unitName);
+  yield { title: 'Despliegue completo', say: `Los dos ejércitos están sobre la mesa.${inRes.length ? ` En la Reserva del Caos: ${inRes.join(', ')}.` : ''}${eRes.length ? ` En la Reserva del Imperio: ${eRes.join(', ')} (pueden caer por Deep Strike desde la ronda 2).` : ''}`, mood: 'emocionado', intensity: 0.3 };
 }
 
-function* deployOne(g: Game, side: Side, list: string[], res: { n: number; max: number }, human: boolean): Generator<Step, string, Answer> {
-  const canRes = (id: string) => side === 'P' && keywordsOf(id).includes('DEEP_STRIKE') && res.n < res.max;
+function* deployOne(g: Game, side: Side, list: string[], resAll: Record<Side, { n: number; max: number }>, human: boolean): Generator<Step, string, Answer> {
+  const res = resAll[side];
+  const canRes = (id: string) => canDeepStrike(id) && res.n < res.max;
   const who = side === 'P' ? (film() ? 'Circe' : 'Tú') : film() ? 'El Cogitador' : boss();
   if (human) {
     for (;;) {
@@ -1817,6 +1834,18 @@ function* enemyTurn(g: Game): Flow {
       else if (docs.includes('tactical')) mOpts[id] = [{ id: 'stay', label: 'seguir trabada en combate', to: null }, { id: 'fallback', label: 'RETIRARSE del combate (solo si eliges Tactical Doctrine: después aún puede disparar y cargar)', to: null }];
     }
   const askUnits = Object.entries(mOpts).map(([id, os]) => ({ id, name: unitName(id), options: os.map(({ id: oid, label }) => ({ id: oid, label })) }));
+  const eRes = g.round >= 2 ? enemyReserves(g) : [];
+  if (brain)
+    for (const id of eRes)
+      askUnits.push({
+        id,
+        name: `${unitName(id)} (EN LA RESERVA: puede caer por Deep Strike a más de 9" de todo enemigo)`,
+        options: [
+          { id: 'stay', label: g.round >= 3 ? 'seguir en la Reserva (¡se PIERDE al final de esta ronda 3!)' : 'seguir en la Reserva un turno más' },
+          ...g.objs.map((o) => ({ id: `ds:obj:${o.id}`, label: `Deep Strike junto al objetivo ${Mi.objLabel(g, o.id)} (${g.control[o.id] === 'E' ? 'tuyo' : g.control[o.id] === 'P' ? 'del rival' : 'libre'})` })),
+          ...squads(g, 'P').map((t) => ({ id: `ds:foe:${t}`, label: `Deep Strike lo más cerca posible de ${unitName(t)} (a más de 9")` })),
+        ],
+      });
   if (brain && docs.length) {
     const uses = doctrineUses(g.detachments ?? []);
     askUnits.unshift({
@@ -1886,6 +1915,34 @@ function* enemyTurn(g: Game): Flow {
     arrows.push({ from, to: id, kind: 'move' });
     moved.push(id);
   }
+  // Refuerzos: Deep Strike desde la Reserva (ronda 2 en adelante)
+  for (const id of eRes) {
+    let target: Pos | null = null;
+    const pick = mPlan?.o[id];
+    if (mPlan && typeof pick === 'string') {
+      if (pick.startsWith('ds:obj:')) {
+        const o = g.objs.find((x) => x.id === pick.slice(7));
+        if (o) target = { x: o.x, y: o.y };
+      } else if (pick.startsWith('ds:foe:')) {
+        const t = g.units[pick.slice(7)];
+        if (t && t.alive > 0 && !t.reserve) target = { x: t.x, y: t.y };
+      }
+    } else {
+      // motor: cae junto al objetivo que no controla más cercano al centro
+      const o = [...g.objs].filter((x) => g.control[x.id] !== 'E').sort((a, b) => Math.hypot(a.x - 30, a.y - 22) - Math.hypot(b.x - 30, b.y - 22))[0] ?? g.objs[0];
+      if (o) target = { x: o.x, y: o.y };
+    }
+    if (!target) continue;
+    const p = deepSpot(g, id, target);
+    if (!p) continue;
+    setReserve(g, id, false);
+    moveSquad(g, id, p);
+    for (const m of members(g, id)) m.moved = true;
+    moved.push(id);
+    moveNotes.push(`${unitName(id)} cae por DEEP STRIKE desde la Reserva`);
+    if (mPlan?.why[id]) whyMove.push(`• ${unitName(id)}: ${say1(mPlan.why[id])}`);
+  }
+  updateControl(g);
   yield {
     title: 'Movimiento rival',
     say: (moved.length ? `Se mueven: ${moved.map(unitName).join(', ')}.` : 'El rival no se mueve: aguanta sus posiciones.') + (moveNotes.length ? `\n${moveNotes.join('. ')}.` : '') + (whyMove.length ? `\n${whyMove.join('\n')}` : ''),
@@ -2169,6 +2226,9 @@ function* endOfRound(g: Game): Flow {
   const purge = Mi.scorePrimaryEndRound(g);
   if (purge.length) yield { title: 'Purge the Foe', say: `Final de ronda: ${purge.join(' · ')}. Marcador: tú ${g.vp.P} – ${g.vp.E} rival.`, mood: 'pensando' };
   if (g.round === 3) {
+    const lostE = Object.values(g.units).filter((u) => u.side === 'E' && u.reserve && u.alive > 0);
+    for (const u of lostE) u.alive = 0;
+    if (lostE.length) yield { say: `El rival no bajó a tiempo sus refuerzos: ${lostE.map((u) => u.name).join(', ')} se pierden en la Reserva.`, mood: 'feliz' };
     const lost = Object.values(g.units).filter((u) => u.side === 'P' && u.reserve && u.alive > 0);
     for (const u of lost) {
       u.alive = 0;

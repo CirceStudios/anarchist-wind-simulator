@@ -197,7 +197,7 @@ Estás en el DESPLIEGUE ALTERNO de una batalla de Warhammer 40.000 (11ª edició
 - líneas de visión para tus unidades de disparo, y amenazas de carga para las de combate,
 - qué ha desplegado ya el rival y cómo contrarrestarlo (colocar después lo rápido o lo que reacciona),
 - no amontonar todo en un punto; personajes protegidos con su unidad.
-Si una unidad puede quedarse en la Reserva (Deep Strike), puedes decidirlo poniendo "reserva": true.
+RESERVA: las unidades marcadas con "puede_reserva" (Deep Strike) pueden quedarse fuera de la mesa poniendo "reserva": true (en ese caso x e y dan igual). Ventajas: se libran de los disparos de la ronda 1 y desde la ronda 2 caen por Deep Strike donde más duela (a más de 9" de todo enemigo: un objetivo libre, la retaguardia rival, junto a sus unidades de disparo). Riesgos: no puntúan ni disputan nada mientras esperan, y si siguen en la Reserva al final de la ronda 3 se pierden. Como mucho la mitad de tus unidades. Valóralo de verdad para cada unidad con Deep Strike.
 Responde SOLO JSON: {"unidad":"<id>","x":<número>,"y":<número>,"reserva":false,"why":"razón táctica concreta, 1 frase (máx 200 caracteres)","comentario":"2 o 3 frases habladas explicando tu despliegue como estratega, sin bravatas (unos 350 caracteres)"}
 Nombres de unidades en inglés; sin identificadores internos en los textos.`;
   const ids = (ask.units[0]?.options ?? []).map((o) => o.id);

@@ -561,7 +561,8 @@ export function checkDestination(g: Game, id: string, dest: Pos, max: number, mo
     if (u.side !== head.side && d < ENGAGE) {
       return 'No puedes acabar a menos de 1" de un enemigo moviendo: eso solo se hace CARGANDO.';
     }
-    if ((mode === 'deep' || mode === 'edge') && u.side !== head.side && squadOf(g, u.id) === u.id && d <= 9) {
+    // 9": contra cualquier miniatura enemiga (también los personajes unidos; las partidas antiguas medían solo a la cabeza)
+    if ((mode === 'deep' || mode === 'edge') && u.side !== head.side && (g.cfg.altDeploy || squadOf(g, u.id) === u.id) && d <= 9) {
       return `Los refuerzos tienen que caer a MÁS de 9" de cualquier enemigo (${u.name} está a ${d.toFixed(1)}").`;
     }
     if (mode === 'scout' && u.side !== head.side && d <= 9) {
