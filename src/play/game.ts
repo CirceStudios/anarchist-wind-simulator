@@ -489,6 +489,7 @@ export interface AttackOpts {
   bloodshed?: boolean;
   apPenalty?: boolean; // Unfailingly Obdurate / Armour of Contempt
   fleshmetal?: string;
+  only?: string[]; // disparar solo estas armas (cada arma se resuelve por separado)
 }
 
 export interface AttackPlan {
@@ -522,7 +523,7 @@ export function weaponsInRange(g: Game, id: string, target: string, type: 'RANGE
 }
 
 export function planAttack(g: Game, id: string, target: string, type: 'RANGED' | 'MELEE', o: AttackOpts = {}): AttackPlan {
-  const weapons = weaponsInRange(g, id, target, type, o.fleshmetal);
+  const weapons = weaponsInRange(g, id, target, type, o.fleshmetal).filter((w) => !o.only || o.only.includes(w.id));
   const attacker = g.units[id];
   const mods: AttackMods = {};
   const notes: string[] = [];

@@ -1,6 +1,7 @@
 // Desarrollo de la partida libre como generadores: cada `yield` es un momento que la
 // interfaz enseña (una tirada, una pregunta, un clic en el tablero...). Así el turno
 // rival, las decisiones a mitad de acción y los combates se leen como una secuencia.
+import { WeaponProfile } from '../types/warhammer';
 import { resolveRoll, RollResult } from '../tutorial/dice';
 import { Arrow, Mood, Pos, Ring, TUTORIAL_OBJECTIVES } from '../tutorial/scenes';
 import {
@@ -49,6 +50,7 @@ import {
   updateControl,
   useStrat,
   weaponsInRange,
+  weaponsOf,
   woundsLeft,
 } from './game';
 
@@ -343,49 +345,110 @@ function* deepFlow(g: Game, id: string): Flow {
   updateControl(g);
 }
 
+function weaponLabel(w: WeaponProfile): string {
+  const n = w.countInUnit > 1 ? `${w.countInUnit}× ` : '';
+  const name = w.name.replace(/\s*\(×\d+\)/, '');
+  return `${n}${name}`;
+}
+
+function weaponStats(w: WeaponProfile): string {
+  return `${w.rangeInches}" · A${w.attacks} · ${w.skill ? `${w.skill}+` : 'impacta solo'} · F${w.strength} · FP${w.ap} · D${w.damage}`;
+}
+
+/** Disparo arma por arma: cada perfil elige su propio blanco y se tira por separado. */
 function* shootFlow(g: Game, id: string): Flow {
   let fleshmetal: string | undefined;
   if (id === 'obliterators') {
     const a = yield {
-      say: 'Los Obliterators eligen qué arma forjan con su carne en cada disparo:',
+      say: 'Los Obliterators eligen qué arma forjan con su carne en este disparo:',
       choice: FLESHMETAL.map((f) => ({ id: f.id, label: f.label, hint: f.hint, tone: 'purple' as const })),
       focus: [id],
     };
-    fleshmetal = typeof a === 'string' ? a : 'oblit_focused';
+    if (typeof a !== 'string') return;
+    fleshmetal = a;
   }
-  const cands = rangedTargets(g, id, fleshmetal);
-  if (!cands.length) {
-    yield { say: 'Con esa arma no llegas a ningún blanco visible.', mood: 'preocupado' };
-    return;
+  const all = members(g, id).flatMap((m) => weaponsOf(m, 'RANGED', fleshmetal));
+  const fired = new Set<string>();
+  let pact: { pact: 'LETHAL' | 'SUSTAINED' | null; bloodshed: boolean } | null = null;
+  let contemptOn: string | null = null; // Armour of Contempt protege solo a esa unidad
+  const targetsFor = (wid: string) =>
+    squads(g, 'E').filter((t) => canSee(g, id, t) && weaponsInRange(g, id, t, 'RANGED', fleshmetal).some((w) => w.id === wid));
+
+  for (;;) {
+    const ready = all.filter((w) => !fired.has(w.id) && targetsFor(w.id).length > 0);
+    if (!ready.length) break;
+    // 1 · ¿qué arma?
+    let wid: string;
+    if (ready.length === 1 && fired.size === 0) wid = ready[0].id;
+    else {
+      const opts: Choice[] = ready.map((w) => {
+        const best = targetsFor(w.id)
+          .map((t) => ({ t, e: expected(g, id, t, 'RANGED', { fleshmetal, only: [w.id], ...(pact ?? {}) }, 20) }))
+          .sort((x, y) => y.e.dmg - x.e.dmg)[0];
+        return {
+          id: w.id,
+          label: `🎯 ${weaponLabel(w)}`,
+          hint: `${weaponStats(w)} · mejor blanco: ${unitName(best.t)} (~${best.e.dmg.toFixed(1)})`,
+          tone: 'red' as const,
+        };
+      });
+      opts.push({ id: 'stop', label: fired.size ? 'No disparar el resto' : 'Cancelar', tone: 'gray' });
+      const a = yield {
+        say: fired.size
+          ? `Te quedan armas por disparar. Cada una puede ir a un blanco distinto.`
+          : `Cada arma se dispara por separado y puede elegir su propio blanco. ¿Con cuál empiezas?`,
+        choice: opts,
+        focus: [id],
+        mood: 'pensando',
+      };
+      if (typeof a !== 'string' || a === 'stop') break;
+      wid = a;
+    }
+    const weapon = all.find((w) => w.id === wid)!;
+    // 2 · ¿a quién?
+    const cands = targetsFor(wid);
+    const hints = cands
+      .map((t) => {
+        const e = expected(g, id, t, 'RANGED', { fleshmetal, only: [wid], ...(pact ?? {}) });
+        return `${unitName(t)} ~${e.dmg.toFixed(1)}${e.killChance > 0.05 ? ` (${Math.round(e.killChance * 100)}% de rematarla)` : ''}`;
+      })
+      .join(' · ');
+    const t = yield {
+      say: `${weaponLabel(weapon)} (${weaponStats(weapon)}). Elige blanco: ${hints}.`,
+      pickUnit: { candidates: cands },
+      focus: [id, ...cands],
+      mood: 'pensando',
+    };
+    if (typeof t !== 'string' || !cands.includes(t)) {
+      if (ready.length === 1 && fired.size === 0) return; // única arma: cancelar es no disparar
+      continue;
+    }
+    // 3 · el Pacto Oscuro se decide una vez, al empezar a disparar
+    if (!pact) pact = yield* askPact(g, id);
+    let newContempt = false;
+    if (!contemptOn && canUse(g, 'E', 'contempt') && expected(g, id, t, 'RANGED', { ...pact, fleshmetal, only: [wid] }, 16).dmg >= Math.min(5, woundsLeft(g, t) * 0.5)) {
+      useStrat(g, 'E', 'contempt');
+      contemptOn = t;
+      newContempt = true;
+    }
+    fired.add(wid);
+    for (const m of members(g, id)) m.shot = true;
+    const before = woundsLeft(g, t);
+    const { plan, result, outcome } = attack(g, id, t, 'RANGED', { ...pact, apPenalty: contemptOn === t, fleshmetal, only: [wid] });
+    yield {
+      title: `${unitName(id)}: ${weaponLabel(weapon)}`,
+      roll: { result, cinematic: cinematicFor(g, t, 0) || outcome.destroyed || before <= 6 },
+      say: `${damageText(unitName(id), result, outcome, t)}${plan.notes.length ? `\nModificadores: ${plan.notes.join(' · ')}.` : ''}`,
+      radio: newContempt ? `${CAPTAIN}: «¡Armour of Contempt! Que su fuego rebote en nuestras placas.»` : undefined,
+      arrows: [{ from: id, to: t, kind: 'shoot' }],
+      focus: [id, t],
+      boom: outcome.destroyed ? t : undefined,
+      mood: outcome.destroyed ? 'emocionado' : result.damage > 0 ? 'feliz' : 'preocupado',
+    };
+    yield* reactToLoss(g, t, outcome);
+    if (checkWipe(g)) return;
   }
-  const hints = cands
-    .map((t) => {
-      const e = expected(g, id, t, 'RANGED', { fleshmetal });
-      return `${unitName(t)} ~${e.dmg.toFixed(1)} daño${e.killChance > 0.05 ? ` (${Math.round(e.killChance * 100)}% de destruirla)` : ''}`;
-    })
-    .join(' · ');
-  const t = yield { say: `Elige blanco (clic en una unidad marcada). Mis cálculos: ${hints}.`, pickUnit: { candidates: cands }, focus: [id, ...cands], mood: 'pensando' };
-  if (typeof t !== 'string' || !cands.includes(t)) return;
-  const pact = yield* askPact(g, id);
-  let contempt = false;
-  if (canUse(g, 'E', 'contempt') && expected(g, id, t, 'RANGED', { ...pact, fleshmetal }, 16).dmg >= Math.min(5, woundsLeft(g, t) * 0.5)) {
-    useStrat(g, 'E', 'contempt');
-    contempt = true;
-  }
-  const before = woundsLeft(g, t);
-  const { plan, result, outcome } = attack(g, id, t, 'RANGED', { ...pact, apPenalty: contempt, fleshmetal });
-  for (const m of members(g, id)) m.shot = true;
-  yield {
-    roll: { result, cinematic: cinematicFor(g, t, 0) || outcome.destroyed || before <= 6 },
-    say: `${damageText(unitName(id), result, outcome, t)}${plan.notes.length ? `\nModificadores: ${plan.notes.join(' · ')}.` : ''}`,
-    radio: contempt ? `${CAPTAIN}: «¡Armour of Contempt! Que su fuego rebote en nuestras placas.»` : undefined,
-    arrows: [{ from: id, to: t, kind: 'shoot' }],
-    focus: [id, t],
-    boom: outcome.destroyed ? t : undefined,
-    mood: outcome.destroyed ? 'emocionado' : result.damage > 0 ? 'feliz' : 'preocupado',
-  };
-  yield* reactToLoss(g, t, outcome);
-  if (pact.pact) yield* pactTest(g, id);
+  if (pact?.pact) yield* pactTest(g, id);
   checkWipe(g);
 }
 
