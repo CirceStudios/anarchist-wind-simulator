@@ -34,7 +34,7 @@ export function cogitadorProxy(key: string | undefined): Plugin {
     if (req.method !== 'POST') return send(res, 405, { error: 'método no permitido' });
     if (!key) return send(res, 503, { error: 'Falta DEEPSEEK_API_KEY en .env.local' });
     try {
-      const body = JSON.parse(await readBody(req)) as { system: string; user?: string; messages?: { role: string; content: string }[]; json?: boolean; max?: number };
+      const body = JSON.parse(await readBody(req)) as { system: string; user?: string; messages?: { role: string; content: string }[]; json?: boolean; max?: number; stream?: boolean };
       const { system, user } = body;
       // conversación (chat con el rival) o una sola pregunta
       const turns = Array.isArray(body.messages)
@@ -44,6 +44,7 @@ export function cogitadorProxy(key: string | undefined): Plugin {
           : null;
       if (typeof system !== 'string' || !turns?.length) return send(res, 400, { error: 'petición inválida' });
       const json = body.json !== false;
+      const stream = body.stream === true && !json; // texto libre: se reenvía trozo a trozo según escribe DeepSeek
       const max = Math.min(Math.max(Number(body.max) || 700, 100), 1600);
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 30_000);
@@ -56,10 +57,40 @@ export function cogitadorProxy(key: string | undefined): Plugin {
           messages: [{ role: 'system', content: system }, ...turns],
           temperature: 0.9,
           max_tokens: max,
+          ...(stream ? { stream: true } : {}),
           ...(json ? { response_format: { type: 'json_object' } } : {}),
         }),
       });
       clearTimeout(timer);
+      if (stream && r.ok && r.body) {
+        res.statusCode = 200;
+        res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-cache');
+        const reader = r.body.getReader();
+        const dec = new TextDecoder();
+        let buf = '';
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          let i: number;
+          while ((i = buf.indexOf('\n')) >= 0) {
+            const line = buf.slice(0, i).trim();
+            buf = buf.slice(i + 1);
+            if (!line.startsWith('data:')) continue;
+            const d = line.slice(5).trim();
+            if (d === '[DONE]') continue;
+            try {
+              const t = (JSON.parse(d) as { choices?: { delta?: { content?: string } }[] }).choices?.[0]?.delta?.content;
+              if (t) res.write(t);
+            } catch {
+              /* trozo incompleto */
+            }
+          }
+        }
+        res.end();
+        return;
+      }
       const data = (await r.json()) as { choices?: { message?: { content?: string } }[]; error?: { message?: string }; usage?: unknown };
       if (!r.ok) return send(res, r.status, { error: data.error?.message ?? `DeepSeek respondió ${r.status}` });
       send(res, 200, { content: data.choices?.[0]?.message?.content ?? '', usage: data.usage });

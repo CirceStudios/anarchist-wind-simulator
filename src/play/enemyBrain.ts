@@ -213,7 +213,27 @@ export interface ChatMsg {
   content: string;
 }
 
-export async function chat(g: Game | null, mem: BattleMemory, history: ChatMsg[], signal?: AbortSignal): Promise<string> {
+/** Igual que call, pero con texto libre en streaming: onChunk recibe el texto acumulado según llega. */
+async function streamCall(body: object, onChunk: (soFar: string) => void, signal?: AbortSignal): Promise<string> {
+  const r = await fetch('/api/cogitador', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, json: false, stream: true }), signal });
+  if (!r.ok || !r.body) {
+    const d = (await r.json().catch(() => ({}))) as { error?: string };
+    throw new Error(d.error ?? `error ${r.status}`);
+  }
+  const reader = r.body.getReader();
+  const dec = new TextDecoder();
+  let out = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    out += dec.decode(value, { stream: true });
+    onChunk(out);
+  }
+  if (!out.trim()) throw new Error('respuesta vacía');
+  return out;
+}
+
+export async function chat(g: Game | null, mem: BattleMemory, history: ChatMsg[], signal?: AbortSignal, onChunk?: (soFar: string) => void): Promise<string> {
   const deepseekRival = g?.cfg.brain === 'deepseek';
   const system = `${PERSONA}
 
@@ -225,6 +245,7 @@ Estás charlando con tu cadete durante la partida. TÚ decides qué contestar y 
 
 ESTADO DE LA PARTIDA (JSON):
 ${g ? JSON.stringify(battleState(g, mem)) : 'aún no ha empezado ninguna partida'}`;
+  if (onChunk) return streamCall({ system, messages: history.slice(-14), max: 1000 }, onChunk, signal);
   return call({ system, messages: history.slice(-14), json: false, max: 1000 }, signal);
 }
 

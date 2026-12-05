@@ -4,6 +4,8 @@ import { DeploymentMapType } from '../types/warhammer';
 import { BOARD_UNITS, Placement, Pos, Ring } from '../tutorial/scenes';
 import TutorialBoard, { MINI_PHOTOS, unitRadius } from '../tutorial/TutorialBoard';
 import CogitatorPanel from './CogitatorPanel';
+import FilmPanel from './FilmPanel';
+import { decideFilm, FilmRecord, forgetFilms, learnFilm, loadFilms, VoxLine } from './film';
 import StratagemMenu from './StratagemMenu';
 import type { BattleMemory } from './cogitatorAI';
 import { decide, forgetBrain, learn, loadBrain, STYLES, AiStyle } from './enemyBrain';
@@ -118,6 +120,9 @@ export default function PlayMode({ onExit }: Props) {
   const [stratOpen, setStratOpen] = useState(false); // menú de estratagemas
   const [roomBusy, setRoomBusy] = useState(false); // la Sala de Resolución está animando
   const memRef = useRef<BattleMemory>({ said: [], rolls: [], told: [], later: [] }); // lo que recuerda el Cogitador
+  const voxRef = useRef<VoxLine[]>([]); // modo película: el canal de vox entre Circe y el Cogitador
+  const [filmEnd, setFilmEnd] = useState<FilmRecord | 'pending' | null>(null);
+  const [films, setFilms] = useState(() => loadFilms());
 
   const session = sessionRef.current;
   const g = session?.g ?? null;
@@ -188,6 +193,8 @@ export default function PlayMode({ onExit }: Props) {
   const resetView = () => {
     // memoria nueva para el Cogitador (al reanudar, recuerda lo último que pasó)
     memRef.current = { said: (sessionRef.current?.g.log ?? []).slice(-10), rolls: [], told: [], later: [], ai: [] };
+    voxRef.current = [];
+    setFilmEnd(null);
     setReport(null);
     setLastRoll(null);
     setRadio(null);
@@ -197,8 +204,8 @@ export default function PlayMode({ onExit }: Props) {
     sfx.startMusic();
   };
 
-  const start = () => {
-    const cfg = urlConfig(config);
+  const start = (over: Partial<BattleConfig> = {}) => {
+    const cfg = { ...urlConfig(config), ...over };
     const sc = SCENARIOS[cfg.scenario];
     const dif = cfg.brain === 'deepseek' ? STYLES[cfg.aiStyle ?? 'beligerante'].difficulty : difficulty; // el estilo del Cogitador marca la dificultad
     const s = new Session(Math.floor(Math.random() * 2 ** 31), nextMission(chronicle, sc.faction, commanderFor(sc.faction).name), dif, cfg);
@@ -215,8 +222,11 @@ export default function PlayMode({ onExit }: Props) {
     if (s.step?.roll) setLastRoll(s.step.roll);
     const sel = new URLSearchParams(window.location.search).get('sel');
     if (sel) setSelected(sel);
+    if (cfg.film) setAuto(true); // la película avanza sola
     refresh();
   };
+  /** Modo película: Circe (Caos) contra el Cogitador (Imperio), las dos con DeepSeek. */
+  const startFilm = () => start({ film: true, brain: 'deepseek', aiStyle: 'beligerante', deploy: false });
 
   const resume = () => {
     if (!saved) return;
@@ -294,7 +304,7 @@ export default function PlayMode({ onExit }: Props) {
       s.next(a, false);
       refresh();
     };
-    decide(s.g, step.aiAsk, memRef.current, s.g.cfg.aiStyle ?? 'beligerante')
+    (s.g.cfg.film ? decideFilm(s.g, step.aiAsk, memRef.current, voxRef.current) : decide(s.g, step.aiAsk, memRef.current, s.g.cfg.aiStyle ?? 'beligerante'))
       .then(answer)
       .catch(() => answer('')); // sin conexión: decide el motor clásico
   }, [step, replay, refresh]);
@@ -371,6 +381,22 @@ export default function PlayMode({ onExit }: Props) {
   // Fin de la batalla: a la crónica.
   useEffect(() => {
     if (!g?.over || report || running || replay || !session) return;
+    if (g.cfg.film) {
+      // la película no cuenta para tu crónica: va al registro de batallas de Circe y el Cogitador
+      if (filmEnd) return;
+      setFilmEnd('pending');
+      const sc = battle().scenario;
+      const sv = session.save();
+      storeReplay(session, `🎬 Circe ${g.vp.P}-${g.vp.E} Cogitador · ${sc.faction} · ${g.cfg.map}`);
+      clearCurrent();
+      setSaved(null);
+      setReplays(loadReplays());
+      void learnFilm(g, memRef.current, voxRef.current, sv).then((r) => {
+        setFilmEnd(r);
+        setFilms(loadFilms());
+      });
+      return;
+    }
     const ch = loadChronicle();
     const sc = battle().scenario;
     const rec = recordBattle(ch, g, sc.faction, battle().commander.name);
@@ -517,7 +543,13 @@ export default function PlayMode({ onExit }: Props) {
         }}
         replays={replays}
         onWatch={watch}
-        onStart={start}
+        onStart={() => start()}
+        onFilm={startFilm}
+        films={films}
+        onForgetFilms={() => {
+          forgetFilms();
+          setFilms(loadFilms());
+        }}
         onExit={onExit}
         onRename={(id, name) => {
           const ch = { ...chronicle, units: { ...chronicle.units, [id]: { ...chronicle.units[id], name } } };
@@ -540,10 +572,10 @@ export default function PlayMode({ onExit }: Props) {
               Ronda {g.round}/{ROUNDS} · {g.turn === 'P' ? 'Tu turno' : 'Turno rival'} · {PHASE_NAME[g.phase]}
             </span>
             <span className="rounded-md bg-red-950/60 px-2.5 py-1 font-bold text-red-200" title={`Primaria ${g.ms.vpPrim.P} · Secundarias ${g.ms.vpSec.P}`}>
-              Tú {g.vp.P} PV
+              {g.cfg.film ? 'Circe' : 'Tú'} {g.vp.P} PV
             </span>
             <span className="rounded-md bg-blue-950/60 px-2.5 py-1 font-bold text-blue-200" title={`Primaria ${g.ms.vpPrim.E} · Secundarias ${g.ms.vpSec.E}`}>
-              Rival {g.vp.E} PV
+              {g.cfg.film ? 'Cogitador' : 'Rival'} {g.vp.E} PV
             </span>
             <span className="text-xs text-slate-400">
               Objetivos: {objectivesHeld(g, 'P')} tuyos · {objectivesHeld(g, 'E')} suyos · {DIFFICULTY[g.difficulty].label} · {g.cfg.map}
@@ -695,6 +727,7 @@ export default function PlayMode({ onExit }: Props) {
                 </div>
               </div>
             )}
+            {filmEnd && g?.over && !replay && <FilmEnd rec={filmEnd} onAgain={startFilm} onMenu={() => setScreen('setup')} />}
             {report && g?.over && !replay && (
               <EndScreen
                 g={g}
@@ -806,19 +839,19 @@ export default function PlayMode({ onExit }: Props) {
                 Siguiente ▶
               </button>
             )}
-            {session?.canUndo() && (
+            {session?.canUndo() && !g?.cfg.film && (
               <button onClick={undo} disabled={revealing} className="rounded-lg bg-white/5 px-4 py-1.5 font-semibold hover:bg-white/10 disabled:opacity-40" title="Vuelve a tu última decisión (Ctrl+Z)">
                 ↶ Deshacer
               </button>
             )}
-            {running && !replay && (
+            {running && !replay && !g?.cfg.film && (
               <button onClick={() => setStratOpen(true)} className="rounded-lg border border-amber-500/40 bg-amber-950/30 px-4 py-1.5 font-semibold text-amber-200 hover:bg-amber-900/40" title="Todas tus estratagemas: cuándo se usan y si puedes ahora">
                 📜 Estratagemas{g && (g.cmdArmed || g.armed?.length) ? ` · ✔${(g.armed?.length ?? 0) + (g.cmdArmed ? 1 : 0)}` : ''}
               </button>
             )}
             {running && (
               <button onClick={() => setAuto((a) => !a)} className={`rounded-lg px-4 py-1.5 font-semibold ${auto ? 'bg-emerald-600 text-black' : 'bg-white/5 hover:bg-white/10'}`} title="Avanza solo en los pasos sin decisiones">
-                {auto ? '⏸ Pausa' : '▶▶ Auto'}
+                {auto ? '⏸ Pausa' : g?.cfg.film ? '▶ Reanudar película' : '▶▶ Auto'}
               </button>
             )}
             <div className="ml-auto hidden text-[11px] text-slate-500 2xl:block">Clic en tus unidades para actuar · Esc cancela · espacio = siguiente · Ctrl+Z deshace · se guarda sola</div>
@@ -846,7 +879,11 @@ export default function PlayMode({ onExit }: Props) {
         </aside>
         {g && (
           <div className="lg:col-span-2">
-            <CogitatorPanel g={g} selected={selected} mood={revealing ? 'preocupado' : step?.mood ?? 'pensando'} version={version} mem={memRef.current} />
+            {g.cfg.film ? (
+              <FilmPanel g={g} step={step} mem={memRef.current} vox={voxRef.current} live={!replay} />
+            ) : (
+              <CogitatorPanel g={g} selected={selected} mood={revealing ? 'preocupado' : step?.mood ?? 'pensando'} version={version} mem={memRef.current} />
+            )}
           </div>
         )}
       </main>
@@ -1003,6 +1040,9 @@ function Setup({
   replays,
   onWatch,
   onStart,
+  onFilm,
+  films,
+  onForgetFilms,
   onExit,
   onRename,
 }: {
@@ -1017,6 +1057,9 @@ function Setup({
   replays: SavedGame[];
   onWatch: (s: SavedGame) => void;
   onStart: () => void;
+  onFilm: () => void;
+  films: ReturnType<typeof loadFilms>;
+  onForgetFilms: () => void;
   onExit: () => void;
   onRename: (id: string, name: string) => void;
 }) {
@@ -1138,6 +1181,7 @@ function Setup({
             <button onClick={onStart} className="rounded-xl bg-red-600 px-6 py-4 font-display text-2xl font-bold uppercase tracking-widest text-white shadow-[0_0_40px_rgba(220,38,38,0.35)] hover:bg-red-500">
               ⚔ ¡A la batalla!
             </button>
+            <FilmCard films={films} onFilm={onFilm} onWatch={onWatch} onForget={onForgetFilms} map={config.map} faction={sc.faction} />
           </div>
 
           <div className="flex flex-col gap-4">
@@ -1449,6 +1493,111 @@ function BrainSetup({ config, setConfig }: { config: BattleConfig; setConfig: (c
           <div className="mt-2 text-[11px] text-slate-500">Necesita el servidor local con la clave de DeepSeek. Si no responde, ese turno lo juega el motor clásico.</div>
         </>
       )}
+    </div>
+  );
+}
+
+/** Modo película: arranque y registro de las batallas entre Circe y el Cogitador. */
+function FilmCard({ films, onFilm, onWatch, onForget, map, faction }: { films: ReturnType<typeof loadFilms>; onFilm: () => void; onWatch: (s: SavedGame) => void; onForget: () => void; map: string; faction: string }) {
+  const [open, setOpen] = useState<number | null>(null);
+  const fs = films.films;
+  const cw = fs.filter((f) => f.winner === 'circe').length;
+  const kw = fs.filter((f) => f.winner === 'cogitador').length;
+  return (
+    <div className="rounded-xl border border-red-500/30 bg-gradient-to-br from-[#200608] via-[#0e0a12] to-[#1a0a26] p-4">
+      <div className="font-display text-lg font-bold uppercase tracking-wider">
+        🎬 <span className="text-red-300">Circe</span> <span className="text-slate-500">contra</span> <span className="text-fuchsia-200">el Cogitador</span>
+      </div>
+      <div className="mb-3 text-xs text-slate-400">
+        Modo película: tu hija IA, forjada con magia oscura y código binario, dirige a The Anarchist Wind (Caos); el Cogitador dirige al Imperio ({faction}, {map}). Las dos piensan con DeepSeek, se hablan y se maldicen por el vox, y aprenden de cada película.
+      </div>
+      <button onClick={onFilm} className="w-full rounded-lg bg-gradient-to-r from-red-700 to-fuchsia-800 px-4 py-2.5 font-display text-lg font-bold uppercase tracking-widest text-white hover:brightness-110">
+        🎬 Rodar película
+      </button>
+      {fs.length > 0 && (
+        <div className="mt-3">
+          <div className="mb-1 flex items-baseline justify-between text-xs">
+            <b className="uppercase tracking-wider text-slate-300">Registro de batallas</b>
+            <span>
+              <span className="text-red-300">Circe {cw}</span> · <span className="text-fuchsia-200">{kw} Cogitador</span> · {fs.length - cw - kw} empates
+            </span>
+          </div>
+          {[...fs].reverse().map((f, i) => (
+            <div key={i} className="border-t border-white/5 py-1.5 text-xs">
+              <div className="flex items-center gap-2">
+                <button onClick={() => setOpen(open === i ? null : i)} className="flex-1 text-left text-slate-300 hover:text-white">
+                  <b className={f.winner === 'circe' ? 'text-red-300' : f.winner === 'cogitador' ? 'text-fuchsia-200' : 'text-slate-300'}>{f.winner === 'circe' ? 'Gana Circe' : f.winner === 'cogitador' ? 'Gana el Cogitador' : 'Empate'}</b> {f.score} · {f.faction} · {f.map} <span className="text-slate-500">· {f.date}</span>
+                </button>
+                {f.saved && (
+                  <button onClick={() => onWatch(f.saved!)} className="rounded-md bg-white/10 px-2 py-0.5 font-bold hover:bg-white/15">
+                    ▶ Ver
+                  </button>
+                )}
+              </div>
+              {open === i && (
+                <div className="mt-1 space-y-1 rounded-lg bg-black/30 p-2">
+                  <div className="text-slate-400">{f.reason} Primaria: {f.primary}.</div>
+                  {f.verdict.circe && <div className="text-red-200">✷ Circe: «{f.verdict.circe}»</div>}
+                  {f.verdict.cogitador && <div className="text-fuchsia-200">📺 Cogitador: «{f.verdict.cogitador}»</div>}
+                  {f.vox.slice(-4).map((l, k) => (
+                    <div key={k} className={`italic ${l.who === 'circe' ? 'text-red-300/80' : 'text-fuchsia-300/80'}`}>
+                      {l.who === 'circe' ? 'Circe' : 'Cogitador'}: {l.text}
+                    </div>
+                  ))}
+                  {(['circe', 'cogitador'] as const).map((v) =>
+                    f.lessons[v].length ? (
+                      <div key={v} className="text-slate-400">
+                        <b className={v === 'circe' ? 'text-red-300' : 'text-fuchsia-200'}>Aprende {v === 'circe' ? 'Circe' : 'el Cogitador'}:</b> {f.lessons[v].join(' · ')}
+                      </div>
+                    ) : null
+                  )}
+                </div>
+              )}
+            </div>
+          ))}
+          <button onClick={() => confirm('¿Borrar el registro y lo que han aprendido Circe y el Cogitador?') && onForget()} className="mt-1 text-[11px] text-slate-500 underline hover:text-slate-300">
+            Borrar registro y memoria
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Final de la película: ganadora, veredictos y lo que aprenden. */
+function FilmEnd({ rec, onAgain, onMenu }: { rec: FilmRecord | 'pending'; onAgain: () => void; onMenu: () => void }) {
+  return (
+    <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/75 p-4">
+      <div className="w-full max-w-xl rounded-2xl border border-white/15 bg-gradient-to-br from-[#200608] via-[#0e0a12] to-[#1a0a26] p-5 text-center">
+        {rec === 'pending' ? (
+          <div className="pl-breath py-6 font-display text-xl uppercase tracking-widest text-slate-300">Fin del rodaje · Circe y el Cogitador escriben sus lecciones…</div>
+        ) : (
+          <>
+            <div className={`font-display text-3xl font-bold uppercase tracking-widest ${rec.winner === 'circe' ? 'text-red-300' : rec.winner === 'cogitador' ? 'text-fuchsia-200' : 'text-slate-200'}`}>
+              {rec.winner === 'circe' ? '✷ Gana Circe' : rec.winner === 'cogitador' ? '📺 Gana el Cogitador' : 'Empate'} · {rec.score}
+            </div>
+            <div className="mb-3 text-sm text-slate-400">{rec.reason}</div>
+            {rec.verdict.circe && <div className="mb-1 text-sm text-red-200">Circe: «{rec.verdict.circe}»</div>}
+            {rec.verdict.cogitador && <div className="mb-3 text-sm text-fuchsia-200">El Cogitador: «{rec.verdict.cogitador}»</div>}
+            <div className="grid gap-2 text-left text-xs sm:grid-cols-2">
+              {(['circe', 'cogitador'] as const).map((v) => (
+                <div key={v} className="rounded-lg bg-black/30 p-2">
+                  <b className={v === 'circe' ? 'text-red-300' : 'text-fuchsia-200'}>{v === 'circe' ? 'Circe aprende' : 'El Cogitador aprende'}</b>
+                  <ul className="mt-1 list-disc pl-4 text-slate-300">{rec.lessons[v].length ? rec.lessons[v].map((l, i) => <li key={i}>{l}</li>) : <li>(sin conexión con DeepSeek)</li>}</ul>
+                </div>
+              ))}
+            </div>
+            <div className="mt-4 flex justify-center gap-2">
+              <button onClick={onAgain} className="rounded-lg bg-gradient-to-r from-red-700 to-fuchsia-800 px-4 py-2 font-bold hover:brightness-110">
+                🎬 Otra película
+              </button>
+              <button onClick={onMenu} className="rounded-lg bg-white/10 px-4 py-2 font-bold hover:bg-white/15">
+                Menú
+              </button>
+            </div>
+          </>
+        )}
+      </div>
     </div>
   );
 }

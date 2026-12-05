@@ -77,6 +77,7 @@ export interface Choice {
 /** Lo que el motor ofrece al comandante DeepSeek en una fase: opciones legales por unidad. */
 export interface AiAsk {
   phase: 'MOVIMIENTO' | 'DISPARO' | 'CARGA';
+  side?: Side; // 'P' = Circe al mando del Caos (modo película); por defecto, el rival
   units: { id: string; name: string; options: { id: string; label: string }[] }[];
 }
 
@@ -1225,19 +1226,20 @@ function approach(g: Game, id: string, target: Pos, M: number, keep = 0): Pos | 
   return best;
 }
 
-function moveOptions(g: Game, id: string) {
+function moveOptions(g: Game, id: string, foe: Side = 'P') {
   const u = g.units[id];
+  const me = other(foe);
   const M = statsOf(u).movement;
   const out: { id: string; label: string; to: Pos | null }[] = [{ id: 'stay', label: 'quedarse quieta (Heavy, no exponerse)', to: null }];
-  const engine = aiMove(g, id);
+  const engine = foe === 'P' ? aiMove(g, id) : null;
   if (engine) out.push({ id: 'motor', label: `posición que sugiere el motor táctico (${engine.x.toFixed(0)},${engine.y.toFixed(0)})`, to: engine });
   for (const o of g.objs) {
     const p = approach(g, id, o, M);
     if (!p) continue;
     const d = Math.max(0, Math.hypot(o.x - p.x, o.y - p.y) - o.radiusInches);
-    out.push({ id: `obj:${o.id}`, label: `hacia ${Mi.objLabel(g, o.id)} (${g.control[o.id] === 'E' ? 'vuestro' : g.control[o.id] === 'P' ? 'del enemigo' : 'libre'}); quedaría ${d < 0.5 ? 'ENCIMA' : `a ${d.toFixed(1)}"`}`, to: p });
+    out.push({ id: `obj:${o.id}`, label: `hacia ${Mi.objLabel(g, o.id)} (${g.control[o.id] === me ? 'vuestro' : g.control[o.id] === foe ? 'del enemigo' : 'libre'}); quedaría ${d < 0.5 ? 'ENCIMA' : `a ${d.toFixed(1)}"`}`, to: p });
   }
-  for (const f of squads(g, 'P')) {
+  for (const f of squads(g, foe)) {
     const F = g.units[f];
     if (Math.hypot(F.x - u.x, F.y - u.y) > M + 24) continue;
     const p = approach(g, id, F, M, 3);
@@ -1249,23 +1251,23 @@ function moveOptions(g: Game, id: string) {
   return out;
 }
 
-function shootOptions(g: Game, id: string) {
+function shootOptions(g: Game, id: string, foe: Side = 'P') {
   const out: { id: string; label: string }[] = [{ id: 'none', label: 'no disparar' }];
   const only = engagedShooting(g, id);
-  for (const t of squads(g, 'P')) {
+  for (const t of squads(g, foe)) {
     if (only && !only.includes(t)) continue;
     if (!canSee(g, id, t) || !weaponsInRange(g, id, t, 'RANGED').length) continue;
     const plan = planAttack(g, id, t, 'RANGED', {});
     const o = attackOdds(plan.weapons, targetOf(g, t), plan.mods);
     out.push({ id: `shoot:${t}`, label: `disparar a ${unitName(t)}: ~${o.damage.toFixed(1)} daño, ~${o.kills.toFixed(1)} bajas, ${Math.round(o.pWipe * 100)}% de aniquilarla${objectiveOf(g, t) ? ' (está en un objetivo)' : ''}` });
   }
-  for (const a of Mi.actionOffers(g, id, 'E')) out.push({ id: `act:${a.key}:${a.obj ?? a.area ?? ''}`, label: `acción de misión en vez de disparar: ${a.label} (${a.hint})` });
+  if (foe === 'P') for (const a of Mi.actionOffers(g, id, 'E')) out.push({ id: `act:${a.key}:${a.obj ?? a.area ?? ''}`, label: `acción de misión en vez de disparar: ${a.label} (${a.hint})` });
   return out;
 }
 
-function chargeOptions(g: Game, id: string) {
+function chargeOptions(g: Game, id: string, foe: Side = 'P') {
   const out: { id: string; label: string }[] = [{ id: 'none', label: 'no cargar' }];
-  for (const t of squads(g, 'P').filter((x) => squadEdge(g, id, x) <= chargeRange(g))) {
+  for (const t of squads(g, foe).filter((x) => squadEdge(g, id, x) <= chargeRange(g))) {
     const n = chargeNeeded(g, id, t);
     out.push({ id: `charge:${t}`, label: `cargar a ${unitName(t)}: necesita ${n}" → ${Math.round(chargeP(g, n) * 100)}%` });
   }
@@ -1274,8 +1276,191 @@ function chargeOptions(g: Game, id: string) {
 
 function* askBrain(g: Game, ask: AiAsk): Generator<Step, AiPlan | null, Answer> {
   if (!ask.units.length) return null;
-  const a = yield { title: `${boss()} piensa…`, aiAsk: ask, say: `${boss()} estudia el campo de batalla: ${PHASE_NAME[ask.phase]}.`, mood: 'pensando' };
+  const who = ask.side === 'P' ? 'Circe' : film() ? 'El Cogitador' : boss();
+  const a = yield { title: `${who} piensa…`, aiAsk: ask, say: `${who} estudia el campo de batalla: ${PHASE_NAME[ask.phase]}.`, mood: 'pensando' };
   return parsePlan(a);
+}
+
+// ───────────── Modo película: Circe (Caos) contra el Cogitador (Imperio) ─────────────
+// Circe dirige tu ejército: elige con DeepSeek una orden por unidad y fase, y el motor la ejecuta con las
+// mismas reglas que usas tú (runAction). Las preguntas pequeñas (pactos, blancos, estratagemas) las contesta
+// el piloto automático de forma determinista, así que el registro solo guarda los planes y las repeticiones
+// salen idénticas sin volver a llamar a DeepSeek.
+
+const film = () => !!battle().cfg.film;
+const voice = () => (film() ? "El Cogitador" : boss());
+let intent: { unit: string; dest?: Pos; target?: string } | null = null;
+let autoGuard = 0;
+
+/** El punto legal (según el modo) más cercano a `want`. */
+function spotNear(g: Game, id: string, max: number, mode: MoveMode, want: Pos): Pos | null {
+  const u = g.units[squadOf(g, id)];
+  let best: Pos | null = null;
+  let bestD = Infinity;
+  const tryP = (p: Pos) => {
+    if (p.x < 1 || p.y < 1 || p.x > 59 || p.y > 43) return;
+    if (checkDestination(g, id, p, max, mode)) return;
+    const d = Math.hypot(p.x - want.x, p.y - want.y);
+    if (d < bestD) {
+      bestD = d;
+      best = p;
+    }
+  };
+  if (max >= 50 || u.x < 0) {
+    for (let x = 2; x <= 58; x += 2) for (let y = 2; y <= 42; y += 2) tryP({ x, y });
+  } else {
+    for (const f of [1, 0.8, 0.6, 0.4, 0.2]) for (let k = 0; k < 24; k++) tryP({ x: u.x + Math.cos((k / 24) * 2 * Math.PI) * max * f, y: u.y + Math.sin((k / 24) * 2 * Math.PI) * max * f });
+  }
+  return best;
+}
+
+/** A dónde tira una unidad sin orden concreta: el enemigo o el objetivo no suyo más cercano. */
+function goalFor(g: Game, id: string): Pos | null {
+  const u = g.units[squadOf(g, id)];
+  const from = u.x < 0 ? { x: 30, y: 22 } : u;
+  const pts: Pos[] = [...g.objs.filter((o) => g.control[o.id] !== u.side), ...squads(g, other(u.side)).map((t) => g.units[t])];
+  return pts.sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y))[0] ?? null;
+}
+
+/** Contesta por Circe cualquier pregunta que no sea el plan de fase. Determinista. */
+function autoAnswer(g: Game, st: Step): Answer {
+  if (++autoGuard > 150) return st.choice ? (st.choice.find((c) => ['no', 'stop', 'none', 'keep', 'skip'].includes(c.id)) ?? st.choice[st.choice.length - 1]).id : null;
+  if (st.free) return undefined;
+  if (st.pickPoint) {
+    const { unit, max, mode } = st.pickPoint;
+    const it = intent && squadOf(g, intent.unit) === squadOf(g, unit) ? intent : null;
+    if (it?.dest) {
+      const d = it.dest;
+      it.dest = undefined; // se usa una vez: si ya no cabe, se busca otro sitio
+      if (!checkDestination(g, unit, d, max, mode)) return d;
+    }
+    const want = it?.target && g.units[it.target] ? g.units[it.target] : goalFor(g, unit);
+    return want ? spotNear(g, unit, max, mode, want) : null;
+  }
+  if (st.pickUnit) {
+    const c = st.pickUnit.candidates;
+    if (intent?.target && c.includes(intent.target)) return intent.target;
+    return [...c].sort((a, b) => woundsLeft(g, a) - woundsLeft(g, b))[0];
+  }
+  if (!st.choice?.length) return undefined;
+  const cs = st.choice;
+  const ids = cs.map((c) => c.id);
+  if (ids.includes('LETHAL')) {
+    if (ids.includes('BLOOD') && g.round >= 2) return 'BLOOD';
+    const t = intent?.target && g.units[intent.target] ? intent.target : null;
+    return t && statsOf(g.units[t]).toughness >= 8 ? 'LETHAL' : 'SUSTAINED';
+  }
+  if (ids.includes('inherent')) return 'inherent';
+  if (ids.includes('epic') || ids.includes('scour')) return g.cp.P >= 2 ? (ids.includes('epic') ? 'epic' : 'scour') : 'none';
+  if (ids.includes('keep')) {
+    const i = Mi.aiDiscardIndex(g, 'P');
+    return i >= 0 && ids.includes(String(i)) ? String(i) : 'keep';
+  }
+  if (ids.includes('stop')) return cs.find((c) => c.id !== 'stop')?.id ?? 'stop';
+  if (ids.includes('yes') && ids.includes('no')) {
+    const strat = cs.find((c) => c.id === 'yes')!.label;
+    if (!/PM/.test(strat)) return 'yes';
+    const cost = /2 PM/.test(strat) ? 2 : 1;
+    return g.cp.P >= cost + 1 || (g.cp.P >= cost && g.round >= 4) ? 'yes' : 'no';
+  }
+  if (ids.includes('no')) return g.cp.P >= 3 ? cs.find((c) => c.id !== 'no')!.id : 'no';
+  return (cs.find((c) => c.tone !== 'gray') ?? cs[0]).id;
+}
+
+/** Envuelve el bucle de juego: las preguntas del bando del Caos las contesta Circe sin parar la película. */
+function* autoPilot(g: Game, inner: Flow): Flow {
+  let ans: Answer = undefined;
+  for (;;) {
+    const r = inner.next(ans);
+    if (r.done) return;
+    const st = r.value;
+    const ask = !!(st.choice || st.pickPoint || st.pickUnit || st.free);
+    if (st.aiAsk || !ask) {
+      autoGuard = 0;
+      ans = yield st;
+      continue;
+    }
+    ans = autoAnswer(g, st);
+  }
+}
+
+/** Una orden por defecto si DeepSeek no contesta (motor clásico para Circe). */
+function circeDefault(g: Game, id: string, phase: AiAsk['phase'], opts: { id: string }[]): string {
+  if (phase === 'MOVIMIENTO') return opts.find((o) => o.id.startsWith('act:deep') || o.id.startsWith('act:edge'))?.id ?? opts.find((o) => o.id.startsWith('obj:') && g.control[o.id.slice(4)] !== 'P')?.id ?? opts.find((o) => o.id.startsWith('foe:'))?.id ?? 'stay';
+  if (phase === 'DISPARO') {
+    const shots = opts.filter((o) => o.id.startsWith('shoot:')).map((o) => ({ o: o.id, e: expected(g, id, o.id.slice(6), 'RANGED', {}, 12).dmg }));
+    return shots.sort((a, b) => b.e - a.e)[0]?.o ?? 'none';
+  }
+  const ch = opts.filter((o) => o.id.startsWith('charge:')).map((o) => ({ o: o.id, p: chargeP(g, chargeNeeded(g, id, o.id.slice(7))) }));
+  const best = ch.sort((a, b) => b.p - a.p)[0];
+  return best && best.p >= 0.4 ? best.o : 'none';
+}
+
+/** Fase de Circe: pide el plan a DeepSeek (queda en el registro) y lo ejecuta unidad a unidad. */
+function* circePhase(g: Game, phase: AiAsk['phase']): Flow {
+  const units: AiAsk['units'] = [];
+  const dests: Record<string, Record<string, Pos | null>> = {};
+  for (const id of phase === 'MOVIMIENTO' ? [...squads(g, 'P'), ...Object.values(g.units).filter((u) => u.side === 'P' && u.reserve && u.alive > 0 && !u.attachedTo).map((u) => u.id)] : squads(g, 'P')) {
+    const acts = actionsFor(g, id);
+    let options: { id: string; label: string }[] = [];
+    if (phase === 'MOVIMIENTO') {
+      if (g.units[id].reserve) {
+        const a = acts.find((x) => x.id === 'deep' || x.id === 'edge');
+        if (!a) continue;
+        options = [{ id: 'stay', label: 'seguir en la Reserva' }, ...squads(g, 'E').map((t) => ({ id: `act:${a.id}:${t}`, label: `${a.id === 'deep' ? 'Deep Strike' : 'entrar por un borde'} cerca de ${unitName(t)} (a más de 9")` }))];
+      } else {
+        if (!acts.some((x) => x.id === 'move')) {
+          if (acts.some((x) => x.id === 'fallback')) options = [{ id: 'stay', label: 'seguir luchando (trabada)' }, { id: 'act:fallback', label: 'retirarse del combate (Fall Back)' }];
+          else continue;
+        } else {
+          const mo = moveOptions(g, id, 'E');
+          dests[id] = Object.fromEntries(mo.map((o) => [o.id, o.to]));
+          options = mo.map(({ id: oid, label }) => ({ id: oid, label }));
+        }
+      }
+    } else if (phase === 'DISPARO') {
+      if (!acts.some((x) => x.id === 'shoot') && !acts.some((x) => x.id === 'grenades' || x.id.startsWith('mis:'))) continue;
+      options = acts.some((x) => x.id === 'shoot') ? shootOptions(g, id, 'E') : [{ id: 'none', label: 'no disparar' }];
+      for (const a of acts) if (a.id === 'grenades' || a.id === 'spirits' || a.id.startsWith('mis:')) options.push({ id: `act:${a.id}`, label: `${a.label}${a.hint ? ` (${a.hint})` : ''}` });
+    } else {
+      if (!acts.some((x) => x.id === 'charge')) continue;
+      options = chargeOptions(g, id, 'E');
+    }
+    if (options.length > 1) units.push({ id, name: unitName(id), options });
+  }
+  if (!units.length) return;
+  const plan = yield* askBrain(g, { phase, side: 'P', units });
+  if (plan?.arenga) yield { title: `Circe · ${PHASE_NAME[phase]}`, radio: `Circe: «${say1(plan.arenga)}»`, say: `Circe da sus órdenes para la fase de ${PHASE_NAME[phase]}.`, mood: 'malvado' };
+  for (const u of units) {
+    if (g.over || g.units[u.id].alive <= 0) continue;
+    const pick = plan?.o[u.id] && u.options.some((o) => o.id === plan.o[u.id]) ? plan.o[u.id] : circeDefault(g, u.id, phase, u.options);
+    if (pick === 'stay' || pick === 'none') continue;
+    const why = plan?.why[u.id] ? say1(plan.why[u.id]) : '';
+    if (why) yield { title: `Circe · ${u.name}`, say: `${u.options.find((o) => o.id === pick)?.label ?? pick}.\n«${why}»`, focus: [u.id], mood: 'malvado' };
+    let action = '';
+    intent = { unit: u.id };
+    if (pick.startsWith('obj:') || pick.startsWith('foe:') || pick.startsWith('away:')) {
+      action = 'move';
+      intent.dest = dests[u.id]?.[pick] ?? undefined;
+      if (pick.startsWith('foe:')) intent.target = pick.slice(4);
+    } else if (pick.startsWith('shoot:')) {
+      action = 'shoot';
+      intent.target = pick.slice(6);
+    } else if (pick.startsWith('charge:')) {
+      action = 'charge';
+      intent.target = pick.slice(7);
+    } else if (pick.startsWith('act:')) {
+      const [, a, t] = /^act:([^:]+(?::[^:]*:[^:]*)?)(?::(.+))?$/.exec(pick) ?? [];
+      if (pick.startsWith('act:mis:')) action = pick.slice(4);
+      else {
+        action = a ?? '';
+        if (t && g.units[t]) intent.target = t;
+      }
+    }
+    if (action && (g.units[u.id].reserve || actionsFor(g, u.id).some((x) => x.id === action) || action === 'deep' || action === 'edge')) yield* runAction(g, u.id, action);
+    intent = null;
+    if (checkWipe(g)) return;
+  }
 }
 
 function* enemyTurn(g: Game): Flow {
@@ -1344,7 +1529,7 @@ function* enemyTurn(g: Game): Flow {
   yield {
     title: 'Movimiento rival',
     say: (moved.length ? `Se mueven: ${moved.map(unitName).join(', ')}.` : 'El rival no se mueve: aguanta sus posiciones.') + (whyMove.length ? `\n${whyMove.join('\n')}` : ''),
-    radio: mPlan?.arenga ? `${boss()}: «${say1(mPlan.arenga)}»` : undefined,
+    radio: mPlan?.arenga ? `${voice()}: «${say1(mPlan.arenga)}»` : undefined,
     arrows,
     focus: moved,
     mood: 'pensando',
@@ -1363,7 +1548,7 @@ function* enemyTurn(g: Game): Flow {
           .filter((x) => x.options.length > 1),
       })
     : null;
-  if (sPlan?.arenga) yield { radio: `${boss()}: «${say1(sPlan.arenga)}»`, say: `${boss()} da la orden de fuego.`, mood: 'preocupado' };
+  if (sPlan?.arenga) yield { radio: `${voice()}: «${say1(sPlan.arenga)}»`, say: `${boss()} da la orden de fuego.`, mood: 'preocupado' };
   for (const id of squads(g, 'E')) {
     if ((isEngaged(g, id) && g.ms.twist !== 'blank') || g.units[id].alive <= 0) continue;
     if (sPlan) {
@@ -1469,7 +1654,7 @@ function* enemyCharges(g: Game, brain: boolean): Generator<Step, void, Answer> {
         .filter((x) => x.options.length > 1),
     });
     if (cPlan) {
-      if (cPlan.arenga) yield { radio: `${boss()}: «${say1(cPlan.arenga)}»`, say: `${boss()} ordena la carga.`, mood: 'preocupado' };
+      if (cPlan.arenga) yield { radio: `${voice()}: «${say1(cPlan.arenga)}»`, say: `${boss()} ordena la carga.`, mood: 'preocupado' };
       for (const id of squads(g, 'E')) {
         const pick = cPlan.o[id] ?? '';
         if (!pick.startsWith('charge:') || g.units[id].alive <= 0 || isEngaged(g, id)) continue;
@@ -1659,6 +1844,14 @@ function recordTurn(g: Game) {
 }
 
 export function* gameLoop(g: Game): Flow {
+  if (film()) {
+    intent = null;
+    autoGuard = 0;
+    yield* autoPilot(g, mainLoop(g));
+  } else yield* mainLoop(g);
+}
+
+function* mainLoop(g: Game): Flow {
   const sc = battle().scenario;
   yield {
     title: 'Partida libre',
@@ -1700,7 +1893,10 @@ export function* gameLoop(g: Game): Flow {
     for (const ph of ['MOVIMIENTO', 'DISPARO', 'CARGA'] as Phase[]) {
       g.phase = ph;
       g.used = [];
-      yield { free: true, title: `Ronda ${round} · ${PHASE_NAME[ph]}`, say: phaseIntro(g, ph), mood: 'pensando' };
+      if (film()) {
+        yield { title: `Ronda ${round} · ${PHASE_NAME[ph]} del Caos`, say: `Circe toma el mando: fase de ${PHASE_NAME[ph]}.`, mood: 'malvado' };
+        yield* circePhase(g, ph as AiAsk['phase']);
+      } else yield { free: true, title: `Ronda ${round} · ${PHASE_NAME[ph]}`, say: phaseIntro(g, ph), mood: 'pensando' };
       if (ph === 'DISPARO') for (const u of Object.values(g.units)) u.focus = false; // Renewed Focus dura una fase
       if (checkWipe(g)) break;
     }

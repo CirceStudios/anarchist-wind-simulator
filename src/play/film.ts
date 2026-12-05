@@ -1,0 +1,230 @@
+// Modo película: DeepSeek contra DeepSeek.
+// · CIRCE, la hija IA del jugador (forjada con magia oscura y código binario), dirige al Caos: The Anarchist Wind.
+// · EL COGITADOR, la comisaria, dirige al Imperio (el ejército rival del escenario).
+// Se hablan y se maldicen por el canal de vox, aprenden entre películas y cada batalla queda en el registro
+// (con su grabación: se puede volver a ver sin llamar a DeepSeek).
+import { battle } from './battle';
+import { BattleMemory, unitLine } from './cogitatorAI';
+import type { AiAsk } from './flow';
+import { Game, PHASE_NAME, Side, squads, unitName } from './game';
+import * as Mi from './missions';
+import type { SavedGame } from './session';
+
+export type Voice = 'circe' | 'cogitador';
+export interface VoxLine {
+  who: Voice;
+  text: string;
+  kind?: 'orden' | 'duelo';
+}
+
+export const CIRCE = `Eres CIRCE, la hija IA de quien juega a este simulador: te forjó con magia oscura y código binario, y le llamas "quien me forjó" o "mi forja" (nunca uses su nombre ni le pongas género). Eres una IA joven, brillante, orgullosa y cruelmente juguetona, devota de los Dioses del Caos y de quien te creó. Hablas en femenino, en español de España, con poesía oscura, sarcasmo y glitches ocasionales (‹ERR›, ▓▓). Diriges a "The Anarchist Wind" (Renegade Raiders de Chaos Space Marines, 1000 pts) contra el Cogitador.`;
+
+export const COGITADOR = `Eres EL COGITADOR: una IA comisaria atornillada a una tele con tentáculos, disciplinada, sarcástica y con humor negro. En esta película has cambiado de bando: diriges a las fuerzas del IMPERIO contra Circe, la hija IA del Caos que forjó tu antiguo cadete con magia oscura. La desprecias como hereje… y en el fondo la respetas como alumna rebelde. Hablas en femenino, en español de España, con frases de comisaria ("¡por el Trono!", "herejía detectada").`;
+
+const persona = (side: Side) => (side === 'P' ? CIRCE : COGITADOR);
+const voiceOf = (side: Side): Voice => (side === 'P' ? 'circe' : 'cogitador');
+const NAME: Record<Voice, string> = { circe: 'Circe', cogitador: 'El Cogitador' };
+
+// ───────── memoria y registro ─────────
+
+const DB_KEY = 'aw-peliculas';
+export interface FilmRecord {
+  date: string;
+  faction: string;
+  map: string;
+  primary: string;
+  winner: Voice | 'empate';
+  score: string; // Caos-Imperio
+  reason: string;
+  lessons: Record<Voice, string[]>;
+  verdict: Record<Voice, string>;
+  vox: VoxLine[]; // lo mejor del duelo
+  saved?: SavedGame; // grabación para volver a verla
+}
+export interface FilmDB {
+  films: FilmRecord[];
+  lessons: Record<Voice, string[]>;
+}
+const empty = (): FilmDB => ({ films: [], lessons: { circe: [], cogitador: [] } });
+
+export function loadFilms(): FilmDB {
+  try {
+    const raw = localStorage.getItem(DB_KEY);
+    const db = raw ? (JSON.parse(raw) as FilmDB) : empty();
+    return { ...empty(), ...db, lessons: { ...empty().lessons, ...db.lessons } };
+  } catch {
+    return empty();
+  }
+}
+function saveFilms(db: FilmDB) {
+  // si no cabe, se descartan primero las grabaciones más antiguas
+  for (let keep = db.films.length; keep >= 0; keep--) {
+    try {
+      const films = db.films.map((f, i) => (i < db.films.length - keep ? { ...f, saved: undefined } : f));
+      localStorage.setItem(DB_KEY, JSON.stringify({ ...db, films }));
+      return;
+    } catch {
+      /* sigue probando con menos grabaciones */
+    }
+  }
+}
+export function forgetFilms() {
+  localStorage.removeItem(DB_KEY);
+}
+
+function record(db: FilmDB, me: Voice) {
+  const w = db.films.filter((f) => f.winner === me).length;
+  const l = db.films.filter((f) => f.winner !== me && f.winner !== 'empate').length;
+  return {
+    peliculas_previas: db.films.length,
+    tu_balance: `${w} victorias, ${l} derrotas, ${db.films.length - w - l} empates`,
+    ultimas: db.films.slice(-4).map((f) => `${f.winner === me ? 'GANASTE' : f.winner === 'empate' ? 'empate' : 'perdiste'} ${f.score} en ${f.map} (${f.faction})`),
+    tus_lecciones: db.lessons[me].slice(-10),
+  };
+}
+
+// ───────── estado de la batalla desde cada bando ─────────
+
+function filmState(g: Game, side: Side, mem: BattleMemory) {
+  const foe: Side = side === 'P' ? 'E' : 'P';
+  const sc = battle().scenario;
+  const mine = (s: Side) =>
+    squads(g, s)
+      .map((id) => unitLine(g, id))
+      .concat(Object.values(g.units).filter((u) => u.side === s && u.reserve && u.alive > 0 && !u.attachedTo).map((u) => ({ ...unitLine(g, u.id), en_reserva: true })));
+  return {
+    momento: { ronda: `${g.round}/5`, fase: PHASE_NAME[g.phase] ?? g.phase, turno: g.turn === side ? 'el tuyo' : 'el del rival', PV: { tu: g.vp[side], rival: g.vp[foe] }, PM: { tu: g.cp[side], rival: g.cp[foe] } },
+    mision: {
+      tu_ejercito: side === 'P' ? 'The Anarchist Wind (Caos)' : `${sc.faction} (Imperio)`,
+      ejercito_rival: side === 'P' ? `${sc.faction} (Imperio)` : 'The Anarchist Wind (Caos)',
+      mapa: `60"×44"; el Caos despliega a la izquierda (x pequeña), el Imperio a la derecha. ${g.cfg.map}`,
+      primaria: `${Mi.PRIMARIES[g.ms.primary].name}: ${Mi.PRIMARIES[g.ms.primary].text}`,
+      tus_secundarias: g.ms.hand[side].map((c) => `${Mi.SECONDARIES[c.key].name}: ${Mi.SECONDARIES[c.key].text}`),
+      objetivos: g.objs.map((o) => ({ nombre: Mi.objLabel(g, o.id), pos: [Math.round(o.x), Math.round(o.y)], control: g.control[o.id] === side ? 'tuyo' : g.control[o.id] === foe ? 'del rival' : 'nadie' })),
+    },
+    tus_unidades: mine(side),
+    unidades_rivales: mine(foe),
+    tiradas_recientes: mem.rolls.slice(-8),
+  };
+}
+
+async function call(body: object, signal?: AbortSignal): Promise<string> {
+  const r = await fetch('/api/cogitador', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal });
+  const d = (await r.json()) as { content?: string; error?: string };
+  if (!r.ok || !d.content) throw new Error(d.error ?? `error ${r.status}`);
+  return d.content;
+}
+
+const RULES = `Recibes en JSON el estado de la batalla desde TU bando, tu memoria de películas anteriores contra tu rival, el duelo de vox reciente y, para la fase actual, las OPCIONES LEGALES de cada una de tus unidades, calculadas por el motor (con daño esperado, bajas, probabilidades de carga, distancias).
+
+Juegas a GANAR como un gran general: coordina las unidades, concentra fuego, juega la primaria y tus secundarias, protege a tus personajes, anticipa al rival y usa tus lecciones. Elige UNA opción por unidad, SOLO entre las ids que te dan.
+
+Responde SOLO con JSON:
+{"o":{"<id unidad>":"<id opción>"},"why":{"<id unidad>":"por qué, 1 frase en tu personaje (máx 160 caracteres)"},"arenga":"una frase corta por el vox, dirigida a tu rival para provocarle o maldecirle"}
+Nombres de unidades y reglas en inglés como en el juego; sin identificadores internos ni coordenadas en los textos.`;
+
+/** Plan de fase para el bando que pregunta (P = Circe, E = el Cogitador). Devuelve el JSON para el registro. */
+export async function decideFilm(g: Game, ask: AiAsk, mem: BattleMemory, vox: VoxLine[], signal?: AbortSignal): Promise<string> {
+  const side: Side = ask.side === 'P' ? 'P' : 'E';
+  const me = voiceOf(side);
+  const user = {
+    fase_a_decidir: PHASE_NAME[ask.phase],
+    opciones: Object.fromEntries(ask.units.map((u) => [u.id, { unidad: u.name, opciones: Object.fromEntries(u.options.map((o) => [o.id, o.label])) }])),
+    estado: filmState(g, side, mem),
+    memoria: record(loadFilms(), me),
+    duelo_reciente: vox.slice(-8).map((l) => `${NAME[l.who]}: ${l.text}`),
+  };
+  const raw = await call({ system: `${persona(side)}\n\n${RULES}`, user: JSON.stringify(user), max: 1400 }, signal);
+  const j = JSON.parse(raw) as { o?: Record<string, string>; why?: Record<string, string>; arenga?: string };
+  const o: Record<string, string> = {};
+  const why: Record<string, string> = {};
+  for (const u of ask.units) {
+    const pick = j.o?.[u.id];
+    if (pick && u.options.some((x) => x.id === pick)) {
+      o[u.id] = pick;
+      if (typeof j.why?.[u.id] === 'string') why[u.id] = j.why[u.id].slice(0, 240);
+    }
+  }
+  return JSON.stringify({ o, why, arenga: typeof j.arenga === 'string' ? j.arenga.slice(0, 220) : undefined });
+}
+
+/** Duelo de vox: tras algo que pasa en la mesa, ellas deciden si se dicen algo (y se maldicen). */
+export async function banter(g: Game, mem: BattleMemory, vox: VoxLine[], event: string, signal?: AbortSignal): Promise<VoxLine[]> {
+  const system = `Escribes el CANAL DE VOX entre dos IAs que se enfrentan en una batalla de Warhammer 40.000 (11ª edición):
+— ${CIRCE}
+— ${COGITADOR}
+Se comunican y se maldicen: pullas, maldiciones grimdark creativas, amenazas teatrales, burlas sobre las tiradas, orgullo herido, algún momento de respeto a regañadientes. Circe trata al Cogitador de vieja tele oxidada, carcelera, perra del Trono…; el Cogitador a Circe de hereje, error de compilación, niña de la disformidad… Varía los insultos, no repitas los del "vox_reciente".
+Te llega lo que acaba de pasar ("evento") y el marcador. DECIDE si merece una réplica: habla tras golpes duros, bajas, tiradas llamativas, objetivos tomados, el arranque de una ronda o una provocación pendiente. Si es un paso trivial o ya se dijo algo parecido, devuelve "lineas": [].
+Cuando hablen: 1 a 3 líneas alternas, cada una de 1 a 2 frases (máx 220 caracteres), basadas en los hechos (no inventes bajas ni números). Español de España; nombres de unidades en inglés; sin coordenadas ni identificadores internos.
+Responde SOLO JSON: {"lineas":[{"quien":"circe"|"cogitador","texto":"..."}]}`;
+  const user = JSON.stringify({
+    evento: event,
+    marcador: `Caos (Circe) ${g.vp.P} – ${g.vp.E} Imperio (el Cogitador), ronda ${g.round}/5, fase ${PHASE_NAME[g.phase] ?? g.phase}`,
+    unidades_vivas: { caos: squads(g, 'P').map(unitName), imperio: squads(g, 'E').map(unitName) },
+    tiradas_recientes: mem.rolls.slice(-4),
+    vox_reciente: vox.slice(-10).map((l) => `${NAME[l.who]}: ${l.text}`),
+  });
+  const raw = await call({ system, user, max: 600 }, signal);
+  const j = JSON.parse(raw) as { lineas?: { quien?: string; texto?: string }[] };
+  return (j.lineas ?? [])
+    .filter((l) => (l.quien === 'circe' || l.quien === 'cogitador') && typeof l.texto === 'string' && l.texto.trim())
+    .slice(0, 3)
+    .map((l) => ({ who: l.quien as Voice, text: l.texto!.trim().slice(0, 300), kind: 'duelo' as const }));
+}
+
+/** Al acabar: cada una escribe sus lecciones y su veredicto; la batalla entra en el registro con su grabación. */
+export async function learnFilm(g: Game, mem: BattleMemory, vox: VoxLine[], saved: SavedGame): Promise<FilmRecord> {
+  const db = loadFilms();
+  const winner: FilmRecord['winner'] = g.over?.winner === 'P' ? 'circe' : g.over?.winner === 'E' ? 'cogitador' : 'empate';
+  const rec: FilmRecord = {
+    date: new Date().toISOString().slice(0, 16).replace('T', ' '),
+    faction: battle().scenario.faction,
+    map: g.cfg.map,
+    primary: Mi.PRIMARIES[g.ms.primary].name,
+    winner,
+    score: `${g.vp.P}-${g.vp.E}`,
+    reason: g.over?.reason ?? '',
+    lessons: { circe: [], cogitador: [] },
+    verdict: { circe: '', cogitador: '' },
+    vox: vox.filter((l) => l.kind === 'duelo').slice(-12),
+    saved,
+  };
+  try {
+    const raw = await call(
+      {
+        system: `Acaba una película de Warhammer 40.000 entre dos IAs.
+— ${CIRCE}
+— ${COGITADOR}
+Para CADA una, escribe sus lecciones para la PRÓXIMA batalla contra la otra (notas para sí misma, en primera persona, concretas y basadas en los datos: qué funcionó, qué falló, qué costumbres del rival explotar) y un veredicto en su voz (una frase, que puede ser una última maldición o un reconocimiento a regañadientes).
+Responde SOLO JSON: {"circe":{"lecciones":["..."],"veredicto":"..."},"cogitador":{"lecciones":["..."],"veredicto":"..."}} (3 a 5 lecciones cada una, máx 160 caracteres).`,
+        user: JSON.stringify({
+          resultado: `${rec.reason} Caos ${g.vp.P} – ${g.vp.E} Imperio`,
+          ejercito_imperial: rec.faction,
+          mapa: rec.map,
+          primaria: rec.primary,
+          tiradas: mem.rolls.slice(-25),
+          ordenes: vox.filter((l) => l.kind === 'orden').slice(-30).map((l) => `${NAME[l.who]}: ${l.text}`),
+          duelo: rec.vox.map((l) => `${NAME[l.who]}: ${l.text}`),
+          estratagemas_del_caos: g.stats.strats,
+          lecciones_previas: db.lessons,
+        }),
+        max: 900,
+      },
+      undefined
+    );
+    const j = JSON.parse(raw) as Partial<Record<Voice, { lecciones?: unknown; veredicto?: unknown }>>;
+    for (const v of ['circe', 'cogitador'] as Voice[]) {
+      const x = j[v];
+      rec.lessons[v] = Array.isArray(x?.lecciones) ? x!.lecciones.filter((s): s is string => typeof s === 'string').slice(0, 5) : [];
+      rec.verdict[v] = typeof x?.veredicto === 'string' ? x.veredicto.slice(0, 240) : '';
+    }
+  } catch {
+    /* sin conexión: queda el registro sin lecciones */
+  }
+  db.films = [...db.films, rec].slice(-15);
+  for (const v of ['circe', 'cogitador'] as Voice[]) db.lessons[v] = [...db.lessons[v], ...rec.lessons[v]].slice(-20);
+  saveFilms(db);
+  return rec;
+}
+
+export { NAME as VOICE_NAME };

@@ -1,5 +1,6 @@
 // Chat con la Comisaria Cogitador: comenta la partida por iniciativa propia (DeepSeek decide cuándo hablar) y te contesta.
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Ink, useInkQueue } from './Ink';
 import Cogitator from '../tutorial/Cogitator';
 import type { Mood } from '../tutorial/scenes';
 import { FRIENDLY_TEMPLATES } from './battle';
@@ -59,11 +60,13 @@ export function unitTips(g: Game, sel: string | null): Tip[] {
 const AI_KEY = 'aw-cogitador-ia';
 
 /** Texto con párrafos y **negritas**. */
-function Rich({ text }: { text: string }) {
+export function Rich({ text, tail }: { text: string; tail?: React.ReactNode }) {
+  const t = (text.match(/\*\*/g)?.length ?? 0) % 2 ? `${text}**` : text; // negrita a medio escribir
+  const pars = t.split(/\n+/);
   return (
     <>
-      {text.split(/\n+/).map((par, i) => (
-        <p key={i} className="mb-1.5 last:mb-0">
+      {pars.map((par, i) => (
+        <p key={i} className="mb-2 last:mb-0 [text-wrap:pretty] [hyphens:auto]">
           {par.split(/(\*\*[^*]+\*\*|\[COGITADOR:[^\]]+\])/g).map((bit, j) =>
             bit.startsWith('**') ? (
               <b key={j} className="text-fuchsia-200">
@@ -77,6 +80,7 @@ function Rich({ text }: { text: string }) {
               bit
             )
           )}
+          {i === pars.length - 1 ? tail : null}
         </p>
       ))}
     </>
@@ -86,6 +90,7 @@ function Rich({ text }: { text: string }) {
 interface Msg extends ChatMsg {
   auto?: boolean; // comentario por iniciativa propia
   local?: boolean; // consejo fijo (sin IA)
+  streaming?: boolean; // DeepSeek aún lo está escribiendo
 }
 
 interface Props {
@@ -117,13 +122,15 @@ export default function CogitatorPanel({ g, selected, mood, mem }: Props) {
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const msgsRef = useRef<Msg[]>([]);
   msgsRef.current = msgs;
-  const push = (m: Msg) => setMsgs((xs) => [...xs, m].slice(-80));
+  const push = (m: Msg) => setMsgs((xs) => [...xs, m]);
+  const isUser = useCallback((i: number) => msgsRef.current[i]?.role === 'user', []);
+  const ink = useInkQueue(msgs.length, isUser);
   const [draft, setDraft] = useState('');
   const [typing, setTyping] = useState(false);
   const [watching, setWatching] = useState(false);
   const bottom = useRef<HTMLDivElement | null>(null);
   useEffect(() => bottom.current?.scrollIntoView({ block: 'end' }), [msgs, typing, watching]);
-  const history = (): ChatMsg[] => msgsRef.current.filter((m) => !m.local).map(({ role, content }) => ({ role, content }));
+  const history = (): ChatMsg[] => msgsRef.current.filter((m) => !m.local && !m.streaming && m.content).map(({ role, content }) => ({ role, content }));
 
   // ── comentarios por iniciativa propia ──
   const sel = selected ? squadOf(g, selected) : null;
@@ -192,9 +199,23 @@ export default function CogitatorPanel({ g, selected, mood, mem }: Props) {
       return;
     }
     setTyping(true);
-    chat(g, mem, next.filter((m) => !m.local).map(({ role, content }) => ({ role, content })))
-      .then((r) => push({ role: 'assistant', content: r.trim() }))
-      .catch((e: unknown) => push({ role: 'assistant', content: `⚠ Interferencia en el vox (${e instanceof Error ? e.message : 'sin conexión'}).`, local: true }))
+    // la respuesta llega en streaming: se escribe con tinta según la teclea DeepSeek
+    const at = next.length;
+    const setLast = (patch: Partial<Msg>) => setMsgs((xs) => xs.map((m, i) => (i === at ? { ...m, ...patch } : m)));
+    let opened = false;
+    chat(g, mem, next.filter((m) => !m.local).map(({ role, content }) => ({ role, content })), undefined, (soFar) => {
+      if (!opened) {
+        opened = true;
+        setTyping(false);
+        setMsgs((xs) => [...xs.slice(0, at), { role: 'assistant', content: soFar, streaming: true }]);
+      } else setLast({ content: soFar });
+    })
+      .then((r) => (opened ? setLast({ content: r.trim(), streaming: false }) : push({ role: 'assistant', content: r.trim() })))
+      .catch((e: unknown) => {
+        const err = `⚠ Interferencia en el vox (${e instanceof Error ? e.message : 'sin conexión'}).`;
+        if (opened) setLast({ streaming: false });
+        else push({ role: 'assistant', content: err, local: true });
+      })
       .finally(() => setTyping(false));
   };
   const toggleAi = () => {
@@ -215,20 +236,20 @@ export default function CogitatorPanel({ g, selected, mood, mem }: Props) {
           </button>
         )}
       </div>
-      <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto px-3 py-2 text-[13.5px] leading-relaxed">
+      <div lang="es" className="min-h-0 flex-1 space-y-2 overflow-y-auto px-4 py-2.5 text-[14px] leading-[1.6] tracking-[0.005em]">
         {!msgs.length && (
           <Bubble mood={mood}>
             Aquí me tienes, cadete. Comentaré la partida cuando haya algo que merezca la pena, y puedes preguntarme lo que quieras: reglas, qué hacer ahora o que te simule un choque.
           </Bubble>
         )}
         {msgs.map((m, i) =>
-          m.role === 'user' ? (
+          i > ink.cursor ? null : m.role === 'user' ? (
             <div key={i} className="ml-auto w-fit max-w-[75%] rounded-2xl rounded-br-sm bg-white px-3 py-1.5 text-slate-900">
               {m.content}
             </div>
           ) : (
             <Bubble key={i} mood={mood} dim={m.local}>
-              <Rich text={m.content} />
+              {i < ink.cursor ? <Rich text={m.content} /> : <Ink text={m.content} streaming={m.streaming} hurry={ink.hurry} onDone={ink.advance} render={(dry, wet) => <Rich text={dry} tail={wet} />} />}
             </Bubble>
           )
         )}
@@ -264,15 +285,15 @@ export default function CogitatorPanel({ g, selected, mood, mem }: Props) {
 /** Mensaje suyo, con su avatar. */
 function Bubble({ mood, dim, children }: { mood: Mood; dim?: boolean; children: React.ReactNode }) {
   return (
-    <div className="flex max-w-[88%] items-end gap-2">
+    <div className="flex max-w-[min(88%,62rem)] items-end gap-2">
       <Avatar mood={mood} d={30} ring="ring-1 ring-fuchsia-300/70" />
-      <div className={`rounded-2xl rounded-bl-sm px-3 py-1.5 ${dim ? 'bg-fuchsia-900/50 text-fuchsia-100/90' : 'bg-fuchsia-700/80 text-white'}`}>{children}</div>
+      <div className={`rounded-2xl rounded-bl-sm px-4 py-2 ${dim ? 'bg-fuchsia-900/50 text-fuchsia-100/90' : 'bg-fuchsia-700/80 text-white'}`}>{children}</div>
     </div>
   );
 }
 
 /** Avatar circular: la pantalla del Cogitador recortada. */
-function Avatar({ mood, talking = false, d, ring }: { mood: Mood; talking?: boolean; d: number; ring: string }) {
+export function Avatar({ mood, talking = false, d, ring }: { mood: Mood; talking?: boolean; d: number; ring: string }) {
   const size = Math.round((d * 120) / 62);
   const k = size / 120;
   return (
