@@ -111,7 +111,8 @@ export default function PlayMode({ onExit }: Props) {
   const [auto, setAuto] = useState(false);
   const [voiceOk, voiceOn] = useVoice();
   const paceRef = useRef({ busy: false }); // película: ellas siguen comentando
-  const [frozen, setFrozen] = useState(false); // película: resultado analizado, espera a «Continuar»
+  const [frozen, setFrozen] = useState(false); // película: fase analizada, espera a «Continuar»
+  const phaseMark = useRef({ key: '', rolls: 0 }); // película: dónde empezó la fase actual
   useEffect(() => () => hush(), []);
   const [music, setMusic] = useState(sfx.isMusicOn());
   const [effects, setEffects] = useState(sfx.isSfxOn());
@@ -430,24 +431,30 @@ export default function PlayMode({ onExit }: Props) {
   const interactive = !!step && (!!step.choice || !!step.pickPoint || !!step.pickUnit || !!step.free || !!step.aiAsk);
 
   // Modo automático: los pasos sin decisiones avanzan solos.
+  useEffect(() => setFrozen(false), [step]);
   useEffect(() => {
-    setFrozen(false);
-    if (!auto || !step || interactive || revealing || roomBusy || !running) return;
+    if (frozen || !auto || !step || interactive || revealing || roomBusy || !running) return;
     if (!sessionRef.current?.g.cfg.film) {
       const t = setTimeout(() => advance(), step.roll ? 5000 : 3500);
       return () => clearTimeout(t);
     }
-    // Película: no avanza mientras comentan; tras cada RESULTADO se congela hasta que pulses «Continuar»
+    // Película: no avanza mientras hablan; al CAMBIAR DE FASE con resultados, se congela para su análisis hasta «Continuar»
+    const gg = sessionRef.current.g;
+    const key = `${gg.round}|${gg.turn}|${gg.phase}|${gg.over ? 1 : 0}`;
+    const rolls = memRef.current.rolls.length;
+    const phaseEnd = key !== phaseMark.current.key;
+    const analyse = phaseEnd && rolls > phaseMark.current.rolls;
+    if (phaseEnd) phaseMark.current = { key, rolls };
     const t0 = Date.now();
-    const wait = step.roll ? 2600 : 1600; // da tiempo a que arranque su análisis
+    const wait = analyse ? 1500 : step.roll ? 1800 : 700; // da tiempo a ver la tirada / a que arranque el análisis
     const id = setInterval(() => {
       if (Date.now() - t0 < wait || paceRef.current.busy) return;
       clearInterval(id);
-      if (step.roll) setFrozen(true);
+      if (analyse) setFrozen(true);
       else advance();
-    }, 250);
+    }, 200);
     return () => clearInterval(id);
-  }, [auto, step, interactive, revealing, roomBusy, advance]);
+  }, [auto, step, interactive, revealing, roomBusy, advance, frozen]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

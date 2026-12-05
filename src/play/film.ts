@@ -124,7 +124,7 @@ Juegas a GANAR como un gran general: coordina las unidades, concentra fuego, jue
 Además, COMENTAS TU JUGADA POR EL VOX, como en una conversación natural con tu rival mientras jugáis: con calma, sin prisa, explicando qué vas a hacer en esta fase y POR QUÉ (qué amenaza ves, qué objetivo buscas, qué cálculo te convence, qué esperas que haga ella), igual que dos jugadoras veteranas que piensan en voz alta. Frases normales, de las que se dicen hablando; nada de discursos teatrales. Puedes soltar alguna pulla suave o una ironía, pero lo importante es el análisis táctico. Comenta también las SINERGIAS (qué líder va unido a qué escuadra y qué le aporta, cómo se combinan la regla de ejército, el destacamento y las Combat Doctrines, qué unidad cubre o prepara a otra) las ESTRATAGEMAS (las que acabáis de usar, las que tenéis en la recámara con los PM que quedan y cuándo conviene gastarlas) y los PACTOS OSCUROS de Circe (qué eligió, Lethal o Sustained y por qué, si pasó el chequeo, cuántas mortales se comió y si mereció la pena el riesgo). Esto es un escenario de prueba para estudiar la batalla al milímetro: sé concreta y didáctica.
 
 Responde SOLO con JSON:
-{"o":{"<id unidad>":"<id opción>"},"why":{"<id unidad>":"por qué, 1 frase (máx 160 caracteres)"},"comentario":"tu comentario táctico hablado de esta fase: 3 a 6 frases naturales (máx 750 caracteres)","arenga":"opcional: una frase corta para tu rival"}
+{"o":{"<id unidad>":"<id opción>"},"why":{"<id unidad>":"por qué, 1 frase (máx 160 caracteres)"},"comentario":"tu comentario táctico hablado de esta fase: 2 o 3 frases naturales, lo esencial (máx 380 caracteres)","arenga":"opcional: una frase corta para tu rival"}
 Nombres de unidades y reglas en inglés como en el juego; sin identificadores internos ni coordenadas en los textos.`;
 
 /** Plan de fase para el bando que pregunta (P = Circe, E = el Cogitador). Devuelve el JSON para el registro. */
@@ -158,8 +158,8 @@ export async function banter(g: Game, mem: BattleMemory, vox: VoxLine[], event: 
 — ${CIRCE}
 — ${COGITADOR}
 Hablan entre ellas durante TODA la partida como en una conversación natural de dos jugadoras veteranas: con calma y tono pausado, comentando tácticamente lo que acaba de pasar, qué significa para la batalla (objetivos, puntos, amenazas, qué unidad queda expuesta, qué tirada ha cambiado las cuentas) y qué piensa hacer cada una a continuación y por qué. Comenta también las SINERGIAS (qué líder va unido a qué escuadra y qué le aporta, cómo se combinan la regla de ejército, el destacamento y las Combat Doctrines, qué unidad cubre o prepara a otra) las ESTRATAGEMAS (las que acabáis de usar, las que tenéis en la recámara con los PM que quedan y cuándo conviene gastarlas) y los PACTOS OSCUROS de Circe (qué eligió, Lethal o Sustained y por qué, si pasó el chequeo, cuántas mortales se comió y si mereció la pena el riesgo). Esto es un escenario de prueba para estudiar la batalla al milímetro: sé concreta y didáctica. Se escuchan y se contestan: una comenta y la otra responde a lo que ha dicho. De vez en cuando sueltan una pulla, una ironía o una maldición grimdark (Circe llama al Cogitador vieja tele oxidada o carcelera; el Cogitador a Circe hereje o error de compilación), pero sin teatro: suena a charla real, no a discurso. No repitas frases del "vox_reciente".
-Te llega lo que acaba de pasar ("evento"), el marcador y el contexto. Casi siempre hay algo que comentar. Si el evento trae RESULTADOS (tiradas, bajas, cargas, objetivos), hablan SIEMPRE LAS DOS, analizándolos. Solo devuelve "lineas": [] si de verdad no ha pasado nada nuevo.
-Cuando hablen: 2 a 4 líneas alternas, cada una de 2 a 4 frases naturales (máx 420 caracteres), basadas en los hechos (no inventes bajas ni números). Español de España; nombres de unidades y reglas en inglés; sin coordenadas ni identificadores internos.
+Te llega el RESUMEN DE LA FASE que acaba de terminar ("evento": todas sus tiradas y resultados), el marcador y el contexto. Hablan LAS DOS: analizan lo importante de la fase (lo decisivo, no cada dado) y qué cambia para la siguiente. Si la fase no tuvo nada relevante, basta una línea corta o "lineas": [].
+Cuando hablen: 2 líneas (3 como mucho si algo fue decisivo), cada una de 1 a 3 frases naturales (máx 300 caracteres), basadas en los hechos (no inventes bajas ni números). Español de España; nombres de unidades y reglas en inglés; sin coordenadas ni identificadores internos.
 Responde SOLO JSON: {"lineas":[{"quien":"circe"|"cogitador","texto":"..."}]}`;
   const user = JSON.stringify({
     evento: event,
@@ -174,12 +174,12 @@ Responde SOLO JSON: {"lineas":[{"quien":"circe"|"cogitador","texto":"..."}]}`;
     tiradas_recientes: mem.rolls.slice(-4),
     vox_reciente: vox.slice(-10).map((l) => `${NAME[l.who]}: ${l.text}`),
   });
-  const raw = await call({ system, user, max: 1200 }, signal);
+  const raw = await call({ system, user, max: 800 }, signal);
   const j = JSON.parse(raw) as { lineas?: { quien?: string; texto?: string }[] };
   return (j.lineas ?? [])
     .filter((l) => (l.quien === 'circe' || l.quien === 'cogitador') && typeof l.texto === 'string' && l.texto.trim())
-    .slice(0, 4)
-    .map((l) => ({ who: l.quien as Voice, text: l.texto!.trim().slice(0, 500), kind: 'duelo' as const }));
+    .slice(0, 3)
+    .map((l) => ({ who: l.quien as Voice, text: l.texto!.trim().slice(0, 380), kind: 'duelo' as const }));
 }
 
 /** Al acabar: cada una escribe sus lecciones y su veredicto; la batalla entra en el registro con su grabación. */

@@ -18,14 +18,14 @@ type Role = 'cogitador' | 'circe' | 'rival';
 // Voces en español de España (Circe en neural usa Lupe, es-US: Conchita no existe en neural)
 const VOICES: Record<'standard' | 'neural', Record<Role, { id: string; pitch?: string; rate?: string }>> = {
   standard: {
-    cogitador: { id: 'Lucia', rate: '96%' },
-    circe: { id: 'Conchita', pitch: '+14%', rate: '104%' },
-    rival: { id: 'Enrique', pitch: '-8%', rate: '95%' },
+    cogitador: { id: 'Lucia', rate: '106%' },
+    circe: { id: 'Conchita', pitch: '+14%', rate: '112%' },
+    rival: { id: 'Enrique', pitch: '-8%', rate: '104%' },
   },
   neural: {
-    cogitador: { id: 'Lucia', rate: '96%' },
-    circe: { id: 'Lupe', rate: '104%' },
-    rival: { id: 'Sergio', rate: '95%' },
+    cogitador: { id: 'Lucia', rate: '106%' },
+    circe: { id: 'Lupe', rate: '112%' },
+    rival: { id: 'Sergio', rate: '104%' },
   },
 };
 

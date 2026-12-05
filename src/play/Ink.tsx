@@ -5,18 +5,18 @@ import { ReactNode, useEffect, useRef, useState } from 'react';
 import { speaking } from './voice';
 
 const WET = 14; // letras que aún están secándose
-const BASE_MS = 46; // ritmo de escritura pausado (≈20 letras/s, como quien habla)
+const BASE_MS = 30; // ≈ el ritmo de la voz: el texto acaba más o menos cuando acaba de hablar
 
 /** Pausa extra tras cada carácter: la pluma respira en la puntuación. */
 function pauseAfter(ch: string, next: string | undefined): number {
-  if (ch === '\n') return 800;
-  if ('.!?…'.includes(ch) && (!next || next === ' ' || next === '\n')) return 700;
-  if (',;:—'.includes(ch)) return 260;
+  if (ch === '\n') return 400;
+  if ('.!?…'.includes(ch) && (!next || next === ' ' || next === '\n')) return 350;
+  if (',;:—'.includes(ch)) return 120;
   return 0;
 }
 
 /** Tiempo para leer un mensaje ya escrito antes de pasar al siguiente. */
-export const readPause = (text: string) => Math.min(9000, 1600 + text.split(/\s+/).length * 140);
+export const readPause = (text: string) => Math.min(4000, 900 + text.split(/\s+/).length * 60);
 
 interface InkProps {
   text: string;
@@ -91,5 +91,6 @@ export function useInkQueue(count: number, instant: (i: number) => boolean) {
     if (cursor > count) setCursor(count); // la lista se ha recortado o reiniciado
   }, [cursor, count]);
   const advance = () => setCursor((c) => Math.min(count, c + 1));
-  return { cursor, advance, hurry: count - cursor > 5 };
+  const skip = () => setCursor(count); // todo lo pendiente aparece de golpe
+  return { cursor, advance, skip, hurry: count - cursor > 3 };
 }

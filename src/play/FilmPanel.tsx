@@ -1,7 +1,7 @@
 // Canal de vox del modo película: Circe (Caos) y el Cogitador (Imperio) se dan órdenes, se hablan y se maldicen.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Ink, useInkQueue } from './Ink';
-import { speak, speaking } from './voice';
+import { hush, speak, speaking } from './voice';
 import type { Mood } from '../tutorial/scenes';
 import { BattleMemory } from './cogitatorAI';
 import { Avatar, Rich } from './CogitatorPanel';
@@ -47,7 +47,7 @@ export default function FilmPanel({ g, step, mem, vox, live, pace }: Props) {
     const l = vox[ink.cursor];
     if (!l || spoken.current >= ink.cursor) return;
     spoken.current = ink.cursor;
-    speak(l.text, l.who); // todo con voz: órdenes, planes y análisis
+    if (!l.quiet) speak(l.text, l.who); // con voz: planes y análisis (las órdenes de cada unidad, solo escritas)
   }, [ink.cursor, vox.length, vox]);
   // ¿siguen hablando? (comentario en camino, texto por escribir o voz sonando)
   useEffect(() => {
@@ -76,7 +76,8 @@ export default function FilmPanel({ g, step, mem, vox, live, pace }: Props) {
   // Duelo: tras cada momento de la batalla, DeepSeek decide si se dicen algo
   const busy = useRef(false);
   const prev = useRef({ key: '', rolls: 0 });
-  const trigger = `${g.round}|${g.turn}|${g.phase}|${mem.rolls.length}|${g.over ? 1 : 0}`;
+  const trigger = `${g.round}|${g.turn}|${g.phase}|${g.over ? 1 : 0}`; // una vez por fase: analizan la que acaba de terminar
+  const prevPhase = useRef('');
   useEffect(() => {
     if (!live) return;
     const t = setTimeout(() => {
@@ -84,9 +85,11 @@ export default function FilmPanel({ g, step, mem, vox, live, pace }: Props) {
       const key = `${g.round}|${g.turn}|${g.phase}`;
       const parts: string[] = [];
       if (g.over) parts.push(`FIN DE LA BATALLA: ${g.over.reason}`);
-      if (key !== prev.current.key) parts.push(`Empieza la fase de ${PHASE_NAME[g.phase] ?? g.phase} (ronda ${g.round}, turno del ${g.turn === 'P' ? 'Caos' : 'Imperio'})`);
-      if (mem.rolls.length > prev.current.rolls) parts.push(`Acaba de pasar: ${mem.rolls.slice(prev.current.rolls - mem.rolls.length).join(' | ')}`);
+      const fresh = mem.rolls.length > prev.current.rolls ? mem.rolls.slice(prev.current.rolls - mem.rolls.length) : [];
+      if (fresh.length) parts.push(`Termina la fase de ${prevPhase.current || 'la fase anterior'}. Resultados: ${fresh.join(' | ')}`);
+      else if (key !== prev.current.key && g.phase === 'MANDO') parts.push(`Empieza la ronda ${g.round}, turno del ${g.turn === 'P' ? 'Caos' : 'Imperio'}`);
       prev.current = { key, rolls: mem.rolls.length };
+      prevPhase.current = `${PHASE_NAME[g.phase] ?? g.phase} (ronda ${g.round}, turno del ${g.turn === 'P' ? 'Caos' : 'Imperio'})`;
       if (!parts.length) return;
       busy.current = true;
       setTalking(g.turn === 'P' ? 'cogitador' : 'circe');
@@ -97,10 +100,15 @@ export default function FilmPanel({ g, step, mem, vox, live, pace }: Props) {
           busy.current = false;
           setTalking(null);
         });
-    }, 1200);
+    }, 300);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trigger, live]);
+  const skip = () => {
+    hush();
+    ink.skip();
+  };
+  const pending = ink.cursor < vox.length || speaking();
 
   const moodFor = (l: VoxLine): Mood => (l.kind === 'orden' ? 'pensando' : 'malvado');
   return (
@@ -108,7 +116,14 @@ export default function FilmPanel({ g, step, mem, vox, live, pace }: Props) {
       <div className="flex items-center gap-3 border-b border-white/10 bg-black/40 px-3 py-1">
         <CirceSigil d={28} pulse={talking === 'circe'} />
         <div className="font-display text-sm font-bold uppercase tracking-widest text-red-300">Circe · Caos</div>
-        <div className="mx-auto font-display text-xs uppercase tracking-[0.3em] text-slate-400">🎬 canal de vox interceptado · {g.vp.P} – {g.vp.E}</div>
+        <div className="mx-auto flex items-center gap-3 font-display text-xs uppercase tracking-[0.3em] text-slate-400">
+          🎬 canal de vox interceptado · {g.vp.P} – {g.vp.E}
+          {pending && (
+            <button onClick={skip} className="rounded-md border border-white/20 bg-white/10 px-2 py-0.5 text-[10px] tracking-widest text-slate-200 hover:bg-white/20" title="Calla la voz y muestra el texto entero">
+              ⏭ Saltar
+            </button>
+          )}
+        </div>
         <div className="font-display text-sm font-bold uppercase tracking-widest text-fuchsia-200">Imperio · El Cogitador</div>
         <Avatar mood="malvado" talking={talking === 'cogitador'} d={28} ring="ring-1 ring-fuchsia-300" />
       </div>

@@ -1412,7 +1412,7 @@ function* askBrain(g: Game, ask: AiAsk): Generator<Step, AiPlan | null, Answer> 
   const who = ask.side === 'P' ? 'Circe' : film() ? 'El Cogitador' : boss();
   const a = yield { title: `${who} piensa…`, aiAsk: ask, say: `${who} estudia el campo de batalla: ${PHASE_NAME[ask.phase]}.`, mood: 'pensando' };
   const plan = parsePlan(a);
-  const talk = plan?.comentario?.replace(/\s+/g, ' ').trim().slice(0, 900);
+  const talk = plan?.comentario?.replace(/\s+/g, ' ').trim().slice(0, 500);
   if (film() && talk) yield { title: `${who} · ${PHASE_NAME[ask.phase]}`, vox: { who: ask.side === 'P' ? 'circe' : 'cogitador', text: talk }, say: `${who} explica su plan por el vox.`, mood: 'pensando' };
   return plan;
 }
