@@ -543,7 +543,7 @@ export function checkDestination(g: Game, id: string, dest: Pos, max: number, mo
   for (const { t, P, hard } of terrain()) {
     if (hard && ms.some((m) => circleHitsPoly(m, P))) return `No puedes acabar encima de ${t.name.toLowerCase()}.`;
     if (!hard && bulky && ms.some((m) => circleHitsPoly(m, P))) {
-      return `${head.name} es demasiado grande para meterse en una ruina (solo entran la INFANTERÍA, el Lord Discordant y los vehículos).`;
+      return `${head.name} es demasiado grande para meterse en una ruina (solo entra la INFANTERÍA).`;
     }
   }
   return null;
@@ -610,11 +610,11 @@ export function autoDeploy(g: Game, side: Side) {
   }
 }
 
-/** Monstruos siempre; el Lord Discordant (MOUNTED) y los vehículos solo con la regla de la casa desactivada. */
+/** Reglas de 11ª: cualquier unidad entra en las ruinas. Partidas guardadas antiguas: solo la infantería. */
 function tooBigForRuins(id: string): boolean {
+  if (battle().cfg.heavyInRuins) return false;
   const kw = keywordsOf(id);
-  if (kw.includes('MONSTER')) return true;
-  return !battle().cfg.heavyInRuins && (kw.includes('MOUNTED') || kw.includes('VEHICLE'));
+  return kw.includes('MOUNTED') || kw.includes('VEHICLE') || kw.includes('MONSTER');
 }
 
 function checkTerrain(id: string, ms: Circle[]): string | null {
