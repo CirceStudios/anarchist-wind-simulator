@@ -4,6 +4,7 @@ import Cogitator from '../tutorial/Cogitator';
 import type { Mood } from '../tutorial/scenes';
 import { FRIENDLY_TEMPLATES } from './battle';
 import { AiReply, askCogitator, BattleMemory, cogitatorAvailable, snapshot } from './cogitatorAI';
+import { chat, ChatMsg } from './enemyBrain';
 import { advice } from './flow';
 import { engagedWith, Game, hasLeader, members, objectiveOf, squadOf, statsOf, unitName, woundsLeft } from './game';
 
@@ -126,6 +127,26 @@ export default function CogitatorCorner({ g, selected, mood, version, mem, hidde
   useEffect(() => () => abort.current?.abort(), []);
 
   // los bocadillos locales van saltando: cada 7 s, los siguientes
+  // ── chat con el Cogitador ──
+  const [chatOpen, setChatOpen] = useState(false);
+  const [msgs, setMsgs] = useState<ChatMsg[]>([]);
+  const [draft, setDraft] = useState('');
+  const [typing, setTyping] = useState(false);
+  const bottom = useRef<HTMLDivElement | null>(null);
+  useEffect(() => bottom.current?.scrollIntoView({ block: 'end' }), [msgs, typing, chatOpen]);
+  const sendChat = () => {
+    const text = draft.trim();
+    if (!text || typing) return;
+    const next: ChatMsg[] = [...msgs, { role: 'user', content: text }];
+    setMsgs(next);
+    setDraft('');
+    setTyping(true);
+    chat(g, mem, next)
+      .then((r) => setMsgs((m) => [...m, { role: 'assistant', content: r.trim() }]))
+      .catch((e: unknown) => setMsgs((m) => [...m, { role: 'assistant', content: `⚠ Interferencia en el vox (${e instanceof Error ? e.message : 'sin conexión'}).` }]))
+      .finally(() => setTyping(false));
+  };
+
   const local = !ai || (!reply && !thinking);
   useEffect(() => {
     if (!open || !local || tips.length <= SHOWN) return;
@@ -143,13 +164,50 @@ export default function CogitatorCorner({ g, selected, mood, version, mem, hidde
     if (!v) abort.current?.abort();
   };
   return (
-    <div className={`pointer-events-none fixed bottom-3 right-3 z-40 flex max-w-[340px] flex-col items-end gap-2 ${hidden ? 'hidden' : ''}`}>
-      {open && thinking && (
+    <div className={`pointer-events-none fixed bottom-3 right-3 z-40 flex max-w-[360px] flex-col items-end gap-2 ${hidden ? 'hidden' : ''}`}>
+      {chatOpen && (
+        <div className="pointer-events-auto flex h-[420px] w-[360px] flex-col overflow-hidden rounded-2xl border border-emerald-500/50 bg-[#07110b]/95 shadow-2xl backdrop-blur">
+          <div className="flex items-center justify-between border-b border-emerald-500/30 px-3 py-2">
+            <div className="font-display text-sm font-bold uppercase tracking-widest text-emerald-300">Vox · Comisaria Cogitador</div>
+            <button onClick={() => setChatOpen(false)} className="text-slate-400 hover:text-white">✕</button>
+          </div>
+          <div className="flex-1 space-y-2 overflow-y-auto p-3 text-[13px] leading-snug">
+            {!msgs.length && <div className="text-slate-400">Pregúntame lo que quieras, cadete: qué hacer ahora, una regla, por qué hice tal jugada… Tu maestra (y enemiga) te escucha.</div>}
+            {msgs.map((m, i) => (
+              <div key={i} className={`max-w-[85%] whitespace-pre-line rounded-xl px-3 py-1.5 ${m.role === 'user' ? 'ml-auto bg-red-900/60 text-red-50' : 'bg-emerald-950/80 text-emerald-100'}`}>
+                {m.content}
+              </div>
+            ))}
+            {typing && <div className="pl-breath text-emerald-300">⚙ la comisaria teclea…</div>}
+            <div ref={bottom} />
+          </div>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              sendChat();
+            }}
+            className="flex gap-1.5 border-t border-emerald-500/30 p-2"
+          >
+            <input
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => e.stopPropagation()}
+              placeholder="Escribe a tu comisaria…"
+              className="flex-1 rounded-lg bg-black/60 px-2.5 py-1.5 text-sm text-slate-100 outline-none ring-1 ring-white/10 focus:ring-emerald-500"
+            />
+            <button disabled={typing || !draft.trim()} className="rounded-lg bg-emerald-600 px-3 text-sm font-bold text-black disabled:opacity-40">
+              ➤
+            </button>
+          </form>
+        </div>
+      )}
+      {open && thinking && !chatOpen && (
         <div className="cog-bubble pointer-events-auto rounded-2xl border border-emerald-400/40 bg-black/80 px-3 py-1.5 text-[12px] text-emerald-300">
           <span className="pl-breath">⚙ el Cogitador cavila…</span>
         </div>
       )}
       {open &&
+        !chatOpen &&
         shown.map((t, i) => (
           <div
             key={`${ai && reply ? JSON.stringify(reply.bubbles[0]?.text) : `${selected}-${start}`}-${i}`}
@@ -164,6 +222,11 @@ export default function CogitatorCorner({ g, selected, mood, version, mem, hidde
       {open && ai && err && <div className="pointer-events-auto rounded-lg bg-red-950/80 px-2 py-1 text-[11px] text-red-200">El Cogitador no conecta con DeepSeek ({err}). Uso mis consejos de siempre.</div>}
       <div className="pointer-events-auto flex items-end gap-2">
         <div className="mb-3 flex flex-col items-end gap-1">
+          {avail && (
+            <button onClick={() => setChatOpen((c) => !c)} className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${chatOpen ? 'bg-emerald-600 text-black' : 'bg-black/70 text-emerald-300 hover:bg-white/10'}`} title="Hablar con tu comisaria Cogitador">
+              💬 Chat
+            </button>
+          )}
           {avail && (
             <button
               onClick={toggleAi}

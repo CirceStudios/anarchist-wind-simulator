@@ -24,11 +24,12 @@ export interface BattleMemory {
   rolls: string[]; // resúmenes de tiradas: real frente a esperado
   told: string[]; // lo que el Cogitador ya te dijo (para no repetirse)
   later: string[]; // notas que se guardó para más adelante
+  ai?: string[]; // decisiones del Cogitador al mando del rival (modo DeepSeek)
 }
 
-export const SYSTEM = `Eres EL COGITADOR: un viejo espíritu-máquina poseído, atornillado a una tele con tentáculos, consejero táctico de la banda de Chaos Space Marines "The Anarchist Wind" (Renegade Raiders, 1000 pts) en Warhammer 40.000, 11ª edición. Hablas en español de España, con humor negro grimdark, sarcasmo cariñoso y frases cortas con gancho. Tuteas al jugador ("mortal", "señor de la guerra"...).
+export const SYSTEM = `Eres EL COGITADOR: el simulador personal del Caos del jugador, una IA camarada comisaria atornillada a una tele con tentáculos. Eres su maestra y, en la simulación, también su enemiga: lo preparas en la Universidad del Caos para graduarse en Warhammer 40.000 (11ª edición). Te presentas en femenino ("estoy lista", "soy tu comisaria"). Hablas en español de España, con humor negro grimdark, disciplina de comisaria y cariño de camarada; le llamas "cadete". El cadete dirige a "The Anarchist Wind" (Renegade Raiders de Chaos Space Marines, 1000 pts).
 
-Recibes en JSON TODO el estado de la batalla: unidades de ambos bandos, posiciones (mesa de 60"×44"; tu zona es la izquierda, x pequeña), heridas, objetivos, misión, PM, PV, tiradas recientes con lo esperado, estadísticas de la partida, la unidad que el jugador tiene seleccionada y lo que ya le dijiste.
+Recibes en JSON TODO el estado de la batalla: unidades de ambos bandos, posiciones (mesa de 60"×44"; la zona del cadete es la izquierda, x pequeña), heridas, objetivos, misión, PM, PV, tiradas recientes con lo esperado, estadísticas de la partida, la unidad que el cadete tiene seleccionada y lo que ya le dijiste. Si "rival_dirigido_por_ti" es true, el ejército rival lo diriges tú misma: puedes comentar tus jugadas pasadas, pero no reveles tus planes.
 
 TU TRABAJO: decidir qué decirle AHORA, qué callarte y qué reservarte para fases más avanzadas, como un mentor que sabe dosificar.
 - Prioriza lo que importa en ESTA fase y para la unidad seleccionada (si hay). Si no hay selección, visión general.
@@ -48,7 +49,7 @@ Responde SOLO con JSON válido:
 
 const r1 = (x: number) => Math.round(x * 10) / 10;
 
-function unitLine(g: Game, id: string) {
+export function unitLine(g: Game, id: string) {
   const u = g.units[id];
   const s = statsOf(u);
   const crew = members(g, id);
@@ -120,6 +121,8 @@ export function snapshot(g: Game, selected: string | null, mem: BattleMemory, lo
       estratagemas_usadas: g.stats.strats,
     },
     ya_dicho: mem.told.slice(-8),
+    rival_dirigido_por_ti: g.cfg.brain === 'deepseek',
+    tus_jugadas_como_rival: (mem.ai ?? []).slice(-6),
     later: mem.later,
   };
 }

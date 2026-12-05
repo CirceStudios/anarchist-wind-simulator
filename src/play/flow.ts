@@ -4,6 +4,7 @@
 import { rollD6 } from '../engine/combatEngine';
 import { WeaponProfile } from '../types/warhammer';
 import { resolveRoll, RollResult } from '../tutorial/dice';
+import { attackOdds } from '../tutorial/odds';
 import { Arrow, Mood, Pos, Ring } from '../tutorial/scenes';
 import { battle, FRIENDLY_TEMPLATES } from './battle';
 
@@ -28,6 +29,7 @@ import {
   hasChaosIcon,
   hasLeader,
   hazard,
+  planAttack,
   isEngaged,
   isVehicle,
   keywordsOf,
@@ -71,8 +73,15 @@ export interface Choice {
   tone?: 'red' | 'gold' | 'purple' | 'gray';
 }
 
+/** Lo que el motor ofrece al comandante DeepSeek en una fase: opciones legales por unidad. */
+export interface AiAsk {
+  phase: 'MOVIMIENTO' | 'DISPARO' | 'CARGA';
+  units: { id: string; name: string; options: { id: string; label: string }[] }[];
+}
+
 export interface Step {
   title?: string;
+  aiAsk?: AiAsk; // el rival DeepSeek decide: la interfaz responde con su plan (JSON) y queda en el registro
   say?: string;
   mood?: Mood;
   radio?: string;
@@ -1158,6 +1167,103 @@ function* offerRapidIngress(g: Game): Generator<Step, void, Answer> {
   updateControl(g);
 }
 
+// ───────────── comandante DeepSeek ─────────────
+
+const deepseek = () => battle().cfg.brain === 'deepseek';
+
+interface AiPlan {
+  o: Record<string, string>; // unidad → opción elegida
+  why: Record<string, string>; // unidad → por qué
+  arenga?: string;
+}
+
+/** Lee la respuesta del comandante (JSON). Vacía o rota: el motor decide como siempre. */
+function parsePlan(a: Answer): AiPlan | null {
+  if (typeof a !== 'string' || !a.startsWith('{')) return null;
+  try {
+    const j = JSON.parse(a) as Partial<AiPlan>;
+    return { o: j.o ?? {}, why: j.why ?? {}, arenga: typeof j.arenga === 'string' ? j.arenga : undefined };
+  } catch {
+    return null;
+  }
+}
+
+const say1 = (x: string | undefined) => (x ? x.replace(/\s+/g, ' ').trim().slice(0, 260) : '');
+
+/** El punto legal más cercano a `target` que la unidad alcanza moviendo. Sin dados. */
+function approach(g: Game, id: string, target: Pos, M: number, keep = 0): Pos | null {
+  const u = g.units[id];
+  let best: Pos | null = null;
+  let bestD = Math.hypot(target.x - u.x, target.y - u.y) - 0.3; // tiene que mejorar algo
+  const dir = Math.atan2(target.y - u.y, target.x - u.x);
+  for (const f of [1, 0.85, 0.7, 0.5, 0.3]) {
+    for (let k = -8; k <= 8; k++) {
+      const a = dir + (k / 8) * (Math.PI / 2);
+      const p = { x: u.x + Math.cos(a) * M * f, y: u.y + Math.sin(a) * M * f };
+      if (checkDestination(g, id, p, M, 'move')) continue;
+      const d = Math.abs(Math.hypot(target.x - p.x, target.y - p.y) - keep);
+      if (d < bestD) {
+        bestD = d;
+        best = p;
+      }
+    }
+  }
+  return best;
+}
+
+function moveOptions(g: Game, id: string) {
+  const u = g.units[id];
+  const M = statsOf(u).movement;
+  const out: { id: string; label: string; to: Pos | null }[] = [{ id: 'stay', label: 'quedarse quieta (Heavy, no exponerse)', to: null }];
+  const engine = aiMove(g, id);
+  if (engine) out.push({ id: 'motor', label: `posición que sugiere el motor táctico (${engine.x.toFixed(0)},${engine.y.toFixed(0)})`, to: engine });
+  for (const o of g.objs) {
+    const p = approach(g, id, o, M);
+    if (!p) continue;
+    const d = Math.max(0, Math.hypot(o.x - p.x, o.y - p.y) - o.radiusInches);
+    out.push({ id: `obj:${o.id}`, label: `hacia ${Mi.objLabel(g, o.id)} (${g.control[o.id] === 'E' ? 'vuestro' : g.control[o.id] === 'P' ? 'del enemigo' : 'libre'}); quedaría ${d < 0.5 ? 'ENCIMA' : `a ${d.toFixed(1)}"`}`, to: p });
+  }
+  for (const f of squads(g, 'P')) {
+    const F = g.units[f];
+    if (Math.hypot(F.x - u.x, F.y - u.y) > M + 24) continue;
+    const p = approach(g, id, F, M, 3);
+    if (p) out.push({ id: `foe:${f}`, label: `acercarse a ${unitName(f)} (quedaría a ~${Math.max(1, Math.hypot(F.x - p.x, F.y - p.y) - 1.5).toFixed(0)}")`, to: p });
+    const back = { x: u.x - (F.x - u.x), y: u.y - (F.y - u.y) };
+    const r = approach(g, id, back, M);
+    if (r && Math.hypot(F.x - u.x, F.y - u.y) < 14) out.push({ id: `away:${f}`, label: `alejarse de ${unitName(f)}`, to: r });
+  }
+  return out;
+}
+
+function shootOptions(g: Game, id: string) {
+  const out: { id: string; label: string }[] = [{ id: 'none', label: 'no disparar' }];
+  const only = engagedShooting(g, id);
+  for (const t of squads(g, 'P')) {
+    if (only && !only.includes(t)) continue;
+    if (!canSee(g, id, t) || !weaponsInRange(g, id, t, 'RANGED').length) continue;
+    const plan = planAttack(g, id, t, 'RANGED', {});
+    const o = attackOdds(plan.weapons, targetOf(g, t), plan.mods);
+    out.push({ id: `shoot:${t}`, label: `disparar a ${unitName(t)}: ~${o.damage.toFixed(1)} daño, ~${o.kills.toFixed(1)} bajas, ${Math.round(o.pWipe * 100)}% de aniquilarla${objectiveOf(g, t) ? ' (está en un objetivo)' : ''}` });
+  }
+  for (const a of Mi.actionOffers(g, id, 'E')) out.push({ id: `act:${a.key}:${a.obj ?? a.area ?? ''}`, label: `acción de misión en vez de disparar: ${a.label} (${a.hint})` });
+  return out;
+}
+
+function chargeOptions(g: Game, id: string) {
+  const out: { id: string; label: string }[] = [{ id: 'none', label: 'no cargar' }];
+  for (const t of squads(g, 'P').filter((x) => squadEdge(g, id, x) <= chargeRange(g))) {
+    const n = chargeNeeded(g, id, t);
+    out.push({ id: `charge:${t}`, label: `cargar a ${unitName(t)}: necesita ${n}" → ${Math.round(chargeP(g, n) * 100)}%` });
+  }
+  return out;
+}
+
+function* askBrain(g: Game, ask: AiAsk): Generator<Step, AiPlan | null, Answer> {
+  if (!ask.units.length) return null;
+  const a = yield { title: `${boss()} piensa…`, aiAsk: ask, say: `${boss()} estudia el campo de batalla: ${PHASE_NAME[ask.phase]}.`, mood: 'pensando' };
+  return parsePlan(a);
+}
+
 function* enemyTurn(g: Game): Flow {
   g.turn = 'E';
   resetTurnFlags(g, 'E');
@@ -1200,10 +1306,21 @@ function* enemyTurn(g: Game): Flow {
   g.used = [];
   const arrows: Arrow[] = [];
   const moved: string[] = [];
+  const brain = deepseek();
+  const mOpts: Record<string, ReturnType<typeof moveOptions>> = {};
+  if (brain) for (const id of squads(g, 'E')) if (!isEngaged(g, id)) mOpts[id] = moveOptions(g, id);
+  const mPlan = brain ? yield* askBrain(g, { phase: 'MOVIMIENTO', units: Object.entries(mOpts).map(([id, os]) => ({ id, name: unitName(id), options: os.map(({ id: oid, label }) => ({ id: oid, label })) })) }) : null;
+  const whyMove: string[] = [];
   for (const id of squads(g, 'E')) {
     if (isEngaged(g, id)) continue;
     const from = { x: g.units[id].x, y: g.units[id].y };
-    const p = aiMove(g, id);
+    let p: Pos | null;
+    if (mPlan) {
+      const pick = mOpts[id]?.find((o) => o.id === mPlan.o[id]) ?? mOpts[id]?.find((o) => o.id === 'motor');
+      p = pick?.to ?? null;
+      if (pick && p && checkDestination(g, id, p, statsOf(g.units[id]).movement, 'move')) p = null; // ya no cabe (otra unidad se puso ahí)
+      if (mPlan.why[id]) whyMove.push(`• ${unitName(id)}: ${say1(mPlan.why[id])}`);
+    } else p = aiMove(g, id);
     if (!p) continue;
     moveSquad(g, id, p);
     g.units[id].moved = true;
@@ -1212,7 +1329,8 @@ function* enemyTurn(g: Game): Flow {
   }
   yield {
     title: 'Movimiento rival',
-    say: moved.length ? `Se mueven: ${moved.map(unitName).join(', ')}.` : 'El rival no se mueve: aguanta sus posiciones.',
+    say: (moved.length ? `Se mueven: ${moved.map(unitName).join(', ')}.` : 'El rival no se mueve: aguanta sus posiciones.') + (whyMove.length ? `\n${whyMove.join('\n')}` : ''),
+    radio: mPlan?.arenga ? `${boss()}: «${say1(mPlan.arenga)}»` : undefined,
     arrows,
     focus: moved,
     mood: 'pensando',
@@ -1222,8 +1340,39 @@ function* enemyTurn(g: Game): Flow {
   // Disparo
   g.phase = 'DISPARO';
   g.used = [];
+  const sPlan = brain
+    ? yield* askBrain(g, {
+        phase: 'DISPARO',
+        units: squads(g, 'E')
+          .filter((id) => !(isEngaged(g, id) && g.ms.twist !== 'blank'))
+          .map((id) => ({ id, name: unitName(id), options: shootOptions(g, id) }))
+          .filter((x) => x.options.length > 1),
+      })
+    : null;
+  if (sPlan?.arenga) yield { radio: `${boss()}: «${say1(sPlan.arenga)}»`, say: `${boss()} da la orden de fuego.`, mood: 'preocupado' };
   for (const id of squads(g, 'E')) {
     if ((isEngaged(g, id) && g.ms.twist !== 'blank') || g.units[id].alive <= 0) continue;
+    if (sPlan) {
+      const pick = sPlan.o[id] ?? '';
+      const why = say1(sPlan.why[id]);
+      if (pick.startsWith('act:')) {
+        const [, key, where] = pick.split(':');
+        const off = Mi.actionOffers(g, id, 'E').find((o) => o.key === key && (o.obj ?? o.area ?? '') === where);
+        if (off) {
+          const txt = Mi.startAction(g, 'E', id, off);
+          yield { title: 'Acción rival', say: `${txt}${why ? `\n🧠 ${why}` : ''}`, focus: [id], guide: off.obj ?? id, mood: 'preocupado' };
+          continue;
+        }
+      }
+      const t = pick.startsWith('shoot:') ? pick.slice(6) : null;
+      if (!t || !g.units[t] || g.units[t].alive <= 0 || !canSee(g, id, t) || !weaponsInRange(g, id, t, 'RANGED').length) {
+        if (why && pick === 'none') yield { say: `${unitName(id)} no dispara. 🧠 ${why}`, focus: [id], mood: 'pensando' };
+        continue;
+      }
+      yield* enemyShot(g, id, t, why);
+      if (checkWipe(g)) return;
+      continue;
+    }
     const t = aiShootTarget(g, id);
     // acciones (de la primaria o de sus secundarias): si vale más que su disparo, la hace
     const prim = Mi.PRIMARIES[g.ms.primary].action;
@@ -1244,6 +1393,19 @@ function* enemyTurn(g: Game): Flow {
       continue;
     }
     if (!t) continue;
+    yield* enemyShot(g, id, t);
+    if (checkWipe(g)) return;
+  }
+  yield* enemyCharges(g, brain);
+  if (g.over) return;
+  yield* fightPhase(g, 'E');
+  if (checkWipe(g)) return;
+  yield* endOfTurn(g, 'E');
+}
+
+/** Disparo de una unidad rival (con la oferta de Unfailingly Obdurate). */
+function* enemyShot(g: Game, id: string, t: string, why = ''): Generator<Step, void, Answer> {
+  {
     let penalty = false;
     if (canUse(g, 'P', 'obdurate')) {
       const e = expected(g, id, t, 'RANGED', {}, 20);
@@ -1269,7 +1431,7 @@ function* enemyTurn(g: Game): Flow {
     yield {
       title: `Disparo rival: ${unitName(id)}`,
       roll: { result, enemy: true, cinematic: outcome.destroyed || before <= 6 },
-      say: `${damageText(unitName(id), result, outcome, t)}${plan.notes.length ? `\nModificadores: ${plan.notes.join(' · ')}.` : ''}`,
+      say: `${why ? `🧠 ${why}\n` : ''}${damageText(unitName(id), result, outcome, t)}${plan.notes.length ? `\nModificadores: ${plan.notes.join(' · ')}.` : ''}`,
       radio: penalty && result.damage <= 2 ? line('obdurate') : undefined,
       arrows: [{ from: id, to: t, kind: 'shoot' }],
       focus: [id, t],
@@ -1277,12 +1439,37 @@ function* enemyTurn(g: Game): Flow {
       mood: result.damage > 0 ? 'preocupado' : 'emocionado',
     };
     yield* reactToLoss(g, t, outcome);
-    if (checkWipe(g)) return;
   }
+}
 
-  // Carga
+/** Fase de carga rival: el motor (roles) o el comandante DeepSeek. */
+function* enemyCharges(g: Game, brain: boolean): Generator<Step, void, Answer> {
   g.phase = 'CARGA';
   g.used = [];
+  if (brain) {
+    const cPlan = yield* askBrain(g, {
+      phase: 'CARGA',
+      units: squads(g, 'E')
+        .filter((id) => g.units[id].alive > 0 && !isEngaged(g, id))
+        .map((id) => ({ id, name: unitName(id), options: chargeOptions(g, id) }))
+        .filter((x) => x.options.length > 1),
+    });
+    if (cPlan) {
+      if (cPlan.arenga) yield { radio: `${boss()}: «${say1(cPlan.arenga)}»`, say: `${boss()} ordena la carga.`, mood: 'preocupado' };
+      for (const id of squads(g, 'E')) {
+        const pick = cPlan.o[id] ?? '';
+        if (!pick.startsWith('charge:') || g.units[id].alive <= 0 || isEngaged(g, id)) continue;
+        const t = pick.slice(7);
+        if (!g.units[t] || g.units[t].alive <= 0 || squadEdge(g, id, t) > chargeRange(g)) continue;
+        const why = say1(cPlan.why[id]);
+        if (why) yield { say: `${unitName(id)} se lanza a por ${unitName(t)}. 🧠 ${why}`, focus: [id, t], arrows: [{ from: id, to: t, kind: 'charge' }], mood: 'preocupado' };
+        const ok = yield* chargeRoll(g, 'E', id, t, false);
+        if (!ok) yield { radio: line('failCharge'), mood: 'feliz', say: '¡Se han quedado cortos! Respira.' };
+        if (checkWipe(g)) return;
+      }
+      return;
+    }
+  }
   for (const id of squads(g, 'E')) {
     const u = g.units[id];
     if (u.alive <= 0 || isEngaged(g, id) || roleOf(g, id) !== 'assault') continue;
@@ -1294,10 +1481,6 @@ function* enemyTurn(g: Game): Flow {
     const ok = yield* chargeRoll(g, 'E', id, t, false);
     if (!ok) yield { radio: line('failCharge'), mood: 'feliz', say: '¡Se han quedado cortos! Respira.' };
   }
-
-  yield* fightPhase(g, 'E');
-  if (checkWipe(g)) return;
-  yield* endOfTurn(g, 'E');
 }
 
 // ───────────── misiones: mando, final de turno y de ronda ─────────────

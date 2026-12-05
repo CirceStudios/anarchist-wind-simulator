@@ -34,8 +34,17 @@ export function cogitadorProxy(key: string | undefined): Plugin {
     if (req.method !== 'POST') return send(res, 405, { error: 'método no permitido' });
     if (!key) return send(res, 503, { error: 'Falta DEEPSEEK_API_KEY en .env.local' });
     try {
-      const { system, user } = JSON.parse(await readBody(req)) as { system: string; user: string };
-      if (typeof system !== 'string' || typeof user !== 'string') return send(res, 400, { error: 'petición inválida' });
+      const body = JSON.parse(await readBody(req)) as { system: string; user?: string; messages?: { role: string; content: string }[]; json?: boolean; max?: number };
+      const { system, user } = body;
+      // conversación (chat con el rival) o una sola pregunta
+      const turns = Array.isArray(body.messages)
+        ? body.messages.filter((m) => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string').slice(-20)
+        : typeof user === 'string'
+          ? [{ role: 'user', content: user }]
+          : null;
+      if (typeof system !== 'string' || !turns?.length) return send(res, 400, { error: 'petición inválida' });
+      const json = body.json !== false;
+      const max = Math.min(Math.max(Number(body.max) || 700, 100), 1600);
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 30_000);
       const r = await fetch(URL, {
@@ -44,13 +53,10 @@ export function cogitadorProxy(key: string | undefined): Plugin {
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
         body: JSON.stringify({
           model: 'deepseek-chat',
-          messages: [
-            { role: 'system', content: system },
-            { role: 'user', content: user },
-          ],
+          messages: [{ role: 'system', content: system }, ...turns],
           temperature: 0.9,
-          max_tokens: 700,
-          response_format: { type: 'json_object' },
+          max_tokens: max,
+          ...(json ? { response_format: { type: 'json_object' } } : {}),
         }),
       });
       clearTimeout(timer);

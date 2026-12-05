@@ -37,6 +37,8 @@ export interface BattleConfig {
   loadout: Record<string, string>;
   deploy: boolean; // despliegue propio antes de empezar
   mission: MissionConfig;
+  brain?: 'classic' | 'deepseek'; // quién manda en el ejército rival
+  aiStyle?: 'aprendiz' | 'beligerante' | 'agresivo'; // carácter del comandante DeepSeek
   aiSecondaries?: boolean; // la IA juega sus secundarias (partidas guardadas antiguas: no, para no cambiar lo ya jugado)
   scouts?: boolean; // Mark of the Hound: Scouts 6" antes de la ronda 1 (partidas antiguas: no)
   heavyInRuins?: boolean; // 11ª: todas las unidades pueden atravesar ruinas y quedarse dentro (partidas guardadas antiguas: no)

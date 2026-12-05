@@ -11,6 +11,8 @@ Herramienta personal para aprender a jugar con los **Anarchist Wind** (Chaos Spa
   - Misiones del mazo 2025: 8 primarias y las 19 secundarias (tácticas o fijas, con sus acciones). Las cartas de giro y Challenger están programadas pero desactivadas.
   - Reglas: Precision contra líderes, Melta, plasma en sobrecarga (Hazardous), Epic Challenge, Scour and Seize, Rapid Ingress, Counter-Offensive y Trophy Taker.
   - Cogitador con IA (opcional): con `DEEPSEEK_API_KEY` en `.env.local`, el Cogitador de la esquina lee toda la batalla (unidades, objetivos, misión, tiradas frente a lo esperado, tus errores y aciertos) y decide qué decirte, qué callarse y qué guardarse para más adelante. La clave solo la usa el servidor de Vite (`cogitador-proxy.ts`), nunca el navegador. Botón «🧠 IA» para activarlo o desactivarlo.
+  - Contrincante «El Cogitador (DeepSeek)»: tu comisaria, maestra y enemiga, dirige al ejército rival. En movimiento, disparo y carga elige entre las opciones legales que calcula el motor (daño esperado, probabilidades de carga, distancias), te explica cada jugada y lanza arengas por radio. Niveles Aprendiz, Beligerante y Agresivo. Al acabar apunta tus costumbres y escribe lecciones para la siguiente partida (expediente guardado en el navegador). Sus decisiones quedan en el registro, así que reanudar, deshacer y las repeticiones no vuelven a preguntarle. Si no responde, ese turno lo juega el motor clásico.
+  - Chat «💬» con la comisaria Cogitador para dudas y observaciones durante la partida.
   - La partida se guarda sola. Al terminar, el Cogitador analiza tus errores y te da 3 lecciones. Puedes ver la repetición de las últimas batallas.
   - Tus unidades ganan fama en la crónica de campaña.
 - **Modo avanzado:** el simulador completo original.

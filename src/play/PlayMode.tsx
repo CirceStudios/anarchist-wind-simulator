@@ -5,6 +5,7 @@ import { BOARD_UNITS, Placement, Pos, Ring } from '../tutorial/scenes';
 import TutorialBoard, { MINI_PHOTOS, unitRadius } from '../tutorial/TutorialBoard';
 import CogitatorCorner from './CogitatorCorner';
 import type { BattleMemory } from './cogitatorAI';
+import { decide, forgetBrain, learn, loadBrain, STYLES, AiStyle } from './enemyBrain';
 import { attackOdds } from '../tutorial/odds';
 import ResolutionRoom, { BANNER_ART, loadSpeed, saveSpeed, Speed } from './ResolutionRoom';
 import { DiceTray } from '../tutorial/TutorialMode';
@@ -184,7 +185,7 @@ export default function PlayMode({ onExit }: Props) {
 
   const resetView = () => {
     // memoria nueva para el Cogitador (al reanudar, recuerda lo último que pasó)
-    memRef.current = { said: (sessionRef.current?.g.log ?? []).slice(-10), rolls: [], told: [], later: [] };
+    memRef.current = { said: (sessionRef.current?.g.log ?? []).slice(-10), rolls: [], told: [], later: [], ai: [] };
     setReport(null);
     setLastRoll(null);
     setRadio(null);
@@ -197,7 +198,8 @@ export default function PlayMode({ onExit }: Props) {
   const start = () => {
     const cfg = urlConfig(config);
     const sc = SCENARIOS[cfg.scenario];
-    const s = new Session(Math.floor(Math.random() * 2 ** 31), nextMission(chronicle, sc.faction, commanderFor(sc.faction).name), difficulty, cfg);
+    const dif = cfg.brain === 'deepseek' ? STYLES[cfg.aiStyle ?? 'beligerante'].difficulty : difficulty; // el estilo del Cogitador marca la dificultad
+    const s = new Session(Math.floor(Math.random() * 2 ** 31), nextMission(chronicle, sc.faction, commanderFor(sc.faction).name), dif, cfg);
     sessionRef.current = s;
     setReplay(null);
     replayRef.current = null;
@@ -277,6 +279,23 @@ export default function PlayMode({ onExit }: Props) {
     return () => clearTimeout(t);
   }, [replay, revealing, roomBusy, step, replayForward]);
 
+  // El Cogitador al mando del rival: cuando la partida le pregunta, piensa con DeepSeek y responde.
+  // Su respuesta entra en el registro como una decisión más (las repeticiones no vuelven a preguntar).
+  const asked = useRef<Step | null>(null);
+  useEffect(() => {
+    const s = sessionRef.current;
+    if (!step?.aiAsk || replay || !s || asked.current === step) return;
+    asked.current = step;
+    const answer = (a: string) => {
+      if (sessionRef.current !== s || s.step !== step) return; // ya se ha deshecho o cambiado
+      s.next(a, false);
+      refresh();
+    };
+    decide(s.g, step.aiAsk, memRef.current, s.g.cfg.aiStyle ?? 'beligerante')
+      .then(answer)
+      .catch(() => answer('')); // sin conexión: decide el motor clásico
+  }, [step, replay, refresh]);
+
   /** Memoria del Cogitador: lo narrado y cada tirada frente a lo esperado. No toca la partida. */
   const rememberStep = (st: Step) => {
     const m = memRef.current;
@@ -352,6 +371,7 @@ export default function PlayMode({ onExit }: Props) {
     const ch = loadChronicle();
     const sc = battle().scenario;
     const rec = recordBattle(ch, g, sc.faction, battle().commander.name);
+    if (g.cfg.brain === 'deepseek') void learn(g, memRef.current, g.cfg.aiStyle ?? 'beligerante'); // el Cogitador aprende de esta partida
     setChronicle(ch);
     setReport(rec);
     storeReplay(session, `${rec.result.toUpperCase()} ${g.vp.P}-${g.vp.E} contra ${sc.faction} · ${g.cfg.map}`);
@@ -360,7 +380,7 @@ export default function PlayMode({ onExit }: Props) {
     setReplays(loadReplays());
   });
 
-  const interactive = !!step && (!!step.choice || !!step.pickPoint || !!step.pickUnit || !!step.free);
+  const interactive = !!step && (!!step.choice || !!step.pickPoint || !!step.pickUnit || !!step.free || !!step.aiAsk);
 
   // Modo automático: los pasos sin decisiones avanzan solos.
   useEffect(() => {
@@ -379,7 +399,7 @@ export default function PlayMode({ onExit }: Props) {
         }
         return;
       }
-      if ((e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight') && step && !step.choice && !step.pickPoint && !step.pickUnit && !step.free) {
+      if ((e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight') && step && !step.choice && !step.pickPoint && !step.pickUnit && !step.free && !step.aiAsk) {
         e.preventDefault();
         advance();
       }
@@ -1032,7 +1052,9 @@ function Setup({
               <div className="mt-2 text-xs text-slate-400">{sc.tacticalBrief}</div>
             </div>
 
-            <div className="grid gap-4">
+            <BrainSetup config={config} setConfig={setConfig} />
+
+            <div className={`grid gap-4 ${config.brain === 'deepseek' ? 'hidden' : ''}`}>
               <div className="rounded-xl border border-white/10 bg-black/30 p-4">
                 <div className={section}>Dificultad</div>
                 <div className="flex flex-col gap-1.5">
@@ -1332,6 +1354,61 @@ function EndScreen({
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Contrincante: el motor clásico o el Cogitador con DeepSeek (maestra y enemiga), con su nivel. */
+function BrainSetup({ config, setConfig }: { config: BattleConfig; setConfig: (c: BattleConfig) => void }) {
+  const [db, setDb] = useState(() => loadBrain());
+  const on = config.brain === 'deepseek';
+  const style: AiStyle = config.aiStyle ?? 'beligerante';
+  const wins = db.games.filter((x) => x.result === 'victoria del cadete').length;
+  const section = 'mb-2 font-display text-sm font-bold uppercase tracking-wider text-slate-300';
+  return (
+    <div className={`rounded-xl border p-4 ${on ? 'border-emerald-500/50 bg-emerald-950/20' : 'border-white/10 bg-black/30'}`}>
+      <div className={section}>Contrincante</div>
+      <div className="grid gap-1.5 sm:grid-cols-2">
+        <button onClick={() => setConfig({ ...config, brain: 'classic' })} className={`rounded-lg border px-3 py-2 text-left ${!on ? 'border-red-500 bg-red-950/50' : 'border-white/10 hover:bg-white/5'}`}>
+          <div className="text-sm font-bold">⚙ Motor clásico</div>
+          <div className="text-[11px] text-slate-400">la IA de siempre, rápida y sin conexión</div>
+        </button>
+        <button onClick={() => setConfig({ ...config, brain: 'deepseek', aiStyle: style })} className={`rounded-lg border px-3 py-2 text-left ${on ? 'border-emerald-400 bg-emerald-900/40' : 'border-white/10 hover:bg-white/5'}`}>
+          <div className="text-sm font-bold">🧠 El Cogitador (DeepSeek)</div>
+          <div className="text-[11px] text-slate-400">tu maestra dirige al enemigo, te narra cada jugada y aprende de ti</div>
+        </button>
+      </div>
+      {on && (
+        <>
+          <div className="mt-3 mb-1 text-xs text-slate-400">Nivel del examen</div>
+          <div className="grid gap-1.5 sm:grid-cols-3">
+            {(Object.keys(STYLES) as AiStyle[]).map((k) => (
+              <button key={k} onClick={() => setConfig({ ...config, brain: 'deepseek', aiStyle: k })} className={`rounded-lg border px-3 py-1.5 text-left ${style === k ? 'border-emerald-400 bg-emerald-900/40' : 'border-white/10 hover:bg-white/5'}`}>
+                <div className="text-sm font-bold">{STYLES[k].label}</div>
+                <div className="text-[11px] text-slate-400">{STYLES[k].hint}</div>
+              </button>
+            ))}
+          </div>
+          <div className="mt-3 rounded-lg bg-black/30 p-2 text-[12px] text-slate-300">
+            📚 <b>Expediente del cadete:</b>{' '}
+            {db.games.length ? `${db.games.length} simulaciones (${wins} victorias tuyas). ${db.lessons.length} lecciones apuntadas.` : 'aún no te conoce: la primera partida empieza el expediente.'}
+            {db.lessons.length > 0 && <div className="mt-1 text-[11px] italic text-emerald-200/80">Última lección: «{db.lessons[db.lessons.length - 1]}»</div>}
+            {db.games.length > 0 && (
+              <button
+                onClick={() => {
+                  if (!confirm('¿Borrar todo lo que el Cogitador ha aprendido de ti?')) return;
+                  forgetBrain();
+                  setDb(loadBrain());
+                }}
+                className="mt-1 block text-[11px] text-slate-500 underline hover:text-slate-300"
+              >
+                Borrar expediente
+              </button>
+            )}
+          </div>
+          <div className="mt-2 text-[11px] text-slate-500">Necesita el servidor local con la clave de DeepSeek. Si no responde, ese turno lo juega el motor clásico.</div>
+        </>
+      )}
     </div>
   );
 }
