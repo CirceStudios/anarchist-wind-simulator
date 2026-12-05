@@ -102,6 +102,7 @@ function filmState(g: Game, side: Side, mem: BattleMemory) {
       tu_ejercito: side === 'P' ? 'The Anarchist Wind (Caos)' : `${sc.faction} (Imperio)`,
       ejercito_rival: side === 'P' ? `${sc.faction} (Imperio)` : 'The Anarchist Wind (Caos)',
       mapa: `60"×44"; el Caos despliega a la izquierda (x pequeña), el Imperio a la derecha. ${g.cfg.map}`,
+      orden_de_turno: g.attacker ? `${g.attacker === side ? 'Eres la ATACANTE: juegas primero' : 'Eres la DEFENSORA: juegas segunda'} en cada ronda` : undefined,
       primaria: `${Mi.PRIMARIES[g.ms.primary].name}: ${Mi.PRIMARIES[g.ms.primary].text}`,
       tus_secundarias: g.ms.hand[side].map((c) => `${Mi.SECONDARIES[c.key].name}: ${Mi.SECONDARIES[c.key].text}`),
       objetivos: g.objs.map((o) => ({ nombre: Mi.objLabel(g, o.id), pos: [Math.round(o.x), Math.round(o.y)], control: g.control[o.id] === side ? 'tuyo' : g.control[o.id] === foe ? 'del rival' : 'nadie' })),

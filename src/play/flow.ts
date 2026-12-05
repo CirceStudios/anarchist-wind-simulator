@@ -1369,7 +1369,7 @@ export function zoneText(side: Side): string {
   return `${map}: ${t[map] ?? (caos ? 'cuadrante superior izquierdo (x ≤ 30, y ≤ 22), fuera del círculo de 9" del centro (30,22)' : 'cuadrante inferior derecho (x ≥ 30, y ≥ 22), fuera del círculo de 9" del centro (30,22)')}. La unidad entera (todas sus peanas) debe quedar dentro.`;
 }
 
-function* alternateDeploy(g: Game): Flow {
+function* alternateDeploy(g: Game, intro: Step): Flow {
   g.phase = 'DESPLIEGUE';
   g.used = [];
   const pending: Record<Side, string[]> = { P: deployHeads(g, 'P'), E: deployHeads(g, 'E') };
@@ -1379,12 +1379,45 @@ function* alternateDeploy(g: Game): Flow {
   const res: Record<Side, { n: number; max: number }> = { P: { n: 0, max: maxRes }, E: { n: 0, max: Math.floor(pending.E.length / 2) } };
   const human = !film() && g.cfg.deploy;
   yield {
-    title: 'Despliegue alterno',
-    say: `DESPLIEGUE ALTERNO, como en la mesa: cada bando coloca UNA unidad por turno, entera dentro de su zona; los personajes bajan con la unidad a la que van unidos. El Imperio defiende y despliega primero. ${human ? 'Cuando te toque, elige qué unidad colocas y haz clic en tu zona (la franja roja).' : ''} Las unidades con Deep Strike pueden quedarse en la Reserva (como mucho la mitad de las de cada bando) y caer desde la ronda 2; si siguen ahí al final de la ronda 3, se pierden. Si un bando termina, el otro coloca el resto.`,
-    mood: 'pensando',
-    intensity: 0.25,
+    ...intro,
+    title: 'Despliegue',
+    say: `${intro.say}\n\nCAMPO LIMPIO. Primero, cada bando declara qué unidades con Deep Strike deja en la RESERVA (como mucho la mitad de sus unidades): caerán desde la ronda 2 y, si siguen fuera al final de la ronda 3, se pierden. Antes, una tirada enfrentada decide quién es el ATACANTE (despliega primero y juega el primer turno de cada ronda) y quién el DEFENSOR. Después, DESPLIEGUE ALTERNO: una unidad por turno, entera dentro de su zona, empezando por el atacante.${human ? ' Cuando te toque, elige qué unidad colocas y haz clic en tu zona (la franja roja).' : ''}`,
   };
-  let side: Side = 'E';
+  // Tirada enfrentada: quien gana es el ATACANTE (despliega primero y juega el primer turno de cada ronda)
+  const tries: { a: number; b: number }[] = [];
+  do tries.push({ a: rollD6(), b: rollD6() });
+  while (tries[tries.length - 1].a === tries[tries.length - 1].b);
+  const last = tries[tries.length - 1];
+  g.attacker = last.a > last.b ? 'P' : 'E';
+  const chaos = film() ? 'Circe (Caos)' : 'Tú (Caos)';
+  const imp = film() ? 'El Cogitador (Imperio)' : `${boss()} (Imperio)`;
+  const attName = g.attacker === 'P' ? chaos : imp;
+  const defName = g.attacker === 'P' ? imp : chaos;
+  const ties = tries.length - 1;
+  yield {
+    title: 'Atacante y defensor',
+    roll: {
+      result: {
+        rows: [
+          { label: chaos, hint: ties ? `${ties} empate${ties > 1 ? 's' : ''}: se repite` : '', dice: tries.map((t) => ({ value: t.a, ok: t.a > t.b })) },
+          { label: imp, hint: '', dice: tries.map((t) => ({ value: t.b, ok: t.b > t.a })) },
+        ],
+        headline: `Caos ${last.a} – ${last.b} Imperio: ${attName} ATACA`,
+        success: g.attacker === 'P',
+        damage: 0,
+        modelsKilled: 0,
+        ctx: { kind: 'other', label: 'Tirada de atacante y defensor' },
+      },
+    },
+    say: `TIRADA DE ATACANTE Y DEFENSOR: cada bando tira 1D6${ties ? ` (${ties} empate${ties > 1 ? 's' : ''}, se repite)` : ''}. Caos ${last.a}, Imperio ${last.b}. ${attName} es el ATACANTE: despliega primero y juega el PRIMER turno de cada ronda. ${defName} es el DEFENSOR y va después.`,
+    mood: 'emocionado',
+  };
+  for (const s of ['P', 'E'] as Side[]) {
+    const r = yield* declareReserves(g, s, res[s], human && s === 'P');
+    pending[s] = pending[s].filter((id) => !r.includes(id));
+    res[s].max = res[s].n; // ya no se reserva nada más al desplegar
+  }
+  let side: Side = g.attacker ?? 'E';
   while (pending.P.length || pending.E.length) {
     if (!pending[side].length) side = other(side);
     const id = yield* deployOne(g, side, pending[side], res, human && side === 'P');
@@ -1395,6 +1428,59 @@ function* alternateDeploy(g: Game): Flow {
   const inRes = Object.values(g.units).filter((u) => u.side === 'P' && u.reserve && u.alive > 0 && !u.attachedTo).map((u) => unitName(u.id));
   const eRes = enemyReserves(g).map(unitName);
   yield { title: 'Despliegue completo', say: `Los dos ejércitos están sobre la mesa.${inRes.length ? ` En la Reserva del Caos: ${inRes.join(', ')}.` : ''}${eRes.length ? ` En la Reserva del Imperio: ${eRes.join(', ')} (pueden caer por Deep Strike desde la ronda 2).` : ''}`, mood: 'emocionado', intensity: 0.3 };
+}
+
+/** Antes de desplegar: cada bando declara qué unidades con Deep Strike deja en la Reserva. */
+function* declareReserves(g: Game, side: Side, res: { n: number; max: number }, human: boolean): Generator<Step, string[], Answer> {
+  const ds = deployHeads(g, side).filter(canDeepStrike);
+  if (!ds.length || res.max <= 0) return [];
+  const chosen: string[] = [];
+  const who = side === 'P' ? (film() ? 'Circe' : 'Tú') : film() ? 'El Cogitador' : boss();
+  let why = '';
+  let talk = '';
+  if (human) {
+    for (;;) {
+      const a = yield {
+        title: 'Reservas · antes de desplegar',
+        say: `¿Qué unidades con Deep Strike dejas en la RESERVA? (como mucho ${res.max}). Se libran de los disparos de la ronda 1 y caen desde la ronda 2 a más de 9" del enemigo, pero mientras esperan no puntúan. En la Reserva ahora: ${chosen.length ? chosen.map(unitName).join(', ') : 'ninguna'}.`,
+        choice: [
+          ...ds.map((id): Choice => (chosen.includes(id) ? { id: `out:${id}`, label: `📍 ${unitName(id)}: mejor a la mesa`, tone: 'red' } : { id: `in:${id}`, label: `☄ ${unitName(id)} a la Reserva`, tone: 'purple' })),
+          { id: 'ok', label: '✔ Listo: a desplegar', tone: 'gold' },
+        ],
+        mood: 'pensando',
+      };
+      if (a === 'ok' || typeof a !== 'string') break;
+      const [k, id] = a.split(':');
+      if (!ds.includes(id)) continue;
+      if (k === 'in' && chosen.length < res.max && !chosen.includes(id)) chosen.push(id);
+      if (k === 'out') chosen.splice(chosen.indexOf(id), 1);
+    }
+  } else {
+    const ai = side === 'E' ? deepseek() : film();
+    if (ai) {
+      const a = yield {
+        title: `${who} decide sus reservas…`,
+        aiAsk: { phase: 'DESPLIEGUE', side: side === 'P' ? 'P' : undefined, units: [{ id: '__reservas', name: `Reservas (como mucho ${res.max})`, options: ds.map((id) => ({ id, label: unitName(id) })) }] },
+        say: `${who} decide qué deja en la Reserva antes de desplegar.`,
+        mood: 'pensando',
+      };
+      try {
+        const j = JSON.parse(typeof a === 'string' ? a : '') as { reserva?: unknown; why?: string; comentario?: string };
+        if (Array.isArray(j.reserva)) for (const id of j.reserva) if (typeof id === 'string' && ds.includes(id) && !chosen.includes(id) && chosen.length < res.max) chosen.push(id);
+        why = say1(j.why);
+        talk = typeof j.comentario === 'string' ? j.comentario.replace(/\s+/g, ' ').trim().slice(0, 1400) : '';
+      } catch {
+        /* sin respuesta: nada en la Reserva */
+      }
+    } else if (side === 'P') chosen.push(...ds.slice(0, res.max)); // motor: las de Deep Strike del Caos, a la Reserva (como antes)
+  }
+  res.n = chosen.length;
+  const list = chosen.length ? chosen.map(unitName).join(', ') : '';
+  if (side === 'P' && film()) yield { title: 'Circe · Reservas', say: `Circe ${list ? `deja en la Reserva: ${list}` : 'no deja nada en la Reserva'}${why ? `: «${why}»` : '.'}`, mood: 'malvado' };
+  else if (side === 'E') yield { title: 'Despliegue rival', say: `${who} ${list ? `deja en la Reserva: ${list}.` : 'no deja nada en la Reserva: todo irá a la mesa.'}${why ? `\n• Reservas: ${why}` : ''}`, mood: 'pensando' };
+  else yield { title: 'Reservas', say: list ? `Dejas en la Reserva: ${list}.` : 'No dejas nada en la Reserva.', mood: 'pensando' };
+  if (film() && talk) yield { title: `${who} · Reservas`, vox: { who: side === 'P' ? 'circe' : 'cogitador', text: talk }, say: `${who} explica sus reservas por el vox.`, mood: 'pensando' };
+  return chosen;
 }
 
 function* deployOne(g: Game, side: Side, list: string[], resAll: Record<Side, { n: number; max: number }>, human: boolean): Generator<Step, string, Answer> {
@@ -2274,15 +2360,16 @@ export function* gameLoop(g: Game): Flow {
 
 function* mainLoop(g: Game): Flow {
   const sc = battle().scenario;
-  yield {
+  const intro: Step = {
     title: 'Partida libre',
     say: `${g.mission}\n\nRival: ${sc.title}. Mapa: ${g.cfg.map}.\nPRIMARIA: ${Mi.PRIMARIES[g.ms.primary].name}. ${Mi.PRIMARIES[g.ms.primary].text}\nSECUNDARIAS ${g.ms.secMode === 'tactical' ? 'TÁCTICAS: al empezar cada turno robas 2 cartas nuevas, que se suman a las que aún tengas; al cumplirlas, puntúan y se descartan' : `FIJAS: ${g.ms.hand.P.map((c) => Mi.SECONDARIES[c.key].name).join(' y ')}, toda la partida`}.${g.ms.twist ? `\nGIRO: ${Mi.TWISTS[g.ms.twist].name}. ${Mi.TWISTS[g.ms.twist].text}` : ''}\nMáximo 50 PV de primaria y 40 de secundarias. Si aniquilas al rival, ganas al instante.`,
     mood: 'malvado',
     radio: line('start'),
     intensity: 0.3,
   };
+  if (!g.cfg.altDeploy) yield intro; // con despliegue alterno, la misión se presenta con el campo limpio, al empezar el despliegue
   if (smArmy()) yield* chooseDetachments(g);
-  if (g.cfg.altDeploy) yield* alternateDeploy(g);
+  if (g.cfg.altDeploy) yield* alternateDeploy(g, intro);
   else if (g.cfg.deploy) {
     g.phase = 'DESPLIEGUE';
     g.used = [];
@@ -2298,6 +2385,25 @@ function* mainLoop(g: Game): Flow {
   for (let round = 1; round <= ROUNDS; round++) {
     g.round = round;
     yield* startOfRound(g);
+    // El atacante juega primero (sin tirada de atacante, el Caos va primero como siempre)
+    let stop = false;
+    for (const s of (g.attacker === 'E' ? ['E', 'P'] : ['P', 'E']) as Side[]) {
+      if (s === 'P') stop = yield* playerTurn(g, round);
+      else {
+        yield* enemyTurn(g);
+        stop = checkWipe(g);
+      }
+      if (stop) break;
+    }
+    if (stop) break;
+    yield* endOfRound(g);
+  }
+  yield* finale(g);
+}
+
+/** Tu turno (o el de Circe en la película). Devuelve true si la partida ha terminado. */
+function* playerTurn(g: Game, round: number): Generator<Step, boolean, Answer> {
+  {
     // ── tu turno ──
     g.turn = 'P';
     resetTurnFlags(g, 'P');
@@ -2324,15 +2430,14 @@ function* mainLoop(g: Game): Flow {
       if (checkWipe(g)) break;
     }
     if (!g.over) yield* fightPhase(g, 'P');
-    if (checkWipe(g)) break;
+    if (checkWipe(g)) return true;
     recordTurn(g);
     yield* endOfTurn(g, 'P');
-    if (checkWipe(g)) break;
-    // ── turno rival ──
-    yield* enemyTurn(g);
-    if (checkWipe(g)) break;
-    yield* endOfRound(g);
+    return checkWipe(g);
   }
+}
+
+function* finale(g: Game): Flow {
   if (!g.over) {
     const { P, E } = g.vp;
     g.over =

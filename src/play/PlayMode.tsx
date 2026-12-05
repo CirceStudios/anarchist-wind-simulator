@@ -9,7 +9,7 @@ import { COGITADOR, decideFilm, filmPersona, FilmRecord, forgetFilms, learnFilm,
 import StratagemMenu from './StratagemMenu';
 import type { BattleMemory } from './cogitatorAI';
 import { hush, setVoiceEnabled, speak, useVoice } from './voice';
-import { decide, forgetBrain, learn, loadBrain, PERSONA, pickDeploy, pickDetachments, STYLES, AiStyle } from './enemyBrain';
+import { decide, forgetBrain, learn, loadBrain, PERSONA, pickDeploy, pickDetachments, pickReserves, STYLES, AiStyle } from './enemyBrain';
 import { attackOdds } from '../tutorial/odds';
 import ResolutionRoom, { BANNER_ART, loadSpeed, saveSpeed, Speed } from './ResolutionRoom';
 import { DiceTray } from '../tutorial/TutorialMode';
@@ -318,7 +318,7 @@ export default function PlayMode({ onExit }: Props) {
       refresh();
     };
     (step.aiAsk.phase === 'DESPLIEGUE'
-      ? pickDeploy(s.g, step.aiAsk, s.g.cfg.film ? filmPersona(step.aiAsk.side === 'P' ? 'P' : 'E') : PERSONA, s.g.cfg.film ? null : s.g.cfg.aiStyle ?? 'beligerante')
+      ? (step.aiAsk.units[0]?.id === '__reservas' ? pickReserves : pickDeploy)(s.g, step.aiAsk, s.g.cfg.film ? filmPersona(step.aiAsk.side === 'P' ? 'P' : 'E') : PERSONA, s.g.cfg.film ? null : s.g.cfg.aiStyle ?? 'beligerante')
       : step.aiAsk.phase === 'DESTACAMENTO'
       ? pickDetachments(s.g, step.aiAsk, s.g.cfg.film ? COGITADOR : PERSONA, s.g.cfg.film ? null : s.g.cfg.aiStyle ?? 'beligerante')
       : s.g.cfg.film

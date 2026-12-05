@@ -185,6 +185,42 @@ Responde SOLO un objeto JSON: {"ids": ["id_destacamento", ...], "why": "por qué
   return JSON.stringify({ ids, why: typeof j.why === 'string' ? clip(j.why, 600) : undefined, arenga: typeof j.arenga === 'string' ? clip(j.arenga, 400) : undefined });
 }
 
+/** Antes del despliegue: qué unidades con Deep Strike deja en la Reserva (JSON para el registro). */
+export async function pickReserves(g: Game, ask: AiAsk, persona: string, style: AiStyle | null, signal?: AbortSignal): Promise<string> {
+  const side = ask.side === 'P' ? 'P' : 'E';
+  const foe = side === 'P' ? 'E' : 'P';
+  const ids = (ask.units[0]?.options ?? []).map((o) => o.id);
+  const all = Object.values(g.units).filter((u) => u.alive > 0 && !(u.attachedTo && g.units[u.attachedTo]));
+  const desc = (id: string) => {
+    const s = statsOf(g.units[id]);
+    return { id, nombre: unitName(id), miniaturas: g.units[id].alive, movimiento: s.movement, resistencia: s.toughness, armas: [...weaponsOf(g.units[id], 'RANGED').map((w) => `${w.name} (${w.rangeInches}")`), ...weaponsOf(g.units[id], 'MELEE').map((w) => `${w.name} (cuerpo a cuerpo)`)] };
+  };
+  const system = `${persona}
+
+Antes del DESPLIEGUE de una batalla de Warhammer 40.000 (11ª edición), con el campo aún vacío, declaras qué unidades con Deep Strike dejas en la RESERVA (${ask.units[0]?.name ?? ''}). Una unidad en Reserva se libra de los disparos de la ronda 1 y, desde la ronda 2, cae por Deep Strike a más de 9" de todo enemigo donde más duela (un objetivo libre, la retaguardia rival, junto a sus unidades de disparo). A cambio, mientras espera no puntúa ni disputa objetivos, y si sigue en la Reserva al final de la ronda 3 se pierde. Piensa como una gran jugadora de torneo: el ejército rival, el mapa, los objetivos, la primaria y tus secundarias.
+Responde SOLO JSON: {"reserva":["<id>", ...],"why":"razón táctica, 1 frase (máx 200 caracteres)","comentario":"2 o 3 frases habladas explicando tu decisión como estratega, sin bravatas (unos 350 caracteres)"}
+Nombres de unidades en inglés; sin identificadores internos en los textos.`;
+  const user = {
+    ...(style ? { nivel: STYLES[style].prompt } : {}),
+    tu_bando: side === 'P' ? 'Caos (Circe)' : 'Imperio',
+    papel: !g.attacker ? undefined : g.attacker === side ? 'ATACANTE: despliegas primero y juegas el primer turno de cada ronda (golpeas antes, pero el rival responde a tu despliegue)' : 'DEFENSOR: despliegas después y juegas el segundo turno de cada ronda (ves su despliegue antes de colocar, pero recibes el primer golpe)',
+    pueden_ir_a_reserva: ids.map(desc),
+    todo_tu_ejercito: all.filter((u) => u.side === side).map((u) => desc(u.id)),
+    ejercito_rival: all.filter((u) => u.side === foe).map((u) => desc(u.id)),
+    tu_zona: zoneText(side),
+    objetivos: g.objs.map((o) => ({ nombre: Mi.objLabel(g, o.id), pos: [Math.round(o.x), Math.round(o.y)] })),
+    primaria: `${Mi.PRIMARIES[g.ms.primary].name}: ${Mi.PRIMARIES[g.ms.primary].text}`,
+    tus_secundarias: g.ms.hand[side].map((c) => Mi.SECONDARIES[c.key].name),
+  };
+  const raw = await call({ system, user: JSON.stringify(user), max: 600 }, signal);
+  const j = JSON.parse(raw) as { reserva?: unknown; why?: string; comentario?: string };
+  return JSON.stringify({
+    reserva: Array.isArray(j.reserva) ? j.reserva.filter((x): x is string => typeof x === 'string' && ids.includes(x)) : [],
+    why: typeof j.why === 'string' ? clip(j.why, 400) : undefined,
+    comentario: typeof j.comentario === 'string' ? clip(j.comentario, 900) : undefined,
+  });
+}
+
 /** Despliegue alterno: elige qué unidad coloca y dónde (cualquier punto de su zona; el motor ajusta al hueco legal más cercano). */
 export async function pickDeploy(g: Game, ask: AiAsk, persona: string, style: AiStyle | null, signal?: AbortSignal): Promise<string> {
   const side = ask.side === 'P' ? 'P' : 'E';
@@ -208,6 +244,7 @@ Nombres de unidades en inglés; sin identificadores internos en los textos.`;
   const user = {
     ...(style ? { nivel: STYLES[style].prompt } : {}),
     tu_bando: side === 'P' ? 'Caos (Circe)' : 'Imperio',
+    papel: !g.attacker ? undefined : g.attacker === side ? 'ATACANTE: despliegas primero y juegas el primer turno de cada ronda (golpeas antes, pero el rival responde a tu despliegue)' : 'DEFENSOR: despliegas después y juegas el segundo turno de cada ronda (ves su despliegue antes de colocar, pero recibes el primer golpe)',
     tu_zona: zoneText(side),
     por_desplegar: ids.map((id) => {
       const s = statsOf(g.units[id]);

@@ -95,6 +95,7 @@ export interface Game {
   detachments?: string[]; // 11ª: destacamentos del rival (los elige el Cogitador al empezar)
   doctrine?: Doctrine | null; // 11ª: Combat Doctrine activa del rival
   doctrineUsed?: Partial<Record<Doctrine, number>>;
+  attacker?: Side; // tirada de atacante/defensor (despliegue alterno): el atacante despliega y juega primero; sin ella, el Caos va primero
 }
 
 /** Partida nueva con el códice de 11ª (perfiles, Pacto Oscuro antes de atacar, doctrinas). */
@@ -339,6 +340,15 @@ export function newGame(cfg: BattleConfig, mission: string, difficulty: Difficul
   setupMissions(g, cfg.mission ?? DEFAULT_MISSION);
   setLordsOfWar(g.ms.twist === 'lords');
   updateControl(g);
+  if (cfg.altDeploy) {
+    // despliegue alterno: la partida empieza con el campo limpio (todo fuera de la mesa, conservando la formación)
+    for (const u of Object.values(g.units)) {
+      if (u.attachedTo && g.units[u.attachedTo]) continue;
+      moveSquad(g, u.id, { x: -50, y: -50 });
+      for (const m of members(g, u.id)) m.reserve = true;
+    }
+    updateControl(g);
+  }
   return g;
 }
 
