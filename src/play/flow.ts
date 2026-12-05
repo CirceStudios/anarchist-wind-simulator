@@ -2222,7 +2222,7 @@ function* commandMissions(g: Game, side: Side): Flow {
   if (drawn.length) {
     yield {
       title: side === 'P' ? 'Secundarias robadas' : 'Secundarias del rival',
-      say: `${side === 'P' ? 'Robas' : 'El rival roba'}: ${drawn.map((c) => { const d = Mi.describeCard(g, c); return `${d.name.toUpperCase()} (${d.text})`; }).join(' · ')}`,
+      say: `${side === 'P' ? 'Robas' : 'El rival roba'}${g.cfg.secFill ? ' hasta tener 2' : ''}: ${drawn.map((c) => { const d = Mi.describeCard(g, c); return `${d.name.toUpperCase()} (${d.text})`; }).join(' · ')}`,
       mood: side === 'P' ? 'feliz' : 'pensando',
     };
   }
@@ -2260,7 +2260,7 @@ function* endOfTurn(g: Game, side: Side): Flow {
   if (g.ms.secMode === 'tactical' && g.round < ROUNDS) {
     if (side === 'P' && g.ms.hand.P.length) {
       const a = yield {
-        say: 'Fin de turno: puedes DESCARTAR una secundaria que veas imposible y ganar 1 PM. La nueva la robarás al empezar tu próximo turno.',
+        say: `Fin de turno: puedes DESCARTAR una secundaria que veas imposible y ganar 1 PM. ${g.cfg.secFill ? 'Al empezar tu próximo turno robarás hasta volver a tener 2.' : 'La nueva la robarás al empezar tu próximo turno.'}`,
         choice: [
           ...g.ms.hand.P.map((c, i) => ({ id: String(i), label: `Descartar ${Mi.SECONDARIES[c.key].name} (+1 PM)`, hint: Mi.describeCard(g, c).text, tone: 'gray' as const })),
           { id: 'keep', label: 'Quedármelas', tone: 'gold' as const },
@@ -2389,7 +2389,7 @@ function* mainLoop(g: Game): Flow {
   const sc = battle().scenario;
   const intro: Step = {
     title: 'Partida libre',
-    say: `${g.mission}\n\nRival: ${sc.title}. Mapa: ${g.cfg.map}.\nPRIMARIA: ${Mi.PRIMARIES[g.ms.primary].name}. ${Mi.PRIMARIES[g.ms.primary].text}\nSECUNDARIAS ${g.ms.secMode === 'tactical' ? 'TÁCTICAS: al empezar cada turno robas 2 cartas nuevas, que se suman a las que aún tengas; al cumplirlas, puntúan y se descartan' : `FIJAS: ${g.ms.hand.P.map((c) => Mi.SECONDARIES[c.key].name).join(' y ')}, toda la partida`}.${g.ms.twist ? `\nGIRO: ${Mi.TWISTS[g.ms.twist].name}. ${Mi.TWISTS[g.ms.twist].text}` : ''}\nMáximo 50 PV de primaria y 40 de secundarias. Si aniquilas al rival, ganas al instante.`,
+    say: `${g.mission}\n\nRival: ${sc.title}. Mapa: ${g.cfg.map}.\nPRIMARIA: ${Mi.PRIMARIES[g.ms.primary].name}. ${Mi.PRIMARIES[g.ms.primary].text}\nSECUNDARIAS ${g.ms.secMode === 'tactical' ? (g.cfg.secFill ? 'TÁCTICAS: siempre tienes 2 activas; al cumplir una, puntúa y se descarta, y al empezar tu siguiente turno robas hasta volver a tener 2' : 'TÁCTICAS: al empezar cada turno robas 2 cartas nuevas, que se suman a las que aún tengas; al cumplirlas, puntúan y se descartan') : `FIJAS: ${g.ms.hand.P.map((c) => Mi.SECONDARIES[c.key].name).join(' y ')}, toda la partida`}.${g.ms.twist ? `\nGIRO: ${Mi.TWISTS[g.ms.twist].name}. ${Mi.TWISTS[g.ms.twist].text}` : ''}\nMáximo 50 PV de primaria y 40 de secundarias. Si aniquilas al rival, ganas al instante.`,
     mood: 'malvado',
     radio: line('start'),
     intensity: 0.3,

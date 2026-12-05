@@ -56,11 +56,11 @@ const MAP_NAME: Record<DeploymentMapType, string> = {
 function loadConfig(): BattleConfig {
   try {
     const c = JSON.parse(localStorage.getItem(CONFIG_KEY) ?? 'null');
-    if (c && typeof c.scenario === "number") return { ...DEFAULT_CONFIG, ...c, loadout: { ...DEFAULT_CONFIG.loadout, ...c.loadout }, mission: { ...DEFAULT_CONFIG.mission, ...c.mission, twist: 'none', challenger: false }, heavyInRuins: true, aiSecondaries: true, scouts: true, rerolls: true, modelRange: true, codex11: true, altDeploy: true }; // giros y Challenger desactivados; vehículos en ruinas
+    if (c && typeof c.scenario === "number") return { ...DEFAULT_CONFIG, ...c, loadout: { ...DEFAULT_CONFIG.loadout, ...c.loadout }, mission: { ...DEFAULT_CONFIG.mission, ...c.mission, twist: 'none', challenger: false }, heavyInRuins: true, aiSecondaries: true, scouts: true, rerolls: true, modelRange: true, codex11: true, altDeploy: true, secFill: true }; // giros y Challenger desactivados; vehículos en ruinas
   } catch {
     /* config por defecto */
   }
-  return { ...DEFAULT_CONFIG, heavyInRuins: true, aiSecondaries: true, scouts: true, rerolls: true, modelRange: true, codex11: true, altDeploy: true };
+  return { ...DEFAULT_CONFIG, heavyInRuins: true, aiSecondaries: true, scouts: true, rerolls: true, modelRange: true, codex11: true, altDeploy: true, secFill: true };
 }
 
 /** Configuración pedida por la URL (?rival=N&mapa=...&despliegue=0), para probar. */
@@ -990,7 +990,12 @@ function MissionPanel({ g }: { g: Game }) {
         </div>
       )}
       <div className="mb-1 text-[11px] font-bold uppercase text-amber-300">Tus secundarias {ms.secMode === 'fixed' ? '(fijas)' : '(tácticas)'}</div>
-      <div className="mb-2 flex flex-col gap-1">{ms.hand.P.length ? ms.hand.P.map((c, i) => card(c, true, i)) : <div className="text-[11px] text-slate-500">Robarás al empezar tu turno.</div>}</div>
+      <div className="mb-2 flex flex-col gap-1">
+        {ms.hand.P.length ? ms.hand.P.map((c, i) => card(c, true, i)) : <div className="text-[11px] text-slate-500">Robarás al empezar tu turno.</div>}
+        {g.cfg.secFill && ms.secMode === 'tactical' && ms.hand.P.length > 0 && ms.hand.P.length < 2 && (
+          <div className="rounded border border-dashed border-white/15 px-2 py-1 text-[11px] text-slate-500">＋ {2 - ms.hand.P.length} carta nueva al empezar tu próximo turno (siempre tienes 2)</div>
+        )}
+      </div>
       {ch && (
         <div className="mb-2 rounded-lg border border-yellow-400/50 bg-yellow-950/30 px-2.5 py-1.5">
           <div className="text-[13px] font-bold text-yellow-200">
@@ -1366,7 +1371,7 @@ function MissionSetup({ config, setConfig }: { config: BattleConfig; setConfig: 
         {(['tactical', 'fixed'] as const).map((m) => (
           <button key={m} onClick={() => set({ secMode: m })} className={`rounded-lg border px-3 py-1.5 text-left ${mc.secMode === m ? 'border-red-500 bg-red-950/50' : 'border-white/10 hover:bg-white/5'}`}>
             <div className="text-sm font-bold">{m === 'tactical' ? 'Tácticas' : 'Fijas'}</div>
-            <div className="text-[11px] text-slate-400">{m === 'tactical' ? 'robas 2 cartas cada turno; se suman a las que guardes' : 'eliges 2 para toda la partida'}</div>
+            <div className="text-[11px] text-slate-400">{m === 'tactical' ? 'siempre 2 activas: al empezar tu turno robas hasta tener 2' : 'eliges 2 para toda la partida'}</div>
           </button>
         ))}
       </div>
