@@ -9,3 +9,7 @@ coverage/
 
 # Reglamento y misiones oficiales (PDF de GW): solo en local
 reglamento/
+
+# credenciales de AWS descargadas: nunca al repo
+*accessKeys*.csv
+*credentials*.csv
