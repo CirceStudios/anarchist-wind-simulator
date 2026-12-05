@@ -446,7 +446,7 @@ export default function PlayMode({ onExit }: Props) {
     const analyse = phaseEnd && rolls > phaseMark.current.rolls;
     if (phaseEnd) phaseMark.current = { key, rolls };
     const t0 = Date.now();
-    const wait = analyse ? 1500 : step.roll ? 1800 : 700; // da tiempo a ver la tirada / a que arranque el análisis
+    const wait = analyse ? 1200 : step.roll ? 1300 : 350; // da tiempo a ver la tirada / a que arranque el análisis
     const id = setInterval(() => {
       if (Date.now() - t0 < wait || paceRef.current.busy) return;
       clearInterval(id);

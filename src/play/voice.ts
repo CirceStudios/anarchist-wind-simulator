@@ -123,7 +123,7 @@ export function speak(raw: string, role: VoiceRole) {
   void voiceAvailable().then((ok) => {
     if (!ok || !enabled) return;
     queue.push({ text, role, audio: fetchAudio(text, role) });
-    while (queue.length > 6) queue.shift();
+    while (queue.length > 10) queue.shift();
     void pump();
   });
 }

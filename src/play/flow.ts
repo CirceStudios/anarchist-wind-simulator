@@ -1222,7 +1222,14 @@ function parsePlan(a: Answer): AiPlan | null {
   }
 }
 
-const say1 = (x: string | undefined) => (x ? x.replace(/\s+/g, ' ').trim().slice(0, 260) : '');
+/** Una frase de la IA, sin cortarla a medias (máx. ~600 letras, cortando en el último punto). */
+const say1 = (x: string | undefined) => {
+  const t = x ? x.replace(/\s+/g, ' ').trim() : '';
+  if (t.length <= 600) return t;
+  const cut = t.slice(0, 600);
+  const end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
+  return end > 300 ? cut.slice(0, end + 1) : cut.replace(/\s+\S*$/, '') + '…';
+};
 
 /** El punto legal más cercano a `target` que la unidad alcanza moviendo. Sin dados. */
 function approach(g: Game, id: string, target: Pos, M: number, keep = 0): Pos | null {
@@ -1412,7 +1419,7 @@ function* askBrain(g: Game, ask: AiAsk): Generator<Step, AiPlan | null, Answer> 
   const who = ask.side === 'P' ? 'Circe' : film() ? 'El Cogitador' : boss();
   const a = yield { title: `${who} piensa…`, aiAsk: ask, say: `${who} estudia el campo de batalla: ${PHASE_NAME[ask.phase]}.`, mood: 'pensando' };
   const plan = parsePlan(a);
-  const talk = plan?.comentario?.replace(/\s+/g, ' ').trim().slice(0, 500);
+  const talk = plan?.comentario?.replace(/\s+/g, ' ').trim().slice(0, 1400); // ya viene recortado por frases
   if (film() && talk) yield { title: `${who} · ${PHASE_NAME[ask.phase]}`, vox: { who: ask.side === 'P' ? 'circe' : 'cogitador', text: talk }, say: `${who} explica su plan por el vox.`, mood: 'pensando' };
   return plan;
 }

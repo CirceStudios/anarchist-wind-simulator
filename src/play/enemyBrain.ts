@@ -5,6 +5,7 @@ import { battle } from './battle';
 import { BattleMemory, unitLine } from './cogitatorAI';
 import type { AiAsk } from './flow';
 import { analysis } from './flow';
+import { clip } from './film';
 import { Game, PHASE_NAME, squads, unitName } from './game';
 import * as Mi from './missions';
 import { DOCTRINE_NAME, DP_BUDGET, detachmentDoc, legalDetachments } from '../data/codex11';
@@ -159,11 +160,11 @@ export async function decide(g: Game, ask: AiAsk, mem: BattleMemory, style: AiSt
     const pick = j.o?.[u.id];
     if (pick && u.options.some((x) => x.id === pick)) {
       o[u.id] = pick;
-      if (typeof j.why?.[u.id] === 'string') why[u.id] = j.why[u.id].slice(0, 240);
+      if (typeof j.why?.[u.id] === 'string') why[u.id] = clip(j.why[u.id], 400);
       mem.ai = [...(mem.ai ?? []), `R${g.round} ${PHASE_NAME[ask.phase]}: ${u.name} → ${u.options.find((x) => x.id === pick)?.label} (${why[u.id] ?? ''})`].slice(-40);
     }
   }
-  return JSON.stringify({ o, why, arenga: typeof j.arenga === 'string' ? j.arenga.slice(0, 200) : undefined });
+  return JSON.stringify({ o, why, arenga: typeof j.arenga === 'string' ? clip(j.arenga, 400) : undefined });
 }
 
 /** Antes de la batalla: elige sus destacamentos de 11ª dentro del presupuesto de DP (JSON para el registro). */
@@ -181,7 +182,7 @@ Responde SOLO un objeto JSON: {"ids": ["id_destacamento", ...], "why": "por qué
   const raw = await call({ system, user: JSON.stringify(user), max: 600 }, signal);
   const j = JSON.parse(raw) as { ids?: unknown; why?: string; arenga?: string };
   const ids = legalDetachments(j.ids);
-  return JSON.stringify({ ids, why: typeof j.why === 'string' ? j.why.slice(0, 300) : undefined, arenga: typeof j.arenga === 'string' ? j.arenga.slice(0, 200) : undefined });
+  return JSON.stringify({ ids, why: typeof j.why === 'string' ? clip(j.why, 600) : undefined, arenga: typeof j.arenga === 'string' ? clip(j.arenga, 400) : undefined });
 }
 
 /** Al acabar: costumbres del cadete (contadas) + lecciones (escritas por el Cogitador). */

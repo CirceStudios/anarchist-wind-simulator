@@ -29,7 +29,7 @@ const VOICES: Record<'standard' | 'neural', Record<Role, { id: string; pitch?: s
   },
 };
 
-const MAX_CHARS = 1200;
+const MAX_CHARS = 1500;
 
 function readBody(req: IncomingMessage, limit = 20_000): Promise<string> {
   return new Promise((resolve, reject) => {
