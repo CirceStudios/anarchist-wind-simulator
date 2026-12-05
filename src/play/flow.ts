@@ -1375,6 +1375,8 @@ function* alternateDeploy(g: Game, intro: Step): Flow {
   const pending: Record<Side, string[]> = { P: deployHeads(g, 'P'), E: deployHeads(g, 'E') };
   for (const s of ['P', 'E'] as Side[]) for (const id of pending[s]) offTable(g, id);
   updateControl(g);
+  const mark = () => (g.pendingDeploy = { P: pending.P.flatMap((id) => members(g, id).map((m) => m.id)), E: pending.E.flatMap((id) => members(g, id).map((m) => m.id)) });
+  mark();
   const maxRes = Math.floor(pending.P.length / 2);
   const res: Record<Side, { n: number; max: number }> = { P: { n: 0, max: maxRes }, E: { n: 0, max: Math.floor(pending.E.length / 2) } };
   const human = !film() && g.cfg.deploy;
@@ -1415,6 +1417,7 @@ function* alternateDeploy(g: Game, intro: Step): Flow {
   for (const s of ['P', 'E'] as Side[]) {
     const r = yield* declareReserves(g, s, res[s], human && s === 'P');
     pending[s] = pending[s].filter((id) => !r.includes(id));
+    mark();
     res[s].max = res[s].n; // ya no se reserva nada más al desplegar
   }
   let side: Side = g.attacker ?? 'E';
@@ -1422,8 +1425,10 @@ function* alternateDeploy(g: Game, intro: Step): Flow {
     if (!pending[side].length) side = other(side);
     const id = yield* deployOne(g, side, pending[side], res, human && side === 'P');
     pending[side] = pending[side].filter((x) => x !== id);
+    mark();
     side = other(side);
   }
+  g.pendingDeploy = undefined;
   updateControl(g);
   const inRes = Object.values(g.units).filter((u) => u.side === 'P' && u.reserve && u.alive > 0 && !u.attachedTo).map((u) => unitName(u.id));
   const eRes = enemyReserves(g).map(unitName);
@@ -1491,7 +1496,7 @@ function* deployOne(g: Game, side: Side, list: string[], resAll: Record<Side, { 
     for (;;) {
       const a = yield {
         title: 'Despliegue · te toca',
-        say: `Te toca desplegar (${list.length} por colocar). ¿Qué unidad bajas a la mesa?`,
+        say: `Te toca desplegar (${list.length} por colocar). Elige qué unidad bajas a la mesa: pulsa uno de los botones rojos 📍 de abajo, o haz clic en su nombre en la lista «Por desplegar» del tablero.`,
         choice: list.flatMap((id): Choice[] => [{ id: `put:${id}`, label: `📍 ${unitName(id)}`, tone: 'red' }, ...(canRes(id) ? [{ id: `res:${id}`, label: `☄ ${unitName(id)} a la Reserva`, tone: 'purple' as const }] : [])]),
         mood: 'pensando',
       };

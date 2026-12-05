@@ -64,7 +64,8 @@ export function unitLine(g: Game, id: string) {
     lado: u.side === 'P' ? 'tuyo' : 'rival',
     miniaturas: `${crew.reduce((n, m) => n + m.alive, 0)}/${crew.reduce((n, m) => n + m.max, 0)}`,
     heridas: crew.reduce((n, m) => n + woundsLeft(g, m.id), 0),
-    reserva: u.reserve || undefined,
+    reserva: (u.reserve && !g.pendingDeploy?.[u.side].includes(id)) || undefined,
+    por_desplegar: g.pendingDeploy?.[u.side].includes(id) || undefined, // despliegue alterno: aún no se ha colocado (NO está en la Reserva)
     pos: u.reserve ? undefined : [r1(u.x), r1(u.y)],
     perfil: `M${s.movement} R${s.toughness} Sv${s.save}+${s.invuln ? ` inv${s.invuln}+` : ''} H${s.woundsPerModel} OC${s.oc}`,
     claves: keywordsOf(id).join(','),

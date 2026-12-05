@@ -73,6 +73,7 @@ interface Props {
   // --- partida libre ---
   onBoardClick?: (p: Pos) => void;
   onUnitClick?: (id: string) => void;
+  pending?: { P: string[]; E: string[] }; // despliegue alterno: aún por colocar (no es la Reserva)
   selected?: string | null;
   targets?: string[]; // unidades que se pueden elegir ahora mismo
   wounds?: Record<string, string>; // texto extra de heridas por unidad
@@ -114,6 +115,7 @@ export default function TutorialBoard({
   photos = true,
   onBoardClick,
   onUnitClick,
+  pending,
   selected,
   targets,
   wounds,
@@ -181,7 +183,8 @@ export default function TutorialBoard({
   const radiusOf = (ref: string | Pos): number =>
     typeof ref === 'string' && UNIT_BY_ID[ref] ? unitRadius(UNIT_BY_ID[ref]) : 0;
 
-  const reserveUnits = units.filter((u) => placements[u.id]?.reserve && !placements[u.id]?.hidden);
+  const waiting = new Set([...(pending?.P ?? []), ...(pending?.E ?? [])]);
+  const reserveUnits = units.filter((u) => placements[u.id]?.reserve && !placements[u.id]?.hidden && !waiting.has(u.id));
   const cogSize = Math.max(64, Math.min(140, boardPx * 0.12));
 
   return (
@@ -394,6 +397,25 @@ export default function TutorialBoard({
           highlight === 'reserve' ? 'border-purple-400 bg-purple-950/80 shadow-[0_0_18px_rgba(192,132,252,0.5)]' : 'border-white/10 bg-black/50'
         }`}
       >
+        {pending && (pending.P.length > 0 || pending.E.length > 0) && (
+          <div className="mb-1.5 border-b border-white/10 pb-1.5">
+            <div className="font-display text-xs font-bold uppercase tracking-wider text-amber-300">Por desplegar</div>
+            {(['P', 'E'] as const).map((s) =>
+              pending[s].length ? (
+                <div key={s}>
+                  <div className={`text-[10px] uppercase tracking-wider ${s === 'P' ? 'text-red-300' : 'text-sky-300'}`}>{s === 'P' ? 'Caos' : 'Rival'}</div>
+                  {units
+                    .filter((u) => pending[s].includes(u.id))
+                    .map((u) => (
+                      <div key={u.id} onClick={onUnitClick && s === 'P' ? () => onUnitClick(u.id) : undefined} className={`text-slate-200 ${onUnitClick && s === 'P' ? 'cursor-pointer hover:text-amber-200' : 'text-slate-400'}`}>
+                        ◆ {u.label}
+                      </div>
+                    ))}
+                </div>
+              ) : null
+            )}
+          </div>
+        )}
         <div className="font-display text-xs font-bold uppercase tracking-wider text-purple-300">Reserva · Deep Strike</div>
         {reserveUnits.length === 0 ? (
           <div className="text-slate-500">vacía</div>

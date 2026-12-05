@@ -95,6 +95,7 @@ export interface Game {
   detachments?: string[]; // 11ª: destacamentos del rival (los elige el Cogitador al empezar)
   doctrine?: Doctrine | null; // 11ª: Combat Doctrine activa del rival
   doctrineUsed?: Partial<Record<Doctrine, number>>;
+  pendingDeploy?: { P: string[]; E: string[] }; // despliegue alterno: miniaturas aún por colocar (no están en la Reserva)
   attacker?: Side; // tirada de atacante/defensor (despliegue alterno): el atacante despliega y juega primero; sin ella, el Caos va primero
 }
 

@@ -363,7 +363,7 @@ export default function PlayMode({ onExit }: Props) {
       sfx.radio();
       setRadio(step.radio);
       // voz del comandante rival (en la película habla el canal de vox)
-      if (!sessionRef.current?.g.cfg.film) speak(step.radio.replace(/^[^«]*«/, '').replace(/»\s*$/, ''), 'rival');
+      // sin voz para el comandante rival: en partida libre solo habla el Cogitador
     }
     if (step.sound === 'pact') sfx.chant();
     if (step.sound === 'victory') sfx.victory();
@@ -542,7 +542,7 @@ export default function PlayMode({ onExit }: Props) {
     }
     if (step?.pickPoint) return;
     // elecciones de unidades con botones (p. ej. los Alfa de Marked for Death): también vale clicar la unidad
-    const pick = step?.choice?.find((c) => c.id === id || c.id === squadOf(g, id));
+    const pick = step?.choice?.find((c) => c.id === id || c.id === squadOf(g, id) || c.id === `put:${squadOf(g, id)}`);
     if (pick) {
       advance(pick.id);
       return;
@@ -739,6 +739,7 @@ export default function PlayMode({ onExit }: Props) {
                 cogitatorHidden
                 phaseBanner={phaseBanner}
                 onUnitClick={onUnitClick}
+                pending={g.pendingDeploy}
                 onBoardClick={onBoardClick}
                 selected={selected}
                 targets={step?.pickUnit?.candidates ?? (g ? step?.choice?.map((c) => c.id).filter((id) => !!g.units[id]) : undefined)}
