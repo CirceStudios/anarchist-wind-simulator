@@ -8,11 +8,13 @@ import { AttackMods, RollResult, TargetProfile, resolveRoll } from '../tutorial/
 import { Pos, initialPlacements } from '../tutorial/scenes';
 import { Battle, BattleConfig, battle, FRIENDLY_TEMPLATES as FRIENDLY, setBattle } from './battle';
 import { DEFAULT_MISSION, MissionState, recordDestroyed, recordHit, setupMissions } from './missions';
+import { CSM11_STATS, CSM11_WEAPONS, Doctrine, FLESHMETAL_11, SM11_LEADER, SM11_STATS, isGravis, isTacticus, sm11Weapons } from '../data/codex11';
 
 export type Side = 'P' | 'E';
-export type Phase = 'DESPLIEGUE' | 'MANDO' | 'MOVIMIENTO' | 'DISPARO' | 'CARGA' | 'COMBATE';
+export type Phase = 'DESTACAMENTO' | 'DESPLIEGUE' | 'MANDO' | 'MOVIMIENTO' | 'DISPARO' | 'CARGA' | 'COMBATE';
 export type MoveMode = 'move' | 'advance' | 'fallback' | 'deep' | 'raid' | 'deploy' | 'edge' | 'scout';
 export const PHASE_NAME: Record<Phase, string> = {
+  DESTACAMENTO: 'Elección de destacamento',
   DESPLIEGUE: 'Despliegue',
   MANDO: 'Mando',
   MOVIMIENTO: 'Movimiento',
@@ -90,7 +92,17 @@ export interface Game {
   ms: MissionState;
   cmdArmed?: boolean; // Command Re-roll preparado desde el menú de estratagemas
   armed?: string[]; // otras estratagemas preparadas desde el menú: se gastan solas al llegar su momento
+  detachments?: string[]; // 11ª: destacamentos del rival (los elige el Cogitador al empezar)
+  doctrine?: Doctrine | null; // 11ª: Combat Doctrine activa del rival
+  doctrineUsed?: Partial<Record<Doctrine, number>>;
 }
+
+/** Partida nueva con el códice de 11ª (perfiles, Pacto Oscuro antes de atacar, doctrinas). */
+export const codex11 = () => !!battle().cfg.codex11;
+/** El rival es el ejército de Space Marines con datasheets de 11ª. */
+export const smArmy = () => codex11() && battle().scenario.faction === 'Space Marines';
+export const hasDet = (g: Game, d: string) => smArmy() && !!g.detachments?.includes(d);
+export const doctrineOn = (g: Game, d: Doctrine) => smArmy() && g.doctrine === d;
 
 export type Difficulty = 'recluta' | 'veterano' | 'senor';
 export const DIFFICULTY: Record<Difficulty, { label: string; hint: string; startCp: number; oathWounds: boolean }> = {
@@ -117,10 +129,18 @@ export function leaderName(id: string): string {
 }
 
 export function statsOf(u: Unit, part: 'auto' | 'leader' = 'auto'): UnitStats {
-  if (u.side === 'P') return FRIENDLY[u.id].stats;
+  if (u.side === 'P') return friendStats(u.id);
   const e = enemyOf(u.id);
-  if (e.leaderProfile && u.leaderAlive && (part === 'leader' || bodyguards(u) <= 0)) return e.leaderProfile.stats;
-  return e.stats;
+  if (e.leaderProfile && u.leaderAlive && (part === 'leader' || bodyguards(u) <= 0)) return (smArmy() && SM11_LEADER[u.id]) || e.leaderProfile.stats;
+  return foeStats(u.id);
+}
+
+function friendStats(id: string): UnitStats {
+  const st = FRIENDLY[id].stats;
+  return codex11() && CSM11_STATS[id] ? { ...st, ...CSM11_STATS[id] } : st;
+}
+function foeStats(id: string): UnitStats {
+  return (smArmy() && SM11_STATS[id]) || enemyOf(id).stats;
 }
 
 export function keywordsOf(id: string): UnitKeyword[] {
@@ -148,6 +168,9 @@ export const FLESHMETAL = [
   { id: 'oblit_rupture', label: 'Warp Rupture', hint: 'lanzallamas: impacta solo, ignora cobertura' },
 ];
 
+/** Armas de carne de los Obliterators (perfiles de 11ª en las partidas nuevas). */
+export const fleshmetalChoices = () => (codex11() ? FLESHMETAL_11 : FLESHMETAL);
+
 export interface WeaponOpts {
   fleshmetal?: string;
   all?: boolean; // incluye las alternativas (plasma estándar / sobrecarga, ritos)
@@ -159,7 +182,8 @@ export function weaponsOf(u: Unit, type: 'RANGED' | 'MELEE', o: WeaponOpts = {})
   let maxBody = u.max;
   if (u.side === 'P') {
     const loadout = battle().cfg.loadout;
-    list = FRIENDLY[u.id].weapons.filter((w) => {
+    const c11 = codex11();
+    list = FRIENDLY[u.id].weapons.map((w) => (c11 && CSM11_WEAPONS[w.id] ? { ...w, ...CSM11_WEAPONS[w.id] } : w)).filter((w) => {
       const grp = w.optionGroup;
       if (!grp) return true;
       if (o.all && SHOT_CHOICE.has(grp)) return true;
@@ -168,7 +192,7 @@ export function weaponsOf(u: Unit, type: 'RANGED' | 'MELEE', o: WeaponOpts = {})
     });
   } else {
     const e = enemyOf(u.id);
-    const ws = getEnemyUnitWeapons(e);
+    const ws = (smArmy() && sm11Weapons(e.id, e.modelsCount)) || getEnemyUnitWeapons(e);
     list = [...ws.ranged, ...ws.melee].filter((w) => !w.id.includes('leader') || u.leaderAlive);
     if (e.leaderProfile) {
       body = bodyguards(u);
@@ -234,7 +258,7 @@ export function woundsLeft(g: Game, id: string): number {
   return lead + u.wounds + (body - 1) * enemyOrFriendStats(u).woundsPerModel;
 }
 
-export const enemyOrFriendStats = (u: Unit): UnitStats => (u.side === 'P' ? FRIENDLY[u.id].stats : enemyOf(u.id).stats);
+export const enemyOrFriendStats = (u: Unit): UnitStats => (u.side === 'P' ? friendStats(u.id) : foeStats(u.id));
 
 // ───────────── unidades y escuadras ─────────────
 
@@ -691,9 +715,9 @@ export interface AttackPlan {
   notes: string[];
 }
 
-function rapidFire(w: WeaponProfile, dist: number): WeaponProfile {
-  const n = w.abilities.includes('RAPID_FIRE_2') ? 2 : w.abilities.includes('RAPID_FIRE_1') ? 1 : 0;
-  if (!n || typeof w.attacks !== 'number' || dist > w.rangeInches / 2) return w;
+function rapidFire(w: WeaponProfile, dist: number, full = false): WeaponProfile {
+  const n = w.abilities.includes('RAPID_FIRE_6') ? 6 : w.abilities.includes('RAPID_FIRE_2') ? 2 : w.abilities.includes('RAPID_FIRE_1') ? 1 : 0;
+  if (!n || typeof w.attacks !== 'number' || dist > (full ? w.rangeInches : w.rangeInches / 2)) return w;
   return { ...w, attacks: w.attacks + n };
 }
 
@@ -712,11 +736,14 @@ export function weaponsInRange(g: Game, id: string, target: string, type: 'RANGE
   for (const m of members(g, id)) {
     for (const w of weaponsOf(m, type, o)) {
       if (type === 'MELEE') {
-        out.push(m.charged ? w : { ...w, abilities: w.abilities.filter((a) => a !== 'LANCE') });
+        let mw = m.charged ? w : { ...w, abilities: w.abilities.filter((a) => a !== 'LANCE') };
+        // Vanguard Assault (11ª): +1 A en el turno en que cargan
+        if (m.charged && m.side === 'E' && smArmy() && m.id === 'en_sm_vanguard' && typeof mw.attacks === 'number') mw = { ...mw, attacks: mw.attacks + 1, name: `${mw.name} (+1 A Vanguard Assault)` };
+        out.push(mw);
         continue;
       }
       if (dist > w.rangeInches) continue;
-      if (m.advanced && !m.pivotal && !w.abilities.includes('ASSAULT')) continue;
+      if (m.advanced && !m.pivotal && !w.abilities.includes('ASSAULT') && !(m.side === 'E' && doctrineOn(g, 'devastator'))) continue;
       if (pointBlank && w.abilities.includes('BLAST')) continue;
       if (g.ms?.twist === 'night' && dist > 18) continue;
       let ww = w;
@@ -727,7 +754,8 @@ export function weaponsInRange(g: Game, id: string, target: string, type: 'RANGE
         if (!reach) continue;
         if (reach < w.countInUnit) ww = { ...w, countInUnit: reach };
       }
-      out.push(melta(rapidFire(ww, dist), dist));
+      const fullRF = m.side === 'E' && hasDet(g, 'tacticus_ff') && isTacticus(m.id, m.name); // Codex Fire-patterns
+      out.push(melta(rapidFire(ww, dist, fullRF), dist));
     }
   }
   return out;
@@ -771,6 +799,11 @@ export function planAttack(g: Game, id: string, target: string, type: 'RANGED' |
       }
     }
   }
+  if (attacker.side === 'E' && smArmy()) sm11Mods(g, id, target, type, mods, notes);
+  if (attacker.side === 'P' && smArmy() && hasDet(g, 'gravis_sf') && isGravis(target, g.units[target].name) && objectiveOf(g, target)) {
+    mods.woundPenaltyStrGtT = true;
+    notes.push('Indomitable Defence (Gravis Siege Force): -1 al herir con F mayor que su R');
+  }
   if (attacker.side === 'E' && g.oath === target && g.difficulty !== 'recluta') {
     mods.rerollHits = true;
     if (DIFFICULTY[g.difficulty].oathWounds) mods.rerollWoundOnes = true;
@@ -792,6 +825,10 @@ export function planAttack(g: Game, id: string, target: string, type: 'RANGED' |
   if (type === 'RANGED' && !attacker.moved && weapons.some((w) => w.abilities.includes('HEAVY'))) {
     mods.hitMod = 1;
     notes.push('Heavy: +1 al impactar por no haber movido');
+  }
+  if (type === 'RANGED' && attacker.side === 'E' && attacker.moved && !attacker.advanced && hasDet(g, 'gravis_lb') && isGravis(id, attacker.name)) {
+    mods.hitMod = 1;
+    notes.push('Walking Fortress (Gravis Linebreaker): pierde Heavy y +1 al impactar tras mover');
   }
   if (weapons.some((w) => w.name.includes('Melta +2'))) notes.push('Melta: +2 al daño a media distancia');
   if (o.precision) notes.push(`Precision: los ataques van directos a ${leaderName(target)}`);
@@ -816,6 +853,29 @@ export function planAttack(g: Game, id: string, target: string, type: 'RANGED' |
     notes.push('Unholy Bloodshed: los críticos al herir son mortales');
   }
   return { weapons, mods, notes };
+}
+
+/** Habilidades de 11ª de los datasheets y destacamentos de Space Marines. */
+function sm11Mods(g: Game, id: string, target: string, type: 'RANGED' | 'MELEE', mods: AttackMods, notes: string[]) {
+  const u = g.units[id];
+  if (id === 'en_sm_intercessors' && type === 'RANGED' && g.phase === 'DISPARO' && g.turn === 'E' && (objectiveOf(g, target) || objectiveOf(g, id))) {
+    mods.hitMod = 1;
+    notes.push('Bolter Discipline: +1 al impactar (ellos o su blanco están en un objetivo)');
+  }
+  if (id === 'en_sm_terminators' && squadEdge(g, id, target) <= 9) {
+    mods.apBonus = (mods.apBonus ?? 0) + 1;
+    notes.push('Fury of the First: +1 FP a 9" o menos');
+  }
+  if (id === 'en_sm_eradicators' && type === 'RANGED' && isVehicle(target)) {
+    mods.rerollHits = true;
+    mods.rerollWounds = true;
+    notes.push('Total Obliteration: repiten impactos y heridas contra vehículos y monstruos');
+  }
+  if (type === 'RANGED' && hasDet(g, 'ironstorm') && keywordsOf(id).includes('VEHICLE') && !/dreadnought/i.test(u.name)) {
+    mods.rerollOneHit = true;
+    mods.rerollOneWound = true;
+    notes.push('Ironstorm Auto-targeters: repite un impacto y una herida fallados');
+  }
 }
 
 export function attack(g: Game, id: string, target: string, type: 'RANGED' | 'MELEE', o: AttackOpts = {}) {
@@ -971,6 +1031,10 @@ export function chargeBonus(g: Game, id: string, target: string, haste: boolean)
   if (members(g, id).some((m) => m.id === 'master_of_possession')) {
     bonus++;
     why.push('+1 Master of Possession');
+  }
+  if (g.units[id].side === 'E' && hasDet(g, 'terminator_sf') && keywordsOf(id).includes('TERMINATOR')) {
+    bonus++;
+    why.push('+1 Death Blow (Terminator Storm Force)');
   }
   if (haste && objectiveOf(g, target)) {
     bonus++;

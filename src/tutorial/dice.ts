@@ -57,6 +57,9 @@ export interface AttackMods {
   sustained?: boolean; // Pacto Oscuro: Sustained Hits 1
   lethal?: boolean; // Pacto Oscuro: Lethal Hits
   devastating?: boolean; // Unholy Bloodshed
+  woundPenaltyStrGtT?: boolean; // Gravis Siege Force: -1 al herir si la F supera la R
+  rerollOneHit?: boolean; // Ironstorm Spearhead: repite UN impacto fallado
+  rerollOneWound?: boolean; // … y UNA herida fallada
   cmdReroll?: 'attack' | 'save'; // Command Re-roll preparado: repite UN dado fallido (impactar/herir del atacante o salvación del defensor)
 }
 
@@ -202,6 +205,8 @@ function resolveAttack(spec: AttackSpec): RollResult {
   const hintsWound: string[] = [];
   let cr = m.cmdReroll ?? null; // Command Re-roll: un solo dado, el primer fallo
   let crUsed = false;
+  let oneHit = !!m.rerollOneHit;
+  let oneWound = !!m.rerollOneWound;
 
   for (const [wi, w] of spec.weapons.entries()) {
     let attacks = 0;
@@ -224,6 +229,11 @@ function resolveAttack(spec: AttackSpec): RollResult {
       if (!hits(r) && (m.rerollHits || (m.rerollHitOnes && r === 1))) {
         r = rollD6();
         rerolled = true;
+      }
+      if (!rerolled && !hits(r) && oneHit) {
+        r = rollD6();
+        rerolled = true;
+        oneHit = false;
       }
       let cmd = false;
       if (!rerolled && !hits(r) && cr === 'attack') {
@@ -258,8 +268,8 @@ function resolveAttack(spec: AttackSpec): RollResult {
   for (const h of hitsToWound) {
     const need = requiredWoundRoll(h.w.strength, t.toughness);
     const anti = antiThreshold(h.w, t);
-    const lance = h.w.abilities.includes('LANCE') ? 1 : 0;
-    const key = `${h.w.name}: ${need}+${anti ? ` (crítico con ${anti}+)` : ''}${lance ? ' (+1 Lance al cargar)' : ''}`;
+    const lance = (h.w.abilities.includes('LANCE') ? 1 : 0) - (m.woundPenaltyStrGtT && h.w.strength > t.toughness ? 1 : 0);
+    const key = `${h.w.name}: ${need}+${anti ? ` (crítico con ${anti}+)` : ''}${lance > 0 ? ' (+1 Lance al cargar)' : lance < 0 ? ' (-1 Indomitable Defence)' : ''}`;
     if (!seenWoundHint.has(key)) {
       seenWoundHint.add(key);
       hintsWound.push(key);
@@ -279,6 +289,11 @@ function resolveAttack(spec: AttackSpec): RollResult {
     if (fails(r) && (m.rerollWounds || (m.rerollWoundOnes && r === 1))) {
       r = rollD6();
       rerolled = true;
+    }
+    if (!rerolled && fails(r) && oneWound) {
+      r = rollD6();
+      rerolled = true;
+      oneWound = false;
     }
     let cmdW = false;
     if (!rerolled && fails(r) && cr === 'attack') {

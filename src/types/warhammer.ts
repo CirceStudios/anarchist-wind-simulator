@@ -19,6 +19,7 @@ export type WeaponAbility =
   | 'HEAVY'
   | 'RAPID_FIRE_1'
   | 'RAPID_FIRE_2'
+  | 'RAPID_FIRE_6'
   | 'BLAST'
   | 'TORRENT'
   | 'IGNORES_COVER'

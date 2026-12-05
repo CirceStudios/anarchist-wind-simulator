@@ -10,6 +10,7 @@ import { battle, FRIENDLY_TEMPLATES } from './battle';
 
 const FRIENDLY_POINTS: Record<string, number> = Object.fromEntries(Object.values(FRIENDLY_TEMPLATES).map((u) => [u.id, u.points]));
 import * as Mi from './missions';
+import { DEFAULT_SM_DETACHMENTS, Doctrine, DOCTRINE_NAME, DOCTRINE_TEXT, detachmentDoc, doctrineUses, DP_BUDGET, isTacticus, legalDetachments, PLAYABLE_SM } from '../data/codex11';
 import {
   applyMortals,
   attack,
@@ -24,7 +25,11 @@ import {
   edge,
   engagedWith,
   expected,
-  FLESHMETAL,
+  codex11,
+  doctrineOn,
+  hasDet,
+  fleshmetalChoices,
+  smArmy,
   Game,
   hasChaosIcon,
   hasLeader,
@@ -76,7 +81,7 @@ export interface Choice {
 
 /** Lo que el motor ofrece al comandante DeepSeek en una fase: opciones legales por unidad. */
 export interface AiAsk {
-  phase: 'MOVIMIENTO' | 'DISPARO' | 'CARGA';
+  phase: 'MOVIMIENTO' | 'DISPARO' | 'CARGA' | 'DESTACAMENTO';
   side?: Side; // 'P' = Circe al mando del Caos (modo película); por defecto, el rival
   units: { id: string; name: string; options: { id: string; label: string }[] }[];
 }
@@ -188,7 +193,7 @@ function* askPact(g: Game, id: string): Generator<Step, { pact: 'LETHAL' | 'SUST
   }
   const ld = statsOf(g.units[id]).leadership;
   const a = yield {
-    say: `¿Pacto Oscuro? Ganas un bonus, pero luego tiras 2D6 y necesitas ${ld}+ (${Math.round(p2d6(ld) * 100)}%${hasChaosIcon(id) ? ', y el Chaos Icon permite repetir' : ''}). Si fallas: D3 heridas mortales a tu unidad.`,
+    say: `¿Pacto Oscuro? Ganas un bonus, pero ${codex11() ? 'ANTES de atacar (11ª)' : 'luego'} tiras 2D6 y necesitas ${ld}+ (${Math.round(p2d6(ld) * 100)}%${hasChaosIcon(id) ? ', y el Chaos Icon permite repetir' : ''}). Si fallas: D3 heridas mortales a tu unidad.`,
     mood: 'pensando',
     choice: opts,
     focus: [id],
@@ -616,7 +621,7 @@ function* shootFlow(g: Game, id: string): Flow {
   if (id === 'obliterators') {
     const a = yield {
       say: 'Los Obliterators eligen qué arma forjan con su carne en este disparo:',
-      choice: FLESHMETAL.map((f) => ({ id: f.id, label: f.label, hint: f.hint, tone: 'purple' as const })),
+      choice: fleshmetalChoices().map((f) => ({ id: f.id, label: f.label, hint: f.hint, tone: 'purple' as const })),
       focus: [id],
     };
     if (typeof a !== 'string') return;
@@ -694,7 +699,15 @@ function* shootFlow(g: Game, id: string): Flow {
       precision = a === 'leader';
     }
     // 4 · el Pacto Oscuro se decide una vez, al empezar a disparar
-    if (!pact) pact = yield* askPact(g, id);
+    if (!pact) {
+      pact = yield* askPact(g, id);
+      // 11ª: el chequeo del pacto va antes de atacar (las mortales pueden quitar tiradores)
+      if (codex11() && pact.pact && !pact.harbored) {
+        yield* pactTest(g, id);
+        if (g.units[id].alive <= 0 || checkWipe(g)) return;
+        if (!weaponsInRange(g, id, t, 'RANGED', opts).some((w) => w.id === wid)) continue;
+      }
+    }
     let newContempt = false;
     if (!contemptOn && canUse(g, 'E', 'contempt') && expected(g, id, t, 'RANGED', { ...pact, ...opts, only: [wid], allWeapons: true }, 16).dmg >= Math.min(5, woundsLeft(g, t) * 0.5)) {
       useStrat(g, 'E', 'contempt');
@@ -719,7 +732,7 @@ function* shootFlow(g: Game, id: string): Flow {
     if (weapon.abilities.includes('HAZARDOUS') || pact.harbored) yield* hazardousCheck(g, owner, weapon);
     if (checkWipe(g)) return;
   }
-  if (pact?.pact && !pact.harbored && g.units[id].alive > 0) yield* pactTest(g, id);
+  if (!codex11() && pact?.pact && !pact.harbored && g.units[id].alive > 0) yield* pactTest(g, id);
   checkWipe(g);
 }
 
@@ -932,6 +945,10 @@ function* fightOne(g: Game, id: string): Generator<Step, void, Answer> {
     } else t = targets[0];
     toLeader = yield* askPrecision(g, id, t);
     pact = yield* askPact(g, id);
+    if (codex11() && pact.pact && !pact.harbored) {
+      yield* pactTest(g, id); // 11ª: antes de pegar
+      if (g.units[id].alive <= 0) return;
+    }
     if (canUse(g, 'E', 'contempt') && expected(g, id, t, 'MELEE', pact, 16).dmg >= Math.min(5, woundsLeft(g, t) * 0.5)) {
       useStrat(g, 'E', 'contempt');
       penalty = true;
@@ -975,7 +992,7 @@ function* fightOne(g: Game, id: string): Generator<Step, void, Answer> {
   }
   if (pact.harbored && g.units[id].alive > 0) {
     for (const m of members(g, id)) for (const w of weaponsOf(m, 'MELEE')) if (g.units[m.id].alive > 0) yield* hazardousCheck(g, m.id, w);
-  } else if (pact.pact && g.units[id].alive > 0) yield* pactTest(g, id);
+  } else if (!codex11() && pact.pact && g.units[id].alive > 0) yield* pactTest(g, id);
 }
 
 /** Counter-Offensive (2 PM): tras pegar una unidad rival, una tuya interrumpe y pega ya. */
@@ -1119,9 +1136,9 @@ function scoreSpot(g: Game, id: string, p: Pos, role: Role): number {
   return s;
 }
 
-function aiMove(g: Game, id: string): Pos | null {
+function aiMove(g: Game, id: string, maxMove?: number): Pos | null {
   const u = g.units[id];
-  const M = statsOf(u).movement;
+  const M = maxMove ?? statsOf(u).movement;
   const role = roleOf(g, id);
   const here = { x: u.x, y: u.y };
   let best = here;
@@ -1226,11 +1243,19 @@ function approach(g: Game, id: string, target: Pos, M: number, keep = 0): Pos | 
   return best;
 }
 
-function moveOptions(g: Game, id: string, foe: Side = 'P') {
+interface MoveOpt {
+  id: string;
+  label: string;
+  to: Pos | null;
+  goal?: Pos; // avance (11ª): se tira el D6 al ejecutarlo y se acerca a este punto
+  keep?: number;
+}
+
+function moveOptions(g: Game, id: string, foe: Side = 'P', adv = false) {
   const u = g.units[id];
   const me = other(foe);
   const M = statsOf(u).movement;
-  const out: { id: string; label: string; to: Pos | null }[] = [{ id: 'stay', label: 'quedarse quieta (Heavy, no exponerse)', to: null }];
+  const out: MoveOpt[] = [{ id: 'stay', label: 'quedarse quieta (Heavy, no exponerse)', to: null }];
   const engine = foe === 'P' ? aiMove(g, id) : null;
   if (engine) out.push({ id: 'motor', label: `posición que sugiere el motor táctico (${engine.x.toFixed(0)},${engine.y.toFixed(0)})`, to: engine });
   for (const o of g.objs) {
@@ -1248,7 +1273,113 @@ function moveOptions(g: Game, id: string, foe: Side = 'P') {
     const r = approach(g, id, back, M);
     if (r && Math.hypot(F.x - u.x, F.y - u.y) < 14) out.push({ id: `away:${f}`, label: `alejarse de ${unitName(f)}`, to: r });
   }
+  if (adv) {
+    // Combat Doctrines (11ª): con Assault o Devastator Doctrine activa, avanzar (M + D6) no le quita la carga o el disparo
+    const tail = 'M+D6; solo si eliges Assault Doctrine (luego puede cargar) o Devastator Doctrine (luego puede disparar)';
+    for (const o of g.objs.filter((o) => g.control[o.id] !== me)) out.push({ id: `adv:obj:${o.id}`, label: `AVANZAR hacia ${Mi.objLabel(g, o.id)} (${tail})`, to: null, goal: { x: o.x, y: o.y }, keep: 0 });
+    const near = squads(g, foe)
+      .map((f) => ({ f, d: Math.hypot(g.units[f].x - u.x, g.units[f].y - u.y) }))
+      .filter((x) => x.d < M + 30)
+      .sort((a, b) => a.d - b.d)
+      .slice(0, 3);
+    for (const { f } of near) out.push({ id: `adv:foe:${f}`, label: `AVANZAR hacia ${unitName(f)} (${tail})`, to: null, goal: { x: g.units[f].x, y: g.units[f].y }, keep: 3 });
+  }
   return out;
+}
+
+// ───────────── 11ª: destacamentos y Combat Doctrines del rival (Space Marines) ─────────────
+
+/** El Cogitador (DeepSeek) elige sus destacamentos; el motor clásico usa los de por defecto. */
+function* chooseDetachments(g: Game): Flow {
+  let ids: string[] = [];
+  let why = '';
+  let arenga = '';
+  const who = film() ? 'El Cogitador' : boss();
+  if (deepseek()) {
+    const options = PLAYABLE_SM.map((id) => {
+      const d = detachmentDoc(id)!;
+      return { id, label: `${d.name} · ${d.dp} DP · ${d.disposition} · ${d.rule[0]}: ${d.rule[1]} · En la simulación: ${d.engine}` };
+    });
+    const a = yield {
+      title: `${who} elige destacamento…`,
+      aiAsk: { phase: 'DESTACAMENTO', units: [{ id: '__det', name: `Destacamentos (presupuesto: ${DP_BUDGET} DP en Incursión)`, options }] },
+      say: `${who} repasa el códice de 11ª: elige con qué destacamentos de Space Marines va a jugar (${DP_BUDGET} DP).`,
+      mood: 'pensando',
+    };
+    try {
+      const j = JSON.parse(typeof a === 'string' ? a : '') as { ids?: unknown; why?: string; arenga?: string };
+      ids = legalDetachments(j.ids);
+      why = say1(j.why);
+      arenga = say1(j.arenga);
+    } catch {
+      /* sin respuesta: los de por defecto */
+    }
+  }
+  if (!ids.length) ids = [...DEFAULT_SM_DETACHMENTS];
+  g.detachments = ids;
+  g.doctrineUsed = {};
+  const docs = ids.map((id) => detachmentDoc(id)!);
+  const uses = doctrineUses(ids);
+  yield {
+    title: `Destacamentos: ${docs.map((d) => d.name).join(' + ')}`,
+    say: `${who} juega ${docs.map((d) => `${d.name.toUpperCase()} (${d.dp} DP) · ${d.rule[0]}: ${d.engine}`).join('\n')}\nRegla de ejército: COMBAT DOCTRINES. Assault ×${uses.assault}, Devastator ×${uses.devastator} y Tactical ×${uses.tactical} en toda la batalla.${why ? `\n🧠 ${why}` : ''}`,
+    radio: arenga ? `${voice()}: «${arenga}»` : undefined,
+    mood: 'preocupado',
+  };
+}
+
+function doctrineLeft(g: Game): Doctrine[] {
+  const uses = doctrineUses(g.detachments ?? []);
+  return (['assault', 'devastator', 'tactical'] as Doctrine[]).filter((d) => (g.doctrineUsed?.[d] ?? 0) < uses[d]);
+}
+
+const nearestFoe = (g: Game, at: Pos) => Math.min(99, ...squads(g, 'P').map((t) => Math.hypot(g.units[t].x - at.x, g.units[t].y - at.y) - 2));
+const maxRange = (g: Game, id: string) => Math.max(0, ...weaponsOf(g.units[id], 'RANGED').map((w) => w.rangeInches));
+
+/** Motor clásico: guarda cada doctrina para su momento. */
+function classicDoctrine(g: Game, left: Doctrine[]): Doctrine | null {
+  const es = squads(g, 'E');
+  if (left.includes('tactical') && es.some((id) => isEngaged(g, id) && roleOf(g, id) !== 'assault')) return 'tactical';
+  if (left.includes('assault') && es.some((id) => !isEngaged(g, id) && roleOf(g, id) === 'assault' && nearestFoe(g, g.units[id]) > 8 && nearestFoe(g, g.units[id]) < 24)) return 'assault';
+  if (left.includes('devastator') && g.round >= 2 && es.some((id) => !isEngaged(g, id) && roleOf(g, id) !== 'assault' && nearestFoe(g, g.units[id]) > maxRange(g, id))) return 'devastator';
+  return null;
+}
+
+/** ¿Le compensa avanzar con la doctrina activa? */
+function wantsAdvance(g: Game, id: string, p: Pos | null): boolean {
+  const at = p ?? g.units[id];
+  const role = roleOf(g, id);
+  if (doctrineOn(g, 'assault') && role === 'assault') return nearestFoe(g, at) > 8 && nearestFoe(g, at) < 30;
+  if (doctrineOn(g, 'devastator') && role !== 'assault' && role !== 'guardian') return nearestFoe(g, at) > maxRange(g, id);
+  return false;
+}
+
+/** Tirada de avance del rival (Wrath of the Chapter repite los 1-2 de sus TACTICUS). */
+function advanceRoll(g: Game, id: string): number {
+  let r = rollD6();
+  if (r <= 2 && hasDet(g, 'tacticus_af') && isTacticus(id, g.units[id].name)) r = rollD6();
+  return r;
+}
+
+function fallbackSpot(g: Game, id: string, M: number): Pos | null {
+  const u = g.units[id];
+  const foes = engagedWith(g, id);
+  if (!foes.length) return null;
+  const cx = foes.reduce((a, f) => a + g.units[f].x, 0) / foes.length;
+  const cy = foes.reduce((a, f) => a + g.units[f].y, 0) / foes.length;
+  return approach(g, id, { x: u.x - (cx - u.x) * 3, y: u.y - (cy - u.y) * 3 }, M);
+}
+
+function* applyDoctrine(g: Game, d: Doctrine, why: string): Flow {
+  g.doctrine = d;
+  g.doctrineUsed = { ...g.doctrineUsed, [d]: (g.doctrineUsed?.[d] ?? 0) + 1 };
+  const left = doctrineUses(g.detachments ?? [])[d] - (g.doctrineUsed[d] ?? 0);
+  yield {
+    title: `Combat Doctrine: ${DOCTRINE_NAME[d]}`,
+    radio: `${voice()}: «¡${DOCTRINE_NAME[d]}! Por el Códice.»`,
+    say: `COMBAT DOCTRINES (regla de ejército de 11ª): hasta su próxima Fase de Mando, sus unidades ${DOCTRINE_TEXT[d]}. ${left > 0 ? `Le queda otro uso de esta doctrina.` : 'Ya no podrá volver a elegirla.'}${why ? `\n🧠 ${why}` : ''}`,
+    mood: 'preocupado',
+  };
 }
 
 function shootOptions(g: Game, id: string, foe: Side = 'P') {
@@ -1482,9 +1613,11 @@ function* enemyTurn(g: Game): Flow {
 
   yield* commandMissions(g, 'E');
 
-  // Regla de ejército: marca tu unidad más peligrosa (Oath of Moment y equivalentes)
+  // Regla de ejército: marca tu unidad más peligrosa (Oath of Moment y equivalentes).
+  // Los Space Marines de 11ª usan Combat Doctrines en su lugar (se eligen abajo, con el plan de movimiento).
   const cmd = battle().commander;
-  if (g.difficulty !== 'recluta') {
+  if (smArmy()) g.doctrine = null;
+  if (g.difficulty !== 'recluta' && !smArmy()) {
     const foes = squads(g, 'P');
     const pick = foes.sort((a, b) => unitValue(b) * (objectiveOf(g, b) ? 1.5 : 1) - unitValue(a) * (objectiveOf(g, a) ? 1.5 : 1))[0];
     if (pick && pick !== g.oath) {
@@ -1506,29 +1639,87 @@ function* enemyTurn(g: Game): Flow {
   const arrows: Arrow[] = [];
   const moved: string[] = [];
   const brain = deepseek();
-  const mOpts: Record<string, ReturnType<typeof moveOptions>> = {};
-  if (brain) for (const id of squads(g, 'E')) if (!isEngaged(g, id)) mOpts[id] = moveOptions(g, id);
-  const mPlan = brain ? yield* askBrain(g, { phase: 'MOVIMIENTO', units: Object.entries(mOpts).map(([id, os]) => ({ id, name: unitName(id), options: os.map(({ id: oid, label }) => ({ id: oid, label })) })) }) : null;
+  const docs = smArmy() && g.difficulty !== 'recluta' ? doctrineLeft(g) : [];
+  const canAdv = docs.includes('assault') || docs.includes('devastator');
+  const mOpts: Record<string, MoveOpt[]> = {};
+  if (brain)
+    for (const id of squads(g, 'E')) {
+      if (!isEngaged(g, id)) mOpts[id] = moveOptions(g, id, 'P', canAdv);
+      else if (docs.includes('tactical')) mOpts[id] = [{ id: 'stay', label: 'seguir trabada en combate', to: null }, { id: 'fallback', label: 'RETIRARSE del combate (solo si eliges Tactical Doctrine: después aún puede disparar y cargar)', to: null }];
+    }
+  const askUnits = Object.entries(mOpts).map(([id, os]) => ({ id, name: unitName(id), options: os.map(({ id: oid, label }) => ({ id: oid, label })) }));
+  if (brain && docs.length) {
+    const uses = doctrineUses(g.detachments ?? []);
+    askUnits.unshift({
+      id: '__doctrina',
+      name: 'COMBAT DOCTRINE de este turno (regla de ejército: cada doctrina tiene usos limitados por batalla)',
+      options: [{ id: 'none', label: 'ninguna: guardarlas para otro turno' }, ...docs.map((d) => ({ id: d, label: `${DOCTRINE_NAME[d]}: ${DOCTRINE_TEXT[d]} (usos restantes: ${uses[d] - (g.doctrineUsed?.[d] ?? 0)})` }))],
+    });
+  }
+  const mPlan = brain ? yield* askBrain(g, { phase: 'MOVIMIENTO', units: askUnits }) : null;
+  if (docs.length) {
+    const pick = mPlan?.o.__doctrina as Doctrine | undefined;
+    const d = mPlan ? (pick && docs.includes(pick) ? pick : null) : classicDoctrine(g, docs);
+    if (d) yield* applyDoctrine(g, d, mPlan ? say1(mPlan.why.__doctrina) : '');
+  }
   const whyMove: string[] = [];
+  const moveNotes: string[] = [];
   for (const id of squads(g, 'E')) {
-    if (isEngaged(g, id)) continue;
-    const from = { x: g.units[id].x, y: g.units[id].y };
+    const u = g.units[id];
+    const from = { x: u.x, y: u.y };
+    const M = statsOf(u).movement;
+    if (isEngaged(g, id)) {
+      // Tactical Doctrine: se retira y aún puede disparar y cargar
+      if (!doctrineOn(g, 'tactical')) continue;
+      if (!(mPlan ? mPlan.o[id] === 'fallback' : roleOf(g, id) !== 'assault')) continue;
+      const q = fallbackSpot(g, id, M);
+      if (!q) continue;
+      moveSquad(g, id, q);
+      u.moved = true;
+      u.fellBack = true;
+      arrows.push({ from, to: id, kind: 'move' });
+      moved.push(id);
+      moveNotes.push(`${unitName(id)} se retira del combate (Tactical Doctrine)`);
+      if (mPlan?.why[id]) whyMove.push(`• ${unitName(id)}: ${say1(mPlan.why[id])}`);
+      continue;
+    }
     let p: Pos | null;
+    let adv = 0;
     if (mPlan) {
       const pick = mOpts[id]?.find((o) => o.id === mPlan.o[id]) ?? mOpts[id]?.find((o) => o.id === 'motor');
-      p = pick?.to ?? null;
-      if (pick && p && checkDestination(g, id, p, statsOf(g.units[id]).movement, 'move')) p = null; // ya no cabe (otra unidad se puso ahí)
+      if (pick?.goal) {
+        if (doctrineOn(g, 'assault') || doctrineOn(g, 'devastator')) adv = advanceRoll(g, id);
+        p = approach(g, id, pick.goal, M + adv, pick.keep ?? 0);
+        if (!p) adv = 0;
+      } else {
+        p = pick?.to ?? null;
+        if (pick && p && checkDestination(g, id, p, M, 'move')) p = null; // ya no cabe (otra unidad se puso ahí)
+      }
       if (mPlan.why[id]) whyMove.push(`• ${unitName(id)}: ${say1(mPlan.why[id])}`);
-    } else p = aiMove(g, id);
+    } else {
+      p = aiMove(g, id);
+      if (docs.length && wantsAdvance(g, id, p)) {
+        const extra = advanceRoll(g, id);
+        const q = aiMove(g, id, M + extra);
+        if (q) {
+          p = q;
+          adv = extra;
+        }
+      }
+    }
     if (!p) continue;
     moveSquad(g, id, p);
-    g.units[id].moved = true;
+    u.moved = true;
+    if (adv) {
+      u.advanced = true;
+      moveNotes.push(`${unitName(id)} AVANZA ${M}"+${adv}" (${DOCTRINE_NAME[g.doctrine!]})`);
+    }
     arrows.push({ from, to: id, kind: 'move' });
     moved.push(id);
   }
   yield {
     title: 'Movimiento rival',
-    say: (moved.length ? `Se mueven: ${moved.map(unitName).join(', ')}.` : 'El rival no se mueve: aguanta sus posiciones.') + (whyMove.length ? `\n${whyMove.join('\n')}` : ''),
+    say: (moved.length ? `Se mueven: ${moved.map(unitName).join(', ')}.` : 'El rival no se mueve: aguanta sus posiciones.') + (moveNotes.length ? `\n${moveNotes.join('. ')}.` : '') + (whyMove.length ? `\n${whyMove.join('\n')}` : ''),
     radio: mPlan?.arenga ? `${voice()}: «${say1(mPlan.arenga)}»` : undefined,
     arrows,
     focus: moved,
@@ -1649,7 +1840,7 @@ function* enemyCharges(g: Game, brain: boolean): Generator<Step, void, Answer> {
     const cPlan = yield* askBrain(g, {
       phase: 'CARGA',
       units: squads(g, 'E')
-        .filter((id) => g.units[id].alive > 0 && !isEngaged(g, id))
+        .filter((id) => g.units[id].alive > 0 && !isEngaged(g, id) && !(g.units[id].advanced && !doctrineOn(g, 'assault')))
         .map((id) => ({ id, name: unitName(id), options: chargeOptions(g, id) }))
         .filter((x) => x.options.length > 1),
     });
@@ -1672,6 +1863,7 @@ function* enemyCharges(g: Game, brain: boolean): Generator<Step, void, Answer> {
   for (const id of squads(g, 'E')) {
     const u = g.units[id];
     if (u.alive <= 0 || isEngaged(g, id) || roleOf(g, id) !== 'assault') continue;
+    if (u.advanced && !doctrineOn(g, 'assault')) continue; // avanzó: sin Assault Doctrine no carga
     const cands = squads(g, 'P').filter((t) => squadEdge(g, id, t) <= chargeRange(g));
     if (!cands.length) continue;
     const worth = (x: string) => (unitValue(x) + (aiSec() ? Mi.aiKillBonus(g, 'E', x) * 0.3 : 0)) * chargeP(g, chargeNeeded(g, id, x));
@@ -1860,6 +2052,7 @@ function* mainLoop(g: Game): Flow {
     radio: line('start'),
     intensity: 0.3,
   };
+  if (smArmy()) yield* chooseDetachments(g);
   if (g.cfg.deploy) {
     g.phase = 'DESPLIEGUE';
     g.used = [];

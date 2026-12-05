@@ -7,6 +7,7 @@ import type { AiAsk } from './flow';
 import { analysis } from './flow';
 import { Game, PHASE_NAME, squads, unitName } from './game';
 import * as Mi from './missions';
+import { DOCTRINE_NAME, DP_BUDGET, detachmentDoc, legalDetachments } from '../data/codex11';
 
 export type AiStyle = 'aprendiz' | 'beligerante' | 'agresivo';
 
@@ -122,6 +123,8 @@ function battleState(g: Game, mem: BattleMemory) {
       tus_secundarias: g.ms.hand.E.map((c) => `${Mi.SECONDARIES[c.key].name}: ${Mi.SECONDARIES[c.key].text}`),
       objetivos: g.objs.map((o) => ({ nombre: Mi.objLabel(g, o.id), pos: [Math.round(o.x), Math.round(o.y)], control: g.control[o.id] === 'E' ? 'tuyo' : g.control[o.id] === 'P' ? 'del cadete' : 'nadie' })),
     },
+    tus_destacamentos: g.detachments?.map((id) => `${detachmentDoc(id)?.name}: ${detachmentDoc(id)?.engine}`),
+    tu_combat_doctrine_activa: g.doctrine ? DOCTRINE_NAME[g.doctrine] : g.detachments ? 'ninguna' : undefined,
     tus_unidades: squads(g, 'E').map((id) => unitLine(g, id)),
     unidades_del_cadete: squads(g, 'P')
       .map((id) => unitLine(g, id))
@@ -161,6 +164,24 @@ export async function decide(g: Game, ask: AiAsk, mem: BattleMemory, style: AiSt
     }
   }
   return JSON.stringify({ o, why, arenga: typeof j.arenga === 'string' ? j.arenga.slice(0, 200) : undefined });
+}
+
+/** Antes de la batalla: elige sus destacamentos de 11ª dentro del presupuesto de DP (JSON para el registro). */
+export async function pickDetachments(g: Game, ask: AiAsk, persona: string, style: AiStyle | null, signal?: AbortSignal): Promise<string> {
+  const system = `${persona}
+
+Antes de la batalla eliges los DESTACAMENTOS de tu ejército de Space Marines (Warhammer 40.000, 11ª edición). Tienes ${DP_BUDGET} Detachment Points (Incursión, 1000 pts): puedes coger uno o varios destacamentos distintos mientras la suma de DP no pase de ${DP_BUDGET}. Tu regla de ejército es COMBAT DOCTRINES (Assault: avanzar y cargar; Devastator: avanzar y disparar; Tactical: retirarse y aun así disparar y cargar; cada una UNA vez por batalla, y algunos destacamentos dan un uso extra). Elige pensando en TUS unidades, en las del rival, en el mapa y en la misión, y en lo que aprendiste de batallas anteriores.
+Responde SOLO un objeto JSON: {"ids": ["id_destacamento", ...], "why": "por qué (1-2 frases)", "arenga": "una frase corta por radio anunciando tu elección, en tu voz"}`;
+  const user = {
+    ...(style ? { nivel: STYLES[style].prompt } : {}),
+    destacamentos_disponibles: Object.fromEntries((ask.units[0]?.options ?? []).map((o) => [o.id, o.label])),
+    estado: battleState(g, { said: [], rolls: [], told: [], later: [], ai: [] }),
+    memoria: memoryFor(loadBrain()),
+  };
+  const raw = await call({ system, user: JSON.stringify(user), max: 600 }, signal);
+  const j = JSON.parse(raw) as { ids?: unknown; why?: string; arenga?: string };
+  const ids = legalDetachments(j.ids);
+  return JSON.stringify({ ids, why: typeof j.why === 'string' ? j.why.slice(0, 300) : undefined, arenga: typeof j.arenga === 'string' ? j.arenga.slice(0, 200) : undefined });
 }
 
 /** Al acabar: costumbres del cadete (contadas) + lecciones (escritas por el Cogitador). */

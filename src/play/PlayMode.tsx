@@ -5,10 +5,10 @@ import { BOARD_UNITS, Placement, Pos, Ring } from '../tutorial/scenes';
 import TutorialBoard, { MINI_PHOTOS, unitRadius } from '../tutorial/TutorialBoard';
 import CogitatorPanel from './CogitatorPanel';
 import FilmPanel from './FilmPanel';
-import { decideFilm, FilmRecord, forgetFilms, learnFilm, loadFilms, VoxLine } from './film';
+import { COGITADOR, decideFilm, FilmRecord, forgetFilms, learnFilm, loadFilms, VoxLine } from './film';
 import StratagemMenu from './StratagemMenu';
 import type { BattleMemory } from './cogitatorAI';
-import { decide, forgetBrain, learn, loadBrain, STYLES, AiStyle } from './enemyBrain';
+import { decide, forgetBrain, learn, loadBrain, PERSONA, pickDetachments, STYLES, AiStyle } from './enemyBrain';
 import { attackOdds } from '../tutorial/odds';
 import ResolutionRoom, { BANNER_ART, loadSpeed, saveSpeed, Speed } from './ResolutionRoom';
 import { DiceTray } from '../tutorial/TutorialMode';
@@ -55,11 +55,11 @@ const MAP_NAME: Record<DeploymentMapType, string> = {
 function loadConfig(): BattleConfig {
   try {
     const c = JSON.parse(localStorage.getItem(CONFIG_KEY) ?? 'null');
-    if (c && typeof c.scenario === "number") return { ...DEFAULT_CONFIG, ...c, loadout: { ...DEFAULT_CONFIG.loadout, ...c.loadout }, mission: { ...DEFAULT_CONFIG.mission, ...c.mission, twist: 'none', challenger: false }, heavyInRuins: true, aiSecondaries: true, scouts: true, rerolls: true, modelRange: true }; // giros y Challenger desactivados; vehículos en ruinas
+    if (c && typeof c.scenario === "number") return { ...DEFAULT_CONFIG, ...c, loadout: { ...DEFAULT_CONFIG.loadout, ...c.loadout }, mission: { ...DEFAULT_CONFIG.mission, ...c.mission, twist: 'none', challenger: false }, heavyInRuins: true, aiSecondaries: true, scouts: true, rerolls: true, modelRange: true, codex11: true }; // giros y Challenger desactivados; vehículos en ruinas
   } catch {
     /* config por defecto */
   }
-  return { ...DEFAULT_CONFIG, heavyInRuins: true, aiSecondaries: true, scouts: true, rerolls: true, modelRange: true };
+  return { ...DEFAULT_CONFIG, heavyInRuins: true, aiSecondaries: true, scouts: true, rerolls: true, modelRange: true, codex11: true };
 }
 
 /** Configuración pedida por la URL (?rival=N&mapa=...&despliegue=0), para probar. */
@@ -304,7 +304,11 @@ export default function PlayMode({ onExit }: Props) {
       s.next(a, false);
       refresh();
     };
-    (s.g.cfg.film ? decideFilm(s.g, step.aiAsk, memRef.current, voxRef.current) : decide(s.g, step.aiAsk, memRef.current, s.g.cfg.aiStyle ?? 'beligerante'))
+    (step.aiAsk.phase === 'DESTACAMENTO'
+      ? pickDetachments(s.g, step.aiAsk, s.g.cfg.film ? COGITADOR : PERSONA, s.g.cfg.film ? null : s.g.cfg.aiStyle ?? 'beligerante')
+      : s.g.cfg.film
+        ? decideFilm(s.g, step.aiAsk, memRef.current, voxRef.current)
+        : decide(s.g, step.aiAsk, memRef.current, s.g.cfg.aiStyle ?? 'beligerante'))
       .then(answer)
       .catch(() => answer('')); // sin conexión: decide el motor clásico
   }, [step, replay, refresh]);

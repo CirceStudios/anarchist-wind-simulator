@@ -115,7 +115,7 @@ function weaponModel(w: WeaponProfile, t: TargetProfile, m: AttackMods): WeaponM
   // ── herir ──
   const need = requiredWoundRoll(w.strength, t.toughness);
   const anti = antiThreshold(w, t);
-  const lance = w.abilities.includes('LANCE') ? 1 : 0;
+  const lance = (w.abilities.includes('LANCE') ? 1 : 0) - (m.woundPenaltyStrGtT && w.strength > t.toughness ? 1 : 0);
   const isCrit = (v: number) => v === 6 || (anti !== null && v >= anti);
   const woundOk = (v: number) => isCrit(v) || v + lance >= need;
   const woundFace = finalDie(woundOk, (v) => !!m.rerollWounds || (!!m.rerollWoundOnes && v === 1));
