@@ -745,11 +745,11 @@ function nearestUnitDist(g: Game, id: string, from: Side): number {
   return Math.min(99, ...squads(g, from).flatMap((f) => squadModels(g, f).flatMap((b) => A.map((a) => Math.hypot(a.x - b.x, a.y - b.y)))));
 }
 
-/** Al empezar tu turno (modo táctico): robas hasta tener 2 cartas. */
+/** Al empezar tu turno (modo táctico): robas 2 cartas nuevas y se suman a las que no hayas descartado. */
 export function* drawSecondaries(g: Game, side: Side): MFlow<Card[]> {
   if (g.ms.secMode !== 'tactical') return [];
   const drawn: Card[] = [];
-  while (g.ms.hand[side].length < 2) {
+  while (drawn.length < 2) {
     let k = drawOne(g, side);
     if (!k) break;
     if (g.ms.adaptLeft[side] > 0) {

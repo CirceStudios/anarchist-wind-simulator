@@ -120,7 +120,9 @@ export default function PlayMode({ onExit }: Props) {
 
   // ?partida=jugar empieza directamente (útil para probar)
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('partida') === 'jugar') start();
+    const q = new URLSearchParams(window.location.search).get('partida');
+    if (q === 'jugar') start();
+    if (q === 'reanudar') resume();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -395,6 +397,12 @@ export default function PlayMode({ onExit }: Props) {
       return;
     }
     if (step?.pickPoint) return;
+    // elecciones de unidades con botones (p. ej. los Alfa de Marked for Death): también vale clicar la unidad
+    const pick = step?.choice?.find((c) => c.id === id || c.id === squadOf(g, id));
+    if (pick) {
+      advance(pick.id);
+      return;
+    }
     setSelected(squadOf(g, id));
   };
 
@@ -538,7 +546,7 @@ export default function PlayMode({ onExit }: Props) {
                 onUnitClick={onUnitClick}
                 onBoardClick={onBoardClick}
                 selected={selected}
-                targets={step?.pickUnit?.candidates}
+                targets={step?.pickUnit?.candidates ?? (g ? step?.choice?.map((c) => c.id).filter((id) => !!g.units[id]) : undefined)}
                 wounds={wounds}
                 shake={shake}
                 objectiveControl={g.control}
@@ -1123,7 +1131,7 @@ function MissionSetup({ config, setConfig }: { config: BattleConfig; setConfig: 
         {(['tactical', 'fixed'] as const).map((m) => (
           <button key={m} onClick={() => set({ secMode: m })} className={`rounded-lg border px-3 py-1.5 text-left ${mc.secMode === m ? 'border-red-500 bg-red-950/50' : 'border-white/10 hover:bg-white/5'}`}>
             <div className="text-sm font-bold">{m === 'tactical' ? 'Tácticas' : 'Fijas'}</div>
-            <div className="text-[11px] text-slate-400">{m === 'tactical' ? 'robas 2 cartas; al cumplirlas, otras nuevas' : 'eliges 2 para toda la partida'}</div>
+            <div className="text-[11px] text-slate-400">{m === 'tactical' ? 'robas 2 cartas cada turno; se suman a las que guardes' : 'eliges 2 para toda la partida'}</div>
           </button>
         ))}
       </div>
