@@ -393,7 +393,8 @@ export default function TutorialBoard({
       {/* reserva */}
       <div
         hidden={units.length === 0}
-        className={`absolute left-2 top-2 rounded-lg border px-2.5 py-1.5 text-[11px] leading-tight transition-all duration-500 ${
+        // no se come los clics del tablero (solo los nombres clicables los reciben); durante el despliegue va a tierra de nadie, fuera de las zonas
+        className={`pointer-events-none absolute top-2 rounded-lg border px-2.5 py-1.5 text-[11px] leading-tight transition-all duration-500 ${waiting.size ? 'left-1/2 -translate-x-1/2' : 'left-2'} ${
           highlight === 'reserve' ? 'border-purple-400 bg-purple-950/80 shadow-[0_0_18px_rgba(192,132,252,0.5)]' : 'border-white/10 bg-black/50'
         }`}
       >
@@ -407,7 +408,7 @@ export default function TutorialBoard({
                   {units
                     .filter((u) => pending[s].includes(u.id))
                     .map((u) => (
-                      <div key={u.id} onClick={onUnitClick && s === 'P' ? () => onUnitClick(u.id) : undefined} className={`text-slate-200 ${onUnitClick && s === 'P' ? 'cursor-pointer hover:text-amber-200' : 'text-slate-400'}`}>
+                      <div key={u.id} onClick={onUnitClick && s === 'P' ? () => onUnitClick(u.id) : undefined} className={`pointer-events-auto text-slate-200 ${onUnitClick && s === 'P' ? 'cursor-pointer hover:text-amber-200' : 'text-slate-400'}`}>
                         ◆ {u.label}
                       </div>
                     ))}
@@ -424,7 +425,7 @@ export default function TutorialBoard({
             <div
               key={u.id}
               onClick={onUnitClick ? () => onUnitClick(u.id) : undefined}
-              className={`text-slate-200 ${onUnitClick ? 'cursor-pointer hover:text-purple-200' : ''} ${selected === u.id ? 'font-bold text-amber-300' : ''}`}
+              className={`pointer-events-auto text-slate-200 ${onUnitClick ? 'cursor-pointer hover:text-purple-200' : ''} ${selected === u.id ? 'font-bold text-amber-300' : ''}`}
             >
               ◆ {u.label}
             </div>

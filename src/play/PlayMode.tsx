@@ -108,7 +108,16 @@ export default function PlayMode({ onExit }: Props) {
   const [radio, setRadio] = useState<string | null>(null);
   const [shake, setShake] = useState(0);
   const [flash, setFlash] = useState(0);
-  const [auto, setAuto] = useState(false);
+  const [auto, setAutoRaw] = useState(false);
+  /** Avance automático de los pasos sin decisiones (se recuerda; en partida libre viene encendido). */
+  const autoPref = () => localStorage.getItem('aw-auto') !== 'off';
+  const setAuto = (v: boolean | ((a: boolean) => boolean)) =>
+    setAutoRaw((a) => {
+      const n = typeof v === 'function' ? v(a) : v;
+      if (!sessionRef.current?.g.cfg.film) localStorage.setItem('aw-auto', n ? 'on' : 'off');
+      return n;
+    });
+  const [hoverSay, setHoverSay] = useState(false); // ratón sobre la narración: espera a que acabes de leer
   const [voiceOk, voiceOn] = useVoice();
   const paceRef = useRef({ busy: false }); // película: ellas siguen comentando
   const [frozen, setFrozen] = useState(false); // película: fase analizada, espera a «Continuar»
@@ -205,7 +214,7 @@ export default function PlayMode({ onExit }: Props) {
     setLastRoll(null);
     setRadio(null);
     setSelected(null);
-    setAuto(false);
+    setAutoRaw(autoPref() && !sessionRef.current?.g.cfg.film);
     setScreen('play');
     sfx.startMusic();
   };
@@ -228,7 +237,7 @@ export default function PlayMode({ onExit }: Props) {
     if (s.step?.roll) setLastRoll(s.step.roll);
     const sel = new URLSearchParams(window.location.search).get('sel');
     if (sel) setSelected(sel);
-    if (cfg.film) setAuto(true); // la película avanza sola
+    setAutoRaw(cfg.film ? true : autoPref()); // la película avanza sola; en partida libre, según tu preferencia
     refresh();
   };
   /** Modo película: Circe (Caos) contra el Cogitador (Imperio), las dos con DeepSeek. */
@@ -437,7 +446,12 @@ export default function PlayMode({ onExit }: Props) {
   useEffect(() => {
     if (frozen || !auto || !step || interactive || revealing || roomBusy || !running) return;
     if (!sessionRef.current?.g.cfg.film) {
-      const t = setTimeout(() => advance(), step.roll ? 5000 : 3500);
+      if (hoverSay) return; // estás leyendo con el ratón encima
+      // tiempo justo para leerlo: según lo largo que sea; las tiradas, tras la Sala de Resolución
+      const len = (step.say ?? '').length + (step.title ?? '').length;
+      const important = /^(Hemos perdido|¡Tirada decisiva!|VICTORIA|DERROTA|EMPATE)/.test(step.title ?? step.say ?? '');
+      const wait = Math.min(5000, (step.roll ? 1400 : 900) + len * 22) + (important ? 1500 : 0);
+      const t = setTimeout(() => advance(), wait);
       return () => clearTimeout(t);
     }
     // Película: no avanza mientras hablan; al CAMBIAR DE FASE con resultados, se congela para su análisis hasta «Continuar»
@@ -456,7 +470,7 @@ export default function PlayMode({ onExit }: Props) {
       else advance();
     }, 200);
     return () => clearInterval(id);
-  }, [auto, step, interactive, revealing, roomBusy, advance, frozen]);
+  }, [auto, step, interactive, revealing, roomBusy, advance, frozen, hoverSay]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -791,8 +805,9 @@ export default function PlayMode({ onExit }: Props) {
           </div>
 
           {/* diálogo */}
-          <div className="relative mt-1 rounded-lg border border-emerald-500/40 bg-[#0d1a12] px-3 pb-1.5 pt-2.5">
+          <div onMouseEnter={() => setHoverSay(true)} onMouseLeave={() => setHoverSay(false)} className="relative mt-1 rounded-lg border border-emerald-500/40 bg-[#0d1a12] px-3 pb-1.5 pt-2.5">
             <div className="absolute -top-2 left-3 rounded bg-emerald-600 px-1.5 font-display text-[10px] font-bold uppercase tracking-widest text-black">Campo de batalla</div>
+            {auto && !interactive && running && !g?.cfg.film && <div className="absolute -top-2 right-3 rounded bg-black/80 px-1.5 text-[10px] text-emerald-300">{hoverSay ? '⏸ leyendo…' : '▶▶ avanza solo'}</div>}
             <p className="max-h-[4.5rem] min-h-[1.25rem] overflow-y-auto whitespace-pre-line font-mono text-[13px] leading-snug text-emerald-100">
               {revealing ? '...' : sayText}
             </p>
@@ -891,8 +906,8 @@ export default function PlayMode({ onExit }: Props) {
               </button>
             )}
             {running && (
-              <button onClick={() => setAuto((a) => !a)} className={`rounded-lg px-4 py-1.5 font-semibold ${auto ? 'bg-emerald-600 text-black' : 'bg-white/5 hover:bg-white/10'}`} title="Avanza solo en los pasos sin decisiones">
-                {auto ? '⏸ Pausa' : g?.cfg.film ? '▶ Reanudar película' : '▶▶ Auto'}
+              <button onClick={() => setAuto((a) => !a)} className={`rounded-lg px-4 py-1.5 font-semibold ${auto ? 'bg-emerald-600 text-black' : 'bg-white/5 hover:bg-white/10'}`} title="Los pasos informativos y las tiradas avanzan solos; se para en cada decisión tuya. Ratón sobre la narración = espera.">
+                {auto ? (g?.cfg.film ? '⏸ Pausa' : '▶▶ Auto: sí') : g?.cfg.film ? '▶ Reanudar película' : '▶▶ Auto: no'}
               </button>
             )}
             {voiceOk && (
