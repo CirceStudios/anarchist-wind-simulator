@@ -33,6 +33,7 @@ export interface AttackMods {
   apBonus?: number; // +1 = mejor FP (Asalto a Objetivos)
   apPenalty?: number; // Unfailingly Obdurate del defensor
   rerollHits?: boolean;
+  rerollHitOnes?: boolean; // Renewed Focus
   rerollWoundOnes?: boolean;
   rerollWounds?: boolean;
   sustained?: boolean; // Pacto Oscuro: Sustained Hits 1
@@ -164,7 +165,7 @@ function resolveAttack(spec: AttackSpec): RollResult {
       const hits = (v: number) => v === 6 || (v !== 1 && v + hm >= (w.skill ?? 7));
       let r = rollD6();
       let rerolled = false;
-      if (!hits(r) && m.rerollHits) {
+      if (!hits(r) && (m.rerollHits || (m.rerollHitOnes && r === 1))) {
         r = rollD6();
         rerolled = true;
       }

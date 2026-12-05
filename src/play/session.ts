@@ -24,7 +24,7 @@ function mulberry32(seed: number): () => number {
 }
 
 export interface SavedGame {
-  v: 2;
+  v: 3;
   seed: number;
   mission: string;
   difficulty: Difficulty;
@@ -120,7 +120,7 @@ export class Session {
   }
 
   save(): SavedGame {
-    return { v: 2, seed: this.seed, mission: this.mission, difficulty: this.difficulty, cfg: this.cfg, log: [...this.log], savedAt: Date.now() };
+    return { v: 3, seed: this.seed, mission: this.mission, difficulty: this.difficulty, cfg: this.cfg, log: [...this.log], savedAt: Date.now() };
   }
 
   /** Reconstruye una partida guardada (o sus primeras `log` decisiones). */
@@ -136,8 +136,8 @@ export class Session {
 
 // ───────────── guardado en el navegador ─────────────
 
-const CURRENT = 'aw-partida-v2';
-const REPLAYS = 'aw-repeticiones-v2';
+const CURRENT = 'aw-partida-v3';
+const REPLAYS = 'aw-repeticiones-v3';
 const MAX_REPLAYS = 8;
 
 export function saveCurrent(s: Session) {
@@ -153,7 +153,7 @@ export function loadCurrent(): SavedGame | null {
   try {
     const raw = localStorage.getItem(CURRENT);
     const s = raw ? (JSON.parse(raw) as SavedGame) : null;
-    return s?.v === 2 ? s : null;
+    return s?.v === 3 ? s : null;
   } catch {
     return null;
   }
@@ -166,7 +166,7 @@ export function clearCurrent() {
 export function loadReplays(): SavedGame[] {
   try {
     const list = JSON.parse(localStorage.getItem(REPLAYS) ?? '[]') as SavedGame[];
-    return list.filter((s) => s.v === 2);
+    return list.filter((s) => s.v === 3);
   } catch {
     return [];
   }

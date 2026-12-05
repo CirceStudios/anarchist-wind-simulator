@@ -3,14 +3,15 @@
 // a través de ruinas, cobertura, objetivos y zona de amenaza de 1".
 import { generateCoherentClusterOffsets, resolveDiceExpr } from '../engine/combatEngine';
 import { getEnemyUnitWeapons, isPositionInDeploymentZone } from '../engine/opponentAi';
-import { DiceExpr, TerrainZone, UnitKeyword, UnitStats, WeaponProfile } from '../types/warhammer';
+import { DiceExpr, ObjectiveMarker, TerrainZone, UnitKeyword, UnitStats, WeaponProfile } from '../types/warhammer';
 import { AttackMods, RollResult, TargetProfile, resolveRoll } from '../tutorial/dice';
 import { Pos, initialPlacements } from '../tutorial/scenes';
 import { Battle, BattleConfig, battle, FRIENDLY_TEMPLATES as FRIENDLY, setBattle } from './battle';
+import { DEFAULT_MISSION, MissionState, recordDestroyed, recordHit, setupMissions } from './missions';
 
 export type Side = 'P' | 'E';
 export type Phase = 'DESPLIEGUE' | 'MANDO' | 'MOVIMIENTO' | 'DISPARO' | 'CARGA' | 'COMBATE';
-export type MoveMode = 'move' | 'advance' | 'fallback' | 'deep' | 'raid' | 'deploy';
+export type MoveMode = 'move' | 'advance' | 'fallback' | 'deep' | 'raid' | 'deploy' | 'edge';
 export const PHASE_NAME: Record<Phase, string> = {
   DESPLIEGUE: 'Despliegue',
   MANDO: 'Mando',
@@ -45,6 +46,10 @@ export interface Unit {
   fought: boolean;
   kills: number; // miniaturas enemigas eliminadas en esta batalla
   vehicles: number; // vehículos destruidos
+  pivotal?: boolean; // Pivotal Moment: dispara y carga aunque haya avanzado o retrocedido
+  focus?: boolean; // Renewed Focus
+  harbored?: 'LETHAL' | 'SUSTAINED'; // Harbored Power
+  escalated?: boolean; // entró en la ronda 1 con Rapid Escalation
 }
 
 /** Lo que el Cogitador apunta para el análisis de después. */
@@ -81,6 +86,8 @@ export interface Game {
   oath: string | null; // Oath of Moment del rival: su unidad marcada
   difficulty: Difficulty;
   stats: Stats;
+  objs: ObjectiveMarker[]; // objetivos que siguen en la mesa (algunas misiones los mueven o queman)
+  ms: MissionState;
 }
 
 export type Difficulty = 'recluta' | 'veterano' | 'senor';
@@ -166,7 +173,10 @@ export function weaponsOf(u: Unit, type: 'RANGED' | 'MELEE', o: WeaponOpts = {})
       maxBody = u.max - 1;
     }
   }
-  const ofType = list.filter((w) => w.type === type);
+  let ofType = list.filter((w) => w.type === type);
+  if (lordsOfWar(u)) {
+    ofType = ofType.map((w) => (isWarlordWeapon(u, w) && typeof w.attacks === 'number' ? { ...w, attacks: w.attacks + 3, name: `${w.name} (+3 A)` } : w));
+  }
   const scaled = ofType
     .map((w) => {
       if (w.id.includes('leader') || u.max <= 1) return w; // el arma del líder no escala
@@ -179,6 +189,19 @@ export function weaponsOf(u: Unit, type: 'RANGED' | 'MELEE', o: WeaponOpts = {})
     if (first) scaled.unshift({ ...first, countInUnit: 1 });
   }
   return scaled;
+}
+
+let lordsActive = false;
+/** Lords of War: +3 ataques a las armas del señor de la guerra (no vehículos). */
+export function setLordsOfWar(on: boolean) {
+  lordsActive = on;
+}
+function lordsOfWar(u: Unit): boolean {
+  if (!lordsActive || isVehicle(u.id)) return false;
+  return u.id === 'lord_discordant' || (u.side === 'E' && battle().warlord === u.id && !!u.leaderAlive);
+}
+function isWarlordWeapon(u: Unit, w: WeaponProfile): boolean {
+  return u.side === 'P' || w.id.includes('leader');
 }
 
 /** Perfil de quien recibe los ataques. Con `precision`, el líder directamente. */
@@ -209,7 +232,7 @@ export function woundsLeft(g: Game, id: string): number {
   return lead + u.wounds + (body - 1) * enemyOrFriendStats(u).woundsPerModel;
 }
 
-const enemyOrFriendStats = (u: Unit): UnitStats => (u.side === 'P' ? FRIENDLY[u.id].stats : enemyOf(u.id).stats);
+export const enemyOrFriendStats = (u: Unit): UnitStats => (u.side === 'P' ? FRIENDLY[u.id].stats : enemyOf(u.id).stats);
 
 // ───────────── unidades y escuadras ─────────────
 
@@ -251,6 +274,8 @@ export function newGame(cfg: BattleConfig, mission: string, difficulty: Difficul
   }
   const g: Game = {
     cfg,
+    objs: b.objectives.map((o) => ({ ...o })),
+    ms: undefined as unknown as MissionState,
     round: 1,
     turn: 'P',
     phase: 'MANDO',
@@ -285,6 +310,8 @@ export function newGame(cfg: BattleConfig, mission: string, difficulty: Difficul
     autoDeploy(g, 'E');
     autoDeploy(g, 'P');
   }
+  setupMissions(g, cfg.mission ?? DEFAULT_MISSION);
+  setLordsOfWar(g.ms.twist === 'lords');
   updateControl(g);
   return g;
 }
@@ -390,6 +417,7 @@ interface TerrainPoly {
   hard: boolean;
 }
 const TERRAIN_CACHE = new WeakMap<Battle, TerrainPoly[]>();
+export const terrainPolys = (): TerrainPoly[] => terrain();
 function terrain(): TerrainPoly[] {
   const b = battle();
   let t = TERRAIN_CACHE.get(b);
@@ -449,14 +477,14 @@ export function inCover(g: Game, from: string, to: string): boolean {
 
 export function objectiveOf(g: Game, id: string): string | null {
   const ms = squadModels(g, id);
-  for (const o of battle().objectives) {
+  for (const o of g.objs) {
     if (ms.some((m) => Math.hypot(m.x - o.x, m.y - o.y) - m.r <= o.radiusInches)) return o.id;
   }
   return null;
 }
 
 export function updateControl(g: Game) {
-  for (const o of battle().objectives) {
+  for (const o of g.objs) {
     const oc: Record<Side, number> = { P: 0, E: 0 };
     for (const u of Object.values(g.units)) {
       if (!onTable(u)) continue;
@@ -485,7 +513,7 @@ export function inZone(p: Pos, side: Side): boolean {
 /** Comprueba si una escuadra puede acabar en `dest`. Devuelve el motivo si no puede. */
 export function checkDestination(g: Game, id: string, dest: Pos, max: number, mode: MoveMode): string | null {
   const head = g.units[squadOf(g, id)];
-  if (mode !== 'deep' && mode !== 'deploy' && Math.hypot(dest.x - head.x, dest.y - head.y) > max + 0.05) {
+  if (mode !== 'deep' && mode !== 'deploy' && mode !== 'edge' && Math.hypot(dest.x - head.x, dest.y - head.y) > max + 0.05) {
     return `Demasiado lejos: ahí hay ${Math.hypot(dest.x - head.x, dest.y - head.y).toFixed(1)}" y solo puedes mover ${max}".`;
   }
   const ms = squadModels(g, id, dest);
@@ -493,6 +521,11 @@ export function checkDestination(g: Game, id: string, dest: Pos, max: number, mo
   if (mode === 'deploy') {
     const pts = ms.flatMap((m) => [m, { x: m.x - m.r, y: m.y }, { x: m.x + m.r, y: m.y }, { x: m.x, y: m.y - m.r }, { x: m.x, y: m.y + m.r }]);
     if (!pts.every((p) => inZone(p, head.side))) return 'Tiene que quedar ENTERA dentro de tu zona de despliegue (la franja roja).';
+  }
+  if (mode === 'edge') {
+    const pts = ms.flatMap((m) => [m, { x: m.x - m.r, y: m.y }, { x: m.x + m.r, y: m.y }, { x: m.x, y: m.y - m.r }, { x: m.x, y: m.y + m.r }]);
+    if (!pts.every((p) => Math.min(p.x, p.y, W - p.x, H - p.y) <= 6)) return 'Desde la Reserva Estratégica se entra ENTERA a 6" o menos de un borde de la mesa.';
+    if (pts.some((p) => inZone(p, other(head.side)))) return 'No puedes entrar dentro de la zona de despliegue rival.';
   }
   const mine = new Set(members(g, id).map((m) => m.id));
   for (const u of Object.values(g.units)) {
@@ -502,7 +535,7 @@ export function checkDestination(g: Game, id: string, dest: Pos, max: number, mo
     if (u.side !== head.side && d < ENGAGE) {
       return 'No puedes acabar a menos de 1" de un enemigo moviendo: eso solo se hace CARGANDO.';
     }
-    if (mode === 'deep' && u.side !== head.side && squadOf(g, u.id) === u.id && d <= 9) {
+    if ((mode === 'deep' || mode === 'edge') && u.side !== head.side && squadOf(g, u.id) === u.id && d <= 9) {
       return `Los refuerzos tienen que caer a MÁS de 9" de cualquier enemigo (${u.name} está a ${d.toFixed(1)}").`;
     }
   }
@@ -658,6 +691,7 @@ function melta(w: WeaponProfile, dist: number): WeaponProfile {
 export function weaponsInRange(g: Game, id: string, target: string, type: 'RANGED' | 'MELEE', o: WeaponOpts = {}) {
   const dist = squadEdge(g, id, target);
   const out: WeaponProfile[] = [];
+  const pointBlank = type === 'RANGED' && g.ms?.twist === 'blank' && isEngaged(g, id); // Point Blank: disparo trabado, sin [BLAST]
   for (const m of members(g, id)) {
     for (const w of weaponsOf(m, type, o)) {
       if (type === 'MELEE') {
@@ -665,7 +699,9 @@ export function weaponsInRange(g: Game, id: string, target: string, type: 'RANGE
         continue;
       }
       if (dist > w.rangeInches) continue;
-      if (m.advanced && !w.abilities.includes('ASSAULT')) continue;
+      if (m.advanced && !m.pivotal && !w.abilities.includes('ASSAULT')) continue;
+      if (pointBlank && w.abilities.includes('BLAST')) continue;
+      if (g.ms?.twist === 'night' && dist > 18) continue;
       out.push(melta(rapidFire(w, dist), dist));
     }
   }
@@ -690,6 +726,11 @@ export function planAttack(g: Game, id: string, target: string, type: 'RANGED' |
     mods.rerollHits = true;
     if (DIFFICULTY[g.difficulty].oathWounds) mods.rerollWoundOnes = true;
     notes.push(`${battle().commander.mark}: el rival repite los impactos contra esta unidad`);
+  }
+  if (members(g, id).some((m) => m.focus)) {
+    mods.rerollHitOnes = true;
+    mods.rerollWoundOnes = true;
+    notes.push('Renewed Focus: repites los 1 al impactar y al herir');
   }
   if (attacker.side === 'P' && g.marked === target) {
     mods.rerollWoundOnes = true;
@@ -765,6 +806,7 @@ export function applyResult(g: Game, id: string, res: RollResult, attackerId?: s
     u.alive = Math.max(hasLeader(u) ? 1 : 0, u.alive - res.modelsKilled);
     if (res.woundsLeftOnModel !== undefined) u.wounds = res.woundsLeftOnModel;
   }
+  if (attackerId && res.damage > 0) recordHit(g, attackerId, id);
   return finishDamage(g, id, before, leaderBefore, res.damage, attackerId);
 }
 
@@ -809,6 +851,7 @@ function finishDamage(g: Game, id: string, before: number, leaderBefore: boolean
   const leaderKilled = leaderBefore && !u.leaderAlive;
   const warlordKilled = leaderKilled && battle().warlord === id;
   if (leaderKilled && u.side === 'E') g.stats.leaders.push(leaderName(id));
+  if (destroyed || leaderKilled) recordDestroyed(g, id, destroyed, leaderKilled, attackerId ? g.units[attackerId]?.side : undefined);
   if (warlordKilled) g.warlordDead = true;
   const freedLeaders: string[] = [];
   if (destroyed) {
@@ -880,14 +923,6 @@ export function objectivesHeld(g: Game, side: Side): number {
   return Object.values(g.control).filter((c) => c === side).length;
 }
 
-/** Desde la ronda 2, al final de tu turno: 5 PV por objetivo controlado (máx. 15). */
-export function scoreTurn(g: Game, side: Side): number {
-  if (g.round < 2) return 0;
-  const pts = Math.min(15, objectivesHeld(g, side) * 5);
-  g.vp[side] += pts;
-  return pts;
-}
-
 export function checkWipe(g: Game): boolean {
   if (g.over) return true;
   const alive = (s: Side) => Object.values(g.units).some((u) => u.side === s && u.alive > 0);
@@ -903,6 +938,8 @@ export function resetTurnFlags(g: Game, side: Side) {
       continue;
     }
     u.moved = u.advanced = u.fellBack = u.shot = u.charged = u.fought = false;
+    u.pivotal = u.focus = false;
+    u.harbored = undefined;
   }
   g.usedTurn = [];
 }

@@ -5,6 +5,7 @@ import { officialObjectives, officialTerrain } from '../data/officialMaps';
 import { TRAINING_SCENARIOS } from '../data/scenarios';
 import { DeploymentMapType, EnemyUnitInScenario, ObjectiveMarker, TerrainZone, TrainingScenario } from '../types/warhammer';
 import { BOARD_UNITS, BoardUnitInfo } from '../tutorial/scenes';
+import { DEFAULT_MISSION, MissionConfig } from './missions';
 
 export const MAPS: DeploymentMapType[] = ['Hammer and Anvil', 'Dawn of War', 'Search and Destroy', 'Crucible of Battle', 'Sweeping Engagement'];
 
@@ -35,6 +36,7 @@ export interface BattleConfig {
   map: DeploymentMapType;
   loadout: Record<string, string>;
   deploy: boolean; // despliegue propio antes de empezar
+  mission: MissionConfig;
 }
 
 export const DEFAULT_CONFIG: BattleConfig = {
@@ -42,6 +44,7 @@ export const DEFAULT_CONFIG: BattleConfig = {
   map: 'Hammer and Anvil',
   loadout: { ld_primary: 'ld_autocannon', ld_secondary: 'ld_injector' },
   deploy: true,
+  mission: DEFAULT_MISSION,
 };
 
 // ───────────── comandantes rivales ─────────────
@@ -301,7 +304,9 @@ function shortName(n: string): string {
 
 let current: Battle | null = null;
 
-export function setBattle(cfg: BattleConfig): Battle {
+export function setBattle(raw: BattleConfig): Battle {
+  // configuraciones guardadas por versiones anteriores no traen todo
+  const cfg: BattleConfig = { ...DEFAULT_CONFIG, ...raw, loadout: { ...DEFAULT_CONFIG.loadout, ...raw.loadout }, mission: { ...DEFAULT_MISSION, ...raw.mission } };
   const scenario = SCENARIOS[cfg.scenario] ?? SCENARIOS[0];
   const tutorialLabels = Object.fromEntries(BOARD_UNITS.map((u) => [u.id, u.label]));
   const friendly = BOARD_UNITS.filter((u) => u.side === 'FRIENDLY');

@@ -1,0 +1,1135 @@
+// Misiones del mazo 2025 (Chapter Approved): primarias, secundarias (tácticas o fijas),
+// cartas de giro (Twist) y cartas Challenger para quien va perdiendo.
+// Aquí están las cartas y cómo se puntúan; flow.ts decide CUÁNDO se miran.
+import { ObjectiveMarker } from '../types/warhammer';
+import { battle } from './battle';
+import type { Answer, Choice, Step } from './flow';
+import {
+  enemyOrFriendStats,
+  Game,
+  H,
+  hasLeader,
+  inZone,
+  isVehicle,
+  keywordsOf,
+  onTable,
+  other,
+  Side,
+  squadModels,
+  squadOf,
+  squads,
+  terrainPolys,
+  unitName,
+  W,
+} from './game';
+import type { Pos } from '../tutorial/scenes';
+
+export const PRIMARY_CAP = 50;
+export const SECONDARY_CAP = 40;
+
+// ───────────── definiciones ─────────────
+
+export type PrimKey = 'takehold' | 'hidden' | 'trust' | 'linchpin' | 'purge' | 'scorched' | 'supply' | 'terraform';
+export const PRIMARIES: Record<PrimKey, { name: string; text: string; action?: { key: string; label: string; hint: string } }> = {
+  takehold: { name: 'Take and Hold', text: 'Al final de tu Fase de Mando (desde la ronda 2): 5 PV por objetivo que controles (máx. 15).' },
+  hidden: {
+    name: 'Hidden Supplies',
+    text: 'El objetivo central se desplaza 6" hacia una esquina y aparece otro en la diagonal opuesta. Al final de tu Mando: 5 PV si controlas 1 objetivo fuera de tu zona, +5 si son 2, +5 si controlas más que el rival.',
+  },
+  trust: {
+    name: 'Burden of Trust',
+    text: 'Al final de tu Mando: 4 PV por objetivo que controles fuera de tu zona, y cada objetivo tuyo queda vigilado por una unidad. Al final del turno rival: 2 PV por cada unidad tuya que siga vigilando un objetivo que controlas.',
+  },
+  linchpin: {
+    name: 'Linchpin',
+    text: 'Al final de tu Mando: si controlas el objetivo de tu zona, 3 PV por él y 5 PV por cada otro objetivo (máx. 15). Si no, solo 3 PV por objetivo.',
+  },
+  purge: {
+    name: 'Purge the Foe',
+    text: 'Al final de tu Mando: 4 PV si controlas algún objetivo, +4 si controlas más que el rival. Al final de cada ronda: 4 PV si destruiste alguna unidad, +4 si destruiste más de las que perdiste.',
+  },
+  scorched: {
+    name: 'Scorched Earth',
+    text: 'Al final de tu Mando: 5 PV por objetivo controlado (máx. 10). Acción QUEMAR (desde la ronda 2): si al final del siguiente turno rival sigues ahí y lo controlas, el objetivo arde y desaparece: 5 PV si estaba en tierra de nadie, 10 si estaba en la zona rival.',
+    action: { key: 'burn', label: '🔥 Quemar objetivo', hint: 'acción: no dispara; arde al final del próximo turno rival si lo sigues controlando' },
+  },
+  supply: {
+    name: 'Supply Drop',
+    text: 'Dos objetivos de tierra de nadie (Alfa y Omega) desaparecen al empezar las rondas 4 y 5. Al final de tu Mando, por cada objetivo de tierra de nadie que controles: 5 PV en las rondas 2-3, 8 en la 4 y 15 en la 5.',
+  },
+  terraform: {
+    name: 'Terraform',
+    text: 'Al final de tu Mando: 4 PV por objetivo controlado (máx. 12). Acción TERRAFORMAR en objetivos fuera de tu zona: al final de cada turno, 1 PV por objetivo terraformado por ti.',
+    action: { key: 'terraform', label: '🌋 Terraformar', hint: 'acción: no dispara; al final del turno el objetivo queda terraformado si lo controlas' },
+  },
+};
+
+export type SecKey =
+  | 'tempting'
+  | 'recover'
+  | 'assassination'
+  | 'cull'
+  | 'behind'
+  | 'denial'
+  | 'bringdown'
+  | 'cleanse'
+  | 'might'
+  | 'stronghold'
+  | 'fronts'
+  | 'locus'
+  | 'lines'
+  | 'marked'
+  | 'prisoners'
+  | 'overwhelming'
+  | 'sabotage'
+  | 'nml'
+  | 'storm';
+
+interface SecDef {
+  name: string;
+  text: string;
+  fixedText?: string; // texto si se juega como misión fija
+  fixed?: boolean; // se puede elegir como fija
+  action?: { label: string; hint: string };
+}
+
+export const SECONDARIES: Record<SecKey, SecDef> = {
+  tempting: { name: 'A Tempting Target', text: 'El rival elige un objetivo de tierra de nadie. Al final de cualquier turno, si lo controlas: 5 PV.' },
+  recover: {
+    name: 'Recover Assets',
+    text: 'Acción con 2-3 unidades, cada una ENTERA en una zona distinta (tu zona, tierra de nadie, zona rival). Al final de tu turno: 3 PV con 2 unidades, 5 PV con 3.',
+    action: { label: '📦 Recover Assets', hint: 'acción: la unidad no dispara; cuenta su zona (tuya, centro o rival)' },
+  },
+  assassination: {
+    name: 'Assassination',
+    fixed: true,
+    text: 'Al final de cualquier turno: 5 PV si murió un PERSONAJE enemigo este turno, o si ya no le queda ninguno.',
+    fixedText: 'Cada PERSONAJE enemigo destruido: 4 PV si tenía 4+ heridas, 3 PV si menos.',
+  },
+  cull: {
+    name: 'Cull the Horde',
+    fixed: true,
+    text: 'Al final de cualquier turno: 5 PV si destruiste una unidad de INFANTERÍA enemiga de 13+ miniaturas.',
+    fixedText: 'Cada unidad de INFANTERÍA enemiga de 13+ miniaturas destruida: 5 PV.',
+  },
+  behind: {
+    name: 'Behind Enemy Lines',
+    fixed: true,
+    text: 'Al final de tu turno: 3 PV con una unidad ENTERA en la zona rival; 4 PV con dos o más.',
+  },
+  denial: {
+    name: 'Area Denial',
+    text: 'Al final de tu turno, con una unidad a 3" del centro: 2 PV si no hay enemigos a 3" del centro; 5 PV si no los hay a 6".',
+  },
+  bringdown: {
+    name: 'Bring It Down',
+    fixed: true,
+    text: 'Al final de cualquier turno: 4 PV si destruiste un VEHÍCULO o MONSTRUO enemigo.',
+    fixedText: 'Cada VEHÍCULO o MONSTRUO destruido: 2 PV, +2 si tenía 15+ heridas en total, +2 más si 20+.',
+  },
+  cleanse: {
+    name: 'Cleanse',
+    fixed: true,
+    text: 'Acción en objetivos fuera de tu zona. Al final de tu turno, si sigues ahí y lo controlas: 1 objetivo purificado = 4 PV, 2 o más = 5 PV.',
+    fixedText: 'Igual, pero 4 PV tanto con 1 como con 2 objetivos purificados.',
+    action: { label: '✨ Cleanse', hint: 'acción: la unidad no dispara; purifica el objetivo al final de tu turno' },
+  },
+  might: { name: 'Display of Might', text: 'Al final de cualquier turno: 4 PV si tienes más unidades ENTERAS en tierra de nadie que el rival.' },
+  stronghold: { name: 'Defend Stronghold', text: 'Desde la ronda 2, al final del turno rival: 3 PV si controlas algún objetivo de tu zona.' },
+  fronts: {
+    name: 'Engage on All Fronts',
+    fixed: true,
+    text: 'Al final de tu turno, presencia (unidad entera en un cuarto de mesa y a más de 6" del centro): 2 cuartos = 1 PV, 3 = 2 PV, 4 = 4 PV.',
+  },
+  locus: {
+    name: 'Establish Locus',
+    fixed: true,
+    text: 'Acción con una unidad. Al final de tu turno: 2 PV si está a 6" del centro; 4 PV si está en la zona rival.',
+    action: { label: '🔯 Establish Locus', hint: 'acción: la unidad no dispara; puntúa si acaba en el centro o en zona rival' },
+  },
+  lines: { name: 'Extend Battle Lines', text: 'Al final de tu turno: 4 PV si controlas un objetivo de tu zona Y otro de tierra de nadie; 2 PV solo con el de tierra de nadie.' },
+  marked: {
+    name: 'Marked for Death',
+    text: 'El rival elige 3 unidades suyas (Alfa) y tú una más (Gamma). Al final de cualquier turno: 5 PV si cayó una Alfa; si no, 2 PV si cayó la Gamma.',
+  },
+  prisoners: {
+    name: 'No Prisoners',
+    fixed: true,
+    text: 'Mientras esté activa: 2 PV por cada unidad enemiga destruida (máx. 5).',
+    fixedText: 'Cada unidad enemiga destruida que no sea un PERSONAJE suelto: 2 PV (máx. 5 por turno).',
+  },
+  overwhelming: { name: 'Overwhelming Force', text: 'Mientras esté activa: 3 PV por cada unidad enemiga destruida que empezó el turno sobre un objetivo (máx. 5).' },
+  sabotage: {
+    name: 'Sabotage',
+    text: 'Acción con una unidad dentro de una pieza de terreno y fuera de tu zona. Al final del siguiente turno rival, si sigue viva: 3 PV, o 6 PV si está en la zona rival.',
+    action: { label: '💥 Sabotage', hint: 'acción: la unidad no dispara; puntúa al final del siguiente turno rival' },
+  },
+  nml: { name: "Secure No Man's Land", text: 'Al final de tu turno: 2 PV con un objetivo de tierra de nadie; 5 PV con dos o más.' },
+  storm: {
+    name: 'Storm Hostile Objective',
+    fixed: true,
+    text: 'Al final de tu turno: 4 PV si controlas un objetivo que era del rival al empezar el turno (o, si el rival no tenía ninguno, uno nuevo para ti).',
+  },
+};
+
+export const FIXED_SECONDARIES = (Object.keys(SECONDARIES) as SecKey[]).filter((k) => SECONDARIES[k].fixed);
+
+export type TwistKey = 'adapt' | 'bloodlust' | 'octane' | 'lords' | 'pride' | 'night' | 'blank' | 'escalation';
+export const TWISTS: Record<TwistKey, { name: string; text: string }> = {
+  adapt: { name: 'Adapt or Die', text: 'Tácticas: dos veces por batalla, al robar una secundaria puedes robar otra y quedarte con la que prefieras. Fijas: una vez, al final de tu turno, cambias una por otra fija.' },
+  bloodlust: { name: 'Bloodlust', text: 'Se puede cargar desde 18" (no 12") y las cargas se tiran con 3D6.' },
+  octane: { name: 'High Octane', text: 'Al Avanzar no se tira dado: siempre +6".' },
+  lords: { name: 'Lords of War', text: 'Las armas de los SEÑORES DE LA GUERRA (no vehículos) tienen +3 Ataques.' },
+  pride: { name: 'Martial Pride', text: 'Las unidades BATTLELINE pueden empezar acciones tras Avanzar, y empezar una acción no les impide disparar.' },
+  night: { name: 'Night Fighting', text: 'Solo se puede disparar a unidades a 18" o menos.' },
+  blank: { name: 'Point Blank', text: 'Las armas a distancia (salvo [BLAST]) tienen [PISTOL]: se puede disparar trabado en combate, contra quien te traba.' },
+  escalation: { name: 'Rapid Escalation', text: 'En la ronda 1 puedes bajar unidades de la Reserva (hasta 400 pts) a 6" de un borde, fuera de la zona rival. No vale Deep Strike.' },
+};
+
+export type ChKey = 'attrition' | 'dugin' | 'comms' | 'focused' | 'overline' | 'extraction' | 'selfpres' | 'sow' | 'zone';
+export const CHALLENGERS: Record<ChKey, { name: string; text: string; strat: string; stratText: string; stratKey?: string }> = {
+  attrition: { name: 'Attrition', text: 'Al final de tu turno: 3 PV si destruiste alguna unidad enemiga este turno.', strat: 'Pivotal Moment', stratKey: 'pivotal', stratText: 'Movimiento: una unidad puede disparar y cargar aunque haya Avanzado o Retrocedido.' },
+  dugin: { name: 'Dug In', text: 'Al final de tu turno: 1 PV por objetivo que controles (máx. 3).', strat: 'Harbored Power', stratKey: 'harbored', stratText: 'Disparo o Combate: las armas de una unidad ganan [HAZARDOUS] y Lethal o Sustained Hits.' },
+  comms: { name: 'Establish Comms', text: 'Acción con una unidad a más de 15" de todas tus otras unidades: 3 PV al momento.', strat: 'Renewed Focus', stratKey: 'focus', stratText: 'Disparo o Combate: una unidad repite los 1 al impactar y los 1 al herir.' },
+  focused: { name: 'Focused Effort', text: 'Al final de tu turno: 3 PV si dos o más de tus unidades hirieron a la misma unidad enemiga.', strat: 'Burst of Speed', stratKey: 'burst', stratText: 'Final del Disparo: una unidad se mueve D6".' },
+  overline: { name: 'Over the Line', text: 'Al final de tu turno: 3 PV si tienes una unidad en la zona rival.', strat: 'Great Haste', stratKey: 'haste', stratText: 'Movimiento: una unidad suma D6" a su Movimiento.' },
+  extraction: { name: 'Secure Extraction Zone', text: 'Acción con una unidad fuera de tu zona y ENTERA a 9" de un borde: 3 PV al momento.', strat: 'Force a Breach', stratText: 'Mover atravesando miniaturas y terreno (en este simulador no cambia nada).' },
+  selfpres: { name: 'Self Preservation', text: 'Acción con una unidad: 3 PV al final de tu turno si está a más de 18" de todos los enemigos.', strat: 'All In', stratText: 'Agruparse 6" en combate (en este simulador no cambia nada).' },
+  sow: { name: 'Sow Chaos', text: 'Al final de tu turno: 3 PV si mataste miniaturas de dos o más unidades enemigas distintas.', strat: 'Opportunistic Strike', stratKey: 'opstrike', stratText: 'Disparo: elige un enemigo a 6" y visible; tira 6D6, cada 4+ es una herida mortal.' },
+  zone: { name: 'Zone Defence', text: 'Al final de tu turno, 1 PV por zona con una unidad tuya entera: tu zona, 6" del centro, tierra de nadie, zona rival (máx. 3, 1 por unidad).', strat: 'Strategic Retreat', stratKey: 'retreat', stratText: 'Disparo: una unidad (no vehículo ni monstruo) vuelve a la Reserva.' },
+};
+
+/** Las acciones del Challenger se resuelven al momento o al final del turno. */
+export const CH_ACTIONS: Partial<Record<ChKey, { label: string; hint: string }>> = {
+  comms: { label: '📡 Establish Comms', hint: 'acción: a más de 15" de tus otras unidades; 3 PV al momento' },
+  extraction: { label: '🚁 Secure Extraction Zone', hint: 'acción: fuera de tu zona y entera a 9" de un borde; 3 PV al momento' },
+  selfpres: { label: '🛡 Self Preservation', hint: 'acción: 3 PV si al final del turno está a más de 18" de los enemigos' },
+};
+
+// ───────────── estado en la partida ─────────────
+
+export interface Card {
+  key: SecKey;
+  obj?: string; // A Tempting Target
+  alpha?: string[]; // Marked for Death
+  gamma?: string | null;
+  got?: number; // PV ganados este turno (cartas "mientras esté activa")
+}
+
+export interface PendingAction {
+  side: Side;
+  key: string; // burn, terraform, recover, cleanse, locus, sabotage, selfpres
+  unit: string;
+  obj?: string;
+  area?: string; // recover
+  round: number;
+  until: 'turn' | 'oppTurn'; // se completa al final de este turno o del siguiente turno rival
+}
+
+export interface DestroyEvent {
+  id: string;
+  side: Side; // dueño de lo destruido
+  unit: boolean; // la unidad entera (no solo su líder)
+  character: boolean;
+  charWounds: number;
+  horde: boolean; // INFANTERÍA de 13+
+  big: boolean; // VEHÍCULO o MONSTRUO
+  totalWounds: number;
+  startedOnObj: boolean;
+  bodyguardOrTroop: boolean;
+  by?: Side;
+}
+
+export interface Scored {
+  side: Side;
+  round: number;
+  kind: 'prim' | 'sec';
+  vp: number;
+  text: string;
+}
+
+export interface MissionState {
+  primary: PrimKey;
+  secMode: 'tactical' | 'fixed';
+  twist: TwistKey | null;
+  challengerOn: boolean;
+  deck: Record<Side, SecKey[]>;
+  hand: Record<Side, Card[]>;
+  vpPrim: Record<Side, number>;
+  vpSec: Record<Side, number>;
+  scored: Scored[];
+  actions: PendingAction[];
+  done: { side: Side; key: string; unit: string; obj?: string; area?: string }[]; // acciones completadas este turno
+  terra: Record<string, Side>;
+  guards: Record<Side, Record<string, string>>; // unidad → objetivo que vigila
+  supply: { alpha: string | null; omega: string | null };
+  startOnObj: string[];
+  startControl: Record<string, Side | null>;
+  events: DestroyEvent[]; // este turno
+  roundKills: Record<Side, number>; // unidades destruidas DE ese bando en esta ronda
+  hits: Record<string, string[]>; // este turno: unidad enemiga → tus unidades que la hirieron
+  challenger: Record<Side, ChKey | null>;
+  chUse: Record<Side, 'mission' | 'strat' | null>;
+  chStratUsed: Record<Side, boolean>;
+  adaptLeft: Record<Side, number>;
+  discardedThisTurn: boolean;
+}
+
+export interface MissionConfig {
+  primary: PrimKey | 'random';
+  secMode: 'tactical' | 'fixed';
+  fixed: [SecKey, SecKey];
+  twist: TwistKey | 'none' | 'random';
+  challenger: boolean;
+}
+
+export const DEFAULT_MISSION: MissionConfig = { primary: 'random', secMode: 'tactical', fixed: ['behind', 'assassination'], twist: 'random', challenger: true };
+
+function shuffle<T>(a: T[]): T[] {
+  const out = [...a];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+const pick = <T>(a: T[]): T => a[Math.floor(Math.random() * a.length)];
+
+// ───────────── geometría de misión ─────────────
+
+export type Area = 'P' | 'E' | 'NML';
+
+export function areaOfPoint(p: Pos): Area {
+  if (inZone(p, 'P')) return 'P';
+  if (inZone(p, 'E')) return 'E';
+  return 'NML';
+}
+
+/** Zona de un objetivo (por su centro). */
+export const objArea = (o: ObjectiveMarker): Area => areaOfPoint(o);
+
+function edgePoints(g: Game, id: string): Pos[] {
+  return squadModels(g, id).flatMap((m) => [
+    { x: m.x - m.r, y: m.y },
+    { x: m.x + m.r, y: m.y },
+    { x: m.x, y: m.y - m.r },
+    { x: m.x, y: m.y + m.r },
+    m,
+  ]);
+}
+
+/** ¿La unidad está ENTERA dentro de esa zona? (`side` = desde el punto de vista de quién es "tu" zona) */
+export function whollyIn(g: Game, id: string, area: Area, side: Side): boolean {
+  const pts = edgePoints(g, id);
+  const target: Area = area === 'NML' ? 'NML' : area === 'P' ? side : other(side);
+  return pts.every((p) => areaOfPoint(p) === target);
+}
+
+export function anyIn(g: Game, id: string, area: Area, side: Side): boolean {
+  const target: Area = area === 'NML' ? 'NML' : area === 'P' ? side : other(side);
+  return edgePoints(g, id).some((p) => areaOfPoint(p) === target);
+}
+
+const CENTER = { x: 30, y: 22 }; // centro de la mesa de 60×44 (literal: game.ts aún no está cargado aquí)
+const distToCenter = (g: Game, id: string) => Math.min(...squadModels(g, id).map((m) => Math.hypot(m.x - CENTER.x, m.y - CENTER.y) - m.r));
+
+/** Objetivo (de los que siguen en la mesa) en cuyo alcance está la unidad. */
+export function objInRange(g: Game, id: string): ObjectiveMarker[] {
+  const ms = squadModels(g, id);
+  return g.objs.filter((o) => ms.some((m) => Math.hypot(m.x - o.x, m.y - o.y) - m.r <= o.radiusInches));
+}
+
+/** Zona de un objetivo vista por `side`: 'P' = la suya, 'E' = la rival. */
+export function objZoneFor(o: ObjectiveMarker, side: Side): Area {
+  const a = objArea(o);
+  if (a === 'NML') return 'NML';
+  return a === side ? 'P' : 'E';
+}
+
+export function controlled(g: Game, side: Side, where?: Area): ObjectiveMarker[] {
+  return g.objs.filter((o) => g.control[o.id] === side && (!where || objZoneFor(o, side) === where));
+}
+
+function inTerrain(g: Game, id: string): boolean {
+  const ms = squadModels(g, id);
+  return terrainPolys().some(({ P }) => ms.some((m) => pointIn(P, m)));
+}
+
+function pointIn(P: Pos[], q: Pos): boolean {
+  let ins = false;
+  for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+    const a = P[i];
+    const b = P[j];
+    if (a.y > q.y !== b.y > q.y && q.x < ((b.x - a.x) * (q.y - a.y)) / (b.y - a.y) + a.x) ins = !ins;
+  }
+  return ins;
+}
+
+function minEnemyDist(g: Game, id: string, side: Side): number {
+  const A = squadModels(g, id);
+  let best = Infinity;
+  for (const e of squads(g, other(side))) {
+    for (const a of A) for (const b of squadModels(g, e)) best = Math.min(best, Math.hypot(a.x - b.x, a.y - b.y) - a.r - b.r);
+  }
+  return best;
+}
+
+function minFriendDist(g: Game, id: string, side: Side): number {
+  const A = squadModels(g, id);
+  let best = Infinity;
+  for (const f of squads(g, side)) {
+    if (f === squadOf(g, id)) continue;
+    for (const a of A) for (const b of squadModels(g, f)) best = Math.min(best, Math.hypot(a.x - b.x, a.y - b.y) - a.r - b.r);
+  }
+  return best;
+}
+
+function quarters(g: Game, side: Side): number {
+  const q = new Set<number>();
+  for (const id of squads(g, side)) {
+    if (distToCenter(g, id) <= 6) continue;
+    const pts = edgePoints(g, id);
+    const qs = new Set(pts.map((p) => (p.x < CENTER.x ? 0 : 1) + (p.y < CENTER.y ? 0 : 2)));
+    if (qs.size === 1) q.add([...qs][0]);
+  }
+  return q.size;
+}
+
+/** BATTLELINE: tu línea de batalla son los Legionaries; del rival, sus tropas de línea. */
+export function isBattleline(id: string): boolean {
+  return id === 'legionaries' || /intercessor|boyz|gretchin|cadian|guardsm|kasrkin|gaunt|termagant|warriors|guardian_def|strike|breacher|plague_marine|poxwalker|custodian_guard/i.test(id);
+}
+
+export function isCharacterUnit(id: string): boolean {
+  return keywordsOf(id).includes('CHARACTER');
+}
+
+/** Personajes vivos de un bando (unidades PERSONAJE o líderes rivales con su escuadra). */
+export function charactersAlive(g: Game, side: Side): number {
+  return Object.values(g.units).filter((u) => u.side === side && u.alive > 0 && (isCharacterUnit(u.id) || hasLeader(u))).length;
+}
+
+// ───────────── preparación ─────────────
+
+export function setupMissions(g: Game, mc: MissionConfig) {
+  const primary: PrimKey = mc.primary === 'random' ? pick(Object.keys(PRIMARIES) as PrimKey[]) : mc.primary;
+  const twist: TwistKey | null = mc.twist === 'none' ? null : mc.twist === 'random' ? pick(Object.keys(TWISTS) as TwistKey[]) : mc.twist;
+  const all = Object.keys(SECONDARIES) as SecKey[];
+  g.ms = {
+    primary,
+    secMode: mc.secMode,
+    twist,
+    challengerOn: mc.challenger,
+    deck: { P: shuffle(all), E: shuffle(all) },
+    hand: { P: [], E: [] },
+    vpPrim: { P: 0, E: 0 },
+    vpSec: { P: 0, E: 0 },
+    scored: [],
+    actions: [],
+    done: [],
+    terra: {},
+    guards: { P: {}, E: {} },
+    supply: { alpha: null, omega: null },
+    startOnObj: [],
+    startControl: {},
+    events: [],
+    roundKills: { P: 0, E: 0 },
+    hits: {},
+    challenger: { P: null, E: null },
+    chUse: { P: null, E: null },
+    chStratUsed: { P: false, E: false },
+    adaptLeft: { P: twist === 'adapt' ? (mc.secMode === 'tactical' ? 2 : 1) : 0, E: twist === 'adapt' ? (mc.secMode === 'tactical' ? 2 : 1) : 0 },
+    discardedThisTurn: false,
+  };
+  if (mc.secMode === 'fixed') {
+    g.ms.hand.P = mc.fixed.map((key) => ({ key }));
+    // el rival elige las suyas según tu ejército: siempre tienes PERSONAJES
+    g.ms.hand.E = [{ key: 'assassination' }, { key: 'storm' }];
+  }
+  if (primary === 'hidden') {
+    const c = g.objs.reduce((best, o) => (Math.hypot(o.x - CENTER.x, o.y - CENTER.y) < Math.hypot(best.x - CENTER.x, best.y - CENTER.y) ? o : best));
+    const corners = [
+      { x: 0, y: 0 },
+      { x: W, y: 0 },
+      { x: 0, y: H },
+      { x: W, y: H },
+    ];
+    const nmlCorners = corners.filter((k) => areaOfPoint({ x: k.x ? k.x - 1 : 1, y: k.y ? k.y - 1 : 1 }) === 'NML');
+    const k = pick(nmlCorners.length ? nmlCorners : corners);
+    const dirTo = (p: Pos) => {
+      const d = Math.hypot(p.x - CENTER.x, p.y - CENTER.y);
+      return { x: (p.x - CENTER.x) / d, y: (p.y - CENTER.y) / d };
+    };
+    const d = dirTo(k);
+    c.x = CENTER.x + d.x * 6;
+    c.y = CENTER.y + d.y * 6;
+    g.objs.push({ id: 'obj_hidden', label: 'Suministros ocultos', x: CENTER.x - d.x * 6, y: CENTER.y - d.y * 6, radiusInches: c.radiusInches, kind: 'DIAMOND' });
+  }
+  if (primary === 'supply') {
+    const cands = g.objs.filter((o) => objArea(o) === 'NML' && Math.hypot(o.x - CENTER.x, o.y - CENTER.y) > 2);
+    const s = shuffle(cands);
+    g.ms.supply = { alpha: s[0]?.id ?? null, omega: s[1]?.id ?? null };
+  }
+}
+
+// ───────────── puntos ─────────────
+
+export function addVP(g: Game, side: Side, kind: 'prim' | 'sec', vp: number, text: string): number {
+  const cap = kind === 'prim' ? PRIMARY_CAP : SECONDARY_CAP;
+  const pool = kind === 'prim' ? g.ms.vpPrim : g.ms.vpSec;
+  const got = Math.max(0, Math.min(vp, cap - pool[side]));
+  if (got <= 0) return 0;
+  pool[side] += got;
+  g.vp[side] += got;
+  g.ms.scored.push({ side, round: g.round, kind, vp: got, text });
+  return got;
+}
+
+/** Primaria al final de la Fase de Mando (o al final del turno en la ronda 5 de quien va segundo). */
+export function scorePrimaryCommand(g: Game, side: Side): string[] {
+  if (g.round < 2) return [];
+  const out: string[] = [];
+  const add = (vp: number, why: string) => {
+    const got = addVP(g, side, 'prim', vp, `${PRIMARIES[g.ms.primary].name}: ${why}`);
+    if (got) out.push(`+${got} ${why}`);
+  };
+  const mine = controlled(g, side);
+  const theirs = controlled(g, other(side));
+  switch (g.ms.primary) {
+    case 'takehold':
+      add(Math.min(15, mine.length * 5), `${mine.length} objetivo(s) controlado(s)`);
+      break;
+    case 'hidden': {
+      const away = mine.filter((o) => objZoneFor(o, side) !== 'P').length;
+      if (away >= 1) add(5, '1 objetivo fuera de tu zona');
+      if (away >= 2) add(5, '2 objetivos fuera de tu zona');
+      if (mine.length > theirs.length) add(5, 'más objetivos que el rival');
+      break;
+    }
+    case 'trust': {
+      const away = mine.filter((o) => objZoneFor(o, side) !== 'P').length;
+      add(away * 4, `${away} objetivo(s) fuera de tu zona`);
+      // vigilancia: una unidad por objetivo controlado
+      g.ms.guards[side] = {};
+      for (const o of mine) {
+        const guard = squads(g, side).find((id) => objInRange(g, id).some((x) => x.id === o.id) && !Object.keys(g.ms.guards[side]).includes(id));
+        if (guard) g.ms.guards[side][guard] = o.id;
+      }
+      break;
+    }
+    case 'linchpin': {
+      const home = mine.filter((o) => objZoneFor(o, side) === 'P');
+      if (!home.length) add(mine.length * 3, `${mine.length} objetivo(s) (sin el de tu zona)`);
+      else {
+        add(3, 'el objetivo de tu zona');
+        add(Math.min(15, (mine.length - home.length) * 5), `${mine.length - home.length} objetivo(s) más`);
+      }
+      break;
+    }
+    case 'purge':
+      if (mine.length) add(4, 'controlas algún objetivo');
+      if (mine.length > theirs.length) add(4, 'más objetivos que el rival');
+      break;
+    case 'scorched':
+      add(Math.min(10, mine.length * 5), `${mine.length} objetivo(s) controlado(s)`);
+      break;
+    case 'supply': {
+      const n = controlled(g, side, 'NML').length;
+      const per = g.round >= 5 ? 15 : g.round === 4 ? 8 : 5;
+      add(n * per, `${n} objetivo(s) de tierra de nadie × ${per}`);
+      break;
+    }
+    case 'terraform':
+      add(Math.min(12, mine.length * 4), `${mine.length} objetivo(s) controlado(s)`);
+      break;
+  }
+  return out;
+}
+
+/** Partes de la primaria que se miran al final de cada turno. */
+export function scorePrimaryEndTurn(g: Game, turn: Side): string[] {
+  if (g.round < 2) return [];
+  const out: string[] = [];
+  if (g.ms.primary === 'trust') {
+    const side = other(turn);
+    const n = Object.entries(g.ms.guards[side]).filter(([unit, obj]) => g.units[unit]?.alive > 0 && g.control[obj] === side && objInRange(g, unit).some((o) => o.id === obj)).length;
+    const got = addVP(g, side, 'prim', n * 2, 'Burden of Trust: unidades vigilando');
+    if (got) out.push(`${side === 'P' ? 'Tú' : 'El rival'}: +${got} por ${n} unidad(es) vigilando`);
+  }
+  if (g.ms.primary === 'terraform') {
+    for (const side of ['P', 'E'] as Side[]) {
+      const n = Object.entries(g.ms.terra).filter(([obj, s]) => s === side && g.objs.some((o) => o.id === obj)).length;
+      const got = addVP(g, side, 'prim', n, 'Terraform: objetivos terraformados');
+      if (got) out.push(`${side === 'P' ? 'Tú' : 'El rival'}: +${got} por ${n} objetivo(s) terraformado(s)`);
+    }
+  }
+  return out;
+}
+
+export function scorePrimaryEndRound(g: Game): string[] {
+  if (g.round < 2 || g.ms.primary !== 'purge') return [];
+  const out: string[] = [];
+  for (const side of ['P', 'E'] as Side[]) {
+    const killed = g.ms.roundKills[other(side)];
+    const lost = g.ms.roundKills[side];
+    let got = 0;
+    if (killed >= 1) got += addVP(g, side, 'prim', 4, 'Purge the Foe: destruiste alguna unidad');
+    if (killed > lost) got += addVP(g, side, 'prim', 4, 'Purge the Foe: destruiste más de las que perdiste');
+    if (got) out.push(`${side === 'P' ? 'Tú' : 'El rival'}: +${got}`);
+  }
+  return out;
+}
+
+// ───────────── sucesos del turno ─────────────
+
+export function startTurn(g: Game) {
+  g.ms.events = [];
+  g.ms.hits = {};
+  g.ms.done = [];
+  g.ms.discardedThisTurn = false;
+  g.ms.startControl = { ...g.control };
+  g.ms.startOnObj = Object.values(g.units)
+    .filter((u) => onTable(u) && objInRange(g, u.id).length > 0)
+    .map((u) => u.id);
+}
+
+export function recordHit(g: Game, attacker: string, target: string) {
+  const a = squadOf(g, attacker);
+  const list = (g.ms.hits[target] ??= []);
+  if (!list.includes(a)) list.push(a);
+}
+
+export function recordDestroyed(g: Game, id: string, unitDestroyed: boolean, leaderKilled: boolean, by?: Side) {
+  const u = g.units[id];
+  const info = battle().infos[id];
+  const isChar = isCharacterUnit(id);
+  const kw = keywordsOf(id);
+  const leaderW = u.side === 'E' ? battle().enemies[id]?.leaderProfile?.stats.woundsPerModel ?? 0 : 0;
+  const baseW = enemyOrFriendStats(u).woundsPerModel;
+  if (leaderKilled && !(unitDestroyed && isChar)) {
+    g.ms.events.push({ id, side: u.side, unit: false, character: true, charWounds: leaderW, horde: false, big: false, totalWounds: 0, startedOnObj: g.ms.startOnObj.includes(id), bodyguardOrTroop: false, by });
+  }
+  if (unitDestroyed) {
+    g.ms.roundKills[u.side] += 1;
+    g.ms.events.push({
+      id,
+      side: u.side,
+      unit: true,
+      character: isChar,
+      charWounds: isChar ? baseW : 0,
+      horde: kw.includes('INFANTRY') && info.models >= 13,
+      big: isVehicle(id),
+      totalWounds: (info.models - (info.leader ? 1 : 0)) * baseW + leaderW,
+      startedOnObj: g.ms.startOnObj.includes(id),
+      bodyguardOrTroop: !isChar,
+      by,
+    });
+  }
+}
+
+// ───────────── robar secundarias ─────────────
+
+type MFlow<T = void> = Generator<Step, T, Answer>;
+
+function cardText(g: Game, c: Card): string {
+  const d = SECONDARIES[c.key];
+  const base = g.ms.secMode === 'fixed' && d.fixedText ? d.fixedText : d.text;
+  if (c.key === 'tempting' && c.obj) return `${base} (objetivo: ${objLabel(g, c.obj)})`;
+  if (c.key === 'marked' && c.alpha) return `${base} (Alfa: ${c.alpha.map(unitName).join(', ')}${c.gamma ? ` · Gamma: ${unitName(c.gamma)}` : ''})`;
+  return base;
+}
+
+export function describeCard(g: Game, c: Card): { name: string; text: string } {
+  return { name: SECONDARIES[c.key].name, text: cardText(g, c) };
+}
+
+export function objLabel(g: Game, id: string): string {
+  const o = g.objs.find((x) => x.id === id);
+  if (!o) return 'objetivo retirado';
+  const a = areaOfPoint(o);
+  const i = g.objs.indexOf(o) + 1;
+  return `objetivo ${i} (${a === 'NML' ? 'tierra de nadie' : a === 'P' ? 'tu zona' : 'zona rival'})`;
+}
+
+/** Cartas que no sirven al robarlas en esta situación. */
+function unusable(g: Game, side: Side, k: SecKey): 'discard' | 'reshuffle' | null {
+  const opp = other(side);
+  const r1 = g.round === 1;
+  switch (k) {
+    case 'recover':
+      return squads(g, side).length < 3 ? 'discard' : null;
+    case 'cull':
+      return squads(g, opp).some((id) => keywordsOf(id).includes('INFANTRY') && battle().infos[id].models >= 13) ? null : 'discard';
+    case 'bringdown':
+      return squads(g, opp).some((id) => isVehicle(id)) ? null : 'discard';
+    case 'marked':
+      return squads(g, opp).length ? null : 'discard';
+    case 'behind':
+    case 'might':
+    case 'stronghold':
+    case 'storm':
+      return r1 ? 'reshuffle' : null;
+  }
+  return null;
+}
+
+function drawOne(g: Game, side: Side): SecKey | null {
+  const deck = g.ms.deck[side];
+  for (let guard = 0; guard < 40 && deck.length; guard++) {
+    const k = deck.shift()!;
+    const why = unusable(g, side, k);
+    if (!why) return k;
+    if (why === 'reshuffle') deck.splice(Math.floor(Math.random() * (deck.length + 1)), 0, k);
+  }
+  return null;
+}
+
+/** Elecciones del rival al robar ciertas cartas. */
+function* prepareCard(g: Game, side: Side, c: Card): MFlow {
+  const opp = other(side);
+  if (c.key === 'tempting') {
+    const nml = g.objs.filter((o) => objArea(o) === 'NML');
+    if (side === 'P') {
+      // el rival te da el que más le conviene: el más lejano a ti
+      const far = nml.sort((a, b) => nearestDist(g, 'P', b) - nearestDist(g, 'P', a))[0];
+      c.obj = far?.id;
+    } else if (nml.length) {
+      const a = yield {
+        title: 'A Tempting Target',
+        say: 'El rival ha robado A TEMPTING TARGET: TÚ eliges qué objetivo de tierra de nadie será su tentación. Elige el que más le cueste coger (lejos de él o bien defendido por ti).',
+        choice: nml.map((o) => ({ id: o.id, label: objLabel(g, o.id), tone: 'gold' as const })),
+        guide: nml[0].id,
+        mood: 'pensando',
+      };
+      c.obj = typeof a === 'string' && nml.some((o) => o.id === a) ? a : nml[0].id;
+    }
+  }
+  if (c.key === 'marked') {
+    const theirs = squads(g, opp);
+    if (side === 'P') {
+      // el rival protege lo que menos expone: sus 3 unidades más lejanas
+      c.alpha = theirs.sort((a, b) => nearestUnitDist(g, b, 'P') - nearestUnitDist(g, a, 'P')).slice(0, 3);
+      const rest = theirs.filter((x) => !c.alpha!.includes(x));
+      c.gamma = rest.sort((a, b) => nearestUnitDist(g, a, 'P') - nearestUnitDist(g, b, 'P'))[0] ?? null;
+    } else {
+      const chosen: string[] = [];
+      while (chosen.length < Math.min(3, theirs.length)) {
+        const left = theirs.filter((x) => !chosen.includes(x));
+        if (left.length + chosen.length <= 3) {
+          chosen.push(...left);
+          break;
+        }
+        const a = yield {
+          title: 'Marked for Death',
+          say: `El rival ha robado MARKED FOR DEATH: elige ${3 - chosen.length} de tus unidades como objetivos Alfa (si mata una, gana 5 PV). Elige las que estén más a salvo.`,
+          choice: left.map((id) => ({ id, label: unitName(id), tone: 'gold' as const })),
+          focus: left,
+          mood: 'pensando',
+        };
+        chosen.push(typeof a === 'string' && left.includes(a) ? a : left[0]);
+      }
+      c.alpha = chosen;
+      const rest = theirs.filter((x) => !chosen.includes(x));
+      c.gamma = rest.sort((a, b) => nearestUnitDist(g, a, 'E') - nearestUnitDist(g, b, 'E'))[0] ?? null;
+    }
+  }
+}
+
+function nearestDist(g: Game, side: Side, o: Pos): number {
+  return Math.min(99, ...squads(g, side).map((id) => Math.min(...squadModels(g, id).map((m) => Math.hypot(m.x - o.x, m.y - o.y)))));
+}
+
+function nearestUnitDist(g: Game, id: string, from: Side): number {
+  const A = squadModels(g, id);
+  return Math.min(99, ...squads(g, from).flatMap((f) => squadModels(g, f).flatMap((b) => A.map((a) => Math.hypot(a.x - b.x, a.y - b.y)))));
+}
+
+/** Al empezar tu turno (modo táctico): robas hasta tener 2 cartas. */
+export function* drawSecondaries(g: Game, side: Side): MFlow<Card[]> {
+  if (g.ms.secMode !== 'tactical') return [];
+  const drawn: Card[] = [];
+  while (g.ms.hand[side].length < 2) {
+    let k = drawOne(g, side);
+    if (!k) break;
+    if (g.ms.adaptLeft[side] > 0) {
+      const alt = drawOne(g, side);
+      if (alt) {
+        let keep = k;
+        if (side === 'P') {
+          const a = yield {
+            title: 'Adapt or Die',
+            say: `ADAPT OR DIE (te quedan ${g.ms.adaptLeft.P} usos): has robado ${SECONDARIES[k].name}. ¿Robas otra y eliges? Ya la he robado: ${SECONDARIES[alt].name}. Quédate con una.`,
+            choice: [
+              { id: k, label: SECONDARIES[k].name, hint: SECONDARIES[k].text },
+              { id: alt, label: SECONDARIES[alt].name, hint: SECONDARIES[alt].text },
+              { id: 'skip', label: 'Quedarme la primera sin gastar el uso', tone: 'gray' },
+            ],
+            mood: 'pensando',
+          };
+          if (a === alt) keep = alt;
+          if (a !== 'skip') g.ms.adaptLeft.P--;
+          const back = keep === k ? alt : k;
+          g.ms.deck.P.splice(Math.floor(Math.random() * (g.ms.deck.P.length + 1)), 0, back);
+        } else {
+          g.ms.adaptLeft.E--;
+          keep = aiPrefers(g, k, alt);
+          g.ms.deck.E.splice(Math.floor(Math.random() * (g.ms.deck.E.length + 1)), 0, keep === k ? alt : k);
+        }
+        k = keep;
+      }
+    }
+    const c: Card = { key: k };
+    yield* prepareCard(g, side, c);
+    g.ms.hand[side].push(c);
+    drawn.push(c);
+  }
+  return drawn;
+}
+
+/** La IA prefiere cartas sin acciones (no sabe hacerlas). */
+function aiPrefers(_g: Game, a: SecKey, b: SecKey): SecKey {
+  const bad = (k: SecKey) => (SECONDARIES[k].action ? 1 : 0);
+  return bad(a) <= bad(b) ? a : b;
+}
+
+// ───────────── evaluación de secundarias ─────────────
+
+type When = 'yourEnd' | 'eitherEnd' | 'oppEnd' | 'active';
+const WHEN: Record<SecKey, When> = {
+  tempting: 'eitherEnd',
+  recover: 'yourEnd',
+  assassination: 'eitherEnd',
+  cull: 'eitherEnd',
+  behind: 'yourEnd',
+  denial: 'yourEnd',
+  bringdown: 'eitherEnd',
+  cleanse: 'yourEnd',
+  might: 'eitherEnd',
+  stronghold: 'oppEnd',
+  fronts: 'yourEnd',
+  locus: 'yourEnd',
+  lines: 'yourEnd',
+  marked: 'eitherEnd',
+  prisoners: 'active',
+  overwhelming: 'active',
+  sabotage: 'oppEnd',
+  nml: 'yourEnd',
+  storm: 'yourEnd',
+};
+
+function evalCard(g: Game, side: Side, c: Card, turn: Side): { vp: number; why: string } {
+  const fixed = g.ms.secMode === 'fixed';
+  const opp = other(side);
+  const ev = g.ms.events.filter((e) => e.side === opp);
+  const mine = squads(g, side);
+  const theirs = squads(g, opp);
+  const done = g.ms.done.filter((d) => d.side === side);
+  const r = (vp: number, why: string) => ({ vp, why });
+  switch (c.key) {
+    case 'tempting':
+      return c.obj && g.control[c.obj] === side ? r(5, 'controlas el objetivo tentador') : r(0, '');
+    case 'recover': {
+      const n = done.filter((d) => d.key === 'recover' && g.units[d.unit]?.alive > 0).length;
+      return n >= 3 ? r(5, '3 unidades recuperaron suministros') : n === 2 ? r(3, '2 unidades recuperaron suministros') : r(0, '');
+    }
+    case 'assassination': {
+      const chars = ev.filter((e) => e.character);
+      if (fixed) return r(chars.reduce((s, e) => s + (e.charWounds >= 4 ? 4 : 3), 0), `${chars.length} personaje(s) eliminado(s)`);
+      if (chars.length) return r(5, 'un personaje enemigo cayó este turno');
+      if (charactersAlive(g, opp) === 0) return r(5, 'ya no le quedan personajes');
+      return r(0, '');
+    }
+    case 'cull': {
+      const n = ev.filter((e) => e.unit && e.horde).length;
+      return fixed ? r(n * 5, `${n} horda(s) destruida(s)`) : n ? r(5, 'una horda destruida') : r(0, '');
+    }
+    case 'behind': {
+      const n = mine.filter((id) => whollyIn(g, id, 'E', side)).length;
+      return n >= 2 ? r(4, `${n} unidades en la zona rival`) : n === 1 ? r(3, '1 unidad en la zona rival') : r(0, '');
+    }
+    case 'denial': {
+      const near = mine.some((id) => distToCenter(g, id) <= 3);
+      if (!near) return r(0, '');
+      const e = Math.min(99, ...theirs.map((id) => distToCenter(g, id)));
+      return e > 6 ? r(5, 'centro tuyo y sin enemigos a 6"') : e > 3 ? r(2, 'centro tuyo y sin enemigos a 3"') : r(0, '');
+    }
+    case 'bringdown': {
+      const big = ev.filter((e) => e.unit && e.big);
+      if (!fixed) return big.length ? r(4, 'un vehículo o monstruo destruido') : r(0, '');
+      return r(big.reduce((s, e) => s + 2 + (e.totalWounds >= 15 ? 2 : 0) + (e.totalWounds >= 20 ? 2 : 0), 0), `${big.length} vehículo(s)/monstruo(s)`);
+    }
+    case 'cleanse': {
+      const n = done.filter((d) => d.key === 'cleanse').length;
+      return n >= 2 ? r(fixed ? 4 : 5, `${n} objetivos purificados`) : n === 1 ? r(4, '1 objetivo purificado') : r(0, '');
+    }
+    case 'might': {
+      const a = mine.filter((id) => whollyIn(g, id, 'NML', side)).length;
+      const b = theirs.filter((id) => whollyIn(g, id, 'NML', opp)).length;
+      return a > b ? r(4, `${a} contra ${b} unidades en tierra de nadie`) : r(0, '');
+    }
+    case 'stronghold':
+      return g.round >= 2 && controlled(g, side, 'P').length ? r(3, 'tu fortaleza resiste') : r(0, '');
+    case 'fronts': {
+      const n = quarters(g, side);
+      return n >= 4 ? r(4, 'presencia en los 4 cuartos') : n === 3 ? r(2, 'presencia en 3 cuartos') : n === 2 ? r(1, 'presencia en 2 cuartos') : r(0, '');
+    }
+    case 'locus': {
+      const d = done.find((x) => x.key === 'locus');
+      if (!d || !g.units[d.unit] || g.units[d.unit].alive <= 0) return r(0, '');
+      if (anyIn(g, d.unit, 'E', side)) return r(4, 'locus en la zona rival');
+      if (distToCenter(g, d.unit) <= 6) return r(2, 'locus en el centro');
+      return r(0, '');
+    }
+    case 'lines': {
+      const home = controlled(g, side, 'P').length;
+      const nml = controlled(g, side, 'NML').length;
+      return home && nml ? r(4, 'tu zona y tierra de nadie') : nml ? r(2, 'un objetivo de tierra de nadie') : r(0, '');
+    }
+    case 'marked': {
+      const dead = ev.filter((e) => e.unit).map((e) => e.id);
+      if (c.alpha?.some((a) => dead.includes(a))) return r(5, 'cayó un objetivo Alfa');
+      if (c.gamma && dead.includes(c.gamma)) return r(2, 'cayó el objetivo Gamma');
+      return r(0, '');
+    }
+    case 'prisoners': {
+      const n = ev.filter((e) => e.unit && (!fixed || e.bodyguardOrTroop)).length;
+      return r(Math.min(5, n * 2), `${n} unidad(es) destruida(s)`);
+    }
+    case 'overwhelming': {
+      const n = ev.filter((e) => e.unit && e.startedOnObj).length;
+      return r(Math.min(5, n * 3), `${n} unidad(es) arrancada(s) de un objetivo`);
+    }
+    case 'sabotage': {
+      const d = done.find((x) => x.key === 'sabotage');
+      if (!d || !(g.units[d.unit]?.alive > 0)) return r(0, '');
+      return anyIn(g, d.unit, 'E', side) ? r(6, 'sabotaje en la zona rival') : r(3, 'sabotaje completado');
+    }
+    case 'nml': {
+      const n = controlled(g, side, 'NML').length;
+      return n >= 2 ? r(5, `${n} objetivos de tierra de nadie`) : n === 1 ? r(2, '1 objetivo de tierra de nadie') : r(0, '');
+    }
+    case 'storm': {
+      const stolen = g.objs.some((o) => g.ms.startControl[o.id] === opp && g.control[o.id] === side);
+      if (stolen) return r(4, 'le has arrebatado un objetivo');
+      const oppHad = g.objs.some((o) => g.ms.startControl[o.id] === opp);
+      const fresh = g.objs.some((o) => g.ms.startControl[o.id] !== side && g.control[o.id] === side);
+      return g.round >= 2 && !oppHad && fresh ? r(4, 'objetivo nuevo sin rival que defender') : r(0, '');
+    }
+  }
+  void turn;
+  return r(0, '');
+}
+
+/** Puntúa las secundarias de ambos bandos al final del turno de `turn`. */
+export function scoreSecondaries(g: Game, turn: Side): { side: Side; name: string; vp: number; why: string }[] {
+  const out: { side: Side; name: string; vp: number; why: string }[] = [];
+  for (const side of ['P', 'E'] as Side[]) {
+    const keep: Card[] = [];
+    for (const c of g.ms.hand[side]) {
+      const w = WHEN[c.key];
+      const applies = w === 'eitherEnd' || w === 'active' || (w === 'yourEnd' && side === turn) || (w === 'oppEnd' && side !== turn);
+      if (!applies) {
+        keep.push(c);
+        continue;
+      }
+      const { vp, why } = evalCard(g, side, c, turn);
+      const got = vp ? addVP(g, side, 'sec', vp, `${SECONDARIES[c.key].name}: ${why}`) : 0;
+      if (got) out.push({ side, name: SECONDARIES[c.key].name, vp: got, why });
+      // las tácticas se descartan al cumplirse; las fijas se quedan toda la partida
+      if (!(vp && g.ms.secMode === 'tactical')) keep.push(c);
+    }
+    g.ms.hand[side] = keep;
+  }
+  return out;
+}
+
+// ───────────── acciones ─────────────
+
+export interface ActionOffer {
+  key: string;
+  label: string;
+  hint: string;
+  obj?: string;
+  area?: Area;
+}
+
+/** Acciones que puede empezar esta unidad ahora (Fase de Disparo). */
+export function actionOffers(g: Game, id: string, side: Side): ActionOffer[] {
+  const u = g.units[id];
+  const out: ActionOffer[] = [];
+  const busy = g.ms.actions.some((a) => a.unit === id) || g.ms.done.some((d) => d.unit === id);
+  const pride = g.ms.twist === 'pride' && isBattleline(id);
+  if (busy || u.shot || u.fellBack || (u.advanced && !pride)) return out;
+  const awayObjs = objInRange(g, id).filter((o) => objZoneFor(o, side) !== 'P');
+  const prim = PRIMARIES[g.ms.primary].action;
+  if (prim && (prim.key !== 'burn' || g.round >= 2)) {
+    for (const o of awayObjs) {
+      if (g.ms.actions.some((a) => a.obj === o.id && a.side === side)) continue;
+      if (prim.key === 'terraform' && g.ms.terra[o.id] === side) continue;
+      out.push({ key: prim.key, label: `${prim.label} (${objLabel(g, o.id)})`, hint: prim.hint, obj: o.id });
+    }
+  }
+  for (const c of g.ms.hand[side]) {
+    const def = SECONDARIES[c.key];
+    if (!def.action) continue;
+    if (c.key === 'cleanse') {
+      for (const o of awayObjs) {
+        if (g.ms.actions.some((a) => a.key === 'cleanse' && a.obj === o.id)) continue;
+        out.push({ key: 'cleanse', label: `${def.action.label} (${objLabel(g, o.id)})`, hint: def.action.hint, obj: o.id });
+      }
+    }
+    if (c.key === 'locus' && !g.ms.actions.some((a) => a.key === 'locus' && a.side === side)) out.push({ key: 'locus', ...def.action });
+    if (c.key === 'sabotage' && !g.ms.actions.some((a) => a.key === 'sabotage' && a.side === side) && inTerrain(g, id) && !anyIn(g, id, 'P', side)) {
+      out.push({ key: 'sabotage', ...def.action });
+    }
+    if (c.key === 'recover') {
+      const used = g.ms.actions.filter((a) => a.key === 'recover' && a.side === side).map((a) => a.area);
+      for (const area of ['P', 'NML', 'E'] as Area[]) {
+        if (!used.includes(area) && whollyIn(g, id, area, side)) {
+          out.push({ key: 'recover', label: def.action.label, hint: `${def.action.hint} · ahora cuenta: ${area === 'P' ? 'tu zona' : area === 'E' ? 'zona rival' : 'tierra de nadie'}`, area });
+        }
+      }
+    }
+  }
+  const ch = g.ms.challenger[side];
+  if (ch && g.ms.chUse[side] === 'mission' && CH_ACTIONS[ch] && !g.ms.scored.some((s) => s.side === side && s.round === g.round && s.text.startsWith(CHALLENGERS[ch].name))) {
+    const act = CH_ACTIONS[ch]!;
+    const ok =
+      (ch === 'comms' && minFriendDist(g, id, side) > 15) ||
+      (ch === 'extraction' && !anyIn(g, id, 'P', side) && edgePoints(g, id).every((p) => Math.min(p.x, p.y, W - p.x, H - p.y) <= 9)) ||
+      (ch === 'selfpres' && !g.ms.actions.some((a) => a.key === 'selfpres' && a.side === side));
+    if (ok) out.push({ key: ch, label: act.label, hint: act.hint });
+  }
+  return out;
+}
+
+/** Empieza una acción. Devuelve el texto para el jugador. */
+export function startAction(g: Game, side: Side, id: string, off: ActionOffer): string {
+  const u = g.units[id];
+  const pride = g.ms.twist === 'pride' && isBattleline(id);
+  if (!pride) u.shot = true; // quien hace una acción no dispara
+  if (off.key === 'comms' || off.key === 'extraction') {
+    const got = addVP(g, side, 'sec', 3, `${CHALLENGERS[off.key as ChKey].name}: acción completada`);
+    return `${CHALLENGERS[off.key as ChKey].name}: acción completada al momento. +${got} PV.`;
+  }
+  g.ms.actions.push({ side, key: off.key, unit: id, obj: off.obj, area: off.area, round: g.round, until: off.key === 'burn' || off.key === 'sabotage' ? 'oppTurn' : 'turn' });
+  return `${unitName(id)} empieza la acción: ${off.label.replace(/^\S+\s/, '')}. ${off.key === 'burn' || off.key === 'sabotage' ? 'Se completa al final del PRÓXIMO turno rival si sigue ahí.' : 'Se completa al final de este turno si sigue ahí.'}${pride ? ' (Martial Pride: aún puede disparar.)' : ' Ya no podrá disparar este turno.'}`;
+}
+
+/** Al final del turno de `turn`: completa las acciones que tocan. */
+export function completeActions(g: Game, turn: Side): string[] {
+  const out: string[] = [];
+  const keep: PendingAction[] = [];
+  for (const a of g.ms.actions) {
+    const due = (a.until === 'turn' && a.side === turn) || (a.until === 'oppTurn' && a.side !== turn);
+    if (!due) {
+      keep.push(a);
+      continue;
+    }
+    const u = g.units[a.unit];
+    const alive = u && u.alive > 0 && onTable(u);
+    const stillOn = a.obj ? alive && objInRange(g, a.unit).some((o) => o.id === a.obj) && g.control[a.obj] === a.side : alive;
+    const who = a.side === 'P' ? '' : 'El rival: ';
+    if (!stillOn) {
+      out.push(`${who}la acción de ${unitName(a.unit)} falla (ya no está o no controla el objetivo).`);
+      continue;
+    }
+    switch (a.key) {
+      case 'burn': {
+        const o = g.objs.find((x) => x.id === a.obj)!;
+        const zone = objZoneFor(o, a.side);
+        g.objs = g.objs.filter((x) => x.id !== a.obj);
+        delete g.control[a.obj!];
+        const got = zone === 'P' ? 0 : addVP(g, a.side, 'prim', zone === 'E' ? 10 : 5, 'Scorched Earth: objetivo quemado');
+        out.push(`${who}🔥 ${unitName(a.unit)} quema el objetivo: desaparece de la mesa. +${got} PV.`);
+        break;
+      }
+      case 'terraform':
+        g.ms.terra[a.obj!] = a.side;
+        out.push(`${who}🌋 ${unitName(a.unit)} terraforma el objetivo (1 PV por turno mientras exista).`);
+        break;
+      case 'selfpres':
+        if (minEnemyDist(g, a.unit, a.side) > 18) {
+          const got = addVP(g, a.side, 'sec', 3, 'Self Preservation: acción completada');
+          out.push(`${who}🛡 ${unitName(a.unit)} se pone a salvo: +${got} PV.`);
+        } else out.push(`${who}Self Preservation falla: hay enemigos a 18".`);
+        break;
+      default:
+        g.ms.done.push({ side: a.side, key: a.key, unit: a.unit, obj: a.obj, area: a.area });
+        out.push(`${who}${unitName(a.unit)} completa la acción ${SECONDARIES[a.key as SecKey]?.name ?? a.key}.`);
+    }
+  }
+  g.ms.actions = keep;
+  return out;
+}
+
+/** La unidad deja de hacer su acción si se mueve (carga, retirada...). */
+export function cancelActionsOf(g: Game, id: string) {
+  g.ms.actions = g.ms.actions.filter((a) => a.unit !== id);
+}
+
+// ───────────── Challenger ─────────────
+
+/** ¿Le toca carta Challenger? (desde la ronda 2, a quien vaya 6+ PV por detrás) */
+export function challengerDue(g: Game, side: Side): boolean {
+  return g.ms.challengerOn && g.round >= 2 && g.vp[other(side)] - g.vp[side] >= 6;
+}
+
+export function scoreChallenger(g: Game, side: Side): { vp: number; why: string } | null {
+  const ch = g.ms.challenger[side];
+  if (!ch || g.ms.chUse[side] !== 'mission') return null;
+  const opp = other(side);
+  const ev = g.ms.events.filter((e) => e.side === opp);
+  let vp = 0;
+  let why = '';
+  switch (ch) {
+    case 'attrition':
+      if (ev.some((e) => e.unit)) [vp, why] = [3, 'destruiste una unidad'];
+      break;
+    case 'dugin': {
+      const n = controlled(g, side).length;
+      [vp, why] = [Math.min(3, n), `${n} objetivo(s)`];
+      break;
+    }
+    case 'focused':
+      if (Object.entries(g.ms.hits).some(([t, list]) => g.units[t]?.side === opp && list.filter((a) => g.units[a]?.side === side).length >= 2)) [vp, why] = [3, 'fuego concentrado'];
+      break;
+    case 'overline':
+      if (squads(g, side).some((id) => anyIn(g, id, 'E', side))) [vp, why] = [3, 'has cruzado la línea'];
+      break;
+    case 'sow': {
+      const units = new Set(ev.map((e) => e.id));
+      // también cuentan las miniaturas sueltas: unidades rivales heridas con bajas
+      for (const u of Object.values(g.units)) if (u.side === opp && g.ms.hits[u.id]?.length && u.alive < u.max) units.add(u.id);
+      if (units.size >= 2) [vp, why] = [3, 'bajas en dos o más unidades'];
+      break;
+    }
+    case 'zone': {
+      const areas: string[] = [];
+      const used = new Set<string>();
+      const test = (name: string, f: (id: string) => boolean) => {
+        const id = squads(g, side).find((x) => !used.has(x) && f(x));
+        if (id) {
+          used.add(id);
+          areas.push(name);
+        }
+      };
+      test('tu zona', (id) => whollyIn(g, id, 'P', side));
+      test('centro', (id) => squadModels(g, id).every((m) => Math.hypot(m.x - CENTER.x, m.y - CENTER.y) + m.r <= 6));
+      test('tierra de nadie', (id) => whollyIn(g, id, 'NML', side));
+      test('zona rival', (id) => whollyIn(g, id, 'E', side));
+      [vp, why] = [Math.min(3, areas.length), areas.join(', ')];
+      break;
+    }
+  }
+  if (!vp) return null;
+  const got = addVP(g, side, 'sec', vp, `${CHALLENGERS[ch].name}: ${why}`);
+  return got ? { vp: got, why } : null;
+}
+
+export function drawChallenger(): ChKey {
+  return pick(Object.keys(CHALLENGERS) as ChKey[]);
+}
+
+export type { Choice };

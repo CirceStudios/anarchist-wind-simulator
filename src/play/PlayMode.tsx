@@ -7,6 +7,7 @@ import { DiceTray } from '../tutorial/TutorialMode';
 import { BattleConfig, battle, commanderFor, DEFAULT_CONFIG, LOADOUT_OPTIONS, MAPS, SCENARIOS } from './battle';
 import { Chronicle, DEFAULT_NAMES, fame, loadChronicle, nextMission, recordBattle, saveChronicle, BattleRecord } from './chronicle';
 import { actionsFor, advice, analysis, Answer, Step } from './flow';
+import * as Mi from './missions';
 import { clearCurrent, loadCurrent, loadReplays, SavedGame, saveCurrent, Session, storeReplay } from './session';
 import {
   bodyguards,
@@ -45,7 +46,7 @@ const MAP_NAME: Record<DeploymentMapType, string> = {
 function loadConfig(): BattleConfig {
   try {
     const c = JSON.parse(localStorage.getItem(CONFIG_KEY) ?? 'null');
-    if (c && typeof c.scenario === 'number') return { ...DEFAULT_CONFIG, ...c, loadout: { ...DEFAULT_CONFIG.loadout, ...c.loadout } };
+    if (c && typeof c.scenario === "number") return { ...DEFAULT_CONFIG, ...c, loadout: { ...DEFAULT_CONFIG.loadout, ...c.loadout }, mission: { ...DEFAULT_CONFIG.mission, ...c.mission } };
   } catch {
     /* config por defecto */
   }
@@ -364,7 +365,7 @@ export default function PlayMode({ onExit }: Props) {
   const rings: Ring[] = [...(step?.rings ?? [])];
   if (g && step?.pickPoint) {
     const head = g.units[squadOf(g, step.pickPoint.unit)];
-    if (step.pickPoint.mode !== 'deep' && step.pickPoint.mode !== 'deploy') rings.push({ at: { x: head.x, y: head.y }, r: step.pickPoint.max, color: 'green', label: `${step.pickPoint.max}"`, dashed: true });
+    if (!['deep', 'deploy', 'edge'].includes(step.pickPoint.mode)) rings.push({ at: { x: head.x, y: head.y }, r: step.pickPoint.max, color: 'green', label: `${step.pickPoint.max}"`, dashed: true });
   }
   if (g && step?.free && selected && g.phase === 'CARGA' && g.units[selected]?.side === 'P') {
     rings.push({ at: squadOf(g, selected), r: 12, color: 'red', label: '12"', dashed: true });
@@ -373,7 +374,7 @@ export default function PlayMode({ onExit }: Props) {
   const posOf = (ref: string | Pos | undefined): Pos => {
     if (!ref || !g) return { x: 30, y: 41 }; // sin nada que señalar, se aparta abajo
     if (typeof ref !== 'string') return ref;
-    const o = battle().objectives.find((x) => x.id === ref);
+    const o = g.objs.find((x) => x.id === ref);
     if (o) return o;
     const u = g.units[ref];
     if (!u || u.reserve) return { x: 5, y: 4 };
@@ -452,8 +453,12 @@ export default function PlayMode({ onExit }: Props) {
             <span className="rounded-md bg-white/5 px-2.5 py-1 font-bold">
               Ronda {g.round}/{ROUNDS} · {g.turn === 'P' ? 'Tu turno' : 'Turno rival'} · {PHASE_NAME[g.phase]}
             </span>
-            <span className="rounded-md bg-red-950/60 px-2.5 py-1 font-bold text-red-200">Tú {g.vp.P} PV</span>
-            <span className="rounded-md bg-blue-950/60 px-2.5 py-1 font-bold text-blue-200">Rival {g.vp.E} PV</span>
+            <span className="rounded-md bg-red-950/60 px-2.5 py-1 font-bold text-red-200" title={`Primaria ${g.ms.vpPrim.P} · Secundarias ${g.ms.vpSec.P}`}>
+              Tú {g.vp.P} PV
+            </span>
+            <span className="rounded-md bg-blue-950/60 px-2.5 py-1 font-bold text-blue-200" title={`Primaria ${g.ms.vpPrim.E} · Secundarias ${g.ms.vpSec.E}`}>
+              Rival {g.vp.E} PV
+            </span>
             <span className="text-xs text-slate-400">
               Objetivos: {objectivesHeld(g, 'P')} tuyos · {objectivesHeld(g, 'E')} suyos · {DIFFICULTY[g.difficulty].label} · {g.cfg.map}
             </span>
@@ -539,7 +544,7 @@ export default function PlayMode({ onExit }: Props) {
                 objectiveControl={g.control}
                 units={b!.units}
                 terrain={b!.terrain}
-                objectives={b!.objectives}
+                objectives={g.objs}
                 map={g.cfg.map}
                 highlight={g.phase === 'DESPLIEGUE' ? 'zones' : undefined}
               />
@@ -695,6 +700,7 @@ export default function PlayMode({ onExit }: Props) {
             </div>
           )}
           {g && selected && <UnitPanel g={g} id={selected} actions={actions} onAction={startAction} />}
+          {g && <MissionPanel g={g} />}
           {lastRoll && !revealing && <DiceTray key={JSON.stringify(lastRoll.result.headline) + (step?.title ?? '')} result={lastRoll.result} enemy={!!lastRoll.enemy} />}
           {!selected && !lastRoll && (
             <div className="rounded-xl border border-dashed border-white/10 p-4 text-sm text-slate-500">
@@ -703,6 +709,83 @@ export default function PlayMode({ onExit }: Props) {
           )}
         </aside>
       </main>
+    </div>
+  );
+}
+
+function MissionPanel({ g }: { g: Game }) {
+  const ms = g.ms;
+  const prim = Mi.PRIMARIES[ms.primary];
+  const card = (c: Mi.Card, mine: boolean, i: number) => {
+    const d = Mi.describeCard(g, c);
+    return (
+      <div key={i} className={`rounded-lg border px-2.5 py-1.5 ${mine ? 'border-amber-500/40 bg-amber-950/30' : 'border-blue-500/30 bg-blue-950/30'}`}>
+        <div className={`text-[13px] font-bold ${mine ? 'text-amber-200' : 'text-blue-200'}`}>{d.name}</div>
+        <div className="text-[11px] leading-snug text-slate-300">{d.text}</div>
+      </div>
+    );
+  };
+  const pending = ms.actions.filter((a) => a.side === 'P');
+  const ch = ms.challenger.P;
+  return (
+    <div className="rounded-xl border border-white/10 bg-black/30 p-3">
+      <div className="mb-1 flex items-baseline justify-between">
+        <div className="font-display text-sm font-bold uppercase tracking-wider text-slate-200">Misión</div>
+        <div className="text-[11px] text-slate-400">
+          Primaria {ms.vpPrim.P}-{ms.vpPrim.E} · Secundarias {ms.vpSec.P}-{ms.vpSec.E}
+        </div>
+      </div>
+      <div className="mb-2 rounded-lg bg-white/5 px-2.5 py-1.5">
+        <div className="text-[13px] font-bold text-emerald-300">Primaria: {prim.name}</div>
+        <div className="text-[11px] leading-snug text-slate-300">{prim.text}</div>
+        {ms.primary === 'supply' && (
+          <div className="mt-0.5 text-[11px] text-amber-300">
+            Alfa: {ms.supply.alpha ? Mi.objLabel(g, ms.supply.alpha) : '—'} (se va en la ronda 4) · Omega: {ms.supply.omega ? Mi.objLabel(g, ms.supply.omega) : '—'} (ronda 5)
+          </div>
+        )}
+        {ms.primary === 'terraform' && Object.keys(ms.terra).length > 0 && (
+          <div className="mt-0.5 text-[11px] text-amber-300">
+            Terraformados:{' '}
+            {Object.entries(ms.terra)
+              .map(([o, sd]) => `${Mi.objLabel(g, o)} (${sd === 'P' ? 'tuyo' : 'rival'})`)
+              .join(' · ')}
+          </div>
+        )}
+      </div>
+      {ms.twist && (
+        <div className="mb-2 rounded-lg border border-purple-500/40 bg-purple-950/30 px-2.5 py-1.5">
+          <div className="text-[13px] font-bold text-purple-200">Giro: {Mi.TWISTS[ms.twist].name}</div>
+          <div className="text-[11px] leading-snug text-slate-300">{Mi.TWISTS[ms.twist].text}</div>
+        </div>
+      )}
+      <div className="mb-1 text-[11px] font-bold uppercase text-amber-300">Tus secundarias {ms.secMode === 'fixed' ? '(fijas)' : '(tácticas)'}</div>
+      <div className="mb-2 flex flex-col gap-1">{ms.hand.P.length ? ms.hand.P.map((c, i) => card(c, true, i)) : <div className="text-[11px] text-slate-500">Robarás al empezar tu turno.</div>}</div>
+      {ch && (
+        <div className="mb-2 rounded-lg border border-yellow-400/50 bg-yellow-950/30 px-2.5 py-1.5">
+          <div className="text-[13px] font-bold text-yellow-200">
+            Challenger: {ms.chUse.P === 'strat' ? `${Mi.CHALLENGERS[ch].strat}${ms.chStratUsed.P ? ' (usada)' : ' (0 PM, ver acciones de tus unidades)'}` : Mi.CHALLENGERS[ch].name}
+          </div>
+          <div className="text-[11px] leading-snug text-slate-300">{ms.chUse.P === 'strat' ? Mi.CHALLENGERS[ch].stratText : Mi.CHALLENGERS[ch].text}</div>
+        </div>
+      )}
+      {pending.length > 0 && (
+        <div className="mb-2 text-[11px] text-purple-200">Acciones en curso: {pending.map((a) => `${g.units[a.unit]?.name} (${a.key})`).join(' · ')}</div>
+      )}
+      <div className="mb-1 text-[11px] font-bold uppercase text-blue-300">Secundarias del rival</div>
+      <div className="flex flex-col gap-1">{ms.hand.E.length ? ms.hand.E.map((c, i) => card(c, false, i)) : <div className="text-[11px] text-slate-500">—</div>}</div>
+      {ms.scored.length > 0 && (
+        <details className="mt-2 text-[11px] text-slate-400">
+          <summary className="cursor-pointer">Historial de puntos ({ms.scored.length})</summary>
+          {ms.scored
+            .slice()
+            .reverse()
+            .map((x, i) => (
+              <div key={i} className={x.side === 'P' ? 'text-red-200' : 'text-blue-200'}>
+                R{x.round} · {x.side === 'P' ? 'Tú' : 'Rival'} +{x.vp} · {x.text}
+              </div>
+            ))}
+        </details>
+      )}
     </div>
   );
 }
@@ -843,7 +926,7 @@ function Setup({
               <div className="mb-2 font-display text-xs font-bold uppercase tracking-widest text-emerald-400">Informe de misión</div>
               {nextMission(chronicle, sc.faction, cmd.name)}
               <div className="mt-2 text-emerald-300/80">
-                Comandante rival: {cmd.name} · su regla: {cmd.mark} · 5 rondas · 5 PV por objetivo al final de cada turno (desde la ronda 2).
+                Comandante rival: {cmd.name} · su regla: {cmd.mark} · 5 rondas · primaria (máx. 50 PV) + secundarias (máx. 40 PV) del mazo de misiones 2025.
               </div>
             </div>
 
@@ -894,6 +977,8 @@ function Setup({
                 </div>
               </div>
             </div>
+
+            <MissionSetup config={config} setConfig={setConfig} />
 
             <div className="rounded-xl border border-white/10 bg-black/30 p-4">
               <div className={section}>Tu lista</div>
@@ -1008,6 +1093,84 @@ function Setup({
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+function MissionSetup({ config, setConfig }: { config: BattleConfig; setConfig: (c: BattleConfig) => void }) {
+  const mc = { ...Mi.DEFAULT_MISSION, ...config.mission };
+  const set = (m: Partial<Mi.MissionConfig>) => setConfig({ ...config, mission: { ...mc, ...m } });
+  const sel = 'w-full rounded-lg border border-white/15 bg-[#11171d] px-2 py-1.5 text-sm';
+  return (
+    <div className="rounded-xl border border-white/10 bg-black/30 p-4">
+      <div className="mb-2 font-display text-sm font-bold uppercase tracking-wider text-slate-300">Misión (mazo 2025)</div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="text-xs text-slate-400">
+          Primaria
+          <select value={mc.primary} onChange={(e) => set({ primary: e.target.value as Mi.MissionConfig['primary'] })} className={sel}>
+            <option value="random">🎲 Al azar</option>
+            {(Object.keys(Mi.PRIMARIES) as Mi.PrimKey[]).map((k) => (
+              <option key={k} value={k}>
+                {Mi.PRIMARIES[k].name}
+              </option>
+            ))}
+          </select>
+          {mc.primary !== 'random' && <span className="mt-1 block text-[11px] text-slate-400">{Mi.PRIMARIES[mc.primary].text}</span>}
+        </label>
+        <label className="text-xs text-slate-400">
+          Giro (Twist)
+          <select value={mc.twist} onChange={(e) => set({ twist: e.target.value as Mi.MissionConfig['twist'] })} className={sel}>
+            <option value="none">Sin giro</option>
+            <option value="random">🎲 Al azar</option>
+            {(Object.keys(Mi.TWISTS) as Mi.TwistKey[]).map((k) => (
+              <option key={k} value={k}>
+                {Mi.TWISTS[k].name}
+              </option>
+            ))}
+          </select>
+          {mc.twist !== 'none' && mc.twist !== 'random' && <span className="mt-1 block text-[11px] text-slate-400">{Mi.TWISTS[mc.twist].text}</span>}
+        </label>
+      </div>
+      <div className="mt-3 text-xs text-slate-400">Secundarias</div>
+      <div className="mt-1 flex flex-wrap gap-1.5">
+        {(['tactical', 'fixed'] as const).map((m) => (
+          <button key={m} onClick={() => set({ secMode: m })} className={`rounded-lg border px-3 py-1.5 text-left ${mc.secMode === m ? 'border-red-500 bg-red-950/50' : 'border-white/10 hover:bg-white/5'}`}>
+            <div className="text-sm font-bold">{m === 'tactical' ? 'Tácticas' : 'Fijas'}</div>
+            <div className="text-[11px] text-slate-400">{m === 'tactical' ? 'robas 2 cartas; al cumplirlas, otras nuevas' : 'eliges 2 para toda la partida'}</div>
+          </button>
+        ))}
+      </div>
+      {mc.secMode === 'fixed' && (
+        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+          {[0, 1].map((i) => (
+            <select
+              key={i}
+              value={mc.fixed[i]}
+              onChange={(e) => {
+                const f = [...mc.fixed] as [Mi.SecKey, Mi.SecKey];
+                f[i] = e.target.value as Mi.SecKey;
+                if (f[0] !== f[1]) set({ fixed: f });
+              }}
+              className={sel}
+            >
+              {Mi.FIXED_SECONDARIES.map((k) => (
+                <option key={k} value={k} disabled={mc.fixed[1 - i] === k}>
+                  {Mi.SECONDARIES[k].name}
+                </option>
+              ))}
+            </select>
+          ))}
+          {mc.fixed.map((k) => (
+            <div key={k} className="text-[11px] text-slate-400">
+              <b className="text-slate-300">{Mi.SECONDARIES[k].name}:</b> {Mi.SECONDARIES[k].fixedText ?? Mi.SECONDARIES[k].text}
+            </div>
+          ))}
+        </div>
+      )}
+      <label className="mt-3 flex cursor-pointer items-center gap-2 text-sm">
+        <input type="checkbox" checked={mc.challenger} onChange={(e) => set({ challenger: e.target.checked })} className="h-4 w-4 accent-red-600" />
+        Cartas Challenger (quien va 6+ PV por detrás roba una para remontar)
+      </label>
     </div>
   );
 }
