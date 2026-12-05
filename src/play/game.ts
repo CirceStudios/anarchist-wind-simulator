@@ -539,12 +539,11 @@ export function checkDestination(g: Game, id: string, dest: Pos, max: number, mo
       return `Los refuerzos tienen que caer a MÁS de 9" de cualquier enemigo (${u.name} está a ${d.toFixed(1)}").`;
     }
   }
-  const kw = keywordsOf(head.id);
-  const bulky = kw.includes('MOUNTED') || kw.includes('VEHICLE') || kw.includes('MONSTER');
+  const bulky = tooBigForRuins(head.id);
   for (const { t, P, hard } of terrain()) {
     if (hard && ms.some((m) => circleHitsPoly(m, P))) return `No puedes acabar encima de ${t.name.toLowerCase()}.`;
     if (!hard && bulky && ms.some((m) => circleHitsPoly(m, P))) {
-      return `${head.name} es demasiado grande para meterse en una ruina (solo la INFANTERÍA entra).`;
+      return `${head.name} es demasiado grande para meterse en una ruina (solo entran la INFANTERÍA, el Lord Discordant y los vehículos).`;
     }
   }
   return null;
@@ -611,9 +610,15 @@ export function autoDeploy(g: Game, side: Side) {
   }
 }
 
-function checkTerrain(id: string, ms: Circle[]): string | null {
+/** Monstruos siempre; el Lord Discordant (MOUNTED) y los vehículos solo con la regla de la casa desactivada. */
+function tooBigForRuins(id: string): boolean {
   const kw = keywordsOf(id);
-  const bulky = kw.includes('MOUNTED') || kw.includes('VEHICLE') || kw.includes('MONSTER');
+  if (kw.includes('MONSTER')) return true;
+  return !battle().cfg.heavyInRuins && (kw.includes('MOUNTED') || kw.includes('VEHICLE'));
+}
+
+function checkTerrain(id: string, ms: Circle[]): string | null {
+  const bulky = tooBigForRuins(id);
   for (const { P, hard } of terrain()) {
     if ((hard || bulky) && ms.some((m) => circleHitsPoly(m, P))) return 'terreno';
   }

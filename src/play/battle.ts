@@ -37,6 +37,7 @@ export interface BattleConfig {
   loadout: Record<string, string>;
   deploy: boolean; // despliegue propio antes de empezar
   mission: MissionConfig;
+  heavyInRuins?: boolean; // el Lord Discordant y los vehículos pueden atravesar ruinas y quedarse dentro (partidas guardadas antiguas: no)
 }
 
 export const DEFAULT_CONFIG: BattleConfig = {
