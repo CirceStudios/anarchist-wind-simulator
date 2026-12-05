@@ -773,7 +773,14 @@ export function planAttack(g: Game, id: string, target: string, type: 'RANGED' |
 export function attack(g: Game, id: string, target: string, type: 'RANGED' | 'MELEE', o: AttackOpts = {}) {
   const plan = planAttack(g, id, target, type, o);
   const toLeader = !!o.precision && hasLeader(g.units[target]);
-  const result = resolveRoll({ kind: 'attack', weapons: plan.weapons, target: targetOf(g, target, toLeader), mods: plan.mods });
+  const tp = targetOf(g, target, toLeader);
+  const t = g.units[target];
+  const before = { alive: t.alive, max: t.max };
+  const result = resolveRoll({ kind: 'attack', weapons: plan.weapons, target: tp, mods: plan.mods });
+  // quién empuña cada arma (para la Sala de Resolución); no toca los dados
+  const crew = members(g, id);
+  const owners = plan.weapons.map((w) => (crew.find((m) => weaponsOf(m, type, { all: true }).some((x) => x.id === w.id)) ?? crew[0])?.id ?? id);
+  result.ctx = { kind: 'attack', attacker: id, defender: target, type, weapons: plan.weapons, owners, target: tp, mods: plan.mods, notes: plan.notes, precision: toLeader, before };
   const outcome = applyResult(g, target, result, id, toLeader);
   return { plan, result, outcome };
 }

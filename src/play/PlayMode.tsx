@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { officialObjectives, officialTerrain } from '../data/officialMaps';
 import { DeploymentMapType } from '../types/warhammer';
 import { BOARD_UNITS, Placement, Pos, Ring } from '../tutorial/scenes';
 import TutorialBoard, { MINI_PHOTOS, unitRadius } from '../tutorial/TutorialBoard';
+import ResolutionRoom, { BANNER_ART, loadSpeed, saveSpeed, Speed } from './ResolutionRoom';
 import { DiceTray } from '../tutorial/TutorialMode';
 import { BattleConfig, battle, commanderFor, DEFAULT_CONFIG, LOADOUT_OPTIONS, MAPS, SCENARIOS } from './battle';
 import { Chronicle, DEFAULT_NAMES, fame, loadChronicle, nextMission, recordBattle, saveChronicle, BattleRecord } from './chronicle';
@@ -23,6 +24,7 @@ import {
   ROUNDS,
   squadOf,
   statsOf,
+  unitName,
   woundsLeft,
 } from './game';
 import * as sfx from './sfx';
@@ -103,11 +105,29 @@ export default function PlayMode({ onExit }: Props) {
   const [effects, setEffects] = useState(sfx.isSfxOn());
   const [report, setReport] = useState<BattleRecord | null>(null);
   const quiet = useRef(false); // tras deshacer, no repetir sonidos ni redobles
+  const [speed, setSpeedState] = useState<Speed>(() => loadSpeed());
+  const setSpeed = (v: Speed) => {
+    setSpeedState(v);
+    saveSpeed(v);
+  };
+  const [roomBusy, setRoomBusy] = useState(false); // la Sala de Resolución está animando
 
   const session = sessionRef.current;
   const g = session?.g ?? null;
   const busy = !!session?.busy;
   const running = !!session && !session.done;
+  // Las tiradas se resuelven en la Sala (salvo las que piden clic en el tablero, como Avanzar)
+  const inRoom = !!g && !!step?.roll && !step.pickPoint && !step.pickUnit && !step.free;
+  const stepCounter = useRef(0);
+  const stepKey = useMemo(() => ({ n: ++stepCounter.current }), [step]); // remonta la Sala en cada paso
+  const impact = useCallback(() => {
+    const st = sessionRef.current?.step;
+    if (!st?.boom) return;
+    sfx.boom();
+    setShake((n) => n + 1);
+    setFlash((n) => n + 1);
+    if (sessionRef.current?.g.units[st.boom]?.side === 'P') setTimeout(() => sfx.scream(), 350);
+  }, []);
 
   // En el menú suena Wind of Anarchy (si el navegador lo permite sin clic, si no, al primer clic).
   useEffect(() => {
@@ -246,10 +266,10 @@ export default function PlayMode({ onExit }: Props) {
 
   // Repetición automática
   useEffect(() => {
-    if (!replay?.playing || revealing) return;
+    if (!replay?.playing || revealing || roomBusy) return;
     const t = setTimeout(replayForward, step?.roll ? 2200 : step?.free ? 500 : 1100);
     return () => clearTimeout(t);
-  }, [replay, revealing, step, replayForward]);
+  }, [replay, revealing, roomBusy, step, replayForward]);
 
   // Efectos de cada paso: dados, momentos cinematográficos, explosiones, radio, música.
   useEffect(() => {
@@ -273,6 +293,11 @@ export default function PlayMode({ onExit }: Props) {
       setFlash((n) => n + 1);
       if (sessionRef.current?.g.units[step.boom]?.side === 'P') setTimeout(() => sfx.scream(), 350);
     };
+    if (step.roll && !step.pickPoint && !step.pickUnit && !step.free) {
+      setLastRoll(step.roll); // la Sala se encarga de dados, redoble y explosión
+      if (step.sound === 'scream' && !step.boom) sfx.scream();
+      return;
+    }
     if (step.roll) {
       setLastRoll(step.roll);
       if (step.roll.cinematic) {
@@ -310,13 +335,14 @@ export default function PlayMode({ onExit }: Props) {
 
   // Modo automático: los pasos sin decisiones avanzan solos.
   useEffect(() => {
-    if (!auto || !step || interactive || revealing || !running) return;
+    if (!auto || !step || interactive || revealing || roomBusy || !running) return;
     const t = setTimeout(() => advance(), step.roll ? 3200 : 2200);
     return () => clearTimeout(t);
-  }, [auto, step, interactive, revealing, advance]);
+  }, [auto, step, interactive, revealing, roomBusy, advance]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (inRoom && !((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z')) return; // la Sala tiene su teclado
       if (replayRef.current) {
         if (e.key === 'ArrowRight' || e.key === ' ') {
           e.preventDefault();
@@ -340,7 +366,7 @@ export default function PlayMode({ onExit }: Props) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [step, advance, undo, replayForward]);
+  }, [step, inRoom, advance, undo, replayForward]);
 
   // ───────── datos para el tablero ─────────
   const placements: Record<string, Placement> = {};
@@ -522,6 +548,22 @@ export default function PlayMode({ onExit }: Props) {
         </div>
       </header>
 
+      {inRoom && g && step && (
+        <ResolutionRoom
+          key={stepKey.n}
+          g={g}
+          step={step}
+          nameOf={unitName}
+          speed={speed}
+          onSpeed={setSpeed}
+          onContinue={(a) => (replay ? replayForward() : advance(a))}
+          onUndo={replay ? undefined : undo}
+          canUndo={!!session?.canUndo()}
+          onImpact={impact}
+          onBusy={setRoomBusy}
+          replay={!!replay}
+        />
+      )}
       <main className="grid flex-1 gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between">
@@ -896,16 +938,18 @@ function Setup({
   return (
     <div className="min-h-screen bg-[#0E1318] px-4 py-8 text-slate-100">
       <div className="mx-auto max-w-6xl">
-        <div className="mb-6 flex items-center justify-between">
-          <div className="font-display text-3xl font-bold uppercase tracking-wider text-red-400">
-            Partida libre <span className="text-slate-400">· Anarchist Wind contra {sc.faction}</span>
+        <div className="relative mb-6 flex h-48 items-end justify-between overflow-hidden rounded-2xl border border-white/10 p-5">
+          <img src={BANNER_ART} alt="" className="absolute inset-0 h-full w-full object-cover object-[50%_35%]" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0E1318] via-[#0E1318]/40 to-transparent" />
+          <div className="relative font-display text-3xl font-bold uppercase tracking-wider text-red-400 drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">
+            Partida libre <span className="text-slate-200">· Anarchist Wind contra {sc.faction}</span>
           </div>
           <button
             onClick={() => {
               sfx.stopMusic();
               onExit();
             }}
-            className="rounded-lg border border-white/15 px-3 py-1.5 text-sm text-slate-300 hover:bg-white/10"
+            className="relative rounded-lg border border-white/15 bg-black/50 px-3 py-1.5 text-sm text-slate-200 hover:bg-white/10"
           >
             ← Volver al tutorial
           </button>

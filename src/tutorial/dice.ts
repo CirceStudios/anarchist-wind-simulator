@@ -114,7 +114,26 @@ export interface RollResult {
   rerolledByCommand?: boolean;
   woundsLeftOnModel?: number; // heridas de la miniatura dañada tras la tirada
   perWeapon?: WeaponTally[]; // desglose arma por arma (solo ataques)
+  ctx?: RollCtx; // quién tira qué contra quién (para la Sala de Resolución)
 }
+
+/** Contexto de una tirada: lo apunta la partida, no cambia los dados. */
+export type RollCtx =
+  | {
+      kind: 'attack';
+      attacker: string;
+      defender: string;
+      type: 'RANGED' | 'MELEE';
+      weapons: WeaponProfile[];
+      owners: string[]; // quién empuña cada arma (id de unidad)
+      target: TargetProfile; // perfil al que se dispara (escuadra o su líder con Precision)
+      mods: AttackMods;
+      notes: string[];
+      precision: boolean;
+      before: { alive: number; max: number };
+    }
+  | { kind: 'charge'; attacker: string; defender: string; needed: number; bonus: number; why: string[]; dice: number; p: number; distance: number }
+  | { kind: 'other'; label: string; unit?: string; target?: string };
 
 function allocate(damagePackets: number[], t: TargetProfile, owners?: number[], tally?: WeaponTally[]): { damage: number; killed: number; current: number } {
   let killed = 0;

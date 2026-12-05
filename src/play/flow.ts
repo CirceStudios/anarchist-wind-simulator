@@ -192,6 +192,7 @@ function* askPact(g: Game, id: string): Generator<Step, { pact: 'LETHAL' | 'SUST
 function* pactTest(g: Game, id: string): Generator<Step, void, Answer> {
   const ld = statsOf(g.units[id]).leadership;
   const r = resolveRoll({ kind: 'pact', needed: ld, rerollWithIcon: hasChaosIcon(id) });
+  r.ctx = { kind: 'other', label: 'Pacto Oscuro', unit: id };
   g.stats.pacts.made++;
   if (r.success) {
     yield { roll: { result: r }, say: 'Los dioses aceptan el pacto. Sin coste.', mood: 'malvado', sound: 'pact' };
@@ -507,6 +508,7 @@ function* challengerStratFlow(g: Game, id: string, key: string): Flow {
       if (typeof t !== 'string' || !cands.includes(t)) return;
       used();
       const result = resolveRoll({ kind: 'grenades', target: targetOf(g, t) });
+      result.ctx = { kind: 'other', label: 'Opportunistic Strike', unit: id, target: t };
       const outcome = applyMortals(g, t, result.damage, id);
       yield { roll: { result }, say: `${result.headline}.${outcome.destroyed ? ` ¡${unitName(t)} eliminada!` : ''}`, arrows: [{ from: id, to: t, kind: 'shoot' }], boom: outcome.destroyed ? t : undefined, mood: 'malvado' };
       yield* reactToLoss(g, t, outcome);
@@ -550,6 +552,7 @@ function* hazardousCheck(g: Game, owner: string, w: WeaponProfile): Generator<St
     success: fails === 0,
     damage: 0,
     modelsKilled: fails,
+    ctx: { kind: 'other', label: `Hazardous · ${w.name}`, unit: owner },
   };
   const o = fails ? hazard(g, owner, fails) : null;
   yield {
@@ -680,6 +683,7 @@ function* grenadesFlow(g: Game, id: string): Flow {
   if (typeof t !== 'string' || !cands.includes(t)) return;
   useStrat(g, 'P', 'grenades');
   const result = resolveRoll({ kind: 'grenades', target: targetOf(g, t) });
+  result.ctx = { kind: 'other', label: 'Granadas', unit: id, target: t };
   const outcome = applyMortals(g, t, result.damage, id);
   for (const m of members(g, id)) m.shot = true;
   yield {
@@ -699,6 +703,7 @@ function* spiritsFlow(g: Game, id: string): Flow {
   if (typeof t !== 'string') return;
   g.usedTurn.push('spirits');
   const result = resolveRoll({ kind: 'machineSpirits', target: targetOf(g, t) });
+  result.ctx = { kind: 'other', label: 'Machine Spirits', unit: id, target: t };
   const outcome = applyMortals(g, t, result.damage, id);
   g.marked = t;
   yield {
@@ -719,7 +724,10 @@ function* chargeRoll(g: Game, side: Side, id: string, t: string, haste: boolean)
   const p = chargeP(g, needed - bonus);
   const cinematic = p < 0.8;
   const dice = chargeDice(g);
+  const distance = squadEdge(g, id, t);
+  const chargeCtx = { kind: 'charge' as const, attacker: id, defender: t, needed, bonus, why, dice, p, distance };
   let r = resolveRoll({ kind: 'charge', bonus, needed, noAutoReroll: true, dice });
+  r.ctx = chargeCtx;
   const mine = side === 'P';
   yield {
     title: cinematic ? '¡Tirada decisiva!' : undefined,
@@ -747,6 +755,7 @@ function* chargeRoll(g: Game, side: Side, id: string, t: string, haste: boolean)
     if (reroll) {
       useStrat(g, side, 'reroll');
       r = resolveRoll({ kind: 'charge', bonus, needed, noAutoReroll: true, dice });
+      r.ctx = chargeCtx;
       yield {
         title: '¡Repetición!',
         roll: { result: r, enemy: !mine, cinematic: true },
