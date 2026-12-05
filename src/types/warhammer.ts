@@ -11,7 +11,7 @@ export type TurnPhase =
 
 export type DarkPactChoice = 'NONE' | 'LETHAL_HITS' | 'SUSTAINED_HITS_1';
 
-export type DiceExpr = number | 'D3' | 'D6' | 'D6+1' | 'D6+3';
+export type DiceExpr = number | 'D3' | 'D6' | 'D6+1' | 'D6+2' | 'D6+3';
 
 export type WeaponAbility =
   | 'ASSAULT'

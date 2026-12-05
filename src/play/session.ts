@@ -1,6 +1,8 @@
-// Sesión de partida libre con deshacer.
+// Sesión de partida libre con deshacer, guardado y repetición.
 // La partida es determinista: dados con semilla + lista de decisiones del jugador.
 // Deshacer = reconstruir la partida desde cero repitiendo todo menos la última decisión.
+// Guardar = apuntar semilla + configuración + decisiones. Repetir = volver a jugarlas.
+import { BattleConfig, DEFAULT_CONFIG } from './battle';
 import { Answer, Flow, gameLoop, runAction, Step } from './flow';
 import { Difficulty, Game, newGame } from './game';
 
@@ -21,6 +23,17 @@ function mulberry32(seed: number): () => number {
   };
 }
 
+export interface SavedGame {
+  v: 2;
+  seed: number;
+  mission: string;
+  difficulty: Difficulty;
+  cfg: BattleConfig;
+  log: Input[];
+  savedAt: number;
+  summary?: string; // "Victoria 35-20 contra Orks"
+}
+
 export class Session {
   readonly g: Game;
   step: Step | null = null;
@@ -34,10 +47,11 @@ export class Session {
   constructor(
     readonly seed: number,
     readonly mission: string,
-    readonly difficulty: Difficulty
+    readonly difficulty: Difficulty,
+    readonly cfg: BattleConfig = DEFAULT_CONFIG
   ) {
     this.rng = mulberry32(seed);
-    this.g = this.run(() => newGame(mission, difficulty));
+    this.g = this.run(() => newGame(cfg, mission, difficulty));
     this.main = gameLoop(this.g);
     this.run(() => this.advanceFlow(undefined));
   }
@@ -102,16 +116,67 @@ export class Session {
     let i = this.log.length - 1;
     while (i >= 0 && !isCheckpoint(this.log[i])) i--;
     if (i < 0) return this;
-    return Session.replay(this.seed, this.mission, this.difficulty, this.log.slice(0, i));
+    return Session.replay(this.save(), this.log.slice(0, i));
   }
 
-  static replay(seed: number, mission: string, difficulty: Difficulty, log: Input[]): Session {
-    const s = new Session(seed, mission, difficulty);
+  save(): SavedGame {
+    return { v: 2, seed: this.seed, mission: this.mission, difficulty: this.difficulty, cfg: this.cfg, log: [...this.log], savedAt: Date.now() };
+  }
+
+  /** Reconstruye una partida guardada (o sus primeras `log` decisiones). */
+  static replay(s: SavedGame, log: Input[] = s.log): Session {
+    const out = new Session(s.seed, s.mission, s.difficulty, s.cfg);
     for (const inp of log) {
-      if (inp.k === 'next') s.next(inp.a, inp.cp);
-      else s.startAction(inp.unit, inp.action);
+      if (inp.k === 'next') out.next(inp.a, inp.cp);
+      else out.startAction(inp.unit, inp.action);
     }
-    return s;
+    return out;
   }
+}
 
+// ───────────── guardado en el navegador ─────────────
+
+const CURRENT = 'aw-partida-v2';
+const REPLAYS = 'aw-repeticiones-v2';
+const MAX_REPLAYS = 8;
+
+export function saveCurrent(s: Session) {
+  try {
+    if (s.g.over) localStorage.removeItem(CURRENT);
+    else localStorage.setItem(CURRENT, JSON.stringify(s.save()));
+  } catch {
+    /* sin espacio o modo privado: no pasa nada */
+  }
+}
+
+export function loadCurrent(): SavedGame | null {
+  try {
+    const raw = localStorage.getItem(CURRENT);
+    const s = raw ? (JSON.parse(raw) as SavedGame) : null;
+    return s?.v === 2 ? s : null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearCurrent() {
+  localStorage.removeItem(CURRENT);
+}
+
+export function loadReplays(): SavedGame[] {
+  try {
+    const list = JSON.parse(localStorage.getItem(REPLAYS) ?? '[]') as SavedGame[];
+    return list.filter((s) => s.v === 2);
+  } catch {
+    return [];
+  }
+}
+
+export function storeReplay(s: Session, summary: string) {
+  try {
+    const list = [{ ...s.save(), summary }, ...loadReplays()].slice(0, MAX_REPLAYS);
+    localStorage.setItem(REPLAYS, JSON.stringify(list));
+  } catch {
+    /* ignorar */
+  }
 }

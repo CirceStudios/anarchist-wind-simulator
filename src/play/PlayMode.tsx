@@ -1,15 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BOARD_UNITS, Placement, Pos, Ring, TUTORIAL_OBJECTIVES } from '../tutorial/scenes';
+import { officialObjectives, officialTerrain } from '../data/officialMaps';
+import { DeploymentMapType } from '../types/warhammer';
+import { BOARD_UNITS, Placement, Pos, Ring } from '../tutorial/scenes';
 import TutorialBoard, { MINI_PHOTOS, unitRadius } from '../tutorial/TutorialBoard';
 import { DiceTray } from '../tutorial/TutorialMode';
+import { BattleConfig, battle, commanderFor, DEFAULT_CONFIG, LOADOUT_OPTIONS, MAPS, SCENARIOS } from './battle';
 import { Chronicle, DEFAULT_NAMES, fame, loadChronicle, nextMission, recordBattle, saveChronicle, BattleRecord } from './chronicle';
-import { actionsFor, advice, Answer, Step } from './flow';
-import { Session } from './session';
+import { actionsFor, advice, analysis, Answer, Step } from './flow';
+import { clearCurrent, loadCurrent, loadReplays, SavedGame, saveCurrent, Session, storeReplay } from './session';
 import {
+  bodyguards,
   DIFFICULTY,
   Difficulty,
   Game,
+  hasLeader,
   isEngaged,
+  leaderName,
   objectiveOf,
   objectivesHeld,
   PHASE_NAME,
@@ -24,13 +30,62 @@ interface Props {
   onExit: () => void;
 }
 
-const UNIT_INFO = Object.fromEntries(BOARD_UNITS.map((u) => [u.id, u]));
+const FRIENDLY_INFO = Object.fromEntries(BOARD_UNITS.map((u) => [u.id, u]));
 const REVEAL_MS = 1700;
+const CONFIG_KEY = 'aw-config-v1';
+
+const MAP_NAME: Record<DeploymentMapType, string> = {
+  'Hammer and Anvil': 'Hammer and Anvil (yunque y martillo)',
+  'Dawn of War': 'Dawn of War (frentes)',
+  'Search and Destroy': 'Search and Destroy (esquinas)',
+  'Crucible of Battle': 'Crucible of Battle (diagonal)',
+  'Sweeping Engagement': 'Sweeping Engagement (escalonado)',
+};
+
+function loadConfig(): BattleConfig {
+  try {
+    const c = JSON.parse(localStorage.getItem(CONFIG_KEY) ?? 'null');
+    if (c && typeof c.scenario === 'number') return { ...DEFAULT_CONFIG, ...c, loadout: { ...DEFAULT_CONFIG.loadout, ...c.loadout } };
+  } catch {
+    /* config por defecto */
+  }
+  return DEFAULT_CONFIG;
+}
+
+/** Configuración pedida por la URL (?rival=N&mapa=...&despliegue=0), para probar. */
+function urlConfig(base: BattleConfig): BattleConfig {
+  const q = new URLSearchParams(window.location.search);
+  const c = { ...base };
+  if (q.has('rival')) {
+    c.scenario = Math.max(0, Math.min(SCENARIOS.length - 1, Number(q.get('rival')) || 0));
+    c.map = SCENARIOS[c.scenario].deploymentMap;
+  }
+  const m = q.get('mapa') as DeploymentMapType | null;
+  if (m && MAPS.includes(m)) c.map = m;
+  if (q.get('despliegue') === '0') c.deploy = false;
+  return c;
+}
+
+interface Replay {
+  saved: SavedGame;
+  idx: number;
+  playing: boolean;
+}
 
 export default function PlayMode({ onExit }: Props) {
   const [chronicle, setChronicle] = useState<Chronicle>(() => loadChronicle());
   const [screen, setScreen] = useState<'setup' | 'play'>('setup');
   const [difficulty, setDifficulty] = useState<Difficulty>('veterano');
+  const [config, setConfigState] = useState<BattleConfig>(() => loadConfig());
+  const setConfig = (c: BattleConfig) => {
+    setConfigState(c);
+    localStorage.setItem(CONFIG_KEY, JSON.stringify(c));
+  };
+  const [saved, setSaved] = useState<SavedGame | null>(() => loadCurrent());
+  const [replays, setReplays] = useState<SavedGame[]>(() => loadReplays());
+  const [replay, setReplay] = useState<Replay | null>(null);
+  const replayRef = useRef<Replay | null>(null);
+  replayRef.current = replay;
   const [, setVersion] = useState(0);
   const bump = () => setVersion((v) => v + 1);
 
@@ -69,14 +124,16 @@ export default function PlayMode({ onExit }: Props) {
   }, []);
 
   const refresh = useCallback(() => {
-    setStep(sessionRef.current?.step ?? null);
+    const s = sessionRef.current;
+    setStep(s?.step ?? null);
+    if (s && !replayRef.current) saveCurrent(s); // guardado automático tras cada paso
     bump();
   }, []);
 
   const advance = useCallback(
     (answer?: Answer) => {
       const s = sessionRef.current;
-      if (!s || revealing) return;
+      if (!s || revealing || replayRef.current) return;
       const st = s.step;
       const decision = !!st && (!!st.choice || !!st.pickPoint || !!st.pickUnit || !!st.free);
       const wasMain = !s.busy;
@@ -89,7 +146,7 @@ export default function PlayMode({ onExit }: Props) {
 
   const undo = useCallback(() => {
     const s = sessionRef.current;
-    if (!s || !s.canUndo()) return;
+    if (!s || !s.canUndo() || replayRef.current) return;
     sessionRef.current = s.undo();
     quiet.current = true;
     setRevealing(false);
@@ -98,15 +155,24 @@ export default function PlayMode({ onExit }: Props) {
     refresh();
   }, [refresh]);
 
-  const start = () => {
-    const s = new Session(Math.floor(Math.random() * 2 ** 31), nextMission(chronicle), difficulty);
-    sessionRef.current = s;
+  const resetView = () => {
     setReport(null);
     setLastRoll(null);
     setRadio(null);
     setSelected(null);
+    setAuto(false);
     setScreen('play');
     sfx.startMusic();
+  };
+
+  const start = () => {
+    const cfg = urlConfig(config);
+    const sc = SCENARIOS[cfg.scenario];
+    const s = new Session(Math.floor(Math.random() * 2 ** 31), nextMission(chronicle, sc.faction, commanderFor(sc.faction).name), difficulty, cfg);
+    sessionRef.current = s;
+    setReplay(null);
+    replayRef.current = null;
+    resetView();
     // ?pasos=N: avance rápido para pruebas (elige siempre la primera opción)
     const n = Number(new URLSearchParams(window.location.search).get('pasos')) || 0;
     for (let i = 0; i < n && !s.done; i++) {
@@ -118,6 +184,69 @@ export default function PlayMode({ onExit }: Props) {
     if (sel) setSelected(sel);
     refresh();
   };
+
+  const resume = () => {
+    if (!saved) return;
+    const s = Session.replay(saved);
+    sessionRef.current = s;
+    setReplay(null);
+    replayRef.current = null;
+    resetView();
+    quiet.current = true;
+    setLastRoll(s.step?.roll ?? null);
+    refresh();
+  };
+
+  const watch = (sv: SavedGame) => {
+    sessionRef.current = new Session(sv.seed, sv.mission, sv.difficulty, sv.cfg);
+    const r = { saved: sv, idx: 0, playing: true };
+    setReplay(r);
+    replayRef.current = r;
+    resetView();
+    refresh();
+  };
+
+  /** Repetición: aplica la siguiente decisión guardada. */
+  const replayForward = useCallback(() => {
+    const s = sessionRef.current;
+    const r = replayRef.current;
+    if (!s || !r || r.idx >= r.saved.log.length) return;
+    const inp = r.saved.log[r.idx];
+    if (inp.k === 'next') s.next(inp.a, inp.cp);
+    else {
+      s.startAction(inp.unit, inp.action);
+      setSelected(squadOf(s.g, inp.unit));
+    }
+    if (inp.k === 'next' && !s.busy && !s.step?.free) setSelected(null);
+    const nr = { ...r, idx: r.idx + 1, playing: r.playing && r.idx + 1 < r.saved.log.length };
+    replayRef.current = nr;
+    setReplay(nr);
+    refresh();
+  }, [refresh]);
+
+  const replayBack = () => {
+    const r = replayRef.current;
+    if (!r || r.idx === 0) return;
+    // retrocede hasta la decisión anterior
+    let i = r.idx - 1;
+    while (i > 0 && r.saved.log[i].k === 'next' && !(r.saved.log[i] as { cp: boolean }).cp) i--;
+    const s = Session.replay(r.saved, r.saved.log.slice(0, i));
+    sessionRef.current = s;
+    const nr = { ...r, idx: i, playing: false };
+    replayRef.current = nr;
+    setReplay(nr);
+    quiet.current = true;
+    setRevealing(false);
+    setLastRoll(s.step?.roll ?? null);
+    refresh();
+  };
+
+  // Repetición automática
+  useEffect(() => {
+    if (!replay?.playing || revealing) return;
+    const t = setTimeout(replayForward, step?.roll ? 2200 : step?.free ? 500 : 1100);
+    return () => clearTimeout(t);
+  }, [replay, revealing, step, replayForward]);
 
   // Efectos de cada paso: dados, momentos cinematográficos, explosiones, radio, música.
   useEffect(() => {
@@ -162,11 +291,16 @@ export default function PlayMode({ onExit }: Props) {
 
   // Fin de la batalla: a la crónica.
   useEffect(() => {
-    if (!g?.over || report || running) return;
+    if (!g?.over || report || running || replay || !session) return;
     const ch = loadChronicle();
-    const rec = recordBattle(ch, g);
+    const sc = battle().scenario;
+    const rec = recordBattle(ch, g, sc.faction, battle().commander.name);
     setChronicle(ch);
     setReport(rec);
+    storeReplay(session, `${rec.result.toUpperCase()} ${g.vp.P}-${g.vp.E} contra ${sc.faction} · ${g.cfg.map}`);
+    clearCurrent();
+    setSaved(null);
+    setReplays(loadReplays());
   });
 
   const interactive = !!step && (!!step.choice || !!step.pickPoint || !!step.pickUnit || !!step.free);
@@ -180,6 +314,13 @@ export default function PlayMode({ onExit }: Props) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (replayRef.current) {
+        if (e.key === 'ArrowRight' || e.key === ' ') {
+          e.preventDefault();
+          replayForward();
+        }
+        return;
+      }
       if ((e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight') && step && !step.choice && !step.pickPoint && !step.pickUnit && !step.free) {
         e.preventDefault();
         advance();
@@ -196,7 +337,7 @@ export default function PlayMode({ onExit }: Props) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [step, advance, undo]);
+  }, [step, advance, undo, replayForward]);
 
   // ───────── datos para el tablero ─────────
   const placements: Record<string, Placement> = {};
@@ -204,20 +345,26 @@ export default function PlayMode({ onExit }: Props) {
 
   const alive = g ? Object.fromEntries(Object.values(g.units).map((u) => [u.id, u.alive])) : {};
 
+  const b = g ? battle() : null;
+  const UNIT_INFO = b?.infos ?? FRIENDLY_INFO;
   const wounds: Record<string, string> = {};
   if (g) {
     for (const u of Object.values(g.units)) {
       if (u.alive <= 0) continue;
       const s = statsOf(u);
       if (u.max === 1 && u.wounds < s.woundsPerModel) wounds[u.id] = `♥${u.wounds}`;
-      if (u.id === 'en_sm_intercessors' && u.alive === 1) wounds[u.id] = `(solo el Capitán ♥${u.wounds})`;
+      if (hasLeader(u)) {
+        const full = statsOf(u, 'leader').woundsPerModel;
+        if (bodyguards(u) <= 0) wounds[u.id] = `(solo ${leaderName(u.id)} ♥${u.leaderWounds})`;
+        else if ((u.leaderWounds ?? full) < full) wounds[u.id] = `${leaderName(u.id)} ♥${u.leaderWounds}`;
+      }
     }
   }
 
   const rings: Ring[] = [...(step?.rings ?? [])];
   if (g && step?.pickPoint) {
     const head = g.units[squadOf(g, step.pickPoint.unit)];
-    if (step.pickPoint.mode !== 'deep') rings.push({ at: { x: head.x, y: head.y }, r: step.pickPoint.max, color: 'green', label: `${step.pickPoint.max}"`, dashed: true });
+    if (step.pickPoint.mode !== 'deep' && step.pickPoint.mode !== 'deploy') rings.push({ at: { x: head.x, y: head.y }, r: step.pickPoint.max, color: 'green', label: `${step.pickPoint.max}"`, dashed: true });
   }
   if (g && step?.free && selected && g.phase === 'CARGA' && g.units[selected]?.side === 'P') {
     rings.push({ at: squadOf(g, selected), r: 12, color: 'red', label: '12"', dashed: true });
@@ -226,7 +373,7 @@ export default function PlayMode({ onExit }: Props) {
   const posOf = (ref: string | Pos | undefined): Pos => {
     if (!ref || !g) return { x: 30, y: 41 }; // sin nada que señalar, se aparta abajo
     if (typeof ref !== 'string') return ref;
-    const o = TUTORIAL_OBJECTIVES.find((x) => x.id === ref);
+    const o = battle().objectives.find((x) => x.id === ref);
     if (o) return o;
     const u = g.units[ref];
     if (!u || u.reserve) return { x: 5, y: 4 };
@@ -240,7 +387,7 @@ export default function PlayMode({ onExit }: Props) {
   if (guideSide === 'left' && guidePos.x - guideRadius - 4 < 4) guideSide = 'right';
 
   const onUnitClick = (id: string) => {
-    if (!g || revealing) return;
+    if (!g || revealing || replay) return;
     if (step?.pickUnit) {
       const target = step.pickUnit.candidates.includes(id) ? id : step.pickUnit.candidates.find((c) => squadOf(g, id) === c);
       if (target) advance(target);
@@ -251,6 +398,7 @@ export default function PlayMode({ onExit }: Props) {
   };
 
   const onBoardClick = (p: Pos) => {
+    if (replay) return;
     if (step?.pickPoint && !revealing) advance(p);
     else if (!step?.pickUnit) setSelected(null);
   };
@@ -262,7 +410,7 @@ export default function PlayMode({ onExit }: Props) {
     refresh();
   };
 
-  const actions = g && step?.free && selected && !busy ? actionsFor(g, selected) : [];
+  const actions = g && step?.free && selected && !busy && !replay ? actionsFor(g, selected) : [];
   const sayText = step ? (step.free && g ? `${step.say ?? ''}\n\n💡 ${advice(g, selected)}` : step.say ?? '') : '';
   const phaseBanner = step?.title && (step.free || step.title.startsWith('Ronda')) ? step.title : undefined;
 
@@ -272,6 +420,16 @@ export default function PlayMode({ onExit }: Props) {
         chronicle={chronicle}
         difficulty={difficulty}
         setDifficulty={setDifficulty}
+        config={config}
+        setConfig={setConfig}
+        saved={saved}
+        onResume={resume}
+        onDiscard={() => {
+          clearCurrent();
+          setSaved(null);
+        }}
+        replays={replays}
+        onWatch={watch}
         onStart={start}
         onExit={onExit}
         onRename={(id, name) => {
@@ -287,7 +445,7 @@ export default function PlayMode({ onExit }: Props) {
     <div className="flex min-h-screen flex-col bg-[#0E1318] text-slate-100">
       <header className="flex flex-wrap items-center gap-3 border-b border-white/10 bg-black/30 px-4 py-2.5">
         <div className="font-display text-xl font-bold uppercase tracking-wider text-red-400">
-          The Anarchist Wind <span className="text-slate-400">· Partida libre</span>
+          The Anarchist Wind <span className="text-slate-400">· {replay ? 'Repetición' : 'Partida libre'}{b ? ` contra ${b.scenario.faction}` : ''}</span>
         </div>
         {g && (
           <div className="flex flex-1 flex-wrap items-center gap-2 text-sm">
@@ -297,7 +455,7 @@ export default function PlayMode({ onExit }: Props) {
             <span className="rounded-md bg-red-950/60 px-2.5 py-1 font-bold text-red-200">Tú {g.vp.P} PV</span>
             <span className="rounded-md bg-blue-950/60 px-2.5 py-1 font-bold text-blue-200">Rival {g.vp.E} PV</span>
             <span className="text-xs text-slate-400">
-              Objetivos: {objectivesHeld(g, 'P')} tuyos · {objectivesHeld(g, 'E')} suyos · Dificultad: {DIFFICULTY[g.difficulty].label}
+              Objetivos: {objectivesHeld(g, 'P')} tuyos · {objectivesHeld(g, 'E')} suyos · {DIFFICULTY[g.difficulty].label} · {g.cfg.map}
             </span>
           </div>
         )}
@@ -336,6 +494,18 @@ export default function PlayMode({ onExit }: Props) {
           >
             ← Tutorial
           </button>
+          <button
+            onClick={() => {
+              setReplay(null);
+              replayRef.current = null;
+              setSaved(loadCurrent());
+              setScreen('setup');
+            }}
+            className="rounded-lg border border-white/15 px-3 py-1 text-xs text-slate-300 hover:bg-white/10"
+            title="La partida se guarda sola: podrás continuarla"
+          >
+            ☰ Menú
+          </button>
         </div>
       </header>
 
@@ -367,6 +537,11 @@ export default function PlayMode({ onExit }: Props) {
                 wounds={wounds}
                 shake={shake}
                 objectiveControl={g.control}
+                units={b!.units}
+                terrain={b!.terrain}
+                objectives={b!.objectives}
+                map={g.cfg.map}
+                highlight={g.phase === 'DESPLIEGUE' ? 'zones' : undefined}
               />
             )}
             {flash > 0 && <div key={flash} className="pl-flash pointer-events-none absolute inset-0 bg-orange-300 mix-blend-screen" />}
@@ -384,7 +559,25 @@ export default function PlayMode({ onExit }: Props) {
                 </div>
               </div>
             )}
-            {report && g?.over && <EndScreen g={g} report={report} chronicle={chronicle} onAgain={() => setScreen('setup')} onExit={onExit} />}
+            {report && g?.over && !replay && (
+              <EndScreen
+                g={g}
+                report={report}
+                chronicle={chronicle}
+                onAgain={() => setScreen('setup')}
+                onReplay={() => replays[0] && watch(replays[0])}
+                onExit={onExit}
+              />
+            )}
+            {replay && g?.over && replay.idx >= replay.saved.log.length && (
+              <div className="absolute inset-x-0 bottom-4 z-30 mx-auto w-fit rounded-xl border border-white/15 bg-black/85 px-5 py-3 text-center">
+                <div className="font-display text-xl font-bold uppercase text-amber-300">Fin de la repetición</div>
+                <div className="mb-2 text-sm text-slate-300">{g.over.reason}</div>
+                <button onClick={() => setScreen('setup')} className="rounded-lg bg-red-600 px-4 py-2 font-bold hover:bg-red-500">
+                  Volver al menú
+                </button>
+              </div>
+            )}
           </div>
 
           {/* diálogo */}
@@ -396,6 +589,29 @@ export default function PlayMode({ onExit }: Props) {
           </div>
 
           {/* controles */}
+          {replay ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <button onClick={replayBack} disabled={replay.idx === 0 || revealing} className="rounded-lg bg-white/10 px-4 py-2.5 font-semibold hover:bg-white/15 disabled:opacity-40">
+                ⏮ Atrás
+              </button>
+              <button
+                onClick={() => setReplay({ ...replay, playing: !replay.playing })}
+                disabled={replay.idx >= replay.saved.log.length}
+                className="rounded-lg bg-red-600 px-6 py-2.5 font-bold text-white hover:bg-red-500 disabled:opacity-40"
+              >
+                {replay.playing ? '⏸ Pausa' : '▶ Reproducir'}
+              </button>
+              <button onClick={replayForward} disabled={replay.idx >= replay.saved.log.length || revealing} className="rounded-lg bg-white/10 px-4 py-2.5 font-semibold hover:bg-white/15 disabled:opacity-40">
+                ⏭ Paso
+              </button>
+              <div className="h-2 min-w-[120px] flex-1 overflow-hidden rounded bg-white/10">
+                <div className="h-full bg-red-500 transition-all" style={{ width: `${(replay.idx / Math.max(1, replay.saved.log.length)) * 100}%` }} />
+              </div>
+              <div className="text-xs text-slate-400">
+                Decisión {replay.idx}/{replay.saved.log.length} · → paso a paso
+              </div>
+            </div>
+          ) : (
           <div className="flex flex-wrap items-center gap-2">
             {step?.choice && !revealing &&
               step.choice.map((c) => (
@@ -442,8 +658,9 @@ export default function PlayMode({ onExit }: Props) {
                 {auto ? '⏸ Pausa' : '▶▶ Auto'}
               </button>
             )}
-            <div className="ml-auto text-xs text-slate-500">Clic en tus unidades para actuar · Esc cancela · espacio = siguiente · Ctrl+Z deshace</div>
+            <div className="ml-auto text-xs text-slate-500">Clic en tus unidades para actuar · Esc cancela · espacio = siguiente · Ctrl+Z deshace · se guarda sola</div>
           </div>
+          )}
         </div>
 
         <aside className="flex flex-col gap-3">
@@ -482,7 +699,7 @@ function UnitPanel({ g, id, actions, onAction }: { g: Game; id: string; actions:
     u.fought && 'ha luchado',
     !u.reserve && isEngaged(g, id) && 'trabada en combate',
     !u.reserve && objectiveOf(g, id) && 'sobre un objetivo',
-    g.oath === id && 'marcada por Oath of Moment',
+    g.oath === id && `marcada por ${battle().commander.mark}`,
     g.marked === id && 'marcada por Spirit Thief',
   ].filter(Boolean);
   const attached = Object.values(g.units).filter((m) => m.attachedTo === id && m.alive > 0);
@@ -498,6 +715,12 @@ function UnitPanel({ g, id, actions, onAction }: { g: Game; id: string; actions:
           <div className="text-xs text-slate-400">
             {u.alive}/{u.max} miniaturas · {woundsLeft(g, id)} heridas · M{s.movement}" R{s.toughness} Sv{s.save}+{s.invuln ? ` ${s.invuln}++` : ''} OC{s.oc}
           </div>
+          {hasLeader(u) && (
+            <div className="mt-0.5 text-[11px] text-blue-200">
+              Líder: {leaderName(id)} · ♥{u.leaderWounds}
+              {bodyguards(u) > 0 ? ' · protegido por la escuadra (usa Precision)' : ' · ¡ya sin guardaespaldas!'}
+            </div>
+          )}
           {flags.length > 0 && <div className="mt-1 text-[11px] text-amber-300">{flags.join(' · ')}</div>}
         </div>
       </div>
@@ -526,6 +749,13 @@ function Setup({
   chronicle,
   difficulty,
   setDifficulty,
+  config,
+  setConfig,
+  saved,
+  onResume,
+  onDiscard,
+  replays,
+  onWatch,
   onStart,
   onExit,
   onRename,
@@ -533,6 +763,13 @@ function Setup({
   chronicle: Chronicle;
   difficulty: Difficulty;
   setDifficulty: (d: Difficulty) => void;
+  config: BattleConfig;
+  setConfig: (c: BattleConfig) => void;
+  saved: SavedGame | null;
+  onResume: () => void;
+  onDiscard: () => void;
+  replays: SavedGame[];
+  onWatch: (s: SavedGame) => void;
   onStart: () => void;
   onExit: () => void;
   onRename: (id: string, name: string) => void;
@@ -540,12 +777,15 @@ function Setup({
   const b = chronicle.battles;
   const wins = b.filter((x) => x.result === 'victoria').length;
   const losses = b.filter((x) => x.result === 'derrota').length;
+  const sc = SCENARIOS[config.scenario];
+  const cmd = commanderFor(sc.faction);
+  const section = 'mb-2 font-display text-sm font-bold uppercase tracking-wider text-slate-300';
   return (
     <div className="min-h-screen bg-[#0E1318] px-4 py-8 text-slate-100">
-      <div className="mx-auto max-w-5xl">
+      <div className="mx-auto max-w-6xl">
         <div className="mb-6 flex items-center justify-between">
           <div className="font-display text-3xl font-bold uppercase tracking-wider text-red-400">
-            Partida libre <span className="text-slate-400">· Anarchist Wind contra Ultramarines</span>
+            Partida libre <span className="text-slate-400">· Anarchist Wind contra {sc.faction}</span>
           </div>
           <button
             onClick={() => {
@@ -558,74 +798,189 @@ function Setup({
           </button>
         </div>
 
-        <div className="grid gap-5 lg:grid-cols-[1fr_1.2fr]">
+        {saved && (
+          <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-amber-500/40 bg-amber-950/30 p-4">
+            <div className="flex-1">
+              <div className="font-display text-lg font-bold uppercase text-amber-300">Tienes una batalla a medias</div>
+              <div className="text-sm text-slate-300">
+                Contra {SCENARIOS[saved.cfg.scenario]?.faction} en {saved.cfg.map} · {DIFFICULTY[saved.difficulty].label} · {saved.log.length} decisiones · {new Date(saved.savedAt).toLocaleString('es-ES')}
+              </div>
+            </div>
+            <button onClick={onResume} className="rounded-lg bg-amber-500 px-5 py-2.5 font-bold text-black hover:bg-amber-400">
+              ▶ Continuar partida
+            </button>
+            <button onClick={onDiscard} className="rounded-lg border border-white/15 px-3 py-2 text-sm text-slate-300 hover:bg-white/10">
+              Descartar
+            </button>
+          </div>
+        )}
+
+        <div className="grid gap-5 lg:grid-cols-[1.15fr_1fr]">
           <div className="flex flex-col gap-4">
             <div className="rounded-xl border-2 border-emerald-500/40 bg-[#0d1a12] p-4 font-mono text-sm leading-relaxed text-emerald-100">
               <div className="mb-2 font-display text-xs font-bold uppercase tracking-widest text-emerald-400">Informe de misión</div>
-              {nextMission(chronicle)}
-              <div className="mt-3 text-emerald-300/80">
-                Mapa oficial Hammer and Anvil · 5 rondas · 5 PV por objetivo al final de cada turno (desde la ronda 2) · El Cogitador te aconseja, pero decides tú.
+              {nextMission(chronicle, sc.faction, cmd.name)}
+              <div className="mt-2 text-emerald-300/80">
+                Comandante rival: {cmd.name} · su regla: {cmd.mark} · 5 rondas · 5 PV por objetivo al final de cada turno (desde la ronda 2).
               </div>
             </div>
+
             <div className="rounded-xl border border-white/10 bg-black/30 p-4">
-              <div className="mb-2 font-display text-sm font-bold uppercase tracking-wider text-slate-300">Dificultad</div>
-              <div className="flex flex-col gap-2">
-                {(Object.keys(DIFFICULTY) as Difficulty[]).map((d) => (
-                  <button key={d} onClick={() => setDifficulty(d)} className={`rounded-lg border px-3 py-2 text-left ${difficulty === d ? 'border-red-500 bg-red-950/50' : 'border-white/10 hover:bg-white/5'}`}>
-                    <div className="font-bold">{DIFFICULTY[d].label}</div>
-                    <div className="text-xs text-slate-400">{DIFFICULTY[d].hint}</div>
+              <div className={section}>Ejército rival</div>
+              <div className="grid gap-1.5 sm:grid-cols-2">
+                {SCENARIOS.map((x, i) => (
+                  <button
+                    key={x.id}
+                    onClick={() => setConfig({ ...config, scenario: i, map: x.deploymentMap })}
+                    className={`rounded-lg border px-3 py-1.5 text-left ${config.scenario === i ? 'border-red-500 bg-red-950/50' : 'border-white/10 hover:bg-white/5'}`}
+                  >
+                    <div className="text-sm font-bold">{x.faction}</div>
+                    <div className="truncate text-[11px] text-slate-400">
+                      {x.title.replace(/\s*\(.*?\)\s*/g, ' ').trim()} · {x.difficulty}
+                    </div>
                   </button>
                 ))}
               </div>
+              <div className="mt-2 text-xs text-slate-400">{sc.tacticalBrief}</div>
             </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="rounded-xl border border-white/10 bg-black/30 p-4">
+                <div className={section}>Mapa oficial</div>
+                <div className="flex flex-col gap-1.5">
+                  {MAPS.map((m) => (
+                    <button
+                      key={m}
+                      onClick={() => setConfig({ ...config, map: m })}
+                      className={`rounded-lg border px-3 py-1.5 text-left text-sm ${config.map === m ? 'border-red-500 bg-red-950/50' : 'border-white/10 hover:bg-white/5'}`}
+                    >
+                      {MAP_NAME[m]}
+                      {m === sc.deploymentMap && <span className="ml-1 text-[10px] text-amber-300">· el del escenario</span>}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-black/30 p-4">
+                <div className={section}>Dificultad</div>
+                <div className="flex flex-col gap-1.5">
+                  {(Object.keys(DIFFICULTY) as Difficulty[]).map((d) => (
+                    <button key={d} onClick={() => setDifficulty(d)} className={`rounded-lg border px-3 py-1.5 text-left ${difficulty === d ? 'border-red-500 bg-red-950/50' : 'border-white/10 hover:bg-white/5'}`}>
+                      <div className="text-sm font-bold">{DIFFICULTY[d].label}</div>
+                      <div className="text-[11px] text-slate-400">{DIFFICULTY[d].hint}</div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-white/10 bg-black/30 p-4">
+              <div className={section}>Tu lista</div>
+              {LOADOUT_OPTIONS.map((grp) => (
+                <div key={grp.group} className="mb-2">
+                  <div className="mb-1 text-xs text-slate-400">{grp.label}</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {grp.options.map((o) => (
+                      <button
+                        key={o.id}
+                        onClick={() => setConfig({ ...config, loadout: { ...config.loadout, [grp.group]: o.id } })}
+                        className={`rounded-lg border px-3 py-1.5 text-left ${config.loadout[grp.group] === o.id ? 'border-red-500 bg-red-950/50' : 'border-white/10 hover:bg-white/5'}`}
+                      >
+                        <div className="text-sm font-bold">{o.label}</div>
+                        <div className="text-[11px] text-slate-400">{o.hint}</div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+              <label className="mt-1 flex cursor-pointer items-center gap-2 text-sm">
+                <input type="checkbox" checked={config.deploy} onChange={(e) => setConfig({ ...config, deploy: e.target.checked })} className="h-4 w-4 accent-red-600" />
+                Desplegar yo mismo (y elegir qué va a la Reserva)
+              </label>
+            </div>
+
             <button onClick={onStart} className="rounded-xl bg-red-600 px-6 py-4 font-display text-2xl font-bold uppercase tracking-widest text-white shadow-[0_0_40px_rgba(220,38,38,0.35)] hover:bg-red-500">
               ⚔ ¡A la batalla!
             </button>
           </div>
 
-          <div className="rounded-xl border border-white/10 bg-black/30 p-4">
-            <div className="mb-1 flex items-baseline justify-between">
-              <div className="font-display text-lg font-bold uppercase tracking-wider text-amber-300">Crónica de la banda</div>
-              <div className="text-sm text-slate-400">
-                {b.length} batalla{b.length === 1 ? '' : 's'} · {wins} victorias · {losses} derrotas
-              </div>
+          <div className="flex flex-col gap-4">
+            <div className="overflow-hidden rounded-xl border border-white/10">
+              <TutorialBoard
+                placements={{}}
+                alive={{}}
+                units={[]}
+                terrain={officialTerrain(config.map)}
+                objectives={officialObjectives(config.map)}
+                map={config.map}
+                highlight="zones"
+                guidePos={{ x: 30, y: 22 }}
+                mood="pensando"
+                talking={false}
+                cogitatorHidden
+              />
             </div>
-            <div className="mb-3 text-xs text-slate-500">Puedes ponerles nombre: clic sobre él para editarlo.</div>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {Object.keys(DEFAULT_NAMES).map((id) => {
-                const r = chronicle.units[id];
-                return (
-                  <div key={id} className="flex gap-2 rounded-lg bg-white/5 p-2">
-                    <img src={MINI_PHOTOS[id]} alt="" className="h-12 w-12 shrink-0 rounded-full border border-red-500/60 object-cover" />
-                    <div className="min-w-0 flex-1">
-                      <input
-                        defaultValue={r.name}
-                        onBlur={(e) => e.target.value.trim() && onRename(id, e.target.value.trim())}
-                        className="w-full bg-transparent text-sm font-bold text-slate-100 outline-none focus:text-amber-200"
-                      />
-                      <div className="text-[11px] text-slate-500">{UNIT_INFO[id]?.label}</div>
-                      <div className="text-[11px] text-amber-300/90">{fame(r)}</div>
-                      <div className="text-[11px] text-slate-400">
-                        {r.kills} bajas · {r.vehicles} vehículos · {r.battles} batallas{r.falls ? ` · caídos ${r.falls} vez/veces` : ''}
+
+            <div className="rounded-xl border border-white/10 bg-black/30 p-4">
+              <div className="mb-1 flex items-baseline justify-between">
+                <div className="font-display text-lg font-bold uppercase tracking-wider text-amber-300">Crónica de la banda</div>
+                <div className="text-sm text-slate-400">
+                  {b.length} batalla{b.length === 1 ? '' : 's'} · {wins} victorias · {losses} derrotas
+                </div>
+              </div>
+              <div className="mb-3 text-xs text-slate-500">Puedes ponerles nombre: clic sobre él para editarlo.</div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {Object.keys(DEFAULT_NAMES).map((id) => {
+                  const r = chronicle.units[id];
+                  return (
+                    <div key={id} className="flex gap-2 rounded-lg bg-white/5 p-2">
+                      <img src={MINI_PHOTOS[id]} alt="" className="h-12 w-12 shrink-0 rounded-full border border-red-500/60 object-cover" />
+                      <div className="min-w-0 flex-1">
+                        <input
+                          defaultValue={r.name}
+                          onBlur={(e) => e.target.value.trim() && onRename(id, e.target.value.trim())}
+                          className="w-full bg-transparent text-sm font-bold text-slate-100 outline-none focus:text-amber-200"
+                        />
+                        <div className="text-[11px] text-slate-500">{FRIENDLY_INFO[id]?.label}</div>
+                        <div className="text-[11px] text-amber-300/90">{fame(r)}</div>
+                        <div className="text-[11px] text-slate-400">
+                          {r.kills} bajas · {r.vehicles} vehículos · {r.battles} batallas{r.falls ? ` · caídos ${r.falls} vez/veces` : ''}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
+              {b.length > 0 && (
+                <div className="mt-4">
+                  <div className="mb-1 text-xs font-bold uppercase text-slate-400">Últimas batallas</div>
+                  {b
+                    .slice(-5)
+                    .reverse()
+                    .map((x, i) => (
+                      <div key={i} className="border-t border-white/5 py-1 text-xs text-slate-300">
+                        <span className={x.result === 'victoria' ? 'text-emerald-400' : x.result === 'derrota' ? 'text-red-400' : 'text-slate-300'}>{x.result.toUpperCase()}</span> {x.vp[0]}-{x.vp[1]}
+                        {x.rival ? ` contra ${x.rival}` : ''} · {x.date}
+                        {x.mvp ? ` · héroe: ${chronicle.units[x.mvp]?.name}` : ''}
+                        {x.fallen.length ? ` · caídos: ${x.fallen.join(', ')}` : ''}
+                      </div>
+                    ))}
+                </div>
+              )}
             </div>
-            {b.length > 0 && (
-              <div className="mt-4">
-                <div className="mb-1 text-xs font-bold uppercase text-slate-400">Últimas batallas</div>
-                {b
-                  .slice(-5)
-                  .reverse()
-                  .map((x, i) => (
-                    <div key={i} className="border-t border-white/5 py-1 text-xs text-slate-300">
-                      <span className={x.result === 'victoria' ? 'text-emerald-400' : x.result === 'derrota' ? 'text-red-400' : 'text-slate-300'}>{x.result.toUpperCase()}</span> {x.vp[0]}-{x.vp[1]} · {x.date}
-                      {x.mvp ? ` · héroe: ${chronicle.units[x.mvp]?.name}` : ''}
-                      {x.fallen.length ? ` · caídos: ${x.fallen.join(', ')}` : ''}
+
+            {replays.length > 0 && (
+              <div className="rounded-xl border border-white/10 bg-black/30 p-4">
+                <div className="mb-2 font-display text-lg font-bold uppercase tracking-wider text-slate-300">🎬 Repeticiones</div>
+                {replays.map((r, i) => (
+                  <div key={i} className="flex items-center gap-2 border-t border-white/5 py-1.5 text-xs">
+                    <div className="flex-1 text-slate-300">
+                      {r.summary ?? 'Batalla'} <span className="text-slate-500">· {new Date(r.savedAt).toLocaleDateString('es-ES')}</span>
                     </div>
-                  ))}
+                    <button onClick={() => onWatch(r)} className="rounded-md bg-white/10 px-2.5 py-1 font-bold hover:bg-white/15">
+                      ▶ Ver
+                    </button>
+                  </div>
+                ))}
               </div>
             )}
           </div>
@@ -635,33 +990,85 @@ function Setup({
   );
 }
 
-function EndScreen({ g, report, chronicle, onAgain, onExit }: { g: Game; report: BattleRecord; chronicle: Chronicle; onAgain: () => void; onExit: () => void }) {
+function EndScreen({
+  g,
+  report,
+  chronicle,
+  onAgain,
+  onReplay,
+  onExit,
+}: {
+  g: Game;
+  report: BattleRecord;
+  chronicle: Chronicle;
+  onAgain: () => void;
+  onReplay: () => void;
+  onExit: () => void;
+}) {
   const win = report.result === 'victoria';
   const units = Object.values(g.units).filter((u) => u.side === 'P');
+  const a = analysis(g);
   return (
     <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/80 p-4">
-      <div className="tb-card max-h-full w-full max-w-xl overflow-auto rounded-2xl border border-white/15 bg-[#11171d] p-5">
+      <div className="tb-card max-h-full w-full max-w-3xl overflow-auto rounded-2xl border border-white/15 bg-[#11171d] p-5">
         <div className={`font-display text-4xl font-bold uppercase tracking-widest ${win ? 'text-emerald-400' : report.result === 'derrota' ? 'text-red-500' : 'text-slate-200'}`}>
           {win ? '¡Victoria!' : report.result === 'derrota' ? 'Derrota' : 'Empate'}
         </div>
         <div className="mb-3 text-slate-300">{g.over?.reason}</div>
-        <div className="mb-2 text-xs font-bold uppercase text-slate-400">Informe para la crónica</div>
-        <div className="flex flex-col gap-1">
-          {units.map((u) => (
-            <div key={u.id} className="flex items-center gap-2 text-sm">
-              <img src={MINI_PHOTOS[u.id]} alt="" className={`h-7 w-7 rounded-full object-cover ${u.alive === 0 ? 'grayscale' : ''}`} />
-              <span className={u.alive === 0 ? 'text-slate-500 line-through' : ''}>{chronicle.units[u.id]?.name}</span>
-              <span className="text-xs text-slate-400">
-                {u.kills} bajas{u.vehicles ? ` · ${u.vehicles} vehículo` : ''}
-                {u.alive === 0 ? ' · ✝ caído' : ''}
-              </span>
-              {report.mvp === u.id && <span className="rounded bg-amber-500/20 px-1.5 text-[11px] font-bold text-amber-300">HÉROE</span>}
+        <div className="grid gap-4 md:grid-cols-2">
+          <div>
+            <div className="mb-2 text-xs font-bold uppercase text-slate-400">Informe para la crónica</div>
+            <div className="flex flex-col gap-1">
+              {units.map((u) => (
+                <div key={u.id} className="flex items-center gap-2 text-sm">
+                  <img src={MINI_PHOTOS[u.id]} alt="" className={`h-7 w-7 rounded-full object-cover ${u.alive === 0 ? 'grayscale' : ''}`} />
+                  <span className={u.alive === 0 ? 'text-slate-500 line-through' : ''}>{chronicle.units[u.id]?.name}</span>
+                  <span className="text-xs text-slate-400">
+                    {u.kills} bajas{u.vehicles ? ` · ${u.vehicles} vehículo` : ''}
+                    {u.alive === 0 ? ' · ✝ caído' : ''}
+                  </span>
+                  {report.mvp === u.id && <span className="rounded bg-amber-500/20 px-1.5 text-[11px] font-bold text-amber-300">HÉROE</span>}
+                </div>
+              ))}
             </div>
-          ))}
+          </div>
+          <div className="rounded-xl border-2 border-emerald-500/40 bg-[#0d1a12] p-3 font-mono text-[13px] leading-snug text-emerald-100">
+            <div className="mb-1 font-display text-xs font-bold uppercase tracking-widest text-emerald-400">Análisis del Cogitador</div>
+            <div className="mb-2 font-bold">{a.verdict}</div>
+            {a.highlights.length > 0 && (
+              <>
+                <div className="text-[11px] font-bold uppercase text-amber-300">Momentos clave</div>
+                <ul className="mb-2 list-inside list-disc">
+                  {a.highlights.map((h, i) => (
+                    <li key={i}>{h}</li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {a.mistakes.length > 0 && (
+              <>
+                <div className="text-[11px] font-bold uppercase text-red-300">Lo que te costó caro</div>
+                <ul className="mb-2 list-inside list-disc">
+                  {a.mistakes.map((h, i) => (
+                    <li key={i}>{h}</li>
+                  ))}
+                </ul>
+              </>
+            )}
+            <div className="text-[11px] font-bold uppercase text-emerald-300">3 lecciones para la próxima</div>
+            <ol className="list-inside list-decimal">
+              {a.lessons.map((h, i) => (
+                <li key={i}>{h}</li>
+              ))}
+            </ol>
+          </div>
         </div>
-        <div className="mt-4 flex gap-2">
+        <div className="mt-4 flex flex-wrap gap-2">
           <button onClick={onAgain} className="rounded-lg bg-red-600 px-5 py-2.5 font-bold hover:bg-red-500">
             {report.result === 'derrota' ? '⚔ Venganza' : '⚔ Otra batalla'}
+          </button>
+          <button onClick={onReplay} className="rounded-lg bg-white/10 px-4 py-2.5 font-semibold hover:bg-white/15">
+            🎬 Ver la repetición
           </button>
           <button
             onClick={() => {

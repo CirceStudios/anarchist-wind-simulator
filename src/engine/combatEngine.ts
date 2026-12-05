@@ -624,6 +624,10 @@ export function resolveDiceExpr(expr: DiceExpr): { total: number; detail: string
     const r = rollD6();
     return { total: r + 1, detail: `D6(${r})+1=${r + 1}` };
   }
+  if (expr === 'D6+2') {
+    const r = rollD6();
+    return { total: r + 2, detail: `D6(${r})+2=${r + 2}` };
+  }
   if (expr === 'D6+3') {
     const r = rollD6();
     return { total: r + 3, detail: `D6(${r})+3=${r + 3}` };
@@ -636,6 +640,7 @@ export function avgDiceExpr(expr: DiceExpr): number {
   if (expr === 'D3') return 2;
   if (expr === 'D6') return 3.5;
   if (expr === 'D6+1') return 4.5;
+  if (expr === 'D6+2') return 5.5;
   if (expr === 'D6+3') return 6.5;
   return 1;
 }

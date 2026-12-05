@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { generateCoherentClusterOffsets } from '../engine/combatEngine';
-import { TerrainZone } from '../types/warhammer';
+import { DeploymentMapType, ObjectiveMarker, TerrainZone } from '../types/warhammer';
 import Cogitator from './Cogitator';
 import {
   Arrow,
@@ -32,10 +32,14 @@ export function unitRadius(u: BoardUnitInfo): number {
 
 const friendly_ = (u: BoardUnitInfo) => u.side === 'FRIENDLY';
 
-const UNIT_BY_ID = Object.fromEntries(BOARD_UNITS.map((u) => [u.id, u]));
-const leaderOf: Record<string, BoardUnitInfo> = Object.fromEntries(
-  BOARD_UNITS.filter((u) => u.attachedTo).map((u) => [u.attachedTo!, u])
-);
+/** Zonas de despliegue oficiales como trazados SVG (rojo = tú, azul = rival). */
+const ZONES: Record<DeploymentMapType, { P: string; E: string; lp: Pos; le: Pos }> = {
+  'Hammer and Anvil': { P: 'M0 0H18V44H0Z', E: 'M42 0H60V44H42Z', lp: { x: 9, y: 42 }, le: { x: 51, y: 42 } },
+  'Dawn of War': { P: 'M0 0H60V12H0Z', E: 'M0 32H60V44H0Z', lp: { x: 30, y: 2.5 }, le: { x: 30, y: 42.5 } },
+  'Sweeping Engagement': { P: 'M0 0H16V22H20V44H0Z', E: 'M40 0H60V44H44V22H40Z', lp: { x: 9, y: 42 }, le: { x: 51, y: 42 } },
+  'Crucible of Battle': { P: 'M0 0H30L0 44Z', E: 'M60 0V44H30Z', lp: { x: 6, y: 3 }, le: { x: 54, y: 42 } },
+  'Search and Destroy': { P: 'M0 0H30V13A9 9 0 0 0 21 22H0Z', E: 'M60 44H30V31A9 9 0 0 0 39 22H60Z', lp: { x: 8, y: 3 }, le: { x: 52, y: 42 } },
+};
 
 const RING_COLORS: Record<Ring['color'], string> = {
   red: '#ef4444',
@@ -75,6 +79,10 @@ interface Props {
   shake?: number; // cambia para sacudir el tablero (explosión)
   cogitatorHidden?: boolean;
   objectiveControl?: Record<string, 'P' | 'E' | null>; // colorea cada objetivo según quién lo controla
+  units?: BoardUnitInfo[]; // otras batallas: otro ejército rival
+  terrain?: TerrainZone[]; // otros mapas
+  objectives?: ObjectiveMarker[];
+  map?: DeploymentMapType;
 }
 
 export const MINI_PHOTOS: Record<string, string> = Object.fromEntries(
@@ -112,7 +120,14 @@ export default function TutorialBoard({
   shake,
   cogitatorHidden,
   objectiveControl,
+  units = BOARD_UNITS,
+  terrain = TUTORIAL_TERRAIN,
+  objectives = TUTORIAL_OBJECTIVES,
+  map = 'Hammer and Anvil',
 }: Props) {
+  const UNIT_BY_ID = Object.fromEntries(units.map((u) => [u.id, u]));
+  const leaderOf: Record<string, BoardUnitInfo> = Object.fromEntries(units.filter((u) => u.attachedTo).map((u) => [u.attachedTo!, u]));
+  const zone = ZONES[map];
   const wrapRef = useRef<HTMLDivElement>(null);
   const [boardPx, setBoardPx] = useState(800);
   const [walking, setWalking] = useState(false);
@@ -156,7 +171,7 @@ export default function TutorialBoard({
 
   const posOf = (ref: string | Pos): Pos | null => {
     if (typeof ref !== 'string') return ref;
-    const obj = TUTORIAL_OBJECTIVES.find((o) => o.id === ref);
+    const obj = objectives.find((o) => o.id === ref);
     if (obj) return { x: obj.x, y: obj.y };
     const p = placements[ref];
     if (!p || p.hidden || p.reserve) return null;
@@ -166,7 +181,7 @@ export default function TutorialBoard({
   const radiusOf = (ref: string | Pos): number =>
     typeof ref === 'string' && UNIT_BY_ID[ref] ? unitRadius(UNIT_BY_ID[ref]) : 0;
 
-  const reserveUnits = BOARD_UNITS.filter((u) => placements[u.id]?.reserve && !placements[u.id]?.hidden);
+  const reserveUnits = units.filter((u) => placements[u.id]?.reserve && !placements[u.id]?.hidden);
   const cogSize = Math.max(64, Math.min(140, boardPx * 0.12));
 
   return (
@@ -201,22 +216,22 @@ export default function TutorialBoard({
         <rect width={W} height={H} fill="url(#tb-grid)" />
 
         {/* zonas de despliegue */}
-        <rect x={0} y={0} width={18} height={H} fill="#ef4444" opacity={highlight === 'zones' ? 0.22 : 0.07} className="transition-opacity duration-700" />
-        <rect x={W - 18} y={0} width={18} height={H} fill="#3b82f6" opacity={highlight === 'zones' ? 0.22 : 0.07} className="transition-opacity duration-700" />
+        <path d={zone.P} fill="#ef4444" opacity={highlight === 'zones' ? 0.22 : 0.07} className="transition-opacity duration-700" />
+        <path d={zone.E} fill="#3b82f6" opacity={highlight === 'zones' ? 0.22 : 0.07} className="transition-opacity duration-700" />
         {highlight === 'zones' && (
           <>
-            <text x={9} y={42} textAnchor="middle" fontSize="1.6" fill="#fca5a5" fontWeight="700">TU ZONA</text>
-            <text x={W - 9} y={42} textAnchor="middle" fontSize="1.6" fill="#93c5fd" fontWeight="700">ZONA ENEMIGA</text>
+            <text x={zone.lp.x} y={zone.lp.y} textAnchor="middle" fontSize="1.6" fill="#fca5a5" fontWeight="700">TU ZONA</text>
+            <text x={zone.le.x} y={zone.le.y} textAnchor="middle" fontSize="1.6" fill="#93c5fd" fontWeight="700">ZONA ENEMIGA</text>
           </>
         )}
 
         {/* terreno oficial */}
-        {TUTORIAL_TERRAIN.map((t) => (
+        {terrain.map((t) => (
           <TerrainPiece key={t.id} t={t} />
         ))}
 
         {/* objetivos */}
-        {TUTORIAL_OBJECTIVES.map((o) => {
+        {objectives.map((o) => {
           const owner = objectiveControl?.[o.id];
           const oc = owner === 'P' ? '#ef4444' : owner === 'E' ? '#3b82f6' : '#fbbf24';
           return (
@@ -265,7 +280,7 @@ export default function TutorialBoard({
         })}
 
         {/* unidades */}
-        {BOARD_UNITS.map((u) => {
+        {units.map((u) => {
           const p = placements[u.id];
           if (!p) return null;
           const visible = !p.hidden && !p.reserve;
@@ -374,6 +389,7 @@ export default function TutorialBoard({
 
       {/* reserva */}
       <div
+        hidden={units.length === 0}
         className={`absolute left-2 top-2 rounded-lg border px-2.5 py-1.5 text-[11px] leading-tight transition-all duration-500 ${
           highlight === 'reserve' ? 'border-purple-400 bg-purple-950/80 shadow-[0_0_18px_rgba(192,132,252,0.5)]' : 'border-white/10 bg-black/50'
         }`}
@@ -383,7 +399,11 @@ export default function TutorialBoard({
           <div className="text-slate-500">vacía</div>
         ) : (
           reserveUnits.map((u) => (
-            <div key={u.id} className="text-slate-200">
+            <div
+              key={u.id}
+              onClick={onUnitClick ? () => onUnitClick(u.id) : undefined}
+              className={`text-slate-200 ${onUnitClick ? 'cursor-pointer hover:text-purple-200' : ''} ${selected === u.id ? 'font-bold text-amber-300' : ''}`}
+            >
               ◆ {u.label}
             </div>
           ))

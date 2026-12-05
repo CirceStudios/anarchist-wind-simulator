@@ -1,11 +1,16 @@
 # The Anarchist Wind · Simulador de Warhammer 40k
 
-Herramienta personal para aprender a jugar con los **Anarchist Wind** (Chaos Space Marines, destacamento Renegade Raiders) contra Ultramarines, sobre el mapa oficial **Hammer and Anvil**.
+Herramienta personal para aprender a jugar con los **Anarchist Wind** (Chaos Space Marines, destacamento Renegade Raiders) contra 10 ejércitos distintos, sobre los 5 mapas oficiales de despliegue.
 
 ## Modos
 
 - **Tutorial:** una secuencia de escenas con el Cogitador, que explica el ejército, sus sinergias y las estratagemas mientras se juega una partida en vivo con dados reales.
-- **Partida libre:** juegas tú contra la IA del Capitán Severus Varn. Son 5 rondas con puntuación de objetivos y tiene tres dificultades. El Cogitador te aconseja, pero decides tú. Tus unidades ganan fama en la crónica de campaña.
+- **Partida libre:** juegas tú contra la IA. Son 5 rondas con puntuación de objetivos y tres dificultades. El Cogitador te aconseja, pero decides tú.
+  - Eliges ejército rival (Space Marines, Orks, Necrons, Tiránidos...), cada uno con su comandante por radio y su regla, y uno de los 5 mapas oficiales.
+  - Despliegas tú y decides qué va a la Reserva. También eliges el equipo del Lord Discordant.
+  - Reglas: Precision contra líderes, Melta, plasma en sobrecarga (Hazardous), Epic Challenge, Scour and Seize, Rapid Ingress, Counter-Offensive y Trophy Taker.
+  - La partida se guarda sola. Al terminar, el Cogitador analiza tus errores y te da 3 lecciones. Puedes ver la repetición de las últimas batallas.
+  - Tus unidades ganan fama en la crónica de campaña.
 - **Modo avanzado:** el simulador completo original.
 
 ## Arrancar

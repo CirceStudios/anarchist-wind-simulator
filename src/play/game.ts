@@ -1,18 +1,18 @@
 // Partida libre: reglas simplificadas (10ª/11ª) para jugar de verdad contra la IA.
-// Todo es geometría sobre el mapa oficial Hammer and Anvil: distancias borde a borde,
-// línea de visión a través de ruinas, cobertura, objetivos y zona de amenaza de 1".
-import { ANARCHIST_WIND_UNITS } from '../data/anarchistWindArmy';
-import { TRAINING_SCENARIOS } from '../data/scenarios';
+// Todo es geometría sobre un mapa oficial: distancias borde a borde, línea de visión
+// a través de ruinas, cobertura, objetivos y zona de amenaza de 1".
 import { generateCoherentClusterOffsets, resolveDiceExpr } from '../engine/combatEngine';
-import { getEnemyUnitWeapons } from '../engine/opponentAi';
-import { TerrainZone, UnitKeyword, UnitStats, WeaponProfile } from '../types/warhammer';
+import { getEnemyUnitWeapons, isPositionInDeploymentZone } from '../engine/opponentAi';
+import { DiceExpr, TerrainZone, UnitKeyword, UnitStats, WeaponProfile } from '../types/warhammer';
 import { AttackMods, RollResult, TargetProfile, resolveRoll } from '../tutorial/dice';
-import { BOARD_UNITS, BoardUnitInfo, Pos, TUTORIAL_OBJECTIVES, TUTORIAL_TERRAIN, initialPlacements } from '../tutorial/scenes';
+import { Pos, initialPlacements } from '../tutorial/scenes';
+import { Battle, BattleConfig, battle, FRIENDLY_TEMPLATES as FRIENDLY, setBattle } from './battle';
 
 export type Side = 'P' | 'E';
-export type Phase = 'MANDO' | 'MOVIMIENTO' | 'DISPARO' | 'CARGA' | 'COMBATE';
-export type MoveMode = 'move' | 'advance' | 'fallback' | 'deep' | 'raid';
+export type Phase = 'DESPLIEGUE' | 'MANDO' | 'MOVIMIENTO' | 'DISPARO' | 'CARGA' | 'COMBATE';
+export type MoveMode = 'move' | 'advance' | 'fallback' | 'deep' | 'raid' | 'deploy';
 export const PHASE_NAME: Record<Phase, string> = {
+  DESPLIEGUE: 'Despliegue',
   MANDO: 'Mando',
   MOVIMIENTO: 'Movimiento',
   DISPARO: 'Disparo',
@@ -24,21 +24,17 @@ export const W = 60;
 export const H = 44;
 export const ENGAGE = 1; // zona de amenaza (pulgadas)
 
-const SCENARIO = TRAINING_SCENARIOS[0];
-const INFO: Record<string, BoardUnitInfo> = Object.fromEntries(BOARD_UNITS.map((u) => [u.id, u]));
-const FRIENDLY = Object.fromEntries(ANARCHIST_WIND_UNITS.map((u) => [u.id, u]));
-const ENEMY = Object.fromEntries(SCENARIO.enemies.map((e) => [e.id, e]));
-export const CAPTAIN_UNIT = 'en_sm_intercessors';
-
 export interface Unit {
   id: string;
   side: Side;
   name: string;
   x: number;
   y: number;
-  alive: number;
+  alive: number; // miniaturas vivas (guardaespaldas + líder)
   max: number;
-  wounds: number; // heridas de la miniatura que está recibiendo el daño
+  wounds: number; // heridas de la miniatura de la escuadra que está recibiendo el daño
+  leaderAlive?: boolean; // unidades rivales con líder (Capitán, Warboss...)
+  leaderWounds?: number;
   reserve: boolean;
   attachedTo?: string; // personaje unido a otra unidad
   moved: boolean;
@@ -51,7 +47,21 @@ export interface Unit {
   vehicles: number; // vehículos destruidos
 }
 
+/** Lo que el Cogitador apunta para el análisis de después. */
+export interface Stats {
+  turns: { round: number; cpLeft: number; idle: string[]; held: number; theirs: number }[];
+  charges: { unit: string; target: string; p: number; ok: boolean; round: number; side: Side }[];
+  pacts: { made: number; failed: number; selfDamage: number };
+  dealt: Record<string, number>;
+  taken: Record<string, number>;
+  strats: Record<string, number>;
+  leaders: string[]; // líderes rivales que has matado
+  reserveLost: string[];
+  firstBlood: Side | null;
+}
+
 export interface Game {
+  cfg: BattleConfig;
   round: number;
   turn: Side;
   phase: Phase;
@@ -64,76 +74,102 @@ export interface Game {
   bloodshedUsed: boolean;
   control: Record<string, Side | null>;
   mood: 'firme' | 'furioso';
-  captainDead: boolean;
+  warlordDead: boolean;
   over: null | { winner: Side | 'empate'; reason: string };
   log: string[];
   mission: string;
   oath: string | null; // Oath of Moment del rival: su unidad marcada
   difficulty: Difficulty;
+  stats: Stats;
 }
 
 export type Difficulty = 'recluta' | 'veterano' | 'senor';
 export const DIFFICULTY: Record<Difficulty, { label: string; hint: string; startCp: number; oathWounds: boolean }> = {
-  recluta: { label: 'Recluta', hint: 'el rival no usa Oath of Moment', startCp: 0, oathWounds: false },
+  recluta: { label: 'Recluta', hint: 'el rival no usa su regla de ejército (Oath of Moment y similares)', startCp: 0, oathWounds: false },
   veterano: { label: 'Veterano', hint: 'reglas completas del rival', startCp: 0, oathWounds: false },
-  senor: { label: 'Señor de la Guerra', hint: 'rival con +2 PM y Oath of Moment también repite los 1 al herir', startCp: 2, oathWounds: true },
+  senor: { label: 'Señor de la Guerra', hint: 'rival con +2 PM; su regla de ejército también repite los 1 al herir', startCp: 2, oathWounds: true },
 };
 
 // ───────────── perfiles ─────────────
 
-export function statsOf(u: Unit): UnitStats {
+const enemyOf = (id: string) => battle().enemies[id];
+
+export function hasLeader(u: Unit): boolean {
+  return u.side === 'E' && !!enemyOf(u.id)?.leaderProfile && !!u.leaderAlive;
+}
+
+/** Guardaespaldas vivos (sin contar al líder). */
+export function bodyguards(u: Unit): number {
+  return u.alive - (hasLeader(u) ? 1 : 0);
+}
+
+export function leaderName(id: string): string {
+  return enemyOf(id)?.leaderProfile?.name ?? 'el líder';
+}
+
+export function statsOf(u: Unit, part: 'auto' | 'leader' = 'auto'): UnitStats {
   if (u.side === 'P') return FRIENDLY[u.id].stats;
-  const e = ENEMY[u.id];
-  if (u.id === CAPTAIN_UNIT && u.alive === 1 && e.leaderProfile) return e.leaderProfile.stats;
+  const e = enemyOf(u.id);
+  if (e.leaderProfile && u.leaderAlive && (part === 'leader' || bodyguards(u) <= 0)) return e.leaderProfile.stats;
   return e.stats;
 }
 
 export function keywordsOf(id: string): UnitKeyword[] {
-  return FRIENDLY[id]?.keywords ?? ENEMY[id]?.keywords ?? [];
+  return FRIENDLY[id]?.keywords ?? enemyOf(id)?.keywords ?? [];
 }
 
-export const isVehicle = (id: string) => keywordsOf(id).includes('VEHICLE');
-export const unitName = (id: string) => INFO[id]?.label ?? id;
+export const isVehicle = (id: string) => keywordsOf(id).includes('VEHICLE') || keywordsOf(id).includes('MONSTER');
+export const unitName = (id: string) => battle().infos[id]?.label ?? id;
 export const hasChaosIcon = (id: string) => !!FRIENDLY[id]?.hasChaosIcon;
 
-const DEFAULT_OPTION: Record<string, string> = {
-  ld_primary: 'ld_autocannon',
-  ld_secondary: 'ld_injector',
+/** Grupos de armas que se eligen al disparar (no en el equipo). */
+const SHOT_CHOICE = new Set(['leg_plasma', 'havoc_plasma', 'mop_rite']);
+const SHOT_DEFAULT: Record<string, string> = {
   leg_plasma: 'leg_plasma_std',
   havoc_plasma: 'havoc_plasma_std',
   mop_rite: 'mop_rite_witchfire',
   fleshmetal: 'oblit_focused',
+  ld_primary: 'ld_autocannon',
+  ld_secondary: 'ld_injector',
 };
 
 export const FLESHMETAL = [
-  { id: 'oblit_focused', label: 'Focused Warp Fire', hint: 'antitanque: S12 FP-3 D6+1' },
-  { id: 'oblit_hail', label: 'Warp Hail', hint: 'contra élite: D6+3 disparos S8 FP-2 D2' },
+  { id: 'oblit_focused', label: 'Focused Warp Fire', hint: 'antitanque: F12 FP-3 D6+1, Melta 2' },
+  { id: 'oblit_hail', label: 'Warp Hail', hint: 'contra élite: D6+3 disparos F8 FP-2 D2' },
   { id: 'oblit_rupture', label: 'Warp Rupture', hint: 'lanzallamas: impacta solo, ignora cobertura' },
 ];
 
-export function weaponsOf(u: Unit, type: 'RANGED' | 'MELEE', fleshmetal?: string): WeaponProfile[] {
+export interface WeaponOpts {
+  fleshmetal?: string;
+  all?: boolean; // incluye las alternativas (plasma estándar / sobrecarga, ritos)
+}
+
+export function weaponsOf(u: Unit, type: 'RANGED' | 'MELEE', o: WeaponOpts = {}): WeaponProfile[] {
   let list: WeaponProfile[];
   let body = u.alive;
   let maxBody = u.max;
   if (u.side === 'P') {
+    const loadout = battle().cfg.loadout;
     list = FRIENDLY[u.id].weapons.filter((w) => {
-      if (!w.optionGroup) return true;
-      const pick = w.optionGroup === 'fleshmetal' && fleshmetal ? fleshmetal : DEFAULT_OPTION[w.optionGroup];
+      const grp = w.optionGroup;
+      if (!grp) return true;
+      if (o.all && SHOT_CHOICE.has(grp)) return true;
+      const pick = grp === 'fleshmetal' && o.fleshmetal ? o.fleshmetal : loadout[grp] ?? SHOT_DEFAULT[grp];
       return w.id === pick;
     });
   } else {
-    const ws = getEnemyUnitWeapons(ENEMY[u.id]);
-    list = [...ws.ranged, ...ws.melee];
-    if (u.id === CAPTAIN_UNIT) {
-      body = u.alive - 1;
+    const e = enemyOf(u.id);
+    const ws = getEnemyUnitWeapons(e);
+    list = [...ws.ranged, ...ws.melee].filter((w) => !w.id.includes('leader') || u.leaderAlive);
+    if (e.leaderProfile) {
+      body = bodyguards(u);
       maxBody = u.max - 1;
     }
   }
   const ofType = list.filter((w) => w.type === type);
   const scaled = ofType
     .map((w) => {
-      if (w.id.includes('leader')) return w; // el arma del Capitán no escala
-      if (u.max <= 1) return w;
+      if (w.id.includes('leader') || u.max <= 1) return w; // el arma del líder no escala
       return { ...w, countInUnit: Math.round((w.countInUnit * Math.max(0, body)) / maxBody) };
     })
     .filter((w) => w.countInUnit > 0);
@@ -145,18 +181,19 @@ export function weaponsOf(u: Unit, type: 'RANGED' | 'MELEE', fleshmetal?: string
   return scaled;
 }
 
-export function targetOf(g: Game, id: string): TargetProfile {
+/** Perfil de quien recibe los ataques. Con `precision`, el líder directamente. */
+export function targetOf(g: Game, id: string, precision = false): TargetProfile {
   const u = g.units[id];
   const kw = keywordsOf(id);
-  const s = statsOf(u);
-  const captainGuarded = id === CAPTAIN_UNIT && u.alive > 1;
+  const toLeader = hasLeader(u) && (precision || bodyguards(u) <= 0);
+  const s = statsOf(u, toLeader ? 'leader' : 'auto');
   return {
     toughness: s.toughness,
     save: s.save,
     invuln: s.invuln,
     woundsPerModel: s.woundsPerModel,
-    models: captainGuarded ? u.alive - 1 : u.alive,
-    currentWounds: u.wounds,
+    models: toLeader ? 1 : hasLeader(u) ? bodyguards(u) : u.alive,
+    currentWounds: toLeader ? u.leaderWounds : u.wounds,
     isVehicle: kw.includes('VEHICLE'),
     isInfantry: kw.includes('INFANTRY'),
   };
@@ -166,31 +203,35 @@ export function targetOf(g: Game, id: string): TargetProfile {
 export function woundsLeft(g: Game, id: string): number {
   const u = g.units[id];
   if (u.alive <= 0) return 0;
-  const s = statsOf(u);
-  if (id === CAPTAIN_UNIT && u.alive > 1) {
-    return u.wounds + (u.alive - 2) * s.woundsPerModel + (ENEMY[id].leaderProfile?.stats.woundsPerModel ?? 0);
-  }
-  return u.wounds + (u.alive - 1) * s.woundsPerModel;
+  const lead = hasLeader(u) ? u.leaderWounds ?? 0 : 0;
+  const body = bodyguards(u);
+  if (body <= 0) return lead;
+  return lead + u.wounds + (body - 1) * enemyOrFriendStats(u).woundsPerModel;
 }
+
+const enemyOrFriendStats = (u: Unit): UnitStats => (u.side === 'P' ? FRIENDLY[u.id].stats : enemyOf(u.id).stats);
 
 // ───────────── unidades y escuadras ─────────────
 
-export function newGame(mission: string, difficulty: Difficulty = 'veterano'): Game {
+export function newGame(cfg: BattleConfig, mission: string, difficulty: Difficulty = 'veterano'): Game {
+  const b = setBattle(cfg);
+  const tutorialLayout = cfg.scenario === 0 && cfg.map === 'Hammer and Anvil';
   const init = initialPlacements();
   const units: Record<string, Unit> = {};
-  for (const info of BOARD_UNITS) {
-    const p = init[info.id];
+  for (const info of b.units) {
     const side: Side = info.side === 'FRIENDLY' ? 'P' : 'E';
+    const p = tutorialLayout ? init[info.id] : undefined;
+    const kw = side === 'P' ? FRIENDLY[info.id].keywords : b.enemies[info.id].keywords;
     const u: Unit = {
       id: info.id,
       side,
       name: info.label,
-      x: p.x,
-      y: p.y,
+      x: p?.x ?? 0,
+      y: p?.y ?? 0,
       alive: info.models,
       max: info.models,
       wounds: 0,
-      reserve: !!p.reserve,
+      reserve: side === 'P' && kw.includes('DEEP_STRIKE'),
       attachedTo: info.attachedTo,
       moved: false,
       advanced: false,
@@ -201,14 +242,19 @@ export function newGame(mission: string, difficulty: Difficulty = 'veterano'): G
       kills: 0,
       vehicles: 0,
     };
-    u.wounds = statsOf(u).woundsPerModel;
+    if (side === 'E' && b.enemies[info.id].leaderProfile) {
+      u.leaderAlive = true;
+      u.leaderWounds = b.enemies[info.id].leaderProfile!.stats.woundsPerModel;
+    }
+    u.wounds = enemyOrFriendStats(u).woundsPerModel;
     units[info.id] = u;
   }
   const g: Game = {
+    cfg,
     round: 1,
     turn: 'P',
     phase: 'MANDO',
-    cp: { P: 0, E: 0 },
+    cp: { P: 0, E: DIFFICULTY[difficulty].startCp },
     vp: { P: 0, E: 0 },
     units,
     used: [],
@@ -217,14 +263,28 @@ export function newGame(mission: string, difficulty: Difficulty = 'veterano'): G
     bloodshedUsed: false,
     control: {},
     mood: 'firme',
-    captainDead: false,
+    warlordDead: false,
     over: null,
     log: [],
     mission,
     oath: null,
     difficulty,
+    stats: {
+      turns: [],
+      charges: [],
+      pacts: { made: 0, failed: 0, selfDamage: 0 },
+      dealt: {},
+      taken: {},
+      strats: {},
+      leaders: [],
+      reserveLost: [],
+      firstBlood: null,
+    },
   };
-  g.cp.E += DIFFICULTY[difficulty].startCp;
+  if (!tutorialLayout) {
+    autoDeploy(g, 'E');
+    autoDeploy(g, 'P');
+  }
   updateControl(g);
   return g;
 }
@@ -234,7 +294,7 @@ export const onTable = (u: Unit) => u.alive > 0 && !u.reserve;
 /** Unidad "cabeza" de la escuadra (el guardaespaldas si el personaje está unido). */
 export function squadOf(g: Game, id: string): string {
   const u = g.units[id];
-  if (u.attachedTo && g.units[u.attachedTo]?.alive > 0) return u.attachedTo;
+  if (u?.attachedTo && g.units[u.attachedTo]?.alive > 0) return u.attachedTo;
   return id;
 }
 
@@ -264,13 +324,14 @@ export interface Circle {
 
 const OFFSETS: Record<string, { x: number; y: number }[]> = {};
 function offsetsOf(id: string) {
-  const info = INFO[id];
-  OFFSETS[id] ??= generateCoherentClusterOffsets(info.models, info.baseMm);
-  return OFFSETS[id];
+  const info = battle().infos[id];
+  const key = `${id}:${info.models}:${info.baseMm}`;
+  OFFSETS[key] ??= generateCoherentClusterOffsets(info.models, info.baseMm);
+  return OFFSETS[key];
 }
 
 export function unitModels(u: Unit, at?: Pos): Circle[] {
-  const info = INFO[u.id];
+  const info = battle().infos[u.id];
   const p = at ?? u;
   if (info.ovalMm) {
     const rx = info.ovalMm[0] / 50.8;
@@ -323,11 +384,21 @@ function poly(t: TerrainZone): Pos[] {
   });
 }
 
-const TERRAIN = TUTORIAL_TERRAIN.map((t) => ({
-  t,
-  P: poly(t),
-  hard: t.wallStyle === 'CONTAINER' || t.wallStyle.startsWith('BAR'),
-}));
+interface TerrainPoly {
+  t: TerrainZone;
+  P: Pos[];
+  hard: boolean;
+}
+const TERRAIN_CACHE = new WeakMap<Battle, TerrainPoly[]>();
+function terrain(): TerrainPoly[] {
+  const b = battle();
+  let t = TERRAIN_CACHE.get(b);
+  if (!t) {
+    t = b.terrain.map((z) => ({ t: z, P: poly(z), hard: z.wallStyle === 'CONTAINER' || z.wallStyle.startsWith('BAR') }));
+    TERRAIN_CACHE.set(b, t);
+  }
+  return t;
+}
 
 function inside(P: Pos[], q: Pos): boolean {
   let ins = false;
@@ -360,7 +431,7 @@ const segHitsPoly = (a: Pos, b: Pos, P: Pos[]) => P.some((p, i) => cross(a, b, p
 export function canSee(g: Game, from: string, to: string): boolean {
   const A = squadModels(g, from);
   const B = squadModels(g, to);
-  const blockers = TERRAIN.filter((x) => x.t.losBlocked);
+  const blockers = terrain().filter((x) => x.t.losBlocked);
   return A.some((m) =>
     B.some((n) => blockers.every(({ P }) => inside(P, m) || inside(P, n) || !segHitsPoly(m, n, P)))
   );
@@ -369,27 +440,28 @@ export function canSee(g: Game, from: string, to: string): boolean {
 /** Beneficio de Cobertura: dentro de una pieza de terreno o con terreno de por medio. */
 export function inCover(g: Game, from: string, to: string): boolean {
   const B = squadModels(g, to);
-  if (B.some((m) => TERRAIN.some(({ P }) => inside(P, m)))) return true;
+  const T = terrain();
+  if (B.some((m) => T.some(({ P }) => inside(P, m)))) return true;
   const a = centerOf(g, from);
   const b = centerOf(g, to);
-  return TERRAIN.some(({ P }) => !inside(P, a) && segHitsPoly(a, b, P));
+  return T.some(({ P }) => !inside(P, a) && segHitsPoly(a, b, P));
 }
 
 export function objectiveOf(g: Game, id: string): string | null {
   const ms = squadModels(g, id);
-  for (const o of TUTORIAL_OBJECTIVES) {
+  for (const o of battle().objectives) {
     if (ms.some((m) => Math.hypot(m.x - o.x, m.y - o.y) - m.r <= o.radiusInches)) return o.id;
   }
   return null;
 }
 
 export function updateControl(g: Game) {
-  for (const o of TUTORIAL_OBJECTIVES) {
+  for (const o of battle().objectives) {
     const oc: Record<Side, number> = { P: 0, E: 0 };
     for (const u of Object.values(g.units)) {
       if (!onTable(u)) continue;
       const n = unitModels(u).filter((m) => Math.hypot(m.x - o.x, m.y - o.y) - m.r <= o.radiusInches).length;
-      oc[u.side] += n * statsOf(u).oc;
+      oc[u.side] += n * enemyOrFriendStats(u).oc;
     }
     if (oc.P > oc.E) g.control[o.id] = 'P';
     else if (oc.E > oc.P) g.control[o.id] = 'E';
@@ -406,14 +478,22 @@ export function engagedWith(g: Game, id: string): string[] {
 
 export const isEngaged = (g: Game, id: string) => engagedWith(g, id).length > 0;
 
+export function inZone(p: Pos, side: Side): boolean {
+  return isPositionInDeploymentZone(p, side === 'P' ? 'FRIENDLY' : 'ENEMY', battle().cfg.map);
+}
+
 /** Comprueba si una escuadra puede acabar en `dest`. Devuelve el motivo si no puede. */
 export function checkDestination(g: Game, id: string, dest: Pos, max: number, mode: MoveMode): string | null {
   const head = g.units[squadOf(g, id)];
-  if (mode !== 'deep' && Math.hypot(dest.x - head.x, dest.y - head.y) > max + 0.05) {
+  if (mode !== 'deep' && mode !== 'deploy' && Math.hypot(dest.x - head.x, dest.y - head.y) > max + 0.05) {
     return `Demasiado lejos: ahí hay ${Math.hypot(dest.x - head.x, dest.y - head.y).toFixed(1)}" y solo puedes mover ${max}".`;
   }
   const ms = squadModels(g, id, dest);
   if (ms.some((m) => m.x - m.r < 0 || m.y - m.r < 0 || m.x + m.r > W || m.y + m.r > H)) return 'Te sales de la mesa.';
+  if (mode === 'deploy') {
+    const pts = ms.flatMap((m) => [m, { x: m.x - m.r, y: m.y }, { x: m.x + m.r, y: m.y }, { x: m.x, y: m.y - m.r }, { x: m.x, y: m.y + m.r }]);
+    if (!pts.every((p) => inZone(p, head.side))) return 'Tiene que quedar ENTERA dentro de tu zona de despliegue (la franja roja).';
+  }
   const mine = new Set(members(g, id).map((m) => m.id));
   for (const u of Object.values(g.units)) {
     if (!onTable(u) || mine.has(u.id)) continue;
@@ -427,8 +507,8 @@ export function checkDestination(g: Game, id: string, dest: Pos, max: number, mo
     }
   }
   const kw = keywordsOf(head.id);
-  const bulky = kw.includes('MOUNTED') || kw.includes('VEHICLE');
-  for (const { t, P, hard } of TERRAIN) {
+  const bulky = kw.includes('MOUNTED') || kw.includes('VEHICLE') || kw.includes('MONSTER');
+  for (const { t, P, hard } of terrain()) {
     if (hard && ms.some((m) => circleHitsPoly(m, P))) return `No puedes acabar encima de ${t.name.toLowerCase()}.`;
     if (!hard && bulky && ms.some((m) => circleHitsPoly(m, P))) {
       return `${head.name} es demasiado grande para meterse en una ruina (solo la INFANTERÍA entra).`;
@@ -446,6 +526,65 @@ export function moveSquad(g: Game, id: string, dest: Pos) {
     m.y += dy;
   }
   updateControl(g);
+}
+
+/** Despliegue automático: cada escuadra en el mejor hueco libre de su zona, hacia el centro. */
+export function autoDeploy(g: Game, side: Side) {
+  const heads = Object.values(g.units).filter((u) => u.side === side && !u.reserve && !(u.attachedTo && g.units[u.attachedTo]));
+  // primero lo grande, que es lo que menos cabe
+  heads.sort((a, b) => (battle().infos[b.id].ovalMm ? 1 : 0) - (battle().infos[a.id].ovalMm ? 1 : 0) || b.max - a.max);
+  const cands: Pos[] = [];
+  for (let x = 2; x <= W - 2; x += 1.5) for (let y = 2; y <= H - 2; y += 1.5) if (inZone({ x, y }, side)) cands.push({ x, y });
+  const front = (p: Pos) => Math.hypot(p.x - 30, p.y - 22);
+  cands.sort((a, b) => front(a) - front(b));
+  const placed = new Set<string>();
+  for (const u of heads) {
+    const chars = Object.values(g.units).filter((c) => c.attachedTo === u.id);
+    let best: Pos | null = null;
+    let bestScore = -Infinity;
+    for (const p of cands) {
+      // colocar provisionalmente al personaje a su lado
+      u.x = p.x;
+      u.y = p.y;
+      chars.forEach((c, i) => {
+        c.x = p.x - (battle().infos[u.id].baseMm / 25.4) * 1.6 - 0.8;
+        c.y = p.y + i * 1.5;
+      });
+      const others = Object.values(g.units).filter((o) => placed.has(o.id) || o.side !== side);
+      const ms = squadModels(g, u.id);
+      const zoneOk = ms.every((m) => inZone({ x: m.x - m.r, y: m.y }, side) && inZone({ x: m.x + m.r, y: m.y }, side) && inZone({ x: m.x, y: m.y - m.r }, side) && inZone({ x: m.x, y: m.y + m.r }, side));
+      if (!zoneOk) continue;
+      const clear = others.filter((o) => onTable(o)).every((o) => edge(ms, unitModels(o)) >= 1.5);
+      if (!clear) continue;
+      const err = checkTerrain(u.id, ms);
+      if (err) continue;
+      const spread = others.filter((o) => o.side === side && onTable(o)).reduce((s, o) => s + Math.min(6, edge(ms, unitModels(o))), 0);
+      const score = -front(p) + spread * 0.6;
+      if (score > bestScore) {
+        bestScore = score;
+        best = { ...p };
+      }
+    }
+    if (best) {
+      u.x = best.x;
+      u.y = best.y;
+      chars.forEach((c, i) => {
+        c.x = best!.x - (battle().infos[u.id].baseMm / 25.4) * 1.6 - 0.8;
+        c.y = best!.y + i * 1.5;
+      });
+    }
+    placed.add(u.id);
+    chars.forEach((c) => placed.add(c.id));
+  }
+}
+
+function checkTerrain(id: string, ms: Circle[]): string | null {
+  const kw = keywordsOf(id);
+  const bulky = kw.includes('MOUNTED') || kw.includes('VEHICLE') || kw.includes('MONSTER');
+  for (const { P, hard } of terrain()) {
+    if ((hard || bulky) && ms.some((m) => circleHitsPoly(m, P))) return 'terreno';
+  }
+  return null;
 }
 
 /** Coloca la escuadra que carga en contacto con su objetivo. */
@@ -480,6 +619,7 @@ export function canUse(g: Game, side: Side, key: string, cost = 1): boolean {
 export function useStrat(g: Game, side: Side, key: string, cost = 1) {
   g.cp[side] -= cost;
   g.used.push(`${side}:${key}`);
+  if (side === 'P') g.stats.strats[key] = (g.stats.strats[key] ?? 0) + 1;
 }
 
 // ───────────── ataques ─────────────
@@ -489,7 +629,10 @@ export interface AttackOpts {
   bloodshed?: boolean;
   apPenalty?: boolean; // Unfailingly Obdurate / Armour of Contempt
   fleshmetal?: string;
-  only?: string[]; // disparar solo estas armas (cada arma se resuelve por separado)
+  only?: string[]; // solo estas armas (cada tipo de arma se resuelve por separado)
+  precision?: boolean; // los ataques van directos al líder
+  precisionAll?: boolean; // Scour and Seize / Epic Challenge: todas las armas ganan Precision
+  allWeapons?: boolean; // incluir alternativas (sobrecarga del plasma)
 }
 
 export interface AttackPlan {
@@ -504,26 +647,33 @@ function rapidFire(w: WeaponProfile, dist: number): WeaponProfile {
   return { ...w, attacks: w.attacks + n };
 }
 
+const MELTA_UP: Partial<Record<string, DiceExpr>> = { D3: 'D6', D6: 'D6+2', 'D6+1': 'D6+3' };
+function melta(w: WeaponProfile, dist: number): WeaponProfile {
+  if (!w.abilities.includes('MELTA_2') || dist > w.rangeInches / 2) return w;
+  const d = typeof w.damage === 'number' ? w.damage + 2 : MELTA_UP[w.damage] ?? w.damage;
+  return { ...w, damage: d, name: `${w.name} (Melta +2)` };
+}
+
 /** Armas de una escuadra que llegan al objetivo. */
-export function weaponsInRange(g: Game, id: string, target: string, type: 'RANGED' | 'MELEE', fleshmetal?: string) {
+export function weaponsInRange(g: Game, id: string, target: string, type: 'RANGED' | 'MELEE', o: WeaponOpts = {}) {
   const dist = squadEdge(g, id, target);
   const out: WeaponProfile[] = [];
   for (const m of members(g, id)) {
-    for (const w of weaponsOf(m, type, fleshmetal)) {
+    for (const w of weaponsOf(m, type, o)) {
       if (type === 'MELEE') {
         out.push(m.charged ? w : { ...w, abilities: w.abilities.filter((a) => a !== 'LANCE') });
         continue;
       }
       if (dist > w.rangeInches) continue;
       if (m.advanced && !w.abilities.includes('ASSAULT')) continue;
-      out.push(rapidFire(w, dist));
+      out.push(melta(rapidFire(w, dist), dist));
     }
   }
   return out;
 }
 
 export function planAttack(g: Game, id: string, target: string, type: 'RANGED' | 'MELEE', o: AttackOpts = {}): AttackPlan {
-  const weapons = weaponsInRange(g, id, target, type, o.fleshmetal).filter((w) => !o.only || o.only.includes(w.id));
+  const weapons = weaponsInRange(g, id, target, type, { fleshmetal: o.fleshmetal, all: o.allWeapons }).filter((w) => !o.only || o.only.includes(w.id));
   const attacker = g.units[id];
   const mods: AttackMods = {};
   const notes: string[] = [];
@@ -539,7 +689,7 @@ export function planAttack(g: Game, id: string, target: string, type: 'RANGED' |
   if (attacker.side === 'E' && g.oath === target && g.difficulty !== 'recluta') {
     mods.rerollHits = true;
     if (DIFFICULTY[g.difficulty].oathWounds) mods.rerollWoundOnes = true;
-    notes.push('Oath of Moment: el rival repite los impactos contra esta unidad');
+    notes.push(`${battle().commander.mark}: el rival repite los impactos contra esta unidad`);
   }
   if (attacker.side === 'P' && g.marked === target) {
     mods.rerollWoundOnes = true;
@@ -553,9 +703,11 @@ export function planAttack(g: Game, id: string, target: string, type: 'RANGED' |
     mods.hitMod = 1;
     notes.push('Heavy: +1 al impactar por no haber movido');
   }
+  if (weapons.some((w) => w.name.includes('Melta +2'))) notes.push('Melta: +2 al daño a media distancia');
+  if (o.precision) notes.push(`Precision: los ataques van directos a ${leaderName(target)}`);
   if (o.apPenalty) {
     mods.apPenalty = 1;
-    notes.push(attacker.side === 'E' ? 'Unfailingly Obdurate: su FP empeora en 1' : 'Armour of Contempt: tu FP empeora en 1');
+    notes.push(attacker.side === 'E' ? 'Unfailingly Obdurate: su FP empeora en 1' : `${battle().commander.defense}: tu FP empeora en 1`);
   }
   if (o.pact === 'LETHAL') {
     mods.lethal = true;
@@ -574,54 +726,90 @@ export function planAttack(g: Game, id: string, target: string, type: 'RANGED' |
 
 export function attack(g: Game, id: string, target: string, type: 'RANGED' | 'MELEE', o: AttackOpts = {}) {
   const plan = planAttack(g, id, target, type, o);
-  const result = resolveRoll({ kind: 'attack', weapons: plan.weapons, target: targetOf(g, target), mods: plan.mods });
-  const outcome = applyResult(g, target, result, id);
+  const toLeader = !!o.precision && hasLeader(g.units[target]);
+  const result = resolveRoll({ kind: 'attack', weapons: plan.weapons, target: targetOf(g, target, toLeader), mods: plan.mods });
+  const outcome = applyResult(g, target, result, id, toLeader);
   return { plan, result, outcome };
 }
 
 export interface Outcome {
   destroyed: boolean;
-  captainKilled: boolean;
+  leaderKilled: boolean;
+  warlordKilled: boolean;
   freedLeaders: string[];
 }
 
-function credit(g: Game, attackerId: string | undefined, killed: number, vehicle: boolean) {
+function credit(g: Game, attackerId: string | undefined, target: string, damage: number, killed: number, vehicle: boolean) {
+  const t = g.units[target];
+  g.stats.taken[target] = (g.stats.taken[target] ?? 0) + damage;
+  if (killed > 0 && !g.stats.firstBlood) g.stats.firstBlood = t.side === 'E' ? 'P' : 'E';
   if (!attackerId) return;
   const a = g.units[squadOf(g, attackerId)] ?? g.units[attackerId];
+  g.stats.dealt[a.id] = (g.stats.dealt[a.id] ?? 0) + damage;
   a.kills += killed;
   if (vehicle) a.vehicles += 1;
 }
 
-export function applyResult(g: Game, id: string, res: RollResult, attackerId?: string): Outcome {
+export function applyResult(g: Game, id: string, res: RollResult, attackerId?: string, toLeader = false): Outcome {
   const u = g.units[id];
   const before = u.alive;
-  const guarded = id === CAPTAIN_UNIT && u.alive > 1;
-  u.alive = Math.max(0, u.alive - res.modelsKilled);
-  if (res.woundsLeftOnModel !== undefined) u.wounds = res.woundsLeftOnModel;
-  if (guarded && u.alive === 1) u.wounds = statsOf(u).woundsPerModel; // ahora recibe el Capitán
-  return finishDamage(g, id, before, attackerId);
+  const leaderBefore = !!u.leaderAlive;
+  const hitLeader = hasLeader(u) && (toLeader || bodyguards(u) <= 0);
+  if (hitLeader) {
+    if (res.modelsKilled > 0) {
+      u.leaderAlive = false;
+      u.leaderWounds = 0;
+      u.alive -= 1;
+    } else if (res.woundsLeftOnModel !== undefined) u.leaderWounds = res.woundsLeftOnModel;
+  } else {
+    u.alive = Math.max(hasLeader(u) ? 1 : 0, u.alive - res.modelsKilled);
+    if (res.woundsLeftOnModel !== undefined) u.wounds = res.woundsLeftOnModel;
+  }
+  return finishDamage(g, id, before, leaderBefore, res.damage, attackerId);
 }
 
 export function applyMortals(g: Game, id: string, n: number, attackerId?: string): Outcome {
   const u = g.units[id];
   const before = u.alive;
+  const leaderBefore = !!u.leaderAlive;
+  let dealt = 0;
   for (let i = 0; i < n && u.alive > 0; i++) {
+    dealt++;
+    if (hasLeader(u) && bodyguards(u) <= 0) {
+      u.leaderWounds = (u.leaderWounds ?? 1) - 1;
+      if (u.leaderWounds <= 0) {
+        u.leaderAlive = false;
+        u.alive -= 1;
+      }
+      continue;
+    }
     u.wounds -= 1;
     if (u.wounds <= 0) {
       u.alive -= 1;
-      u.wounds = u.alive > 0 ? statsOf(u).woundsPerModel : 0;
+      u.wounds = enemyOrFriendStats(u).woundsPerModel;
     }
   }
-  return finishDamage(g, id, before, attackerId);
+  return finishDamage(g, id, before, leaderBefore, dealt, attackerId);
 }
 
-function finishDamage(g: Game, id: string, before: number, attackerId?: string): Outcome {
+/** Hazardous: cada 1 mata una miniatura (o 3 mortales si es un personaje solo). */
+export function hazard(g: Game, id: string, failures: number): Outcome {
+  const u = g.units[id];
+  if (u.max === 1) return applyMortals(g, id, 3 * failures);
+  const before = u.alive;
+  u.alive = Math.max(0, u.alive - failures);
+  return finishDamage(g, id, before, !!u.leaderAlive, 0);
+}
+
+function finishDamage(g: Game, id: string, before: number, leaderBefore: boolean, damage: number, attackerId?: string): Outcome {
   const u = g.units[id];
   const killed = before - u.alive;
   const destroyed = u.alive === 0 && before > 0;
-  credit(g, attackerId, killed, destroyed && isVehicle(id));
-  const captainKilled = id === CAPTAIN_UNIT && destroyed;
-  if (captainKilled) g.captainDead = true;
+  credit(g, attackerId, id, damage, killed, destroyed && isVehicle(id));
+  const leaderKilled = leaderBefore && !u.leaderAlive;
+  const warlordKilled = leaderKilled && battle().warlord === id;
+  if (leaderKilled && u.side === 'E') g.stats.leaders.push(leaderName(id));
+  if (warlordKilled) g.warlordDead = true;
   const freedLeaders: string[] = [];
   if (destroyed) {
     for (const m of Object.values(g.units)) {
@@ -633,7 +821,7 @@ function finishDamage(g: Game, id: string, before: number, attackerId?: string):
     g.log.push(`${u.name} destruida`);
   }
   updateControl(g);
-  return { destroyed, captainKilled, freedLeaders };
+  return { destroyed, leaderKilled, warlordKilled, freedLeaders };
 }
 
 // ───────────── probabilidades para el consejero ─────────────
@@ -649,16 +837,16 @@ export function p2d6(n: number): number {
 export function expected(g: Game, id: string, target: string, type: 'RANGED' | 'MELEE', o: AttackOpts = {}, n = 30) {
   const plan = planAttack(g, id, target, type, o);
   if (!plan.weapons.length) return { dmg: 0, kills: 0, killChance: 0 };
-  const t = targetOf(g, target);
+  const t = targetOf(g, target, !!o.precision && hasLeader(g.units[target]));
   let dmg = 0;
   let kills = 0;
   let wipe = 0;
-  const total = woundsLeft(g, target);
+  const total = o.precision ? t.currentWounds ?? t.woundsPerModel : woundsLeft(g, target);
   for (let i = 0; i < n; i++) {
     const r = resolveRoll({ kind: 'attack', weapons: plan.weapons, target: t, mods: plan.mods });
     dmg += r.damage;
     kills += r.modelsKilled;
-    if (r.damage >= total || r.modelsKilled >= t.models) wipe++;
+    if (r.damage >= total || (!hasLeader(g.units[target]) && r.modelsKilled >= t.models)) wipe++;
   }
   return { dmg: dmg / n, kills: kills / n, killChance: wipe / n };
 }
@@ -719,7 +907,7 @@ export function resetTurnFlags(g: Game, side: Side) {
   g.usedTurn = [];
 }
 
-export const UNIT_VALUE: Record<string, number> = {
+const FRIENDLY_VALUE: Record<string, number> = {
   lord_discordant: 3,
   possessed: 2.5,
   chaos_terminators: 2.2,
@@ -728,9 +916,11 @@ export const UNIT_VALUE: Record<string, number> = {
   havocs: 1.8,
   master_of_executions: 1.5,
   master_of_possession: 1.5,
-  en_sm_intercessors: 2,
-  en_sm_terminators: 2.2,
-  en_sm_eradicators: 2,
-  en_sm_vanguard: 1.6,
-  en_sm_lancer: 2.6,
 };
+
+/** Lo valiosa que es una unidad (para la IA y el consejero). */
+export function unitValue(id: string): number {
+  if (FRIENDLY_VALUE[id]) return FRIENDLY_VALUE[id];
+  const e = enemyOf(id);
+  return e ? Math.max(1, (e.points + (e.leaderProfile?.points ?? 0)) / 100) : 1;
+}
