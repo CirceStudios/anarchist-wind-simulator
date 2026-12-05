@@ -283,7 +283,7 @@ export interface MissionConfig {
   challenger: boolean;
 }
 
-export const DEFAULT_MISSION: MissionConfig = { primary: 'random', secMode: 'tactical', fixed: ['behind', 'assassination'], twist: 'random', challenger: true };
+export const DEFAULT_MISSION: MissionConfig = { primary: 'random', secMode: 'tactical', fixed: ['behind', 'assassination'], twist: 'none', challenger: false };
 
 function shuffle<T>(a: T[]): T[] {
   const out = [...a];

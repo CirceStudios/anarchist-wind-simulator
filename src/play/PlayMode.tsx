@@ -46,7 +46,7 @@ const MAP_NAME: Record<DeploymentMapType, string> = {
 function loadConfig(): BattleConfig {
   try {
     const c = JSON.parse(localStorage.getItem(CONFIG_KEY) ?? 'null');
-    if (c && typeof c.scenario === "number") return { ...DEFAULT_CONFIG, ...c, loadout: { ...DEFAULT_CONFIG.loadout, ...c.loadout }, mission: { ...DEFAULT_CONFIG.mission, ...c.mission } };
+    if (c && typeof c.scenario === "number") return { ...DEFAULT_CONFIG, ...c, loadout: { ...DEFAULT_CONFIG.loadout, ...c.loadout }, mission: { ...DEFAULT_CONFIG.mission, ...c.mission, twist: 'none', challenger: false } }; // giros y Challenger desactivados
   } catch {
     /* config por defecto */
   }
@@ -1104,7 +1104,7 @@ function MissionSetup({ config, setConfig }: { config: BattleConfig; setConfig: 
   return (
     <div className="rounded-xl border border-white/10 bg-black/30 p-4">
       <div className="mb-2 font-display text-sm font-bold uppercase tracking-wider text-slate-300">Misión (mazo 2025)</div>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3">
         <label className="text-xs text-slate-400">
           Primaria
           <select value={mc.primary} onChange={(e) => set({ primary: e.target.value as Mi.MissionConfig['primary'] })} className={sel}>
@@ -1116,19 +1116,6 @@ function MissionSetup({ config, setConfig }: { config: BattleConfig; setConfig: 
             ))}
           </select>
           {mc.primary !== 'random' && <span className="mt-1 block text-[11px] text-slate-400">{Mi.PRIMARIES[mc.primary].text}</span>}
-        </label>
-        <label className="text-xs text-slate-400">
-          Giro (Twist)
-          <select value={mc.twist} onChange={(e) => set({ twist: e.target.value as Mi.MissionConfig['twist'] })} className={sel}>
-            <option value="none">Sin giro</option>
-            <option value="random">🎲 Al azar</option>
-            {(Object.keys(Mi.TWISTS) as Mi.TwistKey[]).map((k) => (
-              <option key={k} value={k}>
-                {Mi.TWISTS[k].name}
-              </option>
-            ))}
-          </select>
-          {mc.twist !== 'none' && mc.twist !== 'random' && <span className="mt-1 block text-[11px] text-slate-400">{Mi.TWISTS[mc.twist].text}</span>}
         </label>
       </div>
       <div className="mt-3 text-xs text-slate-400">Secundarias</div>
@@ -1167,10 +1154,6 @@ function MissionSetup({ config, setConfig }: { config: BattleConfig; setConfig: 
           ))}
         </div>
       )}
-      <label className="mt-3 flex cursor-pointer items-center gap-2 text-sm">
-        <input type="checkbox" checked={mc.challenger} onChange={(e) => set({ challenger: e.target.checked })} className="h-4 w-4 accent-red-600" />
-        Cartas Challenger (quien va 6+ PV por detrás roba una para remontar)
-      </label>
     </div>
   );
 }
