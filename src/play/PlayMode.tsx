@@ -3,13 +3,13 @@ import { BOARD_UNITS, Placement, Pos, Ring, TUTORIAL_OBJECTIVES } from '../tutor
 import TutorialBoard, { MINI_PHOTOS, unitRadius } from '../tutorial/TutorialBoard';
 import { DiceTray } from '../tutorial/TutorialMode';
 import { Chronicle, DEFAULT_NAMES, fame, loadChronicle, nextMission, recordBattle, saveChronicle, BattleRecord } from './chronicle';
-import { actionsFor, advice, Answer, Flow, gameLoop, runAction, Step } from './flow';
+import { actionsFor, advice, Answer, Step } from './flow';
+import { Session } from './session';
 import {
   DIFFICULTY,
   Difficulty,
   Game,
   isEngaged,
-  newGame,
   objectiveOf,
   objectivesHeld,
   PHASE_NAME,
@@ -34,10 +34,7 @@ export default function PlayMode({ onExit }: Props) {
   const [, setVersion] = useState(0);
   const bump = () => setVersion((v) => v + 1);
 
-  const gameRef = useRef<Game | null>(null);
-  const mainGen = useRef<Flow | null>(null);
-  const mainStep = useRef<Step | null>(null);
-  const actionGen = useRef<Flow | null>(null);
+  const sessionRef = useRef<Session | null>(null);
   const [step, setStep] = useState<Step | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [lastRoll, setLastRoll] = useState<Step['roll'] | null>(null);
@@ -49,8 +46,12 @@ export default function PlayMode({ onExit }: Props) {
   const [music, setMusic] = useState(sfx.isMusicOn());
   const [effects, setEffects] = useState(sfx.isSfxOn());
   const [report, setReport] = useState<BattleRecord | null>(null);
+  const quiet = useRef(false); // tras deshacer, no repetir sonidos ni redobles
 
-  const g = gameRef.current;
+  const session = sessionRef.current;
+  const g = session?.g ?? null;
+  const busy = !!session?.busy;
+  const running = !!session && !session.done;
 
   // En el menú suena Wind of Anarchy (si el navegador lo permite sin clic, si no, al primer clic).
   useEffect(() => {
@@ -67,67 +68,64 @@ export default function PlayMode({ onExit }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const show = useCallback((s: Step) => {
-    setStep(s);
+  const refresh = useCallback(() => {
+    setStep(sessionRef.current?.step ?? null);
     bump();
   }, []);
 
   const advance = useCallback(
     (answer?: Answer) => {
-      const game = gameRef.current;
-      if (!game || revealing) return;
-      if (actionGen.current) {
-        const r = actionGen.current.next(answer);
-        if (!r.done) return show(r.value);
-        actionGen.current = null;
-        if (mainStep.current) show({ ...mainStep.current });
-        return;
-      }
-      if (!mainGen.current) return;
-      const r = mainGen.current.next(answer);
-      if (r.done) {
-        mainGen.current = null;
-        bump();
-        return;
-      }
-      mainStep.current = r.value;
-      setSelected(null);
-      show(r.value);
+      const s = sessionRef.current;
+      if (!s || revealing) return;
+      const st = s.step;
+      const decision = !!st && (!!st.choice || !!st.pickPoint || !!st.pickUnit || !!st.free);
+      const wasMain = !s.busy;
+      s.next(answer, decision);
+      if (wasMain && !s.busy) setSelected(null);
+      refresh();
     },
-    [revealing, show]
+    [revealing, refresh]
   );
 
+  const undo = useCallback(() => {
+    const s = sessionRef.current;
+    if (!s || !s.canUndo()) return;
+    sessionRef.current = s.undo();
+    quiet.current = true;
+    setRevealing(false);
+    setLastRoll(sessionRef.current.step?.roll ?? null);
+    setSelected(null);
+    refresh();
+  }, [refresh]);
+
   const start = () => {
-    const game = newGame(nextMission(chronicle), difficulty);
-    gameRef.current = game;
-    mainGen.current = gameLoop(game);
-    actionGen.current = null;
+    const s = new Session(Math.floor(Math.random() * 2 ** 31), nextMission(chronicle), difficulty);
+    sessionRef.current = s;
     setReport(null);
     setLastRoll(null);
     setRadio(null);
     setSelected(null);
     setScreen('play');
     sfx.startMusic();
-    let r = mainGen.current.next();
     // ?pasos=N: avance rápido para pruebas (elige siempre la primera opción)
     const n = Number(new URLSearchParams(window.location.search).get('pasos')) || 0;
-    for (let i = 0; i < n && !r.done; i++) {
-      const st = r.value;
-      const ans = st.choice ? st.choice[0].id : st.pickUnit ? st.pickUnit.candidates[0] : st.pickPoint ? null : undefined;
-      r = mainGen.current.next(ans);
+    for (let i = 0; i < n && !s.done; i++) {
+      const st = s.step!;
+      s.next(st.choice ? st.choice[0].id : st.pickUnit ? st.pickUnit.candidates[0] : st.pickPoint ? null : undefined, true);
     }
-    if (!r.done) {
-      mainStep.current = r.value;
-      show(r.value);
-      if (r.value.roll) setLastRoll(r.value.roll);
-      const sel = new URLSearchParams(window.location.search).get('sel');
-      if (sel) setSelected(sel);
-    }
+    if (s.step?.roll) setLastRoll(s.step.roll);
+    const sel = new URLSearchParams(window.location.search).get('sel');
+    if (sel) setSelected(sel);
+    refresh();
   };
 
   // Efectos de cada paso: dados, momentos cinematográficos, explosiones, radio, música.
   useEffect(() => {
     if (!step) return;
+    if (quiet.current) {
+      quiet.current = false;
+      return;
+    }
     if (step.intensity !== undefined) sfx.setIntensity(step.intensity);
     if (step.radio) {
       sfx.radio();
@@ -141,7 +139,7 @@ export default function PlayMode({ onExit }: Props) {
       sfx.boom();
       setShake((n) => n + 1);
       setFlash((n) => n + 1);
-      if (gameRef.current?.units[step.boom]?.side === 'P') setTimeout(() => sfx.scream(), 350);
+      if (sessionRef.current?.g.units[step.boom]?.side === 'P') setTimeout(() => sfx.scream(), 350);
     };
     if (step.roll) {
       setLastRoll(step.roll);
@@ -164,7 +162,7 @@ export default function PlayMode({ onExit }: Props) {
 
   // Fin de la batalla: a la crónica.
   useEffect(() => {
-    if (!g?.over || report || mainGen.current) return;
+    if (!g?.over || report || running) return;
     const ch = loadChronicle();
     const rec = recordBattle(ch, g);
     setChronicle(ch);
@@ -175,7 +173,7 @@ export default function PlayMode({ onExit }: Props) {
 
   // Modo automático: los pasos sin decisiones avanzan solos.
   useEffect(() => {
-    if (!auto || !step || interactive || revealing || !mainGen.current) return;
+    if (!auto || !step || interactive || revealing || !running) return;
     const t = setTimeout(() => advance(), step.roll ? 3200 : 2200);
     return () => clearTimeout(t);
   }, [auto, step, interactive, revealing, advance]);
@@ -186,6 +184,11 @@ export default function PlayMode({ onExit }: Props) {
         e.preventDefault();
         advance();
       }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        undo();
+        return;
+      }
       if (e.key === 'Escape') {
         if (step?.pickPoint || step?.pickUnit) advance(null);
         else setSelected(null);
@@ -193,7 +196,7 @@ export default function PlayMode({ onExit }: Props) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [step, advance]);
+  }, [step, advance, undo]);
 
   // ───────── datos para el tablero ─────────
   const placements: Record<string, Placement> = {};
@@ -253,12 +256,13 @@ export default function PlayMode({ onExit }: Props) {
   };
 
   const startAction = (actionId: string) => {
-    if (!g || !selected || actionGen.current) return;
-    actionGen.current = runAction(g, selected, actionId);
-    advance();
+    const s = sessionRef.current;
+    if (!s || !selected || s.busy || revealing) return;
+    s.startAction(selected, actionId);
+    refresh();
   };
 
-  const actions = g && step?.free && selected && !actionGen.current ? actionsFor(g, selected) : [];
+  const actions = g && step?.free && selected && !busy ? actionsFor(g, selected) : [];
   const sayText = step ? (step.free && g ? `${step.say ?? ''}\n\n💡 ${advice(g, selected)}` : step.say ?? '') : '';
   const phaseBanner = step?.title && (step.free || step.title.startsWith('Ronda')) ? step.title : undefined;
 
@@ -418,22 +422,27 @@ export default function PlayMode({ onExit }: Props) {
                 ✕ Cancelar (Esc)
               </button>
             )}
-            {step?.free && !actionGen.current && (
+            {step?.free && !busy && (
               <button onClick={() => advance()} className="rounded-lg bg-red-600 px-6 py-2.5 font-bold text-white hover:bg-red-500">
                 Terminar fase de {g ? PHASE_NAME[g.phase] : ''} ▶
               </button>
             )}
-            {step && !interactive && mainGen.current && (
+            {step && !interactive && running && (
               <button onClick={() => advance()} disabled={revealing} className="rounded-lg bg-red-600 px-6 py-2.5 font-bold text-white hover:bg-red-500 disabled:opacity-40">
                 Siguiente ▶
               </button>
             )}
-            {mainGen.current && (
+            {session?.canUndo() && (
+              <button onClick={undo} disabled={revealing} className="rounded-lg bg-white/5 px-4 py-2.5 font-semibold hover:bg-white/10 disabled:opacity-40" title="Vuelve a tu última decisión (Ctrl+Z)">
+                ↶ Deshacer
+              </button>
+            )}
+            {running && (
               <button onClick={() => setAuto((a) => !a)} className={`rounded-lg px-4 py-2.5 font-semibold ${auto ? 'bg-emerald-600 text-black' : 'bg-white/5 hover:bg-white/10'}`} title="Avanza solo en los pasos sin decisiones">
                 {auto ? '⏸ Pausa' : '▶▶ Auto'}
               </button>
             )}
-            <div className="ml-auto text-xs text-slate-500">Clic en tus unidades para actuar · Esc cancela · espacio = siguiente</div>
+            <div className="ml-auto text-xs text-slate-500">Clic en tus unidades para actuar · Esc cancela · espacio = siguiente · Ctrl+Z deshace</div>
           </div>
         </div>
 

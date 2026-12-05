@@ -182,7 +182,8 @@ export default function TutorialMode({ onExit, onPlay }: Props) {
       if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter') {
         e.preventDefault();
         next();
-      } else if (e.key === 'ArrowLeft') {
+      } else if (e.key === 'ArrowLeft' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z')) {
+        e.preventDefault();
         back();
       }
     };
@@ -315,7 +316,7 @@ export default function TutorialMode({ onExit, onPlay }: Props) {
           {/* controles */}
           <div className="flex flex-wrap items-center gap-2">
             <button onClick={back} disabled={idx === 0} className="rounded-lg bg-white/5 px-4 py-2.5 font-semibold hover:bg-white/10 disabled:opacity-30">
-              ◀ Atrás
+              ↶ Atrás
             </button>
             {isLast ? (
               <>
@@ -348,7 +349,7 @@ export default function TutorialMode({ onExit, onPlay }: Props) {
               {auto ? '⏸ Pausa' : '▶▶ Auto'}
             </button>
             <div className="ml-auto text-xs text-slate-500">
-              Escena {idx + 1} / {SCENES.length} · usa ← → o la barra espaciadora
+              Escena {idx + 1} / {SCENES.length} · ← → o espacio · Ctrl+Z vuelve atrás
             </div>
           </div>
         </div>
