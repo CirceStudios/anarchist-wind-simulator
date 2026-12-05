@@ -197,39 +197,39 @@ export default function CogitatorPanel({ g, selected, mood, version, mem }: Prop
   const face: Mood = ai && reply ? reply.mood : mood;
 
   return (
-    <section className="flex h-[52vh] min-h-[420px] flex-col overflow-hidden rounded-xl border-2 border-emerald-500/40 bg-[#07110b]">
-      <div className="flex items-center gap-3 border-b border-emerald-500/30 bg-black/40 px-3 py-2">
-        <Cogitator mood={face} talking={thinking || typing || simBusy} walking={false} facing="right" size={64} />
-        <div className="min-w-0 flex-1">
-          <div className="font-display text-lg font-bold uppercase leading-tight tracking-widest text-emerald-300">Comisaria Cogitador</div>
-          <div className="text-[11px] text-emerald-200/60">{thinking ? '⚙ analizando el campo de batalla…' : sel ? `Pizarra de guerra · ${unitName(sel)}` : 'Pizarra de guerra · visión general'}</div>
+    <section className="flex h-[34vh] min-h-[180px] flex-col overflow-hidden rounded-xl border border-emerald-500/40 bg-[#07110b] lg:h-[24vh]">
+      <div className="flex items-center gap-2 border-b border-emerald-500/30 bg-black/40 px-2 py-0.5">
+        <Cogitator mood={face} talking={thinking || typing || simBusy} walking={false} facing="right" size={34} />
+        <div className="min-w-0 shrink">
+          <div className="font-display text-sm font-bold uppercase leading-tight tracking-widest text-emerald-300">Comisaria Cogitador</div>
+          <div className="truncate text-[10px] text-emerald-200/60">{thinking ? '⚙ analizando…' : sel ? unitName(sel) : 'visión general'}</div>
+        </div>
+        <div className="mx-auto flex text-[13px]">
+          {(
+            [
+              ['analisis', '📡 Análisis'],
+              ['sim', '⚔ Simulación'],
+              ['chat', '💬 Chat'],
+            ] as [Tab, string][]
+          ).map(([k, l]) => (
+            <button key={k} onClick={() => setTab(k)} className={`px-3 py-1 font-semibold ${tab === k ? 'border-b-2 border-emerald-400 text-emerald-200' : 'text-slate-500 hover:text-slate-300'}`}>
+              {l}
+            </button>
+          ))}
         </div>
         {avail && (
-          <button onClick={toggleAi} title={aiOn ? 'Piensa con DeepSeek: clic para volver a los consejos fijos' : 'Activar la IA (DeepSeek)'} className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${aiOn ? 'bg-emerald-600 text-black' : 'bg-white/10 text-slate-400'}`}>
+          <button onClick={toggleAi} title={aiOn ? 'Piensa con DeepSeek: clic para volver a los consejos fijos' : 'Activar la IA (DeepSeek)'} className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${aiOn ? 'bg-emerald-600 text-black' : 'bg-white/10 text-slate-400'}`}>
             🧠 IA {aiOn ? 'ON' : 'OFF'}
           </button>
         )}
       </div>
-      <div className="mx-auto flex w-full max-w-2xl border-b border-emerald-500/20 text-sm">
-        {(
-          [
-            ['analisis', '📡 Análisis'],
-            ['sim', '⚔ Simulación'],
-            ['chat', '💬 Chat'],
-          ] as [Tab, string][]
-        ).map(([k, l]) => (
-          <button key={k} onClick={() => setTab(k)} className={`flex-1 px-2 py-1.5 font-semibold ${tab === k ? 'border-b-2 border-emerald-400 text-emerald-200' : 'text-slate-500 hover:text-slate-300'}`}>
-            {l}
-          </button>
-        ))}
-      </div>
 
       {tab === 'analisis' && (
-        <div className="flex-1 overflow-y-auto p-3 text-[14px] leading-relaxed text-slate-200">
+        <div className="min-h-0 flex-1 overflow-y-auto p-2 text-[13.5px] leading-relaxed text-slate-200">
           {thinking && <div className="pl-breath mb-2 text-center text-[12px] text-emerald-300">⚙ La comisaria estudia el mapa…</div>}
-          <div className="gap-3 md:columns-2 2xl:columns-3">
+          <div className="gap-2 md:columns-2 xl:columns-3">
           {sections.map((t, i) => (
-            <div key={`${t.title ?? ''}${i}${t.text.slice(0, 20)}`} className={`cog-bubble mb-3 break-inside-avoid rounded-xl border p-3 ${STYLE[t.tone]} ${thinking ? 'opacity-60' : ''}`} style={{ animationDelay: `${i * 150}ms` }}>
+            <div key={`${t.title ?? ''}${i}${t.text.slice(0, 20)}`} className={`cog-bubble mb-2 break-inside-avoid rounded-lg border px-3 py-2 ${STYLE[t.tone]} ${thinking ? 'opacity-60' : ''}`} style={{ animationDelay: `${i * 150}ms` }}>
               <div className="mb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
                 {ICON[t.tone]} {t.title ?? LABEL[t.tone]}
               </div>
@@ -243,7 +243,7 @@ export default function CogitatorPanel({ g, selected, mood, version, mem }: Prop
       )}
 
       {tab === 'sim' && (
-        <div className="flex-1 overflow-y-auto p-3 text-[13.5px] leading-relaxed text-slate-200">
+        <div className="min-h-0 flex-1 overflow-y-auto p-2 text-[13.5px] leading-relaxed text-slate-200">
           {!sel ? (
             <div className="text-slate-400">Selecciona una unidad en el tablero (tuya o del rival) y te simulo su choque contra quien quieras.</div>
           ) : (
@@ -284,7 +284,7 @@ export default function CogitatorPanel({ g, selected, mood, version, mem }: Prop
 
       {tab === 'chat' && (
         <>
-          <div className="mx-auto w-full max-w-4xl flex-1 space-y-2 overflow-y-auto p-3 text-[14px] leading-relaxed">
+          <div className="mx-auto min-h-0 w-full max-w-4xl flex-1 space-y-2 overflow-y-auto p-2 text-[14px] leading-relaxed">
             {!msgs.length && <div className="text-slate-400">Pregúntame lo que quieras, cadete: qué hacer ahora, una regla, por qué hice tal jugada, o pídeme que simule un choque. Tu maestra (y enemiga) te escucha.</div>}
             {msgs.map((m, i) => (
               <div key={i} className={`max-w-[80%] rounded-xl px-3 py-2 ${m.role === 'user' ? 'ml-auto bg-red-900/60 text-red-50' : 'bg-emerald-950/80 text-emerald-50'}`}>
@@ -299,7 +299,7 @@ export default function CogitatorPanel({ g, selected, mood, version, mem }: Prop
               e.preventDefault();
               sendChat();
             }}
-            className="mx-auto flex w-full max-w-4xl gap-1.5 border-t border-emerald-500/30 p-2"
+            className="mx-auto flex w-full max-w-4xl gap-1.5 border-t border-emerald-500/30 p-1.5"
           >
             <input
               value={draft}

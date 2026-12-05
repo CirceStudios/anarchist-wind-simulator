@@ -529,9 +529,9 @@ export default function PlayMode({ onExit }: Props) {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#0E1318] text-slate-100">
-      <header className="flex flex-wrap items-center gap-3 border-b border-white/10 bg-black/30 px-4 py-2.5">
-        <div className="font-display text-xl font-bold uppercase tracking-wider text-red-400">
+    <div className="flex min-h-screen flex-col bg-[#0E1318] text-slate-100 lg:h-screen lg:overflow-hidden">
+      <header className="flex flex-wrap items-center gap-2 border-b border-white/10 bg-black/30 px-3 py-1">
+        <div className="font-display text-lg font-bold uppercase tracking-wider text-red-400">
           The Anarchist Wind <span className="text-slate-400">· {replay ? 'Repetición' : 'Partida libre'}{b ? ` contra ${b.scenario.faction}` : ''}</span>
         </div>
         {g && (
@@ -640,14 +640,14 @@ export default function PlayMode({ onExit }: Props) {
           replay={!!replay}
         />
       )}
-      <main className="grid flex-1 gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="flex flex-col gap-3">
+      <main className="grid flex-1 gap-2 p-2 lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[minmax(0,1fr)_auto]">
+        <div className="flex min-h-0 flex-col gap-1.5">
           <div className="flex items-center justify-between">
-            <div className="font-display text-2xl font-bold uppercase tracking-wide">{step?.title ?? (g ? `Ronda ${g.round}` : '')}</div>
+            <div className="font-display text-lg font-bold uppercase leading-tight tracking-wide">{step?.title ?? (g ? `Ronda ${g.round}` : '')}</div>
             {step?.pickPoint && <div className="rounded-md bg-emerald-500/15 px-2.5 py-1 text-xs font-bold uppercase text-emerald-300">Haz clic en el tablero</div>}
             {step?.pickUnit && <div className="rounded-md bg-red-500/15 px-2.5 py-1 text-xs font-bold uppercase text-red-300">Elige una unidad marcada</div>}
           </div>
-          <div className="relative mx-auto w-full overflow-hidden rounded-xl border border-white/10 shadow-2xl" style={{ maxWidth: 'max(420px, calc((100vh - 420px) * 60 / 44))' }}>
+          <div className="relative mx-auto w-full overflow-hidden rounded-xl border border-white/10 shadow-2xl" style={{ maxWidth: 'max(420px, calc((74vh - 185px) * 60 / 44))' }}>
             {g && (
               <TutorialBoard
                 placements={placements}
@@ -713,9 +713,9 @@ export default function PlayMode({ onExit }: Props) {
           </div>
 
           {/* diálogo */}
-          <div className="relative rounded-xl border-2 border-emerald-500/40 bg-[#0d1a12] p-4">
-            <div className="absolute -top-3 left-4 rounded bg-emerald-600 px-2 py-0.5 font-display text-xs font-bold uppercase tracking-widest text-black">Campo de batalla</div>
-            <p className="min-h-[3.5rem] whitespace-pre-line font-mono text-[14px] leading-relaxed text-emerald-100">
+          <div className="relative mt-1 rounded-lg border border-emerald-500/40 bg-[#0d1a12] px-3 pb-1.5 pt-2.5">
+            <div className="absolute -top-2 left-3 rounded bg-emerald-600 px-1.5 font-display text-[10px] font-bold uppercase tracking-widest text-black">Campo de batalla</div>
+            <p className="max-h-[4.5rem] min-h-[1.25rem] overflow-y-auto whitespace-pre-line font-mono text-[13px] leading-snug text-emerald-100">
               {revealing ? '...' : sayText}
             </p>
           </div>
@@ -723,17 +723,17 @@ export default function PlayMode({ onExit }: Props) {
           {/* controles */}
           {replay ? (
             <div className="flex flex-wrap items-center gap-2">
-              <button onClick={replayBack} disabled={replay.idx === 0 || revealing} className="rounded-lg bg-white/10 px-4 py-2.5 font-semibold hover:bg-white/15 disabled:opacity-40">
+              <button onClick={replayBack} disabled={replay.idx === 0 || revealing} className="rounded-lg bg-white/10 px-4 py-1.5 font-semibold hover:bg-white/15 disabled:opacity-40">
                 ⏮ Atrás
               </button>
               <button
                 onClick={() => setReplay({ ...replay, playing: !replay.playing })}
                 disabled={replay.idx >= replay.saved.log.length}
-                className="rounded-lg bg-red-600 px-6 py-2.5 font-bold text-white hover:bg-red-500 disabled:opacity-40"
+                className="rounded-lg bg-red-600 px-5 py-1.5 font-bold text-white hover:bg-red-500 disabled:opacity-40"
               >
                 {replay.playing ? '⏸ Pausa' : '▶ Reproducir'}
               </button>
-              <button onClick={replayForward} disabled={replay.idx >= replay.saved.log.length || revealing} className="rounded-lg bg-white/10 px-4 py-2.5 font-semibold hover:bg-white/15 disabled:opacity-40">
+              <button onClick={replayForward} disabled={replay.idx >= replay.saved.log.length || revealing} className="rounded-lg bg-white/10 px-4 py-1.5 font-semibold hover:bg-white/15 disabled:opacity-40">
                 ⏭ Paso
               </button>
               <div className="h-2 min-w-[120px] flex-1 overflow-hidden rounded bg-white/10">
@@ -751,7 +751,7 @@ export default function PlayMode({ onExit }: Props) {
                   key={c.id}
                   onClick={() => advance(c.id)}
                   title={c.hint}
-                  className={`rounded-lg px-4 py-2 text-left font-bold transition ${
+                  className={`rounded-lg px-3 py-1.5 text-left font-bold transition ${
                     c.tone === 'gold'
                       ? 'bg-amber-600 text-black hover:bg-amber-500'
                       : c.tone === 'red'
@@ -766,7 +766,7 @@ export default function PlayMode({ onExit }: Props) {
                 </button>
               ))}
             {(step?.pickPoint || step?.pickUnit) && (
-              <button onClick={() => advance(null)} className="rounded-lg bg-white/10 px-4 py-2.5 font-semibold hover:bg-white/15">
+              <button onClick={() => advance(null)} className="rounded-lg bg-white/10 px-4 py-1.5 font-semibold hover:bg-white/15">
                 ✕ Cancelar (Esc)
               </button>
             )}
@@ -786,43 +786,43 @@ export default function PlayMode({ onExit }: Props) {
                       s.startAction(u.id, actionsFor(g, u.id)[0].id);
                       refresh();
                     }}
-                    className="rounded-lg bg-purple-700 px-4 py-2.5 font-bold text-white hover:bg-purple-600"
+                    className="rounded-lg bg-purple-700 px-4 py-1.5 font-bold text-white hover:bg-purple-600"
                     title="Baja desde la Reserva a más de 9 pulgadas de cualquier enemigo"
                   >
                     ☄ Bajar {u.name}
                   </button>
                 ))}
             {step?.free && !busy && (
-              <button onClick={() => advance()} className="rounded-lg bg-red-600 px-6 py-2.5 font-bold text-white hover:bg-red-500">
+              <button onClick={() => advance()} className="rounded-lg bg-red-600 px-5 py-1.5 font-bold text-white hover:bg-red-500">
                 Terminar fase de {g ? PHASE_NAME[g.phase] : ''} ▶
               </button>
             )}
             {step && !interactive && running && (
-              <button onClick={() => advance()} disabled={revealing} className="rounded-lg bg-red-600 px-6 py-2.5 font-bold text-white hover:bg-red-500 disabled:opacity-40">
+              <button onClick={() => advance()} disabled={revealing} className="rounded-lg bg-red-600 px-5 py-1.5 font-bold text-white hover:bg-red-500 disabled:opacity-40">
                 Siguiente ▶
               </button>
             )}
             {session?.canUndo() && (
-              <button onClick={undo} disabled={revealing} className="rounded-lg bg-white/5 px-4 py-2.5 font-semibold hover:bg-white/10 disabled:opacity-40" title="Vuelve a tu última decisión (Ctrl+Z)">
+              <button onClick={undo} disabled={revealing} className="rounded-lg bg-white/5 px-4 py-1.5 font-semibold hover:bg-white/10 disabled:opacity-40" title="Vuelve a tu última decisión (Ctrl+Z)">
                 ↶ Deshacer
               </button>
             )}
             {running && !replay && (
-              <button onClick={() => setStratOpen(true)} className="rounded-lg border border-amber-500/40 bg-amber-950/30 px-4 py-2.5 font-semibold text-amber-200 hover:bg-amber-900/40" title="Todas tus estratagemas: cuándo se usan y si puedes ahora">
+              <button onClick={() => setStratOpen(true)} className="rounded-lg border border-amber-500/40 bg-amber-950/30 px-4 py-1.5 font-semibold text-amber-200 hover:bg-amber-900/40" title="Todas tus estratagemas: cuándo se usan y si puedes ahora">
                 📜 Estratagemas{g?.cmdArmed ? ' · ↻' : ''}
               </button>
             )}
             {running && (
-              <button onClick={() => setAuto((a) => !a)} className={`rounded-lg px-4 py-2.5 font-semibold ${auto ? 'bg-emerald-600 text-black' : 'bg-white/5 hover:bg-white/10'}`} title="Avanza solo en los pasos sin decisiones">
+              <button onClick={() => setAuto((a) => !a)} className={`rounded-lg px-4 py-1.5 font-semibold ${auto ? 'bg-emerald-600 text-black' : 'bg-white/5 hover:bg-white/10'}`} title="Avanza solo en los pasos sin decisiones">
                 {auto ? '⏸ Pausa' : '▶▶ Auto'}
               </button>
             )}
-            <div className="ml-auto text-xs text-slate-500">Clic en tus unidades para actuar · Esc cancela · espacio = siguiente · Ctrl+Z deshace · se guarda sola</div>
+            <div className="ml-auto hidden text-[11px] text-slate-500 2xl:block">Clic en tus unidades para actuar · Esc cancela · espacio = siguiente · Ctrl+Z deshace · se guarda sola</div>
           </div>
           )}
         </div>
 
-        <aside className="flex flex-col gap-3">
+        <aside className="flex min-h-0 flex-col gap-2 lg:overflow-y-auto lg:pr-1">
           {radio && (
             <div key={radio} className="tb-card rounded-xl border border-blue-400/40 bg-blue-950/50 p-3">
               <div className="mb-1 flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-blue-300">
