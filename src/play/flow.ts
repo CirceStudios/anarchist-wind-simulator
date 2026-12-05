@@ -255,6 +255,28 @@ function rangedTargets(g: Game, id: string): string[] {
   return squads(g, 'E').filter((t) => (!only || only.includes(t)) && canSee(g, id, t) && weaponsInRange(g, id, t, 'RANGED', { all: true, fleshmetal: 'oblit_hail' }).length > 0);
 }
 
+/** Por qué una unidad no puede disparar ahora (para explicárselo al jugador). */
+export function whyNoShot(g: Game, id: string): string | null {
+  const u = g.units[squadOf(g, id)];
+  if (!u || g.phase !== 'DISPARO' || u.side !== 'P') return null;
+  if (u.reserve) return 'Está en la Reserva: no puede disparar.';
+  if (u.shot) return 'Ya ha disparado en esta fase.';
+  if (u.fellBack && !u.pivotal) return 'Se ha retirado del combate este turno: no puede disparar.';
+  const sid = squadOf(g, id);
+  const ws = members(g, sid).flatMap((m) => weaponsOf(m, 'RANGED', { all: true }));
+  if (!ws.length) return 'No tiene armas de disparo.';
+  if (rangedTargets(g, sid).length) return null;
+  if (engagedShooting(g, sid) !== null) return 'Está trabada en combate y no puede disparar a quien la traba.';
+  const foes = squads(g, 'E');
+  const inRange = foes.filter((t) => weaponsInRange(g, sid, t, 'RANGED', { all: true, fleshmetal: 'oblit_hail' }).length > 0);
+  if (inRange.length) return `Tiene a alcance a ${inRange.map(unitName).join(', ')}, pero sin LÍNEA DE VISIÓN: las ruinas los tapan. Muévela en tu próxima fase de Movimiento para verlos (o mete a la infantería DENTRO de una ruina: desde dentro se ve y dispara).`;
+  const max = Math.max(...ws.map((w) => w.rangeInches));
+  // se mide desde quien lleva el arma de más alcance (p. ej. el líder unido, que puede ir detrás)
+  const bearer = members(g, sid).find((m) => weaponsOf(m, 'RANGED', { all: true }).some((w) => w.rangeInches === max)) ?? u;
+  const near = foes.map((t) => ({ t, d: edge(unitModels(bearer), squadModels(g, t)) })).sort((a, b) => a.d - b.d)[0];
+  return near ? `Ningún enemigo a alcance: su arma de más alcance llega a ${max}"${bearer.id !== sid ? ` (la lleva ${bearer.name})` : ''} y el enemigo más cercano (${unitName(near.t)}) está a ${near.d.toFixed(1)}".` : 'No hay enemigos sobre la mesa.';
+}
+
 /** Puntos de una unidad (Rapid Escalation: máximo 400). */
 function unitPoints(g: Game, id: string): number {
   return members(g, id).reduce((s, m) => s + (FRIENDLY_POINTS[m.id] ?? 100), 0);
@@ -2489,7 +2511,7 @@ export function advice(g: Game, sel: string | null): string {
     }
     if (g.phase === 'DISPARO' && !u.shot) {
       const t = rangedTargets(g, id);
-      if (!t.length) return `${u.name} no ve a nadie a su alcance.`;
+      if (!t.length) return `${u.name}: ${whyNoShot(g, id) ?? 'no ve a nadie a su alcance.'}`;
       const best = t.map((x) => ({ x, e: expected(g, id, x, 'RANGED', {}, 20) })).sort((a, b) => b.e.dmg - a.e.dmg)[0];
       return `${u.name} puede disparar a ${t.map(unitName).join(', ')}. Lo que más daño hace: ${unitName(best.x)} (~${best.e.dmg.toFixed(1)} con todas sus armas).`;
     }

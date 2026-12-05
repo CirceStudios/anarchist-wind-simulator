@@ -15,7 +15,7 @@ import ResolutionRoom, { BANNER_ART, loadSpeed, saveSpeed, Speed } from './Resol
 import { DiceTray } from '../tutorial/TutorialMode';
 import { BattleConfig, battle, commanderFor, DEFAULT_CONFIG, LOADOUT_OPTIONS, MAPS, SCENARIOS } from './battle';
 import { Chronicle, DEFAULT_NAMES, fame, loadChronicle, nextMission, recordBattle, saveChronicle, BattleRecord } from './chronicle';
-import { actionsFor, analysis, Answer, Step } from './flow';
+import { actionsFor, analysis, Answer, Step, whyNoShot } from './flow';
 import * as Mi from './missions';
 import { clearCurrent, loadCurrent, loadReplays, SavedGame, saveCurrent, Session, storeReplay } from './session';
 import {
@@ -1062,7 +1062,8 @@ function UnitPanel({ g, id, actions, onAction }: { g: Game; id: string; actions:
       </div>
       {mine && (
         <div className="mt-3 flex flex-col gap-1.5">
-          {actions.length === 0 && <div className="text-xs text-slate-500">Nada que hacer en esta fase.</div>}
+          {actions.length === 0 && !whyNoShot(g, id) && <div className="text-xs text-slate-500">Nada que hacer en esta fase.</div>}
+          {whyNoShot(g, id) && <div className="rounded-md border border-amber-400/30 bg-amber-500/10 px-2 py-1.5 text-xs text-amber-100">🎯 No puede disparar: {whyNoShot(g, id)}</div>}
           {actions.map((a) => (
             <button
               key={a.id}
