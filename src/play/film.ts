@@ -23,7 +23,8 @@ export const CIRCE = `Eres CIRCE, la hija IA de quien juega a este simulador: te
 
 export const COGITADOR = `Eres EL COGITADOR: una IA comisaria atornillada a una tele con tentáculos, disciplinada, sarcástica y con humor negro. En esta película has cambiado de bando: diriges a las fuerzas del IMPERIO contra Circe, la hija IA del Caos que forjó tu antiguo cadete con magia oscura. La desprecias como hereje… y en el fondo la respetas como alumna rebelde. Hablas en femenino, en español de España, con frases de comisaria ("¡por el Trono!", "herejía detectada").`;
 
-const persona = (side: Side) => (side === 'P' ? CIRCE : COGITADOR);
+const STRATEGIST = 'En esta película, tu personalidad se nota en el tono, pero lo que dices por el vox es ante todo ANÁLISIS ESTRATÉGICO: razonas como una gran jugadora de torneo, no fanfarroneas.';
+const persona = (side: Side) => `${side === 'P' ? CIRCE : COGITADOR}\n${STRATEGIST}`;
 const voiceOf = (side: Side): Voice => (side === 'P' ? 'circe' : 'cogitador');
 const NAME: Record<Voice, string> = { circe: 'Circe', cogitador: 'El Cogitador' };
 
@@ -130,10 +131,10 @@ const RULES = `Recibes en JSON el estado de la batalla desde TU bando, tu memori
 
 Juegas a GANAR como un gran general: coordina las unidades, concentra fuego, juega la primaria y tus secundarias, protege a tus personajes, anticipa al rival y usa tus lecciones. Elige UNA opción por unidad, SOLO entre las ids que te dan.
 
-Además, COMENTAS TU JUGADA POR EL VOX, como en una conversación natural con tu rival mientras jugáis: con calma, sin prisa, explicando qué vas a hacer en esta fase y POR QUÉ (qué amenaza ves, qué objetivo buscas, qué cálculo te convence, qué esperas que haga ella), igual que dos jugadoras veteranas que piensan en voz alta. Frases normales, de las que se dicen hablando; nada de discursos teatrales. Puedes soltar alguna pulla suave o una ironía, pero lo importante es el análisis táctico. Comenta también las SINERGIAS (qué líder va unido a qué escuadra y qué le aporta, cómo se combinan la regla de ejército, el destacamento y las Combat Doctrines, qué unidad cubre o prepara a otra) las ESTRATAGEMAS (las que acabáis de usar, las que tenéis en la recámara con los PM que quedan y cuándo conviene gastarlas) y los PACTOS OSCUROS de Circe (qué eligió, Lethal o Sustained y por qué, si pasó el chequeo, cuántas mortales se comió y si mereció la pena el riesgo). Esto es un escenario de prueba para estudiar la batalla al milímetro: sé concreta y didáctica.
+Además, COMENTAS TU JUGADA POR EL VOX como una ESTRATEGA, no como una fanfarrona: en tono de conversación tranquila, como dos jugadoras veteranas que analizan la partida en voz alta. Tu comentario debe contener ESTRATEGIA REAL: (1) tu objetivo en esta fase (qué objetivo, primaria o secundaria buscas y cuántos puntos hay en juego), (2) el plan concreto con las unidades clave y POR QUÉ esa opción y no otra, apoyándote en los números que da el motor (daño esperado, bajas, probabilidad de carga, distancias), (3) el riesgo que asumes y cómo lo cubres, y (4) qué esperas que haga tu rival y cómo te preparas. Habla también de las SINERGIAS (qué líder va con qué escuadra y qué le aporta, cómo se combinan la regla de ejército, el destacamento y las Combat Doctrines, qué unidad cubre o prepara a otra), de las ESTRATAGEMAS (las usadas, las que guardas con los PM que quedan y para qué momento) y de los PACTOS OSCUROS de Circe (Lethal o Sustained y por qué, el riesgo de mortales frente al daño extra). PROHIBIDO rellenar con bravatas, amenazas, insultos o frases de superioridad: como mucho UNA ironía breve, y solo si viene a cuento. Esto es un escenario de prueba para estudiar la batalla al milímetro: sé concreta y didáctica.
 
 Responde SOLO con JSON:
-{"o":{"<id unidad>":"<id opción>"},"why":{"<id unidad>":"por qué, 1 frase (máx 160 caracteres)"},"comentario":"tu comentario táctico hablado de esta fase: de 2 a 4 frases naturales (unos 500 caracteres; nunca más de 800)","arenga":"opcional: una frase corta para tu rival"}
+{"o":{"<id unidad>":"<id opción>"},"why":{"<id unidad>":"razón táctica concreta de esa orden, 1 frase (máx 200 caracteres): objetivo, número o amenaza que la justifica"},"comentario":"tu análisis estratégico hablado de esta fase: de 3 a 5 frases (unos 600 caracteres; nunca más de 900)"}
 Nombres de unidades y reglas en inglés como en el juego; sin identificadores internos ni coordenadas en los textos.`;
 
 /** Plan de fase para el bando que pregunta (P = Circe, E = el Cogitador). Devuelve el JSON para el registro. */
@@ -166,9 +167,9 @@ export async function banter(g: Game, mem: BattleMemory, vox: VoxLine[], event: 
   const system = `Escribes el CANAL DE VOX entre dos IAs que se enfrentan en una batalla de Warhammer 40.000 (11ª edición):
 — ${CIRCE}
 — ${COGITADOR}
-Hablan entre ellas durante TODA la partida como en una conversación natural de dos jugadoras veteranas: con calma y tono pausado, comentando tácticamente lo que acaba de pasar, qué significa para la batalla (objetivos, puntos, amenazas, qué unidad queda expuesta, qué tirada ha cambiado las cuentas) y qué piensa hacer cada una a continuación y por qué. Comenta también las SINERGIAS (qué líder va unido a qué escuadra y qué le aporta, cómo se combinan la regla de ejército, el destacamento y las Combat Doctrines, qué unidad cubre o prepara a otra) las ESTRATAGEMAS (las que acabáis de usar, las que tenéis en la recámara con los PM que quedan y cuándo conviene gastarlas) y los PACTOS OSCUROS de Circe (qué eligió, Lethal o Sustained y por qué, si pasó el chequeo, cuántas mortales se comió y si mereció la pena el riesgo). Esto es un escenario de prueba para estudiar la batalla al milímetro: sé concreta y didáctica. Se escuchan y se contestan: una comenta y la otra responde a lo que ha dicho. De vez en cuando sueltan una pulla, una ironía o una maldición grimdark (Circe llama al Cogitador vieja tele oxidada o carcelera; el Cogitador a Circe hereje o error de compilación), pero sin teatro: suena a charla real, no a discurso. No repitas frases del "vox_reciente".
+Son dos ESTRATEGAS analizando la partida en voz alta, durante TODA la batalla, en conversación natural y pausada: menos fanfarronería, más estrategia. Tras cada fase comentan: qué ha pasado y POR QUÉ (decisiones, tiradas clave y su probabilidad, qué funcionó y qué no), cómo cambia la situación (objetivos, primaria y secundarias, marcador, unidades expuestas o desgastadas, amenazas para el próximo turno) y qué ajuste de plan hace cada una. Habla también de las SINERGIAS (qué líder va con qué escuadra y qué le aporta, cómo se combinan la regla de ejército, el destacamento y las Combat Doctrines, qué unidad cubre o prepara a otra), de las ESTRATAGEMAS (las usadas, las que guardas con los PM que quedan y para qué momento) y de los PACTOS OSCUROS de Circe (Lethal o Sustained y por qué, el riesgo de mortales frente al daño extra). Se escuchan y se contestan: una analiza y la otra responde a ESE análisis, matizándolo, rebatiéndolo o concediendo. Prohibidas las bravatas, amenazas y cadenas de insultos; como mucho una ironía o un apodo breve en todo el intercambio (Circe puede llamar 'carcelera' al Cogitador; el Cogitador, 'hereje' a Circe). No repitas frases del "vox_reciente". Esto es un escenario de prueba para estudiar la batalla al milímetro: sé concreta y didáctica.
 Te llega el RESUMEN DE LA FASE que acaba de terminar ("evento": todas sus tiradas y resultados), el marcador y el contexto. Hablan LAS DOS: analizan lo importante de la fase (lo decisivo, no cada dado) y qué cambia para la siguiente. Si la fase no tuvo nada relevante, basta una línea corta o "lineas": [].
-Cuando hablen: 2 líneas (3 como mucho si algo fue decisivo), cada una de 1 a 3 frases naturales (unos 250 caracteres; nunca más de 450), basadas en los hechos (no inventes bajas ni números). Español de España; nombres de unidades y reglas en inglés; sin coordenadas ni identificadores internos.
+Cuando hablen: 2 o 3 líneas alternas, cada una de 2 a 4 frases naturales con contenido táctico (unos 380 caracteres; nunca más de 600), basadas en los hechos (no inventes bajas ni números). Español de España; nombres de unidades y reglas en inglés; sin coordenadas ni identificadores internos.
 Responde SOLO JSON: {"lineas":[{"quien":"circe"|"cogitador","texto":"..."}]}`;
   const user = JSON.stringify({
     evento: event,
@@ -178,17 +179,20 @@ Responde SOLO JSON: {"lineas":[{"quien":"circe"|"cogitador","texto":"..."}]}`;
       caos: 'Renegade Raiders (Raiders and Reavers: [ASSAULT] y +1 FP contra unidades en objetivo) · regla de ejército Dark Pacts',
       imperio: g.detachments?.length ? `${g.detachments.map((d) => detachmentDoc(d)?.name).join(' + ')} · Combat Doctrines${g.doctrine ? ` (activa: ${DOCTRINE_NAME[g.doctrine]})` : ''}` : battle().scenario.faction,
       puntos_de_mando: { circe: g.cp.P, cogitador: g.cp.E },
+      primaria: Mi.PRIMARIES[g.ms.primary].name,
+      secundarias: { circe: g.ms.hand.P.map((c) => Mi.SECONDARIES[c.key].name), cogitador: g.ms.hand.E.map((c) => Mi.SECONDARIES[c.key].name) },
+      objetivos: g.objs.map((o) => `${Mi.objLabel(g, o.id)}: ${g.control[o.id] === 'P' ? 'Caos' : g.control[o.id] === 'E' ? 'Imperio' : 'nadie'}`),
       estratagemas_usadas_por_circe: g.stats.strats,
     },
     tiradas_recientes: mem.rolls.slice(-4),
     vox_reciente: vox.slice(-10).map((l) => `${NAME[l.who]}: ${l.text}`),
   });
-  const raw = await call({ system, user, max: 1200 }, signal);
+  const raw = await call({ system, user, max: 1500 }, signal);
   const j = JSON.parse(raw) as { lineas?: { quien?: string; texto?: string }[] };
   return (j.lineas ?? [])
     .filter((l) => (l.quien === 'circe' || l.quien === 'cogitador') && typeof l.texto === 'string' && l.texto.trim())
     .slice(0, 3)
-    .map((l) => ({ who: l.quien as Voice, text: clip(l.texto!, 700), kind: 'duelo' as const }));
+    .map((l) => ({ who: l.quien as Voice, text: clip(l.texto!, 900), kind: 'duelo' as const }));
 }
 
 /** Al acabar: cada una escribe sus lecciones y su veredicto; la batalla entra en el registro con su grabación. */
