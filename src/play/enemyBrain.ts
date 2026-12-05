@@ -335,8 +335,24 @@ ${g ? JSON.stringify(battleState(g, mem)) : 'aún no ha empezado ninguna partida
  * Comentario proactivo: tras cada momento de la partida, ella decide si habla y qué dice.
  * Devuelve null si prefiere callar.
  */
-export async function comment(g: Game, mem: BattleMemory, history: ChatMsg[], event: string, extra: unknown, spokenThisPhase = 0, signal?: AbortSignal): Promise<string | null> {
+export async function comment(g: Game, mem: BattleMemory, history: ChatMsg[], event: string, extra: unknown, spokenThisPhase = 0, signal?: AbortSignal, review = false): Promise<string | null> {
   const deepseekRival = g.cfg.brain === 'deepseek';
+  if (review) {
+    const system = `${PERSONA}
+
+ANÁLISIS DE FASE para tu cadete (obligatorio: hablas SIEMPRE). Acaba de terminar una fase de la partida. Como una gran estratega y profesora, con calma y en conversación natural (nada de fanfarronería):
+1) qué ha pasado en la fase y POR QUÉ: qué hizo cada bando, las decisiones clave y las tiradas importantes frente a lo esperado (usa los números de "tiradas_de_la_fase"),
+2) cómo cambia la partida: objetivos, primaria y secundarias, marcador, unidades expuestas o desgastadas, amenazas,
+3) las SINERGIAS en juego (líderes con su unidad, regla de ejército, destacamento, Combat Doctrines), las ESTRATAGEMAS usadas o que convendría guardar con los PM que quedan, y los PACTOS OSCUROS del cadete (si mereció la pena el riesgo),
+4) qué conviene hacer en la fase que empieza y por qué.
+${deepseekRival ? 'Tú diriges también al rival: explica tus jugadas con honestidad, pero no reveles tus planes futuros (como mucho, una pista).' : 'El rival lo mueve el motor clásico de la simulación.'}
+De 90 a 200 palabras, en tu personaje pero centrada en la estrategia; nunca coordenadas (di "en su flanco derecho", "a 14 pulgadas de tus Havocs"); no inventes cifras ni reglas; sin identificadores internos; puedes usar **negritas**.
+Responde SOLO JSON: {"texto": "..."}`;
+    const user = JSON.stringify({ evento: event, chat_reciente: history.slice(-6).map((m) => `${m.role === 'user' ? 'Cadete' : 'Tú'}: ${m.content.slice(0, 300)}`), estado: battleState(g, mem), detalle: extra });
+    const out = await call({ system, user, json: true, max: 1100 }, signal);
+    const j = JSON.parse(out) as { texto?: string };
+    return typeof j.texto === 'string' && j.texto.trim() ? j.texto.trim() : null;
+  }
   const system = `${PERSONA}
 
 Comentas la partida EN DIRECTO en el chat con tu cadete, por iniciativa propia, como una comisaria que observa por encima de su hombro. Te llega lo que acaba de pasar ("evento"), el estado completo y los últimos mensajes del chat.

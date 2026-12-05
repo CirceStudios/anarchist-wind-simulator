@@ -147,11 +147,50 @@ export default function CogitatorPanel({ g, selected, mood, mem }: Props) {
   const busy = useRef(false);
   const spoken = useRef({ key: '', n: 0 }); // comentarios en la fase actual
   const trigger = `${g.round}|${g.turn}|${g.phase}|${mem.rolls.length}|${sel ?? '-'}|${g.over ? 1 : 0}`;
+  // Análisis al terminar cada fase (movimiento, disparo, carga, combate, despliegue): obligatorio y en cola
+  const phaseStart = useRef<{ key: string; name: string; rolls: number }>({ key: '', name: '', rolls: 0 });
+  const reviews = useRef<string[]>([]);
+  const runReview = () => {
+    if (busy.current || !reviews.current.length) return;
+    const event = reviews.current.shift()!;
+    busy.current = true;
+    setWatching(true);
+    comment(g, mem, history(), event, undefined, 0, undefined, true)
+      .then((text) => {
+        if (text) {
+          push({ role: 'assistant', content: text, auto: true });
+          mem.told.push(text.slice(0, 200));
+          if (mem.told.length > 30) mem.told.splice(0, mem.told.length - 30);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        busy.current = false;
+        setWatching(false);
+        runReview();
+      });
+  };
+  useEffect(() => {
+    if (!ai) return;
+    const key = `${g.round}|${g.turn}|${g.phase}`;
+    const p = phaseStart.current;
+    if (p.key && p.key !== key && /^(DESPLIEGUE|MOVIMIENTO|DISPARO|CARGA|COMBATE)$/.test(p.key.split('|')[2])) {
+      const rolls = mem.rolls.slice(p.rolls);
+      reviews.current.push(`Termina la fase de ${p.name}. Tiradas de la fase: ${rolls.length ? rolls.join(' | ') : 'ninguna'}. Ahora empieza la fase de ${PHASE_NAME[g.phase] ?? g.phase} (ronda ${g.round}, turno ${g.turn === 'P' ? 'del cadete' : 'del rival'})${g.over ? `. PARTIDA TERMINADA: ${g.over.reason}` : ''}`);
+      runReview();
+    }
+    if (p.key !== key) phaseStart.current = { key, name: `${PHASE_NAME[g.phase] ?? g.phase} (ronda ${g.round}, turno ${g.turn === 'P' ? 'del cadete' : 'del rival'})`, rolls: mem.rolls.length };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [g.round, g.turn, g.phase, g.over, ai]);
   useEffect(() => {
     const t = setTimeout(() => {
       const event = describe(g, mem, prev.current, sel);
       const snap = { phase: g.phase, turn: g.turn, round: g.round, rolls: mem.rolls.length, sel };
-      if (!event || busy.current) return; // si está hablando, lo verá en el siguiente evento
+      if (!event || busy.current || reviews.current.length) return; // si está hablando, lo verá en el siguiente evento
+      if (prev.current && (prev.current.phase !== g.phase || prev.current.turn !== g.turn || prev.current.round !== g.round)) {
+        prev.current = snap; // el cambio de fase ya lo cubre el análisis
+        return;
+      }
       prev.current = snap;
       if (!ai) {
         // sin IA: consejo fijo de la unidad que seleccionas (sin repetirse)

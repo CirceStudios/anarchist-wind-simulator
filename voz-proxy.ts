@@ -15,24 +15,24 @@ export interface PollyEnv {
 
 type Role = 'cogitador' | 'circe' | 'rival';
 
-// Voces en español de España (Circe en neural usa Lupe, es-US: Conchita no existe en neural)
+// Voces: el Cogitador habla con Enrique (es-ES), Circe con Conchita y el comandante rival con Miguel (es-US)
 type Engine = 'standard' | 'neural' | 'generative';
 const VOICES: Record<Engine, Record<Role, { id: string; pitch?: string; rate?: string }>> = {
   standard: {
-    cogitador: { id: 'Lucia', rate: '106%' },
+    cogitador: { id: 'Enrique', pitch: '-4%', rate: '104%' },
     circe: { id: 'Conchita', pitch: '+14%', rate: '112%' },
-    rival: { id: 'Enrique', pitch: '-8%', rate: '104%' },
+    rival: { id: 'Miguel', pitch: '-6%', rate: '102%' },
   },
   neural: {
-    cogitador: { id: 'Lucia', rate: '106%' },
+    cogitador: { id: 'Sergio', rate: '104%' },
     circe: { id: 'Lupe', rate: '112%' },
-    rival: { id: 'Sergio', rate: '104%' },
+    rival: { id: 'Pedro', rate: '102%' },
   },
   // generativas: texto plano (sin SSML de tono ni velocidad)
   generative: {
-    cogitador: { id: 'Lucia' },
+    cogitador: { id: 'Sergio' },
     circe: { id: 'Lupe' },
-    rival: { id: 'Sergio' },
+    rival: { id: 'Pedro' },
   },
 };
 
