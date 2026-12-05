@@ -200,9 +200,17 @@ function* askPact(g: Game, id: string): Generator<Step, { pact: 'LETHAL' | 'SUST
 
 function* pactTest(g: Game, id: string): Generator<Step, void, Answer> {
   const ld = statsOf(g.units[id]).leadership;
-  const r = resolveRoll({ kind: 'pact', needed: ld, rerollWithIcon: hasChaosIcon(id) });
+  let r = resolveRoll({ kind: 'pact', needed: ld, rerollWithIcon: hasChaosIcon(id) });
   r.ctx = { kind: 'other', label: 'Pacto Oscuro', unit: id };
   g.stats.pacts.made++;
+  // Command Re-roll preparado: repite el test fallado (si no se repitió ya con el Icono)
+  if (!r.success && g.cmdArmed && canUse(g, 'P', 'reroll') && !r.rows.some((row) => row.dice.some((d) => d.rerolled))) {
+    useStrat(g, 'P', 'reroll');
+    g.cmdArmed = false;
+    yield { roll: { result: r }, say: 'El pacto falla… pero tenías preparado el COMMAND RE-ROLL (1 PM). ¡Repites el test!', mood: 'emocionado' };
+    r = resolveRoll({ kind: 'pact', needed: ld, rerollWithIcon: false });
+    r.ctx = { kind: 'other', label: 'Pacto Oscuro · Command Re-roll', unit: id };
+  }
   if (r.success) {
     yield { roll: { result: r }, say: 'Los dioses aceptan el pacto. Sin coste.', mood: 'malvado', sound: 'pact' };
     return;
@@ -775,7 +783,10 @@ function* chargeRoll(g: Game, side: Side, id: string, t: string, haste: boolean)
   };
   if (!r.success) {
     let reroll = false;
-    if (mine && canUse(g, 'P', 'reroll')) {
+    if (mine && g.cmdArmed && canUse(g, 'P', 'reroll')) {
+      reroll = true; // lo tenías preparado desde el menú de estratagemas
+      g.cmdArmed = false;
+    } else if (mine && canUse(g, 'P', 'reroll')) {
       const a = yield {
         say: `Falla con ${r.total}". ¿Gastas COMMAND RE-ROLL (1 PM) para repetir los ${dice}D6? Te quedan ${g.cp.P} PM.`,
         choice: [

@@ -8,9 +8,10 @@ import { Difficulty, Game, newGame } from './game';
 
 export type Input =
   | { k: 'next'; a?: Answer; cp: boolean } // cp = punto de control (una decisión tuya)
-  | { k: 'action'; unit: string; action: string };
+  | { k: 'action'; unit: string; action: string }
+  | { k: 'arm'; on: boolean }; // Command Re-roll preparado / retirado desde el menú
 
-const isCheckpoint = (i: Input) => i.k === 'action' || i.cp;
+const isCheckpoint = (i: Input) => i.k === 'action' || i.k === 'arm' || i.cp;
 
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -87,6 +88,13 @@ export class Session {
     });
   }
 
+  /** Prepara (o retira) el Command Re-roll: se gasta en la próxima tirada fallida que pueda repetir. */
+  arm(on: boolean) {
+    if (this.done) return;
+    this.log.push({ k: 'arm', on });
+    this.g.cmdArmed = on;
+  }
+
   private advanceFlow(a: Answer) {
     if (this.action) {
       const r = this.action.next(a);
@@ -128,6 +136,7 @@ export class Session {
     const out = new Session(s.seed, s.mission, s.difficulty, s.cfg);
     for (const inp of log) {
       if (inp.k === 'next') out.next(inp.a, inp.cp);
+      else if (inp.k === 'arm') out.arm(inp.on);
       else out.startAction(inp.unit, inp.action);
     }
     return out;

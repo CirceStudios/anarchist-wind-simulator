@@ -7,7 +7,7 @@ import { Die, RollCtx, RollResult, WeaponTally } from '../tutorial/dice';
 import { attackOdds, AttackOdds } from '../tutorial/odds';
 import { MINI_PHOTOS } from '../tutorial/TutorialBoard';
 import type { Answer, Step } from './flow';
-import { Game, keywordsOf, statsOf } from './game';
+import { Game, keywordsOf, squadModels, statsOf } from './game';
 import * as sfx from './sfx';
 
 export type Speed = 'cine' | 'rapida' | 'saltar';
@@ -300,7 +300,12 @@ function AttackView({ r, ctx, odds, stages, si, enemy, speed, nameOf }: { r: Rol
                 {wpn.countInUnit > 1 && !wpn.name.includes('×') && <span className="ml-1 text-sm text-slate-400">×{wpn.countInUnit}</span>}
               </div>
               <div className="text-[11px] text-slate-400">
-                A {dexpr(wpn.attacks)} · {wpn.skill === null ? 'auto' : `${wpn.type === 'MELEE' ? 'HA' : 'HP'} ${wpn.skill}+`} · F {wpn.strength} · FP {wpn.ap} · D {String(wpn.damage)}
+                A {dexpr(wpn.attacks)} · {wpn.skill === null ? 'auto' : `${wpn.type === 'MELEE' ? 'HA' : 'HP'} ${wpn.skill}+`} · F {wpn.strength} ·{' '}
+                {(() => {
+                  const ap = wpn.ap - (ctx.mods.apBonus ?? 0) + (ctx.mods.apPenalty ?? 0);
+                  return ap === wpn.ap ? `FP ${wpn.ap}` : <b className={ap < wpn.ap ? 'text-emerald-300' : 'text-red-300'}>FP {wpn.ap} → {ap}</b>;
+                })()}{' '}
+                · D {String(wpn.damage)}
               </div>
             </div>
             <StageRow label="🎯 Impactar" need={o.need.hit} dice={diceOf(r, { kind: 'hit', w })} enemy={enemy} animate={animate && isActive && active.kind === 'hit'}>
@@ -590,6 +595,7 @@ function UnitCard({ g, id, nameOf, role, ctx, r }: { g: Game; id: string; nameOf
             {attack.target.invuln ? ` · inv ${attack.target.invuln}+` : ''}
           </div>
           {attack.mods.cover && <div className="text-[11px] text-emerald-300">🧱 En cobertura: +1 a la salvación</div>}
+          <ObjectiveLine g={g} attack={attack} id={id} />
           {attack.mods.apPenalty ? <div className="text-[11px] text-emerald-300">🛡 FP del atacante empeorado en 1</div> : null}
           <ModelPips target={attack.target} r={r} />
         </div>
@@ -626,4 +632,13 @@ function ModelPips({ target, r }: { target: Extract<RollCtx, { kind: 'attack' }>
       {r && <div className="mt-1 text-[11px] text-slate-400">{killed ? `☠ ${killed} baja${killed > 1 ? 's' : ''} en esta tirada` : 'Sin bajas'}</div>}
     </div>
   );
+}
+
+/** ¿Está el objetivo en alcance de un marcador? (Asalto a Objetivos: +1 FP para tus ataques) */
+function ObjectiveLine({ g, attack, id }: { g: Game; attack: Extract<RollCtx, { kind: 'attack' }>; id: string }) {
+  if (g.units[attack.attacker]?.side !== 'P') return null;
+  if (attack.mods.apBonus) return <div className="text-[11px] font-bold text-emerald-300">📍 En alcance de un objetivo: tus ataques ganan +1 FP (Asalto a Objetivos)</div>;
+  const ms = squadModels(g, id);
+  const d = Math.min(...g.objs.map((o) => Math.min(...ms.map((m) => Math.hypot(m.x - o.x, m.y - o.y) - m.r)) - o.radiusInches));
+  return <div className="text-[11px] text-slate-400">📍 Fuera del alcance de objetivos (el más cercano a {Math.max(0, d).toFixed(1)}"): sin el +1 FP de Asalto a Objetivos</div>;
 }

@@ -57,6 +57,7 @@ export interface AttackMods {
   sustained?: boolean; // Pacto Oscuro: Sustained Hits 1
   lethal?: boolean; // Pacto Oscuro: Lethal Hits
   devastating?: boolean; // Unholy Bloodshed
+  cmdReroll?: 'attack' | 'save'; // Command Re-roll preparado: repite UN dado fallido (impactar/herir del atacante o salvación del defensor)
 }
 
 export interface AttackSpec {
@@ -115,6 +116,7 @@ export interface RollResult {
   woundsLeftOnModel?: number; // heridas de la miniatura dañada tras la tirada
   perWeapon?: WeaponTally[]; // desglose arma por arma (solo ataques)
   ctx?: RollCtx; // quién tira qué contra quién (para la Sala de Resolución)
+  cmdRerollUsed?: boolean; // se gastó el Command Re-roll preparado
 }
 
 /** Contexto de una tirada: lo apunta la partida, no cambia los dados. */
@@ -198,6 +200,8 @@ function resolveAttack(spec: AttackSpec): RollResult {
   const tally: WeaponTally[] = spec.weapons.map((w) => ({ name: w.name, attacks: 0, hits: 0, critHits: 0, wounds: 0, critWounds: 0, mortalPackets: 0, saved: 0, unsaved: 0, rawDamage: 0, damage: 0, kills: 0, mortalDamage: 0 }));
   const hintsHit: string[] = [];
   const hintsWound: string[] = [];
+  let cr = m.cmdReroll ?? null; // Command Re-roll: un solo dado, el primer fallo
+  let crUsed = false;
 
   for (const [wi, w] of spec.weapons.entries()) {
     let attacks = 0;
@@ -221,6 +225,14 @@ function resolveAttack(spec: AttackSpec): RollResult {
         r = rollD6();
         rerolled = true;
       }
+      let cmd = false;
+      if (!rerolled && !hits(r) && cr === 'attack') {
+        r = rollD6();
+        rerolled = true;
+        cmd = true;
+        cr = null;
+        crUsed = true;
+      }
       const crit = r === 6;
       const ok = hits(r);
       const sustained = crit && (m.sustained || w.abilities.includes('SUSTAINED_HITS_1'));
@@ -230,7 +242,7 @@ function resolveAttack(spec: AttackSpec): RollResult {
         ok,
         crit,
         rerolled,
-        note: sustained ? '+1 impacto' : lethal ? 'hiere solo' : undefined,
+        note: cmd ? 'Command Re-roll' : sustained ? '+1 impacto' : lethal ? 'hiere solo' : undefined,
         weapon: wi,
       });
       if (ok) {
@@ -268,10 +280,18 @@ function resolveAttack(spec: AttackSpec): RollResult {
       r = rollD6();
       rerolled = true;
     }
+    let cmdW = false;
+    if (!rerolled && fails(r) && cr === 'attack') {
+      r = rollD6();
+      rerolled = true;
+      cmdW = true;
+      cr = null;
+      crUsed = true;
+    }
     const crit = r === 6 || (anti !== null && r >= anti);
     const ok = !fails(r);
     const devastating = crit && (m.devastating || h.w.abilities.includes('DEVASTATING_WOUNDS'));
-    woundRow.dice.push({ value: r, ok, crit, rerolled, note: devastating ? 'mortal' : undefined, weapon: h.i });
+    woundRow.dice.push({ value: r, ok, crit, rerolled, note: devastating ? 'mortal' : cmdW ? 'Command Re-roll' : undefined, weapon: h.i });
     if (!ok) continue;
     tally[h.i].wounds++;
     if (crit) tally[h.i].critWounds++;
@@ -294,9 +314,17 @@ function resolveAttack(spec: AttackSpec): RollResult {
     const armour = t.save - effAp - (coverOk ? 1 : 0);
     const need = Math.min(armour, t.invuln ?? 99);
     saveHints.add(`FP ${effAp === 0 ? '0' : effAp} → salva a ${need > 6 ? 'imposible' : `${need}+`}${t.invuln && t.invuln <= armour ? ' (invulnerable)' : coverOk ? ' (cobertura)' : ''}`);
-    const r = rollD6();
-    const saved = r !== 1 && r >= need;
-    saveRow.dice.push({ value: r, ok: !saved, weapon: nw.i }); // ok = bueno para nosotros
+    let r = rollD6();
+    let saved = r !== 1 && r >= need;
+    let cmdS = false;
+    if (!saved && cr === 'save') {
+      r = rollD6();
+      saved = r !== 1 && r >= need;
+      cmdS = true;
+      cr = null;
+      crUsed = true;
+    }
+    saveRow.dice.push({ value: r, ok: !saved, weapon: nw.i, rerolled: cmdS || undefined, note: cmdS ? 'Command Re-roll' : undefined }); // ok = bueno para nosotros
     if (saved) tally[nw.i].saved++;
     else {
       const d = resolveDiceExpr(nw.w.damage).total;
@@ -328,6 +356,7 @@ function resolveAttack(spec: AttackSpec): RollResult {
     success: damage > 0,
     damage,
     modelsKilled: killed,
+    cmdRerollUsed: crUsed || undefined,
     woundsLeftOnModel: mort.current,
     perWeapon: tally,
   };

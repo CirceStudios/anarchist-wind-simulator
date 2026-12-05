@@ -4,6 +4,7 @@ import { DeploymentMapType } from '../types/warhammer';
 import { BOARD_UNITS, Placement, Pos, Ring } from '../tutorial/scenes';
 import TutorialBoard, { MINI_PHOTOS, unitRadius } from '../tutorial/TutorialBoard';
 import CogitatorCorner from './CogitatorCorner';
+import StratagemMenu from './StratagemMenu';
 import type { BattleMemory } from './cogitatorAI';
 import { decide, forgetBrain, learn, loadBrain, STYLES, AiStyle } from './enemyBrain';
 import { attackOdds } from '../tutorial/odds';
@@ -52,11 +53,11 @@ const MAP_NAME: Record<DeploymentMapType, string> = {
 function loadConfig(): BattleConfig {
   try {
     const c = JSON.parse(localStorage.getItem(CONFIG_KEY) ?? 'null');
-    if (c && typeof c.scenario === "number") return { ...DEFAULT_CONFIG, ...c, loadout: { ...DEFAULT_CONFIG.loadout, ...c.loadout }, mission: { ...DEFAULT_CONFIG.mission, ...c.mission, twist: 'none', challenger: false }, heavyInRuins: true, aiSecondaries: true, scouts: true }; // giros y Challenger desactivados; vehículos en ruinas
+    if (c && typeof c.scenario === "number") return { ...DEFAULT_CONFIG, ...c, loadout: { ...DEFAULT_CONFIG.loadout, ...c.loadout }, mission: { ...DEFAULT_CONFIG.mission, ...c.mission, twist: 'none', challenger: false }, heavyInRuins: true, aiSecondaries: true, scouts: true, rerolls: true }; // giros y Challenger desactivados; vehículos en ruinas
   } catch {
     /* config por defecto */
   }
-  return { ...DEFAULT_CONFIG, heavyInRuins: true, aiSecondaries: true, scouts: true };
+  return { ...DEFAULT_CONFIG, heavyInRuins: true, aiSecondaries: true, scouts: true, rerolls: true };
 }
 
 /** Configuración pedida por la URL (?rival=N&mapa=...&despliegue=0), para probar. */
@@ -114,6 +115,7 @@ export default function PlayMode({ onExit }: Props) {
     setSpeedState(v);
     saveSpeed(v);
   };
+  const [stratOpen, setStratOpen] = useState(false); // menú de estratagemas
   const [roomBusy, setRoomBusy] = useState(false); // la Sala de Resolución está animando
   const memRef = useRef<BattleMemory>({ said: [], rolls: [], told: [], later: [] }); // lo que recuerda el Cogitador
 
@@ -244,6 +246,7 @@ export default function PlayMode({ onExit }: Props) {
     if (!s || !r || r.idx >= r.saved.log.length) return;
     const inp = r.saved.log[r.idx];
     if (inp.k === 'next') s.next(inp.a, inp.cp);
+    else if (inp.k === 'arm') s.arm(inp.on);
     else {
       s.startAction(inp.unit, inp.action);
       setSelected(squadOf(s.g, inp.unit));
@@ -549,9 +552,14 @@ export default function PlayMode({ onExit }: Props) {
         )}
         <div className="flex items-center gap-2">
           {g && (
-            <div className="rounded-lg border border-amber-500/40 bg-amber-950/40 px-3 py-1 text-sm font-bold text-amber-300" title="Puntos de Mando (rival)">
+            <button
+              onClick={() => !replay && setStratOpen(true)}
+              className="rounded-lg border border-amber-500/40 bg-amber-950/40 px-3 py-1 text-sm font-bold text-amber-300 hover:bg-amber-900/50"
+              title="Puntos de Mando (rival) · clic: menú de estratagemas"
+            >
               ⚡ {g.cp.P} PM <span className="text-xs font-normal text-blue-300">· rival {g.cp.E}</span>
-            </div>
+              {g.cmdArmed && <span className="ml-1.5 rounded bg-emerald-500 px-1 text-[10px] text-black">↻ RE-ROLL LISTO</span>}
+            </button>
           )}
           <button
             onClick={() => {
@@ -597,6 +605,25 @@ export default function PlayMode({ onExit }: Props) {
         </div>
       </header>
 
+      {stratOpen && g && session && (
+        <StratagemMenu
+          g={g}
+          selected={selected}
+          busy={busy || !step?.free}
+          onArm={(on) => {
+            session.arm(on);
+            refresh();
+          }}
+          onUse={(unit, action) => {
+            if (session.busy) return;
+            setStratOpen(false);
+            setSelected(unit);
+            session.startAction(unit, action);
+            refresh();
+          }}
+          onClose={() => setStratOpen(false)}
+        />
+      )}
       {inRoom && g && step && (
         <ResolutionRoom
           key={stepKey.n}
@@ -779,6 +806,11 @@ export default function PlayMode({ onExit }: Props) {
             {session?.canUndo() && (
               <button onClick={undo} disabled={revealing} className="rounded-lg bg-white/5 px-4 py-2.5 font-semibold hover:bg-white/10 disabled:opacity-40" title="Vuelve a tu última decisión (Ctrl+Z)">
                 ↶ Deshacer
+              </button>
+            )}
+            {running && !replay && (
+              <button onClick={() => setStratOpen(true)} className="rounded-lg border border-amber-500/40 bg-amber-950/30 px-4 py-2.5 font-semibold text-amber-200 hover:bg-amber-900/40" title="Todas tus estratagemas: cuándo se usan y si puedes ahora">
+                📜 Estratagemas{g?.cmdArmed ? ' · ↻' : ''}
               </button>
             )}
             {running && (

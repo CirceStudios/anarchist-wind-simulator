@@ -88,6 +88,7 @@ export interface Game {
   stats: Stats;
   objs: ObjectiveMarker[]; // objetivos que siguen en la mesa (algunas misiones los mueven o queman)
   ms: MissionState;
+  cmdArmed?: boolean; // Command Re-roll preparado desde el menú de estratagemas
 }
 
 export type Difficulty = 'recluta' | 'veterano' | 'senor';
@@ -725,9 +726,33 @@ export function planAttack(g: Game, id: string, target: string, type: 'RANGED' |
   if (attacker.side === 'P' && onObj) {
     mods.apBonus = 1;
     notes.push('Asalto a Objetivos: +1 FP (el rival pisa un objetivo)');
-    if (members(g, id).some((m) => m.id === 'legionaries')) {
+    if (members(g, id).some((m) => m.id === 'legionaries') && (!battle().cfg.rerolls || type === 'MELEE')) {
       mods.rerollWounds = true;
       notes.push('Veterans of the Long War: repites TODAS las heridas');
+    }
+  }
+  const full = battle().cfg.rerolls; // reglas de repetir completas (partidas nuevas)
+  if (full && attacker.side === 'P' && type === 'MELEE') {
+    const crew = members(g, id);
+    // Veterans of the Long War: en CaC repiten los 1 al herir (todas si el rival pisa objetivo, arriba)
+    if (!onObj && crew.some((m) => m.id === 'legionaries')) {
+      mods.rerollWoundOnes = true;
+      notes.push('Veterans of the Long War: repites los 1 al herir en combate');
+    }
+    // Warp-sighted Butcher (Master of Executions y su unidad): rival tocado → repite impactos; bajo la mitad → también heridas
+    if (crew.some((m) => m.id === 'master_of_executions')) {
+      const T = g.units[target];
+      const tw = statsOf(T).woundsPerModel;
+      const hurt = T.alive < T.max || T.wounds < tw || (hasLeader(T) && (T.leaderWounds ?? 0) < (statsOf(T, 'leader').woundsPerModel ?? 0));
+      const half = T.max > 1 ? T.alive * 2 <= T.max : T.wounds * 2 <= tw;
+      if (hurt) {
+        mods.rerollHits = true;
+        notes.push(`Warp-sighted Butcher: ${unitName(target)} ha perdido fuerzas, repites los impactos fallados`);
+      }
+      if (half) {
+        mods.rerollWounds = true;
+        notes.push('Warp-sighted Butcher: está por debajo de la mitad, repites también las heridas falladas');
+      }
     }
   }
   if (attacker.side === 'E' && g.oath === target && g.difficulty !== 'recluta') {
@@ -758,6 +783,10 @@ export function planAttack(g: Game, id: string, target: string, type: 'RANGED' |
     mods.apPenalty = 1;
     notes.push(attacker.side === 'E' ? 'Unfailingly Obdurate: su FP empeora en 1' : `${battle().commander.defense}: tu FP empeora en 1`);
   }
+  if (o.pact && attacker.side === 'P' && battle().cfg.rerolls && members(g, id).some((m) => m.id === 'chaos_terminators')) {
+    mods.rerollHits = true;
+    notes.push('Despoilers: con Pacto Oscuro los Terminators repiten los impactos fallados');
+  }
   if (o.pact === 'LETHAL') {
     mods.lethal = true;
     notes.push('Pacto Oscuro: Lethal Hits (los 6 al impactar hieren solos)');
@@ -779,7 +808,14 @@ export function attack(g: Game, id: string, target: string, type: 'RANGED' | 'ME
   const tp = targetOf(g, target, toLeader);
   const t = g.units[target];
   const before = { alive: t.alive, max: t.max };
+  // Command Re-roll preparado: un dado fallido de tu ataque, o una salvación tuya contra el rival
+  if (g.cmdArmed && canUse(g, 'P', 'reroll')) plan.mods.cmdReroll = g.units[id].side === 'P' ? 'attack' : t.side === 'P' ? 'save' : undefined;
   const result = resolveRoll({ kind: 'attack', weapons: plan.weapons, target: tp, mods: plan.mods });
+  if (result.cmdRerollUsed) {
+    useStrat(g, 'P', 'reroll');
+    g.cmdArmed = false;
+    plan.notes.push(g.units[id].side === 'P' ? 'Command Re-roll (1 PM): repites un dado fallido' : 'Command Re-roll (1 PM): repites una salvación fallada');
+  }
   // quién empuña cada arma (para la Sala de Resolución); no toca los dados
   const crew = members(g, id);
   const owners = plan.weapons.map((w) => (crew.find((m) => weaponsOf(m, type, { all: true }).some((x) => x.id === w.id)) ?? crew[0])?.id ?? id);
