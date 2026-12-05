@@ -10,13 +10,14 @@ export interface PollyEnv {
   keyId?: string;
   secret?: string;
   region?: string;
-  engine?: string; // 'standard' (el más barato) o 'neural'
+  engine?: string; // 'standard' (el más barato), 'neural' o 'generative' (la más natural; no en todas las regiones)
 }
 
 type Role = 'cogitador' | 'circe' | 'rival';
 
 // Voces en español de España (Circe en neural usa Lupe, es-US: Conchita no existe en neural)
-const VOICES: Record<'standard' | 'neural', Record<Role, { id: string; pitch?: string; rate?: string }>> = {
+type Engine = 'standard' | 'neural' | 'generative';
+const VOICES: Record<Engine, Record<Role, { id: string; pitch?: string; rate?: string }>> = {
   standard: {
     cogitador: { id: 'Lucia', rate: '106%' },
     circe: { id: 'Conchita', pitch: '+14%', rate: '112%' },
@@ -26,6 +27,12 @@ const VOICES: Record<'standard' | 'neural', Record<Role, { id: string; pitch?: s
     cogitador: { id: 'Lucia', rate: '106%' },
     circe: { id: 'Lupe', rate: '112%' },
     rival: { id: 'Sergio', rate: '104%' },
+  },
+  // generativas: texto plano (sin SSML de tono ni velocidad)
+  generative: {
+    cogitador: { id: 'Lucia' },
+    circe: { id: 'Lupe' },
+    rival: { id: 'Sergio' },
   },
 };
 
@@ -79,7 +86,7 @@ function signedHeaders(env: Required<Pick<PollyEnv, 'keyId' | 'secret' | 'region
 export function vozProxy(env: PollyEnv): Plugin {
   const ready = !!(env.keyId && env.secret);
   const region = env.region || 'eu-west-1';
-  const engine: 'standard' | 'neural' = env.engine === 'neural' ? 'neural' : 'standard';
+  const engine: Engine = env.engine === 'neural' || env.engine === 'generative' ? env.engine : 'standard';
   const handler = async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
     if (!req.url?.startsWith('/api/voz')) return next();
     if (req.method === 'GET') return sendJson(res, 200, { ok: ready, engine });
@@ -95,7 +102,11 @@ export function vozProxy(env: PollyEnv): Plugin {
       const ssml = `<speak>${prosody ? `<prosody ${prosody}>` : ''}${escapeXml(clean)}${prosody ? '</prosody>' : ''}</speak>`;
       const host = `polly.${region}.amazonaws.com`;
       const path = '/v1/speech';
-      const body = JSON.stringify({ Text: ssml, TextType: 'ssml', VoiceId: v.id, Engine: engine, OutputFormat: 'mp3', SampleRate: engine === 'neural' ? '24000' : '22050' });
+      const body = JSON.stringify(
+        engine === 'generative'
+          ? { Text: clean, TextType: 'text', VoiceId: v.id, Engine: engine, OutputFormat: 'mp3', SampleRate: '24000' }
+          : { Text: ssml, TextType: 'ssml', VoiceId: v.id, Engine: engine, OutputFormat: 'mp3', SampleRate: engine === 'neural' ? '24000' : '22050' }
+      );
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 20_000);
       const out = await fetch(`https://${host}${path}`, { method: 'POST', signal: ctrl.signal, headers: signedHeaders({ keyId: env.keyId!, secret: env.secret!, region }, host, path, body), body });
