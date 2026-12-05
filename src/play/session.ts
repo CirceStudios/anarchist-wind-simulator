@@ -3,15 +3,16 @@
 // Deshacer = reconstruir la partida desde cero repitiendo todo menos la última decisión.
 // Guardar = apuntar semilla + configuración + decisiones. Repetir = volver a jugarlas.
 import { BattleConfig, DEFAULT_CONFIG } from './battle';
-import { Answer, Flow, gameLoop, runAction, Step } from './flow';
-import { Difficulty, Game, newGame } from './game';
+import { Answer, finale, Flow, gameLoop, runAction, Step, surrenderNow } from './flow';
+import { Difficulty, Game, newGame, Side } from './game';
 
 export type Input =
   | { k: 'next'; a?: Answer; cp: boolean } // cp = punto de control (una decisión tuya)
   | { k: 'action'; unit: string; action: string }
+  | { k: 'surrender'; side: Side } // rendición (tuya, o en la película la que elijas)
   | { k: 'arm'; on: boolean; key?: string }; // estratagema preparada / retirada desde el menú (sin key: Command Re-roll)
 
-const isCheckpoint = (i: Input) => i.k === 'action' || i.k === 'arm' || i.cp;
+const isCheckpoint = (i: Input) => i.k === 'action' || i.k === 'arm' || (i.k === 'next' && i.cp);
 
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -88,6 +89,18 @@ export class Session {
     });
   }
 
+  /** Rendición: la partida salta al final como derrota de ese bando (queda en el registro). */
+  surrender(side: Side = 'P') {
+    if (this.done || this.g.over) return;
+    this.log.push({ k: 'surrender', side });
+    this.run(() => {
+      surrenderNow(this.g, side);
+      this.action = null;
+      this.main = finale(this.g);
+      this.advanceFlow(undefined);
+    });
+  }
+
   /** Prepara (o retira) el Command Re-roll: se gasta en la próxima tirada fallida que pueda repetir. */
   arm(on: boolean, key?: string) {
     if (this.done) return;
@@ -143,6 +156,7 @@ export class Session {
     for (const inp of log) {
       if (inp.k === 'next') out.next(inp.a, inp.cp);
       else if (inp.k === 'arm') out.arm(inp.on, inp.key);
+      else if (inp.k === 'surrender') out.surrender(inp.side);
       else out.startAction(inp.unit, inp.action);
     }
     return out;

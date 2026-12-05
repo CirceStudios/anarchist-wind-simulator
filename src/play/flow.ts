@@ -248,7 +248,7 @@ export interface Action {
   tone?: 'red' | 'gold' | 'purple' | 'gray';
 }
 
-function rangedTargets(g: Game, id: string): string[] {
+export function rangedTargets(g: Game, id: string): string[] {
   const all = members(g, id).flatMap((m) => weaponsOf(m, 'RANGED', { all: true }));
   if (!all.length) return [];
   const only = engagedShooting(g, id);
@@ -2238,8 +2238,15 @@ function* commandMissions(g: Game, side: Side): Flow {
   }
 }
 
+/** Informe final: apunta posiciones al final de cada turno (el marcador se apunta tras puntuar, más abajo). */
+// eslint-disable-next-line require-yield
+function* turnRecord(g: Game, _side: Side): Flow {
+  for (const s of ['P', 'E'] as Side[]) for (const id of squads(g, s)) if (!g.units[id].reserve) g.stats.trail?.push({ id, side: s, x: Math.round(g.units[id].x * 10) / 10, y: Math.round(g.units[id].y * 10) / 10 });
+}
+
 function* endOfTurn(g: Game, side: Side): Flow {
   updateControl(g);
+  yield* turnRecord(g, side);
   const lines: string[] = [];
   lines.push(...Mi.completeActions(g, side));
   lines.push(...Mi.scorePrimaryEndTurn(g, side));
@@ -2250,6 +2257,7 @@ function* endOfTurn(g: Game, side: Side): Flow {
   for (const r of Mi.scoreSecondaries(g, side)) lines.push(`${sideName(r.side)}: ${r.name} +${r.vp} (${r.why})`);
   const ch = Mi.scoreChallenger(g, side);
   if (ch) lines.push(`${sideName(side)}: carta Challenger +${ch.vp} (${ch.why})`);
+  g.stats.timeline?.push({ round: g.round, turn: side, P: g.vp.P, E: g.vp.E });
   if (lines.length || g.round >= 2) {
     yield {
       title: side === 'P' ? 'Fin de tu turno' : 'Fin del turno rival',
@@ -2424,6 +2432,7 @@ function* mainLoop(g: Game): Flow {
     }
     if (stop) break;
     yield* endOfRound(g);
+    if (g.cfg.surrender && (yield* checkSurrender(g))) break;
   }
   yield* finale(g);
 }
@@ -2464,7 +2473,51 @@ function* playerTurn(g: Game, round: number): Generator<Step, boolean, Answer> {
   }
 }
 
-function* finale(g: Game): Flow {
+/** Fuerza que le queda a un bando: heridas vivas (en mesa y en Reserva). */
+function strength(g: Game, side: Side): number {
+  return Object.values(g.units)
+    .filter((u) => u.side === side && u.alive > 0 && !u.attachedTo)
+    .reduce((s, u) => s + woundsLeft(g, u.id), 0);
+}
+
+/** ¿Se rinde alguien? Solo en las rondas 3 y 4, con la partida perdida sin remedio (marcador y fuerzas). */
+export function surrenderOdds(g: Game, side: Side): { give: boolean; deficit: number; ratio: number } {
+  const foe: Side = side === 'P' ? 'E' : 'P';
+  const deficit = g.vp[foe] - g.vp[side];
+  const mine = strength(g, side);
+  const theirs = Math.max(1, strength(g, foe));
+  const ratio = mine / theirs;
+  const give = g.round >= 3 && g.round < ROUNDS && ((deficit >= 30 && ratio < 0.5) || (deficit >= 15 && ratio < 0.25) || mine === 0);
+  return { give, deficit, ratio };
+}
+
+function* checkSurrender(g: Game): Generator<Step, boolean, Answer> {
+  // en la película las dos son IAs; en partida libre solo el rival decide solo (tú tienes el botón 🏳)
+  for (const side of (g.cfg.film ? ['P', 'E'] : ['E']) as Side[]) {
+    const o = surrenderOdds(g, side);
+    if (!o.give) continue;
+    const foe: Side = side === 'P' ? 'E' : 'P';
+    const who = side === 'E' ? (g.cfg.film ? 'El Cogitador' : boss()) : 'Circe';
+    g.over = { winner: foe, reason: `${who} se rinde en la ronda ${g.round}: ${o.deficit} puntos por detrás y con solo el ${Math.round(o.ratio * 100)}% de las fuerzas del rival.` };
+    const text = side === 'E' ? 'Retirada. Hoy el campo es vuestro; guardaré lo que queda de mis hermanos para otra guerra.' : 'Me retiro. No voy a malgastar a mis guerreros en una batalla perdida… esta vez.';
+    yield {
+      title: '🏳 Rendición',
+      say: `${g.over.reason} Rendirse a tiempo también es estrategia: salva unidades para la campaña, pero la partida cuenta como derrota.`,
+      ...(g.cfg.film ? { vox: { who: side === 'P' ? ('circe' as const) : ('cogitador' as const), text } } : { radio: `${boss()}: «${text}»` }),
+      mood: side === 'E' ? 'emocionado' : 'preocupado',
+    };
+    return true;
+  }
+  return false;
+}
+
+/** El jugador (o, en la película, quien elijas) se rinde: la partida termina como derrota de ese bando. */
+export function surrenderNow(g: Game, side: Side) {
+  const who = side === 'P' ? (g.cfg.film ? 'Circe' : 'Te') : g.cfg.film ? 'El Cogitador' : boss();
+  g.over = { winner: side === 'P' ? 'E' : 'P', reason: side === 'P' && !g.cfg.film ? `Te has rendido en la ronda ${g.round} (marcador ${g.vp.P}-${g.vp.E}).` : `${who} se rinde en la ronda ${g.round} (marcador ${g.vp.P}-${g.vp.E}).` };
+}
+
+export function* finale(g: Game): Flow {
   if (!g.over) {
     const { P, E } = g.vp;
     g.over =

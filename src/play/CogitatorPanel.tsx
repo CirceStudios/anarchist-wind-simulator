@@ -8,6 +8,7 @@ import { FRIENDLY_TEMPLATES } from './battle';
 import { BattleMemory, cogitatorAvailable, matchup } from './cogitatorAI';
 import { chat, ChatMsg, comment } from './enemyBrain';
 import { advice } from './flow';
+import { examOn, Freq, getFreq, grade, Moment, Question, questionFor, recordResult, setExam, setFreq, weakList } from './professor';
 import { engagedWith, Game, hasLeader, members, objectiveOf, PHASE_NAME, squadEdge, squadOf, squads, statsOf, unitName, woundsLeft } from './game';
 
 type Tone = 'now' | 'warn' | 'rule' | 'combo' | 'praise' | 'scold' | 'sim';
@@ -255,12 +256,72 @@ export default function CogitatorPanel({ g, selected, mood, mem }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trigger, ai]);
 
+  // ── V5 · la profesora pregunta ──
+  const [freq, setFreqS] = useState<Freq>(getFreq);
+  const [exam, setExamS] = useState(examOn);
+  const [question, setQuestion] = useState<Question | null>(null);
+  const qRef = useRef<Question | null>(null);
+  qRef.current = question;
+  const asked = useRef({ turn: '', n: 0, round: 0, greeted: false });
+  useEffect(() => {
+    if (freq === 'off' || g.over || g.cfg.film) return;
+    const a = asked.current;
+    if (!a.greeted) {
+      a.greeted = true;
+      const weak = weakList();
+      if (weak.length) push({ role: 'assistant', content: `Antes de empezar, cadete: en tu expediente tengo apuntados fallos en **${[...new Set(weak.map((w) => w.area))].join(', ')}**. Hoy te volveré a preguntar por ello hasta que lo domines.`, local: true });
+    }
+    let moment: Moment | null = null;
+    const turnKey = `${g.round}|${g.turn}`;
+    if (a.turn !== turnKey) {
+      a.turn = turnKey;
+      a.n = 0;
+    }
+    // debate al empezar cada ronda (con «muchas», cada ronda; con «pocas», en las rondas impares)
+    if (g.phase === 'MANDO' && g.round >= 2 && a.round !== g.round && (freq === 'muchas' || g.round % 2 === 1)) {
+      a.round = g.round;
+      moment = 'ronda';
+    } else if (g.turn === 'P' && a.n < (freq === 'muchas' ? 3 : 1)) {
+      // con «pocas», el momento de la pregunta rota cada ronda (disparo, carga, movimiento…)
+      const pref: Record<string, Moment> = { MOVIMIENTO: 'movimiento', DISPARO: 'disparo', CARGA: 'carga' };
+      const m = pref[g.phase];
+      const rot = (['disparo', 'carga', 'movimiento'] as Moment[])[g.round % 3];
+      if (m && (freq === 'muchas' || m === rot || (m === 'disparo' && g.round === 1))) moment = m;
+    }
+    if (!moment) return;
+    const q = questionFor(g, moment);
+    if (!q) return;
+    if (moment !== 'ronda') a.n++;
+    if (qRef.current) push({ role: 'assistant', content: '(La pregunta anterior queda sin contestar: seguimos.)', local: true });
+    setQuestion(q);
+    push({ role: 'assistant', content: `❓ ${q.text}${exam ? ' *(cuenta para el examen)*' : ''}`, auto: true, at: `${g.round}|${g.turn}|${g.phase}` });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [g.round, g.turn, g.phase, freq]);
+  const answerQuestion = (q: Question, text: string) => {
+    setQuestion(null);
+    setTyping(true);
+    grade(g, q, text, ai, true)
+      .then((r) => {
+        recordResult(r);
+        push({ role: 'assistant', content: `${exam ? `📝 **${r.score}/10** · ` : ''}${r.text}` });
+      })
+      .finally(() => setTyping(false));
+  };
+  const skipQuestion = () => {
+    setQuestion(null);
+    push({ role: 'assistant', content: 'Pregunta saltada. Te la guardo para otro momento.', local: true });
+  };
+
   const send = () => {
     const text = draft.trim();
     if (!text || typing) return;
     const next: Msg[] = [...msgsRef.current, { role: 'user', content: text }];
     setMsgs(next);
     setDraft('');
+    if (qRef.current) {
+      answerQuestion(qRef.current, text);
+      return;
+    }
     if (!avail) {
       push({ role: 'assistant', content: 'Sin conexión con mis cogitadores (falta la clave de DeepSeek). Solo puedo darte mis consejos fijos al seleccionar unidades.', local: true });
       return;
@@ -297,8 +358,37 @@ export default function CogitatorPanel({ g, selected, mood, mem }: Props) {
         <Avatar mood={mood} talking={typing || watching} d={34} ring="ring-2 ring-fuchsia-300" />
         <div className="font-display text-sm font-bold uppercase tracking-widest text-white">Comisaria Cogitador</div>
         <div className="text-[11px] text-fuchsia-200/70">{typing ? 'escribiendo…' : watching ? 'observando la partida…' : ai ? 'en línea · comenta la partida' : avail === false ? 'sin IA · consejos fijos' : 'IA en pausa'}</div>
+        {!g.cfg.film && (
+          <select
+            value={freq}
+            onChange={(e) => {
+              const f = e.target.value as Freq;
+              setFreqS(f);
+              setFreq(f);
+              if (f === 'off') setQuestion(null);
+            }}
+            title="Cuántas preguntas te hace la profesora durante la partida"
+            className="ml-auto rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-fuchsia-100 outline-none"
+          >
+            <option value="off">❓ sin preguntas</option>
+            <option value="pocas">❓ pocas preguntas</option>
+            <option value="muchas">❓ muchas preguntas</option>
+          </select>
+        )}
+        {!g.cfg.film && freq !== 'off' && (
+          <button
+            onClick={() => {
+              setExamS(!exam);
+              setExam(!exam);
+            }}
+            title="Modo examen: puntúa tus respuestas y te da una nota por áreas al final"
+            className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${exam ? 'bg-amber-400 text-black' : 'bg-white/10 text-fuchsia-200/60'}`}
+          >
+            🎓 Examen {exam ? 'ON' : 'OFF'}
+          </button>
+        )}
         {avail && (
-          <button onClick={toggleAi} title={aiOn ? 'Comenta y contesta con DeepSeek: clic para pausarla' : 'Activar la IA (DeepSeek)'} className={`ml-auto rounded-full px-2 py-0.5 text-[11px] font-bold ${aiOn ? 'bg-fuchsia-500 text-white' : 'bg-white/10 text-fuchsia-200/60'}`}>
+          <button onClick={toggleAi} title={aiOn ? 'Comenta y contesta con DeepSeek: clic para pausarla' : 'Activar la IA (DeepSeek)'} className={`${g.cfg.film ? 'ml-auto ' : ''}rounded-full px-2 py-0.5 text-[11px] font-bold ${aiOn ? 'bg-fuchsia-500 text-white' : 'bg-white/10 text-fuchsia-200/60'}`}>
             🧠 IA {aiOn ? 'ON' : 'OFF'}
           </button>
         )}
@@ -327,6 +417,14 @@ export default function CogitatorPanel({ g, selected, mood, mem }: Props) {
         )}
         <div ref={bottom} />
       </div>
+      {question && (
+        <div className="flex items-center gap-2 border-t border-amber-400/40 bg-amber-500/10 px-3 py-1 text-[12px] text-amber-100">
+          <span className="pl-breath">❓ Te ha hecho una pregunta: contéstale aquí abajo</span>
+          <button onClick={skipQuestion} className="ml-auto rounded-full bg-white/10 px-2 py-0.5 text-[11px] hover:bg-white/20">
+            Saltar pregunta
+          </button>
+        </div>
+      )}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -338,7 +436,7 @@ export default function CogitatorPanel({ g, selected, mood, mem }: Props) {
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => e.stopPropagation()}
-          placeholder="Escribe a tu comisaria…"
+          placeholder={question ? "Tu respuesta (y por qué)…" : "Escribe a tu comisaria…"}
           className="flex-1 rounded-full bg-white/10 px-3 py-1.5 text-sm text-white placeholder:text-fuchsia-200/50 outline-none ring-1 ring-fuchsia-400/30 focus:ring-fuchsia-300"
         />
         <button disabled={typing || !draft.trim()} className="rounded-full bg-fuchsia-500 px-4 text-sm font-bold text-white hover:bg-fuchsia-400 disabled:opacity-40">

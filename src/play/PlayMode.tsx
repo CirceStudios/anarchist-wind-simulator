@@ -16,6 +16,8 @@ import { DiceTray } from '../tutorial/TutorialMode';
 import { BattleConfig, battle, commanderFor, DEFAULT_CONFIG, LOADOUT_OPTIONS, MAPS, SCENARIOS } from './battle';
 import { Chronicle, DEFAULT_NAMES, fame, loadChronicle, nextMission, recordBattle, saveChronicle, BattleRecord } from './chronicle';
 import { actionsFor, analysis, Answer, Step, whyNoShot } from './flow';
+import { BoardLayers, Datasheet, ExamCard, Heatmap, LayerBar, LayerKey, PhaseBar, SightLines, Timeline } from './Teach';
+import { examFor, examReport } from './professor';
 import * as Mi from './missions';
 import { clearCurrent, loadCurrent, loadReplays, SavedGame, saveCurrent, Session, storeReplay } from './session';
 import {
@@ -56,11 +58,11 @@ const MAP_NAME: Record<DeploymentMapType, string> = {
 function loadConfig(): BattleConfig {
   try {
     const c = JSON.parse(localStorage.getItem(CONFIG_KEY) ?? 'null');
-    if (c && typeof c.scenario === "number") return { ...DEFAULT_CONFIG, ...c, loadout: { ...DEFAULT_CONFIG.loadout, ...c.loadout }, mission: { ...DEFAULT_CONFIG.mission, ...c.mission, twist: 'none', challenger: false }, heavyInRuins: true, aiSecondaries: true, scouts: true, rerolls: true, modelRange: true, codex11: true, altDeploy: true, secFill: true }; // giros y Challenger desactivados; vehículos en ruinas
+    if (c && typeof c.scenario === "number") return { ...DEFAULT_CONFIG, ...c, loadout: { ...DEFAULT_CONFIG.loadout, ...c.loadout }, mission: { ...DEFAULT_CONFIG.mission, ...c.mission, twist: 'none', challenger: false }, heavyInRuins: true, aiSecondaries: true, scouts: true, rerolls: true, modelRange: true, codex11: true, altDeploy: true, secFill: true, surrender: true }; // giros y Challenger desactivados; vehículos en ruinas
   } catch {
     /* config por defecto */
   }
-  return { ...DEFAULT_CONFIG, heavyInRuins: true, aiSecondaries: true, scouts: true, rerolls: true, modelRange: true, codex11: true, altDeploy: true, secFill: true };
+  return { ...DEFAULT_CONFIG, heavyInRuins: true, aiSecondaries: true, scouts: true, rerolls: true, modelRange: true, codex11: true, altDeploy: true, secFill: true, surrender: true };
 }
 
 /** Configuración pedida por la URL (?rival=N&mapa=...&despliegue=0), para probar. */
@@ -117,6 +119,16 @@ export default function PlayMode({ onExit }: Props) {
       if (!sessionRef.current?.g.cfg.film) localStorage.setItem('aw-auto', n ? 'on' : 'off');
       return n;
     });
+  const [layers, setLayers] = useState<Set<LayerKey>>(() => new Set((localStorage.getItem('aw-capas') ?? 'vision').split(',').filter(Boolean) as LayerKey[]));
+  const toggleLayer = (k: LayerKey) =>
+    setLayers((old) => {
+      const n = new Set(old);
+      if (n.has(k)) n.delete(k);
+      else n.add(k);
+      localStorage.setItem('aw-capas', [...n].join(','));
+      return n;
+    });
+  const [hovered, setHovered] = useState<string | null>(null);
   const [hoverSay, setHoverSay] = useState(false); // ratón sobre la narración: espera a que acabes de leer
   const [voiceOk, voiceOn] = useVoice();
   const paceRef = useRef({ busy: false }); // película: ellas siguen comentando
@@ -194,6 +206,17 @@ export default function PlayMode({ onExit }: Props) {
     [revealing, refresh]
   );
 
+  const [surrenderAsk, setSurrenderAsk] = useState(false);
+  const surrender = (side: 'P' | 'E') => {
+    const s = sessionRef.current;
+    if (!s || replayRef.current || s.g.over) return;
+    setSurrenderAsk(false);
+    setRevealing(false);
+    s.surrender(side);
+    setSelected(null);
+    refresh();
+  };
+
   const undo = useCallback(() => {
     const s = sessionRef.current;
     if (!s || !s.canUndo() || replayRef.current) return;
@@ -208,6 +231,7 @@ export default function PlayMode({ onExit }: Props) {
   const resetView = () => {
     // memoria nueva para el Cogitador (al reanudar, recuerda lo último que pasó)
     memRef.current = { said: (sessionRef.current?.g.log ?? []).slice(-10), rolls: [], told: [], later: [], ai: [] };
+    examFor(String(sessionRef.current?.seed ?? Math.random())); // el examen es de esta partida
     voxRef.current = [];
     setFilmEnd(null);
     setReport(null);
@@ -272,6 +296,7 @@ export default function PlayMode({ onExit }: Props) {
     const inp = r.saved.log[r.idx];
     if (inp.k === 'next') s.next(inp.a, inp.cp);
     else if (inp.k === 'arm') s.arm(inp.on, inp.key);
+    else if (inp.k === 'surrender') s.surrender(inp.side);
     else {
       s.startAction(inp.unit, inp.action);
       setSelected(squadOf(s.g, inp.unit));
@@ -737,6 +762,12 @@ export default function PlayMode({ onExit }: Props) {
             {step?.pickPoint && <div className="rounded-md bg-emerald-500/15 px-2.5 py-1 text-xs font-bold uppercase text-emerald-300">Haz clic en el tablero</div>}
             {step?.pickUnit && <div className="rounded-md bg-red-500/15 px-2.5 py-1 text-xs font-bold uppercase text-red-300">Elige una unidad marcada</div>}
           </div>
+          {g && !replay && (
+            <div className="mx-auto mb-1 flex w-full flex-col gap-1" style={{ maxWidth: 'max(420px, calc((74vh - 185px) * 60 / 44))' }}>
+              <PhaseBar g={g} step={step} />
+              <LayerBar on={layers} toggle={toggleLayer} />
+            </div>
+          )}
           <div className="relative mx-auto w-full overflow-hidden rounded-xl border border-white/10 shadow-2xl" style={{ maxWidth: 'max(420px, calc((74vh - 185px) * 60 / 44))' }}>
             {g && (
               <TutorialBoard
@@ -765,6 +796,9 @@ export default function PlayMode({ onExit }: Props) {
                 objectives={g.objs}
                 map={g.cfg.map}
                 highlight={g.phase === 'DESPLIEGUE' ? 'zones' : undefined}
+                layers={<BoardLayers g={g} on={layers} focus={hovered ?? selected} />}
+                overlay={layers.has('vision') ? <SightLines g={g} from={hovered} /> : null}
+                onUnitHover={setHovered}
               />
             )}
             {flash > 0 && <div key={flash} className="pl-flash pointer-events-none absolute inset-0 bg-orange-300 mix-blend-screen" />}
@@ -904,6 +938,34 @@ export default function PlayMode({ onExit }: Props) {
               <button onClick={() => setStratOpen(true)} className="rounded-lg border border-amber-500/40 bg-amber-950/30 px-4 py-1.5 font-semibold text-amber-200 hover:bg-amber-900/40" title="Todas tus estratagemas: cuándo se usan y si puedes ahora">
                 📜 Estratagemas{g && (g.cmdArmed || g.armed?.length) ? ` · ✔${(g.armed?.length ?? 0) + (g.cmdArmed ? 1 : 0)}` : ''}
               </button>
+            )}
+            {running && !replay && (
+              <span className="relative">
+                <button onClick={() => setSurrenderAsk((v) => !v)} className="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 font-semibold text-slate-300 hover:bg-white/10" title={g?.cfg.film ? 'Haz que una de las dos se rinda' : 'Rendirte: la partida termina como derrota'}>
+                  🏳 {g?.cfg.film ? 'Rendición' : 'Rendirse'}
+                </button>
+                {surrenderAsk && (
+                  <div className="absolute bottom-full left-0 z-40 mb-2 w-72 rounded-xl border border-white/15 bg-[#11171d] p-3 text-sm shadow-2xl">
+                    {g?.cfg.film ? (
+                      <>
+                        <div className="mb-2 text-slate-300">¿Quién se rinde?</div>
+                        <div className="flex gap-2">
+                          <button onClick={() => surrender('P')} className="flex-1 rounded-lg bg-red-800 px-2 py-1.5 font-bold hover:bg-red-700">Circe (Caos)</button>
+                          <button onClick={() => surrender('E')} className="flex-1 rounded-lg bg-fuchsia-800 px-2 py-1.5 font-bold hover:bg-fuchsia-700">El Cogitador</button>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="mb-2 text-slate-300">¿Seguro que te rindes? La partida termina ya y cuenta como <b>derrota</b> (marcador {g?.vp.P}-{g?.vp.E}).</div>
+                        <div className="flex gap-2">
+                          <button onClick={() => surrender('P')} className="flex-1 rounded-lg bg-red-700 px-2 py-1.5 font-bold hover:bg-red-600">🏳 Me rindo</button>
+                          <button onClick={() => setSurrenderAsk(false)} className="flex-1 rounded-lg bg-white/10 px-2 py-1.5 font-bold hover:bg-white/15">Seguir luchando</button>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
+              </span>
             )}
             {running && (
               <button onClick={() => setAuto((a) => !a)} className={`rounded-lg px-4 py-1.5 font-semibold ${auto ? 'bg-emerald-600 text-black' : 'bg-white/5 hover:bg-white/10'}`} title="Los pasos informativos y las tiradas avanzan solos; se para en cada decisión tuya. Ratón sobre la narración = espera.">
@@ -1080,6 +1142,7 @@ function UnitPanel({ g, id, actions, onAction }: { g: Game; id: string; actions:
           {flags.length > 0 && <div className="mt-1 text-[11px] text-amber-300">{flags.join(' · ')}</div>}
         </div>
       </div>
+      <Datasheet g={g} id={id} />
       {mine && (
         <div className="mt-3 flex flex-col gap-1.5">
           {actions.length === 0 && !whyNoShot(g, id) && <div className="text-xs text-slate-500">Nada que hacer en esta fase.</div>}
@@ -1493,6 +1556,17 @@ function EndScreen({
               ))}
             </ol>
           </div>
+        </div>
+        <div className="mt-3 grid gap-3 md:grid-cols-2">
+          <div className="rounded-xl border border-white/10 bg-black/30 p-3">
+            <Timeline g={g} />
+          </div>
+          <div className="rounded-xl border border-white/10 bg-black/30 p-3">
+            <Heatmap g={g} />
+          </div>
+        </div>
+        <div className="mt-3">
+          <ExamCard report={examReport()} />
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
           <button onClick={onAgain} className="rounded-lg bg-red-600 px-5 py-2.5 font-bold hover:bg-red-500">

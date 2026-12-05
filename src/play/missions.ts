@@ -611,6 +611,7 @@ export function recordDestroyed(g: Game, id: string, unitDestroyed: boolean, lea
     g.ms.events.push({ id, side: u.side, unit: false, character: true, charWounds: leaderW, horde: false, big: false, totalWounds: 0, startedOnObj: g.ms.startOnObj.includes(id), bodyguardOrTroop: false, by });
   }
   if (unitDestroyed) {
+    g.stats.deaths?.push({ id, side: u.side, x: u.x, y: u.y, round: g.round });
     g.ms.roundKills[u.side] += 1;
     g.ms.events.push({
       id,

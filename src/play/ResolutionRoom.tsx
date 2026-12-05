@@ -7,7 +7,7 @@ import { Die, RollCtx, RollResult, WeaponTally } from '../tutorial/dice';
 import { attackOdds, AttackOdds } from '../tutorial/odds';
 import { MINI_PHOTOS } from '../tutorial/TutorialBoard';
 import type { Answer, Step } from './flow';
-import { Game, keywordsOf, squadModels, statsOf } from './game';
+import { Game, keywordsOf, planAttack, squadModels, statsOf, weaponsOf, members, AttackOpts } from './game';
 import * as sfx from './sfx';
 
 export type Speed = 'cine' | 'rapida' | 'saltar';
@@ -185,7 +185,7 @@ export default function ResolutionRoom({ g, step, nameOf, speed, onSpeed, onCont
         <aside className="min-h-0 overflow-y-auto">{attacker && <UnitCard g={g} id={attacker} nameOf={nameOf} role="attacker" ctx={ctx} />}</aside>
         <section className="flex min-h-0 flex-col gap-3 overflow-y-auto rounded-xl border border-white/10 bg-black/45 p-4 backdrop-blur-sm">
           {ctx?.kind === 'attack' && odds ? (
-            <AttackView r={r} ctx={ctx} odds={odds} stages={stages} si={si} enemy={!!enemy} speed={speed} nameOf={nameOf} />
+            <AttackView g={g} r={r} ctx={ctx} odds={odds} stages={stages} si={si} enemy={!!enemy} speed={speed} nameOf={nameOf} />
           ) : ctx?.kind === 'charge' ? (
             <ChargeView r={r} ctx={ctx} revealed={si >= 1 || speed !== 'cine'} animate={speed === 'cine'} enemy={!!enemy} nameOf={nameOf} />
           ) : (
@@ -273,7 +273,7 @@ function Luck({ actual, expected, enemy }: { actual: number; expected: number; e
   );
 }
 
-function AttackView({ r, ctx, odds, stages, si, enemy, speed, nameOf }: { r: RollResult; ctx: Extract<RollCtx, { kind: 'attack' }>; odds: AttackOdds; stages: Stage[]; si: number; enemy: boolean; speed: Speed; nameOf: (id: string) => string }) {
+function AttackView({ g, r, ctx, odds, stages, si, enemy, speed, nameOf }: { g: Game; r: RollResult; ctx: Extract<RollCtx, { kind: 'attack' }>; odds: AttackOdds; stages: Stage[]; si: number; enemy: boolean; speed: Speed; nameOf: (id: string) => string }) {
   const tally = r.perWeapon ?? [];
   const shown = (w: number, kind: string) => stages.findIndex((s) => 'w' in s && s.w === w && s.kind === kind) <= si;
   const active = stages[si];
@@ -341,6 +341,7 @@ function AttackView({ r, ctx, odds, stages, si, enemy, speed, nameOf }: { r: Rol
         );
       })}
       {final && <AttackSummary r={r} ctx={ctx} odds={odds} enemy={enemy} tally={tally} />}
+      {final && <TeachBox g={g} r={r} ctx={ctx} odds={odds} enemy={enemy} nameOf={nameOf} />}
     </>
   );
 }
@@ -641,4 +642,104 @@ function ObjectiveLine({ g, attack, id }: { g: Game; attack: Extract<RollCtx, { 
   const ms = squadModels(g, id);
   const d = Math.min(...g.objs.map((o) => Math.min(...ms.map((m) => Math.hypot(m.x - o.x, m.y - o.y) - m.r)) - o.radiusInches));
   return <div className="text-[11px] text-slate-400">📍 Fuera del alcance de objetivos (el más cercano a {Math.max(0, d).toFixed(1)}"): sin el +1 FP de Asalto a Objetivos</div>;
+}
+
+
+// ───────────── V4 · Sala pedagógica: la fórmula, la lección y «¿y si…?» ─────────────
+
+const woundRule = (s: number, t: number) => (s >= 2 * t ? 'F ≥ 2×R' : s > t ? 'F mayor que R' : s === t ? 'F igual a R' : s * 2 <= t ? 'F ≤ R/2' : 'F menor que R');
+
+function TeachBox({ g, r, ctx, odds, enemy, nameOf }: { g: Game; r: RollResult; ctx: Extract<RollCtx, { kind: 'attack' }>; odds: AttackOdds; enemy: boolean; nameOf: (id: string) => string }) {
+  const [whatIf, setWhatIf] = useState(false);
+  const t = ctx.target;
+  const rows = odds.weapons.map((o, i) => {
+    const w = ctx.weapons[i];
+    const ap = w.ap - (ctx.mods.apBonus ?? 0) + (ctx.mods.apPenalty ?? 0);
+    return { w, o, ap };
+  });
+  // cuello de botella: la fase con menos probabilidad, ponderada por los ataques de cada arma
+  const tot = rows.reduce((s, x) => s + x.o.attacks, 0) || 1;
+  const avg = (k: 'pHit' | 'pWound' | 'pUnsaved') => rows.reduce((s, x) => s + x.o[k] * x.o.attacks, 0) / tot;
+  const stages = [
+    { k: 'impactar', p: avg('pHit'), fix: 'más disparos, repeticiones o +1 a impactar (Heavy quieto, Pactos con Sustained)' },
+    { k: 'herir', p: avg('pWound'), fix: 'armas de más Fuerza, Lance al cargar, Anti- o Lethal Hits (que hieren solos)' },
+    { k: 'pasar la salvación', p: avg('pUnsaved'), fix: 'más FP (Asalto a Objetivos, Devastating Wounds) o ir a por un blanco con peor salvación' },
+  ];
+  const neck = [...stages].sort((a, b) => a.p - b.p)[0];
+  const ratio = odds.damage > 0 ? r.damage / odds.damage : 1;
+  const luck = ratio > 1.35 ? 'Ha salido por ENCIMA de la media: no planifiques contando con repetirlo.' : ratio < 0.65 ? 'Ha salido por DEBAJO de la media: una buena decisión puede salir mal con los dados; juzga la jugada por lo esperado, no por el resultado.' : 'Ha salido lo esperado: así es como se planifica, con la media.';
+  // ¿y si…? (exacto, sin dados): cada arma por separado y, si eres tú, con los Pactos Oscuros
+  const options = useMemo(() => {
+    if (!whatIf) return [];
+    const out: { label: string; dmg: number; kills: number; wipe: number; now?: boolean }[] = [];
+    const run = (label: string, o: AttackOpts, now?: boolean) => {
+      try {
+        const plan = planAttack(g, ctx.attacker, ctx.defender, ctx.type, o);
+        if (!plan.weapons.length) return;
+        const od = attackOdds(plan.weapons, t, plan.mods);
+        out.push({ label, dmg: od.damage, kills: od.kills, wipe: od.pWipe, now });
+      } catch {
+        /* sin datos */
+      }
+    };
+    out.push({ label: 'Lo que has hecho', dmg: odds.damage, kills: odds.kills, wipe: odds.pWipe, now: true });
+    const all = members(g, ctx.attacker).flatMap((m) => weaponsOf(m, ctx.type, { all: true }));
+    const ids = [...new Set(all.map((w) => w.id))];
+    if (ids.length > 1) for (const id of ids) run(`Solo ${all.find((w) => w.id === id)!.name}`, { only: [id], allWeapons: true });
+    if (g.units[ctx.attacker]?.side === 'P') {
+      run('Con Pacto: Lethal Hits', { pact: 'LETHAL' });
+      run('Con Pacto: Sustained Hits', { pact: 'SUSTAINED' });
+      run('Con Precision (al líder)', { precision: true });
+    }
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [whatIf]);
+  const best = options.length ? Math.max(...options.map((o) => o.kills)) : 0;
+  return (
+    <div className="rounded-2xl border border-sky-400/30 bg-sky-500/5 p-3 text-sm">
+      <div className="mb-1 text-xs font-bold uppercase tracking-[0.25em] text-sky-300">📐 Cómo se calcula</div>
+      <ul className="space-y-1 text-[13px] text-slate-200">
+        {rows.map(({ w, o, ap }, i) => (
+          <li key={i}>
+            <b>{w.name}</b>: {w.skill === null ? 'Torrent: impacta solo' : `${w.type === 'MELEE' ? 'HA' : 'HP'} ${w.skill}+ → impacta a ${o.need.hit} (${pct(o.pHit)})`} · F{w.strength} contra R{t.toughness} ({woundRule(w.strength, t.toughness)}) → hiere a {o.need.wound} ({pct(o.pWound)}) · Sv {t.save}+{t.invuln ? `/${t.invuln}++` : ''} con FP {ap} → salva a {o.need.save} (falla el {pct(o.pUnsaved)}) · D {String(w.damage)} contra {t.woundsPerModel}H por miniatura
+          </li>
+        ))}
+      </ul>
+      {ctx.notes.length > 0 && <div className="mt-1 text-[12px] text-amber-200">Bonos aplicados: {ctx.notes.join(' · ')}</div>}
+      <div className="mt-2 rounded-lg bg-black/30 px-3 py-2 text-[13px] text-slate-200">
+        <b className="text-sky-200">Qué aprendes:</b> {luck} El cuello de botella fue <b>{neck.k}</b> ({pct(neck.p)} de media)
+        {enemy ? '.' : `: para mejorarlo, ${neck.fix}.`}
+      </div>
+      <button onClick={() => setWhatIf((v) => !v)} className="mt-2 rounded-lg bg-sky-700 px-3 py-1 text-xs font-bold hover:bg-sky-600">
+        {whatIf ? 'Ocultar «¿y si…?»' : '🔮 ¿Y si…? (otra arma, un Pacto o Precision)'}
+      </button>
+      {whatIf && (
+        <table className="mt-2 w-full text-[12px]">
+          <thead className="text-[10px] uppercase text-slate-500">
+            <tr>
+              <th className="text-left">Opción contra {nameOf(ctx.defender)}</th>
+              <th className="text-right">daño esp.</th>
+              <th className="text-right">bajas esp.</th>
+              <th className="text-right">aniquilar</th>
+            </tr>
+          </thead>
+          <tbody>
+            {options.map((o) => (
+              <tr key={o.label} className={`border-t border-white/5 ${o.kills === best ? 'text-emerald-300' : 'text-slate-300'}`}>
+                <td className="py-0.5">
+                  {o.label}
+                  {o.now ? ' ◀' : ''}
+                  {o.kills === best ? ' ★' : ''}
+                </td>
+                <td className="text-right">{f1(o.dmg)}</td>
+                <td className="text-right">{o.kills.toFixed(2)}</td>
+                <td className="text-right">{pct(o.wipe)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {whatIf && <div className="mt-1 text-[10px] text-slate-500">Cifras exactas del motor contra el perfil que tenía antes de esta tirada (sin tirar dados). Los Pactos arriesgan D3 mortales si fallas el test de Liderazgo.</div>}
+    </div>
+  );
 }

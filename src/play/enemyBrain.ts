@@ -136,7 +136,7 @@ function battleState(g: Game, mem: BattleMemory) {
   };
 }
 
-async function call(body: object, signal?: AbortSignal): Promise<string> {
+export async function call(body: object, signal?: AbortSignal): Promise<string> {
   const r = await fetch('/api/cogitador', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal });
   const d = (await r.json()) as { content?: string; error?: string };
   if (!r.ok || !d.content) throw new Error(d.error ?? `error ${r.status}`);

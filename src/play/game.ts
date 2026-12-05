@@ -65,6 +65,10 @@ export interface Stats {
   leaders: string[]; // líderes rivales que has matado
   reserveLost: string[];
   firstBlood: Side | null;
+  // informe final (V6): solo se apunta, no cambia nada de la partida
+  timeline?: { round: number; turn: Side; P: number; E: number }[]; // marcador al final de cada turno
+  trail?: { id: string; side: Side; x: number; y: number }[]; // dónde estaba cada unidad al final de cada turno
+  deaths?: { id: string; side: Side; x: number; y: number; round: number }[]; // dónde cayó cada unidad
 }
 
 export interface Game {
@@ -332,6 +336,9 @@ export function newGame(cfg: BattleConfig, mission: string, difficulty: Difficul
       leaders: [],
       reserveLost: [],
       firstBlood: null,
+      timeline: [],
+      trail: [],
+      deaths: [],
     },
   };
   if (!tutorialLayout) {
@@ -348,6 +355,9 @@ export function newGame(cfg: BattleConfig, mission: string, difficulty: Difficul
       moveSquad(g, u.id, { x: -50, y: -50 });
       for (const m of members(g, u.id)) m.reserve = true;
     }
+    // todo está «por desplegar» (no en la Reserva) hasta que se decidan las reservas y se coloque
+    const all = (side: Side) => Object.values(g.units).filter((u) => u.side === side).map((u) => u.id);
+    g.pendingDeploy = { P: all('P'), E: all('E') };
     updateControl(g);
   }
   return g;
@@ -491,6 +501,13 @@ function cross(a: Pos, b: Pos, c: Pos, d: Pos): boolean {
 }
 
 const segHitsPoly = (a: Pos, b: Pos, P: Pos[]) => P.some((p, i) => cross(a, b, p, P[(i + 1) % P.length]));
+
+/** Línea de visión de un punto a otro (para las capas didácticas del tablero): ninguna ruina opaca en medio. */
+export function pointSees(a: Pos, b: Pos): boolean {
+  return terrain()
+    .filter((x) => x.t.losBlocked)
+    .every(({ P }) => inside(P, a) || inside(P, b) || !segHitsPoly(a, b, P));
+}
 
 /** Línea de visión: basta con que una miniatura vea a otra sin una ruina en medio. */
 export function canSee(g: Game, from: string, to: string): boolean {

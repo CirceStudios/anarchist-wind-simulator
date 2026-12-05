@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import { generateCoherentClusterOffsets } from '../engine/combatEngine';
 import { DeploymentMapType, ObjectiveMarker, TerrainZone } from '../types/warhammer';
 import Cogitator from './Cogitator';
@@ -84,6 +84,9 @@ interface Props {
   terrain?: TerrainZone[]; // otros mapas
   objectives?: ObjectiveMarker[];
   map?: DeploymentMapType;
+  layers?: ReactNode; // capas didácticas en pulgadas (alcances, amenaza, Deep Strike…), bajo las unidades
+  overlay?: ReactNode; // encima de todo (líneas de visión)
+  onUnitHover?: (id: string | null) => void;
 }
 
 export const MINI_PHOTOS: Record<string, string> = Object.fromEntries(
@@ -126,6 +129,9 @@ export default function TutorialBoard({
   terrain = TUTORIAL_TERRAIN,
   objectives = TUTORIAL_OBJECTIVES,
   map = 'Hammer and Anvil',
+  layers,
+  overlay,
+  onUnitHover,
 }: Props) {
   const UNIT_BY_ID = Object.fromEntries(units.map((u) => [u.id, u]));
   const leaderOf: Record<string, BoardUnitInfo> = Object.fromEntries(units.filter((u) => u.attachedTo).map((u) => [u.attachedTo!, u]));
@@ -282,6 +288,8 @@ export default function TutorialBoard({
           );
         })}
 
+        {layers}
+
         {/* unidades */}
         {units.map((u) => {
           const p = placements[u.id];
@@ -309,6 +317,8 @@ export default function TutorialBoard({
                   : undefined
               }
               className={onUnitClick && visible && !destroyed ? 'cursor-pointer' : undefined}
+              onMouseEnter={onUnitHover && visible && !destroyed ? () => onUnitHover(u.id) : undefined}
+              onMouseLeave={onUnitHover ? () => onUnitHover(null) : undefined}
               style={{
                 transform: `translate(${p.x}px, ${p.y}px)`,
                 transition: 'transform 1.8s cubic-bezier(.45,.05,.25,1), opacity .8s',
@@ -388,6 +398,7 @@ export default function TutorialBoard({
             />
           );
         })}
+        {overlay}
       </svg>
 
       {/* reserva */}
