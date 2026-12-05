@@ -10,6 +10,7 @@ Herramienta personal para aprender a jugar con los **Anarchist Wind** (Chaos Spa
   - Despliegas tú y decides qué va a la Reserva. También eliges el equipo del Lord Discordant.
   - Misiones del mazo 2025: 8 primarias y las 19 secundarias (tácticas o fijas, con sus acciones). Las cartas de giro y Challenger están programadas pero desactivadas.
   - Reglas: Precision contra líderes, Melta, plasma en sobrecarga (Hazardous), Epic Challenge, Scour and Seize, Rapid Ingress, Counter-Offensive y Trophy Taker.
+  - Cogitador con IA (opcional): con `DEEPSEEK_API_KEY` en `.env.local`, el Cogitador de la esquina lee toda la batalla (unidades, objetivos, misión, tiradas frente a lo esperado, tus errores y aciertos) y decide qué decirte, qué callarse y qué guardarse para más adelante. La clave solo la usa el servidor de Vite (`cogitador-proxy.ts`), nunca el navegador. Botón «🧠 IA» para activarlo o desactivarlo.
   - La partida se guarda sola. Al terminar, el Cogitador analiza tus errores y te da 3 lecciones. Puedes ver la repetición de las últimas batallas.
   - Tus unidades ganan fama en la crónica de campaña.
 - **Modo avanzado:** el simulador completo original.

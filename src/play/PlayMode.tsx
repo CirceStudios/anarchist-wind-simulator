@@ -4,6 +4,8 @@ import { DeploymentMapType } from '../types/warhammer';
 import { BOARD_UNITS, Placement, Pos, Ring } from '../tutorial/scenes';
 import TutorialBoard, { MINI_PHOTOS, unitRadius } from '../tutorial/TutorialBoard';
 import CogitatorCorner from './CogitatorCorner';
+import type { BattleMemory } from './cogitatorAI';
+import { attackOdds } from '../tutorial/odds';
 import ResolutionRoom, { BANNER_ART, loadSpeed, saveSpeed, Speed } from './ResolutionRoom';
 import { DiceTray } from '../tutorial/TutorialMode';
 import { BattleConfig, battle, commanderFor, DEFAULT_CONFIG, LOADOUT_OPTIONS, MAPS, SCENARIOS } from './battle';
@@ -112,6 +114,7 @@ export default function PlayMode({ onExit }: Props) {
     saveSpeed(v);
   };
   const [roomBusy, setRoomBusy] = useState(false); // la Sala de Resolución está animando
+  const memRef = useRef<BattleMemory>({ said: [], rolls: [], told: [], later: [] }); // lo que recuerda el Cogitador
 
   const session = sessionRef.current;
   const g = session?.g ?? null;
@@ -180,6 +183,8 @@ export default function PlayMode({ onExit }: Props) {
   }, [refresh]);
 
   const resetView = () => {
+    // memoria nueva para el Cogitador (al reanudar, recuerda lo último que pasó)
+    memRef.current = { said: (sessionRef.current?.g.log ?? []).slice(-10), rolls: [], told: [], later: [] };
     setReport(null);
     setLastRoll(null);
     setRadio(null);
@@ -272,9 +277,32 @@ export default function PlayMode({ onExit }: Props) {
     return () => clearTimeout(t);
   }, [replay, revealing, roomBusy, step, replayForward]);
 
+  /** Memoria del Cogitador: lo narrado y cada tirada frente a lo esperado. No toca la partida. */
+  const rememberStep = (st: Step) => {
+    const m = memRef.current;
+    const gg = sessionRef.current?.g;
+    if (!gg) return;
+    const say = (st.say ?? '').split('\n')[0].trim();
+    if (say && m.said[m.said.length - 1] !== say) m.said.push(`[R${gg.round} ${gg.turn === 'P' ? 'tú' : 'rival'}] ${say.slice(0, 220)}`);
+    if (st.radio) m.said.push(`[radio del rival] ${st.radio.slice(0, 160)}`);
+    const c = st.roll?.result.ctx;
+    const r = st.roll?.result;
+    if (c && r) {
+      if (c.kind === 'attack') {
+        const o = attackOdds(c.weapons, c.target, c.mods);
+        m.rolls.push(`R${gg.round}: ${unitName(c.attacker)} ${c.type === 'RANGED' ? 'disparó a' : 'golpeó a'} ${unitName(c.defender)}: ${r.damage} daño y ${r.modelsKilled} bajas (esperado ${o.damage.toFixed(1)} daño, ${o.kills.toFixed(1)} bajas)`);
+      } else if (c.kind === 'charge') {
+        m.rolls.push(`R${gg.round}: ${unitName(c.attacker)} cargó a ${unitName(c.defender)}: necesitaba ${c.needed}", sacó ${r.total}" (${Math.round(c.p * 100)}% de probabilidad) → ${r.success ? 'LLEGA' : 'FALLA'}`);
+      } else m.rolls.push(`R${gg.round}: ${c.label}${c.unit ? ` (${unitName(c.unit)})` : ''}: ${r.headline}`);
+    }
+    if (m.said.length > 40) m.said.splice(0, m.said.length - 40);
+    if (m.rolls.length > 30) m.rolls.splice(0, m.rolls.length - 30);
+  };
+
   // Efectos de cada paso: dados, momentos cinematográficos, explosiones, radio, música.
   useEffect(() => {
     if (!step) return;
+    rememberStep(step);
     if (quiet.current) {
       quiet.current = false;
       return;
@@ -565,7 +593,7 @@ export default function PlayMode({ onExit }: Props) {
           replay={!!replay}
         />
       )}
-      {g && !inRoom && !g.over && <CogitatorCorner g={g} selected={selected} mood={revealing ? 'preocupado' : step?.mood ?? 'pensando'} version={version} />}
+      {g && !g.over && <CogitatorCorner g={g} selected={selected} mood={revealing ? 'preocupado' : step?.mood ?? 'pensando'} version={version} mem={memRef.current} hidden={inRoom} />}
       <main className="grid flex-1 gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between">
