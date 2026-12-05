@@ -25,6 +25,7 @@ export const COGITADOR = `Eres EL COGITADOR: una IA comisaria atornillada a una 
 
 const STRATEGIST = 'En esta película, tu personalidad se nota en el tono, pero lo que dices por el vox es ante todo ANÁLISIS ESTRATÉGICO: razonas como una gran jugadora de torneo, no fanfarroneas.';
 const persona = (side: Side) => `${side === 'P' ? CIRCE : COGITADOR}\n${STRATEGIST}`;
+export const filmPersona = persona;
 const voiceOf = (side: Side): Voice => (side === 'P' ? 'circe' : 'cogitador');
 const NAME: Record<Voice, string> = { circe: 'Circe', cogitador: 'El Cogitador' };
 

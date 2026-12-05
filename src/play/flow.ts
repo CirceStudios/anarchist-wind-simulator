@@ -57,6 +57,9 @@ import {
   squadEdge,
   squadModels,
   squadOf,
+  inZone,
+  terrainPolys,
+  unitModels,
   squads,
   statsOf,
   targetOf,
@@ -81,7 +84,7 @@ export interface Choice {
 
 /** Lo que el motor ofrece al comandante DeepSeek en una fase: opciones legales por unidad. */
 export interface AiAsk {
-  phase: 'MOVIMIENTO' | 'DISPARO' | 'CARGA' | 'DESTACAMENTO';
+  phase: 'MOVIMIENTO' | 'DISPARO' | 'CARGA' | 'DESTACAMENTO' | 'DESPLIEGUE';
   side?: Side; // 'P' = Circe al mando del Caos (modo película); por defecto, el rival
   units: { id: string; name: string; options: { id: string; label: string }[] }[];
 }
@@ -1296,6 +1299,160 @@ function moveOptions(g: Game, id: string, foe: Side = 'P', adv = false) {
   return out;
 }
 
+// ───────────── Despliegue alterno: una unidad cada bando, por turnos, como en la mesa ─────────────
+
+/** Cabezas de escuadra (los personajes unidos bajan con su unidad). */
+const deployHeads = (g: Game, side: Side) => Object.values(g.units).filter((u) => u.side === side && u.alive > 0 && !(u.attachedTo && g.units[u.attachedTo])).map((u) => u.id);
+
+function offTable(g: Game, id: string) {
+  moveSquad(g, id, { x: -50, y: -50 });
+  for (const m of members(g, id)) m.reserve = true;
+}
+
+const setReserve = (g: Game, id: string, on: boolean) => members(g, id).forEach((m) => (m.reserve = on));
+
+/** Huecos legales de la zona para esa escuadra (rejilla de 1,5"). Sin dados: deterministas. */
+export function deploySpots(g: Game, id: string, side: Side): Pos[] {
+  const was = g.units[id].reserve;
+  setReserve(g, id, false);
+  const out: Pos[] = [];
+  for (let x = 1.5; x <= 58.5; x += 1.5)
+    for (let y = 1.5; y <= 42.5; y += 1.5) if (inZone({ x, y }, side) && !checkDestination(g, id, { x, y }, 99, 'deploy')) out.push({ x, y });
+  setReserve(g, id, was);
+  return out;
+}
+
+/** El mejor hueco: el más cercano a `near` si se pide; si no, hacia el centro y sin amontonarse. */
+function bestSpot(g: Game, id: string, side: Side, near?: Pos): Pos | null {
+  const spots = deploySpots(g, id, side);
+  if (!spots.length) return null;
+  const score = (p: Pos) => {
+    if (near) return -Math.hypot(p.x - near.x, p.y - near.y);
+    const ms = squadModels(g, id, p);
+    const friends = Object.values(g.units).filter((o) => o.side === side && o.alive > 0 && !o.reserve);
+    const spread = friends.reduce((s, o) => s + Math.min(6, edge(ms, unitModels(o))), 0);
+    return -Math.hypot(p.x - 30, p.y - 22) + spread * 0.6;
+  };
+  return spots.reduce((a, b) => (score(b) > score(a) ? b : a));
+}
+
+function placeAt(g: Game, id: string, p: Pos) {
+  setReserve(g, id, false);
+  moveSquad(g, id, p);
+}
+
+/** Descripción de la zona para la IA (coordenadas en pulgadas: x 0-60 de izquierda a derecha, y 0-44 de arriba abajo). */
+export function zoneText(side: Side): string {
+  const map = battle().cfg.map;
+  const caos = side === 'P';
+  const t: Record<string, string> = {
+    'Hammer and Anvil': caos ? 'franja izquierda: x de 0 a 18' : 'franja derecha: x de 42 a 60',
+    'Dawn of War': caos ? 'franja superior: y de 0 a 12' : 'franja inferior: y de 32 a 44',
+    'Sweeping Engagement': caos ? 'izquierda: x hasta 16 (si y<22) o hasta 20 (si y≥22)' : 'derecha: x desde 40 (si y<22) o desde 44 (si y≥22)',
+    'Crucible of Battle': caos ? 'triángulo izquierdo (0,0)-(30,0)-(0,44): x ≤ 30 − y·30/44' : 'triángulo derecho (60,0)-(60,44)-(30,44): x ≥ 60 − y·30/44',
+  };
+  return `${map}: ${t[map] ?? (caos ? 'cuadrante superior izquierdo (x ≤ 30, y ≤ 22), fuera del círculo de 9" del centro (30,22)' : 'cuadrante inferior derecho (x ≥ 30, y ≥ 22), fuera del círculo de 9" del centro (30,22)')}. La unidad entera (todas sus peanas) debe quedar dentro.`;
+}
+
+function* alternateDeploy(g: Game): Flow {
+  g.phase = 'DESPLIEGUE';
+  g.used = [];
+  const pending: Record<Side, string[]> = { P: deployHeads(g, 'P'), E: deployHeads(g, 'E') };
+  for (const s of ['P', 'E'] as Side[]) for (const id of pending[s]) offTable(g, id);
+  updateControl(g);
+  const maxRes = Math.floor(pending.P.length / 2);
+  const res = { n: 0, max: maxRes };
+  const human = !film() && g.cfg.deploy;
+  yield {
+    title: 'Despliegue alterno',
+    say: `DESPLIEGUE ALTERNO, como en la mesa: cada bando coloca UNA unidad por turno, entera dentro de su zona; los personajes bajan con la unidad a la que van unidos. El Imperio defiende y despliega primero. ${human ? 'Cuando te toque, elige qué unidad colocas y haz clic en tu zona (la franja roja).' : ''} Las unidades con Deep Strike del Caos pueden quedarse en la Reserva (como mucho ${maxRes}). Si un bando termina, el otro coloca el resto.`,
+    mood: 'pensando',
+    intensity: 0.25,
+  };
+  let side: Side = 'E';
+  while (pending.P.length || pending.E.length) {
+    if (!pending[side].length) side = other(side);
+    const id = yield* deployOne(g, side, pending[side], res, human && side === 'P');
+    pending[side] = pending[side].filter((x) => x !== id);
+    side = other(side);
+  }
+  updateControl(g);
+  const inRes = Object.values(g.units).filter((u) => u.side === 'P' && u.reserve && u.alive > 0 && !u.attachedTo).map((u) => unitName(u.id));
+  yield { title: 'Despliegue completo', say: `Los dos ejércitos están sobre la mesa.${inRes.length ? ` En la Reserva del Caos: ${inRes.join(', ')}.` : ''}`, mood: 'emocionado', intensity: 0.3 };
+}
+
+function* deployOne(g: Game, side: Side, list: string[], res: { n: number; max: number }, human: boolean): Generator<Step, string, Answer> {
+  const canRes = (id: string) => side === 'P' && keywordsOf(id).includes('DEEP_STRIKE') && res.n < res.max;
+  const who = side === 'P' ? (film() ? 'Circe' : 'Tú') : film() ? 'El Cogitador' : boss();
+  if (human) {
+    for (;;) {
+      const a = yield {
+        title: 'Despliegue · te toca',
+        say: `Te toca desplegar (${list.length} por colocar). ¿Qué unidad bajas a la mesa?`,
+        choice: list.flatMap((id): Choice[] => [{ id: `put:${id}`, label: `📍 ${unitName(id)}`, tone: 'red' }, ...(canRes(id) ? [{ id: `res:${id}`, label: `☄ ${unitName(id)} a la Reserva`, tone: 'purple' as const }] : [])]),
+        mood: 'pensando',
+      };
+      const [k, id] = typeof a === 'string' ? a.split(':') : ['', ''];
+      if (!list.includes(id)) continue;
+      if (k === 'res' && canRes(id)) {
+        res.n++;
+        return id;
+      }
+      setReserve(g, id, false);
+      const ok = yield* pickDestination(g, id, 99, 'deploy', `¿Dónde despliegas a ${unitName(id)}? Haz clic dentro de tu zona (la franja roja). Escape para elegir otra unidad.`);
+      if (ok) {
+        updateControl(g);
+        return id;
+      }
+      offTable(g, id);
+    }
+  }
+  const ai = side === 'E' ? deepseek() : film();
+  let id = '';
+  let why = '';
+  let talk = '';
+  let goRes = false;
+  let near: Pos | undefined;
+  if (ai) {
+    const a = yield {
+      title: `${who} despliega…`,
+      aiAsk: { phase: 'DESPLIEGUE', side: side === 'P' ? 'P' : undefined, units: [{ id: '__deploy', name: 'Despliegue', options: list.map((u) => ({ id: u, label: `${unitName(u)}${canRes(u) ? ' (puede quedarse en la Reserva)' : ''}` })) }] },
+      say: `${who} estudia el tablero para colocar su siguiente unidad.`,
+      mood: 'pensando',
+    };
+    try {
+      const j = JSON.parse(typeof a === 'string' ? a : '') as { unidad?: string; x?: number; y?: number; reserva?: boolean; why?: string; comentario?: string };
+      if (typeof j.unidad === 'string' && list.includes(j.unidad)) id = j.unidad;
+      if (typeof j.x === 'number' && typeof j.y === 'number' && isFinite(j.x) && isFinite(j.y)) near = { x: j.x, y: j.y };
+      goRes = j.reserva === true;
+      why = say1(j.why);
+      talk = typeof j.comentario === 'string' ? j.comentario.replace(/\s+/g, ' ').trim().slice(0, 1400) : '';
+    } catch {
+      /* sin respuesta: decide el motor */
+    }
+  }
+  if (!id) {
+    // motor: primero lo grande (lo que menos cabe); las de Deep Strike del Caos, a la Reserva
+    const big = (u: string) => (battle().infos[u]?.ovalMm ? 100 : 0) + g.units[u].max;
+    id = [...list].sort((a, b) => big(b) - big(a))[0];
+    if (side === 'P' && canRes(id) && !ai) goRes = true;
+  }
+  if (goRes && canRes(id)) {
+    res.n++;
+  } else {
+    const p = bestSpot(g, id, side, near) ?? bestSpot(g, id, side);
+    if (p) placeAt(g, id, p);
+    else setReserve(g, id, false); // sin hueco (no debería pasar): queda donde estaba
+  }
+  updateControl(g);
+  const where = goRes && g.units[id].reserve ? 'la deja en la Reserva' : `coloca a ${unitName(id)}`;
+  const text = goRes && g.units[id].reserve ? `${unitName(id)} se queda en la Reserva` : unitName(id);
+  if (side === 'P' && film()) yield { title: `Circe · Despliegue`, say: `Circe ${where}${why ? `: «${why}»` : '.'}`, focus: [id], mood: 'malvado' };
+  else yield { title: side === 'E' ? 'Despliegue rival' : 'Despliegue', say: side === 'E' ? `${who} ${where}.${why ? `\n• ${text}: ${why}` : ''}` : `Despliegas ${text}.`, focus: [id], mood: 'pensando' };
+  if (film() && talk) yield { title: `${who} · Despliegue`, vox: { who: side === 'P' ? 'circe' : 'cogitador', text: talk }, say: `${who} explica su despliegue por el vox.`, mood: 'pensando' };
+  return id;
+}
+
 // ───────────── 11ª: destacamentos y Combat Doctrines del rival (Space Marines) ─────────────
 
 /** El Cogitador (DeepSeek) elige sus destacamentos; el motor clásico usa los de por defecto. */
@@ -2065,7 +2222,8 @@ function* mainLoop(g: Game): Flow {
     intensity: 0.3,
   };
   if (smArmy()) yield* chooseDetachments(g);
-  if (g.cfg.deploy) {
+  if (g.cfg.altDeploy) yield* alternateDeploy(g);
+  else if (g.cfg.deploy) {
     g.phase = 'DESPLIEGUE';
     g.used = [];
     yield {

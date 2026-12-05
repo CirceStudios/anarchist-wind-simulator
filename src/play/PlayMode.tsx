@@ -5,11 +5,11 @@ import { BOARD_UNITS, Placement, Pos, Ring } from '../tutorial/scenes';
 import TutorialBoard, { MINI_PHOTOS, unitRadius } from '../tutorial/TutorialBoard';
 import CogitatorPanel from './CogitatorPanel';
 import FilmPanel from './FilmPanel';
-import { COGITADOR, decideFilm, FilmRecord, forgetFilms, learnFilm, loadFilms, VoxLine } from './film';
+import { COGITADOR, decideFilm, filmPersona, FilmRecord, forgetFilms, learnFilm, loadFilms, VoxLine } from './film';
 import StratagemMenu from './StratagemMenu';
 import type { BattleMemory } from './cogitatorAI';
 import { hush, setVoiceEnabled, speak, useVoice } from './voice';
-import { decide, forgetBrain, learn, loadBrain, PERSONA, pickDetachments, STYLES, AiStyle } from './enemyBrain';
+import { decide, forgetBrain, learn, loadBrain, PERSONA, pickDeploy, pickDetachments, STYLES, AiStyle } from './enemyBrain';
 import { attackOdds } from '../tutorial/odds';
 import ResolutionRoom, { BANNER_ART, loadSpeed, saveSpeed, Speed } from './ResolutionRoom';
 import { DiceTray } from '../tutorial/TutorialMode';
@@ -56,11 +56,11 @@ const MAP_NAME: Record<DeploymentMapType, string> = {
 function loadConfig(): BattleConfig {
   try {
     const c = JSON.parse(localStorage.getItem(CONFIG_KEY) ?? 'null');
-    if (c && typeof c.scenario === "number") return { ...DEFAULT_CONFIG, ...c, loadout: { ...DEFAULT_CONFIG.loadout, ...c.loadout }, mission: { ...DEFAULT_CONFIG.mission, ...c.mission, twist: 'none', challenger: false }, heavyInRuins: true, aiSecondaries: true, scouts: true, rerolls: true, modelRange: true, codex11: true }; // giros y Challenger desactivados; vehículos en ruinas
+    if (c && typeof c.scenario === "number") return { ...DEFAULT_CONFIG, ...c, loadout: { ...DEFAULT_CONFIG.loadout, ...c.loadout }, mission: { ...DEFAULT_CONFIG.mission, ...c.mission, twist: 'none', challenger: false }, heavyInRuins: true, aiSecondaries: true, scouts: true, rerolls: true, modelRange: true, codex11: true, altDeploy: true }; // giros y Challenger desactivados; vehículos en ruinas
   } catch {
     /* config por defecto */
   }
-  return { ...DEFAULT_CONFIG, heavyInRuins: true, aiSecondaries: true, scouts: true, rerolls: true, modelRange: true, codex11: true };
+  return { ...DEFAULT_CONFIG, heavyInRuins: true, aiSecondaries: true, scouts: true, rerolls: true, modelRange: true, codex11: true, altDeploy: true };
 }
 
 /** Configuración pedida por la URL (?rival=N&mapa=...&despliegue=0), para probar. */
@@ -317,7 +317,9 @@ export default function PlayMode({ onExit }: Props) {
       s.next(a, false);
       refresh();
     };
-    (step.aiAsk.phase === 'DESTACAMENTO'
+    (step.aiAsk.phase === 'DESPLIEGUE'
+      ? pickDeploy(s.g, step.aiAsk, s.g.cfg.film ? filmPersona(step.aiAsk.side === 'P' ? 'P' : 'E') : PERSONA, s.g.cfg.film ? null : s.g.cfg.aiStyle ?? 'beligerante')
+      : step.aiAsk.phase === 'DESTACAMENTO'
       ? pickDetachments(s.g, step.aiAsk, s.g.cfg.film ? COGITADOR : PERSONA, s.g.cfg.film ? null : s.g.cfg.aiStyle ?? 'beligerante')
       : s.g.cfg.film
         ? decideFilm(s.g, step.aiAsk, memRef.current, voxRef.current)
@@ -443,7 +445,7 @@ export default function PlayMode({ onExit }: Props) {
     const key = `${gg.round}|${gg.turn}|${gg.phase}|${gg.over ? 1 : 0}`;
     const rolls = memRef.current.rolls.length;
     const phaseEnd = key !== phaseMark.current.key;
-    const analyse = phaseEnd && rolls > phaseMark.current.rolls;
+    const analyse = phaseEnd && (rolls > phaseMark.current.rolls || phaseMark.current.key.includes('|DESPLIEGUE|'));
     if (phaseEnd) phaseMark.current = { key, rolls };
     const t0 = Date.now();
     const wait = analyse ? 1200 : step.roll ? 1300 : 350; // da tiempo a ver la tirada / a que arranque el análisis

@@ -4,9 +4,9 @@
 import { battle } from './battle';
 import { BattleMemory, unitLine } from './cogitatorAI';
 import type { AiAsk } from './flow';
-import { analysis } from './flow';
+import { analysis, deploySpots, zoneText } from './flow';
 import { clip } from './film';
-import { Game, PHASE_NAME, squads, unitName } from './game';
+import { Game, keywordsOf, PHASE_NAME, squads, statsOf, terrainPolys, unitName, weaponsOf } from './game';
 import * as Mi from './missions';
 import { DOCTRINE_NAME, DP_BUDGET, detachmentDoc, legalDetachments } from '../data/codex11';
 
@@ -183,6 +183,66 @@ Responde SOLO un objeto JSON: {"ids": ["id_destacamento", ...], "why": "por qué
   const j = JSON.parse(raw) as { ids?: unknown; why?: string; arenga?: string };
   const ids = legalDetachments(j.ids);
   return JSON.stringify({ ids, why: typeof j.why === 'string' ? clip(j.why, 600) : undefined, arenga: typeof j.arenga === 'string' ? clip(j.arenga, 400) : undefined });
+}
+
+/** Despliegue alterno: elige qué unidad coloca y dónde (cualquier punto de su zona; el motor ajusta al hueco legal más cercano). */
+export async function pickDeploy(g: Game, ask: AiAsk, persona: string, style: AiStyle | null, signal?: AbortSignal): Promise<string> {
+  const side = ask.side === 'P' ? 'P' : 'E';
+  const foe = side === 'P' ? 'E' : 'P';
+  const system = `${persona}
+
+Estás en el DESPLIEGUE ALTERNO de una batalla de Warhammer 40.000 (11ª edición): cada bando coloca UNA unidad por turno. Ahora te toca: eliges QUÉ unidad de las que te quedan colocas y DÓNDE, con total libertad dentro de tu zona de despliegue (coordenadas en pulgadas; mesa de 60"×44", x de izquierda a derecha, y de arriba abajo). Piensa como una gran jugadora de torneo:
+- qué objetivos vas a disputar en la ronda 1 y quién llega a cada uno (movimiento),
+- cobertura: la INFANTERÍA dentro o detrás de ruinas, fuera de las líneas de fuego rival; los vehículos y monstruos no entran en ruinas,
+- líneas de visión para tus unidades de disparo, y amenazas de carga para las de combate,
+- qué ha desplegado ya el rival y cómo contrarrestarlo (colocar después lo rápido o lo que reacciona),
+- no amontonar todo en un punto; personajes protegidos con su unidad.
+Si una unidad puede quedarse en la Reserva (Deep Strike), puedes decidirlo poniendo "reserva": true.
+Responde SOLO JSON: {"unidad":"<id>","x":<número>,"y":<número>,"reserva":false,"why":"razón táctica concreta, 1 frase (máx 200 caracteres)","comentario":"2 o 3 frases habladas explicando tu despliegue como estratega, sin bravatas (unos 350 caracteres)"}
+Nombres de unidades en inglés; sin identificadores internos en los textos.`;
+  const ids = (ask.units[0]?.options ?? []).map((o) => o.id);
+  const sample = (pts: { x: number; y: number }[]) => {
+    const step = Math.max(1, Math.floor(pts.length / 14));
+    return pts.filter((_, i) => i % step === 0).slice(0, 14).map((p) => [p.x, p.y]);
+  };
+  const user = {
+    ...(style ? { nivel: STYLES[style].prompt } : {}),
+    tu_bando: side === 'P' ? 'Caos (Circe)' : 'Imperio',
+    tu_zona: zoneText(side),
+    por_desplegar: ids.map((id) => {
+      const s = statsOf(g.units[id]);
+      return {
+        id,
+        nombre: unitName(id),
+        miniaturas: g.units[id].alive,
+        movimiento: s.movement,
+        resistencia: s.toughness,
+        armas: [...weaponsOf(g.units[id], 'RANGED').map((w) => `${w.name} (${w.rangeInches}")`), ...weaponsOf(g.units[id], 'MELEE').map((w) => `${w.name} (cuerpo a cuerpo)`)],
+        claves: keywordsOf(id).filter((k) => ['INFANTRY', 'VEHICLE', 'MONSTER', 'CHARACTER', 'DEEP_STRIKE', 'FLY'].includes(k)),
+        puede_reserva: (ask.units[0]?.options ?? []).find((o) => o.id === id)?.label.includes('Reserva') ?? false,
+        huecos_validos_ejemplo: sample(deploySpots(g, id, side)),
+      };
+    }),
+    ya_desplegadas: { tuyas: squads(g, side).map((id) => unitLine(g, id)), rivales: squads(g, foe).map((id) => unitLine(g, id)) },
+    objetivos: g.objs.map((o) => ({ nombre: Mi.objLabel(g, o.id), pos: [Math.round(o.x), Math.round(o.y)] })),
+    ruinas_y_terreno: terrainPolys().map(({ t, P, hard }) => {
+      const xs = P.map((p) => p.x);
+      const ys = P.map((p) => p.y);
+      return { nombre: t.name, caja: [Math.round(Math.min(...xs)), Math.round(Math.max(...xs)), Math.round(Math.min(...ys)), Math.round(Math.max(...ys))], infranqueable: hard || undefined };
+    }),
+    primaria: `${Mi.PRIMARIES[g.ms.primary].name}: ${Mi.PRIMARIES[g.ms.primary].text}`,
+    tus_secundarias: g.ms.hand[side].map((c) => Mi.SECONDARIES[c.key].name),
+  };
+  const raw = await call({ system, user: JSON.stringify(user), max: 700 }, signal);
+  const j = JSON.parse(raw) as { unidad?: string; x?: number; y?: number; reserva?: boolean; why?: string; comentario?: string };
+  return JSON.stringify({
+    unidad: typeof j.unidad === 'string' && ids.includes(j.unidad) ? j.unidad : undefined,
+    x: typeof j.x === 'number' ? Math.round(j.x * 10) / 10 : undefined,
+    y: typeof j.y === 'number' ? Math.round(j.y * 10) / 10 : undefined,
+    reserva: j.reserva === true,
+    why: typeof j.why === 'string' ? clip(j.why, 400) : undefined,
+    comentario: typeof j.comentario === 'string' ? clip(j.comentario, 900) : undefined,
+  });
 }
 
 /** Al acabar: costumbres del cadete (contadas) + lecciones (escritas por el Cogitador). */

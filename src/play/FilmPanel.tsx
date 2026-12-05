@@ -68,7 +68,7 @@ export default function FilmPanel({ g, step, mem, vox, live, pace }: Props) {
       const why = /«(.+)»/s.exec(step.say)?.[1];
       if (why) push({ who: 'circe', text: `${step.title.slice(8)}: ${why}`, kind: 'orden', quiet: true });
     }
-    if (/^(Movimiento rival|Disparo rival|Carga rival)/.test(step.title ?? ''))
+    if (/^(Movimiento rival|Disparo rival|Carga rival|Despliegue rival)/.test(step.title ?? ''))
       for (const line of (step.say ?? '').split('\n')) if (line.startsWith('• ')) push({ who: 'cogitador', text: line.slice(2), kind: 'orden', quiet: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step]);
@@ -86,7 +86,9 @@ export default function FilmPanel({ g, step, mem, vox, live, pace }: Props) {
       const parts: string[] = [];
       if (g.over) parts.push(`FIN DE LA BATALLA: ${g.over.reason}`);
       const fresh = mem.rolls.length > prev.current.rolls ? mem.rolls.slice(prev.current.rolls - mem.rolls.length) : [];
-      if (fresh.length) parts.push(`Termina la fase de ${prevPhase.current || 'la fase anterior'}. Resultados: ${fresh.join(' | ')}`);
+      if (key !== prev.current.key && prev.current.key.endsWith('|DESPLIEGUE'))
+        parts.push('Termina el DESPLIEGUE ALTERNO. Analizad cómo han quedado los dos ejércitos: quién llega antes a cada objetivo, qué unidades están a cubierto y cuáles expuestas, las líneas de fuego y las amenazas de carga de la ronda 1, qué hay en la Reserva y qué plan de partida deja ver cada despliegue');
+      else if (fresh.length) parts.push(`Termina la fase de ${prevPhase.current || 'la fase anterior'}. Resultados: ${fresh.join(' | ')}`);
       else if (key !== prev.current.key && g.phase === 'MANDO') parts.push(`Empieza la ronda ${g.round}, turno del ${g.turn === 'P' ? 'Caos' : 'Imperio'}`);
       prev.current = { key, rolls: mem.rolls.length };
       prevPhase.current = `${PHASE_NAME[g.phase] ?? g.phase} (ronda ${g.round}, turno del ${g.turn === 'P' ? 'Caos' : 'Imperio'})`;
