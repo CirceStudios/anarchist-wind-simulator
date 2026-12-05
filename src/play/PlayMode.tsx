@@ -3,7 +3,7 @@ import { officialObjectives, officialTerrain } from '../data/officialMaps';
 import { DeploymentMapType } from '../types/warhammer';
 import { BOARD_UNITS, Placement, Pos, Ring } from '../tutorial/scenes';
 import TutorialBoard, { MINI_PHOTOS, unitRadius } from '../tutorial/TutorialBoard';
-import CogitatorCorner from './CogitatorCorner';
+import CogitatorPanel from './CogitatorPanel';
 import StratagemMenu from './StratagemMenu';
 import type { BattleMemory } from './cogitatorAI';
 import { decide, forgetBrain, learn, loadBrain, STYLES, AiStyle } from './enemyBrain';
@@ -640,7 +640,6 @@ export default function PlayMode({ onExit }: Props) {
           replay={!!replay}
         />
       )}
-      {g && !g.over && <CogitatorCorner g={g} selected={selected} mood={revealing ? 'preocupado' : step?.mood ?? 'pensando'} version={version} mem={memRef.current} hidden={inRoom} />}
       <main className="grid flex-1 gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between">
@@ -715,7 +714,7 @@ export default function PlayMode({ onExit }: Props) {
 
           {/* diálogo */}
           <div className="relative rounded-xl border-2 border-emerald-500/40 bg-[#0d1a12] p-4">
-            <div className="absolute -top-3 left-4 rounded bg-emerald-600 px-2 py-0.5 font-display text-xs font-bold uppercase tracking-widest text-black">Cogitador</div>
+            <div className="absolute -top-3 left-4 rounded bg-emerald-600 px-2 py-0.5 font-display text-xs font-bold uppercase tracking-widest text-black">Campo de batalla</div>
             <p className="min-h-[3.5rem] whitespace-pre-line font-mono text-[14px] leading-relaxed text-emerald-100">
               {revealing ? '...' : sayText}
             </p>
@@ -841,6 +840,11 @@ export default function PlayMode({ onExit }: Props) {
             </div>
           )}
         </aside>
+        {g && (
+          <div className="lg:col-span-2">
+            <CogitatorPanel g={g} selected={selected} mood={revealing ? 'preocupado' : step?.mood ?? 'pensando'} version={version} mem={memRef.current} />
+          </div>
+        )}
       </main>
     </div>
   );

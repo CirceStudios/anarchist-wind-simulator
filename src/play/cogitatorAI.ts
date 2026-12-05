@@ -4,13 +4,15 @@
 import type { Mood } from '../tutorial/scenes';
 import { battle } from './battle';
 import { actionsFor, analysis } from './flow';
-import { engagedWith, Game, keywordsOf, members, objectiveOf, PHASE_NAME, squadOf, squads, statsOf, unitName, woundsLeft } from './game';
+import { attackOdds } from '../tutorial/odds';
+import { chargeNeeded, engagedWith, Game, keywordsOf, members, objectiveOf, p2d6, PHASE_NAME, planAttack, squadEdge, squadOf, squads, statsOf, targetOf, unitName, woundsLeft } from './game';
 import * as Mi from './missions';
 
-export type AiTone = 'now' | 'warn' | 'rule' | 'combo' | 'praise' | 'scold';
+export type AiTone = 'now' | 'warn' | 'rule' | 'combo' | 'praise' | 'scold' | 'sim';
 export interface AiBubble {
   tone: AiTone;
   text: string;
+  title?: string;
 }
 export interface AiReply {
   bubbles: AiBubble[];
@@ -41,10 +43,12 @@ TU TRABAJO: decidir qué decirle AHORA, qué callarte y qué reservarte para fas
 - Usa SOLO los datos que recibes: no inventes unidades, reglas, distancias ni números. Las distancias y probabilidades que des deben salir de los datos.
 - Nombres de reglas y unidades en inglés como en el juego; el resto en español. Nunca muestres identificadores internos (cosas como obj_center o en_sm_...): usa los nombres.
 
+ESTILO: eres EXTENSA y vívida. Explicas lo que ocurre en el mapa como una comisaria en la pizarra de guerra: situación, amenazas, opciones y tu recomendación, con números. Cuando hay un choque posible (la unidad seleccionada contra enemigos cercanos, o una tirada reciente), haz una SIMULACIÓN DE COMBATE alucinante: narra golpe a golpe (disparos, carga, choque, contraataque) con imágenes grimdark, pero apoyada en las cifras exactas de "simulaciones_exactas" (daño esperado, bajas, % de aniquilar, % de carga). Nunca inventes cifras.
+
 Responde SOLO con JSON válido:
-{"bocadillos":[{"tono":"now|warn|rule|combo|praise|scold","texto":"..."}],"humor":"feliz|emocionado|pensando|preocupado|malvado","later":["nota breve", "..."]}
-- 1 a 3 bocadillos, cada uno de 160 caracteres como máximo.
-- tono: now = consejo para ya, warn = peligro, rule = recordatorio de regla, combo = sinergia, praise = acierto, scold = error.
+{"secciones":[{"tono":"now|warn|rule|combo|praise|scold|sim","titulo":"titular corto","texto":"..."}],"humor":"feliz|emocionado|pensando|preocupado|malvado","later":["nota breve", "..."]}
+- 2 a 4 secciones; en total entre 180 y 420 palabras. Párrafos separados con saltos de línea; puedes usar **negritas**.
+- tono: now = consejo para ya, warn = peligro, rule = regla, combo = sinergia, praise = acierto, scold = error, sim = simulación de combate (como mucho una).
 - later: como mucho 4 notas, las que sigan pendientes (incluye las que recibiste y aún no tocan).`;
 
 const r1 = (x: number) => Math.round(x * 10) / 10;
@@ -70,6 +74,30 @@ export function unitLine(g: Game, id: string) {
     bajas_causadas: crew.reduce((n, m) => n + m.kills, 0) || undefined,
   };
 }
+
+/** Cifras exactas de un choque A→B (sin dados): disparo a la distancia actual, combate y carga. */
+export function matchup(g: Game, a: string, b: string) {
+  const one = (type: 'RANGED' | 'MELEE') => {
+    const plan = planAttack(g, a, b, type, {});
+    if (!plan.weapons.length) return null;
+    const o = attackOdds(plan.weapons, targetOf(g, b), plan.mods);
+    return {
+      armas: plan.weapons.map((w) => w.name),
+      danio_esperado: r1(o.damage),
+      bajas_esperadas: r1(o.kills),
+      prob_aniquilar: `${Math.round(o.pWipe * 100)}%`,
+      prob_algun_danio: `${Math.round(o.pAnyDamage * 100)}%`,
+      reparto_bajas: o.killDist.map((p, k) => (p >= 0.02 ? `${k}: ${Math.round(p * 100)}%` : '')).filter(Boolean).join(', '),
+      bonos: plan.notes,
+      odds: o,
+    };
+  };
+  const dist = squadEdge(g, a, b);
+  const need = chargeNeeded(g, a, b);
+  return { atacante: unitName(a), defensor: unitName(b), distancia: `${r1(dist)}"`, disparo: one('RANGED'), combate: one('MELEE'), carga: dist <= 12 ? `necesita ${need}" → ${Math.round(p2d6(need) * 100)}% (2D6, sin bonos)` : 'fuera de alcance de carga' };
+}
+
+const strip = (m: ReturnType<typeof matchup>) => ({ ...m, disparo: m.disparo && { ...m.disparo, odds: undefined }, combate: m.combate && { ...m.combate, odds: undefined } });
 
 export function snapshot(g: Game, selected: string | null, mem: BattleMemory, localTips: string[]) {
   const sc = battle().scenario;
@@ -111,6 +139,12 @@ export function snapshot(g: Game, selected: string | null, mem: BattleMemory, lo
           reglas_y_consejos_locales: localTips,
         }
       : null,
+    simulaciones_exactas: sel
+      ? squads(g, g.units[sel].side === 'P' ? 'E' : 'P')
+          .sort((x, y) => squadEdge(g, sel, x) - squadEdge(g, sel, y))
+          .slice(0, 3)
+          .flatMap((t) => [strip(matchup(g, sel, t)), strip(matchup(g, t, sel))])
+      : [],
     tiradas_recientes: mem.rolls.slice(-6),
     narracion_reciente: mem.said.slice(-8),
     estadisticas: {
@@ -127,23 +161,23 @@ export function snapshot(g: Game, selected: string | null, mem: BattleMemory, lo
   };
 }
 
-const TONES: AiTone[] = ['now', 'warn', 'rule', 'combo', 'praise', 'scold'];
+const TONES: AiTone[] = ['now', 'warn', 'rule', 'combo', 'praise', 'scold', 'sim'];
 const MOODS: Mood[] = ['feliz', 'emocionado', 'pensando', 'preocupado', 'malvado'];
 
 export async function askCogitator(snap: unknown, signal?: AbortSignal): Promise<AiReply> {
   const r = await fetch('/api/cogitador', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ system: SYSTEM, user: JSON.stringify(snap) }),
+    body: JSON.stringify({ system: SYSTEM, user: JSON.stringify(snap), max: 1600 }),
     signal,
   });
   const data = (await r.json()) as { content?: string; error?: string };
   if (!r.ok || !data.content) throw new Error(data.error ?? `error ${r.status}`);
-  const j = JSON.parse(data.content) as { bocadillos?: { tono?: string; texto?: string }[]; humor?: string; later?: unknown };
-  const bubbles = (j.bocadillos ?? [])
+  const j = JSON.parse(data.content) as { secciones?: { tono?: string; titulo?: string; texto?: string }[]; humor?: string; later?: unknown };
+  const bubbles = (j.secciones ?? [])
     .filter((b) => typeof b.texto === 'string' && b.texto.trim())
-    .slice(0, 3)
-    .map((b) => ({ tone: (TONES.includes(b.tono as AiTone) ? b.tono : 'now') as AiTone, text: b.texto!.trim().slice(0, 240) }));
+    .slice(0, 4)
+    .map((b) => ({ tone: (TONES.includes(b.tono as AiTone) ? b.tono : 'now') as AiTone, title: typeof b.titulo === 'string' ? b.titulo.slice(0, 80) : undefined, text: b.texto!.trim().slice(0, 2400) }));
   if (!bubbles.length) throw new Error('respuesta vacía');
   return {
     bubbles,
@@ -160,4 +194,23 @@ export async function cogitatorAvailable(): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/** Simulación de combate cinematográfica de A contra B, apoyada en las cifras exactas. Texto largo. */
+export async function simulate(g: Game, a: string, b: string, mem: BattleMemory, signal?: AbortSignal): Promise<string> {
+  const user = {
+    momento: { ronda: g.round, fase: PHASE_NAME[g.phase] ?? g.phase, turno: g.turn === 'P' ? 'del cadete' : 'del rival' },
+    choque: strip(matchup(g, a, b)),
+    respuesta_del_defensor: strip(matchup(g, b, a)),
+    atacante: unitLine(g, a),
+    defensor: unitLine(g, b),
+    tiradas_recientes: mem.rolls.slice(-4),
+  };
+  const system = `${SYSTEM.split('Recibes en JSON')[0]}
+Te piden una SIMULACIÓN DE COMBATE: el cadete quiere ver qué pasaría si ${unitName(a)} se enfrenta a ${unitName(b)}.
+Escribe una escena alucinante, cinematográfica y grimdark de 300 a 500 palabras, golpe a golpe: aproximación y disparos, la carga (con su probabilidad), el choque cuerpo a cuerpo, la respuesta del defensor y el desenlace más probable. Intercala las cifras EXACTAS que recibes (daño esperado, bajas, % de aniquilar, % de carga) como lecturas de tus cogitadores, por ejemplo [COGITADOR: 62% de aniquilación]. Termina con tu veredicto de comisaria en 2 frases: si le conviene o no y qué haría ella. No inventes cifras ni reglas. Texto plano con párrafos; puedes usar **negritas**.`;
+  const r = await fetch('/api/cogitador', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ system, user: JSON.stringify(user), json: false, max: 1500 }), signal });
+  const d = (await r.json()) as { content?: string; error?: string };
+  if (!r.ok || !d.content) throw new Error(d.error ?? `error ${r.status}`);
+  return d.content.trim();
 }

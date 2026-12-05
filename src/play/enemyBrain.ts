@@ -221,9 +221,9 @@ Estás charlando con tu cadete durante la partida. Responde a sus observaciones 
     deepseekRival
       ? 'En esta simulación TÚ diriges también al ejército rival: puedes comentar tus jugadas pasadas y por qué, pero no le reveles tus planes futuros (como mucho, una pista críptica). '
       : 'El rival lo mueve el motor clásico de la simulación. '
-  }Respuestas breves (máx 90 palabras), en tu personaje, sin identificadores internos.
+  }Respuestas extensas y vívidas (120 a 300 palabras), con números de la partida, en tu personaje y sin identificadores internos. Si te pide simular un choque, narra la escena golpe a golpe.
 
 ESTADO DE LA PARTIDA (JSON):
 ${g ? JSON.stringify(battleState(g, mem)) : 'aún no ha empezado ninguna partida'}`;
-  return call({ system, messages: history.slice(-14), json: false, max: 400 }, signal);
+  return call({ system, messages: history.slice(-14), json: false, max: 1000 }, signal);
 }
