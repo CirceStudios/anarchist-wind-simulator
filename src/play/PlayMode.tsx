@@ -957,22 +957,7 @@ function Setup({
               <div className="mt-2 text-xs text-slate-400">{sc.tacticalBrief}</div>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="rounded-xl border border-white/10 bg-black/30 p-4">
-                <div className={section}>Mapa oficial</div>
-                <div className="flex flex-col gap-1.5">
-                  {MAPS.map((m) => (
-                    <button
-                      key={m}
-                      onClick={() => setConfig({ ...config, map: m })}
-                      className={`rounded-lg border px-3 py-1.5 text-left text-sm ${config.map === m ? 'border-red-500 bg-red-950/50' : 'border-white/10 hover:bg-white/5'}`}
-                    >
-                      {MAP_NAME[m]}
-                      {m === sc.deploymentMap && <span className="ml-1 text-[10px] text-amber-300">· el del escenario</span>}
-                    </button>
-                  ))}
-                </div>
-              </div>
+            <div className="grid gap-4">
               <div className="rounded-xl border border-white/10 bg-black/30 p-4">
                 <div className={section}>Dificultad</div>
                 <div className="flex flex-col gap-1.5">
@@ -1019,6 +1004,21 @@ function Setup({
           </div>
 
           <div className="flex flex-col gap-4">
+            <div className="rounded-xl border border-white/10 bg-black/30 p-4">
+              <div className={section}>Mapa de despliegue</div>
+              <div className="flex flex-wrap gap-1.5">
+                {MAPS.map((m) => (
+                  <button
+                    key={m}
+                    onClick={() => setConfig({ ...config, map: m })}
+                    className={`rounded-lg border px-3 py-1.5 text-left text-sm ${config.map === m ? 'border-red-500 bg-red-950/50 font-bold' : 'border-white/10 hover:bg-white/5'}`}
+                  >
+                    {MAP_NAME[m]}
+                    {m === sc.deploymentMap && <span className="ml-1 text-[10px] text-amber-300">· el del escenario</span>}
+                  </button>
+                ))}
+              </div>
+            </div>
             <div className="overflow-hidden rounded-xl border border-white/10">
               <TutorialBoard
                 placements={{}}
