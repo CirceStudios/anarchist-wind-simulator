@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ANARCHIST_WIND_UNITS, RENEGADE_STRATAGEMS } from '../data/anarchistWindArmy';
+import * as sfx from '../play/sfx';
 import { playDiceRollFx } from '../utils/soundFx';
 import { DiceRow, resolveRoll, RollResult, RollSpec } from './dice';
 import {
@@ -69,6 +70,7 @@ export default function TutorialMode({ onExit, onPlay }: Props) {
   const [typed, setTyped] = useState(0);
   const [auto, setAuto] = useState(false);
   const [sound, setSound] = useState(true);
+  const [music, setMusic] = useState(sfx.isMusicOn());
 
   const scene = SCENES[idx];
   const result = results[idx];
@@ -188,6 +190,23 @@ export default function TutorialMode({ onExit, onPlay }: Props) {
     return () => window.removeEventListener('keydown', onKey);
   }, [next, back]);
 
+  // Música: los navegadores no dejan sonar nada hasta el primer clic o tecla.
+  useEffect(() => {
+    sfx.startMusic();
+    const go = () => sfx.startMusic();
+    window.addEventListener('pointerdown', go, { once: true });
+    window.addEventListener('keydown', go, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', go);
+      window.removeEventListener('keydown', go);
+    };
+  }, []);
+
+  // Más intensa en la partida en vivo, y a tope en los combates.
+  useEffect(() => {
+    sfx.setIntensity(scene.phase?.includes('Combate') || scene.phase?.includes('Carga') ? 1 : scene.chapter === 4 ? 0.55 : 0.15);
+  }, [scene]);
+
   const restart = () => {
     setResults({});
     setIdx(0);
@@ -231,7 +250,17 @@ export default function TutorialMode({ onExit, onPlay }: Props) {
           <div className="rounded-lg border border-amber-500/40 bg-amber-950/40 px-3 py-1 text-sm font-bold text-amber-300" title="Puntos de Mando">
             ⚡ {cp} PM
           </div>
-          <button onClick={() => setSound((s) => !s)} className="rounded-lg bg-white/5 px-2.5 py-1 text-sm hover:bg-white/10" title="Sonido">
+          <button
+            onClick={() => {
+              sfx.setMusic(!music);
+              setMusic(!music);
+            }}
+            className="rounded-lg bg-white/5 px-2.5 py-1 text-sm hover:bg-white/10"
+            title="Música: Veterans of the Long War / Wind of Anarchy"
+          >
+            {music ? '🎵' : '🔕'}
+          </button>
+          <button onClick={() => setSound((s) => !s)} className="rounded-lg bg-white/5 px-2.5 py-1 text-sm hover:bg-white/10" title="Efectos de sonido">
             {sound ? '🔊' : '🔇'}
           </button>
           {onPlay && (

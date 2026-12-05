@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import App from './App.tsx';
 import PlayMode from './play/PlayMode.tsx';
+import { stopMusic } from './play/sfx';
 import TutorialMode from './tutorial/TutorialMode.tsx';
 
 // Pantalla de inicio: el tutorial guiado. Desde ahí, la partida libre o el simulador completo.
@@ -9,7 +10,16 @@ export default function Root() {
     new URLSearchParams(window.location.search).has('partida') ? 'PLAY' : 'TUTORIAL'
   );
 
-  if (mode === 'TUTORIAL') return <TutorialMode onExit={() => setMode('ADVANCED')} onPlay={() => setMode('PLAY')} />;
+  if (mode === 'TUTORIAL')
+    return (
+      <TutorialMode
+        onExit={() => {
+          stopMusic();
+          setMode('ADVANCED');
+        }}
+        onPlay={() => setMode('PLAY')}
+      />
+    );
   if (mode === 'PLAY') return <PlayMode onExit={() => setMode('TUTORIAL')} />;
 
   return (
