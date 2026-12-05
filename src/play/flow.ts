@@ -362,6 +362,33 @@ function* pickDestination(g: Game, id: string, max: number, mode: MoveMode, say:
   }
 }
 
+/** Mark of the Hound (Master of Executions): su unidad hace Scouts 6" antes de la ronda 1. */
+function* scoutMoves(g: Game): Flow {
+  const moe = g.units.master_of_executions;
+  if (!moe || moe.alive <= 0 || moe.reserve) return;
+  const id = squadOf(g, moe.id);
+  const head = g.units[id];
+  if (!head || head.reserve || head.x < 0) return;
+  g.phase = 'DESPLIEGUE';
+  const a = yield {
+    title: 'Pre-batalla · Scouts 6"',
+    say: `MARK OF THE HOUND: el Master of Executions olfatea la presa. ${unitName(id)} puede hacer un movimiento Scouts de hasta 6" antes de la ronda 1 (tiene que acabar a más de 9" de cualquier enemigo). Ideal para plantarse en Tierra de Nadie o tras una ruina.`,
+    choice: [
+      { id: 'yes', label: 'Mover 6" (Scouts)', tone: 'red' },
+      { id: 'no', label: 'Quedarse donde está', tone: 'gray' },
+    ],
+    focus: [id],
+    rings: [{ at: id, r: 6, color: 'green', label: '6"', dashed: true }],
+    mood: 'malvado',
+  };
+  if (a !== 'yes') return;
+  const ok = yield* pickDestination(g, id, 6, 'scout', `Scouts: haz clic donde quieras dejar a ${unitName(id)} (hasta 6", a más de 9" del enemigo). Escape para cancelar.`);
+  if (ok) {
+    updateControl(g);
+    yield { say: `${unitName(id)} se adelanta entre las ruinas antes de que suene el primer disparo.`, focus: [id], mood: 'emocionado' };
+  }
+}
+
 function* deployFlow(g: Game, id: string): Flow {
   const u = g.units[id];
   const wasReserve = u.reserve;
@@ -1454,6 +1481,7 @@ export function* gameLoop(g: Game): Flow {
       intensity: 0.25,
     };
   }
+  if (g.cfg.scouts) yield* scoutMoves(g);
   for (let round = 1; round <= ROUNDS; round++) {
     g.round = round;
     yield* startOfRound(g);

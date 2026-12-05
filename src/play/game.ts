@@ -11,7 +11,7 @@ import { DEFAULT_MISSION, MissionState, recordDestroyed, recordHit, setupMission
 
 export type Side = 'P' | 'E';
 export type Phase = 'DESPLIEGUE' | 'MANDO' | 'MOVIMIENTO' | 'DISPARO' | 'CARGA' | 'COMBATE';
-export type MoveMode = 'move' | 'advance' | 'fallback' | 'deep' | 'raid' | 'deploy' | 'edge';
+export type MoveMode = 'move' | 'advance' | 'fallback' | 'deep' | 'raid' | 'deploy' | 'edge' | 'scout';
 export const PHASE_NAME: Record<Phase, string> = {
   DESPLIEGUE: 'Despliegue',
   MANDO: 'Mando',
@@ -537,6 +537,9 @@ export function checkDestination(g: Game, id: string, dest: Pos, max: number, mo
     }
     if ((mode === 'deep' || mode === 'edge') && u.side !== head.side && squadOf(g, u.id) === u.id && d <= 9) {
       return `Los refuerzos tienen que caer a MÁS de 9" de cualquier enemigo (${u.name} está a ${d.toFixed(1)}").`;
+    }
+    if (mode === 'scout' && u.side !== head.side && d <= 9) {
+      return `El movimiento Scouts tiene que acabar a MÁS de 9" de cualquier enemigo (${u.name} está a ${d.toFixed(1)}").`;
     }
   }
   const bulky = tooBigForRuins(head.id);
