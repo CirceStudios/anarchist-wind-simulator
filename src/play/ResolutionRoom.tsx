@@ -253,7 +253,7 @@ function DieFace({ d, enemy, i, n, big, animate }: { d: Die; enemy: boolean; i: 
       className={`${animate ? 'tb-die' : ''} relative flex items-center justify-center rounded-md font-mono-num font-bold ${big ? 'h-16 w-16 text-3xl' : 'h-8 w-8 text-base'} ${lit} ${d.crit ? 'ring-2 ring-amber-300' : ''}`}
       style={animate ? { animationDelay: `${i * step}ms` } : undefined}
     >
-      {d.value}
+      {d.value || '?'}
       {d.rerolled && <span className="absolute -right-1 -top-1 text-[10px] text-amber-300">↻</span>}
       {d.note === 'mortal' && <span className="absolute -bottom-1 -right-1 text-[10px]">💀</span>}
       {d.note === 'automática' && <span className="absolute -bottom-1 -right-1 text-[10px]">⚡</span>}

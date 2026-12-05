@@ -104,3 +104,7 @@
 .pl-pop { animation: pl-pop 0.35s ease-out both; }
 @keyframes pl-breath { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
 .pl-breath { animation: pl-breath 0.9s ease-in-out infinite; }
+
+/* bocadillos del Cogitador */
+@keyframes cog-pop { 0% { opacity: 0; transform: translateY(10px) scale(0.85); } 70% { opacity: 1; transform: translateY(-2px) scale(1.03); } 100% { opacity: 1; transform: none; } }
+.cog-bubble { animation: cog-pop 0.38s ease-out both; transform-origin: bottom right; }

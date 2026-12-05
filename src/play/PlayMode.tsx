@@ -3,11 +3,12 @@ import { officialObjectives, officialTerrain } from '../data/officialMaps';
 import { DeploymentMapType } from '../types/warhammer';
 import { BOARD_UNITS, Placement, Pos, Ring } from '../tutorial/scenes';
 import TutorialBoard, { MINI_PHOTOS, unitRadius } from '../tutorial/TutorialBoard';
+import CogitatorCorner from './CogitatorCorner';
 import ResolutionRoom, { BANNER_ART, loadSpeed, saveSpeed, Speed } from './ResolutionRoom';
 import { DiceTray } from '../tutorial/TutorialMode';
 import { BattleConfig, battle, commanderFor, DEFAULT_CONFIG, LOADOUT_OPTIONS, MAPS, SCENARIOS } from './battle';
 import { Chronicle, DEFAULT_NAMES, fame, loadChronicle, nextMission, recordBattle, saveChronicle, BattleRecord } from './chronicle';
-import { actionsFor, advice, analysis, Answer, Step } from './flow';
+import { actionsFor, analysis, Answer, Step } from './flow';
 import * as Mi from './missions';
 import { clearCurrent, loadCurrent, loadReplays, SavedGame, saveCurrent, Session, storeReplay } from './session';
 import {
@@ -89,7 +90,7 @@ export default function PlayMode({ onExit }: Props) {
   const [replay, setReplay] = useState<Replay | null>(null);
   const replayRef = useRef<Replay | null>(null);
   replayRef.current = replay;
-  const [, setVersion] = useState(0);
+  const [version, setVersion] = useState(0);
   const bump = () => setVersion((v) => v + 1);
 
   const sessionRef = useRef<Session | null>(null);
@@ -446,7 +447,7 @@ export default function PlayMode({ onExit }: Props) {
   };
 
   const actions = g && step?.free && selected && !busy && !replay ? actionsFor(g, selected) : [];
-  const sayText = step ? (step.free && g ? `${step.say ?? ''}\n\n💡 ${advice(g, selected)}` : step.say ?? '') : '';
+  const sayText = step?.say ?? ''; // los consejos de la unidad seleccionada los da el Cogitador en sus bocadillos
   const phaseBanner = step?.title && (step.free || step.title.startsWith('Ronda')) ? step.title : undefined;
 
   if (screen === 'setup') {
@@ -564,6 +565,7 @@ export default function PlayMode({ onExit }: Props) {
           replay={!!replay}
         />
       )}
+      {g && !inRoom && !g.over && <CogitatorCorner g={g} selected={selected} mood={revealing ? 'preocupado' : step?.mood ?? 'pensando'} version={version} />}
       <main className="grid flex-1 gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between">
@@ -584,6 +586,7 @@ export default function PlayMode({ onExit }: Props) {
                 guideSide={guideSide}
                 mood={revealing ? 'preocupado' : step?.mood ?? 'pensando'}
                 talking={false}
+                cogitatorHidden
                 phaseBanner={phaseBanner}
                 onUnitClick={onUnitClick}
                 onBoardClick={onBoardClick}
