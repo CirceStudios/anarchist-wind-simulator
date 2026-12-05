@@ -6,3 +6,6 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Reglamento y misiones oficiales (PDF de GW): solo en local
+reglamento/
