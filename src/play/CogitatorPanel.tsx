@@ -92,6 +92,7 @@ interface Msg extends ChatMsg {
   auto?: boolean; // comentario por iniciativa propia
   local?: boolean; // consejo fijo (sin IA)
   streaming?: boolean; // DeepSeek aún lo está escribiendo
+  at?: string; // fase en la que se dijo (ronda|turno|fase): si la partida ya va por otra, no se pone voz
 }
 
 interface Props {
@@ -137,6 +138,7 @@ export default function CogitatorPanel({ g, selected, mood, mem }: Props) {
     const m = msgs[ink.cursor];
     if (!m || m.role !== 'assistant' || m.streaming || voiced.current >= ink.cursor) return;
     voiced.current = ink.cursor;
+    if (m.at && m.at !== liveKey.current) return; // llegó tarde: la partida ya va por otra fase (se lee, pero no se dice)
     speak(m.content, 'cogitador');
   }, [ink.cursor, msgs]);
   const history = (): ChatMsg[] => msgsRef.current.filter((m) => !m.local && !m.streaming && m.content).map(({ role, content }) => ({ role, content }));
@@ -147,18 +149,29 @@ export default function CogitatorPanel({ g, selected, mood, mem }: Props) {
   const busy = useRef(false);
   const spoken = useRef({ key: '', n: 0 }); // comentarios en la fase actual
   const trigger = `${g.round}|${g.turn}|${g.phase}|${mem.rolls.length}|${sel ?? '-'}|${g.over ? 1 : 0}`;
+  // Sincronía en tiempo real: la fase que se ve AHORA y cuántas líneas lleva la partida
+  const liveKey = useRef('');
+  liveKey.current = `${g.round}|${g.turn}|${g.phase}`;
+  const liveSaid = useRef(0);
+  liveSaid.current = mem.said.length;
+  const inflight = useRef<AbortController | null>(null);
+  /** Una respuesta sirve si la partida sigue en la misma fase y no han pasado demasiadas cosas desde que se pidió. */
+  const fresh = (key: string, said: number, slack: number) => liveKey.current === key && liveSaid.current - said <= slack;
   // Análisis al terminar cada fase (movimiento, disparo, carga, combate, despliegue): obligatorio y en cola
   const phaseStart = useRef<{ key: string; name: string; rolls: number }>({ key: '', name: '', rolls: 0 });
   const reviews = useRef<string[]>([]);
   const runReview = () => {
     if (busy.current || !reviews.current.length) return;
-    const event = reviews.current.shift()!;
+    const event = reviews.current.pop()!; // solo el más reciente: los anteriores ya no casan con la pantalla
+    reviews.current = [];
+    const key = liveKey.current;
+    const said = liveSaid.current;
     busy.current = true;
     setWatching(true);
     comment(g, mem, history(), event, undefined, 0, undefined, true)
       .then((text) => {
-        if (text) {
-          push({ role: 'assistant', content: text, auto: true });
+        if (text && fresh(key, said, 6)) {
+          push({ role: 'assistant', content: text, auto: true, at: key });
           mem.told.push(text.slice(0, 200));
           if (mem.told.length > 30) mem.told.splice(0, mem.told.length - 30);
         }
@@ -174,6 +187,7 @@ export default function CogitatorPanel({ g, selected, mood, mem }: Props) {
     if (!ai) return;
     const key = `${g.round}|${g.turn}|${g.phase}`;
     const p = phaseStart.current;
+    if (p.key && p.key !== key) inflight.current?.abort();
     if (p.key && p.key !== key && /^(DESPLIEGUE|MOVIMIENTO|DISPARO|CARGA|COMBATE)$/.test(p.key.split('|')[2])) {
       const rolls = mem.rolls.slice(p.rolls);
       reviews.current.push(`Termina la fase de ${p.name}. Tiradas de la fase: ${rolls.length ? rolls.join(' | ') : 'ninguna'}. Ahora empieza la fase de ${PHASE_NAME[g.phase] ?? g.phase} (ronda ${g.round}, turno ${g.turn === 'P' ? 'del cadete' : 'del rival'})${g.over ? `. PARTIDA TERMINADA: ${g.over.reason}` : ''}`);
@@ -217,21 +231,26 @@ export default function CogitatorPanel({ g, selected, mood, mem }: Props) {
         : undefined;
       const phaseKey = `${g.round}|${g.turn}|${g.phase}`;
       if (spoken.current.key !== phaseKey) spoken.current = { key: phaseKey, n: 0 };
-      comment(g, mem, history(), event, extra, spoken.current.n)
+      const said = liveSaid.current;
+      const ctrl = new AbortController();
+      inflight.current = ctrl;
+      comment(g, mem, history(), event, extra, spoken.current.n, ctrl.signal)
         .then((text) => {
-          if (text) {
+          if (text && fresh(phaseKey, said, 3)) {
             spoken.current.n++;
-            push({ role: 'assistant', content: text, auto: true });
+            push({ role: 'assistant', content: text, auto: true, at: phaseKey });
             mem.told.push(text.slice(0, 200));
             if (mem.told.length > 30) mem.told.splice(0, mem.told.length - 30);
           }
         })
         .catch(() => {})
         .finally(() => {
+          if (inflight.current === ctrl) inflight.current = null;
           busy.current = false;
           setWatching(false);
+          runReview(); // si se acumuló un balance mientras hablaba, va ahora
         });
-    }, 1800);
+    }, 900);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trigger, ai]);

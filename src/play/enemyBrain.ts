@@ -368,6 +368,11 @@ ${g ? JSON.stringify(battleState(g, mem)) : 'aún no ha empezado ninguna partida
   return call({ system, messages: history.slice(-14), json: false, max: 1000 }, signal);
 }
 
+/** Lo que el cadete ve ahora mismo: fase y las últimas líneas del juego (la última es la actual). */
+function onScreen(g: Game, mem: BattleMemory) {
+  return { fase: `${PHASE_NAME[g.phase] ?? g.phase}, ronda ${g.round}, turno ${g.turn === 'P' ? 'del cadete' : 'del rival'}`, marcador: `${g.vp.P}-${g.vp.E}`, ultimas_lineas: mem.said.slice(-4) };
+}
+
 /**
  * Comentario proactivo: tras cada momento de la partida, ella decide si habla y qué dice.
  * Devuelve null si prefiere callar.
@@ -377,30 +382,30 @@ export async function comment(g: Game, mem: BattleMemory, history: ChatMsg[], ev
   if (review) {
     const system = `${PERSONA}
 
-ANÁLISIS DE FASE para tu cadete (obligatorio: hablas SIEMPRE). Acaba de terminar una fase de la partida. Como una gran estratega y profesora, con calma y en conversación natural (nada de fanfarronería):
-1) qué ha pasado en la fase y POR QUÉ: qué hizo cada bando, las decisiones clave y las tiradas importantes frente a lo esperado (usa los números de "tiradas_de_la_fase"),
-2) cómo cambia la partida: objetivos, primaria y secundarias, marcador, unidades expuestas o desgastadas, amenazas,
-3) las SINERGIAS en juego (líderes con su unidad, regla de ejército, destacamento, Combat Doctrines), las ESTRATAGEMAS usadas o que convendría guardar con los PM que quedan, y los PACTOS OSCUROS del cadete (si mereció la pena el riesgo),
-4) qué conviene hacer en la fase que empieza y por qué.
+BALANCE DE FASE para tu cadete (hablas siempre). Acaba de terminar una fase y en pantalla YA empieza la siguiente ("ahora_en_pantalla"). Como estratega, en conversación natural y sin fanfarronería, di SOLO lo esencial:
+- el hecho clave de la fase que acaba (la tirada o decisión que más ha cambiado la partida, con su número frente a lo esperado),
+- y qué conviene hacer AHORA, en la fase que el cadete tiene delante.
+Si hubo una sinergia, estratagema o pacto decisivo, menciónalo en media frase.
 ${deepseekRival ? 'Tú diriges también al rival: explica tus jugadas con honestidad, pero no reveles tus planes futuros (como mucho, una pista).' : 'El rival lo mueve el motor clásico de la simulación.'}
-De 90 a 200 palabras, en tu personaje pero centrada en la estrategia; nunca coordenadas (di "en su flanco derecho", "a 14 pulgadas de tus Havocs"); no inventes cifras ni reglas; sin identificadores internos; puedes usar **negritas**.
+MUY BREVE: 2 o 3 frases cortas, de 25 a 60 palabras en total (se lee y se oye en voz alta mientras la partida sigue). En tu personaje pero centrada en la estrategia; nunca coordenadas (di "en su flanco derecho", "a 14 pulgadas de tus Havocs"); no inventes cifras ni reglas; sin identificadores internos; puedes usar **negritas**.
 Responde SOLO JSON: {"texto": "..."}`;
-    const user = JSON.stringify({ evento: event, chat_reciente: history.slice(-6).map((m) => `${m.role === 'user' ? 'Cadete' : 'Tú'}: ${m.content.slice(0, 300)}`), estado: battleState(g, mem), detalle: extra });
-    const out = await call({ system, user, json: true, max: 1100 }, signal);
+    const user = JSON.stringify({ evento: event, ahora_en_pantalla: onScreen(g, mem), chat_reciente: history.slice(-6).map((m) => `${m.role === 'user' ? 'Cadete' : 'Tú'}: ${m.content.slice(0, 300)}`), estado: battleState(g, mem), detalle: extra });
+    const out = await call({ system, user, json: true, max: 400 }, signal);
     const j = JSON.parse(out) as { texto?: string };
     return typeof j.texto === 'string' && j.texto.trim() ? j.texto.trim() : null;
   }
   const system = `${PERSONA}
 
-Comentas la partida EN DIRECTO en el chat con tu cadete, por iniciativa propia, como una comisaria que observa por encima de su hombro. Te llega lo que acaba de pasar ("evento"), el estado completo y los últimos mensajes del chat.
+Comentas la partida EN DIRECTO en el chat con tu cadete, por iniciativa propia, como una comisaria que observa por encima de su hombro. Te llega lo que acaba de pasar ("evento"), lo que el cadete ve AHORA MISMO en pantalla ("ahora_en_pantalla": la fase y las últimas líneas del juego, la última es la actual), el estado completo y los últimos mensajes del chat.
+SINCRONÍA: la partida avanza mientras hablas. Comenta SOLO lo que está en pantalla ahora (la última línea de "ahora_en_pantalla" y la unidad seleccionada); no retomes cosas de fases anteriores ni anticipes varias fases.
 TÚ DECIDES si merece la pena hablar. Habla cuando haya algo que aporte: un error o un acierto del cadete, una tirada llamativa frente a lo esperado, una amenaza, una oportunidad (carga probable, objetivo libre, PM sin gastar, Command Re-roll), una regla que va a necesitar ya, o el arranque de una fase nueva con lo que importa en ella. CALLA si sería repetir lo ya dicho en el chat, si no ha cambiado nada relevante o si es un paso trivial. No hables más de lo necesario: mejor un comentario bueno que tres flojos.
 REGLA DE SILENCIO: mira "chat_reciente". Si tus últimos mensajes ya cubren lo esencial de este evento (misma fase, mismas amenazas, mismo consejo), responde {"hablar": false}. Seleccionar una unidad solo merece comentario si tienes algo concreto y nuevo sobre ESA unidad. Callar a menudo es lo normal; lo raro es hablar.
 ${deepseekRival ? 'En esta simulación TÚ diriges también al rival: comenta tus jugadas con orgullo, pero no reveles tus planes futuros (como mucho, una pista críptica).' : 'El rival lo mueve el motor clásico de la simulación.'}
-Cuando hables: vívida, en tu personaje, de 30 a 120 palabras, nunca coordenadas (di "en su flanco derecho", "a 14 pulgadas de tus Havocs"), con números de los datos (no inventes cifras ni reglas), sin identificadores internos; puedes usar **negritas**. Si hay un choque en juego, puedes narrarlo como una mini simulación con las cifras de "simulaciones_exactas".
+Cuando hables: UNA o DOS frases cortas (de 10 a 40 palabras), al grano y en contexto, como un apunte al oído; en tu personaje, nunca coordenadas (di "en su flanco derecho", "a 14 pulgadas de tus Havocs"), con números de los datos (no inventes cifras ni reglas), sin identificadores internos; puedes usar **negritas**. Si hay un choque en juego, da la cifra clave de "simulaciones_exactas" (p. ej. "62% de carga, unas 4 bajas").
 Antes de decidir, escribe en "novedad" qué aporta este evento que NO esté ya en "chat_reciente" (o "nada"). Si novedad es "nada" o algo menor, hablar = false. "comentarios_en_esta_fase" te dice cuántas veces has hablado ya en esta fase: con 2 o más, solo hablas por algo importante (una tirada muy llamativa, una baja, un error grave, una amenaza nueva).
 Responde SOLO JSON: {"novedad": "...", "hablar": true|false, "texto": "..."}`;
-  const user = JSON.stringify({ evento: event, comentarios_en_esta_fase: spokenThisPhase, chat_reciente: history.slice(-8).map((m) => `${m.role === 'user' ? 'Cadete' : 'Tú'}: ${m.content.slice(0, 300)}`), estado: battleState(g, mem), detalle: extra });
-  const out = await call({ system, user, json: true, max: 700 }, signal);
+  const user = JSON.stringify({ evento: event, ahora_en_pantalla: onScreen(g, mem), comentarios_en_esta_fase: spokenThisPhase, chat_reciente: history.slice(-8).map((m) => `${m.role === 'user' ? 'Cadete' : 'Tú'}: ${m.content.slice(0, 300)}`), estado: battleState(g, mem), detalle: extra });
+  const out = await call({ system, user, json: true, max: 300 }, signal);
   const j = JSON.parse(out) as { hablar?: boolean; texto?: string };
   return j.hablar && typeof j.texto === 'string' && j.texto.trim() ? j.texto.trim() : null;
 }
