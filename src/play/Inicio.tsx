@@ -46,19 +46,26 @@ function Slots({ onOpen, onClose }: { onOpen: () => void; onClose: () => void })
                 <button disabled={busy} onClick={() => void act(() => activateCrusade(s.id))} className="rounded-lg bg-red-700 px-3 py-1 text-sm font-bold hover:bg-red-600 disabled:opacity-40">
                   Cargar
                 </button>
-                {!s.active && (
-                  <button
-                    disabled={busy}
-                    onClick={() => confirm(`¿Borrar «${s.name}» para siempre?`) && void act(() => deleteCrusade(s.id), false)}
-                    className="text-[12px] text-slate-500 hover:text-red-300"
-                    title="Borrar"
-                  >
-                    🗑
-                  </button>
-                )}
+                <button
+                  disabled={busy}
+                  onClick={() => confirm(`¿Borrar «${s.name}» para siempre?`) && void act(() => deleteCrusade(s.id), false)}
+                  className="rounded-lg border border-red-900/60 px-2 py-1 text-[13px] text-red-300 hover:bg-red-950/60"
+                  title="Borrar esta cruzada"
+                >
+                  🗑
+                </button>
               </div>
             ))}
           </div>
+        )}
+        {list && list.length > 0 && (
+          <button
+            disabled={busy}
+            onClick={() => confirm(`¿Borrar las ${list.length} cruzadas para siempre?`) && confirm('Seguro: no hay vuelta atrás. ¿Las borro todas?') && void act(() => deleteCrusade('todas'), false)}
+            className="mt-2 w-full rounded-lg border border-red-800/70 bg-red-950/40 py-1.5 text-sm font-bold text-red-200 hover:bg-red-900/60 disabled:opacity-40"
+          >
+            🗑 Borrar todas las cruzadas
+          </button>
         )}
         <div className="mt-4 border-t border-white/10 pt-3">
           <div className="mb-1 text-[11px] uppercase tracking-wider text-slate-400">Nueva cruzada (las demás quedan guardadas)</div>
@@ -95,7 +102,6 @@ export default function Inicio({ onSkirmish, onCrusade, canResume, onResume }: {
   // la cruzada en marcha: la activa si ya empezó; si no, la última guardada sin terminar
   const going = list?.find((x) => x.active && x.started && !x.ended) ?? list?.find((x) => x.started && !x.ended);
   const blank = list?.find((x) => x.active && !x.started); // una ranura creada pero sin empezar: se reutiliza
-  const others = (list ?? []).filter((x) => x.started).length;
   const start = async () => {
     if (busy) return;
     setBusy(true);
@@ -179,11 +185,11 @@ export default function Inicio({ onSkirmish, onCrusade, canResume, onResume }: {
         <button onClick={quit} className={`${big} border-white/10 bg-black/40 py-3 hover:bg-white/5`}>
           <div className="text-base font-bold text-slate-400">⏻ Salir del juego</div>
         </button>
-        {(others > 1 || canResume) && (
+        {((list?.length ?? 0) > 0 || canResume) && (
           <div className="flex justify-center gap-4 pt-1 text-[12px]">
-            {others > 1 && (
+            {(list?.length ?? 0) > 0 && (
               <button onClick={() => setSlots(true)} className="text-slate-400 underline-offset-2 hover:text-slate-200 hover:underline">
-                📂 Otras cruzadas guardadas ({others})
+                📂 Gestionar y borrar cruzadas ({list!.length})
               </button>
             )}
             {canResume && (

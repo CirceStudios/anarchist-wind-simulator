@@ -188,10 +188,16 @@ export function cruzadaProxy(root: string): Plugin {
       }
       return send(res, 400, '{"error":"acción inválida"}');
     }
+    // DELETE /api/cruzadas/todas: borra todas las cruzadas (también la activa); DELETE /api/cruzadas/<id>: una, la activa incluida
+    if (req.method === 'DELETE' && id === 'todas') {
+      if (existsSync(slots)) for (const f of readdirSync(slots)) if (f.endsWith('.json')) unlinkSync(path.join(slots, f));
+      if (existsSync(file)) unlinkSync(file);
+      return send(res, 200, '{"ok":true}');
+    }
     if (req.method === 'DELETE' && safe(id)) {
-      if (id === curId) return send(res, 409, '{"error":"no se puede borrar la cruzada activa"}');
       const f = path.join(slots, `${id}.json`);
       if (existsSync(f)) unlinkSync(f);
+      if (id === curId && existsSync(file)) unlinkSync(file);
       return send(res, 200, '{"ok":true}');
     }
     return send(res, 405, '{"error":"método no permitido"}');

@@ -2,7 +2,7 @@
 // resalta dónde actuar, lo narra con su voz (Polly) y avanza solo cuando lo has hecho. Escrito a mano (sin IA):
 // al terminarlo, la Cogitadora pasa a aconsejar en modo breve.
 import { useEffect, useRef, useState } from 'react';
-import { hush, setVoiceEnabled, speak, voiceAvailable } from './voice';
+import { hush, setVoiceEnabled, speak, speaking, voiceAvailable } from './voice';
 import { galaxy, gstate, type GState } from './galaxia/estado';
 import { eco } from './galaxia/economia';
 import { emp } from './galaxia/empireo';
@@ -16,6 +16,8 @@ import { st as llamaSt } from './galaxia/llama';
 const budgetSig = (g: GState) => Object.values(pol(g).budget).reduce((a, v, i) => a + v * (i + 1) * 7, 0);
 const llamaSig = (g: GState) => (llamaSt(g).chat ?? []).filter((m) => m.who === 'tu').length * 1000 + (llamaSt(g).favor ?? 0);
 
+/** Pantallas a las que el tutorial automático puede llevarte. */
+export type TurboScreen = 'map' | 'sys' | 'fleet' | 'empireo' | 'gob' | 'war' | 'comms' | 'cog';
 export interface TurboUI {
   sys: string | null;
   fleet: string | null;
@@ -93,7 +95,7 @@ const STEPS: Step[] = [
   },
   {
     title: 'Muévela',
-    target: 'panel',
+    target: 'side',
     text: 'Pulsa Mover y luego un sistema vecino. Las rutas imperiales hacen saltar las alarmas y suben la Amenaza; las de contrabando pasan por debajo. Y fíjate en los pasos: un paso enemigo bien guardado es una trampa.',
     check: (g) => fl(g).fleets.some((f) => f.path.length > 0),
   },
@@ -213,6 +215,21 @@ const STEPS: Step[] = [
   },
 ];
 
+// a qué pantalla lleva cada paso en modo automático, y qué pestaña pulsa allí
+function goOf(s: Step): [TurboScreen, string?] {
+  const t = s.target ?? '';
+  if (t.startsWith('gob')) return ['gob', t.startsWith('gob-') ? t : undefined];
+  if (t.startsWith('guerra')) return ['war', t.startsWith('guerra-') ? t : undefined];
+  if (t === 'empireo') return ['empireo'];
+  if (t === 'comms') return ['comms'];
+  if (t === 'aliado') return ['comms', 'aliado'];
+  if (t === 'orbital' || t === 'yard') return ['sys'];
+  if (t === 'side') return ['fleet'];
+  if (s.title === 'Pregúntame') return ['cog'];
+  return ['map'];
+}
+const visible = (t: string) => [...document.querySelectorAll(`[data-tour="${t}"]`)].find((e) => e.getBoundingClientRect().width > 2) as HTMLElement | undefined;
+
 function useBox(target?: string) {
   const [box, setBox] = useState<DOMRect | null>(null);
   useEffect(() => {
@@ -226,8 +243,10 @@ function useBox(target?: string) {
   return box;
 }
 
-export default function TurboTutorial({ ui, onClose }: { ui: TurboUI; onClose: () => void }) {
+export default function TurboTutorial({ ui, onClose, nav }: { ui: TurboUI; onClose: () => void; nav?: (s: TurboScreen) => void }) {
   const [i, setI] = useState(0);
+  // automático: el tutorial abre cada pantalla y pestaña él solo y avanza cuando termina de hablar
+  const [auto, setAuto] = useState(!!nav);
   const [base, setBase] = useState(0);
   const step = STEPS[i];
   const box = useBox(step.target);
@@ -241,18 +260,50 @@ export default function TurboTutorial({ ui, onClose }: { ui: TurboUI; onClose: (
     const g = gstate();
     setBase(g && step.base ? step.base(g) : 0);
     hush();
-    const t = setTimeout(() => speak(`${step.title}. ${step.text}`, 'cogitador'), 300);
-    return () => clearTimeout(t);
-  }, [i]);
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    if (auto && nav) {
+      const [scr, click] = goOf(step);
+      nav(scr);
+      timers.push(
+        setTimeout(() => {
+          if (click) visible(click)?.click();
+          if (step.target) visible(step.target)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        }, 450),
+      );
+    }
+    timers.push(setTimeout(() => speak(`${step.title}. ${step.text}`, 'cogitador'), 300));
+    return () => timers.forEach(clearTimeout);
+  }, [i, auto]);
+  // avance automático: cuando la voz termina (o, sin voz, tras el tiempo de lectura)
+  useEffect(() => {
+    if (!auto || i === STEPS.length - 1) return;
+    const t0 = Date.now();
+    const read = Math.max(5000, step.text.length * 60);
+    let heard = false;
+    let quietSince = 0;
+    const id = setInterval(() => {
+      const now = Date.now();
+      if (speaking()) {
+        heard = true;
+        quietSince = 0;
+        return;
+      }
+      if (heard) {
+        quietSince ||= now;
+        if (now - quietSince > 1200) setI((n) => Math.min(STEPS.length - 1, n + 1));
+      } else if (now - t0 > read) setI((n) => Math.min(STEPS.length - 1, n + 1));
+    }, 300);
+    return () => clearInterval(id);
+  }, [i, auto]);
   // avanza solo cuando lo has hecho
   useEffect(() => {
-    if (!step.check) return;
+    if (!step.check || auto) return;
     const id = setInterval(() => {
       const g = gstate();
       if (g && step.check!(g, uiRef.current, base)) setI((n) => Math.min(STEPS.length - 1, n + 1));
     }, 500);
     return () => clearInterval(id);
-  }, [i, base]);
+  }, [i, base, auto]);
   const finish = () => {
     localStorage.setItem(TURBO_KEY, '1');
     onClose();
@@ -260,11 +311,13 @@ export default function TurboTutorial({ ui, onClose }: { ui: TurboUI; onClose: (
   const last = i === STEPS.length - 1;
   return (
     <>
-      {box && (
+      {box ? (
         <div
-          className="pointer-events-none fixed z-[300] animate-pulse rounded-xl ring-4 ring-red-500"
-          style={{ left: box.left - 6, top: box.top - 6, width: box.width + 12, height: box.height + 12, boxShadow: '0 0 40px rgba(239,68,68,0.55)' }}
+          className="pointer-events-none fixed z-[300] rounded-xl ring-4 ring-red-500 transition-all duration-500"
+          style={{ left: box.left - 6, top: box.top - 6, width: box.width + 12, height: box.height + 12, boxShadow: '0 0 0 9999px rgba(0,0,0,0.72), 0 0 40px rgba(239,68,68,0.6)' }}
         />
+      ) : (
+        <div className="pointer-events-none fixed inset-0 z-[300] bg-black/55" />
       )}
       <div
         className={`fixed z-[301] w-[min(430px,calc(100vw-80px))] ${ui.empireo || ui.comms || ui.gob || ui.war ? 'bottom-4 left-[100px]' : 'left-[60px] top-[90px]'} rounded-2xl border border-red-600/70 bg-[#120607]/95 p-3 text-slate-100 shadow-2xl`}
@@ -276,19 +329,37 @@ export default function TurboTutorial({ ui, onClose }: { ui: TurboUI; onClose: (
           <span className="font-display text-[15px] font-bold uppercase tracking-wider text-red-300">{step.title}</span>
         </div>
         <div className="text-[13px] leading-snug">{step.text}</div>
-        {step.check && <div className="mt-1.5 animate-pulse text-[11px] text-amber-300">⟶ Hazlo y seguimos.</div>}
+        {auto ? (
+          <div className="mt-1.5 text-[11px] text-red-300/70">▶ Recorrido automático: avanzo cuando termine de hablar.</div>
+        ) : (
+          step.check && <div className="mt-1.5 animate-pulse text-[11px] text-amber-300">⟶ Hazlo y seguimos.</div>
+        )}
         <div className="mt-2 flex items-center gap-2">
           <button onClick={() => speak(`${step.title}. ${step.text}`, 'cogitador')} className="rounded border border-white/15 px-2 py-0.5 text-[12px]" title="Repetir">
             🔊
           </button>
+          {nav && (
+            <button
+              onClick={() => setAuto(!auto)}
+              className={`rounded border px-2 py-0.5 text-[11px] ${auto ? 'border-red-500/60 text-red-200' : 'border-white/15 text-slate-400'}`}
+              title={auto ? 'Pausar: pasa a manual (tú haces cada paso)' : 'Reanudar el recorrido automático'}
+            >
+              {auto ? '⏸ Pausa' : '▶ Auto'}
+            </button>
+          )}
+          {i > 0 && (
+            <button onClick={() => setI(i - 1)} className="rounded border border-white/15 px-2 py-0.5 text-[11px] text-slate-400 hover:text-white" title="Paso anterior">
+              ◀
+            </button>
+          )}
           <button onClick={finish} className="text-[11px] text-slate-500 hover:text-white">
-            Salir del tutorial
+            Salir
           </button>
           {last ? (
             <button onClick={finish} className="ml-auto rounded bg-red-700 px-3 py-1 text-[12px] font-bold hover:bg-red-600">
               A la guerra ⛧
             </button>
-          ) : step.check ? (
+          ) : step.check && !auto ? (
             <button onClick={() => setI(i + 1)} className="ml-auto rounded border border-white/15 px-2 py-0.5 text-[11px] text-slate-400 hover:text-white">
               Saltar paso
             </button>

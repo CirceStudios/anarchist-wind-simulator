@@ -188,9 +188,16 @@ async function slotAction(body: object): Promise<boolean> {
 export const newCrusade = (name?: string) => slotAction({ accion: 'nueva', name });
 /** Cambia a otra cruzada guardada. */
 export const activateCrusade = (id: string) => slotAction({ accion: 'activar', id });
+/** Borra una cruzada (o 'todas'). Si era la activa, la pestaña se queda con una cruzada vacía. */
 export async function deleteCrusade(id: string): Promise<boolean> {
+  await flushTemple();
   try {
-    return (await fetch(`/api/cruzadas/${encodeURIComponent(id)}`, { method: 'DELETE', headers: awHeaders() })).ok;
+    const r = await fetch(`/api/cruzadas/${encodeURIComponent(id)}`, { method: 'DELETE', headers: awHeaders() });
+    if (r.status === 409 && (await reloadIfStale())) return false;
+    if (!r.ok) return false;
+    await loadTemple(true);
+    notify();
+    return true;
   } catch {
     return false;
   }

@@ -2033,7 +2033,22 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
       {viewNaval && <NavalViewer rec={viewNaval} onClose={() => setViewNaval(null)} />}
       {!tour && !sys && !fleet && !lane && <PrimerosPasos g={g} onNotes={(n) => setNotes(n)} />}
       {informe && !turbo && <InformeSituacion g={g} onClose={() => setInforme(false)} />}
-      {turbo && <TurboTutorial ui={{ sys, fleet, empireo, comms, cog: cogOpen, gob: gobierno, war: guerra }} onClose={() => setTurbo(false)} />}
+      {turbo && (
+        <TurboTutorial
+          ui={{ sys, fleet, empireo, comms, cog: cogOpen, gob: gobierno, war: guerra }}
+          onClose={() => setTurbo(false)}
+          nav={(scr) => {
+            setMenu(null);
+            setEmpireo(scr === 'empireo');
+            setGobierno(scr === 'gob');
+            setGuerra(scr === 'war');
+            setComms(scr === 'comms');
+            setCogOpen(scr === 'cog');
+            setSys(scr === 'sys' ? galaxy(g).home : null);
+            setFleet(scr === 'fleet' ? (fl(g).fleets.find((f) => shipCount(f))?.id ?? null) : null);
+          }}
+        />
+      )}
       <CogitadorGalaxia
         onTutorial={() => (setCogOpen(false), setTurbo(true))}
         line={cogLine}
