@@ -125,7 +125,7 @@ export interface NavalRecord {
   where: string;
   seed: number;
   ours: { name: string; ships: Partial<Record<ShipCls, number>>; mods: Partial<Record<ModKind, number>>; rank: number; tech?: { hp: number; hit: number } };
-  theirs: { name: string; fac: EnemyFac; hulls: number[]; lvl?: number }; // lvl: nivel tecnológico enemigo (+10 % de casco cada uno)
+  theirs: { name: string; fac: EnemyFac; hulls: number[]; lvl?: number; doc?: string[] }; // doc: doctrinas de su facción (fase G) // lvl: nivel tecnológico enemigo (+10 % de casco cada uno)
   result?: NavalResult;
 }
 export interface Ent {
@@ -217,6 +217,7 @@ function build(rec: NavalRecord): Ent[] {
     });
   });
   const pool = ENEMY_HULLS[rec.theirs.fac];
+  const dn = (k: string) => (rec.theirs.doc ?? []).filter((x) => x === k).length;
   rec.theirs.hulls.forEach((hi, i) => {
     const h = pool[hi];
     ents.push({
@@ -225,17 +226,17 @@ function build(rec: NavalRecord): Ent[] {
       name: h.name,
       cls: h.name,
       hull: h,
-      hp: h.hp * (1 + 0.1 * (rec.theirs.lvl ?? 0)),
-      maxHp: h.hp * (1 + 0.1 * (rec.theirs.lvl ?? 0)),
-      sh: h.shield,
-      maxSh: h.shield,
+      hp: h.hp * (1 + 0.1 * (rec.theirs.lvl ?? 0) + 0.15 * dn('blindaje')),
+      maxHp: h.hp * (1 + 0.1 * (rec.theirs.lvl ?? 0) + 0.15 * dn('blindaje')),
+      sh: h.shield * (1 + 0.3 * dn('escudos')),
+      maxSh: h.shield * (1 + 0.3 * dn('escudos')),
       x: 420 + (i % 3) * 25,
       y: ((i % 7) - 3) * 55,
       vx: 0,
       vy: 0,
       speed: h.speed,
-      ev: h.size <= 7 ? 0.08 : 0,
-      weapons: h.weapons.map((w) => ({ ...w, t: 0.8 + (i % 4) * 0.35 })),
+      ev: (h.size <= 7 ? 0.08 : 0) + 0.06 * dn('sigilo'),
+      weapons: h.weapons.map((w) => ({ ...w, dmg: w.dmg * (1 + 0.15 * dn('artilleria')), t: 0.8 + (i % 4) * 0.35 })),
       hangar: h.hangar ?? 0,
       launchT: 2.5,
       alive: true,

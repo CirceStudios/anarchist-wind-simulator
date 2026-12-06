@@ -5,6 +5,7 @@
 // La batalla se juega en el tablero con el modo que elijas (tú, 2 contra 2 con Circe, película o al instante) y su
 // resultado vuelve a la galaxia (BattleConfig.crusade lleva la etiqueta de la batalla pendiente).
 import type { Game } from '../game';
+import { treatyBlock } from './diplomacia';
 import { armyBonus, groundBonus } from './empireo';
 import type { BattleConfig } from '../battle';
 import { SCENARIOS } from '../battle';
@@ -94,6 +95,8 @@ export function prepareBattle(kind: BKind, fleetId: string, army: string[], mode
   const p = patrolId ? fl(g).patrols.find((x) => x.id === patrolId) : undefined;
   const why = kind === 'asalto' ? assaultBlock(g, f) : p ? boardingBlock(g, f, p) : 'Esa patrulla ya no está.';
   if (why) return { error: why };
+  const pact = treatyBlock(kind === 'asalto' ? ownerOf(g, f.at) : p!.fac, g);
+  if (pact) return { error: pact };
   const force = kind === 'asalto' ? assaultForce(g, f.at) : boardingForce(p!);
   const tag = `gc${g.turn}-${f.id}-${Date.now().toString(36)}${tagN++}`;
   const pend: Pending = { tag, kind, sys: f.at, fleet: f.id, patrol: p?.id, faction: force.faction, foes: force.foes, map: force.map, army, mode };

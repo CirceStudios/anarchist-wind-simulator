@@ -4,6 +4,7 @@
 // iguala el Nivel de Amenaza de la ruta. En la niebla vagan patrullas imperiales, t'au, orkas y piratas: solo las
 // ves con tus sistemas, tus flotas o tus sondas. Si te cazan, batalla naval simulada (naval.ts), que luego puedes ver.
 import { other, rng, type Fac, type Lane } from './gen';
+import { atPeace, docsOf, fortBonus, laneEase, swarmMult } from './diplomacia';
 import { alarmCut, cargoMult, foeLevel, navalBonus, shipCostMult, speedMult, threatDecay } from './empireo';
 import { bagText, canPay, galaxy, log, ownerOf, pay, save, type GRes, type GState, gstate, GRES_INFO } from './estado';
 import { eco, network } from './economia';
@@ -556,7 +557,7 @@ function movePatrols(g: GState) {
     if (r() > 0.6) continue;
     const opts = gal.adj[p.at].map((l) => other(l, p.at)).filter((x) => !gal.byId[x].capital || ownerOf(g, x) === p.fac);
     if (!opts.length) continue;
-    const hunt = p.fac === 'imperio' && r() < g.threat / 30;
+    const hunt = p.fac === 'imperio' && r() < g.threat / 30 && !atPeace('imperio', g);
     const free = opts.filter((x) => homeTurf(g, p, x) || (hunt && ownerOf(g, x) !== 'anarquia'));
     const pool = free.length ? free : [];
     if (!pool.length) continue;
@@ -656,7 +657,7 @@ export function fleetsTurn(g: GState): string[] {
       budget -= rest;
       f.prog = 0;
       f.at = f.path.shift()!;
-      alarm += Math.max(0, l.alarm - alarmCut()) * Math.ceil(shipCount(f) / 3);
+      alarm += Math.max(0, l.alarm - alarmCut() - laneEase(l.kind, g)) * Math.ceil(shipCount(f) / 3);
       // peligros de la ruta: piratas, restos, tormentas
       const risk = Math.max(0, l.danger - armada(f)) * 0.04;
       if (risk && r() < risk) {
@@ -679,7 +680,7 @@ export function fleetsTurn(g: GState): string[] {
   movePatrols(g);
   for (const f of s.fleets) {
     if (f.prog || !shipCount(f)) continue;
-    for (const p of s.patrols.filter((p) => p.at === f.at)) {
+    for (const p of s.patrols.filter((p) => p.at === f.at && !atPeace(p.fac, g))) {
       if (!shipCount(f)) break;
       notes.push(
         ...navalBattle(g, f, PATROL_NAME[p.fac], p.fac === 'libre' || p.fac === 'anarquia' ? 'piratas' : (p.fac as EnemyFac), p.str, (res) => {
@@ -692,7 +693,7 @@ export function fleetsTurn(g: GState): string[] {
     }
     // defensas orbitales de un sistema enemigo con guarnición
     const own = ownerOf(g, f.at);
-    if (shipCount(f) && HOSTILE.includes(own) && orbitalDefense(g, f.at) > 0 && (s.orbit?.[f.at] ?? -9) < g.turn - 1 && armada(f) > 0) {
+    if (shipCount(f) && HOSTILE.includes(own) && !atPeace(own, g) && orbitalDefense(g, f.at) > 0 && (s.orbit?.[f.at] ?? -9) < g.turn - 1 && armada(f) > 0) {
       notes.push(
         ...navalBattle(g, f, `Defensas orbitales de ${gal.byId[f.at].name}`, 'defensa', orbitalDefense(g, f.at), (res) => {
           if (res.winner === 'P') {
@@ -730,7 +731,7 @@ export const orbitalDefense = (g: GState, sys: string) => {
   const gal = galaxy(g);
   const own = ownerOf(g, sys);
   if (!HOSTILE.includes(own)) return 0;
-  return Math.max(0, (g.garrison[sys] ?? gal.byId[sys].garrison) + (gal.byId[sys].capital ? 4 : 0));
+  return Math.max(0, (g.garrison[sys] ?? gal.byId[sys].garrison) + (gal.byId[sys].capital ? 4 : 0) + fortBonus(own, g));
 };
 /** Órbita dominada (este turno o el anterior): se puede desembarcar. */
 export const orbitHeld = (g: GState, sys: string) => orbitalDefense(g, sys) === 0 || (fl(g).orbit?.[sys] ?? -9) >= g.turn - 1;
@@ -744,7 +745,7 @@ function navalBattle(g: GState, f: Fleet, name: string, fac: EnemyFac, str: numb
     where: gal.byId[f.at].name,
     seed: (g.seed ^ Math.imul(g.turn, 104729) ^ hash(f.id + name)) >>> 0,
     ours: { name: f.name, ships: { ...f.ships }, mods: { ...(f.mods ?? {}) }, rank: navalRank(f.xp), tech: navalBonus(g) },
-    theirs: { name, fac, hulls: enemyFleet(fac, str), lvl: foeLevel(fac, g) },
+    theirs: { name, fac, hulls: enemyFleet(fac, Math.round(str * swarmMult(fac, g))), lvl: foeLevel(fac, g), doc: docsOf(fac, g) },
   };
   const { result } = simulate(rec);
   rec.result = result;

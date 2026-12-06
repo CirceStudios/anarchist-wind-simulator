@@ -1,6 +1,7 @@
 // 🌌 ESTADO DE LA GRAN CRUZADA (v2). La galaxia sale de la semilla; aquí solo se guarda lo que cambia: dueños,
 // guarniciones, lo explorado, las sondas activas, recursos, Amenaza y turno. Vive en temple().crusade con v = 2.
 import { saveTemple, temple } from '../templo';
+import { allyEyes, dipSnapshot, dipTurn } from './diplomacia';
 import { economy, economyTurn, seedEconomy } from './economia';
 import { fleetEyes, fleetsSnapshot, fleetsTurn, seedFleets } from './flotas';
 import { empireoTurn, empSnapshot, probeCostMult, probeTurns } from './empireo';
@@ -111,6 +112,7 @@ export function visibleSet(g: GState): Set<string> {
   for (const s of mineSys(g)) around(s.id);
   for (const p of g.probes) if (p.until > g.turn) around(p.sys);
   for (const id of fleetEyes(g)) around(id);
+  for (const id of allyEyes(g)) v.add(id); // visión compartida de los aliados
   return v;
 }
 /** Lo visible pasa a explorado y se apunta su dueño actual. */
@@ -164,6 +166,7 @@ export function endTurn(): string[] {
   notes.push(...economyTurn(g));
   notes.push(...fleetsTurn(g));
   notes.push(...empireoTurn(g));
+  notes.push(...dipTurn(g));
   g.turn += 1;
   const gone = g.probes.filter((p) => p.until <= g.turn);
   g.probes = g.probes.filter((p) => p.until > g.turn);
@@ -207,6 +210,7 @@ export function galaxySnapshot() {
       .slice(0, 8),
     ...fleetsSnapshot(g, visibleSet(g)),
     empireo: empSnapshot(g),
+    diplomacia: dipSnapshot(g),
     sucesos_recientes: g.log.slice(-6).map((l) => l.text),
   };
 }

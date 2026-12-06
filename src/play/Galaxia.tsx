@@ -71,6 +71,8 @@ import {
 import NavalViewer from './NavalViewer';
 import IntroCruzada from './IntroCruzada';
 import EmpireoPanel from './EmpireoPanel';
+import ComunicadorPanel from './ComunicadorPanel';
+import { pendingCalls, resolveDoctrines, unwritten, writeCall } from './galaxia/diplomacia';
 import { emp, pendingRevelations, researchSources } from './galaxia/empireo';
 import { shipCost } from './galaxia/flotas';
 import { energyCap, energyUse, fleetTitle, installMod, modBlock, modCost } from './galaxia/flotas';
@@ -1221,6 +1223,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
   const [viewNaval, setViewNaval] = useState<NavalRecord | null>(null);
   const [intro, setIntro] = useState(false);
   const [empireo, setEmpireo] = useState(false);
+  const [comms, setComms] = useState(false);
   const [freshNaval, setFreshNaval] = useState<NavalRecord[]>([]);
   const [side, setSide] = useState<'circe' | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
@@ -1349,6 +1352,12 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
       text: 'Si una flota tuya acaba el turno junto a una patrulla, o en la órbita de un sistema enemigo con defensas, hay batalla naval: se simula sola y puedes verla entera, con cañones, misiles, cañones de riel y cazas. Las flotas ganan rango hasta ser legendarias, y en los astilleros les instalas módulos sin pasarte de energía. Con escuadras a bordo puedes abordar naves para capturarlas o asaltar planetas para liberarlos: esas batallas se juegan en el tablero, como tú elijas.',
     },
     {
+      target: 'comms',
+      title: 'El Comunicador',
+      text: 'Cuando exploras un sistema de otra facción, su líder abre canal: la coronel Brandt por el Imperio, el comandante Fuego Austral por los tau y el kaudillo Grakkuz por los orkos. Te llamarán con treguas, tratos, tributos y ultimátums; puedes aceptar, rechazar o contestarles con tus propias palabras para negociar. También puedes llamarles tú. El Imperio jamás será tu aliado, pero tregua sí; con los tau y los orkos se puede llegar a una alianza con visión compartida. Y escucha: entre ellos también conspiran.',
+      before: () => openMenu(null),
+    },
+    {
       target: 'empireo',
       title: 'El Empíreo',
       text: 'La disformidad también se estudia. Levanta laboratorios sobre las anomalías y manda naves científicas a los fenómenos disformes: ganarás conocimiento para el Árbol de la Anarquía, y cada fenómeno nuevo esconde un hallazgo con un dilema… a veces con un Dios Menor mirando. Con suficiente conocimiento, el Empíreo te revelará tecnologías únicas. Y cuidado: tus enemigos también investigan.',
@@ -1373,6 +1382,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
         </div>
       )}
       {viewNaval && <NavalViewer rec={viewNaval} onClose={() => setViewNaval(null)} />}
+      {comms && <ComunicadorPanel g={g} onClose={() => setComms(false)} onNotes={(n) => setNotes(n)} />}
       {empireo && <EmpireoPanel g={g} onClose={() => setEmpireo(false)} onNotes={(n) => setNotes(n)} />}
       {intro && <IntroCruzada onDone={() => (setIntro(false), sfx.sceneMusic('entropy'))} />}
       {prep && fleetById(g, prep.fleet) && (
@@ -1414,6 +1424,14 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
             🜏 Templo
           </button>
           <button
+            data-tour="comms"
+            onClick={() => (setMenu(null), setComms(true))}
+            className="whitespace-nowrap rounded-md px-2 py-1 text-[12px] font-bold uppercase tracking-wider text-emerald-300 hover:bg-emerald-950/50"
+          >
+            📡 Comunicador
+            {pendingCalls(g).length > 0 && <span className="ml-1 animate-pulse rounded bg-emerald-600 px-1 text-[10px] text-white">{pendingCalls(g).length}</span>}
+          </button>
+          <button
             data-tour="empireo"
             onClick={() => (setMenu(null), setEmpireo(true))}
             className="whitespace-nowrap rounded-md px-2 py-1 text-[12px] font-bold uppercase tracking-wider text-violet-300 hover:bg-violet-950/50"
@@ -1435,6 +1453,12 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                 const from = last ? all.findIndex((r) => r.id === last) + 1 : 0;
                 setFreshNaval(all.slice(from));
                 setNotes(n);
+                // tras el turno, DeepSeek escribe las llamadas entrantes y decide las doctrinas enemigas
+                void (async () => {
+                  for (const c of unwritten(g)) await writeCall(c.id);
+                  const d = await resolveDoctrines();
+                  if (d.length) setNotes((x) => [...x, ...d]);
+                })();
               }}
               className="mr-2 rounded-lg bg-red-700 px-3 py-1 font-display text-[12px] font-bold uppercase tracking-wider hover:bg-red-600"
             >
