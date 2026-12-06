@@ -1,5 +1,6 @@
 // 🌌 La Gran Cruzada: el mapa galáctico (zoom y desplazamiento, niebla de guerra, rutas con su nivel de alarma) y,
 // al pulsar un sistema, su mapa táctico orbital con la estrella, planetas, cinturones, estaciones y anomalías.
+import { createPortal } from 'react-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as sfx from './sfx';
 import { setVoiceEnabled, useVoice } from './voice';
@@ -862,13 +863,30 @@ function SlotGrid({ g, s, b, have, setMsg }: { g: GState; s: Sys; b: Body; have:
 /** La barra perpetua: todos los recursos, lo que entra o falta cada turno, mano de obra, conocimiento, Amenaza y la cola de obras. */
 function ResourceBar({ g, onSys }: { g: GState; onSys: (id: string) => void }) {
   const [open, setOpen] = useState(false);
+  const [openM, setOpenM] = useState(false);
+  const mis = pol(g)
+    .missions.filter((m) => m.state === 'activa')
+    .sort((a, b) => a.until - b.until);
+  const dem = [...pol(g).synd].sort((a, b) => a.until - b.until);
+  const urgent = [...mis, ...dem].some((m) => m.until - g.turn <= 3);
+  const left = (until: number) => {
+    const n = until - g.turn;
+    return (
+      <span className={`whitespace-nowrap font-mono text-[11px] ${n <= 3 ? 'text-red-400' : n <= 8 ? 'text-amber-300' : 'text-slate-300'}`}>
+        {n <= 0 ? 'último turno' : `${n} turno${n > 1 ? 's' : ''}`}
+      </span>
+    );
+  };
   const econ = economy(g);
   const gal = galaxy(g);
   const q = jobsQueue(g);
   const yards = Object.entries(fl(g).yards).flatMap(([sys, y]) => (ownerOf(g, sys) === 'anarquia' ? y.queue.map((b, i) => ({ sys, cls: b.cls, left: b.left, i })) : []));
   const pop = mineSys(g).reduce((a, s_) => a + s_.bodies.reduce((x, b) => x + (b.pop || 0), 0), 0);
   return (
-    <div className="relative z-[30] flex h-8 shrink-0 items-center gap-3 overflow-x-auto border-b border-red-900/40 bg-black/70 px-2 text-[12px]" data-tour="recursos">
+    <div
+      className={`relative ${open || openM ? 'z-[150]' : 'z-[30]'} flex h-8 shrink-0 items-center gap-3 overflow-x-auto border-b border-red-900/40 bg-black/70 px-2 text-[12px]`}
+      data-tour="recursos"
+    >
       {GRES.map((k) => {
         const net = econ.net[k] ?? 0;
         const stuck = econ.stranded[k] ?? 0;
@@ -900,52 +918,102 @@ function ResourceBar({ g, onSys }: { g: GState; onSys: (id: string) => void }) {
         🚨 <b className="font-mono text-red-300">{g.threat}</b>
       </span>
       <button
-        onClick={() => setOpen(!open)}
+        onClick={() => (setOpenM(!openM), setOpen(false))}
+        data-tour="misiones-bar"
+        title="Misiones del gremio y exigencias de los sindicatos, con los turnos que les quedan"
+        className={`ml-auto shrink-0 whitespace-nowrap rounded px-2 py-0.5 font-bold ${urgent ? 'text-red-300 hover:bg-red-950/50' : mis.length + dem.length ? 'text-amber-200 hover:bg-amber-950/50' : 'text-slate-500 hover:bg-white/5'}`}
+      >
+        📜 Misiones {mis.length + dem.length} ▾
+      </button>
+      {openM &&
+        createPortal(
+          <div className="fixed right-2 top-[84px] z-[260] max-h-[60vh] w-[min(440px,95vw)] overflow-y-auto rounded-lg border border-amber-700/50 bg-[#0D0607] p-2 shadow-2xl">
+            <div className="mb-1 flex items-center font-display text-[13px] font-bold uppercase tracking-wider text-amber-300">
+              📜 Misiones activas
+              <button onClick={() => setOpenM(false)} className="ml-auto text-slate-500 hover:text-white">
+                ✕
+              </button>
+            </div>
+            {!mis.length && <div className="text-[12px] text-slate-400">Ninguna misión del gremio en marcha.</div>}
+            {mis.map((m) => (
+              <div key={m.id} className="mb-1 rounded border border-white/10 bg-white/[0.03] px-2 py-1 text-[12px]">
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => galaxy(g).byId[m.target] && (onSys(m.target), setOpenM(false))}
+                    className={`flex-1 text-left font-bold text-amber-100 ${galaxy(g).byId[m.target] ? 'hover:underline' : 'cursor-default'}`}
+                  >
+                    {m.title}
+                  </button>
+                  {left(m.until)}
+                </div>
+                <div className="text-[11px] text-slate-400">{m.text}</div>
+                <div className="text-[11px] text-slate-500">
+                  {m.guild} · recompensa: <span className="text-emerald-300">{bagText(m.reward)}</span>
+                </div>
+              </div>
+            ))}
+            {dem.length > 0 && <div className="mb-1 mt-2 font-display text-[12px] font-bold uppercase tracking-wider text-red-300">⛓ Exigencias de los sindicatos</div>}
+            {dem.map((d) => (
+              <div key={d.id} className="mb-1 flex items-center gap-2 rounded border border-red-900/40 bg-red-950/20 px-2 py-1 text-[12px]">
+                <span className="flex-1">
+                  <b className="text-red-200">{d.synd}</b> <span className="text-slate-300">{d.text}</span>
+                </span>
+                {left(d.until)}
+              </div>
+            ))}
+            <div className="mt-1 text-[10px] text-slate-500">Más detalles en ⚖ Gobierno → Misiones y Sindicatos.</div>
+          </div>,
+          document.body,
+        )}
+      <button
+        onClick={() => (setOpen(!open), setOpenM(false))}
         data-tour="cola"
-        className={`ml-auto shrink-0 whitespace-nowrap rounded px-2 py-0.5 font-bold ${q.length + yards.length ? 'text-amber-200 hover:bg-amber-950/50' : 'text-slate-500 hover:bg-white/5'}`}
+        className={`shrink-0 whitespace-nowrap rounded px-2 py-0.5 font-bold ${q.length + yards.length ? 'text-amber-200 hover:bg-amber-950/50' : 'text-slate-500 hover:bg-white/5'}`}
       >
         ⚒ Obras {q.length + yards.length} ▾
       </button>
-      {open && (
-        <div className="fixed right-2 top-[84px] z-[140] max-h-[60vh] w-[min(420px,95vw)] overflow-y-auto rounded-lg border border-amber-700/50 bg-[#0D0607]/95 p-2 shadow-2xl">
-          <div className="mb-1 font-display text-[13px] font-bold uppercase tracking-wider text-amber-300">⚒ Cola de construcción</div>
-          {!q.length && !yards.length && <div className="text-[12px] text-slate-400">Nada en obras. Pulsa un hueco libre de un planeta tuyo, o encarga una nave en un astillero.</div>}
-          {q.map((j) => {
-            const b = gal.byId[j.sys].bodies.find((x) => x.id === j.body);
-            const n = !jobStalled(g, j);
-            return (
-              <div key={j.id} className="mb-1 flex items-center gap-2 rounded border border-white/10 bg-white/[0.03] px-2 py-1 text-[12px]">
-                <span className="text-[15px]">{INST[j.k].sign}</span>
-                <button onClick={() => (onSys(j.sys), setOpen(false))} className="flex-1 text-left hover:underline">
-                  {INST[j.k].name}
-                  {j.lvl > 1 ? ` nv ${j.lvl}` : ''} <span className="text-slate-400">· {b?.name}</span>
-                  <div className="h-1 overflow-hidden rounded bg-black/60">
-                    <div className="h-full bg-amber-500" style={{ width: `${(100 * (j.total - j.left)) / j.total}%` }} />
-                  </div>
-                </button>
-                <span className={`whitespace-nowrap font-mono text-[11px] ${n ? 'text-amber-200' : 'text-red-300'}`}>{n ? `${j.left} turno${j.left > 1 ? 's' : ''}` : '⏸ sin nave'}</span>
-                <button onClick={() => cancelJob(j.id)} title="Cancelar (recuperas la mitad)" className="text-[11px] text-slate-500 hover:text-red-300">
-                  ✕
-                </button>
+      {open &&
+        createPortal(
+          <div className="fixed right-2 top-[84px] z-[260] max-h-[60vh] w-[min(420px,95vw)] overflow-y-auto rounded-lg border border-amber-700/50 bg-[#0D0607] p-2 shadow-2xl">
+            <div className="mb-1 font-display text-[13px] font-bold uppercase tracking-wider text-amber-300">⚒ Cola de construcción</div>
+            {!q.length && !yards.length && <div className="text-[12px] text-slate-400">Nada en obras. Pulsa un hueco libre de un planeta tuyo, o encarga una nave en un astillero.</div>}
+            {q.map((j) => {
+              const b = gal.byId[j.sys].bodies.find((x) => x.id === j.body);
+              const n = !jobStalled(g, j);
+              return (
+                <div key={j.id} className="mb-1 flex items-center gap-2 rounded border border-white/10 bg-white/[0.03] px-2 py-1 text-[12px]">
+                  <span className="text-[15px]">{INST[j.k].sign}</span>
+                  <button onClick={() => (onSys(j.sys), setOpen(false))} className="flex-1 text-left hover:underline">
+                    {INST[j.k].name}
+                    {j.lvl > 1 ? ` nv ${j.lvl}` : ''} <span className="text-slate-400">· {b?.name}</span>
+                    <div className="h-1 overflow-hidden rounded bg-black/60">
+                      <div className="h-full bg-amber-500" style={{ width: `${(100 * (j.total - j.left)) / j.total}%` }} />
+                    </div>
+                  </button>
+                  <span className={`whitespace-nowrap font-mono text-[11px] ${n ? 'text-amber-200' : 'text-red-300'}`}>{n ? `${j.left} turno${j.left > 1 ? 's' : ''}` : '⏸ sin nave'}</span>
+                  <button onClick={() => cancelJob(j.id)} title="Cancelar (recuperas la mitad)" className="text-[11px] text-slate-500 hover:text-red-300">
+                    ✕
+                  </button>
+                </div>
+              );
+            })}
+            {yards.map((y) => (
+              <div key={`${y.sys}${y.i}`} className="mb-1 flex items-center gap-2 rounded border border-white/10 bg-white/[0.03] px-2 py-1 text-[12px]">
+                <span className="text-[15px]">⚓</span>
+                <span className="flex-1">
+                  {SHIPS[y.cls].name} <span className="text-slate-400">· astillero de {gal.byId[y.sys].name}</span>
+                </span>
+                <span className="font-mono text-[11px] text-amber-200">
+                  {y.left} turno{y.left > 1 ? 's' : ''}
+                </span>
               </div>
-            );
-          })}
-          {yards.map((y) => (
-            <div key={`${y.sys}${y.i}`} className="mb-1 flex items-center gap-2 rounded border border-white/10 bg-white/[0.03] px-2 py-1 text-[12px]">
-              <span className="text-[15px]">⚓</span>
-              <span className="flex-1">
-                {SHIPS[y.cls].name} <span className="text-slate-400">· astillero de {gal.byId[y.sys].name}</span>
-              </span>
-              <span className="font-mono text-[11px] text-amber-200">
-                {y.left} turno{y.left > 1 ? 's' : ''}
-              </span>
+            ))}
+            <div className="mt-1 text-[11px] text-slate-500">
+              Las obras planetarias solo avanzan con una nave de construcción parada en su sistema (una obra por nave). Las naves se botan en el astillero.
             </div>
-          ))}
-          <div className="mt-1 text-[11px] text-slate-500">
-            Las obras planetarias solo avanzan con una nave de construcción parada en su sistema (una obra por nave). Las naves se botan en el astillero.
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

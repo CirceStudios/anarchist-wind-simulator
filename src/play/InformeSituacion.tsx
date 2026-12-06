@@ -1,8 +1,9 @@
 // 📋 INFORME DE SITUACIÓN: cada vez que cargas una cruzada empezada, la Cogitadora te pone al día. Datos exactos
-// (tropas, flotas, moral, economía, amenazas, encargos) y, encima, su parte narrado con DeepSeek y su voz (Polly).
+// (tropas, flotas, moral, economía, amenazas, encargos) y, encima, su parte esquemático de una página escrito por DeepSeek
+// y leído entero con su voz (Polly).
 import { useEffect, useState } from 'react';
 import Foto from './Foto';
-import { speak } from './voice';
+import { hush, speak } from './voice';
 import { galaxy, GRES, GRES_INFO, mineSys, ownerOf, type GState } from './galaxia/estado';
 import { fmt } from './galaxia/escala';
 import { economy } from './galaxia/economia';
@@ -77,8 +78,10 @@ export function situacion(g: GState) {
 }
 export interface Parte {
   resumen: string;
-  secciones: { titulo: string; texto: string }[];
+  secciones: { titulo: string; puntos: string[] }[];
 }
+/** Todo el informe en frases para la voz: el resumen y cada sección con sus puntos. */
+const hablado = (p: Parte) => [p.resumen, ...p.secciones.map((x) => `${x.titulo}. ${x.puntos.map((t) => t.replace(/[.\s]+$/, '')).join('. ')}.`)].filter(Boolean);
 async function narrar(data: unknown): Promise<Parte | null> {
   try {
     const r = await fetch('/api/cogitador', {
@@ -86,17 +89,19 @@ async function narrar(data: unknown): Promise<Parte | null> {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         system:
-          'Eres la Cogitadora Maldita, comisaria y maestra del Rey Anarquista en una campaña de Warhammer 40.000 (el jugador es el Rey; TUTÉALE SIEMPRE: tú, tu, te, tienes; NUNCA usted, su, le; con sarcasmo, autoridad y lealtad retorcida). Te pasan TODOS los datos de su cruzada. Escribe un INFORME DE SITUACIÓN lo más extenso, detallado y útil posible, en español de España, citando números concretos de los datos y nombres de sistemas, flotas, legiones y líderes. Analiza causas y consecuencias, compara reservas con consumo (cuántos turnos aguanta cada recurso en negativo), señala riesgos y oportunidades, y termina con órdenes concretas priorizadas para este turno y los próximos. ' +
-          'Responde SOLO con JSON: {"resumen": "parte hablado de 60-90 palabras con lo más urgente", "secciones": [{"titulo": "...", "texto": "varios párrafos"}]}. Secciones obligatorias, en este orden: "Estado general", "Fuerzas armadas", "Moral y gobierno", "Economía", "Amenazas", "Diplomacia y aliados", "Encargos pendientes", "Órdenes recomendadas". Cada sección con al menos 80 palabras.',
+          'Eres la Cogitadora Maldita, comisaria y maestra del Rey Anarquista en una campaña de Warhammer 40.000 (el jugador es el Rey; TUTÉALE SIEMPRE: tú, tu, te, tienes; NUNCA usted, su, le; con sarcasmo, autoridad y lealtad retorcida). Te pasan los datos de su cruzada. Escribe un INFORME DE SITUACIÓN ESQUEMÁTICO que quepa en UNA PÁGINA (máximo 300 palabras en total), en español de España, que se va a leer en voz alta entero. Cita números concretos y nombres; nada de relleno. ' +
+          'Responde SOLO con JSON: {"resumen": "1-2 frases con lo más urgente", "secciones": [{"titulo": "...", "puntos": ["frase corta", "..."]}]}. Secciones en este orden: "Fuerzas", "Moral y gobierno", "Economía", "Amenazas", "Pendiente", "Órdenes". Cada sección con 2 a 4 puntos de máximo 18 palabras cada uno; en "Órdenes", acciones concretas para este turno.',
         user: JSON.stringify(data),
-        max: 4000,
+        max: 1200,
       }),
-      signal: AbortSignal.timeout(120000),
+      signal: AbortSignal.timeout(60000),
     });
     const d = (await r.json()) as { content?: string };
     if (!r.ok || !d.content) return null;
     const j = JSON.parse(d.content) as Partial<Parte>;
-    const secciones = Array.isArray(j.secciones) ? j.secciones.filter((x) => x && x.titulo && x.texto).map((x) => ({ titulo: String(x.titulo), texto: String(x.texto) })) : [];
+    const secciones = Array.isArray(j.secciones)
+      ? j.secciones.filter((x) => x && x.titulo && Array.isArray(x.puntos) && x.puntos.length).map((x) => ({ titulo: String(x.titulo), puntos: x.puntos.map(String).filter(Boolean).slice(0, 5) }))
+      : [];
     return j.resumen || secciones.length ? { resumen: String(j.resumen ?? ''), secciones } : null;
   } catch {
     return null;
@@ -114,10 +119,11 @@ export default function InformeSituacion({ g, onClose }: { g: GState; onClose: (
       if (!live) return;
       setBusy(false);
       setParte(t);
-      if (t?.resumen) speak(t.resumen, 'cogitador');
+      if (t) for (const f of hablado(t)) speak(f, 'cogitador');
     });
     return () => {
       live = false;
+      hush(); // al cerrar el informe, la Cogitadora se calla
     };
   }, []);
   const neg = (v: number) => (v < 0 ? 'text-red-400' : 'text-emerald-300');
@@ -141,26 +147,30 @@ export default function InformeSituacion({ g, onClose }: { g: GState; onClose: (
         </div>
         <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3 text-[12px]">
           <div className="rounded-lg border border-red-700/50 bg-red-950/20 p-3 text-[14px] italic leading-snug text-red-50">
-            {busy
-              ? 'La Cogitadora repasa todos los partes del sector… (un informe largo tarda un poco)'
-              : parte?.resumen || (parte ? '' : 'La vox de la Cogitadora no responde: aquí tienes los datos exactos, mi Rey.')}
+            {busy ? 'La Cogitadora repasa los partes del sector…' : parte?.resumen || (parte ? '' : 'La vox de la Cogitadora no responde: aquí tienes los datos exactos, mi Rey.')}
             {parte?.resumen && (
-              <button onClick={() => speak(parte.resumen, 'cogitador')} className="ml-2 not-italic text-slate-400 hover:text-white" title="Escuchar">
+              <button onClick={() => (hush(), hablado(parte).forEach((f) => speak(f, 'cogitador')))} className="ml-2 not-italic text-slate-400 hover:text-white" title="Escuchar el informe entero">
                 🔊
               </button>
             )}
           </div>
-          {parte?.secciones.map((x) => (
-            <div key={x.titulo} className="rounded-lg border border-white/10 bg-black/30 p-3">
-              <div className="mb-1 flex items-center font-display text-[13px] font-bold uppercase tracking-wider text-red-300">
-                {x.titulo}
-                <button onClick={() => speak(x.texto, 'cogitador')} className="ml-2 text-slate-500 hover:text-white" title="Escuchar esta sección">
-                  🔊
-                </button>
-              </div>
-              <div className="whitespace-pre-line text-[13px] leading-relaxed text-slate-200">{x.texto}</div>
+          {parte && parte.secciones.length > 0 && (
+            <div className="grid gap-2 md:grid-cols-2">
+              {parte.secciones.map((x) => (
+                <div key={x.titulo} className={`rounded-lg border p-2 ${/orden/i.test(x.titulo) ? 'border-red-700/60 bg-red-950/30 md:col-span-2' : 'border-white/10 bg-black/30'}`}>
+                  <div className="mb-0.5 font-display text-[12px] font-bold uppercase tracking-wider text-red-300">{x.titulo}</div>
+                  <ul className="space-y-0.5 text-[12.5px] leading-snug text-slate-200">
+                    {x.puntos.map((t, k) => (
+                      <li key={k} className="flex gap-1.5">
+                        <span className="text-red-400">▸</span>
+                        <span>{t}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
             </div>
-          ))}
+          )}
           {parte && (
             <button onClick={() => setDatos(!datos)} className="text-[12px] text-slate-400 hover:text-white">
               {datos ? '▾' : '▸'} 📊 Datos exactos
