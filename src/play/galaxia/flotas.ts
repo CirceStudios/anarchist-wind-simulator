@@ -3,8 +3,10 @@
 // rutas. Cada ruta usada sube la Amenaza según su alarma. Los convoyes civiles solo zarpan si su Armada (escolta)
 // iguala el Nivel de Amenaza de la ruta. En la niebla vagan patrullas imperiales, t'au, orkas y piratas: solo las
 // ves con tus sistemas, tus flotas o tus sondas. Si te cazan, batalla naval simulada (naval.ts), que luego puedes ver.
+import { afterNaval, fleetTpl, podsOf, sumBags, tplById, tplCost, xenoEdge } from './taller';
 import { civilMult } from './politica';
 import { isSite, lg, pirateToll, supplyWant } from './logistica';
+import { legionReserve } from './guerra';
 import { ECO, x100 } from './escala';
 import { other, rng, type Fac, type Lane } from './gen';
 import { batteryHp, troopCostMult } from './obras';
@@ -221,6 +223,9 @@ export interface Fleet {
   convoy?: { a: string; b: string };
   cargo: Bag;
   sup?: Bag; // suministros que lleva al mundo aislado (vuelta del convoy)
+  legion?: string; // legión embarcada (ocupa parte de las escuadras)
+  tpl?: Partial<Record<ShipCls, string>>; // plantilla del taller naval de cada clase
+  hull?: number; // integridad de los cascos (0–100)
   troops: number;
   wait?: string; // por qué está parada
   xp?: number; // experiencia de las tripulaciones: rango y legendariedad
@@ -237,6 +242,7 @@ export interface Patrol {
 interface Build {
   cls: ShipCls;
   left: number;
+  tpl?: string; // plantilla del taller naval
 }
 interface FlState {
   fleets: Fleet[];
@@ -261,7 +267,10 @@ export const cargoCap = (f: Fleet) => {
   const g = gstate();
   return Math.floor(each(f).reduce((a, [c, n]) => a + SHIPS[c].cargo * n, 0) * cargoMult() * (g ? civilMult(g) : 1));
 };
-export const troopCap = (f: Fleet) => each(f).reduce((a, [c, n]) => a + SHIPS[c].troops * n, 0);
+export const troopCap = (f: Fleet) => {
+  const g = gstate();
+  return each(f).reduce((a, [c, n]) => a + SHIPS[c].troops * n, 0) + (g ? podsOf(g, f) : 0);
+};
 export const speedOf = (f: Fleet) => Math.round(Math.min(...each(f).map(([c]) => SHIPS[c].speed), 999) * (1 + 0.15 * (f.mods?.postquemadores ?? 0)) * speedMult());
 export const cargoOf = (f: Fleet) => Object.values(f.cargo).reduce((a, v) => a + (v ?? 0), 0);
 export const fleetKind = (f: Fleet): ShipKind => (cargoCap(f) ? 'civil' : troopCap(f) ? 'transporte' : 'combate');
@@ -382,14 +391,17 @@ export function shipBlock(g: GState, sys: string, cls: ShipCls): string | null {
 }
 /** Coste de una nave (con los astilleros autogestionados, un 20 % menos). */
 export const shipCost = (cls: ShipCls): Bag => Object.fromEntries(Object.entries(SHIPS[cls].cost).map(([k, v]) => [k, Math.ceil((v ?? 0) * shipCostMult())])) as Bag;
-export function orderShip(sys: string, cls: ShipCls): string | null {
+export function orderShip(sys: string, cls: ShipCls, tplId?: string): string | null {
   const g = gstate();
   if (!g) return 'No hay cruzada.';
   const why = shipBlock(g, sys, cls);
   if (why) return why;
-  pay(g, shipCost(cls));
+  const t = tplById(g, tplId);
+  const cost = t ? sumBags(shipCost(cls), tplCost(t)) : shipCost(cls);
+  if (!canPay(g, cost)) return `Necesitas ${bagText(cost)}.`;
+  pay(g, cost);
   eco(g).labor -= SHIPS[cls].labor;
-  fl(g).yards[sys].queue.push({ cls, left: SHIPS[cls].turns });
+  fl(g).yards[sys].queue.push({ cls, left: SHIPS[cls].turns, ...(t ? { tpl: t.id } : {}) });
   save();
   return null;
 }
@@ -562,8 +574,9 @@ export function embark(id: string, on: boolean): string | null {
     f.troops += n;
     s.troops -= n;
   } else {
-    s.troops += f.troops;
-    f.troops = 0;
+    const keep = f.legion ? legionReserve(g, f) : 0;
+    s.troops += f.troops - keep;
+    f.troops = keep;
   }
   save();
   return null;
@@ -659,9 +672,14 @@ export function fleetsTurn(g: GState): string[] {
     for (const b of y.queue) b.left -= 1;
     for (const b of y.queue.filter((x) => x.left <= 0)) {
       const kind = SHIPS[b.cls].kind;
-      const dock = s.fleets.find((f) => f.at === sys && !f.path.length && !f.convoy && shipCount(f) && fleetKind(f) === kind);
+      const dock = s.fleets.find(
+        (f) => f.at === sys && !f.path.length && !f.convoy && shipCount(f) && fleetKind(f) === kind && (f.tpl?.[b.cls] ?? '') === (b.tpl ?? '') && (b.tpl ? true : !f.tpl?.[b.cls]),
+      );
       if (dock) dock.ships[b.cls] = (dock.ships[b.cls] ?? 0) + 1;
-      else newFleet(g, sys, { [b.cls]: 1 });
+      else {
+        const nf = newFleet(g, sys, { [b.cls]: 1 });
+        if (b.tpl) nf.tpl = { [b.cls]: b.tpl };
+      }
       notes.push(`⚓ Botad${una(b.cls) === 'un' ? 'o' : 'a'} ${una(b.cls)} ${SHIPS[b.cls].name.toLowerCase()} en ${gal.byId[sys].name}${dock ? `: se une a la flota ${dock.name}` : ''}.`);
       log(g, 'flota', `⚓ Botad${una(b.cls) === 'un' ? 'o' : 'a'} ${una(b.cls)} ${SHIPS[b.cls].name.toLowerCase()} en ${gal.byId[sys].name}.`);
     }
@@ -828,11 +846,29 @@ function navalBattle(g: GState, f: Fleet, name: string, fac: EnemyFac, str: numb
     turn: g.turn,
     where: gal.byId[f.at].name,
     seed: (g.seed ^ Math.imul(g.turn, 104729) ^ hash(f.id + name)) >>> 0,
-    ours: { name: f.name, ships: { ...f.ships }, mods: { ...(f.mods ?? {}) }, rank: navalRank(f.xp), tech: { ...navalBonus(g), hp: navalBonus(g).hp + batteryHp(g, f.at) } },
+    ours: {
+      name: f.name,
+      ships: { ...f.ships },
+      mods: { ...(f.mods ?? {}) },
+      rank: navalRank(f.xp),
+      tech: { ...navalBonus(g), hp: navalBonus(g).hp + batteryHp(g, f.at) },
+      ...(fleetTpl(g, f) ? { tpl: fleetTpl(g, f) } : {}),
+      ...((f.hull ?? 100) < 100 ? { hull: f.hull } : {}),
+      ...(xenoEdge(g, fac) > 1 ? { edge: xenoEdge(g, fac) } : {}),
+    },
     theirs: { name, fac, hulls: enemyFleet(fac, Math.round(str * swarmMult(fac, g))), lvl: foeLevel(fac, g), doc: docsOf(fac, g) },
   };
-  const { result } = simulate(rec);
+  const { result, ents } = simulate(rec);
   rec.result = result;
+  const mine = ents.filter((e) => e.side === 'P' && !e.fighter && e.alive);
+  const integ = mine.length
+    ? mine.reduce((a, e) => a + e.hp, 0) /
+      Math.max(
+        1,
+        mine.reduce((a, e) => a + e.maxHp, 0),
+      )
+    : 1;
+  afterNaval(g, f, (f.hull ?? 100) * integ, result.winner === 'P', fac, result.killedE);
   s.naval = [...(s.naval ?? []), rec].slice(-30);
   // bajas
   const lostText: string[] = [];

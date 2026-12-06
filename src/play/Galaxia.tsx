@@ -7,6 +7,9 @@ import Tour, { type TourStep } from './Tour';
 import LogisticaPanel from './LogisticaPanel';
 import GobiernoPanel from './GobiernoPanel';
 import { pol, writeAssembly } from './galaxia/politica';
+import { legionArmy } from './galaxia/guerra';
+import GuerraPanel from './GuerraPanel';
+import { FleetWar, GuarnicionBox, YardTemplates } from './GuerraBits';
 import { fleetSupp, knownSite, lg, piracy, SUPP } from './galaxia/logistica';
 import Templo from './Templo';
 import { onTemple, restartCrusade, temple } from './templo';
@@ -958,6 +961,7 @@ function SystemPanel({ g, s, body, setBody, onLane, onFleet }: { g: GState; s: S
           {live && <FleetsHere g={g} s={s} onFleet={onFleet} />}
           {own === 'anarquia' && <Yard g={g} s={s} onFleet={onFleet} />}
           {own === 'anarquia' && <ObrasPanel g={g} s={s} />}
+          {own === 'anarquia' && <GuarnicionBox g={g} s={s} onWar={() => window.dispatchEvent(new Event('aw-guerra'))} />}
           {live && <LogisticaPanel g={g} s={s} />}
           {live && own !== 'anarquia' && <div className="text-[12px]">Guarnición: {'▮'.repeat(garrisonOf(g, s.id)) || 'ninguna'}</div>}
           {!b && <div className="text-[11px] text-slate-500">Pulsa un planeta, cinturón o anomalía en el mapa orbital para ver sus huecos de construcción.</div>}
@@ -1259,6 +1263,7 @@ function Yard({ g, s, onFleet }: { g: GState; s: Sys; onFleet: (id: string) => v
                   </button>
                 );
               })}
+              <YardTemplates g={g} s={s} setMsg={setMsg} />
               {lvl < 3 && (
                 <span className="text-[10px] text-slate-500">Amplía el astillero para {lvl === 1 ? 'destructores, barcazas y grandes cargueros' : 'fragatas con cazas y cruceros de asalto'}.</span>
               )}
@@ -1431,6 +1436,7 @@ function FleetPanel({
           )}
         </div>
       )}
+      <FleetWar g={g} f={f} onAssault={() => onBattle('asalto')} onWar={() => window.dispatchEvent(new Event('aw-guerra'))} />
       <FleetBattles g={g} f={f} onBattle={onBattle} />
       <FleetMods g={g} f={f} />
       <FleetBomb g={g} f={f} />
@@ -1569,9 +1575,11 @@ function BattlePrep({
 }) {
   const p = patrol ? fl(g).patrols.find((x) => x.id === patrol) : undefined;
   const force = kind === 'asalto' ? assaultForce(g, f.at) : p ? boardingForce(p) : null;
-  const max = maxArmy(f);
+  const leg = legionArmy(g, f).filter((id) => !isFallen(id));
+  const max = Math.max(maxArmy(f), leg.length);
   const pool = armyPool();
-  const [army, setArmy] = useState<string[]>(() => pool.filter((id) => !isFallen(id)).slice(0, max));
+  // con una legión a bordo, van sus unidades de tablero; si no, las primeras disponibles
+  const [army, setArmy] = useState<string[]>(() => (leg.length ? leg : pool.filter((id) => !isFallen(id))).slice(0, max));
   const [mode, setMode] = useState<BMode>('jugar');
   const [err, setErr] = useState('');
   if (!force) return null;
@@ -1766,6 +1774,12 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
   const [intro, setIntro] = useState(false);
   const [empireo, setEmpireo] = useState(false);
   const [gobierno, setGobierno] = useState(false);
+  const [guerra, setGuerra] = useState(false);
+  useEffect(() => {
+    const on = () => setGuerra(true);
+    window.addEventListener('aw-guerra', on);
+    return () => window.removeEventListener('aw-guerra', on);
+  }, []);
   const [comms, setComms] = useState(false);
   const [freshNaval, setFreshNaval] = useState<NavalRecord[]>([]);
   const [side, setSide] = useState<'circe' | null>(null);
@@ -1942,7 +1956,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
       )}
       {viewNaval && <NavalViewer rec={viewNaval} onClose={() => setViewNaval(null)} />}
       {!tour && !sys && !fleet && !lane && <PrimerosPasos g={g} onNotes={(n) => setNotes(n)} />}
-      {turbo && <TurboTutorial ui={{ sys, fleet, empireo, comms, cog: cogOpen, gob: gobierno }} onClose={() => setTurbo(false)} />}
+      {turbo && <TurboTutorial ui={{ sys, fleet, empireo, comms, cog: cogOpen, gob: gobierno, war: guerra }} onClose={() => setTurbo(false)} />}
       <CogitadorGalaxia
         onTutorial={() => (setCogOpen(false), setTurbo(true))}
         line={cogLine}
@@ -1952,6 +1966,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
           setMenu(null);
           if (go.kind === 'empireo') setEmpireo(true);
           if (go.kind === 'gobierno') setGobierno(true);
+          if (go.kind === 'guerra') setGuerra(true);
           else if (go.kind === 'comms') setComms(true);
           else if (go.kind === 'fleet' && go.id) (setSys(null), setFleet(go.id));
           else if (go.kind === 'sys' && go.id) {
@@ -1963,6 +1978,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
         }}
       />
       {comms && <ComunicadorPanel g={g} onClose={() => setComms(false)} onNotes={(n) => setNotes(n)} />}
+      {guerra && <GuerraPanel g={g} onClose={() => setGuerra(false)} onSys={(id) => (setFleet(null), setSys(id))} onFleet={(id) => (setGuerra(false), setSys(null), setFleet(id))} />}
       {gobierno && <GobiernoPanel g={g} onClose={() => setGobierno(false)} onSys={(id) => (setFleet(null), setSys(id))} />}
       {empireo && <EmpireoPanel g={g} onClose={() => setEmpireo(false)} onNotes={(n) => setNotes(n)} />}
       {intro && <IntroCruzada onDone={() => (setIntro(false), sfx.sceneMusic('entropy'))} />}
@@ -2011,6 +2027,14 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
           >
             📡 Comunicador
             {pendingCalls(g).length > 0 && <span className="ml-1 animate-pulse rounded bg-red-600 px-1 text-[10px] text-white">{pendingCalls(g).length}</span>}
+          </button>
+          <button
+            data-tour="guerra"
+            onClick={() => (setMenu(null), setGuerra(true))}
+            className="whitespace-nowrap rounded-md px-2 py-1 text-[12px] font-bold uppercase tracking-wider text-red-300 hover:bg-red-950/50"
+            title="Legiones (creador de ejércitos), taller naval y guarniciones"
+          >
+            🛡 Guerra
           </button>
           <button
             data-tour="gobierno"

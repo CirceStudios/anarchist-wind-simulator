@@ -4,6 +4,7 @@ import { DeploymentMapType } from '../types/warhammer';
 import { BOARD_UNITS, Placement, Pos, Ring } from '../tutorial/scenes';
 import { SIEGE_BOARD } from '../data/siegeLegion';
 import TutorialBoard, { MINI_PHOTOS, unitRadius } from '../tutorial/TutorialBoard';
+import UnitPhoto from './UnitPhoto';
 import CogitatorPanel from './CogitatorPanel';
 import FilmPanel from './FilmPanel';
 import { CIRCE, COGITADOR, decideFilm, filmPersona, FilmRecord, forgetFilms, learnFilm, loadFilms, VoxLine } from './film';
@@ -1334,7 +1335,7 @@ function UnitPanel({ g, id, actions, onAction }: { g: Game; id: string; actions:
   return (
     <div className={`tb-card rounded-xl border p-3 ${mine ? 'border-red-500/40 bg-red-950/30' : 'border-blue-500/40 bg-blue-950/30'}`}>
       <div className="flex gap-3">
-        {mine && MINI_PHOTOS[id] && <img src={MINI_PHOTOS[id]} alt="" className="h-16 w-16 rounded-full border-2 border-red-500 object-cover" />}
+        {mine && <UnitPhoto unit={id} name={u.name} hideMissing={!MINI_PHOTOS[id]} />}
         <div className="min-w-0 flex-1">
           <div className="font-display text-lg font-bold uppercase leading-tight">
             {u.name}

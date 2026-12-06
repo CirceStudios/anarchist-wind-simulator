@@ -3,6 +3,8 @@
 import { saveTemple, temple } from '../templo';
 import { obrasTurn } from './obras';
 import { ECO, fmt, x100 } from './escala';
+import { guerraSnapshot, guerraTurn } from './guerra';
+import { tallerTurn } from './taller';
 import { politicsSnapshot, politicsTurn } from './politica';
 import { logisticsSnapshot, logisticsTurn, watchEyes } from './logistica';
 import { llamaSnapshot, llamaSystems, llamaTurn, seedLlama } from './llama';
@@ -189,6 +191,8 @@ export function endTurn(): string[] {
   notes.push(...economyTurn(g));
   notes.push(...fleetsTurn(g));
   notes.push(...logisticsTurn(g));
+  notes.push(...tallerTurn(g));
+  notes.push(...guerraTurn(g));
   notes.push(...empireoTurn(g));
   notes.push(...dipTurn(g));
   notes.push(...agentsTurn(g));
@@ -244,6 +248,7 @@ export function galaxySnapshot() {
     aliado_caos: llamaSnapshot(g),
     logistica: logisticsSnapshot(g),
     politica: politicsSnapshot(g),
+    guerra: guerraSnapshot(g),
     sucesos_recientes: g.log.slice(-6).map((l) => l.text),
   };
 }

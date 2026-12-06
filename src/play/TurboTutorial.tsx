@@ -16,6 +16,7 @@ export interface TurboUI {
   comms: boolean;
   cog: boolean;
   gob?: boolean;
+  war?: boolean;
 }
 interface Step {
   title: string;
@@ -100,6 +101,12 @@ const STEPS: Step[] = [
     target: 'gobierno',
     text: 'Abre el Gobierno. Cada mundo con colonia elige en asamblea a un gobernador con su propia agenda: cúmplela y te será leal. El Respeto al Rey, la corona de la barra, sube con conquistas, victorias y misiones, y baja con derrotas e impagos; con más respeto, tus gobernadores producen más. Aquí también repartes el oro en presupuestos, atiendes a los sindicatos del Caos y a los gremios, y sellas pactos ruinosos: guillotina para los burócratas, armas para el obrero. Cada veinticinco turnos, la Gran Asamblea: los traidores se pasan al Imperio con su mundo.',
     check: (_g, ui) => !!ui.gob,
+  },
+  {
+    title: 'La Guerra',
+    target: 'guerra',
+    text: 'Abre la Guerra. En Legiones diseñas ejércitos de mil, dos mil o tres mil puntos con las reglas de cuarenta mil: datasheets, tamaños de escuadra, armas, regla de tres y un Señor de la Guerra. Las estrellas son tus miniaturas, las que pisan el tablero; cada unidad tiene hueco para su foto. Reclutas la legión en Roca Negra, pulsas Embarcar Legión, eliges un transporte en órbita y confirmas el embarque; luego, en la ficha de la flota, Desembarcar o Asaltar. En el Taller naval diseñas subclases de naves con armas de energía, cinéticas, misiles o cápsulas de abordaje. Y en cada sistema tuyo, la Guarnición: búnkeres, antiaéreos, escudos y minas. Tras cada batalla, repara los cascos y remolca la chatarra: a veces trae tecnología xenos.',
+    check: (_g, ui) => !!ui.war,
   },
   {
     title: 'El Comunicador',

@@ -10,6 +10,8 @@ import { ECO, fmt } from './escala';
 import { buildersAt, queueOf } from './economia';
 import { lg, piracy } from './logistica';
 import { AGENDA, pol } from './politica';
+import { gu } from './guerra';
+import { ta } from './taller';
 import { economy } from './economia';
 import { fl, type Patrol } from './flotas';
 import { emp, pendingRevelations, researchNow, researchOptions, researchSources } from './empireo';
@@ -19,7 +21,7 @@ import { INTEL_COST, planKnown } from './agentes';
 import { other } from './gen';
 
 export type Sev = 'urgente' | 'aviso' | 'idea';
-export type Go = { kind: 'sys' | 'fleet' | 'empireo' | 'comms' | 'pasos' | 'intel' | 'gobierno'; id?: string };
+export type Go = { kind: 'sys' | 'fleet' | 'empireo' | 'comms' | 'pasos' | 'intel' | 'gobierno' | 'guerra'; id?: string };
 export interface Alert {
   id: string;
   sev: Sev;
@@ -168,6 +170,21 @@ export function alerts(g: GState): Alert[] {
       });
   }
   // economía
+  // guerra
+  for (const f of fl(g).fleets)
+    if ((f.hull ?? 100) < 60)
+      out.push({ id: `casco-${f.id}`, sev: 'aviso', icon: '🔧', text: `La flota ${f.name} tiene los cascos al ${f.hull} %: llévala a un astillero.`, go: { kind: 'fleet', id: f.id } });
+  for (const w of ta(g).wrecks)
+    if (!w.tow && w.left <= 6)
+      out.push({
+        id: `chatarra-${w.sys}`,
+        sev: 'idea',
+        icon: '♻',
+        text: `Hay restos sin remolcar en ${name(w.sys)} (se pierden en ${w.left} turnos): manda un carguero o una nave de construcción.`,
+        go: { kind: 'sys', id: w.sys },
+      });
+  const draft = gu(g).legions.filter((l) => !l.recruited);
+  if (draft.length) out.push({ id: 'legion-borrador', sev: 'idea', icon: '⚔', text: `${draft[0].name} sigue en borrador: complétala y recrútala en Roca Negra.`, go: { kind: 'guerra' } });
   // política
   const P = pol(g);
   if (P.upkeep && P.upkeep.paid < P.upkeep.total)

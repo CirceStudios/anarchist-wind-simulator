@@ -115,6 +115,19 @@ export const navalRank = (xp = 0) => NAVAL_XP.filter((t) => xp >= t).length - 1;
 const EPITHETS = ['la Imparable', 'Rompecadenas', 'la Sin Amo', 'Devoraflotas', 'la Que No Se Rinde', 'Martillo del Vacío', 'la Pesadilla de la Armada', 'Viento de Fuego'];
 export const epithet = (id: string) => EPITHETS[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % EPITHETS.length];
 
+/** Aplica una plantilla al casco base (lo usa el combate naval). */
+export function applyTpl(h: HullDef, slots: string[] | undefined, hullPct = 100): HullDef {
+  const out: HullDef = { ...h, weapons: [...h.weapons] };
+  for (const s of slots ?? []) {
+    if (s === 'laser') out.weapons.push({ kind: 'riel', dmg: 6, range: 300, cd: 1.8 } as Weapon);
+    if (s === 'cinetico') out.weapons.push({ kind: 'cinetico', dmg: 5, range: 170, cd: 0.9 } as Weapon);
+    if (s === 'misiles') out.weapons.push({ kind: 'misil', dmg: 9, range: 300, cd: 3.2 } as Weapon);
+    if (s === 'escudo') out.shield = Math.round(out.shield * 1.25 + 4);
+    if (s === 'blindaje') out.hp = Math.round(out.hp * 1.2);
+  }
+  out.hp = Math.max(1, Math.round((out.hp * hullPct) / 100));
+  return out;
+}
 // ───────── la simulación ─────────
 export interface NavalSide {
   name: string;
@@ -127,7 +140,16 @@ export interface NavalRecord {
   turn: number;
   where: string;
   seed: number;
-  ours: { name: string; ships: Partial<Record<ShipCls, number>>; mods: Partial<Record<ModKind, number>>; rank: number; tech?: { hp: number; hit: number } };
+  ours: {
+    name: string;
+    ships: Partial<Record<ShipCls, number>>;
+    mods: Partial<Record<ModKind, number>>;
+    rank: number;
+    tech?: { hp: number; hit: number };
+    tpl?: Partial<Record<string, string[]>>; // taller naval: huecos de cada clase
+    hull?: number; // integridad de los cascos al empezar
+    edge?: number; // tecnología xenos interceptada a esta facción
+  };
   theirs: { name: string; fac: EnemyFac; hulls: number[]; lvl?: number; doc?: string[] }; // doc: doctrinas de su facción (fase G) // lvl: nivel tecnológico enemigo (+10 % de casco cada uno)
   result?: NavalResult;
 }
@@ -189,9 +211,13 @@ function build(rec: NavalRecord): Ent[] {
   let id = 0;
   const ours = Object.entries(rec.ours.ships).flatMap(([c, n]) => Array.from({ length: n ?? 0 }, () => c as ShipCls));
   ours.forEach((c, i) => {
-    const h = HULLS[c];
+    const h = rec.ours.tpl?.[c] || rec.ours.hull !== undefined ? applyTpl(HULLS[c], rec.ours.tpl?.[c], rec.ours.hull ?? 100) : HULLS[c];
     const combat = !h.civil;
-    const ws: (Weapon & { t: number })[] = h.weapons.map((w) => ({ ...w, dmg: w.dmg * (w.kind === 'misil' ? 1 + 0.3 * (m.misiles ?? 0) : 1) * (1 + 0.06 * rk), t: 0.5 + (i % 5) * 0.3 }));
+    const ws: (Weapon & { t: number })[] = h.weapons.map((w) => ({
+      ...w,
+      dmg: w.dmg * (w.kind === 'misil' ? 1 + 0.3 * (m.misiles ?? 0) : 1) * (1 + 0.06 * rk) * (rec.ours.edge ?? 1),
+      t: 0.5 + (i % 5) * 0.3,
+    }));
     if (combat && (m.riel ?? 0) > 0 && h.str >= 2) ws.push({ kind: 'riel', dmg: 8 * (m.riel ?? 0) * (1 + 0.06 * rk), range: 400, cd: 4, t: 1 + (i % 3) });
     const sh = h.shield * (1 + 0.25 * (m.escudos ?? 0));
     const hp = h.hp * (1 + 0.05 * rk + (rec.ours.tech?.hp ?? 0) / 100);

@@ -5,6 +5,7 @@
 // - PLANES: cada pocos turnos elige una orden (expandirse, fortificar un paso, incursión, conquista, rearme, caza,
 //   ¡Waaagh!, traición…). El código calcula las opciones legales y una elección de reserva; DeepSeek, con el carácter
 //   del líder, elige entre ellas y escribe su «orden del día». La ejecución es determinista (no toca el RNG de batallas).
+import { defenseOf } from './guerra';
 import { pol } from './politica';
 import { piracy } from './logistica';
 import { galaxy, gstate, log, ownerOf, garrisonOf, save, visibleSet, type GRes, type GState } from './estado';
@@ -268,13 +269,14 @@ function candidates(g: GState, f: Rival): Cand[] {
   // un Rey sin respeto huele a sangre: sus enemigos se envalentonan
   const weak = Math.max(0, (50 - pol(g).respect) / 10);
   if (war && mine.length) {
-    const tgt = [...mine].sort((x, y) => near[x] - near[y] || gal.byId[y].wealth - gal.byId[x].wealth);
+    // los mundos bien guarnecidos espantan: buscan el más cercano y peor defendido
+    const tgt = [...mine].sort((x, y) => near[x] - near[y] || defenseOf(g, x) - defenseOf(g, y) || gal.byId[y].wealth - gal.byId[x].wealth);
     add({
       orden: 'incursion',
       target: tgt[0],
       foe: 'anarquia',
       text: `lanzar una incursión de saqueo contra ${name(tgt[0])}`,
-      score: 2 + p.agresion / 12 + p.codicia / 20 + rc / 15 + (agenda === 'saqueo' || agenda === 'cruzada' ? 3 : 0) + Math.min(4, g.threat / 8) + weak,
+      score: 2 + p.agresion / 12 + p.codicia / 20 + rc / 15 + (agenda === 'saqueo' || agenda === 'cruzada' ? 3 : 0) + Math.min(4, g.threat / 8) + weak - defenseOf(g, tgt[0]) / 4,
       dur: 7,
     });
     const conq = tgt.filter((id) => id !== gal.home && near[id] === 1);
@@ -283,8 +285,8 @@ function candidates(g: GState, f: Rival): Cand[] {
         orden: 'conquista',
         target: conq[0],
         foe: 'anarquia',
-        text: `arrebatar ${name(conq[0])} a los anarquistas`,
-        score: 2 + p.agresion / 10 + p.ambicion / 15 + rc / 12 + (agenda === 'cruzada' ? 4 : 0) + weak,
+        text: `arrebatar ${name(conq[0])} a los anarquistas (defensa ${defenseOf(g, conq[0])})`,
+        score: 2 + p.agresion / 10 + p.ambicion / 15 + rc / 12 + (agenda === 'cruzada' ? 4 : 0) + weak - defenseOf(g, conq[0]) / 2,
         dur: 8,
       });
     // cazar flotas anarquistas cerca de su territorio
@@ -468,18 +470,28 @@ function moveRaids(g: GState, notes: string[]) {
         continue;
       }
     }
+    // la guarnición desgasta a los asediadores (búnkeres, antiaéreos, escudo, minas, legiones)
+    const dfn = defenseOf(g, p.at);
+    if (dfn >= 3 && (p.stay ?? 0) >= 1) {
+      p.str -= Math.floor(dfn / 3);
+      if (p.str <= 0) {
+        s.patrols = s.patrols.filter((x) => x !== p);
+        notes.push(`🛡 La guarnición de ${gal.byId[p.at].name} aniquila a los asediadores de ${facName(p.fac as Fac)}.`);
+        continue;
+      }
+    }
     p.stay = (p.stay ?? 0) + 1;
     const plan = ag(g).plan[p.fac as Rival];
     const r = tr(g, `saqueo-${p.id}`);
     if (p.stay === 1) {
       const ks = (['ceramita', 'alimentos', 'armas', 'oro', 'agua', 'explosivos'] as GRes[]).sort(() => r() - 0.5).slice(0, 3);
-      const got = ks.map((k) => [k, Math.floor(g.res[k] * (0.1 + p.str / 60))] as const).filter(([, v]) => v > 0);
+      const got = ks.map((k) => [k, Math.floor(g.res[k] * (0.1 + p.str / 60) * Math.max(0.2, 1 - dfn * 0.06))] as const).filter(([, v]) => v > 0);
       for (const [k, v] of got) g.res[k] -= v;
       notes.push(
         `🔥 ¡${gal.byId[p.at].name} es saqueado por ${facName(p.fac as Fac)}! Pierdes ${got.map(([k, v]) => `${v} ${k}`).join(', ') || 'poca cosa'}. Manda naves de combate o construye baterías.`,
       );
       log(g, 'imperio', `Saqueo de ${gal.byId[p.at].name}.`);
-    } else if (p.stay >= 2 && plan && (plan.orden === 'conquista' || plan.orden === 'traicion' || plan.orden === 'waaagh') && p.at !== gal.home && p.str >= 4) {
+    } else if (p.stay >= 2 && plan && (plan.orden === 'conquista' || plan.orden === 'traicion' || plan.orden === 'waaagh') && p.at !== gal.home && p.str >= 4 + dfn / 2) {
       g.owner[p.at] = p.fac as Fac;
       g.garrison[p.at] = 2;
       notes.push(`💀 ${gal.byId[p.at].name} ha caído en manos de ${facName(p.fac as Fac)}. Tendrás que reconquistarlo.`);
