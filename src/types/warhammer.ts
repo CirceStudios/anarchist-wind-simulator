@@ -361,7 +361,13 @@ export type DeploymentMapType =
   | 'Dawn of War'
   | 'Search and Destroy'
   | 'Crucible of Battle'
-  | 'Sweeping Engagement';
+  | 'Sweeping Engagement'
+  // Cruzada: abordajes y asaltos (asimétricos)
+  | 'Carguero Clase Gélida'
+  | 'Crucero de Escolta'
+  | 'Muelle Orbital'
+  | 'Distrito del Diezmo'
+  | 'Muralla de la Colmena';
 
 export interface TrainingScenario {
   id: string;

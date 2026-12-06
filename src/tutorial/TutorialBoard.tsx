@@ -1,3 +1,4 @@
+import { CRUSADE_MAPS, CrusadeMapName } from '../data/crusadeMaps';
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { generateCoherentClusterOffsets } from '../engine/combatEngine';
 import { DeploymentMapType, ObjectiveMarker, TerrainZone } from '../types/warhammer';
@@ -39,6 +40,7 @@ const ZONES: Record<DeploymentMapType, { P: string; E: string; lp: Pos; le: Pos 
   'Sweeping Engagement': { P: 'M0 0H16V22H20V44H0Z', E: 'M40 0H60V44H44V22H40Z', lp: { x: 9, y: 42 }, le: { x: 51, y: 42 } },
   'Crucible of Battle': { P: 'M0 0H30L0 44Z', E: 'M60 0V44H30Z', lp: { x: 6, y: 3 }, le: { x: 54, y: 42 } },
   'Search and Destroy': { P: 'M0 0H30V13A9 9 0 0 0 21 22H0Z', E: 'M60 44H30V31A9 9 0 0 0 39 22H60Z', lp: { x: 8, y: 3 }, le: { x: 52, y: 42 } },
+  ...(Object.fromEntries(Object.entries(CRUSADE_MAPS).map(([k, m]) => [k, m.zone])) as Record<CrusadeMapName, { P: string; E: string; lp: Pos; le: Pos }>),
 };
 
 const RING_COLORS: Record<Ring['color'], string> = {

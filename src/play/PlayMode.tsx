@@ -10,6 +10,8 @@ import StratagemMenu from './StratagemMenu';
 import { backfill, ingest, learnAbout, loadArchive, setLiveSession } from './archivo';
 import Expediente from './Expediente';
 import Templo from './Templo';
+import Cruzada from './Cruzada';
+import { briefing, resolveBattle } from './cruzada';
 import { boonLabel, consumeBoons, GOD_INFO, GODS, judge, loadTemple, Verdict } from './templo';
 import { recordVeterans, vetsForBattle } from './veteranos';
 import type { BattleMemory } from './cogitatorAI';
@@ -60,6 +62,11 @@ const MAP_NAME: Record<DeploymentMapType, string> = {
   'Search and Destroy': 'Search and Destroy (esquinas)',
   'Crucible of Battle': 'Crucible of Battle (diagonal)',
   'Sweeping Engagement': 'Sweeping Engagement (escalonado)',
+  'Carguero Clase Gélida': 'Carguero Clase Gélida (abordaje)',
+  'Crucero de Escolta': 'Crucero de Escolta (abordaje)',
+  'Muelle Orbital': 'Muelle Orbital (atraque)',
+  'Distrito del Diezmo': 'Distrito del Diezmo (ciudad)',
+  'Muralla de la Colmena': 'Muralla de la Colmena (asedio)',
 };
 
 function loadConfig(): BattleConfig {
@@ -147,6 +154,8 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
   const [report, setReport] = useState<BattleRecord | null>(null);
   const [verdict, setVerdict] = useState<Verdict | null>(null); // el juicio de los dioses de la última batalla
   const [vetNotes, setVetNotes] = useState<string[]>([]); // ascensos, caídos y disformidad de la última batalla
+  const [crusadeNotes, setCrusadeNotes] = useState<string[]>([]); // lo que la batalla cambia en la Cruzada
+  const [cruzada, setCruzada] = useState(false); // pantalla de la Cruzada abierta
   const quiet = useRef(false); // tras deshacer, no repetir sonidos ni redobles
   const [speed, setSpeedState] = useState<Speed>(() => loadSpeed());
   const setSpeed = (v: Speed) => {
@@ -283,9 +292,10 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
     }
     setVerdict(null);
     setVetNotes([]);
+    setCrusadeNotes([]);
     const sc = SCENARIOS[cfg.scenario];
     const dif = cfg.brain === 'deepseek' ? STYLES[cfg.aiStyle ?? 'beligerante'].difficulty : difficulty; // el estilo del Cogitador marca la dificultad
-    const s = new Session(Math.floor(Math.random() * 2 ** 31), nextMission(chronicle, sc.faction, commanderFor(sc.faction).name), dif, cfg);
+    const s = new Session(Math.floor(Math.random() * 2 ** 31), (cfg.crusade && briefing(cfg.map)) || nextMission(chronicle, sc.faction, commanderFor(sc.faction).name), dif, cfg);
     sessionRef.current = s;
     setReplay(null);
     replayRef.current = null;
@@ -510,7 +520,10 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
       void loadTemple().then(() => setVerdict(judge(sum))); // el juicio de los dioses
       void learnAbout('cadete', 'cogitador', sum, PERSONA).catch(() => {});
     });
-    void loadTemple().then(() => setVetNotes(recordVeterans(g, rec.mvp)));
+    void loadTemple().then(() => {
+      setVetNotes(recordVeterans(g, rec.mvp)); // primero los caídos…
+      if (g.cfg.crusade) setCrusadeNotes(resolveBattle(g)); // …y luego la campaña (botín, conquistas, turno del sector)
+    });
     setChronicle(ch);
     setReport(rec);
     storeReplay(session, `${rec.result.toUpperCase()} ${g.vp.P}-${g.vp.E} contra ${sc.faction} · ${g.cfg.map}`);
@@ -671,7 +684,18 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
 
   if (screen === 'setup') {
     return (
+      <>
+        {cruzada && (
+          <Cruzada
+            onClose={() => setCruzada(false)}
+            onLaunch={(o) => {
+              setCruzada(false);
+              start(o);
+            }}
+          />
+        )}
       <Setup
+        onCrusade={() => setCruzada(true)}
         chronicle={chronicle}
         difficulty={difficulty}
         setDifficulty={setDifficulty}
@@ -700,6 +724,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
           setChronicle(ch);
         }}
       />
+      </>
     );
   }
 
@@ -707,7 +732,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
     <div className="flex min-h-screen flex-col bg-[#0E1318] text-slate-100 lg:h-screen lg:overflow-hidden">
       <header className="flex flex-wrap items-center gap-2 border-b border-white/10 bg-black/30 px-3 py-1">
         <div className="font-display text-lg font-bold uppercase tracking-wider text-red-400">
-          The Anarchist Wind <span className="text-slate-400">· {replay ? 'Repetición' : 'Partida libre'}{b ? ` contra ${b.scenario.faction}` : ''}</span>
+          The Anarchist Wind <span className="text-slate-400">· {replay ? 'Repetición' : b?.cfg.crusade ? 'Cruzada' : 'Partida libre'}{b ? ` contra ${b.scenario.faction}` : ''}</span>
         </div>
         {g && (
           <div className="flex flex-1 flex-wrap items-center gap-2 text-sm">
@@ -888,6 +913,11 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
                 report={report}
                 verdict={verdict}
                 vetNotes={vetNotes}
+                crusadeNotes={crusadeNotes}
+                onCrusade={() => {
+                  setScreen('setup');
+                  setCruzada(true);
+                }}
                 chronicle={chronicle}
                 onAgain={() => setScreen('setup')}
                 onReplay={() => replays[0] && watch(replays[0])}
@@ -1233,6 +1263,7 @@ function UnitPanel({ g, id, actions, onAction }: { g: Game; id: string; actions:
 }
 
 function Setup({
+  onCrusade,
   chronicle,
   difficulty,
   setDifficulty,
@@ -1251,6 +1282,7 @@ function Setup({
   onAdvanced,
   onRename,
 }: {
+  onCrusade: () => void;
   chronicle: Chronicle;
   difficulty: Difficulty;
   setDifficulty: (d: Difficulty) => void;
@@ -1303,6 +1335,13 @@ function Setup({
               title="Habla con los cuatro Dioses del Caos, pacta bendiciones y expía maldiciones"
             >
               🜏 Templo
+            </button>
+            <button
+              onClick={onCrusade}
+              className="rounded-lg border border-amber-500/60 bg-amber-950/70 px-3 py-1.5 text-sm font-bold text-amber-200 hover:bg-amber-900"
+              title="La campaña: el sector Ceniza-Austral, sus rutas de comercio y tu ascenso"
+            >
+              🌌 Cruzada
             </button>
             <button
               onClick={() => {
@@ -1594,6 +1633,8 @@ function EndScreen({
   report,
   verdict,
   vetNotes,
+  crusadeNotes,
+  onCrusade,
   chronicle,
   onAgain,
   onReplay,
@@ -1603,6 +1644,8 @@ function EndScreen({
   report: BattleRecord;
   verdict: Verdict | null;
   vetNotes: string[];
+  crusadeNotes: string[];
+  onCrusade: () => void;
   chronicle: Chronicle;
   onAgain: () => void;
   onReplay: () => void;
@@ -1677,6 +1720,19 @@ function EndScreen({
         <div className="mt-3">
           <ExamCard report={examReport()} />
         </div>
+        {g.cfg.crusade && (
+          <div className="mt-3 rounded-xl border border-red-700/50 bg-red-950/25 p-3">
+            <div className="mb-1 font-display text-sm font-bold uppercase tracking-wider text-red-300">🌌 La Cruzada</div>
+            {crusadeNotes.map((n, i) => (
+              <div key={i} className="text-[12px] text-red-100/90">
+                {n}
+              </div>
+            ))}
+            <button onClick={onCrusade} className="mt-2 rounded-lg bg-red-700 px-4 py-2 text-sm font-bold hover:bg-red-600">
+              🌌 Volver al mapa del sector
+            </button>
+          </div>
+        )}
         {vetNotes.length > 0 && (
           <div className="mt-3 rounded-xl border border-amber-700/50 bg-amber-950/20 p-3">
             <div className="mb-1 font-display text-sm font-bold uppercase tracking-wider text-amber-300">⚔ La Legión</div>

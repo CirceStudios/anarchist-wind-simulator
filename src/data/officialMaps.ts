@@ -13,6 +13,7 @@
 //    rojo no quedaría arriba a la izquierda, que es donde el motor de la app pone
 //    tu zona; por eso estos dos mapas se ven como la imagen en espejo del oficial.
 import { DeploymentMapType, ObjectiveMarker, RuinWallStyle, TerrainZone } from '../types/warhammer';
+import { CRUSADE_MAPS, isCrusadeMap } from './crusadeMaps';
 
 type Corner = 'L_TOP_LEFT' | 'L_TOP_RIGHT' | 'L_BOTTOM_LEFT' | 'L_BOTTOM_RIGHT';
 
@@ -323,7 +324,7 @@ function toLandscape(m: PortraitMap): { terrain: TerrainZone[]; objectives: Obje
   return { terrain, objectives };
 }
 
-const MAPS: Record<DeploymentMapType, PortraitMap> = {
+const MAPS: Partial<Record<DeploymentMapType, PortraitMap>> = {
   'Hammer and Anvil': HAMMER_AND_ANVIL,
   'Sweeping Engagement': HAMMER_AND_ANVIL,
   'Dawn of War': DAWN_OF_WAR,
@@ -332,9 +333,11 @@ const MAPS: Record<DeploymentMapType, PortraitMap> = {
 };
 
 export function officialTerrain(map: DeploymentMapType): TerrainZone[] {
-  return toLandscape(MAPS[map]).terrain;
+  if (isCrusadeMap(map)) return CRUSADE_MAPS[map].terrain.map((t) => ({ ...t }));
+  return toLandscape(MAPS[map] ?? HAMMER_AND_ANVIL).terrain;
 }
 
 export function officialObjectives(map: DeploymentMapType): ObjectiveMarker[] {
-  return toLandscape(MAPS[map]).objectives;
+  if (isCrusadeMap(map)) return CRUSADE_MAPS[map].objectives.map((o) => ({ ...o }));
+  return toLandscape(MAPS[map] ?? HAMMER_AND_ANVIL).objectives;
 }

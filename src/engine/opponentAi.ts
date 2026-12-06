@@ -1,3 +1,4 @@
+import { CRUSADE_MAPS, isCrusadeMap } from '../data/crusadeMaps';
 import { ANARCHIST_WIND_UNITS } from '../data/anarchistWindArmy';
 import {
   BOARD_HEIGHT_INCHES,
@@ -72,6 +73,7 @@ export function isPositionInDeploymentZone(
     return false;
   }
 
+  if (isCrusadeMap(map)) return CRUSADE_MAPS[map].inZone(pos.x, pos.y, side === 'FRIENDLY' ? 'P' : 'E');
   if (map === 'Hammer and Anvil') {
     return side === 'FRIENDLY' ? pos.x <= 18 : pos.x >= 42;
   }

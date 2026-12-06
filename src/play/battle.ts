@@ -49,6 +49,9 @@ export interface BattleConfig {
   codex11?: boolean; // códice de 11ª: perfiles nuevos, Pacto Oscuro antes de atacar, Combat Doctrines y destacamentos del rival (partidas antiguas: no)
   modelRange?: boolean; // cada miniatura mide su alcance: las armas de las que no llegan no disparan (partidas antiguas: no)
   heavyInRuins?: boolean; // 11ª: todas las unidades pueden atravesar ruinas y quedarse dentro (partidas guardadas antiguas: no)
+  crusade?: string; // Cruzada: la batalla preparada en la campaña a la que pertenece
+  army?: string[]; // Cruzada: solo estas unidades tuyas (las demás están caídas o en otra parte)
+  foes?: string[]; // Cruzada: solo estas unidades rivales (escoltas de convoy, guarniciones pequeñas)
   vets?: Record<string, string[]>; // tu legión: mejoras del árbol y secuelas de cada unidad (claves de vetFx)
   boons?: string[]; // Templo de la Herejía: bendiciones (k+ t+ n+ s+) y maldiciones (k- t- n- s-) de los dioses para el Caos
 }
@@ -324,9 +327,13 @@ let current: Battle | null = null;
 export function setBattle(raw: BattleConfig): Battle {
   // configuraciones guardadas por versiones anteriores no traen todo
   const cfg: BattleConfig = { ...DEFAULT_CONFIG, ...raw, loadout: { ...DEFAULT_CONFIG.loadout, ...raw.loadout }, mission: { ...DEFAULT_MISSION, ...raw.mission } };
-  const scenario = SCENARIOS[cfg.scenario] ?? SCENARIOS[0];
+  const base = SCENARIOS[cfg.scenario] ?? SCENARIOS[0];
+  // Cruzada: fuerzas parciales (sin cambiar nada en las partidas que no lo piden)
+  const scenario = cfg.foes?.length ? { ...base, enemies: base.enemies.filter((e) => cfg.foes!.includes(e.id)) } : base;
   const tutorialLabels = Object.fromEntries(BOARD_UNITS.map((u) => [u.id, u.label]));
-  const friendly = BOARD_UNITS.filter((u) => u.side === 'FRIENDLY');
+  const friendly = BOARD_UNITS.filter((u) => u.side === 'FRIENDLY' && (!cfg.army?.length || cfg.army.includes(u.id))).map((u) =>
+    u.attachedTo && cfg.army?.length && !cfg.army.includes(u.attachedTo) ? { ...u, attachedTo: undefined } : u,
+  );
   const enemies: BoardUnitInfo[] = scenario.enemies.map((e) => ({
     id: e.id,
     label: tutorialLabels[e.id] ?? shortName(e.name),

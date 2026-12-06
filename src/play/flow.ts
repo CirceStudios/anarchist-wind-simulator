@@ -1,3 +1,4 @@
+import { CRUSADE_MAPS, isCrusadeMap } from '../data/crusadeMaps';
 // Desarrollo de la partida libre como generadores: cada `yield` es un momento que la
 // interfaz enseña (una tirada, una pregunta, un clic en el tablero...). Así el turno
 // rival, las decisiones a mitad de acción y los combates se leen como una secuencia.
@@ -1386,6 +1387,7 @@ function placeAt(g: Game, id: string, p: Pos) {
 export function zoneText(side: Side): string {
   const map = battle().cfg.map;
   const caos = side === 'P';
+  if (isCrusadeMap(map)) return `${map}: ${CRUSADE_MAPS[map].zoneText[caos ? 'P' : 'E']} (coordenadas en pulgadas). La unidad entera (todas sus peanas) debe quedar dentro.`;
   const t: Record<string, string> = {
     'Hammer and Anvil': caos ? 'franja izquierda: x de 0 a 18' : 'franja derecha: x de 42 a 60',
     'Dawn of War': caos ? 'franja superior: y de 0 a 12' : 'franja inferior: y de 32 a 44',

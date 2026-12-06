@@ -1,0 +1,687 @@
+// 🌌 Pantalla de la Cruzada: mapa del sector (estilo de los tableros: pizarra, rejilla y ámbar), rutas de comercio con
+// sus convoyes, emboscadas, planetas, tus dos legiones, las victorias posibles y el parte de guerra.
+import { useEffect, useMemo, useState } from 'react';
+import type { BattleConfig } from './battle';
+import {
+  allRoutes,
+  ASSAULT_COST,
+  assaultBlock,
+  available,
+  bagText,
+  BIRTH,
+  bombard,
+  BOMBARD_COST,
+  buildDyson,
+  buyFleet,
+  cancelPending,
+  canPay,
+  crusade,
+  CState,
+  DYSON,
+  dysonBlock,
+  ESCORT_NAME,
+  escortOf,
+  FAC_INFO,
+  feedWarp,
+  garrisonForce,
+  LEGIONS,
+  MARKET_COST,
+  mine,
+  P,
+  planetInReach,
+  planetName,
+  PLANETS,
+  prepare,
+  raidBlock,
+  raidForce,
+  recruit,
+  RECRUIT_COST,
+  RES,
+  RES_INFO,
+  Route,
+  routeById,
+  routeInReach,
+  routeMid,
+  SECTORS,
+  startCrusade,
+  abandonCrusade,
+  THREAT_LEVELS,
+  threatLevel,
+  TYPE_NAME,
+  unitTag,
+  victories,
+  tier,
+  TIERS,
+  MISSIONS,
+  KIND_NAME,
+  strikeBlock,
+  missionForce,
+  TARGETS,
+  assassinBlock,
+  mapFor,
+  Kind,
+} from './cruzada';
+import { loadTemple, onTemple, temple } from './templo';
+import { legion, reviveCost, unitName, warp } from './veteranos';
+import { SCENARIOS } from './battle';
+
+type Sel = { k: 'route'; id: string } | { k: 'planet'; id: string } | null;
+
+function useTick() {
+  const [, set] = useState(0);
+  useEffect(() => onTemple(() => set((n) => n + 1)), []);
+}
+
+const W = 122;
+const H = 74;
+
+function SectorMap({ c, sel, setSel }: { c: CState; sel: Sel; setSel: (s: Sel) => void }) {
+  const routes = allRoutes(c);
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="h-full w-full select-none" style={{ background: '#121921' }}>
+      <defs>
+        <pattern id="cz-g1" width="2" height="2" patternUnits="userSpaceOnUse">
+          <path d="M2 0H0V2" fill="none" stroke="rgba(148,163,184,0.06)" strokeWidth="0.08" />
+        </pattern>
+        <pattern id="cz-g6" width="12" height="12" patternUnits="userSpaceOnUse">
+          <path d="M12 0H0V12" fill="none" stroke="rgba(148,163,184,0.14)" strokeWidth="0.12" />
+        </pattern>
+        <radialGradient id="cz-glow">
+          <stop offset="0%" stopColor="#dc2626" stopOpacity="0.55" />
+          <stop offset="100%" stopColor="#dc2626" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <rect width={W} height={H} fill="url(#cz-g1)" />
+      <rect width={W} height={H} fill="url(#cz-g6)" />
+      {/* sectores */}
+      {[47, 86].map((x) => (
+        <line key={x} x1={x} y1={1} x2={x} y2={H - 1} stroke="rgba(217,119,6,0.35)" strokeWidth="0.25" strokeDasharray="1.2 1" />
+      ))}
+      {SECTORS.map((s, i) => (
+        <text key={s} x={[2, 49, 88][i]} y={H - 1.6} fontSize="1.35" fill="rgba(245,158,11,0.55)" style={{ letterSpacing: '0.25em', textTransform: 'uppercase' }}>
+          {['I', 'II', 'III'][i]} · {s}
+        </text>
+      ))}
+      {/* el frente de la gran guerra */}
+      <g opacity={0.5}>
+        <path d={`M ${66 + c.front / 12} 2 Q ${63 + c.front / 10} 36 ${66 + c.front / 12} 70`} fill="none" stroke="#f43f5e" strokeWidth="0.35" strokeDasharray="0.6 0.6" />
+        <text x={66 + c.front / 12 + 1} y={4} fontSize="1.4" fill="#fda4af">
+          frente T'au–Imperio
+        </text>
+      </g>
+      {/* rutas */}
+      {routes.map((r, i) => {
+        const a = P[r.a];
+        const b = P[r.b];
+        const reach = routeInReach(c, r);
+        const isSel = sel?.k === 'route' && sel.id === r.id;
+        const col = FAC_INFO[r.owner].color;
+        const m = routeMid(r);
+        const e = escortOf(c, r);
+        return (
+          <g key={r.id} onClick={() => setSel({ k: 'route', id: r.id })} className="cursor-pointer">
+            <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="transparent" strokeWidth="3" />
+            <line
+              x1={a.x}
+              y1={a.y}
+              x2={b.x}
+              y2={b.y}
+              stroke={col}
+              strokeOpacity={isSel ? 0.95 : reach ? 0.6 : 0.25}
+              strokeWidth={isSel ? 0.55 : 0.35}
+              strokeDasharray={r.temp ? '0.5 0.5' : '1.6 0.9'}
+            />
+            {/* el convoy en marcha */}
+            <circle r={0.7} fill={col}>
+              <animateMotion dur={`${9 + (i % 5) * 2}s`} repeatCount="indefinite" path={`M${a.x},${a.y} L${b.x},${b.y} L${a.x},${a.y}`} />
+            </circle>
+            {/* punto de emboscada */}
+            {reach && (
+              <g transform={`translate(${m.x},${m.y})`}>
+                <rect x={-1.5} y={-1.5} width={3} height={3} transform="rotate(45)" fill={isSel ? '#F59E0B' : '#0b1016'} stroke="#F59E0B" strokeWidth="0.25" />
+                <text y={0.6} fontSize="1.6" textAnchor="middle" fill={isSel ? '#0b1016' : '#F59E0B'}>
+                  ⚔
+                </text>
+                <text y={3.4} fontSize="1.25" textAnchor="middle" fill="rgba(245,158,11,0.85)">
+                  {r.name} · {ESCORT_NAME[e]}
+                </text>
+              </g>
+            )}
+          </g>
+        );
+      })}
+      {/* planetas */}
+      {PLANETS.map((p) => {
+        const owner = c.owner[p.id];
+        const col = FAC_INFO[owner].color;
+        const isSel = sel?.k === 'planet' && sel.id === p.id;
+        const r = p.capital ? 2.2 : p.type === 'asteroide' ? 1.2 : 1.6;
+        const reach = planetInReach(c, p.id);
+        return (
+          <g key={p.id} onClick={() => setSel({ k: 'planet', id: p.id })} className="cursor-pointer">
+            {owner === 'anarquia' && <circle cx={p.x} cy={p.y} r={r * 3.2} fill="url(#cz-glow)" />}
+            {reach && <circle cx={p.x} cy={p.y} r={r + 1.2} fill="none" stroke="#F59E0B" strokeWidth="0.2" strokeDasharray="0.6 0.5" />}
+            <circle cx={p.x} cy={p.y} r={r} fill={col} fillOpacity={owner === 'libre' ? 0.35 : 0.9} stroke={isSel ? '#fff' : '#0b1016'} strokeWidth={isSel ? 0.45 : 0.3} />
+            {p.capital && <circle cx={p.x} cy={p.y} r={r + 0.6} fill="none" stroke={col} strokeWidth="0.2" />}
+            <text x={p.x} y={p.y - r - 0.8} fontSize="1.45" textAnchor="middle" fill={owner === 'anarquia' ? '#fca5a5' : '#cbd5e1'} style={{ fontWeight: owner === 'anarquia' ? 700 : 400 }}>
+              {planetName(c, p.id)}
+            </text>
+            {(c.garrison[p.id] ?? 0) > 0 && owner !== 'anarquia' && (
+              <text x={p.x} y={p.y + r + 1.8} fontSize="1.2" textAnchor="middle" fill="rgba(203,213,225,0.6)">
+                {'▮'.repeat(c.garrison[p.id])}
+              </text>
+            )}
+            {c.defense === p.id && (
+              <text x={p.x + r + 0.6} y={p.y} fontSize="2" fill="#f87171">
+                ⚠
+              </text>
+            )}
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+function ForcePicker({ max, onGo, label }: { max?: number; onGo: (army: string[]) => void; label: string }) {
+  const av = available();
+  const [pick, setPick] = useState<string[]>(av.slice(0, max ?? av.length));
+  const toggle = (id: string) => setPick((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  return (
+    <div className="mt-2 space-y-1">
+      <div className="text-[11px] uppercase tracking-wider text-slate-400">Fuerza de ataque (lo que pierdas, perdido queda)</div>
+      {LEGIONS.map((l) => (
+        <div key={l.id}>
+          <div className={`text-[10px] font-bold uppercase tracking-wider ${l.id === 'rey' ? 'text-red-300' : 'text-fuchsia-300'}`}>{l.name}</div>
+          {l.units.map((id) => {
+            const ok = av.includes(id);
+            return (
+              <label key={id} className={`flex items-center gap-2 text-[12px] ${ok ? '' : 'opacity-40'}`}>
+                <input type="checkbox" disabled={!ok} checked={pick.includes(id)} onChange={() => toggle(id)} />
+                {ok ? unitTag(id) : `☠ ${unitName(id)} (caída)`}
+              </label>
+            );
+          })}
+        </div>
+      ))}
+      <button disabled={!pick.length} onClick={() => onGo(pick)} className="mt-1 w-full rounded-lg bg-red-700 px-3 py-2 text-sm font-bold hover:bg-red-600 disabled:opacity-40">
+        {label} ({pick.length} unidades)
+      </button>
+    </div>
+  );
+}
+
+function Detail({ c, sel, launch }: { c: CState; sel: Sel; launch: (over: Partial<BattleConfig>) => void }) {
+  const [msg, setMsg] = useState('');
+  useEffect(() => setMsg(''), [sel]);
+  if (c.defense) {
+    return (
+      <div className="space-y-2">
+        <div className="font-display text-lg font-bold uppercase text-red-300">⚠ Defensa de {planetName(c, c.defense)}</div>
+        <div className="text-sm text-slate-300">El Imperio ha desembarcado. Si no lo defiendes en tu próxima batalla, lo pierdes.</div>
+        <ForcePicker
+          label="⚔ Defender"
+          onGo={(army) => {
+            const o = prepare(c, 'defense', c.defense!, army);
+            if (o) launch(o);
+          }}
+        />
+      </div>
+    );
+  }
+  if (!sel) return <div className="text-sm text-slate-400">Elige una ruta (⚔ = punto de emboscada a tu alcance) o un planeta en el mapa.</div>;
+  if (sel.k === 'route') {
+    const r = routeById(c, sel.id) as Route | undefined;
+    if (!r) return null;
+    const e = escortOf(c, r);
+    const f = raidForce(c, r);
+    const block = raidBlock(c, r);
+    const sc = SCENARIOS.find((s) => s.faction === f.faction)!;
+    const foeNames = sc.enemies.filter((x) => f.foes.includes(x.id)).map((x) => x.name.replace(/\s*\(×\d+\)/, ''));
+    return (
+      <div className="space-y-2">
+        <div className="font-display text-lg font-bold uppercase" style={{ color: FAC_INFO[r.owner].color }}>
+          {r.name}
+        </div>
+        <div className="text-[12px] text-slate-400">
+          {planetName(c, r.a)} ⇄ {planetName(c, r.b)} · {FAC_INFO[r.owner].name}
+          {r.temp ? ` · solo hasta el turno ${r.temp - 1}` : ''}
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {r.cargo.map((k) => (
+            <span key={k} className="rounded border border-white/15 px-1.5 py-0.5 text-[12px]" style={{ color: RES_INFO[k].color }}>
+              {RES_INFO[k].sign} {RES_INFO[k].name}
+            </span>
+          ))}
+        </div>
+        <div className="text-[12px]">
+          Escolta <b className={e === 1 ? 'text-emerald-300' : e === 2 ? 'text-amber-300' : 'text-red-300'}>{ESCORT_NAME[e]}</b>: {foeNames.join(', ')} ({f.faction}).
+          <div className="text-slate-500">
+            Botín si vences: unos {8 + e * 6}–{13 + e * 6} de cada carga (la mitad si empatas). Mapa: {mapFor(c, 'raid', r.id)}.
+          </div>
+        </div>
+        {block ? (
+          <div className="text-[12px] text-amber-300">{block}</div>
+        ) : (
+          <ForcePicker
+            label="⚔ Apostarse y asaltar"
+            max={e + 2}
+            onGo={(army) => {
+              const o = prepare(c, 'raid', r.id, army);
+              if (o) launch(o);
+            }}
+          />
+        )}
+      </div>
+    );
+  }
+  const p = P[sel.id];
+  const owner = c.owner[p.id];
+  const block = assaultBlock(c, p.id);
+  const g = garrisonForce(c, p.id);
+  return (
+    <div className="space-y-2">
+      <div className="font-display text-lg font-bold uppercase" style={{ color: FAC_INFO[owner].color }}>
+        {planetName(c, p.id)}
+      </div>
+      <div className="text-[12px] text-slate-400">
+        {TYPE_NAME[p.type]}
+        {p.capital ? ' · capital' : ''} · {SECTORS[p.sector]} · {FAC_INFO[owner].name}
+        {c.liberated.includes(p.id) ? ' · gobernado en asamblea' : ''}
+      </div>
+      {p.id === BIRTH && !c.conquests && (
+        <div className="rounded border border-red-500/40 bg-red-950/40 px-2 py-1 text-[12px] text-red-200">Aquí nacerá The Anarchist Wind: al tomarlo se abren el comercio y la administración.</div>
+      )}
+      <div className="text-[12px]">Produce cada turno: {bagText(p.prod)}</div>
+      {owner !== 'anarquia' && owner !== 'libre' && (
+        <div className="text-[12px]">
+          Guarnición: {'▮'.repeat(c.garrison[p.id] ?? 0) || 'ninguna'} · {g.faction} ({g.foes.length} unidades)
+        </div>
+      )}
+      {owner === 'libre' && <div className="text-[12px]">Sin dueño: solo carroñeros orkos (2 unidades). Colonizarlo cuesta comida para los colonos.</div>}
+      {owner !== 'anarquia' && planetInReach(c, p.id) && owner !== 'libre' && (c.garrison[p.id] ?? 0) > 0 && (
+        <button
+          onClick={() => setMsg(bombard(p.id) ?? 'Bombardeo completado: −1 guarnición.')}
+          className="w-full rounded-lg border border-fuchsia-500/50 bg-fuchsia-950/40 px-3 py-1.5 text-[12px] font-bold text-fuchsia-200 hover:bg-fuchsia-900/60"
+        >
+          🎯 Circe: bombardeo de asedio (−1 guarnición · {bagText(BOMBARD_COST)})
+        </button>
+      )}
+      {msg && <div className="text-[12px] text-fuchsia-200">{msg}</div>}
+      <PlanetMissions c={c} id={p.id} launch={launch} assaultBlock={block} />
+    </div>
+  );
+}
+
+const PLANET_KINDS: { k: Kind; sign: string; label: string }[] = [
+  { k: 'skirmish', sign: '⚔', label: 'Escaramuza en territorio enemigo' },
+  { k: 'sack', sign: '🔥', label: 'Saqueo de ciudad' },
+  { k: 'groundDef', sign: '🧨', label: 'Desactivar defensas terrestres' },
+  { k: 'airDef', sign: '📡', label: 'Desactivar defensas antiaéreas' },
+  { k: 'assault', sign: '⚑', label: 'Asalto planetario' },
+];
+
+function PlanetMissions({ c, id, launch, assaultBlock: aBlock }: { c: CState; id: string; launch: (over: Partial<BattleConfig>) => void; assaultBlock: string | null }) {
+  const owner = c.owner[id];
+  const [k, setK] = useState<Kind | null>(null);
+  useEffect(() => setK(null), [id]);
+  if (owner === 'anarquia') return null;
+  const kinds = owner === 'libre' ? [{ k: 'assault' as Kind, sign: '⚑', label: 'Colonizar' }] : PLANET_KINDS;
+  const blockOf = (x: Kind) => (x === 'assault' ? aBlock : strikeBlock(c, id, x));
+  const sel = k ? kinds.find((x) => x.k === k) : null;
+  const force = k ? missionForce(c, id, owner === 'libre' ? 'claim' : k) : null;
+  return (
+    <div className="space-y-1">
+      <div className="text-[11px] uppercase tracking-wider text-slate-400">Misiones posibles</div>
+      {kinds.map((x) => {
+        const b = blockOf(x.k);
+        return (
+          <button
+            key={x.k}
+            onClick={() => setK(x.k)}
+            className={`flex w-full items-center gap-2 rounded-md border px-2 py-1 text-left text-[12px] ${k === x.k ? 'border-amber-400/70 bg-amber-500/10' : 'border-white/10 hover:bg-white/5'} ${b ? 'opacity-50' : ''}`}
+            title={b ?? ''}
+          >
+            <span>{x.sign}</span>
+            <span className="flex-1">{x.label}</span>
+            {b && <span className="text-[10px] text-slate-500">🔒</span>}
+          </button>
+        );
+      })}
+      {sel && (
+        <div className="mt-1 rounded-md border border-white/10 bg-black/30 p-2 text-[12px]">
+          <div className="text-slate-300">
+            Mapa: <b>{mapFor(c, k!, id)}</b> · Rival: {force?.faction} ({force?.foes.length} unidades)
+          </div>
+          <div className="text-slate-500">{MISSIONS.find((m) => m.id === k || (k === 'assault' && m.id === 'assault'))?.text}</div>
+          {blockOf(k!) ? (
+            <div className="text-amber-300">{blockOf(k!)}</div>
+          ) : (
+            <ForcePicker
+              label={`${sel.sign} ${sel.label}${k === 'assault' && owner !== 'libre' ? ` (${bagText(ASSAULT_COST)})` : ''}`}
+              max={k === 'skirmish' ? 3 : undefined}
+              onGo={(army) => {
+                const o = prepare(c, k!, id, army);
+                if (o) launch(o);
+              }}
+            />
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Missions({ c, launch }: { c: CState; launch: (over: Partial<BattleConfig>) => void }) {
+  const t = tier(c);
+  const [target, setTarget] = useState<string | null>(null);
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-1">
+        {TIERS.map((x, i) => (
+          <div
+            key={x.name}
+            className={`rounded-lg border px-2 py-1 text-[11px] ${i === t ? 'border-amber-400 bg-amber-500/15 text-amber-100' : i < t ? 'border-emerald-500/40 text-emerald-300' : 'border-white/10 text-slate-500'}`}
+          >
+            <b>
+              {['I', 'II', 'III', 'IV', 'V'][i]} · {x.name}
+            </b>
+            <div>{i <= t ? (i === t ? 'tu rango actual' : 'superado') : `requiere ${x.need}`}</div>
+          </div>
+        ))}
+      </div>
+      <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+        {MISSIONS.map((m) => {
+          const open = !m.soon && t >= m.tier;
+          return (
+            <div key={m.id} className={`rounded-lg border p-2 ${open ? 'border-white/15 bg-black/30' : 'border-white/5 bg-black/10 opacity-50'}`}>
+              <div className="flex items-baseline gap-2">
+                <span>{m.sign}</span>
+                <span className="text-[13px] font-bold">{m.name}</span>
+                <span className="ml-auto text-[10px] text-slate-500">
+                  {['I', 'II', 'III', 'IV', 'V'][m.tier]} · {m.where}
+                </span>
+              </div>
+              <div className="text-[11px] text-slate-400">{m.text}</div>
+              <div className="text-[10px] text-slate-500">
+                Mapa: {m.map}
+                {!open && (m.soon ? ' · final de campaña' : ` · 🔒 ${TIERS[m.tier].name}`)}
+                {open && m.where !== 'facción' && m.where !== '—' && ` · elige ${m.where === 'ruta' ? 'una ruta' : 'un planeta'} en el mapa`}
+              </div>
+              {m.id === 'assassinate' && open && (
+                <div className="mt-1 space-y-1">
+                  {TARGETS.map((x) => {
+                    const b = assassinBlock(c, x.id);
+                    return (
+                      <button
+                        key={x.id}
+                        disabled={!!b}
+                        onClick={() => setTarget(x.id)}
+                        className={`block w-full rounded border px-2 py-0.5 text-left text-[11px] ${target === x.id ? 'border-red-400 bg-red-950/40' : 'border-white/10 hover:bg-white/5'} disabled:opacity-40`}
+                        title={b ?? ''}
+                      >
+                        🗡 {x.who} · {x.faction}
+                        {c.killed?.includes(x.id) ? ' (sucesor)' : ''}
+                      </button>
+                    );
+                  })}
+                  {target && !assassinBlock(c, target) && (
+                    <ForcePicker
+                      label="🗡 Lanzar la incursión"
+                      max={3}
+                      onGo={(army) => {
+                        const o = prepare(c, 'assassinate', target, army);
+                        if (o) launch(o);
+                      }}
+                    />
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function Armies({ c }: { c: CState }) {
+  const L = legion();
+  const [msg, setMsg] = useState('');
+  return (
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+      {LEGIONS.map((l) => (
+        <div key={l.id} className={`rounded-xl border p-3 ${l.id === 'rey' ? 'border-red-500/40 bg-red-950/15' : 'border-fuchsia-500/40 bg-fuchsia-950/15'}`}>
+          <div className={`font-display text-sm font-bold uppercase tracking-wider ${l.id === 'rey' ? 'text-red-300' : 'text-fuchsia-300'}`}>{l.name}</div>
+          <div className="mb-2 text-[11px] text-slate-400">{l.role}</div>
+          {l.units.map((id) => {
+            const v = L[id];
+            return (
+              <div key={id} className="flex items-center gap-2 border-b border-white/5 py-1 text-[12px]">
+                <span className={v.fallen ? 'text-slate-500 line-through' : ''}>{unitTag(id)}</span>
+                {v.fallen && (
+                  <span className="ml-auto flex gap-1">
+                    <span className="text-[10px] text-slate-500">resucitar en el Templo: {reviveCost(v)} 🌀</span>
+                    <button
+                      disabled={!canPay(c, RECRUIT_COST)}
+                      onClick={() => recruit(id) && setMsg(`${unitName(id)}: nuevos voluntarios (sin rango).`)}
+                      className="rounded border border-white/15 px-1.5 text-[10px] hover:bg-white/10 disabled:opacity-40"
+                      title={`Reclutar de nuevo: ${bagText(RECRUIT_COST)}`}
+                    >
+                      reclutar
+                    </button>
+                  </span>
+                )}
+              </div>
+            );
+          })}
+          {l.coming.length > 0 && <div className="mt-2 text-[11px] text-slate-500">Llegarán con el comercio: {l.coming.join(', ')}.</div>}
+        </div>
+      ))}
+      {msg && <div className="text-[12px] text-emerald-300 md:col-span-2">{msg}</div>}
+    </div>
+  );
+}
+
+function Victories({ c }: { c: CState }) {
+  const db = dysonBlock(c);
+  return (
+    <div className="space-y-2">
+      {victories(c).map((v) => (
+        <div key={v.id} className={`rounded-lg border border-white/10 bg-black/30 p-2 ${v.soon ? 'opacity-60' : ''}`}>
+          <div className="flex items-baseline gap-2">
+            <span className="text-lg">{v.sign}</span>
+            <span className="font-display text-sm font-bold uppercase tracking-wider">{v.name}</span>
+            <span className="ml-auto font-mono text-[12px] text-slate-300">{v.soon ? 'final de campaña' : v.id === 'mercado' ? `${Math.round(v.have * 100)} %` : `${v.have}/${v.need}`}</span>
+          </div>
+          <div className="text-[12px] text-slate-400">{v.text}</div>
+          {!v.soon && (
+            <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+              <div className="h-full rounded-full bg-amber-400" style={{ width: `${Math.min(100, (v.have / v.need) * 100)}%` }} />
+            </div>
+          )}
+          {v.id === 'tecno' && c.dyson < 5 && (
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-[12px]">
+              <span className="text-slate-300">
+                Siguiente etapa: {DYSON[c.dyson].name} — {bagText(DYSON[c.dyson].cost)}
+              </span>
+              <button disabled={!!db} onClick={buildDyson} className="rounded border border-violet-400/50 px-2 py-0.5 text-violet-200 hover:bg-violet-900/40 disabled:opacity-40" title={db ?? ''}>
+                Construir
+              </button>
+              {db && <span className="text-amber-300/80">{db}</span>}
+            </div>
+          )}
+          {v.id === 'mercado' && !c.bought && (
+            <button
+              disabled={!canPay(c, MARKET_COST)}
+              onClick={buyFleet}
+              className="mt-1 rounded border border-yellow-400/50 px-2 py-0.5 text-[12px] text-yellow-200 hover:bg-yellow-900/40 disabled:opacity-40"
+            >
+              Comprar la flota
+            </button>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const LOG_COLOR: Record<string, string> = {
+  guerra: 'text-rose-300',
+  tuyo: 'text-red-200',
+  imperio: 'text-amber-200',
+  tau: 'text-sky-300',
+  orkos: 'text-lime-300',
+  aviso: 'text-yellow-200',
+  victoria: 'text-fuchsia-200 font-bold',
+};
+
+export default function Cruzada({ onClose, onLaunch }: { onClose: () => void; onLaunch: (over: Partial<BattleConfig>) => void }) {
+  useTick();
+  const [ready, setReady] = useState(false);
+  const [sel, setSel] = useState<Sel>(null);
+  const [tab, setTab] = useState<'misiones' | 'ejercitos' | 'victorias' | 'parte'>('misiones');
+  useEffect(() => void loadTemple().then(() => setReady(true)), []);
+  void temple();
+  const c = crusade();
+  const lv = c ? threatLevel(c.threat) : 0;
+  const log = useMemo(() => (c ? [...c.log].reverse() : []), [c, c?.log.length]);
+
+  return (
+    <div className="fixed inset-0 z-[120] overflow-y-auto bg-black/90 p-3 backdrop-blur-sm">
+      <div className="mx-auto max-w-[1500px] rounded-2xl border border-amber-700/40 bg-[#0E1318] p-4 text-slate-100 shadow-2xl">
+        <div className="mb-3 flex flex-wrap items-center gap-3">
+          <div className="flex-1">
+            <div className="font-display text-xs font-bold uppercase tracking-[0.35em] text-slate-400">Sector Ceniza-Austral</div>
+            <div className="font-display text-2xl font-bold uppercase tracking-wider text-red-400">🌌 La Cruzada Anarquista</div>
+          </div>
+          {c && (
+            <div className="text-right text-[12px]">
+              <div>
+                Turno <b>{c.turn}</b> · Mundos <b>{mine(c).length}</b>/25 · 🌀 Disformidad <b>{warp()}</b>
+              </div>
+              <div title={THREAT_LEVELS[lv].hint}>
+                Amenaza: <b className={['text-emerald-300', 'text-amber-300', 'text-orange-400', 'text-red-400'][lv]}>{THREAT_LEVELS[lv].name}</b> ({c.threat})
+              </div>
+            </div>
+          )}
+          <button onClick={onClose} className="rounded-lg border border-white/15 px-3 py-1.5 text-sm hover:bg-white/10">
+            Cerrar ✕
+          </button>
+        </div>
+
+        {!ready ? (
+          <div className="p-8 text-center text-slate-400">Abriendo los mapas estelares…</div>
+        ) : !c ? (
+          <div className="mx-auto max-w-2xl space-y-3 py-8 text-center">
+            <div className="text-lg text-slate-200">Roca Negra. Un asteroide hueco, dos legiones y ningún amo.</div>
+            <div className="text-sm text-slate-400">
+              El Imperio y los T'au se desangran en la Frontera del Fuego Austral. Nadie mira hacia los Confines de Varn. Empezarás con poco: tu legión de asalto y la legión de asedio de Circe. Lo que
+              pierdas, perdido queda… hasta que puedas resucitarlo o reclutarlo de nuevo.
+            </div>
+            <button onClick={() => startCrusade()} className="rounded-lg bg-red-700 px-6 py-3 font-display text-lg font-bold uppercase tracking-wider hover:bg-red-600">
+              Empezar la Cruzada
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="mb-2 flex flex-wrap gap-2">
+              {RES.map((k) => (
+                <div key={k} className="rounded-lg border border-white/10 bg-black/40 px-2 py-1 text-[12px]" title={RES_INFO[k].name}>
+                  <span style={{ color: RES_INFO[k].color }}>{RES_INFO[k].sign}</span> {RES_INFO[k].name} <b className="font-mono">{c.res[k]}</b>
+                </div>
+              ))}
+              <button
+                disabled={c.res.materia < 1}
+                onClick={() => feedWarp(5)}
+                className="rounded-lg border border-violet-500/50 px-2 py-1 text-[12px] text-violet-200 hover:bg-violet-900/40 disabled:opacity-40"
+                title="1 de materia oscura → 2 de disformidad"
+              >
+                🌑→🌀 Alimentar la disformidad (5)
+              </button>
+            </div>
+            {available().length === 0 && (
+              <div className="mb-2 rounded-xl border border-red-500/60 bg-red-950/50 p-3 text-sm text-red-100">
+                ☠ Toda tu fuerza ha caído. Recluta voluntarios ({bagText(RECRUIT_COST)} cada unidad, en «Las dos legiones») o resucita a tus caídos en el Templo con disformidad. Si no puedes ninguna de las dos cosas, la Cruzada está perdida: abandónala y vuelve a empezar desde Roca Negra.
+              </div>
+            )}
+            {c.victory && (
+              <div className="mb-2 rounded-xl border border-fuchsia-400/50 bg-fuchsia-950/40 p-3 text-center font-display text-xl font-bold uppercase text-fuchsia-200">
+                {victories(c).find((v) => v.id === c.victory)?.sign} {victories(c).find((v) => v.id === c.victory)?.name}: el sector no tiene amos
+              </div>
+            )}
+            {c.pending && (
+              <div className="mb-2 flex items-center gap-3 rounded-lg border border-amber-500/40 bg-amber-950/30 px-3 py-2 text-sm">
+                Batalla preparada sin terminar ({KIND_NAME[c.pending.kind]}).
+                <button
+                  onClick={() =>
+                    onLaunch({
+                      scenario: SCENARIOS.findIndex((s) => s.faction === c.pending!.faction),
+                      map: mapFor(c, c.pending!.kind, c.pending!.target) as BattleConfig['map'],
+                      army: c.pending!.army,
+                      foes: c.pending!.foes,
+                      crusade: c.pending!.tag,
+                    })
+                  }
+                  className="rounded bg-red-700 px-2 py-1 text-[12px] font-bold"
+                >
+                  Lanzarla
+                </button>
+                <button onClick={cancelPending} className="rounded border border-white/15 px-2 py-1 text-[12px]">
+                  Cancelar (se devuelve el coste)
+                </button>
+              </div>
+            )}
+            <div className="grid grid-cols-1 gap-3 xl:grid-cols-[1fr_360px]">
+              <div className="aspect-[122/74] overflow-hidden rounded-xl border border-white/10">
+                <SectorMap c={c} sel={sel} setSel={setSel} />
+              </div>
+              <div className="rounded-xl border border-white/10 bg-black/40 p-3">
+                <Detail c={c} sel={sel} launch={onLaunch} />
+              </div>
+            </div>
+            <div className="mt-3 flex gap-1 border-b border-white/10">
+              {(
+                [
+                  ['misiones', '🎯 Misiones'],
+                  ['parte', '📜 Parte de guerra'],
+                  ['ejercitos', '⚔ Las dos legiones'],
+                  ['victorias', '🏆 Caminos a la victoria'],
+                ] as const
+              ).map(([k, label]) => (
+                <button
+                  key={k}
+                  onClick={() => setTab(k)}
+                  className={`rounded-t-lg px-4 py-1.5 font-display text-sm font-bold uppercase tracking-wider ${tab === k ? 'bg-amber-900/30 text-amber-200' : 'text-slate-400 hover:text-slate-200'}`}
+                >
+                  {label}
+                </button>
+              ))}
+              <button
+                onClick={() => confirm('¿Abandonar la Cruzada? Se pierde el mapa, no tu Legión ni el Templo.') && abandonCrusade()}
+                className="ml-auto text-[11px] text-slate-500 hover:text-red-300"
+              >
+                abandonar campaña
+              </button>
+            </div>
+            <div className="max-h-[38vh] overflow-y-auto pt-3">
+              {tab === 'parte' && (
+                <div className="space-y-1">
+                  {log.map((l, i) => (
+                    <div key={i} className={`text-[13px] ${LOG_COLOR[l.kind] ?? ''}`}>
+                      <span className="mr-2 font-mono text-[11px] text-slate-500">T{l.turn}</span>
+                      {l.text}
+                    </div>
+                  ))}
+                </div>
+              )}
+              {tab === 'misiones' && <Missions c={c} launch={onLaunch} />}
+              {tab === 'ejercitos' && <Armies c={c} />}
+              {tab === 'victorias' && <Victories c={c} />}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

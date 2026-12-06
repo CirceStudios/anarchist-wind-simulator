@@ -1,17 +1,11 @@
 // Tu legión con historia: cada unidad gana experiencia, sube de rango, recibe la Marca de un dios y mejoras de su
 // rama, cae en batalla y, a cambio de mucha disformidad, vuelve… con una secuela.
-import { DEFAULT_NAMES, loadChronicle } from "./chronicle";
-import type { Game } from "./game";
-import { GOD_INFO, God, RIVAL, saveTemple, temple, VetUnit } from "./templo";
-import { FX, SEQ_BAD, SEQ_GOOD, TREE } from "./vetFx";
+import { DEFAULT_NAMES, loadChronicle } from './chronicle';
+import type { Game } from './game';
+import { GOD_INFO, God, RIVAL, saveTemple, temple, VetUnit } from './templo';
+import { FX, SEQ_BAD, SEQ_GOOD, TREE } from './vetFx';
 
-export const RANKS = [
-  "Iniciado",
-  "Ensangrentado",
-  "Veterano de la Disformidad",
-  "Campeón",
-  "Ascensión",
-];
+export const RANKS = ['Iniciado', 'Ensangrentado', 'Veterano de la Disformidad', 'Campeón', 'Ascensión'];
 export const RANK_XP = [0, 6, 16, 31, 51];
 export const UNIT_IDS = Object.keys(DEFAULT_NAMES);
 
@@ -27,15 +21,7 @@ export function unitName(id: string): string {
 export function legion(): Record<string, VetUnit> {
   const d = temple();
   d.units ??= {};
-  for (const id of UNIT_IDS)
-    d.units[id] ??= {
-      xp: 0,
-      ups: [],
-      seq: [],
-      fallen: false,
-      deaths: 0,
-      battles: 0,
-    };
+  for (const id of UNIT_IDS) d.units[id] ??= { xp: 0, ups: [], seq: [], fallen: false, deaths: 0, battles: 0 };
   return d.units;
 }
 export const warp = () => temple().warp ?? 0;
@@ -71,22 +57,19 @@ export function setMark(id: string, god: God) {
 }
 
 /** Estado de una mejora del árbol para esa unidad. */
-export function upState(
-  u: VetUnit,
-  key: string,
-): "tiene" | "disponible" | "rango" | "cerrada" | "bloqueada" {
-  if (u.ups.includes(key)) return "tiene";
+export function upState(u: VetUnit, key: string): 'tiene' | 'disponible' | 'rango' | 'cerrada' | 'bloqueada' {
+  if (u.ups.includes(key)) return 'tiene';
   const god = (Object.keys(TREE) as God[]).find((g) => TREE[g].includes(key))!;
-  if (!u.mark || u.mark !== god) return "cerrada";
+  if (!u.mark || u.mark !== god) return 'cerrada';
   const tier = TREE[god].indexOf(key) + 1;
-  if (tier > 1 && !u.ups.includes(TREE[god][tier - 2])) return "bloqueada";
-  if (rankOf(u.xp) < tier || freePoints(u) <= 0) return "rango";
-  return u.fallen ? "bloqueada" : "disponible";
+  if (tier > 1 && !u.ups.includes(TREE[god][tier - 2])) return 'bloqueada';
+  if (rankOf(u.xp) < tier || freePoints(u) <= 0) return 'rango';
+  return u.fallen ? 'bloqueada' : 'disponible';
 }
 
 export function takeUp(id: string, key: string) {
   const u = legion()[id];
-  if (upState(u, key) !== "disponible") return false;
+  if (upState(u, key) !== 'disponible') return false;
   u.ups = [...u.ups, key];
   saveTemple(true);
   return true;
@@ -101,9 +84,7 @@ export function revive(id: string): string | null {
   d.warp = warp() - cost;
   const pool = Math.random() < 0.5 ? SEQ_GOOD : SEQ_BAD;
   const fresh = pool.filter((k) => !u.seq.includes(k));
-  const seq = (fresh.length ? fresh : pool)[
-    Math.floor(Math.random() * (fresh.length || pool.length))
-  ];
+  const seq = (fresh.length ? fresh : pool)[Math.floor(Math.random() * (fresh.length || pool.length))];
   u.seq = [...u.seq, seq];
   u.fallen = false;
   saveTemple(true);
@@ -118,34 +99,23 @@ export function recordVeterans(g: Game, mvp?: string): string[] {
   const notes: string[] = [];
   const L = legion();
   const d = temple();
-  const gained =
-    2 + (g.over?.winner === "P" ? 2 : 0) + Math.min(3, g.stats.pacts.made);
+  const gained = 2 + (g.over?.winner === 'P' ? 2 : 0) + Math.min(3, g.stats.pacts.made);
   d.warp = warp() + gained;
   notes.push(`+${gained} de disformidad (total ${d.warp})`);
   for (const u of Object.values(g.units)) {
-    if (u.side !== "P") continue;
+    if (u.side !== 'P') continue;
     const v = L[u.id];
     if (!v || v.fallen) continue; // los reemplazos no ganan la gloria de los caídos
     const before = rankOf(v.xp);
-    const xp =
-      1 +
-      u.kills +
-      u.vehicles * 3 +
-      (mvp === u.id ? 3 : 0) +
-      (u.alive > 0 ? 1 : 0);
+    const xp = 1 + u.kills + u.vehicles * 3 + (mvp === u.id ? 3 : 0) + (u.alive > 0 ? 1 : 0);
     v.xp += xp;
     v.battles += 1;
     const after = rankOf(v.xp);
-    if (after > before)
-      notes.push(
-        `⬆ ${unitName(u.id)} asciende a ${RANKS[after]}${!v.mark ? ": ya puede recibir una Marca" : ": nueva mejora disponible"}`,
-      );
+    if (after > before) notes.push(`⬆ ${unitName(u.id)} asciende a ${RANKS[after]}${!v.mark ? ': ya puede recibir una Marca' : ': nueva mejora disponible'}`);
     if (u.alive === 0) {
       v.fallen = true;
       v.deaths += 1;
-      notes.push(
-        `☠ ${unitName(u.id)} cae (${RANKS[after]}). Resucitarla costará ${reviveCost(v)} de disformidad.`,
-      );
+      notes.push(`☠ ${unitName(u.id)} cae (${RANKS[after]}). Resucitarla costará ${reviveCost(v)} de disformidad.`);
     }
   }
   saveTemple(true);
@@ -153,5 +123,4 @@ export function recordVeterans(g: Game, mvp?: string): string[] {
 }
 
 export const fxName = (k: string) => FX[k]?.name ?? k;
-export const markLabel = (g?: God) =>
-  g ? `${GOD_INFO[g].sign} Marca de ${GOD_INFO[g].name}` : "Sin Marca";
+export const markLabel = (g?: God) => (g ? `${GOD_INFO[g].sign} Marca de ${GOD_INFO[g].name}` : 'Sin Marca');
