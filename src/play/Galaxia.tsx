@@ -6,7 +6,7 @@ import { setVoiceEnabled, useVoice } from './voice';
 import Tour, { type TourStep } from './Tour';
 import Templo from './Templo';
 import { onTemple, restartCrusade, temple } from './templo';
-import { GH, GW, other, PHENOMENA, PLANET_TYPES, type Body, type Lane, type Sys } from './galaxia/gen';
+import { armPoint, GH, GW, other, PHENOMENA, PLANET_TYPES, type Body, type Lane, type Sys } from './galaxia/gen';
 import {
   ALARM_NAME,
   bagText,
@@ -265,6 +265,37 @@ function GalaxyMap({
       </defs>
       <rect x={-GW} y={-GH} width={GW * 3} height={GH * 3} fill="#0A0405" />
       <rect x={0} y={0} width={GW} height={GH} fill="url(#gx-grid)" />
+      {/* la espiral: brazos y núcleo como un resplandor de polvo estelar */}
+      {gal.shape && (
+        <g style={{ pointerEvents: 'none' }}>
+          <defs>
+            <filter id="gx-arm" x="-20%" y="-20%" width="140%" height="140%">
+              <feGaussianBlur stdDeviation="38" />
+            </filter>
+            <radialGradient id="gx-core">
+              <stop offset="0%" stopColor="#ff9a6b" stopOpacity="0.35" />
+              <stop offset="40%" stopColor="#b91c1c" stopOpacity="0.16" />
+              <stop offset="100%" stopColor="#000" stopOpacity="0" />
+            </radialGradient>
+          </defs>
+          <g filter="url(#gx-arm)">
+            {Array.from({ length: gal.shape.arms }, (_, j) => (
+              <polyline
+                key={j}
+                points={Array.from({ length: 40 }, (_, i) => armPoint(gal.shape!, j, 0.08 + (i / 39) * 0.92))
+                  .map((q) => `${q.x},${q.y}`)
+                  .join(' ')}
+                fill="none"
+                stroke="#7f1d1d"
+                strokeOpacity={0.55}
+                strokeWidth={150}
+                strokeLinecap="round"
+              />
+            ))}
+          </g>
+          <ellipse cx={gal.shape.cx} cy={gal.shape.cy} rx={gal.shape.sx * 0.32} ry={gal.shape.sy * 0.32} fill="url(#gx-core)" />
+        </g>
+      )}
       {/* bruma de la zona muerta */}
       <circle cx={GW / 2} cy={GH * 0.42} r={520} fill="url(#gx-neb)" />
       {/* territorios: la unión de las áreas de influencia de cada facción (sistemas, corredores por sus rutas y los

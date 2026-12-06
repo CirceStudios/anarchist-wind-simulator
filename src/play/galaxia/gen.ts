@@ -68,6 +68,7 @@ export interface Galaxy {
   byId: Record<string, Sys>;
   adj: Record<string, Lane[]>;
   home: string;
+  shape?: Shape;
 }
 
 export const GW = 2000;
@@ -298,13 +299,52 @@ function makeBodies(r: R, sysName_: string, region: Region, starKind: string): B
   return bodies;
 }
 
-// ───────── regiones ─────────
-const REGIONS: { id: Exclude<Region, 'muerta'>; x: number; y: number; r: number }[] = [
-  { id: 'imperio', x: 330, y: 600, r: 400 },
-  { id: 'tau', x: 1640, y: 280, r: 330 },
-  { id: 'orkos', x: 1640, y: 960, r: 330 },
-  { id: 'anarquia', x: 1000, y: 640, r: 165 },
-];
+// ───────── regiones y forma espiral ─────────
+/** La forma de la galaxia: una espiral de 3 o 4 brazos con su giro y rotación propios de cada semilla. */
+export interface Shape {
+  cx: number;
+  cy: number;
+  sx: number;
+  sy: number;
+  arms: number;
+  twist: number; // radianes que gira un brazo del núcleo al borde
+  rot: number;
+}
+const armAngle = (sh: Shape, j: number, rho: number) => sh.rot + (j * 2 * Math.PI) / sh.arms + sh.twist * rho;
+export function armPoint(sh: Shape, j: number, rho: number) {
+  const a = armAngle(sh, j, rho);
+  return { x: sh.cx + Math.cos(a) * rho * sh.sx, y: sh.cy + Math.sin(a) * rho * sh.sy };
+}
+/** ¿Cae este punto en un brazo (o en el núcleo)? Entre brazos quedan solo estrellas sueltas. */
+function onSpiral(sh: Shape, x: number, y: number, roll: number): boolean {
+  const u = (x - sh.cx) / sh.sx;
+  const v = (y - sh.cy) / sh.sy;
+  const rho = Math.hypot(u, v);
+  if (rho > 1) return false;
+  if (rho < 0.13) return roll < 0.85;
+  const th = Math.atan2(v, u);
+  let best = 9;
+  for (let j = 0; j < sh.arms; j++) {
+    let d = (th - armAngle(sh, j, rho)) % (2 * Math.PI);
+    if (d > Math.PI) d -= 2 * Math.PI;
+    if (d < -Math.PI) d += 2 * Math.PI;
+    best = Math.min(best, Math.abs(d));
+  }
+  const arc = best * rho;
+  const w = (0.075 + 0.1 * rho) * (sh.arms === 3 ? 1.25 : 1);
+  if (arc < w) return true;
+  if (arc < w * 1.6) return roll < 0.35;
+  return roll < 0.05;
+}
+function regionsFor(sh: Shape): { id: Exclude<Region, 'muerta'>; x: number; y: number; r: number }[] {
+  const at = (j: number, rho: number) => armPoint(sh, j % sh.arms, rho);
+  return [
+    { id: 'imperio', ...at(0, 0.66), r: 380 },
+    { id: 'tau', ...at(1, 0.74), r: 320 },
+    { id: 'orkos', ...at(2, 0.66), r: 320 },
+    { id: 'anarquia', ...at(sh.arms === 4 ? 3 : 1, sh.arms === 4 ? 0.42 : 0.3), r: 150 },
+  ];
+}
 export const REGION_OWNER: Record<Region, Fac> = { anarquia: 'libre', imperio: 'imperio', tau: 'tau', orkos: 'orkos', muerta: 'libre' };
 
 /** Poisson disc (Bridson): puntos repartidos sin amontonarse. */
@@ -370,6 +410,8 @@ export function generateGalaxy(seed: number): Galaxy {
   const hit = cache.get(seed);
   if (hit) return hit;
   const r = rng(seed);
+  const shape: Shape = { cx: GW / 2, cy: GH / 2, sx: GW / 2 - 50, sy: GH / 2 - 45, arms: r() < 0.5 ? 3 : 4, twist: 3.6 + r() * 1.8, rot: r() * Math.PI * 2 };
+  const REGIONS = regionsFor(shape);
   // la forma de cada región es irregular: ruido en el radio según el ángulo
   const wob = REGIONS.map(() => [r() * 6.28, r() * 6.28, r() * 6.28]);
   const regionOf = (x: number, y: number): Region => {
@@ -386,7 +428,7 @@ export function generateGalaxy(seed: number): Galaxy {
     });
     return best;
   };
-  const pts = poisson(r, GW, GH, 72);
+  const pts = poisson(r, GW, GH, 39).filter((p) => onSpiral(shape, p.x, p.y, r()));
   const used = new Set<string>();
   const systems: Sys[] = pts.map((p, i) => {
     const region = regionOf(p.x, p.y);
@@ -490,6 +532,22 @@ export function generateGalaxy(seed: number): Galaxy {
       keep.add(k);
     }
   });
+  // puentes por el vacío: si algún brazo ha quedado aislado, se une por el par de sistemas más cercano
+  for (;;) {
+    const roots = new Set(systems.map((_, i) => find(i)));
+    if (roots.size <= 1) break;
+    let best: [number, number, number] | null = null;
+    for (let i = 0; i < n; i++)
+      for (let j = i + 1; j < n; j++) {
+        if (find(i) === find(j)) continue;
+        const d = Math.hypot(systems[i].x - systems[j].x, systems[i].y - systems[j].y);
+        if (!best || d < best[2]) best = [i, j, d];
+      }
+    if (!best) break;
+    parent[find(best[0])] = find(best[1]);
+    keep.add(cand.length);
+    cand.push(best);
+  }
   const lanes: Lane[] = [];
   const kindOf = (a: Sys, b: Sys): LaneKind => {
     if (a.region === 'anarquia' || b.region === 'anarquia') return a.region === b.region ? 'anarquista' : 'muerta';
@@ -521,7 +579,7 @@ export function generateGalaxy(seed: number): Galaxy {
     adj[l.a].push(l);
     adj[l.b].push(l);
   }
-  const g: Galaxy = { seed, w: GW, h: GH, systems, lanes, byId, adj, home: home.id };
+  const g: Galaxy = { seed, w: GW, h: GH, systems, lanes, byId, adj, home: home.id, shape };
   cache.set(seed, g);
   return g;
 }
