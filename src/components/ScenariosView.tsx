@@ -14,7 +14,7 @@ export const ScenariosView: React.FC<ScenariosViewProps> = ({
 }) => {
   return (
     <div className="flex flex-col gap-5">
-      <div className="bg-[#151B22] border border-white/10 rounded-lg p-5">
+      <div className="bg-[#1C0E10] border border-white/10 rounded-lg p-5">
         <h1 className="font-display text-3xl font-bold tracking-wide text-slate-100 text-balance">
           10 Escenarios Completos a 5 Turnos (Ejércitos 1000 pts · Mesa 60"×44")
         </h1>
@@ -35,7 +35,7 @@ export const ScenariosView: React.FC<ScenariosViewProps> = ({
           return (
             <div
               key={sc.id}
-              className={`bg-[#151B22] border rounded-lg p-5 flex flex-col justify-between gap-4 transition-colors ${
+              className={`bg-[#1C0E10] border rounded-lg p-5 flex flex-col justify-between gap-4 transition-colors ${
                 isActive ? 'border-red-500/70' : 'border-white/10'
               }`}
             >
@@ -72,7 +72,7 @@ export const ScenariosView: React.FC<ScenariosViewProps> = ({
                 </p>
 
                 {/* Complete Enemy Army Roster Preview */}
-                <div className="flex flex-col gap-1 bg-[#0E1318] border border-white/10 rounded-md p-2.5">
+                <div className="flex flex-col gap-1 bg-[#140A0B] border border-white/10 rounded-md p-2.5">
                   {sc.enemies.map((en) => (
                     <div
                       key={en.id}

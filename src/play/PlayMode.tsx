@@ -769,7 +769,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#0E1318] text-slate-100 lg:h-screen lg:overflow-hidden">
+    <div className="flex min-h-screen flex-col bg-[#140A0B] text-slate-100 lg:h-screen lg:overflow-hidden">
       <header className="flex flex-wrap items-center gap-2 border-b border-white/10 bg-black/30 px-3 py-1">
         <div className="font-display text-lg font-bold uppercase tracking-wider text-red-400">
           The Anarchist Wind{' '}
@@ -1133,7 +1133,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
                     🏳 {g?.cfg.film ? 'Rendición' : 'Rendirse'}
                   </button>
                   {surrenderAsk && (
-                    <div className="absolute bottom-full left-0 z-40 mb-2 w-72 rounded-xl border border-white/15 bg-[#11171d] p-3 text-sm shadow-2xl">
+                    <div className="absolute bottom-full left-0 z-40 mb-2 w-72 rounded-xl border border-white/15 bg-[#170C0E] p-3 text-sm shadow-2xl">
                       {g?.cfg.film ? (
                         <>
                           <div className="mb-2 text-slate-300">¿Quién se rinde?</div>
@@ -1433,11 +1433,11 @@ function Setup({
   const [expediente, setExpediente] = useState(false);
   const [templo, setTemplo] = useState(false);
   return (
-    <div className="min-h-screen bg-[#0E1318] px-4 py-8 text-slate-100">
+    <div className="min-h-screen bg-[#140A0B] px-4 py-8 text-slate-100">
       <div className="mx-auto max-w-6xl">
         <div className="relative mb-6 flex h-48 items-end justify-between overflow-hidden rounded-2xl border border-white/10 p-5">
           <img src={BANNER_ART} alt="" className="absolute inset-0 h-full w-full object-cover object-[50%_35%]" />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0E1318] via-[#0E1318]/40 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#140A0B] via-[#140A0B]/40 to-transparent" />
           <div className="relative drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">
             <div className="font-display text-sm font-bold uppercase tracking-[0.35em] text-slate-300">The Anarchist Wind</div>
             <div className="font-display text-3xl font-bold uppercase tracking-wider text-red-400">
@@ -1704,7 +1704,7 @@ function Setup({
 function MissionSetup({ config, setConfig }: { config: BattleConfig; setConfig: (c: BattleConfig) => void }) {
   const mc = { ...Mi.DEFAULT_MISSION, ...config.mission };
   const set = (m: Partial<Mi.MissionConfig>) => setConfig({ ...config, mission: { ...mc, ...m } });
-  const sel = 'w-full rounded-lg border border-white/15 bg-[#11171d] px-2 py-1.5 text-sm';
+  const sel = 'w-full rounded-lg border border-white/15 bg-[#170C0E] px-2 py-1.5 text-sm';
   return (
     <div className="rounded-xl border border-white/10 bg-black/30 p-4">
       <div className="mb-2 font-display text-sm font-bold uppercase tracking-wider text-slate-300">Misión (mazo 2025)</div>
@@ -1794,7 +1794,7 @@ function EndScreen({
   const a = analysis(g);
   return (
     <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/80 p-4">
-      <div className="tb-card max-h-full w-full max-w-3xl overflow-auto rounded-2xl border border-white/15 bg-[#11171d] p-5">
+      <div className="tb-card max-h-full w-full max-w-3xl overflow-auto rounded-2xl border border-white/15 bg-[#170C0E] p-5">
         <div className={`font-display text-4xl font-bold uppercase tracking-widest ${win ? 'text-emerald-400' : report.result === 'derrota' ? 'text-red-500' : 'text-slate-200'}`}>
           {win ? '¡Victoria!' : report.result === 'derrota' ? 'Derrota' : 'Empate'}
         </div>

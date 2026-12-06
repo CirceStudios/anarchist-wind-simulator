@@ -224,7 +224,7 @@ export default function TutorialMode({ onExit, onPlay }: Props) {
   const isLast = idx === SCENES.length - 1;
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#0E1318] text-slate-100">
+    <div className="flex min-h-screen flex-col bg-[#140A0B] text-slate-100">
       {/* barra superior */}
       <header className="flex flex-wrap items-center gap-3 border-b border-white/10 bg-black/30 px-4 py-2.5">
         <div className="font-display text-xl font-bold uppercase tracking-wider text-red-400">

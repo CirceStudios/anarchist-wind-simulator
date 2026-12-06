@@ -115,7 +115,7 @@ export default function Expediente({ onClose }: { onClose: () => void }) {
   const god = pr ? dominantGod(pr) : null;
   return (
     <div className="fixed inset-0 z-[120] overflow-y-auto bg-black/85 p-4 backdrop-blur-sm" onClick={onClose}>
-      <div className="mx-auto max-w-5xl rounded-2xl border border-white/15 bg-[#0E1318] p-5 text-slate-100 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+      <div className="mx-auto max-w-5xl rounded-2xl border border-white/15 bg-[#140A0B] p-5 text-slate-100 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="mb-4 flex flex-wrap items-center gap-3">
           <div className="flex-1">
             <div className="font-display text-xs font-bold uppercase tracking-[0.35em] text-slate-400">Archivo Táctico</div>

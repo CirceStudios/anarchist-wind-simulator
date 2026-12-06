@@ -93,7 +93,7 @@ export default function NavalViewer({ rec, onClose }: { rec: NavalRecord; onClos
       </div>
       <div className="relative min-h-0 flex-1">
         <svg viewBox="-800 -360 1600 720" preserveAspectRatio="xMidYMid meet" className="h-full w-full">
-          <rect x={-900} y={-500} width={1800} height={1000} fill="#03050a" />
+          <rect x={-900} y={-500} width={1800} height={1000} fill="#050203" />
           {stars.map((s, i) => (
             <circle key={i} cx={s.x} cy={s.y} r={s.r} fill="#94a3b8" opacity={0.35} />
           ))}
@@ -139,8 +139,8 @@ export default function NavalViewer({ rec, onClose }: { rec: NavalRecord; onClos
             return (
               <g key={e.id} transform={`translate(${p.x} ${p.y})`}>
                 {p.sh > 0 && <ellipse rx={z * 1.6} ry={z * 1.1} fill="none" stroke="#38bdf8" strokeOpacity={0.15 + 0.5 * (p.sh / Math.max(1, e.maxSh))} strokeWidth={1.2} />}
-                <path d={`M${dir * z * 1.3} 0 L${-dir * z} ${z * 0.7} L${-dir * z * 0.5} 0 L${-dir * z} ${-z * 0.7} Z`} fill={col} stroke="#05070a" strokeWidth={1} />
-                <rect x={-z} y={z + 4} width={z * 2} height={2.5} fill="#1e293b" />
+                <path d={`M${dir * z * 1.3} 0 L${-dir * z} ${z * 0.7} L${-dir * z * 0.5} 0 L${-dir * z} ${-z * 0.7} Z`} fill={col} stroke="#070304" strokeWidth={1} />
+                <rect x={-z} y={z + 4} width={z * 2} height={2.5} fill="#2F1D1F" />
                 <rect x={-z} y={z + 4} width={z * 2 * Math.max(0, p.hp / e.maxHp)} height={2.5} fill={p.hp / e.maxHp > 0.5 ? '#4ade80' : p.hp / e.maxHp > 0.25 ? '#facc15' : '#ef4444'} />
               </g>
             );

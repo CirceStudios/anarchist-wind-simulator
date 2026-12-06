@@ -79,7 +79,7 @@ export default function EmpireoPanel({ g, onClose, onNotes }: { g: GState; onClo
 
   return (
     <div className="fixed inset-0 z-[160] flex items-center justify-center bg-black/70 p-3" onClick={onClose}>
-      <div className="flex max-h-[92vh] w-[min(1000px,100%)] flex-col rounded-xl border border-violet-500/40 bg-[#0b0912] text-slate-100 shadow-2xl" onClick={(ev) => ev.stopPropagation()}>
+      <div className="flex max-h-[92vh] w-[min(1000px,100%)] flex-col rounded-xl border border-violet-500/40 bg-[#0D0607] text-slate-100 shadow-2xl" onClick={(ev) => ev.stopPropagation()}>
         <div className="flex items-center gap-3 border-b border-white/10 px-4 py-2">
           <div className="font-display text-lg font-bold uppercase tracking-widest text-violet-300">🔮 El Empíreo</div>
           <div className="text-[12px] text-slate-300">
@@ -271,7 +271,7 @@ export default function EmpireoPanel({ g, onClose, onNotes }: { g: GState; onClo
                                 <span
                                   key={v}
                                   className="inline-block h-2 w-3 rounded-sm"
-                                  style={{ background: v === 0 ? '#334155' : (v < 0 ? fav <= v : fav >= v) ? (v < 0 ? '#ef4444' : d.color) : '#1e293b' }}
+                                  style={{ background: v === 0 ? '#473031' : (v < 0 ? fav <= v : fav >= v) ? (v < 0 ? '#ef4444' : d.color) : '#2F1D1F' }}
                                 />
                               ))}
                               <span className="ml-1 font-mono">{sgn(fav)}</span>

@@ -66,9 +66,9 @@ export const AnarchistCodexPanel: React.FC<AnarchistCodexPanelProps> = ({
       : ruleNotes;
 
   return (
-    <div className="bg-[#151B22] border border-white/10 rounded-lg overflow-hidden flex flex-col">
+    <div className="bg-[#1C0E10] border border-white/10 rounded-lg overflow-hidden flex flex-col">
       {/* Header */}
-      <div className="px-4 py-3 bg-[#10161D] border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
+      <div className="px-4 py-3 bg-[#160B0D] border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <BookOpen className="w-4 h-4 text-red-400" />
           <h3 className="font-display text-lg font-bold tracking-wide text-slate-100">
@@ -94,7 +94,7 @@ export const AnarchistCodexPanel: React.FC<AnarchistCodexPanelProps> = ({
               className={`rounded-md border p-3 flex flex-col gap-1.5 ${
                 s.priority === 'ALTA'
                   ? 'bg-red-950/20 border-red-500/40'
-                  : 'bg-[#0E1318] border-white/10'
+                  : 'bg-[#140A0B] border-white/10'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
@@ -128,7 +128,7 @@ export const AnarchistCodexPanel: React.FC<AnarchistCodexPanelProps> = ({
           ))}
 
           {/* Quick reference of unit's ideal stratagems */}
-          <div className="text-[11px] text-slate-400 bg-[#0E1318] border border-white/10 rounded p-2.5">
+          <div className="text-[11px] text-slate-400 bg-[#140A0B] border border-white/10 rounded p-2.5">
             <strong className="text-slate-200 block mb-1">
               Chuleta PDF de {unit.name}:
             </strong>
@@ -146,7 +146,7 @@ export const AnarchistCodexPanel: React.FC<AnarchistCodexPanelProps> = ({
             <span>Alertas de Movimiento y Habilidades ({unit.name})</span>
           </div>
 
-          <div className="bg-[#0E1318] border border-white/10 rounded-md p-3 text-xs">
+          <div className="bg-[#140A0B] border border-white/10 rounded-md p-3 text-xs">
             <div className="flex items-center justify-between gap-2 mb-1">
               <span className="text-slate-400">Presupuesto Legal en Fase:</span>
               <span className="font-mono-num font-bold text-amber-300">
@@ -167,7 +167,7 @@ export const AnarchistCodexPanel: React.FC<AnarchistCodexPanelProps> = ({
                     ? 'bg-emerald-950/20 border-emerald-500/35'
                     : al.severity === 'warning'
                       ? 'bg-amber-950/25 border-amber-500/40'
-                      : 'bg-[#0E1318] border-white/10'
+                      : 'bg-[#140A0B] border-white/10'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -207,7 +207,7 @@ export const AnarchistCodexPanel: React.FC<AnarchistCodexPanelProps> = ({
             {visibleStepNotes.map((note, idx) => (
               <div
                 key={`${note.title}_${idx}`}
-                className="bg-[#0E1318] border border-white/10 rounded-md p-2.5 text-xs"
+                className="bg-[#140A0B] border border-white/10 rounded-md p-2.5 text-xs"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold text-red-300 text-[11px]">{note.title}</span>
@@ -220,14 +220,14 @@ export const AnarchistCodexPanel: React.FC<AnarchistCodexPanelProps> = ({
             {unit.tacticalCombos.map((combo, idx) => (
               <div
                 key={`combo_${idx}`}
-                className="bg-[#10161D] border border-white/10 rounded-md p-2.5 text-[11px] text-slate-300 leading-relaxed flex gap-2"
+                className="bg-[#160B0D] border border-white/10 rounded-md p-2.5 text-[11px] text-slate-300 leading-relaxed flex gap-2"
               >
                 <Flame className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
                 <span>{combo}</span>
               </div>
             ))}
 
-            <div className="bg-[#10161D] border border-white/10 rounded-md p-2.5 text-[11px] text-slate-400 leading-relaxed flex gap-2">
+            <div className="bg-[#160B0D] border border-white/10 rounded-md p-2.5 text-[11px] text-slate-400 leading-relaxed flex gap-2">
               <Info className="w-3.5 h-3.5 text-sky-400 shrink-0 mt-0.5" />
               <span>
                 <strong className="text-slate-200">

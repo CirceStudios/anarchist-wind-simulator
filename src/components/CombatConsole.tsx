@@ -324,7 +324,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
     : false;
 
   return (
-    <div className="flex flex-col bg-[#151B22] border border-white/10 rounded-lg overflow-hidden">
+    <div className="flex flex-col bg-[#1C0E10] border border-white/10 rounded-lg overflow-hidden">
       {/* Header */}
       <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between gap-3">
         <div>
@@ -348,14 +348,14 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
           type="button"
           onClick={onToggleSound}
           title={soundEnabled ? 'Silenciar efectos de dados' : 'Activar sonidos de dados'}
-          className="p-2 rounded-md bg-[#1D2530] text-slate-300 hover:text-white border border-white/10 cursor-pointer shrink-0"
+          className="p-2 rounded-md bg-[#271315] text-slate-300 hover:text-white border border-white/10 cursor-pointer shrink-0"
         >
           {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
         </button>
       </div>
 
       {/* Turn Phase Bar */}
-      <div className="px-3 py-2 bg-[#10161D] border-b border-white/10 flex flex-wrap gap-1">
+      <div className="px-3 py-2 bg-[#160B0D] border-b border-white/10 flex flex-wrap gap-1">
         {phaseButtons.map((pb) => {
           const active = turnPhase === pb.key;
           return (
@@ -367,7 +367,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
               className={`px-2.5 py-1 text-xs font-semibold rounded transition-colors cursor-pointer whitespace-nowrap ${
                 active
                   ? 'bg-red-600 text-white'
-                  : 'bg-[#151B22] text-slate-300 hover:text-white border border-white/10'
+                  : 'bg-[#1C0E10] text-slate-300 hover:text-white border border-white/10'
               }`}
             >
               {pb.label}
@@ -378,7 +378,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
 
       {/* Per-Unit Phase Checklist (Clear Status Tracking per Phase) */}
       {activeTurnSide === 'ANARCHIST_WIND' && activePhaseKey && activePhaseMeta && trackedHostUnits.length > 0 && (
-        <div className="px-4 py-3 bg-[#0E1318] border-b border-white/10 flex flex-col gap-2">
+        <div className="px-4 py-3 bg-[#140A0B] border-b border-white/10 flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2 text-xs">
             <span className="font-semibold text-slate-200">
               Unidades en Fase {activePhaseMeta.title}
@@ -408,7 +408,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                       ? 'border-red-500 bg-red-950/30 text-white'
                       : done
                         ? 'border-emerald-500/35 bg-emerald-950/20 text-emerald-200'
-                        : 'border-white/10 bg-[#151B22] text-slate-300 hover:border-white/25'
+                        : 'border-white/10 bg-[#1C0E10] text-slate-300 hover:border-white/25'
                   }`}
                 >
                   <span className="truncate font-medium">
@@ -455,7 +455,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
               value={selectedAttackerId}
               onChange={(e) => onSelectAttacker(e.target.value)}
               disabled={combat !== null && currentStep !== 'DAMAGE_APPLIED'}
-              className="bg-[#0E1318] border border-white/15 rounded-md px-2.5 py-2 text-xs text-slate-100 focus:outline-none focus:border-red-500"
+              className="bg-[#140A0B] border border-white/15 rounded-md px-2.5 py-2 text-xs text-slate-100 focus:outline-none focus:border-red-500"
             >
               {selectableUnits.map((u) => {
                 const st = friendlyStates.find((s) => s.unitId === u.id);
@@ -483,7 +483,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
               value={selectedTargetId}
               onChange={(e) => onSelectTarget(e.target.value)}
               disabled={combat !== null && currentStep !== 'DAMAGE_APPLIED'}
-              className="bg-[#0E1318] border border-white/15 rounded-md px-2.5 py-2 text-xs text-slate-100 focus:outline-none focus:border-amber-500"
+              className="bg-[#140A0B] border border-white/15 rounded-md px-2.5 py-2 text-xs text-slate-100 focus:outline-none focus:border-amber-500"
             >
               {scenario.enemies.map((en) => {
                 const unitBases = allBases.filter(
@@ -502,7 +502,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
 
         {/* Explicit Active Unit Phase-Done Toggle */}
         {activeTurnSide === 'ANARCHIST_WIND' && activePhaseKey && activePhaseMeta && (
-          <div className="flex flex-wrap items-center justify-between gap-2 bg-[#10161D] border border-white/10 rounded-md px-3 py-2 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-[#160B0D] border border-white/10 rounded-md px-3 py-2 text-xs">
             <span className="text-slate-300">
               Estado de <strong className="text-white">{attackerTemplate.name}</strong> en{' '}
               <strong className="text-slate-200">{activePhaseMeta.title}</strong>:
@@ -513,7 +513,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded font-semibold border cursor-pointer transition-colors ${
                 isSelectedUnitDone
                   ? 'bg-emerald-600/20 border-emerald-400 text-emerald-200 hover:bg-emerald-600/30'
-                  : 'bg-[#1D2530] border-white/15 text-amber-300 hover:border-emerald-400 hover:text-emerald-200'
+                  : 'bg-[#271315] border-white/15 text-amber-300 hover:border-emerald-400 hover:text-emerald-200'
               }`}
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
@@ -546,7 +546,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                 type="button"
                 disabled={cpRemaining < 2}
                 onClick={() => onActivateStratagemNow('counter_offensive')}
-                className="px-2.5 py-1.5 text-xs font-medium rounded bg-[#1D2530] hover:bg-[#273240] border border-white/15 disabled:opacity-40 text-slate-100 cursor-pointer"
+                className="px-2.5 py-1.5 text-xs font-medium rounded bg-[#271315] hover:bg-[#3A1A1D] border border-white/15 disabled:opacity-40 text-slate-100 cursor-pointer"
               >
                 Counter-Offensive (2 CP)
               </button>
@@ -590,7 +590,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
 
         {/* NON-COMBAT PHASES: DEPLOYMENT / SCOUT / COMMAND / MOVEMENT / CHARGE */}
         {turnPhase === 'DEPLOYMENT' && (
-          <div className="bg-[#10161D] border border-amber-500/40 rounded-md p-3.5 flex flex-col gap-2.5 text-xs">
+          <div className="bg-[#160B0D] border border-amber-500/40 rounded-md p-3.5 flex flex-col gap-2.5 text-xs">
             <div className="flex items-center gap-2 font-semibold text-amber-300">
               <Compass className="w-4 h-4" />
               <span>Despliegue Alternado 1 a 1 en Curso</span>
@@ -612,7 +612,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
         )}
 
         {turnPhase === 'SCOUT' && (
-          <div className="bg-[#10161D] border border-emerald-500/35 rounded-md p-3.5 flex flex-col gap-2.5 text-xs">
+          <div className="bg-[#160B0D] border border-emerald-500/35 rounded-md p-3.5 flex flex-col gap-2.5 text-xs">
             <div className="flex items-center gap-2 font-semibold text-emerald-300">
               <Compass className="w-4 h-4" />
               <span>Fase Pre-Batalla: Scouts 6" (Mark of the Hound)</span>
@@ -634,7 +634,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
         )}
 
         {turnPhase === 'COMMAND' && (
-          <div className="bg-[#10161D] border border-white/10 rounded-md p-3.5 flex flex-col gap-3 text-xs">
+          <div className="bg-[#160B0D] border border-white/10 rounded-md p-3.5 flex flex-col gap-3 text-xs">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 font-semibold text-amber-300">
                 <Crown className="w-4 h-4" />
@@ -644,7 +644,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
             </div>
 
             {enhancementId === 'despots_claim' ? (
-              <div className="bg-[#0E1318] border border-amber-500/30 rounded p-2.5 flex flex-col gap-2">
+              <div className="bg-[#140A0B] border border-amber-500/30 rounded p-2.5 flex flex-col gap-2">
                 <span className="text-slate-200 font-medium">
                   Despot&apos;s Claim (Portador:{' '}
                   {ANARCHIST_WIND_UNITS.find((u) => u.id === enhancementHolderId)?.name}):
@@ -691,7 +691,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
         )}
 
         {turnPhase === 'MOVEMENT' && (
-          <div className="bg-[#10161D] border border-white/10 rounded-md p-3.5 flex flex-col gap-3 text-xs">
+          <div className="bg-[#160B0D] border border-white/10 rounded-md p-3.5 flex flex-col gap-3 text-xs">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 font-semibold text-sky-300">
                 <Footprints className="w-4 h-4" />
@@ -757,7 +757,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                     <button
                       type="button"
                       onClick={() => onRollAdvance('CP')}
-                      className="px-2.5 py-1.5 bg-[#1D2530] hover:bg-[#273240] border border-white/15 text-amber-300 font-medium rounded cursor-pointer"
+                      className="px-2.5 py-1.5 bg-[#271315] hover:bg-[#3A1A1D] border border-white/15 text-amber-300 font-medium rounded cursor-pointer"
                     >
                       Command Re-roll Avance (1 CP)
                     </button>
@@ -776,7 +776,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                     </button>
                   )}
 
-                <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-[#0E1318] border border-white/10 rounded cursor-pointer text-slate-300">
+                <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-[#140A0B] border border-white/10 rounded cursor-pointer text-slate-300">
                   <input
                     type="checkbox"
                     checked={attackerState.fellBack}
@@ -810,7 +810,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
         )}
 
         {turnPhase === 'CHARGE' && (
-          <div className="bg-[#10161D] border border-white/10 rounded-md p-3.5 flex flex-col gap-3 text-xs">
+          <div className="bg-[#160B0D] border border-white/10 rounded-md p-3.5 flex flex-col gap-3 text-xs">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 font-semibold text-amber-300">
                 <Swords className="w-4 h-4" />
@@ -858,7 +858,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                     <button
                       type="button"
                       onClick={() => onRollCharge(true)}
-                      className="px-2.5 py-1.5 bg-[#1D2530] hover:bg-[#273240] border border-white/15 text-amber-300 font-medium rounded cursor-pointer"
+                      className="px-2.5 py-1.5 bg-[#271315] hover:bg-[#3A1A1D] border border-white/15 text-amber-300 font-medium rounded cursor-pointer"
                     >
                       Command Re-roll 2D6 (1 CP)
                     </button>
@@ -869,7 +869,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                     type="button"
                     disabled={cpRemaining < 1 || attackerState.usedStratagemThisPhase}
                     onClick={() => onActivateStratagemNow('reavers_haste')}
-                    className="px-2.5 py-1.5 bg-[#1D2530] hover:bg-[#273240] border border-amber-500/40 text-amber-200 font-medium rounded cursor-pointer disabled:opacity-40"
+                    className="px-2.5 py-1.5 bg-[#271315] hover:bg-[#3A1A1D] border border-amber-500/40 text-amber-200 font-medium rounded cursor-pointer disabled:opacity-40"
                   >
                     Reavers&apos; Haste (+1 Carga vs Obj · 1 CP)
                   </button>
@@ -963,7 +963,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
               ].filter((w) => (combatPhase === 'FIGHT' ? w.type === 'MELEE' : w.type === 'RANGED'));
 
               return (
-                <div className="bg-[#0E1318] border border-white/10 rounded-md px-3 py-2 flex flex-col gap-1.5">
+                <div className="bg-[#140A0B] border border-white/10 rounded-md px-3 py-2 flex flex-col gap-1.5">
                   <div className="flex items-center justify-between gap-2 text-[11px]">
                     <span className="text-slate-400 font-medium">
                       Armamento Equipado ({combatPhase === 'FIGHT' ? 'CaC' : 'Disparo'}):
@@ -987,7 +987,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                       allActiveForUnit.map((w) => (
                         <span
                           key={`chip_${w.id}`}
-                          className="px-2 py-0.5 rounded bg-[#151B22] border border-white/10 text-[11px] text-slate-200 font-mono-num"
+                          className="px-2 py-0.5 rounded bg-[#1C0E10] border border-white/10 text-[11px] text-slate-200 font-mono-num"
                         >
                           {w.name}
                         </span>
@@ -1002,7 +1002,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
             {attackerTemplate.id === 'lord_discordant' && (() => {
               const ldCfg = getEffectiveLoadout('lord_discordant', attackerState);
               return (
-                <div className="flex flex-col gap-2 bg-[#10161D] border border-white/10 rounded-md px-3 py-2">
+                <div className="flex flex-col gap-2 bg-[#160B0D] border border-white/10 rounded-md px-3 py-2">
                   {combatPhase === 'SHOOTING' && (
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs text-slate-300">Arma Principal:</span>
@@ -1017,7 +1017,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                           className={`px-2.5 py-1 text-xs rounded cursor-pointer ${
                             ldCfg.ldPrimary !== 'baleflamer'
                               ? 'bg-red-600 text-white'
-                              : 'bg-[#1D2530] text-slate-300'
+                              : 'bg-[#271315] text-slate-300'
                           }`}
                         >
                           Autocannon 48"
@@ -1032,7 +1032,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                           className={`px-2.5 py-1 text-xs rounded cursor-pointer ${
                             ldCfg.ldPrimary === 'baleflamer'
                               ? 'bg-red-600 text-white'
-                              : 'bg-[#1D2530] text-slate-300'
+                              : 'bg-[#271315] text-slate-300'
                           }`}
                         >
                           Baleflamer Torrent
@@ -1044,7 +1044,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                             className={`px-2.5 py-1 text-xs rounded border cursor-pointer ${
                               enemyRuntime.spiritThiefMarked
                                 ? 'border-amber-400 bg-amber-500/20 text-amber-200'
-                                : 'border-white/10 bg-[#1D2530] text-slate-300'
+                                : 'border-white/10 bg-[#271315] text-slate-300'
                             }`}
                           >
                             Spirit Thief (Rep. 1s Herir)
@@ -1067,7 +1067,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                         className={`px-2.5 py-1 text-xs rounded cursor-pointer ${
                           ldCfg.ldSecondary !== 'techno_virus_injector'
                             ? 'bg-red-600 text-white'
-                            : 'bg-[#1D2530] text-slate-300'
+                            : 'bg-[#271315] text-slate-300'
                         }`}
                       >
                         Magma cutter (6" Melta 2)
@@ -1082,7 +1082,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                         className={`px-2.5 py-1 text-xs rounded cursor-pointer ${
                           ldCfg.ldSecondary === 'techno_virus_injector'
                             ? 'bg-red-600 text-white'
-                            : 'bg-[#1D2530] text-slate-300'
+                            : 'bg-[#271315] text-slate-300'
                         }`}
                       >
                         Techno-virus injector (CaC Anti-Veh 2+)
@@ -1094,7 +1094,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
             })()}
 
             {attackerTemplate.id === 'obliterators' && combatPhase === 'SHOOTING' && (
-              <div className="flex flex-col gap-2 bg-[#10161D] border border-white/10 rounded-md px-3 py-2">
+              <div className="flex flex-col gap-2 bg-[#160B0D] border border-white/10 rounded-md px-3 py-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs text-slate-300">Perfil Fleshmetal:</span>
                   <div className="flex flex-wrap items-center gap-1">
@@ -1114,7 +1114,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                         className={`px-2 py-1 text-xs rounded cursor-pointer ${
                           attackerState.obliteratorProfile === key
                             ? 'bg-red-600 text-white'
-                            : 'bg-[#1D2530] text-slate-300'
+                            : 'bg-[#271315] text-slate-300'
                         }`}
                       >
                         {lbl}
@@ -1151,7 +1151,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
               if (!hasPlasma && !hasMissile) return null;
 
               return (
-                <div className="flex flex-col gap-2 bg-[#10161D] border border-white/10 rounded-md px-3 py-2">
+                <div className="flex flex-col gap-2 bg-[#160B0D] border border-white/10 rounded-md px-3 py-2">
                   {hasPlasma && (
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs text-slate-300">Modo Plasma Legionarios:</span>
@@ -1166,7 +1166,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                           className={`px-2.5 py-1 text-xs rounded cursor-pointer ${
                             legCfg.legPlasmaMode === 'standard'
                               ? 'bg-red-600 text-white'
-                              : 'bg-[#1D2530] text-slate-300'
+                              : 'bg-[#271315] text-slate-300'
                           }`}
                         >
                           Estándar (F7 D1)
@@ -1181,7 +1181,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                           className={`px-2.5 py-1 text-xs rounded cursor-pointer ${
                             legCfg.legPlasmaMode !== 'standard'
                               ? 'bg-red-600 text-white'
-                              : 'bg-[#1D2530] text-slate-300'
+                              : 'bg-[#271315] text-slate-300'
                           }`}
                         >
                           Sobrecarga (F8 D2 Haz.)
@@ -1204,7 +1204,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                           className={`px-2.5 py-1 text-xs rounded cursor-pointer ${
                             legCfg.legMissileMode !== 'frag'
                               ? 'bg-red-600 text-white'
-                              : 'bg-[#1D2530] text-slate-300'
+                              : 'bg-[#271315] text-slate-300'
                           }`}
                         >
                           Krak (F9 D6)
@@ -1219,7 +1219,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                           className={`px-2.5 py-1 text-xs rounded cursor-pointer ${
                             legCfg.legMissileMode === 'frag'
                               ? 'bg-red-600 text-white'
-                              : 'bg-[#1D2530] text-slate-300'
+                              : 'bg-[#271315] text-slate-300'
                           }`}
                         >
                           Frag (D6 Blast)
@@ -1238,7 +1238,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
               if (!hasChampPlasma && !hasMissile) return null;
 
               return (
-                <div className="flex flex-col gap-2 bg-[#10161D] border border-white/10 rounded-md px-3 py-2">
+                <div className="flex flex-col gap-2 bg-[#160B0D] border border-white/10 rounded-md px-3 py-2">
                   {hasChampPlasma && (
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs text-slate-300">Plasma gun Campeón:</span>
@@ -1253,7 +1253,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                           className={`px-2.5 py-1 text-xs rounded cursor-pointer ${
                             havCfg.havocPlasmaMode === 'standard'
                               ? 'bg-red-600 text-white'
-                              : 'bg-[#1D2530] text-slate-300'
+                              : 'bg-[#271315] text-slate-300'
                           }`}
                         >
                           Estándar (F7 D1)
@@ -1268,7 +1268,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                           className={`px-2.5 py-1 text-xs rounded cursor-pointer ${
                             havCfg.havocPlasmaMode !== 'standard'
                               ? 'bg-red-600 text-white'
-                              : 'bg-[#1D2530] text-slate-300'
+                              : 'bg-[#271315] text-slate-300'
                           }`}
                         >
                           Sobrecarga (F8 D2 Haz.)
@@ -1291,7 +1291,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                           className={`px-2.5 py-1 text-xs rounded cursor-pointer ${
                             havCfg.havocMissileMode !== 'frag'
                               ? 'bg-red-600 text-white'
-                              : 'bg-[#1D2530] text-slate-300'
+                              : 'bg-[#271315] text-slate-300'
                           }`}
                         >
                           Krak (F9 D6)
@@ -1306,7 +1306,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                           className={`px-2.5 py-1 text-xs rounded cursor-pointer ${
                             havCfg.havocMissileMode === 'frag'
                               ? 'bg-red-600 text-white'
-                              : 'bg-[#1D2530] text-slate-300'
+                              : 'bg-[#271315] text-slate-300'
                           }`}
                         >
                           Frag (D6 Blast)
@@ -1327,7 +1327,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
               const mopCfg = getEffectiveLoadout('master_of_possession', mopState);
 
               return (
-                <div className="flex flex-col gap-2 bg-[#10161D] border border-white/10 rounded-md px-3 py-2">
+                <div className="flex flex-col gap-2 bg-[#160B0D] border border-white/10 rounded-md px-3 py-2">
                   {combatPhase === 'SHOOTING' && (
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs text-slate-300">
@@ -1344,7 +1344,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                           className={`px-2.5 py-1 text-xs rounded cursor-pointer ${
                             mopCfg.mopRiteMode === 'witchfire'
                               ? 'bg-red-600 text-white'
-                              : 'bg-[#1D2530] text-slate-300'
+                              : 'bg-[#271315] text-slate-300'
                           }`}
                         >
                           Witchfire (F4 D2)
@@ -1359,7 +1359,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                           className={`px-2.5 py-1 text-xs rounded cursor-pointer ${
                             mopCfg.mopRiteMode !== 'witchfire'
                               ? 'bg-red-600 text-white'
-                              : 'bg-[#1D2530] text-slate-300'
+                              : 'bg-[#271315] text-slate-300'
                           }`}
                         >
                           Focused (F6 D3 Haz.)
@@ -1389,7 +1389,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="flex flex-col gap-1">
                 <span className="text-xs text-slate-400">Pacto Oscuro (L6+)</span>
-                <div className="grid grid-cols-3 gap-1 bg-[#0E1318] p-0.5 rounded-md border border-white/10">
+                <div className="grid grid-cols-3 gap-1 bg-[#140A0B] p-0.5 rounded-md border border-white/10">
                   {(
                     [
                       ['NONE', 'Ninguno'],
@@ -1423,7 +1423,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                     (combat !== null && currentStep !== 'DAMAGE_APPLIED')
                   }
                   onChange={(e) => onSelectStratagem(e.target.value || null)}
-                  className="bg-[#0E1318] border border-white/15 rounded-md px-2.5 py-2 text-xs text-slate-100 focus:outline-none focus:border-red-500 disabled:opacity-50"
+                  className="bg-[#140A0B] border border-white/15 rounded-md px-2.5 py-2 text-xs text-slate-100 focus:outline-none focus:border-red-500 disabled:opacity-50"
                 >
                   <option value="">Ninguna (0 CP)</option>
                   {availableCombatStratagems.map((st) => (
@@ -1445,7 +1445,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
       {/* Expected Calculation + Combat Resolution (when in SHOOTING or FIGHT) */}
       {isCombatResolutionPhase && (
         <>
-          <div className="px-4 py-3 bg-[#10161D] border-b border-white/10 flex flex-wrap items-center justify-between gap-3">
+          <div className="px-4 py-3 bg-[#160B0D] border-b border-white/10 flex flex-wrap items-center justify-between gap-3">
             <div>
               <span className="text-xs text-slate-400 block">
                 Cálculo Rápido Esperado ({inRangeWeapons.length} armas en rango)
@@ -1494,7 +1494,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                         ? 'border-red-500 bg-red-600/20 text-red-200'
                         : passed
                           ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
-                          : 'border-white/10 bg-[#0E1318] text-slate-400'
+                          : 'border-white/10 bg-[#140A0B] text-slate-400'
                     }`}
                   >
                     {s.label}
@@ -1545,7 +1545,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                     type="button"
                     disabled={!targetAlive || inRangeWeapons.length === 0}
                     onClick={onQuickResolveAll}
-                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 bg-[#1D2530] hover:bg-[#273240] disabled:opacity-40 border border-white/10 text-slate-200 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 bg-[#271315] hover:bg-[#3A1A1D] disabled:opacity-40 border border-white/10 text-slate-200 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <Zap className="w-3.5 h-3.5 text-amber-400" />
                     <span>Tirada Completa</span>
@@ -1597,7 +1597,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                 <button
                   type="button"
                   onClick={onResetCombat}
-                  className="p-2.5 rounded-md bg-[#1D2530] hover:bg-[#273240] border border-white/10 text-slate-300 cursor-pointer"
+                  className="p-2.5 rounded-md bg-[#271315] hover:bg-[#3A1A1D] border border-white/10 text-slate-300 cursor-pointer"
                   title="Cancelar secuencia actual"
                 >
                   <RefreshCw className="w-4 h-4" />
@@ -1613,7 +1613,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                   type="button"
                   disabled={cpRemaining < 1 || attackerState.usedStratagemThisPhase}
                   onClick={() => onActivateStratagemNow('opportunistic_raiders')}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-[#1D2530] hover:bg-[#273240] border border-amber-500/40 disabled:opacity-40 text-amber-200 text-xs font-medium rounded-md cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-[#271315] hover:bg-[#3A1A1D] border border-amber-500/40 disabled:opacity-40 text-amber-200 text-xs font-medium rounded-md cursor-pointer"
                 >
                   <Flame className="w-3.5 h-3.5 text-amber-400" />
                   <span>
@@ -1625,7 +1625,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
 
             {/* Live Dice Tray + Explanatory Rule Cards */}
             {combat && (
-              <div className="flex flex-col gap-3 bg-[#0E1318] border border-white/10 rounded-md p-3.5">
+              <div className="flex flex-col gap-3 bg-[#140A0B] border border-white/10 rounded-md p-3.5">
                 {combat.darkPact !== 'NONE' && combat.darkPactRoll && (
                   <div className="flex items-center justify-between text-xs pb-2 border-b border-white/10">
                     <span className="text-slate-300">
@@ -1764,7 +1764,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                     {activeStepExplanations.slice(0, 3).map((note, idx) => (
                       <div
                         key={`stepnote_${idx}`}
-                        className="text-[11px] bg-[#151B22] border border-white/10 rounded px-2.5 py-1.5 text-slate-300"
+                        className="text-[11px] bg-[#1C0E10] border border-white/10 rounded px-2.5 py-1.5 text-slate-300"
                       >
                         <strong className="text-slate-100">{note.title}</strong>{' '}
                         <span className="text-slate-400">({note.source}):</span> {note.effect}
@@ -1785,7 +1785,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
 
             {/* Enemy Fight-Back Panel in Player's FIGHT Phase */}
             {combatPhase === 'FIGHT' && (canEnemyFightBack || enemyFightBack) && (
-              <div className="bg-[#10161D] border border-sky-500/45 rounded-md p-3.5 flex flex-col gap-3 text-xs">
+              <div className="bg-[#160B0D] border border-sky-500/45 rounded-md p-3.5 flex flex-col gap-3 text-xs">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 font-semibold text-sky-300">
                     <Swords className="w-4 h-4" />
@@ -1811,7 +1811,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                           type="button"
                           disabled={cpRemaining < 1 || attackerState.usedStratagemThisPhase}
                           onClick={() => onActivateStratagemNow('unfailingly_obdurate')}
-                          className="px-2.5 py-1.5 bg-[#1D2530] hover:bg-[#273240] border border-sky-500/40 disabled:opacity-40 text-sky-200 font-medium rounded cursor-pointer"
+                          className="px-2.5 py-1.5 bg-[#271315] hover:bg-[#3A1A1D] border border-sky-500/40 disabled:opacity-40 text-sky-200 font-medium rounded cursor-pointer"
                         >
                           Activar Unfailingly Obdurate (-1 FP · 1 CP)
                         </button>
@@ -1829,7 +1829,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                 )}
 
                 {enemyFightBack && (
-                  <div className="flex flex-col gap-2.5 bg-[#0E1318] border border-white/10 rounded p-3">
+                  <div className="flex flex-col gap-2.5 bg-[#140A0B] border border-white/10 rounded p-3">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-semibold text-slate-100">
                         {enemyFightBack.enemyName} → {enemyFightBack.targetFriendlyName}
@@ -1894,7 +1894,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
               <button
                 type="button"
                 onClick={() => onChangeTurnPhase('CHARGE')}
-                className="self-start inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#1D2530] hover:bg-[#273240] border border-white/15 text-slate-200 text-xs font-medium rounded cursor-pointer"
+                className="self-start inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#271315] hover:bg-[#3A1A1D] border border-white/15 text-slate-200 text-xs font-medium rounded cursor-pointer"
               >
                 <span>Pasar a Fase de Carga</span>
                 <ArrowRight className="w-3.5 h-3.5" />

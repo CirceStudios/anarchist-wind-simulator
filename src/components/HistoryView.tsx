@@ -65,7 +65,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
   return (
     <div className="flex flex-col gap-5">
       {/* Header & Actions */}
-      <div className="bg-[#151B22] border border-white/10 rounded-lg p-5 flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-[#1C0E10] border border-white/10 rounded-lg p-5 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-display text-3xl font-bold tracking-wide text-slate-100">
             Historial de Simulaciones
@@ -80,7 +80,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
           <select
             value={scenarioFilter}
             onChange={(e) => setScenarioFilter(e.target.value)}
-            className="bg-[#0E1318] border border-white/15 rounded-md px-3 py-2 text-xs text-slate-100"
+            className="bg-[#140A0B] border border-white/15 rounded-md px-3 py-2 text-xs text-slate-100"
           >
             <option value="ALL">Todos los escenarios ({entries.length})</option>
             {TRAINING_SCENARIOS.map((sc) => (
@@ -94,7 +94,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
             type="button"
             disabled={filtered.length === 0}
             onClick={handleDownloadCsv}
-            className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#1D2530] hover:bg-[#273240] disabled:opacity-40 border border-white/10 rounded-md text-xs font-medium text-slate-200 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#271315] hover:bg-[#3A1A1D] disabled:opacity-40 border border-white/10 rounded-md text-xs font-medium text-slate-200 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Exportar CSV</span>
@@ -114,25 +114,25 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
 
       {/* Summary KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-[#151B22] border border-white/10 rounded-lg p-4">
+        <div className="bg-[#1C0E10] border border-white/10 rounded-lg p-4">
           <div className="text-xs text-slate-400">Simulaciones Guardadas</div>
           <div className="font-mono-num text-2xl font-bold text-slate-100 mt-1">
             {stats.count}
           </div>
         </div>
-        <div className="bg-[#151B22] border border-white/10 rounded-lg p-4">
+        <div className="bg-[#1C0E10] border border-white/10 rounded-lg p-4">
           <div className="text-xs text-slate-400">Heridas Totales Infligidas</div>
           <div className="font-mono-num text-2xl font-bold text-emerald-400 mt-1">
             {stats.totalWounds}
           </div>
         </div>
-        <div className="bg-[#151B22] border border-white/10 rounded-lg p-4">
+        <div className="bg-[#1C0E10] border border-white/10 rounded-lg p-4">
           <div className="text-xs text-slate-400">Monigotes Eliminados</div>
           <div className="font-mono-num text-2xl font-bold text-amber-300 mt-1">
             {stats.totalKills}
           </div>
         </div>
-        <div className="bg-[#151B22] border border-white/10 rounded-lg p-4">
+        <div className="bg-[#1C0E10] border border-white/10 rounded-lg p-4">
           <div className="text-xs text-slate-400">Desviación Media vs Esperada</div>
           <div
             className={`font-mono-num text-2xl font-bold mt-1 ${
@@ -147,7 +147,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
 
       {/* Empty State or History Table */}
       {filtered.length === 0 ? (
-        <div className="bg-[#151B22] border border-white/10 rounded-lg p-12 text-center flex flex-col items-center gap-2">
+        <div className="bg-[#1C0E10] border border-white/10 rounded-lg p-12 text-center flex flex-col items-center gap-2">
           <History className="w-8 h-8 text-slate-500" />
           <h3 className="font-display text-xl font-semibold text-slate-200">
             Aún no hay simulaciones registradas
@@ -158,10 +158,10 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
           </p>
         </div>
       ) : (
-        <div className="bg-[#151B22] border border-white/10 rounded-lg overflow-hidden">
+        <div className="bg-[#1C0E10] border border-white/10 rounded-lg overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#10161D] text-slate-400 border-b border-white/10">
+              <thead className="bg-[#160B0D] text-slate-400 border-b border-white/10">
                 <tr>
                   <th className="py-3 px-4 font-medium">Hora</th>
                   <th className="py-3 px-4 font-medium">Escenario / Objetivo</th>

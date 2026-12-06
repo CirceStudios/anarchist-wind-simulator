@@ -135,9 +135,9 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
 
   return (
     <div className="fixed inset-0 z-[160] flex items-center justify-center bg-black/70 p-3" onClick={onClose}>
-      <div className="flex h-[88vh] w-[min(1050px,100%)] flex-col rounded-xl border border-emerald-500/30 bg-[#070c0a] text-slate-100 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+      <div className="flex h-[88vh] w-[min(1050px,100%)] flex-col rounded-xl border border-red-500/30 bg-[#0B0505] text-slate-100 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-3 border-b border-white/10 px-4 py-2">
-          <div className="font-display text-lg font-bold uppercase tracking-widest text-emerald-300">📡 Comunicador</div>
+          <div className="font-display text-lg font-bold uppercase tracking-widest text-red-300">📡 Comunicador</div>
           <div className="flex gap-1">
             {(
               [
@@ -146,11 +146,7 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
                 ['doctrinas', '⚙ Doctrinas enemigas'],
               ] as const
             ).map(([id, l]) => (
-              <button
-                key={id}
-                onClick={() => setTab(id)}
-                className={`rounded px-2 py-0.5 text-[12px] font-bold ${tab === id ? 'bg-emerald-900/50 text-emerald-100' : 'text-slate-400 hover:bg-white/5'}`}
-              >
+              <button key={id} onClick={() => setTab(id)} className={`rounded px-2 py-0.5 text-[12px] font-bold ${tab === id ? 'bg-red-900/50 text-red-100' : 'text-slate-400 hover:bg-white/5'}`}>
                 {l}
               </button>
             ))}
@@ -159,7 +155,7 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
             ✕
           </button>
         </div>
-        {msg && <div className="border-b border-white/10 bg-emerald-950/40 px-4 py-1.5 text-[12px] text-emerald-100">{msg}</div>}
+        {msg && <div className="border-b border-white/10 bg-red-950/40 px-4 py-1.5 text-[12px] text-red-100">{msg}</div>}
 
         {tab === 'canales' && (
           <div className="flex min-h-0 flex-1">
@@ -172,11 +168,11 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
                     key={f}
                     disabled={!r.contact}
                     onClick={() => setFac(f)}
-                    className={`block w-full rounded-lg border p-2 text-left disabled:opacity-40 ${fac === f ? 'border-emerald-500/60 bg-emerald-950/30' : 'border-white/10 hover:bg-white/5'}`}
+                    className={`block w-full rounded-lg border p-2 text-left disabled:opacity-40 ${fac === f ? 'border-red-500/60 bg-red-950/30' : 'border-white/10 hover:bg-white/5'}`}
                   >
                     <div className="flex items-center gap-1 font-bold" style={{ color: LEADER[f].color }}>
                       <span className="text-lg">{LEADER[f].sign}</span> {LEADER[f].name}
-                      {p && <span className="ml-auto animate-pulse rounded bg-emerald-600 px-1 text-[10px] text-white">llamada</span>}
+                      {p && <span className="ml-auto animate-pulse rounded bg-red-600 px-1 text-[10px] text-white">llamada</span>}
                     </div>
                     <div className="text-[10px] text-slate-500">{LEADER[f].title}</div>
                     {r.contact ? (
@@ -229,8 +225,8 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
                     ))}
                     {c === pend && !c.msgs.length && <div className="text-slate-500">… estableciendo enlace …</div>}
                     {c === pend && c.msgs.length > 0 && (
-                      <div className="rounded-lg border border-emerald-500/40 bg-emerald-950/20 p-2">
-                        <div className="font-bold text-emerald-200">Propuesta: {PKIND[c.p.kind]}</div>
+                      <div className="rounded-lg border border-red-500/40 bg-red-950/20 p-2">
+                        <div className="font-bold text-red-200">Propuesta: {PKIND[c.p.kind]}</div>
                         <div className="text-[11px] text-slate-300">
                           {Object.keys(c.p.give).length > 0 && <>Te ofrece: {dipBag(c.p.give)} · </>}
                           {Object.keys(c.p.take).length > 0 ? <>Te pide: {dipBag(c.p.take)}</> : 'No pide nada.'}
@@ -261,14 +257,14 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
                         <button
                           key={k}
                           onClick={() => setKind(kind === k ? '' : k)}
-                          className={`rounded border px-2 py-0.5 ${kind === k ? 'border-emerald-400 bg-emerald-900/40' : 'border-white/15 hover:bg-white/10'}`}
+                          className={`rounded border px-2 py-0.5 ${kind === k ? 'border-red-400 bg-red-900/40' : 'border-white/15 hover:bg-white/10'}`}
                         >
                           {PKIND[k]}
                         </button>
                       ))}
                       {kind && kind !== 'romper' && (
                         <span className="ml-2 text-slate-500">
-                          inclinación: <b className={inclination(g, fac, { kind, give, take }) > 0 ? 'text-emerald-300' : 'text-red-300'}>{inclination(g, fac, { kind, give, take })}</b>
+                          inclinación: <b className={inclination(g, fac, { kind, give, take }) > 0 ? 'text-red-300' : 'text-red-300'}>{inclination(g, fac, { kind, give, take })}</b>
                         </span>
                       )}
                     </div>
@@ -292,7 +288,7 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
                     <button
                       disabled={busy || (pend ? !text.trim() || pend.replies >= 3 || !pend.msgs.length : !kind)}
                       onClick={() => (pend ? doReply(pend) : doPropose())}
-                      className="rounded bg-emerald-800 px-3 py-1 text-[12px] font-bold hover:bg-emerald-700 disabled:opacity-40"
+                      className="rounded bg-red-800 px-3 py-1 text-[12px] font-bold hover:bg-red-700 disabled:opacity-40"
                     >
                       {busy ? '…' : pend ? 'Responder' : kind === 'romper' ? 'Romper el tratado' : 'Transmitir'}
                     </button>
@@ -319,7 +315,7 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
                     {ok && <> · {i.kind === 'coalicion' ? 'coalición contra ti' : i.kind === 'guerra' ? 'choque fronterizo' : i.kind === 'comercio' ? 'acuerdo' : 'rumores'}</>}
                   </div>
                   {i.text ? (
-                    <div className="mt-1 whitespace-pre-line font-mono text-[11px] text-emerald-100">{i.text}</div>
+                    <div className="mt-1 whitespace-pre-line font-mono text-[11px] text-red-100">{i.text}</div>
                   ) : (
                     <button
                       disabled={busy}
@@ -330,7 +326,7 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
                         setMsg(e ?? '');
                         refresh();
                       }}
-                      className="mt-1 rounded border border-emerald-500/40 px-2 py-0.5 text-emerald-200 hover:bg-emerald-900/30 disabled:opacity-40"
+                      className="mt-1 rounded border border-red-500/40 px-2 py-0.5 text-red-200 hover:bg-red-900/30 disabled:opacity-40"
                     >
                       {busy ? '…' : ok ? '🎧 Escuchar' : `🔐 Descifrar (${DECIPHER_COST} 🔮)`}
                     </button>

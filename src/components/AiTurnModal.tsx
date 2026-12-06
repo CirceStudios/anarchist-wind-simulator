@@ -73,9 +73,9 @@ export const AiTurnModal: React.FC<AiTurnModalProps> = ({
   });
 
   return (
-    <div className="bg-[#151B22] border border-sky-500/45 rounded-lg shadow-xl overflow-hidden flex flex-col">
+    <div className="bg-[#1C0E10] border border-sky-500/45 rounded-lg shadow-xl overflow-hidden flex flex-col">
       {/* Header */}
-      <div className="px-4 py-3 bg-[#10161D] border-b border-white/10 flex items-center justify-between gap-3">
+      <div className="px-4 py-3 bg-[#160B0D] border-b border-white/10 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <div className="p-2 rounded-md bg-sky-500/15 border border-sky-500/40 text-sky-300 shrink-0">
             <Bot className="w-4 h-4" />
@@ -90,7 +90,7 @@ export const AiTurnModal: React.FC<AiTurnModalProps> = ({
           </div>
         </div>
 
-        <div className="text-right font-mono-num bg-[#151B22] border border-white/10 rounded px-2.5 py-1 shrink-0">
+        <div className="text-right font-mono-num bg-[#1C0E10] border border-white/10 rounded px-2.5 py-1 shrink-0">
           <div className="text-[10px] text-slate-400">RESERVA CP</div>
           <div className="text-xs font-bold text-slate-200">
             Tú <span className="text-amber-300">{cpRemaining}</span> · IA{' '}
@@ -100,7 +100,7 @@ export const AiTurnModal: React.FC<AiTurnModalProps> = ({
       </div>
 
       {/* Stepper */}
-      <div className="px-3 py-2 bg-[#0E1318] border-b border-white/10 grid grid-cols-5 gap-1">
+      <div className="px-3 py-2 bg-[#140A0B] border-b border-white/10 grid grid-cols-5 gap-1">
         {stepOrder.map((s) => {
           const active = aiStep === s.key;
           const currentIdx = stepOrder.findIndex((x) => x.key === aiStep);
@@ -114,7 +114,7 @@ export const AiTurnModal: React.FC<AiTurnModalProps> = ({
                   ? 'border-sky-400 bg-sky-500/20 text-sky-200'
                   : done
                     ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
-                    : 'border-white/10 bg-[#151B22] text-slate-400'
+                    : 'border-white/10 bg-[#1C0E10] text-slate-400'
               }`}
             >
               {s.label}
@@ -132,7 +132,7 @@ export const AiTurnModal: React.FC<AiTurnModalProps> = ({
 
         {/* Reaction Controls BEFORE AI Shooting / Fight */}
         {(aiStep === 'AI_COMMAND' || aiStep === 'AI_MOVEMENT' || aiStep === 'AI_SHOOTING' || aiStep === 'AI_CHARGE') && (
-          <div className="bg-[#10161D] border border-amber-500/35 rounded-md p-3 flex flex-col gap-2">
+          <div className="bg-[#160B0D] border border-amber-500/35 rounded-md p-3 flex flex-col gap-2">
             <span className="font-semibold text-amber-300 flex items-center gap-1.5">
               <Shield className="w-3.5 h-3.5" />
               Estratagemas Defensivas ({cpRemaining} CP disponibles)
@@ -171,7 +171,7 @@ export const AiTurnModal: React.FC<AiTurnModalProps> = ({
                     className={`px-2 py-1 rounded border cursor-pointer text-[11px] ${
                       st.unfailinglyObdurateActive
                         ? 'bg-emerald-600/25 border-emerald-400 text-emerald-200 font-semibold'
-                        : 'bg-[#0E1318] border-white/15 text-slate-300 hover:text-white disabled:opacity-40'
+                        : 'bg-[#140A0B] border-white/15 text-slate-300 hover:text-white disabled:opacity-40'
                     }`}
                   >
                     {u.name} {st.unfailinglyObdurateActive ? '(-1 FP Activo)' : ''}
@@ -183,7 +183,7 @@ export const AiTurnModal: React.FC<AiTurnModalProps> = ({
         )}
 
         {/* Logs */}
-        <div className="bg-[#0E1318] border border-white/10 rounded-md p-3 flex flex-col gap-1.5 max-h-48 overflow-y-auto">
+        <div className="bg-[#140A0B] border border-white/10 rounded-md p-3 flex flex-col gap-1.5 max-h-48 overflow-y-auto">
           <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wide mb-0.5">
             Crónica Táctica IA
           </div>
@@ -212,7 +212,7 @@ export const AiTurnModal: React.FC<AiTurnModalProps> = ({
             {aiAttacks.map((atk, idx) => (
               <div
                 key={`${atk.enemyUnitId}_${idx}`}
-                className="bg-[#0E1318] border border-white/10 rounded-md p-2.5 flex flex-col gap-1"
+                className="bg-[#140A0B] border border-white/10 rounded-md p-2.5 flex flex-col gap-1"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold text-slate-100">
@@ -235,7 +235,7 @@ export const AiTurnModal: React.FC<AiTurnModalProps> = ({
       </div>
 
       {/* Footer */}
-      <div className="px-4 py-3 bg-[#10161D] border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+      <div className="px-4 py-3 bg-[#160B0D] border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
         {aiStep !== 'AI_DONE' ? (
           <>
             <button
@@ -244,7 +244,7 @@ export const AiTurnModal: React.FC<AiTurnModalProps> = ({
               className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-md border cursor-pointer ${
                 isAutoPlayingAi
                   ? 'bg-amber-600/20 border-amber-400 text-amber-200'
-                  : 'bg-[#1D2530] hover:bg-[#273240] border-white/15 text-slate-100'
+                  : 'bg-[#271315] hover:bg-[#3A1A1D] border-white/15 text-slate-100'
               }`}
             >
               {isAutoPlayingAi ? (

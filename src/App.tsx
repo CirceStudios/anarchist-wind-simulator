@@ -1906,7 +1906,7 @@ export default function App() {
       ENGAGEMENT_RANGE_INCHES;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#0E1318] text-slate-100">
+    <div className="min-h-screen flex flex-col bg-[#140A0B] text-slate-100">
       <DeepStrikeModal
         isOpen={showDeepStrikeModal}
         scenario={activeScenario}
@@ -1979,7 +1979,7 @@ export default function App() {
       {/* Phase Transition Modal & Deep Strike Setup stay before header */}
 
       {/* Strict 3-Zone Top Navigation Contract */}
-      <header className="border-b border-white/10 bg-[#0E1318]/95 backdrop-blur sticky top-0 z-30">
+      <header className="border-b border-white/10 bg-[#140A0B]/95 backdrop-blur sticky top-0 z-30">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
           <button
             type="button"
@@ -2056,7 +2056,7 @@ export default function App() {
         {activeView === 'BOARD' && (
           <div className="flex flex-col gap-4">
             {/* Active Scenario + 5-Turn Battle Round Control Bar */}
-            <div className="bg-[#151B22] border border-white/10 rounded-lg px-4 py-3 flex flex-col gap-3">
+            <div className="bg-[#1C0E10] border border-white/10 rounded-lg px-4 py-3 flex flex-col gap-3">
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div className="flex flex-col gap-0.5">
                   <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
@@ -2083,7 +2083,7 @@ export default function App() {
                   <select
                     value={activeScenario.id}
                     onChange={(e) => handleLoadScenario(e.target.value)}
-                    className="bg-[#0E1318] border border-white/15 rounded-md px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-red-500"
+                    className="bg-[#140A0B] border border-white/15 rounded-md px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-red-500"
                   >
                     {TRAINING_SCENARIOS.map((sc) => (
                       <option key={sc.id} value={sc.id}>
@@ -2108,7 +2108,7 @@ export default function App() {
                             ? 'bg-red-600 border-red-500 text-white'
                             : r < battleRound
                               ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-                              : 'bg-[#0E1318] border-white/10 text-slate-400 hover:text-white'
+                              : 'bg-[#140A0B] border-white/10 text-slate-400 hover:text-white'
                         }`}
                       >
                         T{r}
@@ -2116,7 +2116,7 @@ export default function App() {
                     ))}
                   </div>
 
-                  <div className="inline-flex bg-[#0E1318] border border-white/10 rounded p-0.5 text-xs">
+                  <div className="inline-flex bg-[#140A0B] border border-white/10 rounded p-0.5 text-xs">
                     <button
                       type="button"
                       onClick={() => setActiveTurnSide('ANARCHIST_WIND')}

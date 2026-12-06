@@ -56,7 +56,7 @@ function ring(key: string, x: number, y: number, r: number, color: string, label
     <g key={key} className="pointer-events-none">
       <circle cx={x} cy={y} r={r} fill={color} fillOpacity={0.05} stroke={color} strokeWidth={0.18} strokeDasharray={dash ? '0.8 0.5' : undefined} />
       {label && (
-        <text x={x} y={Math.max(1.4, y - r - 0.3)} textAnchor="middle" fontSize="1.2" fontWeight="700" fill={color} stroke="#0b0f14" strokeWidth="0.2" paintOrder="stroke">
+        <text x={x} y={Math.max(1.4, y - r - 0.3)} textAnchor="middle" fontSize="1.2" fontWeight="700" fill={color} stroke="#0E0708" strokeWidth="0.2" paintOrder="stroke">
           {label}
         </text>
       )}
@@ -124,7 +124,7 @@ export function BoardLayers({ g, on, focus }: { g: Game; on: Set<LayerKey>; focu
       out.push(
         <g key={`o${o.id}`} className="pointer-events-none">
           <circle cx={o.x} cy={o.y} r={o.radiusInches} fill="none" stroke="#fbbf24" strokeWidth={0.2} />
-          <text x={o.x} y={o.y + o.radiusInches + 1.3} textAnchor="middle" fontSize="1.1" fontWeight="700" fill="#fde68a" stroke="#0b0f14" strokeWidth="0.2" paintOrder="stroke">
+          <text x={o.x} y={o.y + o.radiusInches + 1.3} textAnchor="middle" fontSize="1.1" fontWeight="700" fill="#fde68a" stroke="#0E0708" strokeWidth="0.2" paintOrder="stroke">
             OC Caos {oc.P} · Rival {oc.E}
           </text>
         </g>
@@ -166,7 +166,7 @@ export function SightLines({ g, from }: { g: Game; from: string | null }) {
         return (
           <g key={t}>
             <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={col} strokeWidth={0.22} strokeDasharray={sees ? undefined : '0.6 0.5'} opacity={0.85} />
-            <text x={(a.x + b.x) / 2} y={(a.y + b.y) / 2 - 0.3} textAnchor="middle" fontSize="1" fontWeight="700" fill={col} stroke="#0b0f14" strokeWidth="0.2" paintOrder="stroke">
+            <text x={(a.x + b.x) / 2} y={(a.y + b.y) / 2 - 0.3} textAnchor="middle" fontSize="1" fontWeight="700" fill={col} stroke="#0E0708" strokeWidth="0.2" paintOrder="stroke">
               {!sees ? 'tapado' : cover ? 'cobertura' : 'a la vista'}
             </text>
           </g>
@@ -384,7 +384,7 @@ export function PhaseBar({ g, step }: { g: Game; step: Step | null }) {
 
 // ───────────── V6 · informe final ─────────────
 
-const SIDE_COLOR = { P: '#ef4444', E: '#3b82f6' } as const; // validados (modo oscuro, superficie #11171d)
+const SIDE_COLOR = { P: '#ef4444', E: '#3b82f6' } as const; // validados (modo oscuro, superficie #170C0E)
 
 /** Marcador a lo largo de la partida, con las bajas de cada ronda como momentos clave. */
 export function Timeline({ g }: { g: Game }) {
@@ -414,7 +414,7 @@ export function Timeline({ g }: { g: Game }) {
       <svg viewBox={`0 0 ${Wd} ${Hd}`} className="w-full" onMouseLeave={() => setHover(null)}>
         {[0, 0.5, 1].map((f) => (
           <g key={f}>
-            <line x1={pad.l} x2={Wd - pad.r} y1={Y(max * f)} y2={Y(max * f)} stroke="#334155" strokeWidth={1} />
+            <line x1={pad.l} x2={Wd - pad.r} y1={Y(max * f)} y2={Y(max * f)} stroke="#473031" strokeWidth={1} />
             <text x={pad.l - 4} y={Y(max * f) + 3} textAnchor="end" fontSize="10" fill="#94a3b8">{Math.round(max * f)}</text>
           </g>
         ))}
@@ -487,7 +487,7 @@ export function Heatmap({ g }: { g: Game }) {
         })}
         {g.objs.map((o) => <circle key={o.id} cx={o.x} cy={o.y} r={o.radiusInches} fill="none" stroke="#fbbf24" strokeWidth={0.2} strokeDasharray="0.6 0.4" />)}
         {deaths.map((d, i) => (
-          <text key={i} x={d.x} y={d.y + 0.8} textAnchor="middle" fontSize="2.4" fill="#f8fafc" stroke="#0b0f14" strokeWidth="0.3" paintOrder="stroke">
+          <text key={i} x={d.x} y={d.y + 0.8} textAnchor="middle" fontSize="2.4" fill="#f8fafc" stroke="#0E0708" strokeWidth="0.3" paintOrder="stroke">
             {d.side === 'P' ? '✝' : '☠'}
             <title>{unitName(d.id)} cae en la ronda {d.round}</title>
           </text>

@@ -58,7 +58,7 @@ import {
   speedOf,
   splitFleet,
   stopFleet,
-  TROOP_COST,
+  troopCost,
   TROOP_LABOR,
   troopCap,
   YARD_COST,
@@ -72,6 +72,30 @@ import NavalViewer from './NavalViewer';
 import IntroCruzada from './IntroCruzada';
 import EmpireoPanel from './EmpireoPanel';
 import ComunicadorPanel from './ComunicadorPanel';
+import { FORMATION_INFO, TIER_INFO } from './galaxia/batallas';
+import { claim, pasosState } from './galaxia/pasos';
+import { PRIMARIES } from './missions';
+import {
+  armBomb,
+  BOMB_COST,
+  bombBlock,
+  bombsOf,
+  buildMonument,
+  buildObra,
+  detonate,
+  detonateBlock,
+  MONUMENT,
+  MONUMENT_COST,
+  MONUMENT_LABOR,
+  monumentBlock,
+  monumentsAt,
+  OBRAS,
+  obraBlock,
+  obraCost,
+  obras,
+  type Obra,
+} from './galaxia/obras';
+import type { God } from './templo';
 import { pendingCalls, resolveDoctrines, unwritten, writeCall } from './galaxia/diplomacia';
 import { emp, pendingRevelations, researchSources } from './galaxia/empireo';
 import { shipCost } from './galaxia/flotas';
@@ -236,10 +260,10 @@ function GalaxyMap({
           <stop offset="100%" stopColor="#7c3aed" stopOpacity="0" />
         </radialGradient>
         <pattern id="gx-grid" width="100" height="100" patternUnits="userSpaceOnUse">
-          <path d="M100 0H0V100" fill="none" stroke="rgba(148,163,184,0.05)" strokeWidth={1.2 * k} />
+          <path d="M100 0H0V100" fill="none" stroke="rgba(173,139,139,0.05)" strokeWidth={1.2 * k} />
         </pattern>
       </defs>
-      <rect x={-GW} y={-GH} width={GW * 3} height={GH * 3} fill="#070a0f" />
+      <rect x={-GW} y={-GH} width={GW * 3} height={GH * 3} fill="#0A0405" />
       <rect x={0} y={0} width={GW} height={GH} fill="url(#gx-grid)" />
       {/* bruma de la zona muerta */}
       <circle cx={GW / 2} cy={GH * 0.42} r={520} fill="url(#gx-neb)" />
@@ -333,7 +357,7 @@ function GalaxyMap({
               r={r}
               fill={col}
               fillOpacity={own === 'libre' ? 0.45 : live ? 0.95 : 0.55}
-              stroke={isSel ? '#fff' : '#05070a'}
+              stroke={isSel ? '#fff' : '#070304'}
               strokeWidth={(isSel ? 2.5 : 1.2) * Math.max(0.6, k)}
             />
             {s.capital && own !== 'anarquia' && <circle cx={s.x} cy={s.y} r={r + 3.5 * Math.max(0.6, k)} fill="none" stroke={col} strokeWidth={1.2 * k} />}
@@ -355,7 +379,7 @@ function GalaxyMap({
               </text>
             )}
             {labels && live && own !== 'anarquia' && garrisonOf(g, s.id) > 0 && (
-              <text x={s.x} y={s.y + r + 11 * Math.max(0.55, k)} fontSize={9 * Math.max(0.55, k)} textAnchor="middle" fill="rgba(203,213,225,0.55)" style={{ pointerEvents: 'none' }}>
+              <text x={s.x} y={s.y + r + 11 * Math.max(0.55, k)} fontSize={9 * Math.max(0.55, k)} textAnchor="middle" fill="rgba(211,184,184,0.55)" style={{ pointerEvents: 'none' }}>
                 {'▮'.repeat(Math.min(6, garrisonOf(g, s.id)))}
               </text>
             )}
@@ -378,7 +402,7 @@ function GalaxyMap({
         const y = sy.y + 10 * Math.max(0.6, k);
         return (
           <g key={p.id} style={{ pointerEvents: 'none' }}>
-            <path d={`M${x} ${y - z} L${x + z} ${y} L${x} ${y + z} L${x - z} ${y} Z`} fill={PATROL_COLOR[p.fac]} stroke="#05070a" strokeWidth={1 * k} />
+            <path d={`M${x} ${y - z} L${x + z} ${y} L${x} ${y + z} L${x - z} ${y} Z`} fill={PATROL_COLOR[p.fac]} stroke="#070304" strokeWidth={1 * k} />
             {labels && (
               <text x={x} y={y + z + 9 * Math.max(0.55, k)} fontSize={8 * Math.max(0.55, k)} textAnchor="middle" fill={PATROL_COLOR[p.fac]}>
                 {PATROL_NAME[p.fac]} · {p.str}
@@ -404,7 +428,7 @@ function GalaxyMap({
               <path
                 d={`M0 ${-z} L${z * 0.75} ${z * 0.8} L0 ${z * 0.35} L${-z * 0.75} ${z * 0.8} Z`}
                 fill={KIND_INFO[fleetKind(f)].color}
-                stroke={isSel ? '#fff' : '#05070a'}
+                stroke={isSel ? '#fff' : '#070304'}
                 strokeWidth={(isSel ? 2 : 1) * k}
               />
             </g>
@@ -436,7 +460,7 @@ function OrbitalMap({ s, body, setBody }: { s: Sys; body: string | null; setBody
       viewBox={`${-maxR * 1.45} ${-maxR * 0.85} ${maxR * 2.9} ${maxR * 1.7}`}
       preserveAspectRatio="xMidYMid meet"
       className="h-full w-full select-none"
-      style={{ background: 'radial-gradient(ellipse at center, #0f1520 0%, #05070a 75%)' }}
+      style={{ background: 'radial-gradient(ellipse at center, #170A0C 0%, #070304 75%)' }}
     >
       <defs>
         <radialGradient id="or-star">
@@ -470,7 +494,7 @@ function OrbitalMap({ s, body, setBody }: { s: Sys; body: string | null; setBody
         const col = b.kind === 'anomalia' ? PHENOMENA[b.phenomenon!].color : b.kind === 'estacion' ? '#94a3b8' : PLANET_TYPES[b.type!].color;
         return (
           <g key={b.id} onClick={() => setBody(b.id)} className="cursor-pointer">
-            <ellipse rx={b.orbit} ry={b.orbit * 0.62} fill="none" stroke="rgba(148,163,184,0.14)" strokeWidth={0.8} />
+            <ellipse rx={b.orbit} ry={b.orbit * 0.62} fill="none" stroke="rgba(173,139,139,0.14)" strokeWidth={0.8} />
             {b.kind === 'anomalia' ? (
               <g>
                 <circle cx={x} cy={y} r={b.size * 2.4} fill={col} opacity={0.18}>
@@ -617,6 +641,7 @@ function SystemPanel({ g, s, body, setBody, onLane, onFleet }: { g: GState; s: S
           {own === 'anarquia' && <SysEconomy g={g} s={s} />}
           {live && <FleetsHere g={g} s={s} onFleet={onFleet} />}
           {own === 'anarquia' && <Yard g={g} s={s} />}
+          {own === 'anarquia' && <ObrasPanel g={g} s={s} />}
           {live && own !== 'anarquia' && <div className="text-[12px]">Guarnición: {'▮'.repeat(garrisonOf(g, s.id)) || 'ninguna'}</div>}
           {b ? <BodyCard g={g} s={s} b={b} /> : <div className="text-[11px] text-slate-500">Pulsa un planeta, cinturón o anomalía en el mapa orbital.</div>}
           <div className="text-[11px] uppercase tracking-wider text-slate-400">Rutas</div>
@@ -710,6 +735,165 @@ function FleetsHere({ g, s, onFleet }: { g: GState; s: Sys; onFleet: (id: string
   );
 }
 
+/** Obras militares y monumento de un sistema tuyo (fase H). */
+function ObrasPanel({ g, s }: { g: GState; s: Sys }) {
+  const [msg, setMsg] = useState('');
+  const [pick, setPick] = useState(false);
+  useEffect(() => (setMsg(''), setPick(false)), [s.id]);
+  const o = obras(g).sys[s.id] ?? {};
+  const mb = monumentBlock(g, s.id);
+  const covered = (['khorne', 'tzeentch', 'nurgle', 'slaanesh'] as God[]).filter((k) => monumentsAt(g, s.id, k) > 0);
+  return (
+    <div data-tour="obras" className="space-y-1 rounded-lg border border-red-800/40 bg-red-950/20 p-1.5 text-[12px]">
+      <div className="text-[11px] uppercase tracking-wider text-red-300">🏰 Obras</div>
+      {(Object.keys(OBRAS) as Obra[]).map((k) => {
+        const lvl = o[k] ?? 0;
+        const why = obraBlock(g, s.id, k);
+        return (
+          <div key={k} className="flex items-center gap-1">
+            <span className="flex-1" title={OBRAS[k].text}>
+              {OBRAS[k].sign} {OBRAS[k].name} {lvl ? <span className="text-slate-400">nv {lvl}</span> : <span className="text-slate-500">—</span>}
+            </span>
+            {lvl < OBRAS[k].max && (
+              <button
+                disabled={!!why}
+                title={`${OBRAS[k].text}\nCoste: ${bagText(obraCost(g, s.id, k))} · ${OBRAS[k].labor} 👥${why ? `\n✗ ${why}` : ''}`}
+                onClick={() => setMsg(buildObra(s.id, k) ?? `${OBRAS[k].name} nv ${lvl + 1}.`)}
+                className="rounded border border-red-500/40 px-1.5 text-[11px] text-red-100 hover:bg-red-900/40 disabled:opacity-35"
+              >
+                {lvl ? '⬆' : '＋'}
+              </button>
+            )}
+          </div>
+        );
+      })}
+      {o.monumento ? (
+        <div style={{ color: MONUMENT[o.monumento].color }}>
+          🗿 {MONUMENT[o.monumento].name} <span className="text-[11px] text-slate-400">· {MONUMENT[o.monumento].text}</span>
+        </div>
+      ) : (
+        <div>
+          <button
+            disabled={!!mb}
+            title={`Un monumento a la disformidad: bonus en tu territorio a 2 saltos y +10 de favor de su dios.\nCoste: ${bagText(MONUMENT_COST)} · ${MONUMENT_LABOR} 👥${mb ? `\n✗ ${mb}` : ''}`}
+            onClick={() => setPick(!pick)}
+            className="rounded border border-fuchsia-500/40 px-1.5 text-[11px] text-fuchsia-200 hover:bg-fuchsia-900/30 disabled:opacity-35"
+          >
+            🗿 Alzar un monumento a la disformidad
+          </button>
+          {pick && !mb && (
+            <div className="mt-1 grid grid-cols-2 gap-1">
+              {(Object.keys(MONUMENT) as God[]).map((k) => (
+                <button
+                  key={k}
+                  onClick={() => (setPick(false), setMsg(buildMonument(s.id, k) ?? `${MONUMENT[k].name} alzado.`))}
+                  className="rounded border px-1.5 py-0.5 text-left text-[11px] hover:bg-white/5"
+                  style={{ borderColor: MONUMENT[k].color + '88' }}
+                >
+                  <b style={{ color: MONUMENT[k].color }}>{MONUMENT[k].name}</b>
+                  <div className="text-slate-400">{MONUMENT[k].text}</div>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      {covered.length > 0 && <div className="text-[11px] text-slate-400">Bajo la sombra de: {covered.map((k) => MONUMENT[k].name).join(', ')}</div>}
+      {msg && <div className="text-[11px] text-amber-200">{msg}</div>}
+    </div>
+  );
+}
+
+/** Bomba de Vacío Caótico de una flota con fortaleza móvil (fase H). */
+function FleetBomb({ g, f }: { g: GState; f: Fleet }) {
+  const [msg, setMsg] = useState<string[]>([]);
+  useEffect(() => setMsg([]), [f.id]);
+  if (!f.ships.fortaleza && !bombsOf(g, f.id)) return null;
+  const ab = bombBlock(g, f);
+  const db = detonateBlock(g, f);
+  const n = bombsOf(g, f.id);
+  return (
+    <div className="space-y-1 rounded-lg border border-fuchsia-700/50 bg-black/60 p-1.5 text-[12px]">
+      <div className="flex items-center gap-2">
+        <span className="text-[11px] uppercase tracking-wider text-fuchsia-300">☢ Bomba de Vacío Caótico</span>
+        <span className="ml-auto text-[11px] text-slate-400">a bordo: {n}</span>
+      </div>
+      <div className="flex flex-wrap gap-1">
+        <button
+          disabled={!!ab}
+          title={`Coste: ${bagText(BOMB_COST)}${ab ? `\n✗ ${ab}` : ''}`}
+          onClick={() => setMsg([armBomb(f.id) ?? 'La bomba está armada. Que los dioses tengan piedad… o no.'])}
+          className="rounded border border-fuchsia-500/50 px-2 py-0.5 text-[11px] text-fuchsia-200 hover:bg-fuchsia-900/40 disabled:opacity-35"
+        >
+          Forjar bomba ({bagText(BOMB_COST)})
+        </button>
+        {n > 0 && (
+          <button
+            disabled={!!db}
+            title={db ?? 'Arrasa el sistema: sin guarnición, sin defensas, libre y en ruinas. +25 Amenaza (+40 si es capital).'}
+            onClick={() => confirm(`¿Detonar la Bomba de Vacío sobre ${galaxy(g).byId[f.at].name}? No hay vuelta atrás.`) && setMsg(detonate(f.id))}
+            className="rounded bg-fuchsia-800 px-2 py-0.5 text-[11px] font-bold text-white hover:bg-fuchsia-700 disabled:opacity-35"
+          >
+            ☢ DETONAR
+          </button>
+        )}
+      </div>
+      {msg.map((m, i) => (
+        <div key={i} className="text-[11px] text-fuchsia-100">
+          {m}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** 📜 Primeros pasos: el tutorial jugable (fase H). */
+function PrimerosPasos({ g, onNotes }: { g: GState; onNotes: (n: string[]) => void }) {
+  const [open, setOpen] = useState(true);
+  const [, bump] = useState(0);
+  const st = pasosState(g);
+  const left = st.filter((x) => !x.claimed).length;
+  if (!left) return null;
+  const ready = st.filter((x) => x.done && !x.claimed).length;
+  return (
+    <div data-tour="pasos" className="fixed right-3 top-[52px] z-[125] w-72 rounded-lg border border-red-800/50 bg-black/85 text-[12px] shadow-xl">
+      <button onClick={() => setOpen(!open)} className="flex w-full items-center gap-2 px-2 py-1 text-left">
+        <span className="font-display font-bold uppercase tracking-wider text-red-300">📜 Primeros pasos</span>
+        <span className="text-slate-400">
+          {st.length - left}/{st.length}
+        </span>
+        {ready > 0 && <span className="animate-pulse rounded bg-red-600 px-1 text-[10px] text-white">{ready} ✓</span>}
+        <span className="ml-auto text-slate-500">{open ? '▴' : '▾'}</span>
+      </button>
+      {open && (
+        <div className="max-h-[50vh] space-y-1 overflow-y-auto border-t border-white/10 p-2">
+          {st.map(({ p, done, claimed }) => (
+            <div key={p.id} className={`rounded border px-1.5 py-1 ${claimed ? 'border-white/5 opacity-40' : done ? 'border-red-500/60 bg-red-950/40' : 'border-white/10'}`}>
+              <div className="flex items-center gap-1">
+                <span>{claimed ? '✔' : done ? '★' : '○'}</span>
+                <b className="flex-1">{p.title}</b>
+                {done && !claimed && (
+                  <button
+                    onClick={() => {
+                      const t = claim(g, p.id);
+                      if (t) onNotes([`📜 ${t}: recompensa cobrada (${[bagText(p.reward), p.research ? `${p.research} 🔮` : ''].filter((x) => x && x !== 'nada').join(' · ')}).`]);
+                      bump((x) => x + 1);
+                    }}
+                    className="rounded bg-red-700 px-1.5 text-[11px] font-bold hover:bg-red-600"
+                  >
+                    Cobrar
+                  </button>
+                )}
+              </div>
+              {!claimed && <div className="text-[11px] text-slate-400">{p.how}</div>}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Yard({ g, s }: { g: GState; s: Sys }) {
   const [msg, setMsg] = useState('');
   useEffect(() => setMsg(''), [s.id]);
@@ -776,7 +960,7 @@ function Yard({ g, s }: { g: GState; s: Sys }) {
             onClick={() => setMsg(recruit() ?? 'Una escuadra más jura la causa.')}
             className="ml-auto rounded border border-red-500/40 px-1.5 text-[11px] text-red-100 hover:bg-red-900/50 disabled:opacity-35"
           >
-            ＋ reclutar ({bagText(TROOP_COST)}, {TROOP_LABOR} 👥)
+            ＋ reclutar ({bagText(troopCost())}, {TROOP_LABOR} 👥)
           </button>
         </div>
       )}
@@ -919,6 +1103,7 @@ function FleetPanel({
       )}
       <FleetBattles g={g} f={f} onBattle={onBattle} />
       <FleetMods g={g} f={f} />
+      <FleetBomb g={g} f={f} />
       {mates.length > 0 && (
         <div className="space-y-0.5">
           <div className="text-[11px] uppercase tracking-wider text-slate-400">En el mismo sistema</div>
@@ -1072,12 +1257,39 @@ function BattlePrep({
   };
   return (
     <div className="fixed inset-0 z-[160] flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
-      <div className="max-h-[90vh] w-[min(640px,100%)] overflow-y-auto rounded-xl border border-red-700/50 bg-[#0E1318] p-4 text-[13px]" onClick={(e) => e.stopPropagation()}>
+      <div className="max-h-[90vh] w-[min(640px,100%)] overflow-y-auto rounded-xl border border-red-700/50 bg-[#140A0B] p-4 text-[13px]" onClick={(e) => e.stopPropagation()}>
         <div className="font-display text-lg font-bold uppercase tracking-wider text-red-300">{battleTitle(kind)}</div>
         <div className="text-slate-400">
           {kind === 'asalto' ? galaxy(g).byId[f.at].name : p ? PATROL_NAME[p.fac] : ''} · {FAC_LABEL[force.faction] ?? force.faction} · mapa: {force.map}
         </div>
+        {force.tier && (
+          <div className="mt-1 flex flex-wrap gap-1 text-[11px]">
+            <span className="rounded bg-red-900/50 px-1.5 py-0.5 font-bold text-red-100" title={TIER_INFO[force.tier].text}>
+              {TIER_INFO[force.tier].name}
+            </span>
+            {force.formation && (
+              <span className="rounded bg-white/10 px-1.5 py-0.5" title={FORMATION_INFO[force.formation].text}>
+                Formación: {FORMATION_INFO[force.formation].name}
+              </span>
+            )}
+            {force.primary && <span className="rounded bg-white/10 px-1.5 py-0.5">Misión: {PRIMARIES[force.primary].name}</span>}
+          </div>
+        )}
         <div className="mt-1 text-[12px] text-slate-300">Enemigo: {foeNames.join(' · ')}</div>
+        {force.allies && (
+          <div className="text-[12px] text-amber-200">
+            + Guardia Imperial:{' '}
+            {SCENARIOS[force.allies.scenario].enemies
+              .filter((e) => force.allies!.foes.includes(e.id))
+              .map((e) => e.name)
+              .join(' · ')}
+          </div>
+        )}
+        {force.tier && force.formation && (
+          <div className="text-[11px] text-slate-500">
+            {TIER_INFO[force.tier].text} {FORMATION_INFO[force.formation].text}
+          </div>
+        )}
         <div className="mt-3 text-[11px] uppercase tracking-wider text-slate-400">
           Tu fuerza ({army.length}/{max}: tus {f.troops} escuadras a bordo marcan cuántas unidades bajan)
         </div>
@@ -1364,6 +1576,17 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
       before: () => openMenu(null),
     },
     {
+      target: 'map',
+      title: 'Obras, monumentos y la Bomba',
+      text: 'En la ficha de cada sistema tuyo hay Obras: cuarteles que abaratan tus escuadras, baterías orbitales que protegen a tus flotas y un monumento a uno de los cuatro dioses, que bendice todo tu territorio a dos saltos. Las batallas terrestres crecen con el objetivo: escaramuzas, guarniciones, fortalezas y capitales defendidas por dos ejércitos, cada una con su formación y su misión. Y al final de la guerra, en un astillero de nivel tres, podrás botar fortalezas móviles capaces de cargar una Bomba de Vacío Caótico. Úsala con cuidado: la galaxia entera lo verá.',
+      before: () => openMenu(null),
+    },
+    {
+      target: 'pasos',
+      title: 'Primeros pasos',
+      text: 'Y si no sabes por dónde empezar, aquí tienes tus primeros pasos: diez metas que te enseñan cada parte de la Cruzada. Cuando completes una, cobra su recompensa. Rise, choose, advance, mi Rey.',
+    },
+    {
       target: 'fin',
       title: 'Fin de turno',
       text: 'Cuando hayas dado tus órdenes, pulsa Fin de turno: se cosecha lo producido, comen las colonias, llegan voluntarios, se botan naves, las flotas avanzan, las patrullas se mueven y las sondas se gastan.',
@@ -1382,6 +1605,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
         </div>
       )}
       {viewNaval && <NavalViewer rec={viewNaval} onClose={() => setViewNaval(null)} />}
+      {!tour && <PrimerosPasos g={g} onNotes={(n) => setNotes(n)} />}
       {comms && <ComunicadorPanel g={g} onClose={() => setComms(false)} onNotes={(n) => setNotes(n)} />}
       {empireo && <EmpireoPanel g={g} onClose={() => setEmpireo(false)} onNotes={(n) => setNotes(n)} />}
       {intro && <IntroCruzada onDone={() => (setIntro(false), sfx.sceneMusic('entropy'))} />}
@@ -1399,8 +1623,8 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
           }}
         />
       )}
-      <div className="fixed inset-0 z-[120] flex flex-col bg-[#070a0f] text-slate-100">
-        <div className="flex h-11 shrink-0 items-center gap-1 border-b border-white/10 bg-[#0E1318] px-2">
+      <div className="fixed inset-0 z-[120] flex flex-col bg-[#0A0405] text-slate-100">
+        <div className="flex h-11 shrink-0 items-center gap-1 border-b border-white/10 bg-[#140A0B] px-2">
           <div className="mr-2 max-w-[220px] truncate font-display text-sm font-bold uppercase tracking-widest text-red-400" title={temple().name ?? ''}>
             🌌 {temple().name ?? 'Cruzada'} <span className="ml-1 text-slate-400">T{g.turn}</span>
           </div>
@@ -1426,10 +1650,10 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
           <button
             data-tour="comms"
             onClick={() => (setMenu(null), setComms(true))}
-            className="whitespace-nowrap rounded-md px-2 py-1 text-[12px] font-bold uppercase tracking-wider text-emerald-300 hover:bg-emerald-950/50"
+            className="whitespace-nowrap rounded-md px-2 py-1 text-[12px] font-bold uppercase tracking-wider text-orange-300 hover:bg-red-950/50"
           >
             📡 Comunicador
-            {pendingCalls(g).length > 0 && <span className="ml-1 animate-pulse rounded bg-emerald-600 px-1 text-[10px] text-white">{pendingCalls(g).length}</span>}
+            {pendingCalls(g).length > 0 && <span className="ml-1 animate-pulse rounded bg-red-600 px-1 text-[10px] text-white">{pendingCalls(g).length}</span>}
           </button>
           <button
             data-tour="empireo"
@@ -1532,7 +1756,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
               <div className="absolute inset-0 z-10" onClick={() => setMenu(null)} />
               <div
                 data-tour="panel"
-                className="absolute top-1 z-20 max-h-[calc(100%-1rem)] overflow-y-auto rounded-xl border border-amber-700/40 bg-[#0E1318] p-3 text-[13px] shadow-2xl"
+                className="absolute top-1 z-20 max-h-[calc(100%-1rem)] overflow-y-auto rounded-xl border border-amber-700/40 bg-[#140A0B] p-3 text-[13px] shadow-2xl"
                 style={{ left: menuX, width: Math.min(MENUS.find((x) => x.id === menu)!.w, window.innerWidth - 16) }}
               >
                 {menu === 'estado' && (
@@ -1690,7 +1914,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
           {(s || lane || side || fo) && (
             <div
               data-tour="side"
-              className="absolute bottom-2 right-2 top-2 z-[5] flex w-[min(380px,calc(100%-1rem))] flex-col rounded-xl border border-white/10 bg-[#0E1318]/95 shadow-2xl backdrop-blur"
+              className="absolute bottom-2 right-2 top-2 z-[5] flex w-[min(380px,calc(100%-1rem))] flex-col rounded-xl border border-white/10 bg-[#140A0B]/95 shadow-2xl backdrop-blur"
             >
               <div className="flex items-center gap-2 border-b border-white/10 px-3 py-1.5">
                 <span className="font-display text-xs font-bold uppercase tracking-widest text-slate-400">{side === 'circe' ? '🜏 Circe' : lane ? 'Ruta' : s ? 'Sistema' : 'Flota'}</span>

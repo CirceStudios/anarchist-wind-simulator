@@ -152,8 +152,8 @@ export const PhaseTransitionModal: React.FC<PhaseTransitionModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-      <div className="w-full max-w-2xl bg-[#151B22] border border-red-500/45 rounded-lg shadow-2xl overflow-hidden max-h-[90vh] overflow-y-auto">
-        <div className="px-5 py-4 bg-[#10161D] border-b border-white/10 flex items-center justify-between gap-4">
+      <div className="w-full max-w-2xl bg-[#1C0E10] border border-red-500/45 rounded-lg shadow-2xl overflow-hidden max-h-[90vh] overflow-y-auto">
+        <div className="px-5 py-4 bg-[#160B0D] border-b border-white/10 flex items-center justify-between gap-4">
           <div>
             <div className="text-xs font-mono-num text-amber-300 uppercase tracking-wider">
               Ronda {battleRound} / 5 · Turno Anarchist Wind
@@ -163,7 +163,7 @@ export const PhaseTransitionModal: React.FC<PhaseTransitionModalProps> = ({
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">{meta.subtitle}</p>
           </div>
-          <div className="text-right font-mono-num bg-[#151B22] border border-white/10 rounded px-3 py-1.5 shrink-0">
+          <div className="text-right font-mono-num bg-[#1C0E10] border border-white/10 rounded px-3 py-1.5 shrink-0">
             <div className="text-[10px] text-slate-400">CP DISPONIBLES</div>
             <div className="text-sm font-bold text-amber-300">
               Tú: {cpRemaining} CP · IA: {enemyCp} CP
@@ -172,7 +172,7 @@ export const PhaseTransitionModal: React.FC<PhaseTransitionModalProps> = ({
         </div>
 
         <div className="p-5 flex flex-col gap-4 text-xs">
-          <div className="bg-[#0E1318] border border-white/10 rounded-md p-3.5 text-slate-200 leading-relaxed">
+          <div className="bg-[#140A0B] border border-white/10 rounded-md p-3.5 text-slate-200 leading-relaxed">
             {meta.ruleSummary}
           </div>
 
@@ -197,7 +197,7 @@ export const PhaseTransitionModal: React.FC<PhaseTransitionModalProps> = ({
               </div>
 
               {enhancementId === 'despots_claim' && (
-                <div className="bg-[#0E1318] border border-white/10 rounded-md p-3 flex items-center justify-between gap-3">
+                <div className="bg-[#140A0B] border border-white/10 rounded-md p-3 flex items-center justify-between gap-3">
                   <div>
                     <strong className="text-slate-100 block">
                       Despot&apos;s Claim (1D6 · 5+ otorga +1 CP)
@@ -217,7 +217,7 @@ export const PhaseTransitionModal: React.FC<PhaseTransitionModalProps> = ({
                 </div>
               )}
 
-              <div className="bg-[#0E1318] border border-white/10 rounded-md p-3 flex items-center justify-between gap-3">
+              <div className="bg-[#140A0B] border border-white/10 rounded-md p-3 flex items-center justify-between gap-3">
                 <div>
                   <strong className="text-slate-100 block">
                     Chequeos de Acobardamiento (Battle-shock · L6+)
@@ -231,7 +231,7 @@ export const PhaseTransitionModal: React.FC<PhaseTransitionModalProps> = ({
                 <button
                   type="button"
                   onClick={rollBattleshockChecks}
-                  className="px-3 py-1.5 bg-[#1D2530] hover:bg-[#273240] border border-white/15 text-slate-200 font-medium rounded cursor-pointer shrink-0"
+                  className="px-3 py-1.5 bg-[#271315] hover:bg-[#3A1A1D] border border-white/15 text-slate-200 font-medium rounded cursor-pointer shrink-0"
                 >
                   Chequear Moral
                 </button>
@@ -258,7 +258,7 @@ export const PhaseTransitionModal: React.FC<PhaseTransitionModalProps> = ({
                   return (
                     <div
                       key={u.id}
-                      className="bg-[#0E1318] border border-white/10 rounded p-2.5 flex items-center justify-between gap-2"
+                      className="bg-[#140A0B] border border-white/10 rounded p-2.5 flex items-center justify-between gap-2"
                     >
                       <div>
                         <div className="font-semibold text-slate-100">{u.name}</div>
@@ -344,7 +344,7 @@ export const PhaseTransitionModal: React.FC<PhaseTransitionModalProps> = ({
                   return (
                     <div
                       key={u.id}
-                      className="bg-[#0E1318] border border-white/10 rounded p-2.5 flex items-center justify-between gap-2"
+                      className="bg-[#140A0B] border border-white/10 rounded p-2.5 flex items-center justify-between gap-2"
                     >
                       <div>
                         <div className="font-semibold text-slate-100">{u.name}</div>
@@ -404,7 +404,7 @@ export const PhaseTransitionModal: React.FC<PhaseTransitionModalProps> = ({
           )}
         </div>
 
-        <div className="px-5 py-3.5 bg-[#10161D] border-t border-white/10 flex items-center justify-end gap-2">
+        <div className="px-5 py-3.5 bg-[#160B0D] border-t border-white/10 flex items-center justify-end gap-2">
           <button
             type="button"
             onClick={onCloseAndPlayPhase}

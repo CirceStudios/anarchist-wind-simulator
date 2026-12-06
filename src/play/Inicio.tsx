@@ -18,7 +18,7 @@ function Slots({ onOpen, onClose }: { onOpen: () => void; onClose: () => void })
   };
   return (
     <div className="fixed inset-0 z-[140] flex items-center justify-center bg-black/80 p-4" onClick={onClose}>
-      <div className="w-full max-w-xl rounded-2xl border border-amber-700/50 bg-[#0E1318] p-5 text-slate-100 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+      <div className="w-full max-w-xl rounded-2xl border border-amber-700/50 bg-[#140A0B] p-5 text-slate-100 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="mb-3 flex items-center">
           <div className="font-display text-xl font-bold uppercase tracking-wider text-amber-300">📂 Cruzadas guardadas</div>
           <button onClick={onClose} className="ml-auto text-slate-400 hover:text-white">
@@ -87,9 +87,9 @@ export default function Inicio({ onSkirmish, onCrusade, canResume, onResume }: {
   const [slots, setSlots] = useState(false);
   const big = 'group relative w-full rounded-2xl border px-6 py-4 text-left font-display uppercase tracking-wider transition hover:scale-[1.01] disabled:opacity-30 disabled:hover:scale-100';
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#0b1016] text-slate-100">
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#100607] text-slate-100">
       <img src={BANNER_ART} alt="" className="absolute inset-0 h-full w-full object-cover object-[50%_35%] opacity-40" />
-      <div className="absolute inset-0 bg-gradient-to-t from-[#0b1016] via-[#0b1016]/60 to-transparent" />
+      <div className="absolute inset-0 bg-gradient-to-t from-[#100607] via-[#100607]/60 to-transparent" />
       <div className="relative w-full max-w-md space-y-3 px-4">
         <div className="mb-6 text-center drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
           <div className="font-display text-sm font-bold uppercase tracking-[0.4em] text-slate-300">Warhammer 40.000</div>

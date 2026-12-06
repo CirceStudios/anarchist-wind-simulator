@@ -81,7 +81,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
   return (
     <div className="flex flex-col gap-6">
       {/* Header & Enhancement Selector */}
-      <div className="bg-[#151B22] border border-white/10 rounded-lg p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+      <div className="bg-[#1C0E10] border border-white/10 rounded-lg p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
         <div>
           <h1 className="font-display text-3xl font-bold tracking-wide text-slate-100 text-balance">
             The Anarchist Wind — Renegade Raiders
@@ -105,7 +105,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
               onChange={(e) =>
                 onSelectEnhancement(e.target.value, enhancementHolderId)
               }
-              className="bg-[#0E1318] border border-white/15 rounded-md px-3 py-2 text-xs text-slate-100"
+              className="bg-[#140A0B] border border-white/15 rounded-md px-3 py-2 text-xs text-slate-100"
             >
               {RENEGADE_ENHANCEMENTS.map((enh) => (
                 <option key={enh.id} value={enh.id}>
@@ -120,7 +120,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
             <select
               value={enhancementHolderId}
               onChange={(e) => onSelectEnhancement(enhancementId, e.target.value)}
-              className="bg-[#0E1318] border border-white/15 rounded-md px-3 py-2 text-xs text-slate-100"
+              className="bg-[#140A0B] border border-white/15 rounded-md px-3 py-2 text-xs text-slate-100"
             >
               <option value="master_of_executions">Master of Executions</option>
               <option value="master_of_possession">Master of Possession</option>
@@ -141,7 +141,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
 
       {/* Selected Enhancement & Detachment Rules */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div className="bg-[#151B22] border border-white/10 rounded-lg p-4">
+        <div className="bg-[#1C0E10] border border-white/10 rounded-lg p-4">
           <h3 className="font-display text-lg font-semibold text-slate-100">
             Raiders and Reavers
           </h3>
@@ -153,7 +153,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
           </p>
         </div>
 
-        <div className="bg-[#151B22] border border-white/10 rounded-lg p-4">
+        <div className="bg-[#1C0E10] border border-white/10 rounded-lg p-4">
           <h3 className="font-display text-lg font-semibold text-slate-100">
             Pactos Oscuros (L6+)
           </h3>
@@ -165,7 +165,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
           </p>
         </div>
 
-        <div className="bg-[#151B22] border border-white/10 rounded-lg p-4">
+        <div className="bg-[#1C0E10] border border-white/10 rounded-lg p-4">
           <h3 className="font-display text-lg font-semibold text-slate-100">
             Mejora Activa: {selectedEnh?.name}
           </h3>
@@ -187,7 +187,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
           return (
             <div
               key={unit.id}
-              className="bg-[#151B22] border border-white/10 rounded-lg p-4 flex flex-col gap-3"
+              className="bg-[#1C0E10] border border-white/10 rounded-lg p-4 flex flex-col gap-3"
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -212,7 +212,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
                       type="button"
                       onClick={() => onResetOptimalLoadouts(unit.id)}
                       title="Restaurar equipo óptimo del PDF para esta unidad"
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium border border-white/10 bg-[#1D2530] text-slate-300 hover:text-amber-200 hover:border-amber-500/40 cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium border border-white/10 bg-[#271315] text-slate-300 hover:text-amber-200 hover:border-amber-500/40 cursor-pointer"
                     >
                       <RotateCcw className="w-3 h-3" />
                       <span>Óptimo PDF</span>
@@ -231,7 +231,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
                       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium border cursor-pointer ${
                         attachedTarget
                           ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
-                          : 'border-white/10 bg-[#1D2530] text-slate-300 hover:text-white'
+                          : 'border-white/10 bg-[#271315] text-slate-300 hover:text-white'
                       }`}
                     >
                       <Link2 className="w-3.5 h-3.5" />
@@ -246,7 +246,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
               </div>
 
               {/* Stat Table */}
-              <div className="grid grid-cols-6 gap-1 bg-[#0E1318] border border-white/10 rounded p-2 text-center font-mono-num">
+              <div className="grid grid-cols-6 gap-1 bg-[#140A0B] border border-white/10 rounded p-2 text-center font-mono-num">
                 {[
                   ['M', `${unit.stats.movement}"`],
                   ['R', `${unit.stats.toughness}`],
@@ -263,7 +263,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
               </div>
 
               {/* Interactive Wargear Configurator */}
-              <div className="bg-[#0E1318] border border-white/10 rounded-md p-3 flex flex-col gap-2.5">
+              <div className="bg-[#140A0B] border border-white/10 rounded-md p-3 flex flex-col gap-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300">
                     <Wrench className="w-3.5 h-3.5" />
@@ -300,7 +300,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
                           className={`px-2.5 py-1 rounded text-xs cursor-pointer ${
                             cfg.mopRiteMode === 'witchfire'
                               ? 'bg-red-600 text-white font-semibold'
-                              : 'bg-[#1D2530] text-slate-300'
+                              : 'bg-[#271315] text-slate-300'
                           }`}
                         >
                           Witchfire (F4 D2)
@@ -315,7 +315,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
                           className={`px-2.5 py-1 rounded text-xs cursor-pointer ${
                             cfg.mopRiteMode !== 'witchfire'
                               ? 'bg-red-600 text-white font-semibold'
-                              : 'bg-[#1D2530] text-slate-300'
+                              : 'bg-[#271315] text-slate-300'
                           }`}
                         >
                           Focused (F6 D3 Hazardous)
@@ -363,7 +363,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
                               | 'baleflamer',
                           })
                         }
-                        className="bg-[#151B22] border border-white/15 rounded px-2 py-1.5 text-xs text-slate-100"
+                        className="bg-[#1C0E10] border border-white/15 rounded px-2 py-1.5 text-xs text-slate-100"
                       >
                         <option value="helstalker_autocannon">
                           Helstalker autocannon (48" F9 D3 · PDF)
@@ -385,7 +385,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
                             ldSecondary: e.target.value as LordSecondaryWeapon,
                           })
                         }
-                        className="bg-[#151B22] border border-white/15 rounded px-2 py-1.5 text-xs text-slate-100"
+                        className="bg-[#1C0E10] border border-white/15 rounded px-2 py-1.5 text-xs text-slate-100"
                       >
                         {LORD_SECONDARY_OPTIONS.map((opt) => (
                           <option key={opt.value} value={opt.value}>
@@ -436,7 +436,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
                                 .value as LegionaryChampionRanged,
                             })
                           }
-                          className="bg-[#151B22] border border-white/15 rounded px-2 py-1.5 text-xs text-slate-100"
+                          className="bg-[#1C0E10] border border-white/15 rounded px-2 py-1.5 text-xs text-slate-100"
                         >
                           {LEGIONARY_CHAMP_RANGED_OPTIONS.map((opt) => (
                             <option key={opt.value} value={opt.value}>
@@ -458,7 +458,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
                                 .value as LegionaryChampionMelee,
                             })
                           }
-                          className="bg-[#151B22] border border-white/15 rounded px-2 py-1.5 text-xs text-slate-100"
+                          className="bg-[#1C0E10] border border-white/15 rounded px-2 py-1.5 text-xs text-slate-100"
                         >
                           {LEGIONARY_CHAMP_MELEE_OPTIONS.map((opt) => (
                             <option key={opt.value} value={opt.value}>
@@ -480,7 +480,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
                                 .value as LegionarySpecialSlot,
                             })
                           }
-                          className="bg-[#151B22] border border-white/15 rounded px-2 py-1.5 text-xs text-slate-100"
+                          className="bg-[#1C0E10] border border-white/15 rounded px-2 py-1.5 text-xs text-slate-100"
                         >
                           {LEGIONARY_SPECIAL_SLOT_OPTIONS.map((opt) => (
                             <option key={opt.value} value={opt.value}>
@@ -502,7 +502,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
                                 .value as LegionaryIconBearerGear,
                             })
                           }
-                          className="bg-[#151B22] border border-white/15 rounded px-2 py-1.5 text-xs text-slate-100"
+                          className="bg-[#1C0E10] border border-white/15 rounded px-2 py-1.5 text-xs text-slate-100"
                         >
                           {LEGIONARY_ICON_GEAR_OPTIONS.map((opt) => (
                             <option key={opt.value} value={opt.value}>
@@ -521,7 +521,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
                               legTrooper4: e.target.value as LegionaryTrooperGear,
                             })
                           }
-                          className="bg-[#151B22] border border-white/15 rounded px-2 py-1.5 text-xs text-slate-100"
+                          className="bg-[#1C0E10] border border-white/15 rounded px-2 py-1.5 text-xs text-slate-100"
                         >
                           {LEGIONARY_TROOPER_OPTIONS.map((opt) => (
                             <option key={opt.value} value={opt.value}>
@@ -540,7 +540,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
                               legTrooper5: e.target.value as LegionaryTrooperGear,
                             })
                           }
-                          className="bg-[#151B22] border border-white/15 rounded px-2 py-1.5 text-xs text-slate-100"
+                          className="bg-[#1C0E10] border border-white/15 rounded px-2 py-1.5 text-xs text-slate-100"
                         >
                           {LEGIONARY_TROOPER_OPTIONS.map((opt) => (
                             <option key={opt.value} value={opt.value}>
@@ -604,7 +604,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
                               buildDefaultLoadout('chaos_terminators')
                             )
                           }
-                          className="px-2 py-1 rounded bg-[#1D2530] hover:bg-[#273240] text-amber-200 border border-white/10 text-[11px] cursor-pointer"
+                          className="px-2 py-1 rounded bg-[#271315] hover:bg-[#3A1A1D] text-amber-200 border border-white/10 text-[11px] cursor-pointer"
                         >
                           Óptimo PDF
                         </button>
@@ -630,7 +630,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
                               termPaired5: true,
                             })
                           }
-                          className="px-2 py-1 rounded bg-[#1D2530] hover:bg-[#273240] text-slate-200 border border-white/10 text-[11px] cursor-pointer"
+                          className="px-2 py-1 rounded bg-[#271315] hover:bg-[#3A1A1D] text-slate-200 border border-white/10 text-[11px] cursor-pointer"
                         >
                           Saturación Bolter + Paired
                         </button>
@@ -656,7 +656,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
                               termPaired5: false,
                             })
                           }
-                          className="px-2 py-1 rounded bg-[#1D2530] hover:bg-[#273240] text-slate-200 border border-white/10 text-[11px] cursor-pointer"
+                          className="px-2 py-1 rounded bg-[#271315] hover:bg-[#3A1A1D] text-slate-200 border border-white/10 text-[11px] cursor-pointer"
                         >
                           Heavy Flamer + Combi
                         </button>
@@ -666,7 +666,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
                         {[0, 1, 2, 3, 4].map((idx) => (
                           <div
                             key={`term_m_${idx}`}
-                            className="grid grid-cols-1 sm:grid-cols-12 gap-1.5 items-center bg-[#151B22] border border-white/5 rounded px-2 py-1.5"
+                            className="grid grid-cols-1 sm:grid-cols-12 gap-1.5 items-center bg-[#1C0E10] border border-white/5 rounded px-2 py-1.5"
                           >
                             <span className="sm:col-span-2 font-mono-num text-[11px] text-slate-400 font-semibold">
                               #{idx + 1} {idx === 0 ? 'Camp.' : 'Term.'}
@@ -682,7 +682,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
                                         .value as TerminatorHeavySlot,
                                     })
                                   }
-                                  className="bg-[#0E1318] border border-white/15 rounded px-1.5 py-1 text-[11px] text-slate-100"
+                                  className="bg-[#140A0B] border border-white/15 rounded px-1.5 py-1 text-[11px] text-slate-100"
                                 >
                                   {TERMINATOR_HEAVY_OPTIONS.map((opt) => (
                                     <option key={opt.value} value={opt.value}>
@@ -696,7 +696,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
                                     onChange={(e) =>
                                       updateTermModel(0, 'ranged', e.target.value)
                                     }
-                                    className="bg-[#0E1318] border border-white/15 rounded px-1.5 py-1 text-[11px] text-slate-100"
+                                    className="bg-[#140A0B] border border-white/15 rounded px-1.5 py-1 text-[11px] text-slate-100"
                                   >
                                     {TERMINATOR_RANGED_OPTIONS.map((opt) => (
                                       <option key={opt.value} value={opt.value}>
@@ -729,7 +729,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
                                 onChange={(e) =>
                                   updateTermModel(idx, 'ranged', e.target.value)
                                 }
-                                className="sm:col-span-5 bg-[#0E1318] border border-white/15 rounded px-1.5 py-1 text-[11px] text-slate-100"
+                                className="sm:col-span-5 bg-[#140A0B] border border-white/15 rounded px-1.5 py-1 text-[11px] text-slate-100"
                               >
                                 {TERMINATOR_RANGED_OPTIONS.map((opt) => (
                                   <option key={opt.value} value={opt.value}>
@@ -746,7 +746,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
                                   onChange={(e) =>
                                     updateTermModel(idx, 'melee', e.target.value)
                                   }
-                                  className="flex-1 bg-[#0E1318] border border-white/15 rounded px-1.5 py-1 text-[11px] text-slate-100"
+                                  className="flex-1 bg-[#140A0B] border border-white/15 rounded px-1.5 py-1 text-[11px] text-slate-100"
                                 >
                                   {TERMINATOR_MELEE_OPTIONS.map((opt) => (
                                     <option key={opt.value} value={opt.value}>
@@ -816,28 +816,28 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
                               ],
                             })
                           }
-                          className="px-2 py-1 rounded bg-[#1D2530] hover:bg-[#273240] text-amber-200 border border-white/10 text-[11px] cursor-pointer"
+                          className="px-2 py-1 rounded bg-[#271315] hover:bg-[#3A1A1D] text-amber-200 border border-white/10 text-[11px] cursor-pointer"
                         >
                           Óptimo PDF (2 Las + 2 Auto)
                         </button>
                         <button
                           type="button"
                           onClick={() => setAllHeavy('havoc_lascannon')}
-                          className="px-2 py-1 rounded bg-[#1D2530] hover:bg-[#273240] text-slate-200 border border-white/10 text-[11px] cursor-pointer"
+                          className="px-2 py-1 rounded bg-[#271315] hover:bg-[#3A1A1D] text-slate-200 border border-white/10 text-[11px] cursor-pointer"
                         >
                           4× Lascannon
                         </button>
                         <button
                           type="button"
                           onClick={() => setAllHeavy('havoc_autocannon')}
-                          className="px-2 py-1 rounded bg-[#1D2530] hover:bg-[#273240] text-slate-200 border border-white/10 text-[11px] cursor-pointer"
+                          className="px-2 py-1 rounded bg-[#271315] hover:bg-[#3A1A1D] text-slate-200 border border-white/10 text-[11px] cursor-pointer"
                         >
                           4× Autocannon
                         </button>
                         <button
                           type="button"
                           onClick={() => setAllHeavy('havoc_reaper_chaincannon')}
-                          className="px-2 py-1 rounded bg-[#1D2530] hover:bg-[#273240] text-slate-200 border border-white/10 text-[11px] cursor-pointer"
+                          className="px-2 py-1 rounded bg-[#271315] hover:bg-[#3A1A1D] text-slate-200 border border-white/10 text-[11px] cursor-pointer"
                         >
                           4× Chaincannon (32 tir.)
                         </button>
@@ -856,7 +856,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
                                   .value as HavocChampionRanged,
                               })
                             }
-                            className="bg-[#151B22] border border-white/15 rounded px-2 py-1.5 text-xs text-slate-100"
+                            className="bg-[#1C0E10] border border-white/15 rounded px-2 py-1.5 text-xs text-slate-100"
                           >
                             {HAVOC_CHAMP_RANGED_OPTIONS.map((opt) => (
                               <option key={opt.value} value={opt.value}>
@@ -878,7 +878,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
                                   .value as HavocChampionMelee,
                               })
                             }
-                            className="bg-[#151B22] border border-white/15 rounded px-2 py-1.5 text-xs text-slate-100"
+                            className="bg-[#1C0E10] border border-white/15 rounded px-2 py-1.5 text-xs text-slate-100"
                           >
                             {HAVOC_CHAMP_MELEE_OPTIONS.map((opt) => (
                               <option key={opt.value} value={opt.value}>
@@ -901,7 +901,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
                                   e.target.value as HavocHeavyWeapon
                                 )
                               }
-                              className="bg-[#151B22] border border-white/15 rounded px-2 py-1.5 text-xs text-slate-100"
+                              className="bg-[#1C0E10] border border-white/15 rounded px-2 py-1.5 text-xs text-slate-100"
                             >
                               {HAVOC_HEAVY_WEAPON_OPTIONS.map((opt) => (
                                 <option key={opt.value} value={opt.value}>
@@ -937,7 +937,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
                           className={`px-2.5 py-1 rounded text-xs cursor-pointer ${
                             (unitState?.obliteratorProfile ?? 'focused_warp') === prof
                               ? 'bg-red-600 text-white font-semibold'
-                              : 'bg-[#1D2530] text-slate-300'
+                              : 'bg-[#271315] text-slate-300'
                           }`}
                         >
                           {lbl}
@@ -1005,7 +1005,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
       </div>
 
       {/* All 11 Stratagems from PDF */}
-      <div className="bg-[#151B22] border border-white/10 rounded-lg p-5">
+      <div className="bg-[#1C0E10] border border-white/10 rounded-lg p-5">
         <h2 className="font-display text-xl font-semibold text-slate-100 mb-3">
           Estratagemas Completas del Dossier PDF (Renegade Raiders + Básicas 11ª Ed.)
         </h2>
@@ -1013,7 +1013,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
           {RENEGADE_STRATAGEMS.map((st) => (
             <div
               key={st.id}
-              className="bg-[#0E1318] border border-white/10 rounded-md p-3.5 flex flex-col gap-1.5"
+              className="bg-[#140A0B] border border-white/10 rounded-md p-3.5 flex flex-col gap-1.5"
             >
               <div className="flex items-center justify-between gap-2">
                 <h4 className="text-xs font-semibold text-red-300">
@@ -1032,7 +1032,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
       </div>
 
       {/* Turn-by-Turn Anarchist Gameplan */}
-      <div className="bg-[#151B22] border border-white/10 rounded-lg p-5">
+      <div className="bg-[#1C0E10] border border-white/10 rounded-lg p-5">
         <h2 className="font-display text-xl font-semibold text-slate-100 mb-3">
           Plan de Batalla Turno a Turno (Dossier The Anarchist Wind)
         </h2>
@@ -1040,7 +1040,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
           {DETACHMENT_CODEX_NOTES.turnChecklist.map((step) => (
             <div
               key={step.turn}
-              className="bg-[#0E1318] border border-white/10 rounded-md p-3.5"
+              className="bg-[#140A0B] border border-white/10 rounded-md p-3.5"
             >
               <h4 className="text-xs font-semibold text-amber-300">{step.turn}</h4>
               <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">{step.plan}</p>
@@ -1050,7 +1050,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
       </div>
 
       {/* 11th Edition Rules Reference */}
-      <div className="bg-[#151B22] border border-white/10 rounded-lg p-5">
+      <div className="bg-[#1C0E10] border border-white/10 rounded-lg p-5">
         <div className="flex items-center gap-2 mb-3">
           <BookOpen className="w-4 h-4 text-amber-400" />
           <h2 className="font-display text-xl font-semibold text-slate-100">
@@ -1061,7 +1061,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
           {RULES_11TH_SUMMARY.map((rule) => (
             <div
               key={rule.title}
-              className="bg-[#0E1318] border border-white/10 rounded-md p-3.5"
+              className="bg-[#140A0B] border border-white/10 rounded-md p-3.5"
             >
               <h4 className="text-xs font-semibold text-amber-300">
                 {rule.title}

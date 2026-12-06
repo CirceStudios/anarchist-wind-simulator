@@ -28,10 +28,10 @@ export default function Cruzada({ onClose, onLaunch }: { onClose: () => void; on
         }}
       />
     );
-  if (!ready) return <div className="fixed inset-0 z-[120] flex items-center justify-center bg-[#070a0f] text-slate-400">Abriendo los mapas estelares…</div>;
+  if (!ready) return <div className="fixed inset-0 z-[120] flex items-center justify-center bg-[#0A0405] text-slate-400">Abriendo los mapas estelares…</div>;
   if (raw?.v === 2) return <Galaxia onClose={onClose} onLaunch={onLaunch} />;
   return (
-    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-[#070a0f] p-4 text-slate-100">
+    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-[#0A0405] p-4 text-slate-100">
       <button onClick={onClose} className="absolute right-3 top-2 rounded-md px-2 py-1 text-slate-400 hover:bg-white/10" title="Volver al menú">
         ✕
       </button>

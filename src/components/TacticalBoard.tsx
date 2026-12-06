@@ -358,7 +358,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
   return (
     <div className="flex flex-col gap-3">
       {/* Workspace Toolbar: Formations, Base vs Squad Drag, Cap Enforcement, Zoom & Reset */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 bg-[#151B22] border border-white/10 rounded-lg px-3.5 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 bg-[#1C0E10] border border-white/10 rounded-lg px-3.5 py-2.5">
         <div className="flex flex-wrap items-center gap-1.5">
           {FORMATION_PRESETS.map((preset) => {
             const active = activeFormationId === preset.id;
@@ -371,7 +371,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
                 className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   active
                     ? 'bg-red-600 text-white'
-                    : 'bg-[#1D2530] text-slate-300 hover:bg-[#273240] hover:text-white'
+                    : 'bg-[#271315] text-slate-300 hover:bg-[#3A1A1D] hover:text-white'
                 }`}
               >
                 {preset.name}
@@ -382,7 +382,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
 
         <div className="flex flex-wrap items-center gap-1.5 shrink-0">
           {/* Individual Base vs Full Unit Drag Mode */}
-          <div className="inline-flex bg-[#0E1318] border border-white/10 rounded-md p-0.5">
+          <div className="inline-flex bg-[#140A0B] border border-white/10 rounded-md p-0.5">
             <button
               type="button"
               onClick={() => setMoveWholeUnit(false)}
@@ -423,7 +423,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
             className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-md border cursor-pointer ${
               enforceMovementCap
                 ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
-                : 'border-white/10 bg-[#1D2530] text-slate-300'
+                : 'border-white/10 bg-[#271315] text-slate-300'
             }`}
           >
             {enforceMovementCap ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}
@@ -431,12 +431,12 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
           </button>
 
           {/* Zoom Controls */}
-          <div className="inline-flex items-center bg-[#0E1318] border border-white/10 rounded-md p-0.5">
+          <div className="inline-flex items-center bg-[#140A0B] border border-white/10 rounded-md p-0.5">
             <button
               type="button"
               onClick={() => handleZoomFocus(1)}
               className={`px-2 py-1 text-[11px] font-mono-num rounded cursor-pointer ${
-                zoomLevel === 1 ? 'bg-[#273240] text-white' : 'text-slate-400'
+                zoomLevel === 1 ? 'bg-[#3A1A1D] text-white' : 'text-slate-400'
               }`}
               title="Vista completa 60×44"
             >
@@ -446,7 +446,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
               type="button"
               onClick={() => handleZoomFocus(1.6)}
               className={`inline-flex items-center px-1.5 py-1 text-[11px] font-mono-num rounded cursor-pointer ${
-                zoomLevel === 1.6 ? 'bg-[#273240] text-white' : 'text-slate-400'
+                zoomLevel === 1.6 ? 'bg-[#3A1A1D] text-white' : 'text-slate-400'
               }`}
               title="Zoom medio"
             >
@@ -456,7 +456,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
               type="button"
               onClick={() => handleZoomFocus(2.3)}
               className={`inline-flex items-center px-1.5 py-1 text-[11px] font-mono-num rounded cursor-pointer ${
-                zoomLevel === 2.3 ? 'bg-[#273240] text-white' : 'text-slate-400'
+                zoomLevel === 2.3 ? 'bg-[#3A1A1D] text-white' : 'text-slate-400'
               }`}
               title="Zoom cercano a peanas"
             >
@@ -480,7 +480,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
             className={`inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md border cursor-pointer ${
               showRanges
                 ? 'border-amber-500/40 bg-amber-500/10 text-amber-300'
-                : 'border-white/10 bg-[#1D2530] text-slate-300'
+                : 'border-white/10 bg-[#271315] text-slate-300'
             }`}
           >
             <Crosshair className="w-3.5 h-3.5" />
@@ -490,7 +490,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
           <button
             type="button"
             onClick={onResetDummies}
-            className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md border border-white/10 bg-[#1D2530] text-slate-200 hover:bg-[#273240] cursor-pointer"
+            className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md border border-white/10 bg-[#271315] text-slate-200 hover:bg-[#3A1A1D] cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Restaurar</span>
@@ -500,7 +500,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
 
       {/* Special Movement Modifier Alert Banner (for selected unit) */}
       {(primaryBoostAlerts.length > 0 || movementBlockedNotice) && (
-        <div className="bg-[#151B22] border border-white/10 rounded-lg px-3.5 py-2.5 flex flex-col gap-1.5">
+        <div className="bg-[#1C0E10] border border-white/10 rounded-lg px-3.5 py-2.5 flex flex-col gap-1.5">
           {movementBlockedNotice && (
             <div className="flex items-center gap-2 text-xs font-semibold text-red-300 bg-red-950/30 border border-red-500/40 rounded px-2.5 py-1.5">
               <AlertTriangle className="w-4 h-4 shrink-0" />
@@ -530,7 +530,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
 
       {/* Alternating 1-by-1 Deployment Dock */}
       {isDeploymentPhase && (
-        <div className="bg-[#151B22] border border-amber-500/45 rounded-lg px-4 py-3 flex flex-col gap-2.5">
+        <div className="bg-[#1C0E10] border border-amber-500/45 rounded-lg px-4 py-3 flex flex-col gap-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="text-xs">
               <span className="font-semibold text-amber-300">
@@ -565,7 +565,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
                   className={`px-2.5 py-1.5 rounded border text-xs font-medium cursor-pointer transition-colors ${
                     isPicking
                       ? 'bg-red-600 border-red-400 text-white'
-                      : 'bg-[#0E1318] border-white/15 text-slate-200 hover:border-amber-400'
+                      : 'bg-[#140A0B] border-white/15 text-slate-200 hover:border-amber-400'
                   }`}
                 >
                   {u.name}
@@ -590,7 +590,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
       )}
 
       {/* Deep Strike Reserves Dock */}
-      <div className="bg-[#151B22] border border-white/10 rounded-lg px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div className="bg-[#1C0E10] border border-white/10 rounded-lg px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <Anchor className="w-4 h-4 text-amber-400 shrink-0" />
           <span className="font-semibold text-slate-200">
@@ -619,7 +619,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
                       ? 'bg-amber-600 border-amber-400 text-white'
                       : canDrop
                         ? 'bg-amber-500/15 border-amber-500/40 text-amber-200 hover:bg-amber-500/25'
-                        : 'bg-[#0E1318] border-white/10 text-slate-500 cursor-not-allowed'
+                        : 'bg-[#140A0B] border-white/10 text-slate-500 cursor-not-allowed'
                   }`}
                 >
                   <span>{tmpl.name}</span>
@@ -641,7 +641,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
         <button
           type="button"
           onClick={onOpenReservesModal}
-          className="px-2.5 py-1 text-[11px] font-medium bg-[#1D2530] hover:bg-[#273240] border border-white/10 text-slate-300 rounded cursor-pointer"
+          className="px-2.5 py-1 text-[11px] font-medium bg-[#271315] hover:bg-[#3A1A1D] border border-white/10 text-slate-300 rounded cursor-pointer"
         >
           Configurar Reservas
         </button>
@@ -660,7 +660,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
             {brokenUnits.map((u) => (
               <div
                 key={`${u.side}_${u.unitId}`}
-                className="flex items-center gap-2 bg-[#0E1318] border border-amber-500/30 rounded px-2.5 py-1 text-xs"
+                className="flex items-center gap-2 bg-[#140A0B] border border-amber-500/30 rounded px-2.5 py-1 text-xs"
               >
                 <span className={u.side === 'FRIENDLY' ? 'text-red-300 font-medium' : 'text-slate-200 font-medium'}>
                   {u.side === 'FRIENDLY' ? '[Aliado]' : '[Enemigo]'} {u.unitName}
@@ -680,7 +680,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
       )}
 
       {/* Official 60" x 44" Interactive SVG Tabletop */}
-      <div className="relative bg-[#10161D] border border-white/10 rounded-lg overflow-hidden select-none">
+      <div className="relative bg-[#160B0D] border border-white/10 rounded-lg overflow-hidden select-none">
         {boardEvents.length > 0 && (
           <div className="px-4 py-2 bg-sky-950/30 border-b border-sky-500/30 flex flex-wrap items-center justify-between gap-2 text-xs text-sky-200">
             <div className="flex items-center gap-2">
@@ -695,7 +695,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
               <button
                 type="button"
                 onClick={onClearBoardEvents}
-                className="px-2.5 py-0.5 rounded bg-[#0E1318] border border-white/15 text-slate-200 hover:text-white cursor-pointer"
+                className="px-2.5 py-0.5 rounded bg-[#140A0B] border border-white/15 text-slate-200 hover:text-white cursor-pointer"
               >
                 Limpiar Trazas
               </button>
@@ -716,7 +716,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
             <button
               type="button"
               onClick={() => onStartDeepStrikeDeploy(null)}
-              className="px-2 py-0.5 rounded bg-[#0E1318] border border-white/15 text-slate-200 cursor-pointer"
+              className="px-2 py-0.5 rounded bg-[#140A0B] border border-white/15 text-slate-200 cursor-pointer"
             >
               Cancelar
             </button>
@@ -744,7 +744,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
               <path
                 d="M 1 0 L 0 0 0 1"
                 fill="none"
-                stroke="rgba(148,163,184,0.08)"
+                stroke="rgba(173,139,139,0.08)"
                 strokeWidth="0.04"
               />
             </pattern>
@@ -753,7 +753,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
               <path
                 d="M 6 0 L 0 0 0 6"
                 fill="none"
-                stroke="rgba(148,163,184,0.18)"
+                stroke="rgba(173,139,139,0.18)"
                 strokeWidth="0.08"
               />
             </pattern>
@@ -791,7 +791,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
           </defs>
 
           {/* 60" x 44" Mat */}
-          <rect x="0" y="0" width={BOARD_WIDTH_INCHES} height={BOARD_HEIGHT_INCHES} fill="#121921" />
+          <rect x="0" y="0" width={BOARD_WIDTH_INCHES} height={BOARD_HEIGHT_INCHES} fill="#1A0F11" />
           <rect
             x="0"
             y="0"
@@ -801,8 +801,8 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
           />
 
           {/* Official Deployment Map Zones */}
-          <line x1="30" y1="0" x2="30" y2="44" stroke="rgba(148,163,184,0.16)" strokeWidth="0.08" strokeDasharray="0.45 0.35" />
-          <line x1="0" y1="22" x2="60" y2="22" stroke="rgba(148,163,184,0.16)" strokeWidth="0.08" strokeDasharray="0.45 0.35" />
+          <line x1="30" y1="0" x2="30" y2="44" stroke="rgba(173,139,139,0.16)" strokeWidth="0.08" strokeDasharray="0.45 0.35" />
+          <line x1="0" y1="22" x2="60" y2="22" stroke="rgba(173,139,139,0.16)" strokeWidth="0.08" strokeDasharray="0.45 0.35" />
 
           {scenario.deploymentMap === 'Hammer and Anvil' && (
             <>
@@ -853,8 +853,8 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
                 strokeWidth="0.14"
                 strokeDasharray="0.55 0.35"
               />
-              <circle cx="30" cy="22" r="9" fill="none" stroke="rgba(148,163,184,0.28)" strokeWidth="0.1" strokeDasharray="0.4 0.35" />
-              <line x1="0" y1="44" x2="60" y2="0" stroke="rgba(148,163,184,0.2)" strokeWidth="0.09" strokeDasharray="0.35 0.35" />
+              <circle cx="30" cy="22" r="9" fill="none" stroke="rgba(173,139,139,0.28)" strokeWidth="0.1" strokeDasharray="0.4 0.35" />
+              <line x1="0" y1="44" x2="60" y2="0" stroke="rgba(173,139,139,0.2)" strokeWidth="0.09" strokeDasharray="0.35 0.35" />
               <text x="21.8" y="14.2" fill="rgba(248,113,113,0.75)" fontSize="0.8" fontFamily="JetBrains Mono, monospace">9" R</text>
               <path d="M 43 30 L 47 30 L 47 34 C 47 36 45 37.2 45 37.2 C 45 37.2 43 36 43 34 Z" fill="rgba(96,165,250,0.1)" stroke="rgba(96,165,250,0.22)" strokeWidth="0.12" />
             </>
@@ -876,7 +876,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
                 strokeWidth="0.14"
                 strokeDasharray="0.55 0.35"
               />
-              <line x1="0" y1="44" x2="60" y2="0" stroke="rgba(148,163,184,0.24)" strokeWidth="0.1" strokeDasharray="0.35 0.35" />
+              <line x1="0" y1="44" x2="60" y2="0" stroke="rgba(173,139,139,0.24)" strokeWidth="0.1" strokeDasharray="0.35 0.35" />
               <g opacity="0.1" stroke="#F87171" strokeWidth="0.35" strokeLinecap="round">
                 <line x1="7" y1="9" x2="11" y2="14" />
                 <line x1="11" y1="9" x2="7" y2="14" />
@@ -898,7 +898,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
           <text
             x="43"
             y={scenario.deploymentMap === 'Hammer and Anvil' ? 1.7 : 42.9}
-            fill="rgba(148,163,184,0.78)"
+            fill="rgba(173,139,139,0.78)"
             fontSize="1.0"
             fontFamily="JetBrains Mono, monospace"
           >
@@ -940,7 +940,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
                 {renderRuinWalls(t)}
                 {t.losBlocked && (
                   <g opacity="0.8">
-                    <circle cx={eyeX} cy={eyeY} r="0.52" fill="#0E1318" stroke="rgba(253,230,138,0.6)" strokeWidth="0.08" />
+                    <circle cx={eyeX} cy={eyeY} r="0.52" fill="#140A0B" stroke="rgba(253,230,138,0.6)" strokeWidth="0.08" />
                     <ellipse cx={eyeX} cy={eyeY} rx="0.3" ry="0.15" fill="none" stroke="rgba(253,230,138,0.85)" strokeWidth="0.07" />
                     <line x1={eyeX - 0.3} y1={eyeY + 0.28} x2={eyeX + 0.3} y2={eyeY - 0.28} stroke="#F59E0B" strokeWidth="0.09" />
                   </g>
@@ -969,7 +969,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
                   ? '#EF4444'
                   : ctrl?.controller === 'CONTESTED'
                     ? '#F59E0B'
-                    : 'rgba(148,163,184,0.45)';
+                    : 'rgba(173,139,139,0.45)';
             const isHome = obj.kind === 'HOME_RED' || obj.kind === 'HOME_BLUE';
             const isDiamond = obj.kind === 'DIAMOND';
             const homeAccent =
@@ -985,7 +985,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
                   cx={obj.x}
                   cy={obj.y}
                   r={obj.radiusInches}
-                  fill="rgba(15,23,42,0.22)"
+                  fill="rgba(30,17,19,0.22)"
                   stroke={ringColor}
                   strokeWidth="0.1"
                   strokeDasharray="0.45 0.3"
@@ -1006,7 +1006,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
                   cx={obj.x}
                   cy={obj.y}
                   r="0.79"
-                  fill={isHome ? 'rgba(15,23,42,0.75)' : 'rgba(16,185,129,0.2)'}
+                  fill={isHome ? 'rgba(30,17,19,0.75)' : 'rgba(16,185,129,0.2)'}
                   stroke={ringColor}
                   strokeWidth="0.12"
                 />
@@ -1080,7 +1080,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
                 width="8.0"
                 height="1.4"
                 rx="0.25"
-                fill="#0E1318"
+                fill="#140A0B"
                 stroke={deploymentPreview.isValid ? '#10B981' : '#EF4444'}
                 strokeWidth="0.09"
               />
@@ -1122,7 +1122,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
                 width="7.2"
                 height="1.4"
                 rx="0.25"
-                fill="#0E1318"
+                fill="#140A0B"
                 stroke={deepStrikePreview.isValid ? '#10B981' : '#EF4444'}
                 strokeWidth="0.09"
               />
@@ -1196,7 +1196,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
                     coh.isCoherent
                       ? coh.side === 'FRIENDLY'
                         ? 'rgba(248,113,113,0.45)'
-                        : 'rgba(148,163,184,0.45)'
+                        : 'rgba(173,139,139,0.45)'
                       : '#F59E0B'
                   }
                   strokeWidth="0.09"
@@ -1265,7 +1265,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
                       width="4.4"
                       height="1.6"
                       rx="0.25"
-                      fill="#0E1318"
+                      fill="#140A0B"
                       stroke="rgba(251,191,36,0.85)"
                       strokeWidth="0.09"
                     />
@@ -1411,7 +1411,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
             const ry = base.ovalDimsMm ? base.ovalDimsMm[1] / 25.4 / 2 : r;
 
             const fillColor = base.destroyed
-              ? 'rgba(15,23,42,0.45)'
+              ? 'rgba(30,17,19,0.45)'
               : isFriendly
                 ? isSelectedUnit
                   ? '#B91C1C'
@@ -1422,7 +1422,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
                   ? '#1D4ED8'
                   : base.isLeader
                     ? '#B45309'
-                    : '#334155';
+                    : '#473031';
 
             const strokeColor = base.destroyed
               ? '#EF4444'
@@ -1538,7 +1538,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
                       cy={-ry * 0.72}
                       r={0.27}
                       fill="#10B981"
-                      stroke="#0E1318"
+                      stroke="#140A0B"
                       strokeWidth="0.06"
                     />
                     <path
@@ -1606,7 +1606,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
                   width={boxW}
                   height={1.32}
                   rx="0.25"
-                  fill="rgba(14,19,24,0.92)"
+                  fill="rgba(20,10,11,0.92)"
                   stroke={borderColor}
                   strokeWidth="0.08"
                 />
@@ -1627,7 +1627,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
         </svg>
 
         {/* Bottom Contextual Board Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-[#151B22] border-t border-white/10 text-xs text-slate-300">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-[#1C0E10] border-t border-white/10 text-xs text-slate-300">
           <div className="flex flex-wrap items-center gap-3">
             <span>
               {moveWholeUnit

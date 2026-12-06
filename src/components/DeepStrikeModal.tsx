@@ -57,8 +57,8 @@ export const DeepStrikeModal: React.FC<DeepStrikeModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-      <div className="w-full max-w-2xl bg-[#151B22] border border-red-500/40 rounded-lg shadow-2xl overflow-hidden max-h-[92vh] overflow-y-auto">
-        <div className="px-5 py-4 bg-[#10161D] border-b border-white/10 flex items-start justify-between gap-4">
+      <div className="w-full max-w-2xl bg-[#1C0E10] border border-red-500/40 rounded-lg shadow-2xl overflow-hidden max-h-[92vh] overflow-y-auto">
+        <div className="px-5 py-4 bg-[#160B0D] border-b border-white/10 flex items-start justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 text-xs font-semibold text-red-400 uppercase tracking-wider">
               <Flame className="w-4 h-4" />
@@ -72,7 +72,7 @@ export const DeepStrikeModal: React.FC<DeepStrikeModalProps> = ({
               (límite 50% de puntos).
             </p>
           </div>
-          <div className="text-right font-mono-num shrink-0 bg-[#151B22] border border-white/10 rounded px-3 py-1.5">
+          <div className="text-right font-mono-num shrink-0 bg-[#1C0E10] border border-white/10 rounded px-3 py-1.5">
             <div className="text-[10px] text-slate-400">TU RESERVA</div>
             <div className="text-sm font-bold text-amber-300">{reservePts} / 500 pts</div>
           </div>
@@ -80,7 +80,7 @@ export const DeepStrikeModal: React.FC<DeepStrikeModalProps> = ({
 
         <div className="p-5 flex flex-col gap-3.5">
           {/* Terminators Choice */}
-          <div className="bg-[#0E1318] border border-white/10 rounded-md p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="bg-[#140A0B] border border-white/10 rounded-md p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="font-display text-lg font-semibold text-slate-100">
@@ -92,7 +92,7 @@ export const DeepStrikeModal: React.FC<DeepStrikeModalProps> = ({
                 PDF p.5: Despliega en Turno 2+ (o con Rapid Ingress 1 CP) a &gt;9.0" y repite TODO para Impactar con Pacto Oscuro.
               </p>
             </div>
-            <div className="inline-flex bg-[#151B22] border border-white/10 rounded-md p-0.5 shrink-0">
+            <div className="inline-flex bg-[#1C0E10] border border-white/10 rounded-md p-0.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setTermInReserve(false)}
@@ -115,7 +115,7 @@ export const DeepStrikeModal: React.FC<DeepStrikeModalProps> = ({
           </div>
 
           {/* Obliterators Choice */}
-          <div className="bg-[#0E1318] border border-white/10 rounded-md p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="bg-[#140A0B] border border-white/10 rounded-md p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="font-display text-lg font-semibold text-slate-100">
@@ -127,7 +127,7 @@ export const DeepStrikeModal: React.FC<DeepStrikeModalProps> = ({
                 PDF p.9: Con M 4", caer en Turno 2–3 a &gt;9.0" les da ángulo limpio de Melta 2 (12") o Warp Hail.
               </p>
             </div>
-            <div className="inline-flex bg-[#151B22] border border-white/10 rounded-md p-0.5 shrink-0">
+            <div className="inline-flex bg-[#1C0E10] border border-white/10 rounded-md p-0.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setOblitInReserve(false)}
@@ -150,7 +150,7 @@ export const DeepStrikeModal: React.FC<DeepStrikeModalProps> = ({
           </div>
 
           {/* Enemy AI Reserves Declaration */}
-          <div className="bg-[#10161D] border border-sky-500/35 rounded-md p-3.5 flex flex-col gap-1.5">
+          <div className="bg-[#160B0D] border border-sky-500/35 rounded-md p-3.5 flex flex-col gap-1.5">
             <div className="flex items-center justify-between text-xs">
               <span className="font-semibold text-sky-300 flex items-center gap-1.5">
                 <Bot className="w-4 h-4" />
@@ -169,7 +169,7 @@ export const DeepStrikeModal: React.FC<DeepStrikeModalProps> = ({
 
           {/* Rules & Scouts Reminder */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-            <div className="bg-[#10161D] border border-amber-500/30 rounded-md p-3 flex gap-2.5">
+            <div className="bg-[#160B0D] border border-amber-500/30 rounded-md p-3 flex gap-2.5">
               <Crosshair className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
               <div className="text-slate-300 leading-relaxed">
                 <strong className="text-amber-300 block">Despliegue Alternado 1 a 1</strong>
@@ -178,7 +178,7 @@ export const DeepStrikeModal: React.FC<DeepStrikeModalProps> = ({
               </div>
             </div>
 
-            <div className="bg-[#10161D] border border-emerald-500/30 rounded-md p-3 flex gap-2.5">
+            <div className="bg-[#160B0D] border border-emerald-500/30 rounded-md p-3 flex gap-2.5">
               {scoutHolder ? (
                 <Sparkles className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
               ) : (
@@ -198,12 +198,12 @@ export const DeepStrikeModal: React.FC<DeepStrikeModalProps> = ({
           </div>
         </div>
 
-        <div className="px-5 py-3.5 bg-[#10161D] border-t border-white/10 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="px-5 py-3.5 bg-[#160B0D] border-t border-white/10 flex flex-wrap items-center justify-between gap-2.5">
           {onCancel && (
             <button
               type="button"
               onClick={onCancel}
-              className="px-3.5 py-2 text-xs font-medium text-slate-300 hover:text-white bg-[#1D2530] rounded-md cursor-pointer"
+              className="px-3.5 py-2 text-xs font-medium text-slate-300 hover:text-white bg-[#271315] rounded-md cursor-pointer"
             >
               Cancelar
             </button>
@@ -218,7 +218,7 @@ export const DeepStrikeModal: React.FC<DeepStrikeModalProps> = ({
                   startAlternatingDeployment: false,
                 })
               }
-              className="px-3.5 py-2 text-xs font-medium text-slate-200 bg-[#1D2530] hover:bg-[#273240] border border-white/15 rounded-md cursor-pointer"
+              className="px-3.5 py-2 text-xs font-medium text-slate-200 bg-[#271315] hover:bg-[#3A1A1D] border border-white/15 rounded-md cursor-pointer"
             >
               Despliegue Rápido (Preset)
             </button>

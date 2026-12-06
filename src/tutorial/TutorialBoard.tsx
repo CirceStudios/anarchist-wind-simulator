@@ -186,11 +186,11 @@ export default function TutorialBoard({
             ))}
           {/* estilo del simulador avanzado: tapete gris pizarra, cuadrícula de 1" y 6", ruinas en ámbar */}
           <pattern id="tb-grid1" width="1" height="1" patternUnits="userSpaceOnUse">
-            <path d="M1 0 L0 0 0 1" fill="none" stroke="rgba(148,163,184,0.08)" strokeWidth="0.04" />
+            <path d="M1 0 L0 0 0 1" fill="none" stroke="rgba(173,139,139,0.08)" strokeWidth="0.04" />
           </pattern>
           <pattern id="tb-grid" width="6" height="6" patternUnits="userSpaceOnUse">
             <rect width="6" height="6" fill="url(#tb-grid1)" />
-            <path d="M6 0 L0 0 0 6" fill="none" stroke="rgba(148,163,184,0.18)" strokeWidth="0.08" />
+            <path d="M6 0 L0 0 0 6" fill="none" stroke="rgba(173,139,139,0.18)" strokeWidth="0.08" />
           </pattern>
           <pattern id="tb-hatch" width="1.2" height="1.2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
             <line x1="0" y1="0" x2="0" y2="1.2" stroke="rgba(217,119,6,0.22)" strokeWidth="0.14" />
@@ -202,10 +202,10 @@ export default function TutorialBoard({
           ))}
         </defs>
 
-        <rect width={W} height={H} fill="#121921" />
+        <rect width={W} height={H} fill="#1A0F11" />
         <rect width={W} height={H} fill="url(#tb-grid)" />
-        <line x1={W / 2} y1="0" x2={W / 2} y2={H} stroke="rgba(148,163,184,0.16)" strokeWidth="0.08" strokeDasharray="0.45 0.35" />
-        <line x1="0" y1={H / 2} x2={W} y2={H / 2} stroke="rgba(148,163,184,0.16)" strokeWidth="0.08" strokeDasharray="0.45 0.35" />
+        <line x1={W / 2} y1="0" x2={W / 2} y2={H} stroke="rgba(173,139,139,0.16)" strokeWidth="0.08" strokeDasharray="0.45 0.35" />
+        <line x1="0" y1={H / 2} x2={W} y2={H / 2} stroke="rgba(173,139,139,0.16)" strokeWidth="0.08" strokeDasharray="0.45 0.35" />
 
         {/* zonas de despliegue */}
         <path
@@ -249,7 +249,7 @@ export default function TutorialBoard({
         {/* objetivos */}
         {objectives.map((o) => {
           const owner = objectiveControl?.[o.id];
-          const oc = owner === 'P' ? '#EF4444' : owner === 'E' ? '#3B82F6' : 'rgba(148,163,184,0.55)';
+          const oc = owner === 'P' ? '#EF4444' : owner === 'E' ? '#3B82F6' : 'rgba(173,139,139,0.55)';
           const home = o.kind === 'HOME_RED' || o.kind === 'HOME_BLUE';
           const accent = o.kind === 'HOME_RED' ? '#F87171' : o.kind === 'HOME_BLUE' ? '#60A5FA' : '#E2E8F0';
           const { x, y } = o;
@@ -259,14 +259,14 @@ export default function TutorialBoard({
                 cx={x}
                 cy={y}
                 r={o.radiusInches}
-                fill={highlight === 'objectives' ? 'rgba(245,158,11,0.14)' : 'rgba(15,23,42,0.22)'}
+                fill={highlight === 'objectives' ? 'rgba(245,158,11,0.14)' : 'rgba(30,17,19,0.22)'}
                 stroke={highlight === 'objectives' && !owner ? '#F59E0B' : oc}
                 strokeWidth={0.1}
                 strokeDasharray="0.45 0.3"
                 className={highlight === 'objectives' ? 'tb-pulse' : ''}
               />
               {o.kind === 'DIAMOND' && <rect x={x - 0.85} y={y - 0.85} width="1.7" height="1.7" transform={`rotate(45 ${x} ${y})`} fill="rgba(245,158,11,0.14)" stroke={oc} strokeWidth="0.1" />}
-              <circle cx={x} cy={y} r={0.79} fill={home ? 'rgba(15,23,42,0.75)' : 'rgba(245,158,11,0.18)'} stroke={oc} strokeWidth={0.12} />
+              <circle cx={x} cy={y} r={0.79} fill={home ? 'rgba(30,17,19,0.75)' : 'rgba(245,158,11,0.18)'} stroke={oc} strokeWidth={0.12} />
               <Skull x={x} y={y} color={accent} />
             </g>
           );
@@ -343,7 +343,7 @@ export default function TutorialBoard({
                   fontSize="1.15"
                   fontWeight="700"
                   fill={friendly ? '#fecaca' : '#bfdbfe'}
-                  stroke="#0b0f14"
+                  stroke="#0E0708"
                   strokeWidth="0.25"
                   paintOrder="stroke"
                 >
@@ -485,15 +485,15 @@ function Skull({ x, y, color }: { x: number; y: number; color: string }) {
       <path
         d="M -0.42 0.02 A 0.42 0.42 0 1 1 0.42 0.02 L 0.42 0.16 Q 0.42 0.26 0.3 0.28 L 0.26 0.46 L -0.26 0.46 L -0.3 0.28 Q -0.42 0.26 -0.42 0.16 Z"
         fill={color}
-        stroke="#0b0f14"
+        stroke="#0E0708"
         strokeWidth="0.05"
       />
-      <circle cx="-0.16" cy="0.02" r="0.115" fill="#0b0f14" />
-      <circle cx="0.16" cy="0.02" r="0.115" fill="#0b0f14" />
-      <path d="M 0 0.15 L -0.06 0.25 L 0.06 0.25 Z" fill="#0b0f14" />
-      <line x1="-0.1" y1="0.3" x2="-0.1" y2="0.46" stroke="#0b0f14" strokeWidth="0.04" />
-      <line x1="0.1" y1="0.3" x2="0.1" y2="0.46" stroke="#0b0f14" strokeWidth="0.04" />
-      <line x1="0" y1="0.3" x2="0" y2="0.46" stroke="#0b0f14" strokeWidth="0.04" />
+      <circle cx="-0.16" cy="0.02" r="0.115" fill="#0E0708" />
+      <circle cx="0.16" cy="0.02" r="0.115" fill="#0E0708" />
+      <path d="M 0 0.15 L -0.06 0.25 L 0.06 0.25 Z" fill="#0E0708" />
+      <line x1="-0.1" y1="0.3" x2="-0.1" y2="0.46" stroke="#0E0708" strokeWidth="0.04" />
+      <line x1="0.1" y1="0.3" x2="0.1" y2="0.46" stroke="#0E0708" strokeWidth="0.04" />
+      <line x1="0" y1="0.3" x2="0" y2="0.46" stroke="#0E0708" strokeWidth="0.04" />
     </g>
   );
 }
@@ -507,7 +507,7 @@ function WoundBadge({ u, left, full }: { u: BoardUnitInfo; left: number; full: n
   const col = frac <= 0.34 ? '#f87171' : frac <= 0.67 ? '#fbbf24' : '#e2e8f0';
   return (
     <g transform={`translate(0 ${-rad - 1.15})`} pointerEvents="none">
-      <rect x={-w / 2} y={-0.8} width={w} height={1.6} rx={0.35} fill="#0b0f14" fillOpacity={0.92} stroke={col} strokeWidth={0.12} />
+      <rect x={-w / 2} y={-0.8} width={w} height={1.6} rx={0.35} fill="#0E0708" fillOpacity={0.92} stroke={col} strokeWidth={0.12} />
       <rect x={-w / 2 + 0.15} y={0.5} width={(w - 0.3) * frac} height={0.14} fill={col} />
       <text y={0.32} textAnchor="middle" fontSize="1.1" fontWeight="700" fill={col} fontFamily="JetBrains Mono, monospace">
         {txt}
@@ -521,7 +521,7 @@ const EDGE = 'rgba(217,119,6,0.48)';
 function LosEye({ x, y }: { x: number; y: number }) {
   return (
     <g opacity="0.8">
-      <circle cx={x} cy={y} r="0.52" fill="#0E1318" stroke="rgba(253,230,138,0.6)" strokeWidth="0.08" />
+      <circle cx={x} cy={y} r="0.52" fill="#140A0B" stroke="rgba(253,230,138,0.6)" strokeWidth="0.08" />
       <ellipse cx={x} cy={y} rx="0.3" ry="0.15" fill="none" stroke="rgba(253,230,138,0.85)" strokeWidth="0.07" />
       <line x1={x - 0.3} y1={y + 0.28} x2={x + 0.3} y2={y - 0.28} stroke={AMBER} strokeWidth="0.09" />
     </g>
@@ -568,7 +568,7 @@ function TerrainPiece({ t }: { t: TerrainZone }) {
               cy={long ? cy : y + h * f}
               rx={long ? w / (n * 2.4) : w * 0.36}
               ry={long ? h * 0.36 : h / (n * 2.4)}
-              fill="#0E1318"
+              fill="#140A0B"
               stroke={AMBER}
               strokeWidth={0.16}
             />

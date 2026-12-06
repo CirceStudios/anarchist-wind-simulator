@@ -1,5 +1,21 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
+/* 🏴 Estética anarquista: la gama rojinegra. Los grises fríos pasan a negros rojizos, los azules a brasa y carmesí,
+   los violetas a vino. Los colores con significado (facciones, recursos, verde/ámbar de estado, dioses) van aparte. */
+@theme {
+  --color-slate-50: #FBF6F6; --color-slate-100: #F4EAEA; --color-slate-200: #E8D6D6; --color-slate-300: #D3B8B8; --color-slate-400: #AD8B8B; --color-slate-500: #846263; --color-slate-600: #624546; --color-slate-700: #473031; --color-slate-800: #2F1D1F; --color-slate-900: #1E1113; --color-slate-950: #120909;
+  --color-gray-50: #FBF6F6; --color-gray-100: #F4EAEA; --color-gray-200: #E8D6D6; --color-gray-300: #D3B8B8; --color-gray-400: #AD8B8B; --color-gray-500: #846263; --color-gray-600: #624546; --color-gray-700: #473031; --color-gray-800: #2F1D1F; --color-gray-900: #1E1113; --color-gray-950: #120909;
+  --color-zinc-50: #FBF6F6; --color-zinc-100: #F4EAEA; --color-zinc-200: #E8D6D6; --color-zinc-300: #D3B8B8; --color-zinc-400: #AD8B8B; --color-zinc-500: #846263; --color-zinc-600: #624546; --color-zinc-700: #473031; --color-zinc-800: #2F1D1F; --color-zinc-900: #1E1113; --color-zinc-950: #120909;
+  --color-neutral-50: #FBF6F6; --color-neutral-100: #F4EAEA; --color-neutral-200: #E8D6D6; --color-neutral-300: #D3B8B8; --color-neutral-400: #AD8B8B; --color-neutral-500: #846263; --color-neutral-600: #624546; --color-neutral-700: #473031; --color-neutral-800: #2F1D1F; --color-neutral-900: #1E1113; --color-neutral-950: #120909;
+  --color-stone-50: #FBF6F6; --color-stone-100: #F4EAEA; --color-stone-200: #E8D6D6; --color-stone-300: #D3B8B8; --color-stone-400: #AD8B8B; --color-stone-500: #846263; --color-stone-600: #624546; --color-stone-700: #473031; --color-stone-800: #2F1D1F; --color-stone-900: #1E1113; --color-stone-950: #120909;
+  --color-sky-50: #FFF4EF; --color-sky-100: #FFE4D8; --color-sky-200: #FEC8B1; --color-sky-300: #FDA88A; --color-sky-400: #F97A55; --color-sky-500: #EA5A2F; --color-sky-600: #C9431F; --color-sky-700: #A1341A; --color-sky-800: #7F2B19; --color-sky-900: #642617; --color-sky-950: #361009;
+  --color-cyan-50: #FFF4EF; --color-cyan-100: #FFE4D8; --color-cyan-200: #FEC8B1; --color-cyan-300: #FDA88A; --color-cyan-400: #F97A55; --color-cyan-500: #EA5A2F; --color-cyan-600: #C9431F; --color-cyan-700: #A1341A; --color-cyan-800: #7F2B19; --color-cyan-900: #642617; --color-cyan-950: #361009;
+  --color-teal-50: #FFF4EF; --color-teal-100: #FFE4D8; --color-teal-200: #FEC8B1; --color-teal-300: #FDA88A; --color-teal-400: #F97A55; --color-teal-500: #EA5A2F; --color-teal-600: #C9431F; --color-teal-700: #A1341A; --color-teal-800: #7F2B19; --color-teal-900: #642617; --color-teal-950: #361009;
+  --color-blue-50: #FFF1F2; --color-blue-100: #FFE0E2; --color-blue-200: #FFC5CA; --color-blue-300: #FF9AA3; --color-blue-400: #F7667A; --color-blue-500: #E23B55; --color-blue-600: #C02040; --color-blue-700: #9E1836; --color-blue-800: #831733; --color-blue-900: #6E1731; --color-blue-950: #3E0716;
+  --color-indigo-50: #FFF1F2; --color-indigo-100: #FFE0E2; --color-indigo-200: #FFC5CA; --color-indigo-300: #FF9AA3; --color-indigo-400: #F7667A; --color-indigo-500: #E23B55; --color-indigo-600: #C02040; --color-indigo-700: #9E1836; --color-indigo-800: #831733; --color-indigo-900: #6E1731; --color-indigo-950: #3E0716;
+  --color-violet-50: #FCF2F5; --color-violet-100: #F8E3EA; --color-violet-200: #F0C6D2; --color-violet-300: #E39AB0; --color-violet-400: #CF6A8A; --color-violet-500: #B4456B; --color-violet-600: #963254; --color-violet-700: #7A2646; --color-violet-800: #631F3B; --color-violet-900: #521C33; --color-violet-950: #2F0A1A;
+  --color-purple-50: #FCF2F5; --color-purple-100: #F8E3EA; --color-purple-200: #F0C6D2; --color-purple-300: #E39AB0; --color-purple-400: #CF6A8A; --color-purple-500: #B4456B; --color-purple-600: #963254; --color-purple-700: #7A2646; --color-purple-800: #631F3B; --color-purple-900: #521C33; --color-purple-950: #2F0A1A;
+}
 
 @layer base {
   :root {
@@ -10,8 +26,8 @@
 
   body {
     font-family: var(--font-sans);
-    background-color: #0E1318;
-    color: #F1F5F9;
+    background-color: #140A0B;
+    color: #F6ECEC;
   }
 }
 
@@ -24,23 +40,23 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Subtle custom scrollbars matching dark tactical slate */
+/* Barras de desplazamiento rojinegras */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #0E1318;
+  background: #140A0B;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #27323F;
+  background: #3A1A1D;
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #39485A;
+  background: #5A2328;
 }
 
 /* ───────── Tutorial: el Cogitador ───────── */

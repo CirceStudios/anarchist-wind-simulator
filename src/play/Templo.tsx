@@ -183,7 +183,7 @@ export default function Templo({ onClose }: { onClose: () => void }) {
   return (
     <div className="fixed inset-0 z-[120] overflow-y-auto bg-black/90 p-4 backdrop-blur-sm" onClick={onClose}>
       <div
-        className="mx-auto max-w-6xl rounded-2xl border border-red-900/50 bg-gradient-to-b from-[#160a0c] via-[#0E1318] to-[#0E1318] p-5 text-slate-100 shadow-2xl"
+        className="mx-auto max-w-6xl rounded-2xl border border-red-900/50 bg-gradient-to-b from-[#160a0c] via-[#140A0B] to-[#140A0B] p-5 text-slate-100 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex flex-wrap items-center gap-3">

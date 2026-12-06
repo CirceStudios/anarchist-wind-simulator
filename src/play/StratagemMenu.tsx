@@ -59,7 +59,7 @@ export default function StratagemMenu({ g, step, busy, onArm, onAnswer, onUse, o
   const nArmed = (g.armed?.length ?? 0) + (g.cmdArmed ? 1 : 0);
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
-      <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-amber-500/40 bg-[#0f1216] p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+      <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-amber-500/40 bg-[#140A0B] p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="mb-1 flex items-baseline justify-between">
           <div className="font-display text-2xl font-bold uppercase tracking-wider text-amber-300">📜 Estratagemas</div>
           <div className="flex items-center gap-3">
