@@ -8,7 +8,7 @@ import FilmPanel from './FilmPanel';
 import { COGITADOR, decideFilm, filmPersona, FilmRecord, forgetFilms, learnFilm, loadFilms, VoxLine } from './film';
 import StratagemMenu from './StratagemMenu';
 import type { BattleMemory } from './cogitatorAI';
-import { hush, setVoiceEnabled, speak, useVoice } from './voice';
+import { hush, setVoiceEnabled, speak, speaking, useVoice } from './voice';
 import { decide, forgetBrain, learn, loadBrain, PERSONA, pickDeploy, pickDetachments, pickReserves, STYLES, AiStyle } from './enemyBrain';
 import { attackOdds } from '../tutorial/odds';
 import ResolutionRoom, { BANNER_ART, loadSpeed, saveSpeed, Speed } from './ResolutionRoom';
@@ -477,8 +477,14 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
       const len = (step.say ?? '').length + (step.title ?? '').length;
       const important = /^(Hemos perdido|¡Tirada decisiva!|VICTORIA|DERROTA|EMPATE)/.test(step.title ?? step.say ?? '');
       const wait = Math.min(5000, (step.roll ? 1400 : 900) + len * 22) + (important ? 1500 : 0);
-      const t = setTimeout(() => advance(), wait);
-      return () => clearTimeout(t);
+      // y no avanza mientras el Cogitador habla: la partida no se le adelanta
+      const t0 = Date.now();
+      const id = setInterval(() => {
+        if (Date.now() - t0 < wait || speaking()) return;
+        clearInterval(id);
+        advance();
+      }, 200);
+      return () => clearInterval(id);
     }
     // Película: no avanza mientras hablan; al CAMBIAR DE FASE con resultados, se congela para su análisis hasta «Continuar»
     const gg = sessionRef.current.g;

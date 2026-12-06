@@ -38,11 +38,11 @@ export function Ink({ text, streaming, hurry, onDone, startAt = 0, render }: Ink
   useEffect(() => {
     if (n >= text.length) {
       if (streaming || done.current) return;
-      // tiempo de lectura y, si hay voz, que termine de hablar (máx. 60 s); luego pasa al siguiente
+      // tiempo de lectura y, si hay voz, que termine de hablar (no escribe nada más mientras habla; tope de seguridad 3 min)
       let t: ReturnType<typeof setTimeout>;
       const started = Date.now();
       const finish = () => {
-        if (speaking() && Date.now() - started < 60_000) {
+        if (speaking() && Date.now() - started < 180_000) {
           t = setTimeout(finish, 300);
           return;
         }

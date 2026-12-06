@@ -120,20 +120,25 @@ export function speak(raw: string, role: VoiceRole) {
   if (!enabled) return;
   const text = speakable(raw);
   if (text.length < 2) return;
+  pending++; // cuenta ya como «hablando»: nadie escribe en el hueco hasta que la frase entra en la cola
+  const my = gen;
   void voiceAvailable().then((ok) => {
-    if (!ok || !enabled) return;
+    if (my === gen) pending = Math.max(0, pending - 1);
+    if (!ok || !enabled || my !== gen) return;
     queue.push({ text, role, audio: fetchAudio(text, role) });
     while (queue.length > 10) queue.shift();
     void pump();
   });
 }
+let pending = 0;
 
-/** Hay una frase sonando o esperando turno. */
-export const speaking = () => enabled && (playing || queue.length > 0);
+/** Hay una frase sonando, esperando turno o a punto de encolarse. */
+export const speaking = () => enabled && (playing || queue.length > 0 || pending > 0);
 
 /** Calla ya (al desactivar o al salir de la partida). */
 export function hush() {
   gen++;
+  pending = 0;
   queue.length = 0;
   current?.pause();
   current = null;
