@@ -68,6 +68,29 @@ import {
   yardSite,
   type Fleet,
 } from './galaxia/flotas';
+import NavalViewer from './NavalViewer';
+import { energyCap, energyUse, fleetTitle, installMod, modBlock, modCost } from './galaxia/flotas';
+import { MOD_MAX, MOD_ORDER, MODS, navalRank, NAVAL_RANKS, NAVAL_XP, type NavalRecord } from './galaxia/naval';
+import {
+  armyPool,
+  assaultBlock,
+  assaultForce,
+  battleTitle,
+  boardingBlock,
+  boardingForce,
+  cancelBattle,
+  FAC_LABEL,
+  isFallen,
+  maxArmy,
+  pendingBattle,
+  pendingCfg,
+  prepareBattle,
+  prizeOf,
+  type BKind,
+  type BMode,
+} from './galaxia/batallas';
+import { SCENARIOS, type BattleConfig } from './battle';
+import { unitName, legion, rankOf, RANKS } from './veteranos';
 import { build, buildBlock, colonize, colonizeBlock, colonizeCost, colonizeLabor, demolish, economy, eco, INST, instOf, instOptions, levelCost, MAX_LVL, resText, sysOutput } from './galaxia/economia';
 import { speak } from './voice';
 
@@ -755,7 +778,19 @@ function Yard({ g, s }: { g: GState; s: Sys }) {
   );
 }
 
-function FleetPanel({ g, f, onAim, onPick }: { g: GState; f: Fleet; onAim: (kind: 'move' | 'convoy') => void; onPick: (id: string) => void }) {
+function FleetPanel({
+  g,
+  f,
+  onAim,
+  onPick,
+  onBattle,
+}: {
+  g: GState;
+  f: Fleet;
+  onAim: (kind: 'move' | 'convoy') => void;
+  onPick: (id: string) => void;
+  onBattle: (kind: BKind, patrol?: string) => void;
+}) {
   const gal = galaxy(g);
   const [msg, setMsg] = useState('');
   useEffect(() => setMsg(''), [f.id]);
@@ -768,7 +803,17 @@ function FleetPanel({ g, f, onAim, onPick }: { g: GState; f: Fleet; onAim: (kind
     <div className="space-y-2 text-[12px]">
       <div>
         <div className="font-display text-lg font-bold uppercase" style={{ color: KIND_INFO[kind].color }}>
-          {KIND_INFO[kind].sign} {f.name}
+          {KIND_INFO[kind].sign} {fleetTitle(f)}
+        </div>
+        <div className="text-[11px] text-amber-200/80">
+          {'★'.repeat(navalRank(f.xp))}
+          {'☆'.repeat(4 - navalRank(f.xp))} Tripulación {NAVAL_RANKS[navalRank(f.xp)].toLowerCase()}
+          {navalRank(f.xp) < 4 && (
+            <span className="text-slate-500">
+              {' '}
+              · {f.xp ?? 0}/{NAVAL_XP[navalRank(f.xp) + 1]} exp
+            </span>
+          )}
         </div>
         <div className="text-slate-400">
           Flota {KIND_INFO[kind].name.toLowerCase()} · {f.prog ? `entre ${gal.byId[f.at].name} y ${gal.byId[f.path[0]].name}` : `en ${gal.byId[f.at].name}`}
@@ -865,6 +910,8 @@ function FleetPanel({ g, f, onAim, onPick }: { g: GState; f: Fleet; onAim: (kind
           )}
         </div>
       )}
+      <FleetBattles g={g} f={f} onBattle={onBattle} />
+      <FleetMods g={g} f={f} />
       {mates.length > 0 && (
         <div className="space-y-0.5">
           <div className="text-[11px] uppercase tracking-wider text-slate-400">En el mismo sistema</div>
@@ -882,6 +929,187 @@ function FleetPanel({ g, f, onAim, onPick }: { g: GState; f: Fleet; onAim: (kind
         </div>
       )}
       {msg && <div className="text-sky-200">{msg}</div>}
+    </div>
+  );
+}
+
+function FleetBattles({ g, f, onBattle }: { g: GState; f: Fleet; onBattle: (kind: BKind, patrol?: string) => void }) {
+  if (f.prog) return null;
+  const own = ownerOf(g, f.at);
+  const foes = fl(g).patrols.filter((p) => p.at === f.at);
+  const canAssault = own !== 'anarquia' && garrisonOf(g, f.at) > 0;
+  if (!canAssault && !foes.length) return null;
+  const ab = canAssault ? assaultBlock(g, f) : null;
+  return (
+    <div className="space-y-1 rounded-lg border border-red-700/40 bg-red-950/20 p-1.5">
+      <div className="text-[11px] uppercase tracking-wider text-red-300">Batallas terrestres</div>
+      {canAssault && (
+        <button
+          disabled={!!ab}
+          onClick={() => onBattle('asalto')}
+          className="w-full rounded border border-red-500/50 px-2 py-1 text-left text-[12px] font-bold text-red-100 hover:bg-red-900/50 disabled:opacity-40"
+        >
+          ⚔ Asalto planetario a {galaxy(g).byId[f.at].name}
+          {ab && <div className="text-[10px] font-normal text-slate-400">{ab}</div>}
+        </button>
+      )}
+      {foes.map((p) => {
+        const b = boardingBlock(g, f, p);
+        return (
+          <button
+            key={p.id}
+            disabled={!!b}
+            onClick={() => onBattle('abordaje', p.id)}
+            className="w-full rounded border border-amber-500/50 px-2 py-1 text-left text-[12px] font-bold text-amber-100 hover:bg-amber-900/40 disabled:opacity-40"
+          >
+            🪝 Abordar {PATROL_NAME[p.fac].toLowerCase()} (fuerza {p.str}) · premio: {SHIPS[prizeOf(p)].name.toLowerCase()}
+            {b && <div className="text-[10px] font-normal text-slate-400">{b}</div>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function FleetMods({ g, f }: { g: GState; f: Fleet }) {
+  const [msg, setMsg] = useState('');
+  useEffect(() => setMsg(''), [f.id]);
+  const atYard = !f.prog && !!fl(g).yards[f.at] && ownerOf(g, f.at) === 'anarquia';
+  const has = Object.entries(f.mods ?? {}).filter(([, v]) => v);
+  if (!atYard && !has.length) return null;
+  const cap = energyCap(f);
+  const use = energyUse(f);
+  return (
+    <div className="space-y-1 rounded-lg border border-violet-700/40 bg-violet-950/20 p-1.5 text-[12px]">
+      <div className="flex items-center gap-2">
+        <span className="text-[11px] uppercase tracking-wider text-violet-300">Módulos</span>
+        <span className="ml-auto text-[11px] text-slate-400">
+          ⚡ energía {use}/{cap}
+        </span>
+      </div>
+      <div className="h-1 rounded bg-white/10">
+        <div className={`h-1 rounded ${use > cap ? 'bg-red-500' : 'bg-violet-400'}`} style={{ width: `${Math.min(100, (use / Math.max(1, cap)) * 100)}%` }} />
+      </div>
+      {MOD_ORDER.map((k) => {
+        const lvl = f.mods?.[k] ?? 0;
+        const why = atYard ? modBlock(g, f, k) : 'Solo en un astillero tuyo.';
+        if (!atYard && !lvl) return null;
+        return (
+          <div key={k} className="flex items-center gap-1.5">
+            <span title={MODS[k].text}>
+              {MODS[k].sign} {MODS[k].name}
+            </span>
+            <span className="text-violet-300">
+              {'▮'.repeat(lvl)}
+              <span className="text-slate-600">{'▯'.repeat(MOD_MAX - lvl)}</span>
+            </span>
+            {atYard && lvl < MOD_MAX && (
+              <button
+                disabled={!!why}
+                onClick={() => setMsg(installMod(f.id, k) ?? `${MODS[k].name} nivel ${lvl + 1} instalado.`)}
+                title={`${MODS[k].text}\nCoste: ${bagText(modCost(f, k))} · energía ${MODS[k].energy} por nave y nivel${why ? `\n✗ ${why}` : ''}`}
+                className="ml-auto rounded border border-violet-500/40 px-1.5 text-[11px] text-violet-100 hover:bg-violet-900/50 disabled:opacity-35"
+              >
+                ⬆
+              </button>
+            )}
+          </div>
+        );
+      })}
+      {msg && <div className="text-[11px] text-violet-200">{msg}</div>}
+    </div>
+  );
+}
+
+const MODE_INFO: Record<BMode, { name: string; text: string }> = {
+  jugar: { name: '🎲 Jugarla', text: 'Tú diriges a todas tus unidades.' },
+  duo: { name: '🤝 2 contra 2', text: 'Circe (DeepSeek) dirige la mitad de tus unidades y tú el resto.' },
+  pelicula: { name: '🎬 Película', text: 'Circe dirige a los tuyos y el Cogitador al enemigo. Tú miras.' },
+  instante: { name: '⚡ Al instante', text: 'Se resuelve con las fuerzas de cada bando, sin tablero. Rápido y sin gloria.' },
+};
+
+function BattlePrep({
+  g,
+  kind,
+  f,
+  patrol,
+  onClose,
+  onLaunch,
+  onNotes,
+}: {
+  g: GState;
+  kind: BKind;
+  f: Fleet;
+  patrol?: string;
+  onClose: () => void;
+  onLaunch: (c: Partial<BattleConfig>) => void;
+  onNotes: (n: string[]) => void;
+}) {
+  const p = patrol ? fl(g).patrols.find((x) => x.id === patrol) : undefined;
+  const force = kind === 'asalto' ? assaultForce(g, f.at) : p ? boardingForce(p) : null;
+  const max = maxArmy(f);
+  const pool = armyPool();
+  const [army, setArmy] = useState<string[]>(() => pool.filter((id) => !isFallen(id)).slice(0, max));
+  const [mode, setMode] = useState<BMode>('jugar');
+  const [err, setErr] = useState('');
+  if (!force) return null;
+  const sc = SCENARIOS[{ 'Space Marines': 0, Orks: 1, 'Astra Militarum': 3, "T'au Empire": 8 }[force.faction] ?? 0];
+  const foeNames = sc.enemies.filter((e) => force.foes.includes(e.id)).map((e) => e.name);
+  const L = legion();
+  const go = () => {
+    const r = prepareBattle(kind, f.id, army, mode, patrol);
+    if (r.error) return setErr(r.error);
+    onClose();
+    if (r.notes) onNotes(r.notes);
+    if (r.cfg) onLaunch(r.cfg);
+  };
+  return (
+    <div className="fixed inset-0 z-[160] flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
+      <div className="max-h-[90vh] w-[min(640px,100%)] overflow-y-auto rounded-xl border border-red-700/50 bg-[#0E1318] p-4 text-[13px]" onClick={(e) => e.stopPropagation()}>
+        <div className="font-display text-lg font-bold uppercase tracking-wider text-red-300">{battleTitle(kind)}</div>
+        <div className="text-slate-400">
+          {kind === 'asalto' ? galaxy(g).byId[f.at].name : p ? PATROL_NAME[p.fac] : ''} · {FAC_LABEL[force.faction] ?? force.faction} · mapa: {force.map}
+        </div>
+        <div className="mt-1 text-[12px] text-slate-300">Enemigo: {foeNames.join(' · ')}</div>
+        <div className="mt-3 text-[11px] uppercase tracking-wider text-slate-400">
+          Tu fuerza ({army.length}/{max}: tus {f.troops} escuadras a bordo marcan cuántas unidades bajan)
+        </div>
+        <div className="mt-1 grid grid-cols-2 gap-1">
+          {pool.map((id) => {
+            const on = army.includes(id);
+            const v = L[id];
+            return (
+              <label key={id} className={`flex cursor-pointer items-center gap-2 rounded border px-2 py-1 ${on ? 'border-red-500/60 bg-red-950/30' : 'border-white/10'}`}>
+                <input type="checkbox" checked={on} onChange={() => setArmy(on ? army.filter((x) => x !== id) : army.length < max ? [...army, id] : army)} />
+                <span className="flex-1 truncate">{unitName(id)}</span>
+                <span className="text-[10px] text-slate-500">{v ? (v.fallen ? 'reemplazo' : RANKS[rankOf(v.xp)]) : 'asedio'}</span>
+              </label>
+            );
+          })}
+        </div>
+        <div className="mt-3 text-[11px] uppercase tracking-wider text-slate-400">Cómo se libra</div>
+        <div className="mt-1 grid grid-cols-2 gap-1">
+          {(Object.keys(MODE_INFO) as BMode[]).map((m) => (
+            <button key={m} onClick={() => setMode(m)} className={`rounded border px-2 py-1 text-left ${mode === m ? 'border-amber-400/70 bg-amber-950/40' : 'border-white/10 hover:bg-white/5'}`}>
+              <div className="font-bold">{MODE_INFO[m].name}</div>
+              <div className="text-[11px] text-slate-400">{MODE_INFO[m].text}</div>
+            </button>
+          ))}
+        </div>
+        <div className="mt-2 text-[11px] text-slate-500">
+          {kind === 'asalto' ? 'Si ganas, el sistema es tuyo. Si pierdes, pierdes la mitad de las escuadras.' : 'Si ganas, capturas la nave. Si pierdes, tus escuadras no vuelven.'} Los caídos de tu
+          legión caen de verdad.
+        </div>
+        {err && <div className="mt-2 text-red-300">{err}</div>}
+        <div className="mt-3 flex justify-end gap-2">
+          <button onClick={onClose} className="rounded-lg px-3 py-1.5 text-slate-400 hover:bg-white/10">
+            Cancelar
+          </button>
+          <button onClick={go} className="rounded-lg bg-red-700 px-4 py-1.5 font-bold uppercase tracking-wider hover:bg-red-600">
+            ¡Al ataque!
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
@@ -973,7 +1201,7 @@ const MENUS: { id: Menu; label: string; w: number }[] = [
   { id: 'parte', label: '📜 Parte', w: 540 },
 ];
 
-export default function Galaxia({ onClose }: { onClose: () => void }) {
+export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; onLaunch: (over: Partial<BattleConfig>) => void }) {
   useTick();
   const g = gstate()!;
   const gal = galaxy(g);
@@ -984,6 +1212,9 @@ export default function Galaxia({ onClose }: { onClose: () => void }) {
   const [lane, setLane] = useState<Lane | null>(null);
   const [fleet, setFleet] = useState<string | null>(null);
   const [aim, setAim] = useState<{ id: string; kind: 'move' | 'convoy' } | null>(null);
+  const [prep, setPrep] = useState<{ kind: BKind; fleet: string; patrol?: string } | null>(null);
+  const [viewNaval, setViewNaval] = useState<NavalRecord | null>(null);
+  const [freshNaval, setFreshNaval] = useState<NavalRecord[]>([]);
   const [side, setSide] = useState<'circe' | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
   const [menuX, setMenuX] = useState(0);
@@ -1106,6 +1337,11 @@ export default function Galaxia({ onClose }: { onClose: () => void }) {
       before: () => openMenu(null),
     },
     {
+      target: 'map',
+      title: 'Batallas navales y terrestres',
+      text: 'Si una flota tuya acaba el turno junto a una patrulla, o en la órbita de un sistema enemigo con defensas, hay batalla naval: se simula sola y puedes verla entera, con cañones, misiles, cañones de riel y cazas. Las flotas ganan rango hasta ser legendarias, y en los astilleros les instalas módulos sin pasarte de energía. Con escuadras a bordo puedes abordar naves para capturarlas o asaltar planetas para liberarlos: esas batallas se juegan en el tablero, como tú elijas.',
+    },
+    {
       target: 'fin',
       title: 'Fin de turno',
       text: 'Cuando hayas dado tus órdenes, pulsa Fin de turno: se cosecha lo producido, comen las colonias, llegan voluntarios, se botan naves, las flotas avanzan, las patrullas se mueven y las sondas se gastan.',
@@ -1122,6 +1358,10 @@ export default function Galaxia({ onClose }: { onClose: () => void }) {
         <div className="relative z-[150]">
           <Templo onClose={() => setTemplo(false)} />
         </div>
+      )}
+      {viewNaval && <NavalViewer rec={viewNaval} onClose={() => setViewNaval(null)} />}
+      {prep && fleetById(g, prep.fleet) && (
+        <BattlePrep g={g} kind={prep.kind} f={fleetById(g, prep.fleet)!} patrol={prep.patrol} onClose={() => setPrep(null)} onLaunch={onLaunch} onNotes={(n) => setNotes(n)} />
       )}
       {tour && (
         <Tour
@@ -1159,7 +1399,19 @@ export default function Galaxia({ onClose }: { onClose: () => void }) {
             🜏 Templo
           </button>
           <div className="ml-auto flex items-center gap-1">
-            <button data-tour="fin" onClick={() => setNotes(endTurn())} className="mr-2 rounded-lg bg-red-700 px-3 py-1 font-display text-[12px] font-bold uppercase tracking-wider hover:bg-red-600">
+            <button
+              data-tour="fin"
+              onClick={() => {
+                const before = fl(g).naval?.length ?? 0;
+                const last = fl(g).naval?.[before - 1]?.id;
+                const n = endTurn();
+                const all = fl(g).naval ?? [];
+                const from = last ? all.findIndex((r) => r.id === last) + 1 : 0;
+                setFreshNaval(all.slice(from));
+                setNotes(n);
+              }}
+              className="mr-2 rounded-lg bg-red-700 px-3 py-1 font-display text-[12px] font-bold uppercase tracking-wider hover:bg-red-600"
+            >
               Fin de turno ▸
             </button>
             <button
@@ -1307,6 +1559,23 @@ export default function Galaxia({ onClose }: { onClose: () => void }) {
                       </button>
                     ))}
                     {!fl(g).fleets.length && <div className="text-slate-400">No te queda ninguna flota. Construye naves en un astillero.</div>}
+                    {(fl(g).naval ?? []).length > 0 && (
+                      <div className="border-t border-white/10 pt-1">
+                        <div className="text-[11px] uppercase tracking-wider text-slate-400">Batallas navales</div>
+                        {[...(fl(g).naval ?? [])]
+                          .reverse()
+                          .slice(0, 8)
+                          .map((r) => (
+                            <button key={r.id} onClick={() => (setMenu(null), setViewNaval(r))} className="flex w-full items-center gap-2 rounded px-1 text-left text-[12px] hover:bg-white/5">
+                              <span>{r.result?.winner === 'P' ? '⚓' : '💀'}</span>
+                              <span className="flex-1 truncate">
+                                T{r.turn} {r.where}: {r.ours.name} contra {r.theirs.name}
+                              </span>
+                              <span className="text-sky-300">▶</span>
+                            </button>
+                          ))}
+                      </div>
+                    )}
                     <div className="border-t border-white/10 pt-1 text-[11px] text-slate-500">
                       Astilleros:{' '}
                       {Object.entries(fl(g).yards)
@@ -1384,7 +1653,7 @@ export default function Galaxia({ onClose }: { onClose: () => void }) {
                 ) : s ? (
                   <SystemPanel g={g} s={s} body={body} setBody={setBody} onLane={(l) => setLane(l)} onFleet={pickFleet} />
                 ) : fo ? (
-                  <FleetPanel g={g} f={fo} onAim={(kind) => (setAim({ id: fo.id, kind }), setSys(null))} onPick={pick} />
+                  <FleetPanel g={g} f={fo} onAim={(kind) => (setAim({ id: fo.id, kind }), setSys(null))} onPick={pick} onBattle={(kind, patrol) => setPrep({ kind, fleet: fo.id, patrol })} />
                 ) : null}
               </div>
             </div>
@@ -1398,10 +1667,35 @@ export default function Galaxia({ onClose }: { onClose: () => void }) {
               </button>
             </div>
           )}
+          {pendingBattle(g) && (
+            <div className="absolute left-1/2 top-12 z-[7] -translate-x-1/2 rounded-lg border border-red-500/60 bg-red-950/90 px-3 py-1.5 text-[12px] text-red-100 shadow-lg">
+              {battleTitle(pendingBattle(g)!.kind)} en {gal.byId[pendingBattle(g)!.sys].name} a medias ·{' '}
+              <button onClick={() => pendingCfg() && onLaunch(pendingCfg()!)} className="font-bold underline">
+                volver a la batalla
+              </button>{' '}
+              ·{' '}
+              <button onClick={() => confirm('¿Abandonar la batalla? Se cancela sin consecuencias.') && cancelBattle()} className="underline">
+                abandonarla
+              </button>
+            </div>
+          )}
           {notes.length > 0 && (
             <div className="pointer-events-none absolute bottom-2 left-2 z-[4] flex max-w-[min(520px,60%)] flex-col items-start gap-1.5">
+              {freshNaval.map((r) => (
+                <button
+                  key={r.id}
+                  onClick={() => setViewNaval(r)}
+                  className="pointer-events-auto rounded-lg border border-amber-500/60 bg-amber-950/85 px-3 py-1.5 text-left text-[12px] font-bold text-amber-100 shadow-lg hover:bg-amber-900"
+                >
+                  ▶ Ver la batalla naval en {r.where} ({r.ours.name} contra {r.theirs.name})
+                </button>
+              ))}
               {notes.map((n, i) => (
-                <button key={i} onClick={() => setNotes([])} className="pointer-events-auto rounded-lg border border-sky-500/50 bg-sky-950/80 px-3 py-1.5 text-left text-[12px] text-sky-100 shadow-lg">
+                <button
+                  key={i}
+                  onClick={() => (setNotes([]), setFreshNaval([]))}
+                  className="pointer-events-auto rounded-lg border border-sky-500/50 bg-sky-950/80 px-3 py-1.5 text-left text-[12px] text-sky-100 shadow-lg"
+                >
                   {n}
                 </button>
               ))}

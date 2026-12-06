@@ -6,7 +6,7 @@ import { startGalaxy } from './galaxia/estado';
 import type { BattleConfig } from './battle';
 import { loadTemple, onTemple, temple } from './templo';
 
-export default function Cruzada({ onClose }: { onClose: () => void; onLaunch: (over: Partial<BattleConfig>) => void }) {
+export default function Cruzada({ onClose, onLaunch }: { onClose: () => void; onLaunch: (over: Partial<BattleConfig>) => void }) {
   useEffect(() => {
     sfx.sceneMusic('entropy');
     return () => sfx.leaveScene('entropy');
@@ -17,7 +17,7 @@ export default function Cruzada({ onClose }: { onClose: () => void; onLaunch: (o
   useEffect(() => void loadTemple().then(() => setReady(true)), []);
   const raw = temple().crusade as { v?: number } | undefined;
   if (!ready) return <div className="fixed inset-0 z-[120] flex items-center justify-center bg-[#070a0f] text-slate-400">Abriendo los mapas estelares…</div>;
-  if (raw?.v === 2) return <Galaxia onClose={onClose} />;
+  if (raw?.v === 2) return <Galaxia onClose={onClose} onLaunch={onLaunch} />;
   return (
     <div className="fixed inset-0 z-[120] flex items-center justify-center bg-[#070a0f] p-4 text-slate-100">
       <button onClick={onClose} className="absolute right-3 top-2 rounded-md px-2 py-1 text-slate-400 hover:bg-white/10" title="Volver al menú">
