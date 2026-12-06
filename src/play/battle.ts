@@ -49,7 +49,11 @@ export interface BattleConfig {
   codex11?: boolean; // códice de 11ª: perfiles nuevos, Pacto Oscuro antes de atacar, Combat Doctrines y destacamentos del rival (partidas antiguas: no)
   modelRange?: boolean; // cada miniatura mide su alcance: las armas de las que no llegan no disparan (partidas antiguas: no)
   heavyInRuins?: boolean; // 11ª: todas las unidades pueden atravesar ruinas y quedarse dentro (partidas guardadas antiguas: no)
+  boons?: string[]; // Templo de la Herejía: bendiciones (k+ t+ n+ s+) y maldiciones (k- t- n- s-) de los dioses para el Caos
 }
+
+/** Bendición o maldición activa en esta batalla (k = Khorne, t = Tzeentch, n = Nurgle, s = Slaanesh). */
+export const boon = (key: string) => !!battle().cfg.boons?.includes(key);
 
 export const DEFAULT_CONFIG: BattleConfig = {
   scenario: 0,

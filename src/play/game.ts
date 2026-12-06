@@ -6,7 +6,7 @@ import { getEnemyUnitWeapons, isPositionInDeploymentZone } from '../engine/oppon
 import { DiceExpr, ObjectiveMarker, TerrainZone, UnitKeyword, UnitStats, WeaponProfile } from '../types/warhammer';
 import { AttackMods, RollResult, TargetProfile, resolveRoll } from '../tutorial/dice';
 import { Pos, initialPlacements } from '../tutorial/scenes';
-import { Battle, BattleConfig, battle, FRIENDLY_TEMPLATES as FRIENDLY, setBattle } from './battle';
+import { Battle, BattleConfig, battle, boon, FRIENDLY_TEMPLATES as FRIENDLY, setBattle } from './battle';
 import { DEFAULT_MISSION, MissionState, recordDestroyed, recordHit, setupMissions } from './missions';
 import { emit } from './tap';
 import { CSM11_STATS, CSM11_WEAPONS, Doctrine, FLESHMETAL_11, SM11_LEADER, SM11_STATS, isGravis, isTacticus, sm11Weapons } from '../data/codex11';
@@ -144,7 +144,10 @@ export function statsOf(u: Unit, part: 'auto' | 'leader' = 'auto'): UnitStats {
 
 function friendStats(id: string): UnitStats {
   const st = FRIENDLY[id].stats;
-  return codex11() && CSM11_STATS[id] ? { ...st, ...CSM11_STATS[id] } : st;
+  const base = codex11() && CSM11_STATS[id] ? { ...st, ...CSM11_STATS[id] } : st;
+  // Nurgle: su bendición da +1 OC; su maldición, −1" de movimiento
+  if (!battle().cfg.boons?.length) return base;
+  return { ...base, oc: base.oc + (boon('n+') ? 1 : 0), movement: Math.max(1, base.movement - (boon('n-') ? 1 : 0)) };
 }
 function foeStats(id: string): UnitStats {
   return (smArmy() && SM11_STATS[id]) || enemyOf(id).stats;
@@ -319,7 +322,7 @@ export function newGame(cfg: BattleConfig, mission: string, difficulty: Difficul
     round: 1,
     turn: 'P',
     phase: 'MANDO',
-    cp: { P: 0, E: DIFFICULTY[difficulty].startCp },
+    cp: { P: boon('t+') ? 1 : 0, E: DIFFICULTY[difficulty].startCp + (boon('t-') ? 1 : 0) }, // Tzeentch: bendición = +1 PM al empezar; maldición = +1 PM al rival
     vp: { P: 0, E: 0 },
     units,
     used: [],
@@ -1072,6 +1075,14 @@ export function chargeBonus(g: Game, id: string, target: string, haste: boolean)
   if (members(g, id).some((m) => m.id === 'master_of_possession')) {
     bonus++;
     why.push('+1 Master of Possession');
+  }
+  if (g.units[id].side === 'P' && boon('k+')) {
+    bonus++;
+    why.push('+1 bendición de Khorne');
+  }
+  if (g.units[id].side === 'P' && boon('k-')) {
+    bonus--;
+    why.push('−1 maldición de Khorne');
   }
   if (g.units[id].side === 'E' && hasDet(g, 'terminator_sf') && keywordsOf(id).includes('TERMINATOR')) {
     bonus++;

@@ -6,7 +6,7 @@ import { WeaponProfile } from '../types/warhammer';
 import { resolveRoll, RollResult } from '../tutorial/dice';
 import { attackOdds } from '../tutorial/odds';
 import { Arrow, Mood, Pos, Ring } from '../tutorial/scenes';
-import { battle, FRIENDLY_TEMPLATES } from './battle';
+import { battle, boon, FRIENDLY_TEMPLATES } from './battle';
 
 const FRIENDLY_POINTS: Record<string, number> = Object.fromEntries(Object.values(FRIENDLY_TEMPLATES).map((u) => [u.id, u.points]));
 import * as Mi from './missions';
@@ -211,7 +211,8 @@ function* askPact(g: Game, id: string): Generator<Step, { pact: 'LETHAL' | 'SUST
 }
 
 function* pactTest(g: Game, id: string): Generator<Step, void, Answer> {
-  const ld = statsOf(g.units[id]).leadership;
+  // Slaanesh: su bendición facilita el test del pacto en 1; su maldición lo dificulta
+  const ld = statsOf(g.units[id]).leadership + (g.units[id].side === 'P' ? (boon('s-') ? 1 : 0) - (boon('s+') ? 1 : 0) : 0);
   let r = resolveRoll({ kind: 'pact', needed: ld, rerollWithIcon: hasChaosIcon(id) });
   r.ctx = { kind: 'other', label: 'Pacto Oscuro', unit: id };
   g.stats.pacts.made++;

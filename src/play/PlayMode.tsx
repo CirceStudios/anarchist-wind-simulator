@@ -9,6 +9,8 @@ import { CIRCE, COGITADOR, decideFilm, filmPersona, FilmRecord, forgetFilms, lea
 import StratagemMenu from './StratagemMenu';
 import { backfill, ingest, learnAbout, loadArchive, setLiveSession } from './archivo';
 import Expediente from './Expediente';
+import Templo from './Templo';
+import { boonLabel, consumeBoons, GOD_INFO, GODS, judge, loadTemple, Verdict } from './templo';
 import type { BattleMemory } from './cogitatorAI';
 import { hush, setVoiceEnabled, speak, speaking, useVoice } from './voice';
 import { decide, forgetBrain, learn, loadBrain, PERSONA, pickDeploy, pickDetachments, pickReserves, STYLES, AiStyle } from './enemyBrain';
@@ -142,6 +144,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
   const [music, setMusic] = useState(sfx.isMusicOn());
   const [effects, setEffects] = useState(sfx.isSfxOn());
   const [report, setReport] = useState<BattleRecord | null>(null);
+  const [verdict, setVerdict] = useState<Verdict | null>(null); // el juicio de los dioses de la última batalla
   const quiet = useRef(false); // tras deshacer, no repetir sonidos ni redobles
   const [speed, setSpeedState] = useState<Speed>(() => loadSpeed());
   const setSpeed = (v: Speed) => {
@@ -178,6 +181,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
   useEffect(() => {
     setLiveSession(() => sessionRef.current);
     void loadArchive();
+    void loadTemple();
   }, []);
   useEffect(() => {
     if (screen !== 'setup') return;
@@ -268,6 +272,12 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
 
   const start = (over: Partial<BattleConfig> = {}) => {
     const cfg = { ...urlConfig(config), ...over };
+    // Templo de la Herejía: las bendiciones pactadas y las maldiciones pendientes caen sobre tu batalla (no en la película)
+    if (!cfg.film) {
+      const boons = consumeBoons();
+      if (boons.length) cfg.boons = boons;
+    }
+    setVerdict(null);
     const sc = SCENARIOS[cfg.scenario];
     const dif = cfg.brain === 'deepseek' ? STYLES[cfg.aiStyle ?? 'beligerante'].difficulty : difficulty; // el estilo del Cogitador marca la dificultad
     const s = new Session(Math.floor(Math.random() * 2 ** 31), nextMission(chronicle, sc.faction, commanderFor(sc.faction).name), dif, cfg);
@@ -477,6 +487,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
       void loadArchive().then(() => {
         const sum = ingest(sv);
         if (!sum) return;
+        void loadTemple().then(() => judge(sum)); // los dioses también juzgan lo que hace Circe en tu nombre
         void learnAbout('cogitador', 'circe', sum, CIRCE).catch(() => {});
         void learnAbout('circe', 'cogitador', sum, COGITADOR).catch(() => {});
       });
@@ -490,7 +501,9 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
     const sv = session.save();
     void loadArchive().then(() => {
       const sum = ingest(sv);
-      if (sum) void learnAbout('cadete', 'cogitador', sum, PERSONA).catch(() => {});
+      if (!sum) return;
+      void loadTemple().then(() => setVerdict(judge(sum))); // el juicio de los dioses
+      void learnAbout('cadete', 'cogitador', sum, PERSONA).catch(() => {});
     });
     setChronicle(ch);
     setReport(rec);
@@ -867,6 +880,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
               <EndScreen
                 g={g}
                 report={report}
+                verdict={verdict}
                 chronicle={chronicle}
                 onAgain={() => setScreen('setup')}
                 onReplay={() => replays[0] && watch(replays[0])}
@@ -1255,6 +1269,7 @@ function Setup({
   const cmd = commanderFor(sc.faction);
   const section = 'mb-2 font-display text-sm font-bold uppercase tracking-wider text-slate-300';
   const [expediente, setExpediente] = useState(false);
+  const [templo, setTemplo] = useState(false);
   return (
     <div className="min-h-screen bg-[#0E1318] px-4 py-8 text-slate-100">
       <div className="mx-auto max-w-6xl">
@@ -1274,6 +1289,13 @@ function Setup({
               title="Lo que las IAs saben de ti, de Circe y del Cogitador"
             >
               🧠 Expediente
+            </button>
+            <button
+              onClick={() => setTemplo(true)}
+              className="rounded-lg border border-fuchsia-500/50 bg-fuchsia-950/70 px-3 py-1.5 text-sm font-bold text-fuchsia-200 hover:bg-fuchsia-900"
+              title="Habla con los cuatro Dioses del Caos, pacta bendiciones y expía maldiciones"
+            >
+              🜏 Templo
             </button>
             <button
               onClick={() => {
@@ -1301,6 +1323,7 @@ function Setup({
         </div>
 
         {expediente && <Expediente onClose={() => setExpediente(false)} />}
+        {templo && <Templo onClose={() => setTemplo(false)} />}
         {saved && (
           <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-amber-500/40 bg-amber-950/30 p-4">
             <div className="flex-1">
@@ -1562,6 +1585,7 @@ function MissionSetup({ config, setConfig }: { config: BattleConfig; setConfig: 
 function EndScreen({
   g,
   report,
+  verdict,
   chronicle,
   onAgain,
   onReplay,
@@ -1569,6 +1593,7 @@ function EndScreen({
 }: {
   g: Game;
   report: BattleRecord;
+  verdict: Verdict | null;
   chronicle: Chronicle;
   onAgain: () => void;
   onReplay: () => void;
@@ -1643,6 +1668,29 @@ function EndScreen({
         <div className="mt-3">
           <ExamCard report={examReport()} />
         </div>
+        {(verdict || g.cfg.boons?.length) && (
+          <div className="mt-3 rounded-xl border border-red-900/60 bg-red-950/20 p-3">
+            <div className="mb-1 font-display text-sm font-bold uppercase tracking-wider text-red-300">🜏 El juicio de los dioses</div>
+            {g.cfg.boons?.length ? <div className="mb-1 text-[12px] text-slate-400">En esta batalla pesaban: {g.cfg.boons.map(boonLabel).join(' · ')}</div> : null}
+            {verdict && (
+              <>
+                <div className="flex flex-wrap gap-4 font-mono text-sm">
+                  {GODS.map((k) => (
+                    <span key={k} style={{ color: GOD_INFO[k].color }}>
+                      {GOD_INFO[k].sign} {GOD_INFO[k].name} {verdict.delta[k] > 0 ? '+' : ''}
+                      {verdict.delta[k]}
+                    </span>
+                  ))}
+                </div>
+                {verdict.notes.map((n, i) => (
+                  <div key={i} className="text-[12px] text-red-300">
+                    {n}
+                  </div>
+                ))}
+              </>
+            )}
+          </div>
+        )}
         <div className="mt-4 flex flex-wrap gap-2">
           <button onClick={onAgain} className="rounded-lg bg-red-600 px-5 py-2.5 font-bold hover:bg-red-500">
             {report.result === 'derrota' ? '⚔ Venganza' : '⚔ Otra batalla'}

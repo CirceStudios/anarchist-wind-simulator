@@ -103,3 +103,38 @@ export function archivoProxy(root: string): Plugin {
     configurePreviewServer: (server) => void server.middlewares.use(handler),
   };
 }
+
+/**
+ * Estado del Templo y de la Cruzada: data/cruzada.json. Cada guardado lleva un número de revisión: si otra pestaña
+ * ha guardado algo más nuevo, se rechaza (409) y se devuelve lo vigente para que esa pestaña se ponga al día.
+ */
+export function cruzadaProxy(root: string): Plugin {
+  const dir = path.join(root, 'data');
+  const file = path.join(dir, 'cruzada.json');
+  const handler = async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
+    if (!req.url?.startsWith('/api/cruzada')) return next();
+    try {
+      if (req.method === 'GET') return send(res, 200, existsSync(file) ? readFileSync(file, 'utf8') : 'null');
+      if (req.method === 'PUT') {
+        const body = await readBody(req);
+        const j = JSON.parse(body) as { v?: number; rev?: number };
+        if (!j || typeof j !== 'object' || j.v !== 1 || typeof j.rev !== 'number') return send(res, 400, '{"error":"formato inválido"}');
+        const cur = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as { rev?: number } | null) : null;
+        if (cur && typeof cur.rev === 'number' && j.rev <= cur.rev) return send(res, 409, JSON.stringify(cur));
+        mkdirSync(dir, { recursive: true });
+        const tmp = `${file}.tmp`;
+        writeFileSync(tmp, body, 'utf8');
+        renameSync(tmp, file);
+        return send(res, 200, '{"ok":true}');
+      }
+      return send(res, 405, '{"error":"método no permitido"}');
+    } catch (e) {
+      return send(res, 500, JSON.stringify({ error: e instanceof Error ? e.message : 'error' }));
+    }
+  };
+  return {
+    name: 'cruzada-proxy',
+    configureServer: (server) => void server.middlewares.use(handler),
+    configurePreviewServer: (server) => void server.middlewares.use(handler),
+  };
+}
