@@ -8,6 +8,13 @@ import { eco } from './galaxia/economia';
 import { emp } from './galaxia/empireo';
 import { fl } from './galaxia/flotas';
 import { ase, TURBO_KEY } from './galaxia/asesor';
+import { pol } from './galaxia/politica';
+import { gu } from './galaxia/guerra';
+import { st as llamaSt } from './galaxia/llama';
+
+// firmas para saber si el jugador ha hecho algo (presupuesto cambiado, charla o regalo a la aliada)
+const budgetSig = (g: GState) => Object.values(pol(g).budget).reduce((a, v, i) => a + v * (i + 1) * 7, 0);
+const llamaSig = (g: GState) => (llamaSt(g).chat ?? []).filter((m) => m.who === 'tu').length * 1000 + (llamaSt(g).favor ?? 0);
 
 export interface TurboUI {
   sys: string | null;
@@ -44,12 +51,12 @@ const STEPS: Step[] = [
   {
     title: 'La barra perpetua',
     target: 'recursos',
-    text: 'Arriba, siempre a la vista, tienes tus recursos: agua, alimentos, bienes de consumo, metales, oro, diamantes, adamantium y esencia de la disformidad. El número pequeño es lo que entra o sale cada turno: si está en rojo, algo se muere de hambre. El ancla amarilla avisa de mercancía varada sin convoy. Y a la derecha, tu mano de obra libre y la Amenaza.',
+    text: 'Arriba, siempre a la vista, tienes tus recursos: agua, alimentos, bienes de consumo, metales, oro, diamantes, adamantium y esencia de la disformidad. El número pequeño es lo que entra o sale cada turno: si está en rojo, algo se muere de hambre. El oro ya descuenta lo que pagas en sueldos y mantenimiento. El ancla amarilla avisa de mercancía varada sin convoy. Y a la derecha, tu mano de obra libre, la corona del Respeto al Rey y la Amenaza.',
   },
   {
     title: 'La Llama Negra',
     target: 'map',
-    text: 'Esos sistemas naranjas son de la Legión de la Llama Negra, tu aliada del Caos desde el primer día. Comparte contigo lo que ve, te manda tributo de guerra cada cinco turnos y crece a costa de los mundos libres. No la traiciones. Todavía.',
+    text: 'Esos sistemas naranjas son de la Legión de la Llama Negra, tu aliada del Caos desde el primer día. Comparte contigo lo que ve, te manda tributo de guerra cada cinco turnos y crece a costa de los mundos libres. Su señora, Vhorska, te espera en el Comunicador; luego te la presento. No la traiciones. Todavía.',
   },
   { title: 'Tu cuna', target: 'map', text: 'Pulsa Roca Negra, el punto rojo en el centro de la vista: un asteroide hueco y lleno de herejes. Tu hogar.', check: (g, ui) => ui.sys === galaxy(g).home },
   {
@@ -74,11 +81,16 @@ const STEPS: Step[] = [
   {
     title: 'El astillero',
     target: 'yard',
-    text: 'Cierra el Empíreo, vuelve a Roca Negra y busca el astillero. Encarga una nave: una nave colonia para fundar tu segundo mundo, naves de construcción para levantar edificios, corbetas para pelear, cargueros para mover recursos, naves científicas para estudiar la disformidad. Debajo verás cómo embarcar tropas: recluta escuadras, ten aquí una lanzadera de asalto y pulsa Embarcar.',
+    text: 'Cierra el Empíreo, vuelve a Roca Negra y busca el astillero. Encarga una nave: una nave colonia para fundar tu segundo mundo, naves de construcción para levantar edificios, corbetas para pelear, cargueros para mover recursos, naves científicas para estudiar la disformidad. Si diseñas plantillas en el Taller naval, aquí aparecen como botones con engranaje. Debajo verás cómo embarcar tropas: recluta escuadras, ten aquí una lanzadera de asalto y pulsa Embarcar.',
     base: queued,
     check: (g, _ui, b) => queued(g) > b,
   },
-  { title: 'Tu flota', target: 'map', text: 'Cierra la ficha del sistema y pulsa el triángulo junto a Roca Negra: es tu flota, Viento Negro. Selecciónala.', check: (_g, ui) => !!ui.fleet },
+  {
+    title: 'Tu flota',
+    target: 'map',
+    text: 'Cierra la ficha del sistema y pulsa una de las insignias redondas junto a Roca Negra: cada una es una flota tuya, con la foto de su nave de mayor rango. Selecciona una.',
+    check: (_g, ui) => !!ui.fleet,
+  },
   {
     title: 'Muévela',
     target: 'panel',
@@ -96,23 +108,84 @@ const STEPS: Step[] = [
     target: 'map',
     text: 'Las sondas y las naves científicas destapan ruinas, que se excavan, y puntos de disformidad, donde puedes levantar un puesto de investigación avanzado; fortifícalo o los piratas lo arrasan. Desde el turno cuatro, los piratas saquean tus mundos: los frenan tus naves de batalla aparcadas, cada clase con su índice de supresión. Un mundo fuera de tu red solo come lo que produce y lo que le llevan tus convoyes, que van y vuelven: traen lo producido y le llevan comida, agua y bienes. Si le falta, su gente emigra. Y con una nave de construcción puedes alzar atalayas en sistemas libres para ver a dos saltos, siempre que alimentes a su guarnición.',
   },
+  { title: 'El Gobierno', target: 'gobierno', text: 'Ahora abre el Gobierno, arriba. Aquí se decide quién manda, quién cobra… y quién sangra.', check: (_g, ui) => !!ui.gob },
   {
-    title: 'El Gobierno',
-    target: 'gobierno',
-    text: 'Abre el Gobierno. Cada mundo con colonia elige en asamblea a un gobernador con su propia agenda: cúmplela y te será leal. El Respeto al Rey, la corona de la barra, sube con conquistas, victorias y misiones, y baja con derrotas e impagos; con más respeto, tus gobernadores producen más. Aquí también repartes el oro en presupuestos, atiendes a los sindicatos del Caos y a los gremios, y sellas pactos ruinosos: guillotina para los burócratas, armas para el obrero. Cada veinticinco turnos, la Gran Asamblea: los traidores se pasan al Imperio con su mundo.',
-    check: (_g, ui) => !!ui.gob,
+    title: 'Asambleas y gobernadores',
+    target: 'gob-asambleas',
+    text: 'Cada mundo con colonia elige en asamblea a un gobernador con su propia agenda: pan, bienes, templos, guerra… Cúmplela y te será leal; ignórala y conspirará. La corona de la barra es el Respeto al Rey: sube con conquistas, victorias y misiones, baja con derrotas e impagos. Con más respeto, tus gobernadores producen más.',
   },
   {
-    title: 'La Guerra',
-    target: 'guerra',
-    text: 'Abre la Guerra. En Legiones diseñas ejércitos de mil, dos mil o tres mil puntos con las reglas de cuarenta mil: datasheets, tamaños de escuadra, armas, regla de tres y un Señor de la Guerra. Las estrellas son tus miniaturas, las que pisan el tablero; cada unidad tiene hueco para su foto. Reclutas la legión en Roca Negra, pulsas Embarcar Legión, eliges un transporte en órbita y confirmas el embarque; luego, en la ficha de la flota, Desembarcar o Asaltar. En el Taller naval diseñas subclases de naves con armas de energía, cinéticas, misiles o cápsulas de abordaje. Para formar flotas de varios navíos, junta tus naves en un sistema y pulsa Formar flota en su ficha, o unir en la de una flota; la foto de su nave de mayor rango la representa en los mapas. Y en cada sistema tuyo, la Guarnición: búnkeres, antiaéreos, escudos y minas. Tras cada batalla, repara los cascos y remolca la chatarra: a veces trae tecnología xenos.',
-    check: (_g, ui) => !!ui.war,
+    title: 'El presupuesto',
+    target: 'gob-presupuesto',
+    text: 'Abre Presupuesto. El oro paga sueldos, flotas y tropas cada turno. Sube una partida y esa rama produce más, pero cuesta más oro; bájala y ahorras, a costa de producir menos. Mira el oro de la barra: el número por turno ya descuenta el mantenimiento. Venga, cambia alguna partida.',
+    base: (g) => budgetSig(g),
+    check: (g, _ui, b) => budgetSig(g) !== b,
   },
   {
-    title: 'El Comunicador',
+    title: 'Misiones del gremio',
+    target: 'gob-misiones',
+    text: 'En Misiones, los gremios te pagan por tus primeros pasos: hablar con tu aliada, contactar con los orkos, explorar, montar un convoy, fundar un segundo mundo. Todo en oro, que al principio escasea. Más adelante ofrecerán encargos más gordos, escritos por la disformidad.',
+  },
+  {
+    title: 'Los sindicatos del Caos',
+    target: 'gob-sindicatos',
+    text: 'Los sindicatos te exigen cosas de vez en cuando: un pago, una obra, una victoria. Atiéndelos a tiempo y te darán gente y armas; si los ignoras, huelga y Respeto por los suelos.',
+  },
+  {
+    title: 'Los sacrificios',
+    target: 'gob-pactos',
+    text: 'Y en Pactos ruinosos, los sacrificios. Entregas población a los dioses a cambio de poder: guillotina para los burócratas, que da conocimiento y respeto; armas para el obrero, expropiando a los CEOs; cimientos de sangre, que adelantan tus obras; y la ofrenda a la disformidad, que da materia oscura. Primero caen burócratas y CEOs; si no quedan, caen obreros, y eso indigna a todos. Cada veinte turnos los poderosos vuelven a medrar.',
+  },
+  {
+    title: 'La Gran Asamblea',
+    target: 'gob-gran',
+    text: 'Cada veinticinco turnos se reúne la Gran Asamblea. Los gobernadores hablan, votan… y los traidores se pasan al Imperio con su mundo. Llega con el respeto alto y las agendas cumplidas.',
+  },
+  { title: 'La Guerra', target: 'guerra', text: 'Cierra el Gobierno y abre la Guerra. Es tu sala de mando: legiones, taller naval, guarniciones y fotos.', check: (_g, ui) => !!ui.war },
+  {
+    title: 'Tus legiones',
+    target: 'guerra-legiones',
+    text: 'En Legiones diseñas ejércitos de mil, dos mil o tres mil puntos con las reglas de cuarenta mil: datasheets, tamaños de escuadra, armas, regla de tres y un Señor de la Guerra. Las estrellas son tus miniaturas, las que pisan el tablero. Crea una: pulsa ＋ 1k.',
+    base: (g) => gu(g).legions.length,
+    check: (g, _ui, b) => gu(g).legions.length > b,
+  },
+  {
+    title: 'Embarcar la legión',
+    target: 'guerra-legiones',
+    text: 'Llénala de unidades y recrútala en Roca Negra. Luego pulsa Embarcar Legión, elige un transporte en órbita y confirma el embarque; si no hay ninguno, te digo qué flota puede venir. En la ficha de esa flota tendrás Desembarcar, para dejarla de guarnición, o Asaltar, y sus unidades saltarán al tablero.',
+  },
+  {
+    title: 'El taller naval',
+    target: 'guerra-taller',
+    text: 'En el Taller naval diseñas subclases de tus naves: cada casco tiene sus huecos para armas de energía, cinéticas, misiles, cápsulas de abordaje, escudos o blindaje. Luego las encargas en el astillero con esa plantilla, o reacondicionas una flota. Tras cada batalla, repara los cascos y remolca la chatarra con un carguero: a veces trae tecnología xenos.',
+  },
+  {
+    title: 'Las guarniciones',
+    target: 'guerra-guarnicion',
+    text: 'En Guarniciones ves la defensa de cada mundo. Se construye en la ficha de cada sistema: búnkeres, misiles antiaéreos, escudo planetario y campos de minas, más la batería orbital y las legiones acuarteladas. Cuanta más defensa, menos te saquean y más caro les sale conquistarte.',
+  },
+  {
+    title: 'La galería',
+    target: 'guerra-galeria',
+    text: 'Y en Galería, todas las fotos del juego: las que ya tienes y las que faltan, con su nombre de archivo. Unidades, naves, edificios, planetas, retratos.',
+  },
+  {
+    title: 'Flotas de varios navíos',
+    target: 'map',
+    text: 'Una cosa más de tus naves: si juntas varias flotas en un sistema, en su ficha aparece Formar flota, que las une en una sola; o pulsa unir en la ficha de una flota. La foto de su nave de mayor rango la representa en los mapas.',
+  },
+  { title: 'El Comunicador', target: 'comms', text: 'Cierra la Guerra y abre el Comunicador. Aquí hablas con los líderes de la galaxia.', check: (_g, ui) => ui.comms },
+  {
+    title: 'Tu aliada',
+    target: 'aliado',
+    text: 'Arriba del todo, tu aliada desde el primer turno: la Señora de la Pira Vhorska, de la Legión de la Llama Negra. Háblale con su propia voz, regálale oro para ganar su favor, que hace sus tributos más generosos, y pídele suministros de guerra cuando aprieten. Salúdala o hazle un regalo.',
+    base: (g) => llamaSig(g),
+    check: (g, _ui, b) => llamaSig(g) !== b,
+  },
+  {
+    title: 'Tus enemigos',
     target: 'comms',
-    text: 'Abre el Comunicador. Cuando contactes con el Imperio, los t’au o los orkos, sus líderes te llamarán. Cada partida tienen otro carácter: uno es paranoico, otro codicioso, otro traicionero. Recuerdan lo que les haces. Y conspiran. Arriba del todo tienes a tu aliada desde el primer turno, la Señora de la Pira Vhorska: háblale, regálale oro para ganar su favor y pídele suministros de guerra cuando aprieten.',
-    check: (_g, ui) => ui.comms,
+    text: 'Debajo, el Imperio, los t’au y los orkos. Cuando contactes con ellos, explorando uno de sus sistemas, sus líderes te llamarán. Cada partida tienen otro carácter: uno es paranoico, otro codicioso, otro traicionero. Recuerdan lo que les haces. Y conspiran.',
   },
   {
     title: 'Yo',
@@ -194,7 +267,7 @@ export default function TurboTutorial({ ui, onClose }: { ui: TurboUI; onClose: (
         />
       )}
       <div
-        className={`fixed z-[301] w-[min(430px,calc(100vw-80px))] ${ui.empireo || ui.comms ? 'bottom-4 left-[100px]' : 'left-[60px] top-[90px]'} rounded-2xl border border-red-600/70 bg-[#120607]/95 p-3 text-slate-100 shadow-2xl`}
+        className={`fixed z-[301] w-[min(430px,calc(100vw-80px))] ${ui.empireo || ui.comms || ui.gob || ui.war ? 'bottom-4 left-[100px]' : 'left-[60px] top-[90px]'} rounded-2xl border border-red-600/70 bg-[#120607]/95 p-3 text-slate-100 shadow-2xl`}
       >
         <div className="mb-1 flex items-center gap-2">
           <span className="font-mono text-[11px] text-red-400/70">

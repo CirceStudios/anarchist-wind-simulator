@@ -57,6 +57,7 @@ export default function GobiernoPanel({ g, onClose, onSys }: { g: GState; onClos
           {TABS.map((t) => (
             <button
               key={t.id}
+              data-tour={`gob-${t.id}`}
               role="tab"
               onClick={() => setTab(t.id)}
               className={`rounded-t px-3 py-1 text-[12px] font-bold ${tab === t.id ? 'bg-red-900/50 text-red-100' : 'text-slate-400 hover:text-white'}`}

@@ -71,6 +71,7 @@ export default function GuerraPanel({ g, onClose, onSys, onFleet }: { g: GState;
             <button
               key={id}
               role="tab"
+              data-tour={`guerra-${id}`}
               onClick={() => setTab(id)}
               className={`rounded-t px-3 py-1 text-[12px] font-bold ${tab === id ? 'bg-red-900/50 text-red-100' : 'text-slate-400 hover:text-white'}`}
             >
