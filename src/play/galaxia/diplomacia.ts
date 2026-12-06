@@ -10,6 +10,7 @@
 //  · Árboles de las facciones: cada vez que una facción sube de nivel tecnológico, DeepSeek elige su doctrina
 //    (de una lista cerrada) según cómo luches tú.
 import { galaxy, GRES, GRES_INFO, log, ownerOf, save, gstate, type GRes, type GState } from './estado';
+import { personaBias, personaContext } from './agentes';
 import { emp } from './empireo';
 
 type Bag = Partial<Record<GRes, number>>;
@@ -325,7 +326,7 @@ const CORE = `Estás en Warhammer 40.000, en una galaxia de la Gran Cruzada de T
 function context(g: GState, f: Rival) {
   const r = dip(g).rel[f];
   return {
-    tu_personaje: { nombre: LEADER[f].name, cargo: LEADER[f].title, caracter: LEADER[f].persona },
+    tu_personaje: { nombre: LEADER[f].name, cargo: LEADER[f].title, caracter: LEADER[f].persona, en_esta_partida: personaContext(g, f) },
     relacion: { actitud: r.att, tratado: r.treaty, maximo_tratado_posible: MAX_TREATY[f] },
     estado_anarquista: {
       turno: g.turn,
@@ -469,7 +470,7 @@ export function inclination(g: GState, f: Rival, p: Proposal): number {
   const r = dip(g).rel[f];
   const offer = bagValue(p.give) - bagValue(p.take) * 1.2; // give = lo que ofreces TÚ aquí
   const need: Record<PKind, number> = { tregua: -45, comercio: -10, alianza: 25, intercambio: -60, tributo: 0, ultimatum: 0, informacion: 0, romper: -999 };
-  return Math.round(r.att - need[p.kind] + offer / 2 + (f === 'orkos' ? 10 : 0) - (f === 'imperio' ? g.threat : 0));
+  return Math.round(r.att - need[p.kind] + offer / 2 + (f === 'orkos' ? 10 : 0) - (f === 'imperio' ? g.threat : 0) + personaBias(g, f, p.kind));
 }
 /** Tú llamas: propones algo, DeepSeek decide (dentro de límites) y contesta. */
 export async function propose(f: Rival, kind: PKind, give: Bag, take: Bag, text: string): Promise<{ ok: boolean; text: string; notes: string[] }> {

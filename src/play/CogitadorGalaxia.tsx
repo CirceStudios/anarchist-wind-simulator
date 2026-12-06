@@ -1,0 +1,256 @@
+// ☩ La Cogitadora Maldita en la Gran Cruzada: asuntos pendientes, consejos de DeepSeek, chat directo (con su voz
+// de Polly) y lo que sabes de los mandos enemigos.
+import { useEffect, useRef, useState } from 'react';
+import Cogitator from '../tutorial/Cogitator';
+import { speak, speaking } from './voice';
+import { gstate, save } from './galaxia/estado';
+import { alerts, ase, askCog, type Alert, type Go, type Sev } from './galaxia/asesor';
+import { ag, AGENDAS, decipherPlan, INTEL_COST, leaderFull, ORDEN, planKnown, TRAIT_NAME, type Trait } from './galaxia/agentes';
+import { dip, LEADER, RIVALS } from './galaxia/diplomacia';
+import { emp } from './galaxia/empireo';
+
+type Tab = 'asuntos' | 'pregunta' | 'consejos' | 'mandos';
+const SEV: Record<Sev, { color: string; name: string }> = { urgente: { color: '#f87171', name: 'Urgente' }, aviso: { color: '#fbbf24', name: 'Aviso' }, idea: { color: '#a8a29e', name: 'Idea' } };
+
+export default function CogitadorGalaxia({ onGo, line, open, setOpen }: { onGo: (go: Go) => void; line: string | null; open: boolean; setOpen: (v: boolean) => void }) {
+  const g = gstate()!;
+  const [tab, setTab] = useState<Tab>('asuntos');
+  const [txt, setTxt] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [bubble, setBubble] = useState<string | null>(null);
+  const [talk, setTalk] = useState(false);
+  const end = useRef<HTMLDivElement>(null);
+  const list = alerts(g);
+  const hot = list.filter((x) => x.sev !== 'idea').length;
+  const chat = ase(g).chat;
+  useEffect(() => end.current?.scrollIntoView({ block: 'end' }), [chat.length, busy, tab]);
+  // un consejo nuevo aparece como bocadillo junto a ella
+  useEffect(() => {
+    if (!line) return;
+    setBubble(line);
+    const t = setTimeout(() => setBubble(null), Math.max(9000, line.length * 75));
+    return () => clearTimeout(t);
+  }, [line]);
+  // la boca se mueve mientras suena su voz
+  useEffect(() => {
+    const id = setInterval(() => setTalk(speaking()), 250);
+    return () => clearInterval(id);
+  }, []);
+
+  const send = async (q?: string) => {
+    const t = (q ?? txt).trim();
+    if (!t || busy) return;
+    setTxt('');
+    setBusy(true);
+    setTab('pregunta');
+    const r = await askCog(t).finally(() => setBusy(false));
+    speak(r, 'cogitador');
+  };
+  const go = (a: Alert) => {
+    if (!a.go) return;
+    if (a.go.kind === 'intel') return setTab('mandos');
+    onGo(a.go);
+  };
+
+  return (
+    <>
+      {/* ella, abajo a la izquierda */}
+      <div className="fixed bottom-3 left-3 z-[126] flex items-end gap-2" data-tour="cogitadora">
+        <button
+          onClick={() => setOpen(!open)}
+          className="relative rounded-full border border-red-700/60 bg-black/80 p-1 shadow-xl hover:border-red-500"
+          title="La Cogitadora Maldita: asuntos, consejos y preguntas"
+        >
+          <Cogitator mood={list.some((x) => x.sev === 'urgente') ? 'preocupado' : busy ? 'pensando' : 'malvado'} talking={talk || busy} walking={false} facing="right" size={64} />
+          {hot > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-red-600 px-1.5 text-[11px] font-bold text-white">{hot}</span>}
+        </button>
+        {bubble && !open && (
+          <div
+            onClick={() => (setOpen(true), setTab('consejos'), setBubble(null))}
+            className="mb-2 max-h-[45vh] max-w-[440px] cursor-pointer overflow-y-auto rounded-xl rounded-bl-none border border-red-700/60 bg-black/90 px-3 py-2 text-[13px] leading-snug text-red-50 shadow-2xl"
+          >
+            {bubble}
+          </div>
+        )}
+      </div>
+
+      {open && (
+        <div className="fixed bottom-24 left-3 z-[127] flex h-[62vh] w-[min(440px,94vw)] flex-col rounded-xl border border-red-700/60 bg-[#0D0607]/95 text-slate-100 shadow-2xl">
+          <div className="flex items-center gap-2 border-b border-white/10 px-3 py-2">
+            <div className="font-display text-[14px] font-bold uppercase tracking-widest text-red-300">☩ La Cogitadora Maldita</div>
+            <button onClick={() => setOpen(false)} className="ml-auto rounded px-2 text-slate-400 hover:bg-white/10">
+              ✕
+            </button>
+          </div>
+          <div className="flex gap-1 border-b border-white/10 px-2 pt-1.5">
+            {(
+              [
+                ['asuntos', `☩ Asuntos${hot ? ` (${hot})` : ''}`],
+                ['pregunta', '🗨 Pregúntale'],
+                ['consejos', '📜 Consejos'],
+                ['mandos', '🕵 Mandos'],
+              ] as [Tab, string][]
+            ).map(([id, label]) => (
+              <button key={id} onClick={() => setTab(id)} className={`rounded-t px-2 py-1 text-[12px] font-bold ${tab === id ? 'bg-red-950/60 text-red-100' : 'text-slate-400 hover:bg-white/5'}`}>
+                {label}
+              </button>
+            ))}
+          </div>
+          {msg && <div className="border-b border-white/10 bg-red-950/40 px-3 py-1 text-[12px]">{msg}</div>}
+          <div className="min-h-0 flex-1 overflow-y-auto p-3 text-[12px]">
+            {tab === 'asuntos' &&
+              (list.length ? (
+                <div className="space-y-1.5">
+                  {list.map((a) => (
+                    <div key={a.id} className="flex items-start gap-2 rounded border border-white/10 bg-white/[0.03] p-1.5" style={{ borderLeft: `3px solid ${SEV[a.sev].color}` }}>
+                      <span className="text-[15px] leading-none">{a.icon}</span>
+                      <div className="flex-1">
+                        <div className="text-[10px] font-bold uppercase tracking-wider" style={{ color: SEV[a.sev].color }}>
+                          {SEV[a.sev].name}
+                        </div>
+                        <div>{a.text}</div>
+                      </div>
+                      {a.go && a.go.kind !== 'pasos' && (
+                        <button onClick={() => go(a)} className="shrink-0 rounded border border-red-600/50 px-1.5 py-0.5 text-[11px] text-red-200 hover:bg-red-900/40">
+                          Ir ▸
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-slate-400">Nada pendiente, mi Rey. Hasta los demonios descansan… un poco.</div>
+              ))}
+
+            {tab === 'pregunta' && (
+              <div className="space-y-1.5">
+                {chat.length === 0 && <div className="text-slate-400">Pregúntame lo que quieras: qué hacer, cómo funciona algo, qué trama el enemigo. Te contesto en voz alta.</div>}
+                {chat.map((m, i) => (
+                  <div key={i} className={`rounded px-2 py-1 text-[13px] ${m.who === 'rey' ? 'ml-8 bg-red-950/40 text-right text-red-100' : 'mr-4 bg-white/[0.04] text-slate-100'}`}>
+                    {m.text}
+                  </div>
+                ))}
+                {busy && <div className="animate-pulse text-red-300/70">Sus tentáculos teclean…</div>}
+                <div ref={end} />
+              </div>
+            )}
+
+            {tab === 'consejos' && (
+              <div className="space-y-2">
+                {ase(g).advice.length === 0 && <div className="text-slate-400">Al terminar cada turno te diré qué atender.</div>}
+                {[...ase(g).advice].reverse().map((a, i) => (
+                  <div key={i} className="rounded border border-white/10 bg-white/[0.03] p-2">
+                    <div className="mb-0.5 text-[10px] uppercase tracking-wider text-red-300/80">Turno {a.turn}</div>
+                    <div className="text-[13px] leading-snug">{a.text}</div>
+                    <button onClick={() => speak(a.text, 'cogitador')} className="mt-1 text-[11px] text-red-300 hover:underline">
+                      🔊 Repetir
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {tab === 'mandos' && (
+              <div className="space-y-2">
+                {RIVALS.filter((f) => dip(g).rel[f].contact).length === 0 && <div className="text-slate-400">Aún no has contactado con ninguna potencia. Explora.</div>}
+                {RIVALS.filter((f) => dip(g).rel[f].contact).map((f) => {
+                  const a = ag(g);
+                  const p = a.plan[f];
+                  const known = planKnown(g, f);
+                  const per = a.per[f];
+                  return (
+                    <div key={f} className="rounded border p-2" style={{ borderColor: `${LEADER[f].color}66` }}>
+                      <div className="font-bold" style={{ color: LEADER[f].color }}>
+                        {LEADER[f].sign} {leaderFull(g, f)}
+                      </div>
+                      <div className="text-[11px] text-slate-400">
+                        Agenda: {AGENDAS[f][per.agenda]} · manía: {per.mania}
+                      </div>
+                      <div className="mt-1 flex flex-wrap gap-x-3 text-[11px]">
+                        {(Object.keys(per.t) as Trait[]).map((k) => (
+                          <span key={k}>
+                            {TRAIT_NAME[k]} <b>{per.t[k]}</b>
+                          </span>
+                        ))}
+                      </div>
+                      <div className="mt-1 text-[11px]">
+                        Rencor contra ti:{' '}
+                        <span className="inline-block h-1.5 w-24 overflow-hidden rounded bg-black/60 align-middle">
+                          <span className="block h-full bg-red-600" style={{ width: `${a.rencor[f]}%` }} />
+                        </span>{' '}
+                        {a.rencor[f]}
+                      </div>
+                      {a.mem[f].length > 0 && <div className="mt-1 text-[11px] italic text-slate-400">Recuerda: {a.mem[f].slice(-2).join(' · ')}</div>}
+                      <div className="mt-1.5 text-[12px]">
+                        {p && !p.done ? (
+                          known ? (
+                            <>
+                              <b>
+                                {ORDEN[p.orden].sign} {ORDEN[p.orden].name}:
+                              </b>{' '}
+                              {p.text} <span className="text-slate-500">(hasta el turno {p.until})</span>
+                              {p.dia && <div className="mt-0.5 italic text-red-100">«{p.dia}»</div>}
+                            </>
+                          ) : (
+                            <span className="text-slate-400">
+                              Plan secreto.{' '}
+                              <button
+                                onClick={() => {
+                                  const r = decipherPlan(f, (n) => {
+                                    const e = emp(g);
+                                    if (e.research < n) return false;
+                                    e.research -= n;
+                                    return true;
+                                  });
+                                  setMsg(r ?? `🕵 Plan de ${LEADER[f].name} descifrado.`);
+                                  save();
+                                }}
+                                className="rounded border border-red-600/50 px-1.5 text-[11px] text-red-200 hover:bg-red-900/40"
+                              >
+                                Descifrar · {INTEL_COST} 🔮
+                              </button>
+                            </span>
+                          )
+                        ) : (
+                          <span className="text-slate-500">Sin plan en marcha.</span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+                <div className="text-[11px] text-slate-500">Sus planes se conocen con un tratado de comercio o alianza, al ver venir sus flotas, o descifrándolos con conocimiento de la reserva.</div>
+              </div>
+            )}
+          </div>
+          <div className="border-t border-white/10 p-2">
+            <div className="mb-1 flex flex-wrap gap-1">
+              {['¿Qué hago este turno?', '¿Qué trama el enemigo?', '¿Cómo funciona la investigación?'].map((q) => (
+                <button
+                  key={q}
+                  disabled={busy}
+                  onClick={() => void send(q)}
+                  className="rounded-full border border-red-600/40 px-2 py-0.5 text-[11px] text-red-200 hover:bg-red-900/40 disabled:opacity-40"
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
+            <div className="flex gap-1">
+              <input
+                value={txt}
+                onChange={(e) => setTxt(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && void send()}
+                placeholder="Pregúntale a la Cogitadora…"
+                className="flex-1 rounded border border-white/15 bg-black/60 px-2 py-1 text-[12px]"
+              />
+              <button onClick={() => void send()} disabled={busy || !txt.trim()} className="rounded bg-red-800 px-3 text-[12px] font-bold disabled:opacity-40">
+                ➤
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

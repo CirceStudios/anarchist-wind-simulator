@@ -13,6 +13,7 @@ import { other } from './gen';
 import { eco } from './economia';
 import { emp } from './empireo';
 import { atPeace, dip, LEADER, RIVALS } from './diplomacia';
+import { agentNote } from './agentes';
 import { saveTemple, temple, type God } from '../templo';
 
 type Bag = Partial<Record<GRes, number>>;
@@ -198,6 +199,7 @@ export function detonate(fleetId: string): string[] {
   (g as GState & { fl?: { patrols: unknown[] } }).fl!.patrols = F.patrols;
   g.threat += s.capital ? 40 : 25;
   for (const r of RIVALS) dip(g).rel[r].att = Math.max(-100, dip(g).rel[r].att - 25);
+  for (const r of RIVALS) agentNote(g, r, `el Rey borró ${s.name} de la realidad con una Bomba de Vacío`, before === r ? 35 : 10);
   const notes = [
     `☢ La Bomba de Vacío Caótico cae sobre ${s.name}. Durante un instante, el sistema deja de existir en la realidad. Cuando vuelve, no queda guarnición, ni defensas, ni ${before === 'imperio' ? 'águilas' : 'banderas'}: solo ruinas libres.`,
     `🌌 Toda la galaxia lo ha visto: +${s.capital ? 40 : 25} Amenaza y −25 de actitud con todos los líderes (${RIVALS.map((r) => LEADER[r].name.split(' ').pop()).join(', ')}).`,

@@ -82,7 +82,12 @@ export function claim(g: GState, id: string): string | null {
   if (!p || claimed(g).includes(id) || !p.done(g)) return null;
   claimed(g).push(id);
   for (const [k, v] of Object.entries(p.reward)) g.res[k as GRes] += v ?? 0;
-  if (p.research) ((emp(g).research += p.research), (emp(g).total += p.research));
+  if (p.research) {
+    const e = emp(g);
+    e.total += p.research;
+    if (e.goal) e.prog = (e.prog ?? 0) + p.research;
+    else e.research += p.research;
+  }
   log(g, 'sistema', `📜 Primer paso: ${p.title}.`);
   save();
   return p.title;

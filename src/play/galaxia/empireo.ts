@@ -113,6 +113,8 @@ export interface EmpState {
   gods: Record<string, number>; // favor de los Dioses Menores
   foe: Record<'imperio' | 'tau' | 'orkos', number>; // nivel tecnológico enemigo
   income?: number;
+  goal?: string; // investigación en curso
+  prog?: number; // puntos acumulados en ella
 }
 export function emp(g: GState): EmpState {
   const e = g as GState & { emp?: EmpState };
@@ -173,27 +175,43 @@ export function researchSources(g: GState): { labs: number; ships: number; total
   return { labs: Math.round(labs + tz), ships: Math.round(ships), total: Math.round((labs + tz + ships) * mult) };
 }
 
+/** Puntos que cuesta una investigación: crece con cada tecnología que ya tienes. */
+export const techCost = (t: Tech, g: GState | null = gstate()) => Math.round(t.cost * 1.2 * (1 + 0.3 * (g ? emp(g).techs.length : 0)));
 export function researchBlock(g: GState, id: string): string | null {
   const t = techById[id];
   const e = emp(g);
   if (e.techs.includes(id)) return 'Ya la tienes.';
+  if (e.goal === id) return 'Ya está en curso.';
   const prev = TECHS.find((x) => x.branch === t.branch && x.tier === t.tier - 1);
   if (prev && !e.techs.includes(prev.id)) return `Primero: ${prev.name}.`;
-  if (e.research < t.cost) return `Necesitas ${t.cost} de conocimiento.`;
   return null;
 }
+/** Elige la investigación en curso. Si cambias a mitad, conservas la mitad de los puntos. */
 export function research(id: string): string | null {
   const g = gstate();
   if (!g) return 'No hay cruzada.';
   const why = researchBlock(g, id);
   if (why) return why;
   const e = emp(g);
-  e.research -= techById[id].cost;
-  e.techs.push(id);
-  log(g, 'sistema', `🔮 Investigada: ${techById[id].name}.`);
+  if (e.goal && e.prog) e.prog = Math.floor(e.prog / 2);
+  e.goal = id;
+  e.prog ??= 0;
+  log(g, 'sistema', `🔮 Investigación en curso: ${techById[id].name}.`);
   save();
   return null;
 }
+/** La investigación en curso: puntos, coste y turnos que faltan al ritmo actual. */
+export function researchNow(g: GState) {
+  const e = emp(g);
+  const t = e.goal ? techById[e.goal] : null;
+  if (!t) return null;
+  const cost = techCost(t, g);
+  const inc = researchSources(g).total;
+  const prog = e.prog ?? 0;
+  return { tech: t, prog, cost, inc, eta: inc ? Math.max(1, Math.ceil((cost - prog) / inc)) : null };
+}
+/** ¿Hay alguna investigación disponible para elegir? */
+export const researchOptions = (g: GState) => TECHS.filter((t) => !researchBlock(g, t.id));
 
 /** Fin de turno del Empíreo: conocimiento, hallazgos, revelaciones y avance enemigo. */
 export function empireoTurn(g: GState): string[] {
@@ -202,8 +220,24 @@ export function empireoTurn(g: GState): string[] {
   const gal = galaxy(g);
   const inc = researchSources(g).total;
   e.income = inc;
-  e.research += inc;
   e.total += inc;
+  // el conocimiento llena la investigación en curso; sin ninguna elegida, solo va a la reserva (descifrar, misiones)
+  const goal = e.goal ? techById[e.goal] : null;
+  if (goal && !e.techs.includes(goal.id)) {
+    e.prog = (e.prog ?? 0) + inc;
+    const cost = techCost(goal, g);
+    if (e.prog >= cost) {
+      e.research += e.prog - cost;
+      e.techs.push(goal.id);
+      e.goal = undefined;
+      e.prog = 0;
+      notes.push(`🔮 Investigación completada: ${goal.name}. ${goal.text} Elige la siguiente en el Empíreo.`);
+      log(g, 'sistema', `🔮 Investigada: ${goal.name}.`);
+    }
+  } else {
+    e.goal = undefined;
+    e.research += inc;
+  }
   // hallazgos: la primera vez que una nave científica estudia un fenómeno
   for (const f of fl(g).fleets) {
     if (!f.ships.cientifica || f.prog || e.studied.includes(f.at)) continue;

@@ -11,6 +11,8 @@ import {
   pendingRevelations,
   research,
   researchBlock,
+  researchNow,
+  techCost,
   researchSources,
   reveal,
   REVELATIONS,
@@ -115,6 +117,30 @@ export default function EmpireoPanel({ g, onClose, onNotes }: { g: GState; onClo
             </div>
           )}
 
+          {tab === 'arbol' &&
+            (() => {
+              const now = researchNow(g);
+              return now ? (
+                <div className="mb-3 rounded-lg border border-violet-500/40 bg-violet-950/30 p-2">
+                  <div className="flex items-center gap-2 font-bold text-violet-100">
+                    ⏳ En curso: {now.tech.name}
+                    <span className="ml-auto font-mono text-[11px] text-violet-200">
+                      {now.prog} / {now.cost} pts{now.eta ? ` · ~${now.eta} turno${now.eta > 1 ? 's' : ''}` : ' · sin conocimiento, no avanza'}
+                    </span>
+                  </div>
+                  <div className="mt-1 h-2 overflow-hidden rounded bg-black/60">
+                    <div className="h-full bg-gradient-to-r from-violet-700 to-fuchsia-400" style={{ width: `${Math.min(100, (100 * now.prog) / now.cost)}%` }} />
+                  </div>
+                  <div className="mt-1 text-[11px] text-slate-400">
+                    Cada turno se llena con lo que generan tus laboratorios y tus naves científicas. Cada tecnología nueva cuesta más que la anterior.
+                  </div>
+                </div>
+              ) : (
+                <div className="mb-3 rounded-lg border border-amber-500/50 bg-amber-950/30 p-2 text-amber-100">
+                  ⚠ <b>No hay ninguna investigación en curso.</b> El conocimiento de este turno solo irá a la reserva (para descifrar y misiones). Elige una tecnología.
+                </div>
+              );
+            })()}
           {tab === 'arbol' && (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {(Object.keys(BRANCHES) as Branch[]).map((br) => (
@@ -125,6 +151,7 @@ export default function EmpireoPanel({ g, onClose, onNotes }: { g: GState; onClo
                   {TECHS.filter((t) => t.branch === br).map((t) => {
                     const own = e.techs.includes(t.id);
                     const why = researchBlock(g, t.id);
+                    const cur = e.goal === t.id;
                     return (
                       <div key={t.id} className={`mb-2 rounded border p-1.5 ${own ? 'border-emerald-500/50 bg-emerald-950/30' : 'border-white/10'}`}>
                         <div className="flex items-center gap-1 font-bold">
@@ -134,14 +161,18 @@ export default function EmpireoPanel({ g, onClose, onNotes }: { g: GState; onClo
                         <div className="text-[11px] text-slate-400">{t.text}</div>
                         {own ? (
                           <div className="text-[11px] text-emerald-300">✓ investigada</div>
+                        ) : cur ? (
+                          <div className="text-[11px] text-fuchsia-300">
+                            ⏳ en curso · {e.prog ?? 0}/{techCost(t, g)} pts
+                          </div>
                         ) : (
                           <button
                             disabled={!!why}
                             title={why ?? ''}
-                            onClick={() => (setMsg(research(t.id) ?? `🔮 ${t.name}: investigada.`), refresh())}
+                            onClick={() => (setMsg(research(t.id) ?? `🔮 ${t.name}: en curso.${e.goal && e.goal !== t.id ? '' : ''}`), refresh())}
                             className="mt-1 rounded border border-violet-500/50 px-2 py-0.5 text-[11px] text-violet-200 hover:bg-violet-900/40 disabled:opacity-35"
                           >
-                            Investigar · {t.cost} 🔮
+                            {e.goal ? 'Cambiar a esta' : 'Investigar'} · {techCost(t, g)} pts
                           </button>
                         )}
                       </div>

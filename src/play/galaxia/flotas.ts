@@ -195,6 +195,8 @@ export interface Patrol {
   fac: Fac | 'piratas';
   at: string;
   str: number;
+  goal?: string; // objetivo de un agente (incursión, caza…): lo mueve agentes.ts
+  stay?: number;
 }
 interface Build {
   cls: ShipCls;
@@ -570,6 +572,7 @@ function movePatrols(g: GState) {
   const mine = gal.systems.filter((s) => ownerOf(g, s.id) === 'anarquia');
   const nearMine = (id: string) => Math.min(...mine.map((m) => Math.hypot(m.x - gal.byId[id].x, m.y - gal.byId[id].y)));
   for (const p of fl(g).patrols) {
+    if (p.goal) continue;
     const r = turnRng(g, p.id);
     if (r() > 0.6) continue;
     const opts = gal.adj[p.at].map((l) => other(l, p.at)).filter((x) => !gal.byId[x].capital || ownerOf(g, x) === p.fac);

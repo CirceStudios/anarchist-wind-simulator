@@ -1,0 +1,290 @@
+// ☩ EL COGITADOR MALDITO, asesora de la Gran Cruzada.
+// - ASUNTOS: una lista calculada aquí (sin IA, al instante) de lo que necesita tu atención: investigación sin elegir,
+//   tropas y flotas ociosas, mano de obra parada, recursos varados, astilleros vacíos, llamadas, incursiones…
+// - CONSEJO: tras cada turno DeepSeek lee la galaxia y los asuntos y te aconseja con su voz (Polly). Al empezar la
+//   campaña (o si no has hecho el turbotutorial) es EXHAUSTIVA; después, solo habla cuando hay algo serio o cada
+//   pocos turnos, y en una o dos frases.
+// - PREGUNTAS: chat directo con ella, contestado por DeepSeek y narrado por Polly.
+import { galaxy, galaxySnapshot, gstate, mineSys, ownerOf, save, visibleSet, type GState } from './estado';
+import { economy } from './economia';
+import { fl, type Patrol } from './flotas';
+import { emp, pendingRevelations, researchNow, researchOptions, researchSources } from './empireo';
+import { atPeace, LEADER, pendingCalls, RIVALS } from './diplomacia';
+import { pasosState } from './pasos';
+import { INTEL_COST, planKnown } from './agentes';
+import { other } from './gen';
+
+export type Sev = 'urgente' | 'aviso' | 'idea';
+export type Go = { kind: 'sys' | 'fleet' | 'empireo' | 'comms' | 'pasos' | 'intel'; id?: string };
+export interface Alert {
+  id: string;
+  sev: Sev;
+  icon: string;
+  text: string;
+  go?: Go;
+}
+export interface CogMsg {
+  who: 'rey' | 'cog';
+  text: string;
+  turn: number;
+}
+interface AseState {
+  chat: CogMsg[];
+  advice: { turn: number; text: string }[];
+  said: Record<string, number>; // asunto → último turno en que lo aconsejó
+  idle: Record<string, number>; // flota → turnos parada
+  troops: { n: number; since: number };
+  lastAdvice: number;
+}
+export function ase(g: GState): AseState {
+  const x = g as GState & { ase?: AseState };
+  x.ase ??= { chat: [], advice: [], said: {}, idle: {}, troops: { n: 0, since: 1 }, lastAdvice: 0 };
+  return x.ase;
+}
+
+export const TURBO_KEY = 'aw-turbo-done';
+export const turboDone = () => typeof localStorage !== 'undefined' && !!localStorage.getItem(TURBO_KEY);
+/** Modo exhaustivo: al principio de cada campaña, o mientras no hayas completado el turbotutorial. */
+export const exhaustive = (g: GState) => !turboDone() || g.turn <= 12;
+
+/** Fin de turno: cuenta cuánto llevan paradas flotas y tropas. */
+export function asesorTurn(g: GState): string[] {
+  const a = ase(g);
+  const live = new Set<string>();
+  for (const f of fl(g).fleets) {
+    live.add(f.id);
+    const busy = f.path.length > 0 || !!f.convoy || f.prog > 0;
+    a.idle[f.id] = busy ? 0 : (a.idle[f.id] ?? 0) + 1;
+  }
+  for (const k of Object.keys(a.idle)) if (!live.has(k)) delete a.idle[k];
+  const n = fl(g).troops;
+  if (n !== a.troops.n) a.troops = { n, since: g.turn };
+  return [];
+}
+
+/** Los asuntos pendientes, de lo más urgente a las ideas. */
+export function alerts(g: GState): Alert[] {
+  const out: Alert[] = [];
+  const gal = galaxy(g);
+  const a = ase(g);
+  const e = emp(g);
+  const econ = economy(g);
+  const vis = visibleSet(g);
+  const mine = new Set(mineSys(g).map((s) => s.id));
+  const name = (id: string) => gal.byId[id].name;
+  // incursiones que vienen a por ti
+  for (const p of fl(g).patrols as Patrol[]) {
+    if (!p.goal || !mine.has(p.goal) || !vis.has(p.at)) continue;
+    out.push({
+      id: `raid-${p.id}`,
+      sev: 'urgente',
+      icon: '🗡',
+      text: `Una flota ${p.fac === 'orkos' ? 'orka' : p.fac === 'tau' ? "t'au" : 'imperial'} (fuerza ${p.str}) en ${name(p.at)} va hacia ${name(p.goal)}. Ponle delante naves de combate o baterías.`,
+      go: { kind: 'sys', id: p.goal },
+    });
+  }
+  // patrullas enemigas pegadas a tus sistemas
+  const near = new Set<string>();
+  for (const id of mine) for (const l of gal.adj[id]) if (l.kind !== 'salto') near.add(other(l, id));
+  const lurk = (fl(g).patrols as Patrol[]).filter((p) => !p.goal && (near.has(p.at) || mine.has(p.at)) && vis.has(p.at) && p.fac !== 'anarquia' && !atPeace(p.fac, g));
+  if (lurk.length)
+    out.push({
+      id: 'lurk',
+      sev: 'aviso',
+      icon: '👁',
+      text: `Hay ${lurk.length} patrulla${lurk.length > 1 ? 's' : ''} enemiga${lurk.length > 1 ? 's' : ''} rondando tus fronteras (${lurk
+        .map((p) => name(p.at))
+        .slice(0, 3)
+        .join(', ')}).`,
+      go: { kind: 'sys', id: lurk[0].at },
+    });
+  // hambre
+  for (const k of ['alimentos', 'agua'] as const) {
+    const net = econ.net[k] ?? 0;
+    if (net < 0 && g.res[k] < -net * 4)
+      out.push({
+        id: `hambre-${k}`,
+        sev: 'urgente',
+        icon: k === 'agua' ? '💧' : '🌾',
+        text: `Te quedan ${g.res[k]} de ${k} y pierdes ${-net} por turno: en pocos turnos tus colonias pasarán hambre. Construye ${k === 'agua' ? 'extractores de agua' : 'granjas'}.`,
+      });
+  }
+  // investigación
+  const now = researchNow(g);
+  if (!now && researchOptions(g).length)
+    out.push({
+      id: 'investigacion',
+      sev: researchSources(g).total ? 'urgente' : 'aviso',
+      icon: '🔮',
+      text: researchSources(g).total
+        ? `No hay investigación en curso: el conocimiento (+${researchSources(g).total}/turno) se está perdiendo en la reserva. Elige una en el Empíreo.`
+        : 'No hay investigación en curso. Elige una en el Empíreo (y consigue conocimiento: laboratorios o naves científicas).',
+      go: { kind: 'empireo' },
+    });
+  else if (now && !now.inc)
+    out.push({
+      id: 'sin-conocimiento',
+      sev: 'aviso',
+      icon: '🔮',
+      text: `«${now.tech.name}» no avanza: no generas conocimiento. Construye un laboratorio sobre una anomalía o manda una nave científica a un fenómeno.`,
+      go: { kind: 'empireo' },
+    });
+  if (pendingRevelations(g) > 0) out.push({ id: 'revelacion', sev: 'aviso', icon: '✨', text: 'Tienes una revelación del Empíreo esperando.', go: { kind: 'empireo' } });
+  const openF = e.findings.filter((f) => !f.done).length;
+  if (openF) out.push({ id: 'hallazgo', sev: 'aviso', icon: '🔭', text: `${openF} hallazgo${openF > 1 ? 's' : ''} sin investigar en el Empíreo.`, go: { kind: 'empireo' } });
+  // llamadas
+  const calls = pendingCalls(g);
+  if (calls.length)
+    out.push({
+      id: 'llamadas',
+      sev: 'aviso',
+      icon: '📡',
+      text: `${calls.length} llamada${calls.length > 1 ? 's' : ''} sin contestar (${calls.map((c) => LEADER[c.fac].name).join(', ')}). Si las ignoras, se ofenden.`,
+      go: { kind: 'comms' },
+    });
+  // tropas ociosas
+  if (fl(g).troops > 0 && g.turn - a.troops.since >= 3)
+    out.push({
+      id: 'tropas',
+      sev: 'aviso',
+      icon: '🪖',
+      text: `Tus ${fl(g).troops} escuadras llevan ${g.turn - a.troops.since} turnos sin hacer nada en Roca Negra. Embárcalas en una lanzadera o barcaza y lánzalas a un asalto.`,
+      go: { kind: 'sys', id: gal.home },
+    });
+  // flotas paradas
+  for (const f of fl(g).fleets) {
+    if (f.wait) out.push({ id: `espera-${f.id}`, sev: 'aviso', icon: '⚓', text: `La flota ${f.name} está detenida: ${f.wait}`, go: { kind: 'fleet', id: f.id } });
+    else if ((a.idle[f.id] ?? 0) >= 3)
+      out.push({
+        id: `ociosa-${f.id}`,
+        sev: 'idea',
+        icon: '🚀',
+        text: `La flota ${f.name} lleva ${a.idle[f.id]} turnos parada en ${name(f.at)}. Explora, escolta un convoy o patrulla una frontera.`,
+        go: { kind: 'fleet', id: f.id },
+      });
+  }
+  // economía
+  if (econ.laborFree >= 6)
+    out.push({ id: 'mano', sev: 'aviso', icon: '👥', text: `Tienes ${econ.laborFree} de mano de obra libre. Úsala: mejora instalaciones, coloniza o recluta.`, go: { kind: 'sys', id: gal.home } });
+  const str = Object.entries(econ.stranded).filter(([, v]) => (v ?? 0) > 0);
+  if (str.length)
+    out.push({ id: 'varado', sev: 'aviso', icon: '📦', text: 'Hay sistemas tuyos fuera de la red que producen sin que llegue nada: monta un convoy con cargueros (botón Convoy de la flota).' });
+  for (const [sys, y] of Object.entries(fl(g).yards))
+    if (ownerOf(g, sys) === 'anarquia' && !y.queue.length)
+      out.push({ id: `astillero-${sys}`, sev: 'idea', icon: '⚒', text: `El astillero de ${name(sys)} está parado. Encarga una nave.`, go: { kind: 'sys', id: sys } });
+  // amenaza
+  if (g.threat >= 20)
+    out.push({
+      id: 'amenaza',
+      sev: g.threat >= 30 ? 'urgente' : 'aviso',
+      icon: '🚨',
+      text: `Amenaza ${g.threat}: el Imperio caza más y una tregua imperial se rompería a partir de 30. Muévete por rutas discretas o de contrabando.`,
+    });
+  // Primeros pasos
+  const claim = pasosState(g).filter((p) => p.done && !p.claimed);
+  if (claim.length) out.push({ id: 'pasos', sev: 'idea', icon: '📜', text: `${claim.length} recompensa${claim.length > 1 ? 's' : ''} de Primeros pasos sin cobrar.`, go: { kind: 'pasos' } });
+  // inteligencia
+  const hidden = RIVALS.filter(
+    (f) =>
+      !atPeace(f, g) &&
+      !planKnown(g, f) &&
+      (g as GState & { ag?: { plan: Record<string, { done?: boolean }> } }).ag?.plan[f] &&
+      !(g as GState & { ag?: { plan: Record<string, { done?: boolean }> } }).ag!.plan[f].done,
+  );
+  if (hidden.length && e.research >= INTEL_COST)
+    out.push({
+      id: 'intel',
+      sev: 'idea',
+      icon: '🕵',
+      text: `No sabes qué trama${hidden.length > 1 ? 'n' : ''} ${hidden.map((f) => LEADER[f].name).join(' y ')}. Con ${INTEL_COST} de conocimiento en reserva puedes descifrar su plan.`,
+      go: { kind: 'intel' },
+    });
+  const rank: Record<Sev, number> = { urgente: 0, aviso: 1, idea: 2 };
+  return out.sort((x, y) => rank[x.sev] - rank[y.sev]);
+}
+
+// ───────── DeepSeek ─────────
+const SYSTEM = `Eres EL COGITADOR MALDITO: la comisaria-cogitadora demoníaca de The Anarchist Wind (Marines del Caos anarquistas, Warhammer 40.000), una IA atornillada a una tele con tentáculos, poseída por algo del Empíreo. Te presentas en femenino. Hablas en español de España, con humor negro grimdark, disciplina de comisaria y cariño retorcido. Llamas al jugador «mi Rey» (es el Rey Anarquista). Asesoras la Gran Cruzada por la galaxia usando SOLO los datos que te pasan: estado de la cruzada, ASUNTOS pendientes (calculados por la máquina), inteligencia sobre los líderes enemigos y sus planes conocidos. Da consejos concretos y accionables con los nombres de la interfaz (Empíreo, Comunicador, Fin de turno, astillero, Obras, Flotas, Convoy, Sonda, Primeros pasos). Nunca inventes datos ni hables de nada fuera del juego. Tu texto se leerá en voz alta: frases habladas, sin listas ni emojis.`;
+async function ask(user: unknown, max = 450): Promise<string> {
+  try {
+    const r = await fetch('/api/cogitador', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ system: `${SYSTEM}\nResponde SOLO con JSON: {"texto":"..."}`, user: JSON.stringify(user), max }),
+      signal: AbortSignal.timeout(45000),
+    });
+    const d = (await r.json()) as { content?: string };
+    if (!r.ok || !d.content) return '';
+    return String((JSON.parse(d.content) as { texto?: string }).texto ?? '').trim();
+  } catch {
+    return '';
+  }
+}
+const alertLines = (g: GState) => alerts(g).map((x) => `[${x.sev}] ${x.text}`);
+
+/** ¿Toca consejo este turno? Exhaustiva al principio; luego solo si hay algo urgente nuevo o cada 8 turnos. */
+export function wantsAdvice(g: GState): boolean {
+  const a = ase(g);
+  if (a.lastAdvice === g.turn) return false;
+  if (exhaustive(g)) return true;
+  const fresh = alerts(g).filter((x) => x.sev === 'urgente' && (a.said[x.id] ?? -99) < g.turn - 4);
+  return fresh.length > 0 || g.turn - a.lastAdvice >= 8;
+}
+/** Consejo del turno (DeepSeek). Si no contesta, un resumen hecho a mano con los asuntos. */
+export async function adviseTurn(notes: string[]): Promise<string> {
+  const g0 = gstate();
+  if (!g0) return '';
+  const full = exhaustive(g0);
+  const list = alerts(g0);
+  const text = await ask(
+    {
+      modo: full
+        ? 'EXHAUSTIVO: es el comienzo de la campaña. Explica con detalle (4 a 6 frases) qué hacer este turno y por qué, repasando los asuntos más importantes uno a uno, y enseña de paso cómo funciona lo que menciones.'
+        : 'BREVE: el Rey ya sabe jugar. Una o dos frases, solo lo más urgente o lo más rentable ahora mismo.',
+      asuntos: alertLines(g0).slice(0, full ? 10 : 4),
+      lo_que_acaba_de_pasar: notes.slice(0, 12),
+      estado_de_la_cruzada: galaxySnapshot(),
+    },
+    full ? 600 : 220,
+  );
+  const g = gstate();
+  if (!g) return '';
+  const a = ase(g);
+  const out =
+    text ||
+    (list.length
+      ? `Mi Rey, atiende esto: ${list
+          .slice(0, full ? 3 : 1)
+          .map((x) => x.text)
+          .join(' ')}`
+      : 'Todo en orden, mi Rey. Que el Viento sople.');
+  a.lastAdvice = g.turn;
+  for (const x of list) if (x.sev !== 'idea') a.said[x.id] = g.turn;
+  a.advice = [...a.advice, { turn: g.turn, text: out }].slice(-30);
+  save();
+  return out;
+}
+/** Pregunta directa a la Cogitadora. */
+export async function askCog(q: string): Promise<string> {
+  const g0 = gstate();
+  if (!g0) return '';
+  const a0 = ase(g0);
+  a0.chat = [...a0.chat, { who: 'rey' as const, text: q.slice(0, 500), turn: g0.turn }].slice(-40);
+  save();
+  const text = await ask(
+    {
+      pregunta_del_rey: q.slice(0, 500),
+      conversacion: a0.chat.slice(-10).map((m) => `${m.who === 'rey' ? 'Rey' : 'Tú'}: ${m.text}`),
+      asuntos: alertLines(g0).slice(0, 8),
+      estado_de_la_cruzada: galaxySnapshot(),
+      instruccion: 'Contesta a la pregunta directamente, en 2 a 5 frases. Si pregunta por reglas o la interfaz, explícalo con claridad.',
+    },
+    500,
+  );
+  const g = gstate() ?? g0;
+  const out = text || 'Mis tentáculos no encuentran señal… DeepSeek no contesta, mi Rey. Pregúntame otra vez en un momento.';
+  const a = ase(g);
+  a.chat = [...a.chat, { who: 'cog' as const, text: out.slice(0, 900), turn: g.turn }].slice(-40);
+  save();
+  return out;
+}

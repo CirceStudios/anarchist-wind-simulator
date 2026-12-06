@@ -97,7 +97,10 @@ import {
 } from './galaxia/obras';
 import type { God } from './templo';
 import { pendingCalls, resolveDoctrines, unwritten, writeCall } from './galaxia/diplomacia';
-import { emp, pendingRevelations, researchSources } from './galaxia/empireo';
+import { commandAgents } from './galaxia/agentes';
+import { adviseTurn, wantsAdvice } from './galaxia/asesor';
+import CogitadorGalaxia from './CogitadorGalaxia';
+import { emp, pendingRevelations, researchNow, researchSources } from './galaxia/empireo';
 import { shipCost } from './galaxia/flotas';
 import { energyCap, energyUse, fleetTitle, installMod, modBlock, modCost } from './galaxia/flotas';
 import { MOD_MAX, MOD_ORDER, MODS, navalRank, NAVAL_RANKS, NAVAL_XP, type NavalRecord } from './galaxia/naval';
@@ -1479,6 +1482,8 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
   const [menuX, setMenuX] = useState(0);
   const [templo, setTemplo] = useState(false);
   const [tour, setTour] = useState(false);
+  const [cogLine, setCogLine] = useState<string | null>(null);
+  const [cogOpen, setCogOpen] = useState(false);
   const [notes, setNotes] = useState<string[]>([]);
   const [music, setMusicOn] = useState(sfx.isMusicOn());
   const [voiceOk, voiceOn] = useVoice();
@@ -1643,6 +1648,23 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
       )}
       {viewNaval && <NavalViewer rec={viewNaval} onClose={() => setViewNaval(null)} />}
       {!tour && <PrimerosPasos g={g} onNotes={(n) => setNotes(n)} />}
+      <CogitadorGalaxia
+        line={cogLine}
+        open={cogOpen}
+        setOpen={setCogOpen}
+        onGo={(go) => {
+          setMenu(null);
+          if (go.kind === 'empireo') setEmpireo(true);
+          else if (go.kind === 'comms') setComms(true);
+          else if (go.kind === 'fleet' && go.id) (setSys(null), setFleet(go.id));
+          else if (go.kind === 'sys' && go.id) {
+            const t = gal.byId[go.id];
+            setFleet(null);
+            setView((v) => ({ w: Math.min(v.w, 900), x: t.x - Math.min(v.w, 900) / 2, y: t.y - (Math.min(v.w, 900) * ASPECT) / 2 }));
+            setSys(go.id);
+          }
+        }}
+      />
       {comms && <ComunicadorPanel g={g} onClose={() => setComms(false)} onNotes={(n) => setNotes(n)} />}
       {empireo && <EmpireoPanel g={g} onClose={() => setEmpireo(false)} onNotes={(n) => setNotes(n)} />}
       {intro && <IntroCruzada onDone={() => (setIntro(false), sfx.sceneMusic('entropy'))} />}
@@ -1696,9 +1718,16 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
             data-tour="empireo"
             onClick={() => (setMenu(null), setEmpireo(true))}
             className="whitespace-nowrap rounded-md px-2 py-1 text-[12px] font-bold uppercase tracking-wider text-violet-300 hover:bg-violet-950/50"
-            title={`Conocimiento ${emp(g).research} (+${researchSources(g).total}/turno)`}
+            title={(() => {
+              const n = researchNow(g);
+              return `${n ? `En curso: ${n.tech.name} (${n.prog}/${n.cost} pts)` : 'Sin investigación en curso'} · +${researchSources(g).total}/turno · reserva ${emp(g).research}`;
+            })()}
           >
-            🔮 Empíreo <span className="font-mono text-[11px] text-violet-200">{emp(g).research}</span>
+            🔮 Empíreo{' '}
+            {(() => {
+              const n = researchNow(g);
+              return n ? <span className="font-mono text-[11px] text-violet-200">{Math.floor((100 * n.prog) / n.cost)}%</span> : <span className="animate-pulse text-[11px] text-amber-300">⚠</span>;
+            })()}
             {pendingRevelations(g) + emp(g).findings.filter((f) => !f.done).length > 0 && (
               <span className="ml-1 rounded bg-fuchsia-600 px-1 text-[10px] text-white">{pendingRevelations(g) + emp(g).findings.filter((f) => !f.done).length}</span>
             )}
@@ -1714,11 +1743,20 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                 const from = last ? all.findIndex((r) => r.id === last) + 1 : 0;
                 setFreshNaval(all.slice(from));
                 setNotes(n);
+                // la Cogitadora aconseja (exhaustiva al principio, breve después) y lo dice en voz alta
+                if (wantsAdvice(g))
+                  void adviseTurn(n).then((t) => {
+                    if (!t) return;
+                    setCogLine(t);
+                    speak(t, 'cogitador');
+                  });
                 // tras el turno, DeepSeek escribe las llamadas entrantes y decide las doctrinas enemigas
                 void (async () => {
                   for (const c of unwritten(g)) await writeCall(c.id);
                   const d = await resolveDoctrines();
                   if (d.length) setNotes((x) => [...x, ...d]);
+                  const a = await commandAgents();
+                  if (a.length) setNotes((x) => [...x, ...a]);
                 })();
               }}
               className="mr-2 rounded-lg bg-red-700 px-3 py-1 font-display text-[12px] font-bold uppercase tracking-wider hover:bg-red-600"
@@ -1994,7 +2032,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
             </div>
           )}
           {notes.length > 0 && (
-            <div className="pointer-events-none absolute bottom-2 left-2 z-[4] flex max-w-[min(520px,60%)] flex-col items-start gap-1.5">
+            <div className="pointer-events-none absolute bottom-2 left-[92px] z-[4] flex max-w-[min(520px,55%)] flex-col items-start gap-1.5">
               {freshNaval.map((r) => (
                 <button
                   key={r.id}

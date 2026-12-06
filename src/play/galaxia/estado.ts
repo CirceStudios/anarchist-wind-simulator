@@ -2,6 +2,8 @@
 // guarniciones, lo explorado, las sondas activas, recursos, Amenaza y turno. Vive en temple().crusade con v = 2.
 import { saveTemple, temple } from '../templo';
 import { obrasTurn } from './obras';
+import { asesorTurn } from './asesor';
+import { agentsTurn, intelSnapshot } from './agentes';
 import { allyEyes, dipSnapshot, dipTurn } from './diplomacia';
 import { economy, economyTurn, seedEconomy } from './economia';
 import { fleetEyes, fleetsSnapshot, fleetsTurn, seedFleets } from './flotas';
@@ -168,7 +170,9 @@ export function endTurn(): string[] {
   notes.push(...fleetsTurn(g));
   notes.push(...empireoTurn(g));
   notes.push(...dipTurn(g));
+  notes.push(...agentsTurn(g));
   notes.push(...obrasTurn(g));
+  asesorTurn(g);
   g.turn += 1;
   const gone = g.probes.filter((p) => p.until <= g.turn);
   g.probes = g.probes.filter((p) => p.until > g.turn);
@@ -213,6 +217,7 @@ export function galaxySnapshot() {
     ...fleetsSnapshot(g, visibleSet(g)),
     empireo: empSnapshot(g),
     diplomacia: dipSnapshot(g),
+    inteligencia: intelSnapshot(g),
     sucesos_recientes: g.log.slice(-6).map((l) => l.text),
   };
 }
