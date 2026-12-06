@@ -86,7 +86,12 @@ export function gstate(): GState | null {
   return c;
 }
 export const galaxy = (g: GState): Galaxy => generateGalaxy(g.seed);
-export const save = () => saveTemple(true);
+export const save = () => {
+  // recuento para la pantalla de inicio («Continuar Cruzada · turno N · M mundos»)
+  const g = gstate();
+  if (g) (g as GState & { worlds?: number }).worlds = mineSys(g).length;
+  saveTemple(true);
+};
 
 export function startGalaxy(seed = Math.floor(Math.random() * 2 ** 31)): GState {
   const gal = generateGalaxy(seed);

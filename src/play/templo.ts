@@ -3,7 +3,7 @@
 // The Anarchist Wind no adora a nadie: con los dioses se PACTA. Ni dioses ni amos… pero sí socios peligrosos.
 // Estado en el servidor local: data/cruzada.json (lo compartirá la Cruzada).
 import { archive, Dec, GameSum, Player } from './archivo';
-import { awHeaders } from './reset';
+import { awHeaders, reloadIfStale } from './reset';
 
 export type God = 'khorne' | 'tzeentch' | 'nurgle' | 'slaanesh';
 export const GODS: God[] = ['khorne', 'tzeentch', 'nurgle', 'slaanesh'];
@@ -124,6 +124,7 @@ export function saveTemple(now = false) {
     try {
       const r = await fetch('/api/cruzada', { method: 'PUT', headers: awHeaders(), body: JSON.stringify(doc) });
       if (r.status === 409) {
+        if (await reloadIfStale()) return; // pestaña de antes del borrón: no pisar lo nuevo con lo vacío
         adopt(await r.json());
         notify();
       }
@@ -173,6 +174,7 @@ async function slotAction(body: object): Promise<boolean> {
   await flushTemple();
   try {
     const r = await fetch('/api/cruzadas', { method: 'POST', headers: awHeaders(), body: JSON.stringify(body) });
+    if (r.status === 409 && (await reloadIfStale())) return false;
     if (!r.ok) return false;
     await loadTemple(true);
     notify();

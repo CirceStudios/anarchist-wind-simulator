@@ -1,4 +1,5 @@
-// 🏴 Pantalla de inicio: solo lo esencial. Escaramuza, Cruzada, cargar cruzada (varias ranuras) y cargar partida.
+// 🏴 Pantalla de inicio: Nueva Cruzada, Continuar Cruzada (bloqueada si no hay ninguna en marcha), Escaramuza y Salir del juego.
+// Debajo, solo si hacen falta: otras cruzadas guardadas y la batalla a medias.
 import { useEffect, useState } from 'react';
 import { BANNER_ART } from './ResolutionRoom';
 import { activateCrusade, deleteCrusade, listCrusades, newCrusade, type SlotMeta } from './templo';
@@ -85,7 +86,47 @@ function Slots({ onOpen, onClose }: { onOpen: () => void; onClose: () => void })
 
 export default function Inicio({ onSkirmish, onCrusade, canResume, onResume }: { onSkirmish: () => void; onCrusade: () => void; canResume: boolean; onResume: () => void }) {
   const [slots, setSlots] = useState(false);
-  const big = 'group relative w-full rounded-2xl border px-6 py-4 text-left font-display uppercase tracking-wider transition hover:scale-[1.01] disabled:opacity-30 disabled:hover:scale-100';
+  const [list, setList] = useState<SlotMeta[] | null>(null);
+  const [naming, setNaming] = useState(false);
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [bye, setBye] = useState(false);
+  useEffect(() => void listCrusades().then(setList), []);
+  // la cruzada en marcha: la activa si ya empezó; si no, la última guardada sin terminar
+  const going = list?.find((x) => x.active && x.started && !x.ended) ?? list?.find((x) => x.started && !x.ended);
+  const blank = list?.find((x) => x.active && !x.started); // una ranura creada pero sin empezar: se reutiliza
+  const others = (list ?? []).filter((x) => x.started).length;
+  const start = async () => {
+    if (busy) return;
+    setBusy(true);
+    const ok = blank ? true : await newCrusade(name);
+    setBusy(false);
+    if (ok) onCrusade();
+  };
+  const resume = async () => {
+    if (!going || busy) return;
+    setBusy(true);
+    const ok = going.active ? true : await activateCrusade(going.id);
+    setBusy(false);
+    if (ok) onCrusade();
+  };
+  const quit = () => {
+    window.close(); // solo funciona si el navegador lo permite; si no, despedida
+    setTimeout(() => setBye(true), 250);
+  };
+  const big =
+    'group relative w-full rounded-2xl border px-6 py-4 text-left font-display uppercase tracking-wider transition hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:scale-100';
+  const sub = 'font-sans text-[12px] normal-case tracking-normal text-slate-400';
+  if (bye)
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-black text-center text-slate-300">
+        <div className="font-display text-3xl font-bold uppercase tracking-widest text-red-400">Hasta la próxima, Majestad</div>
+        <div className="text-sm text-slate-500">Todo queda guardado. Ya puedes cerrar esta pestaña.</div>
+        <button onClick={() => setBye(false)} className="rounded-lg border border-white/15 px-4 py-1.5 text-sm hover:bg-white/10">
+          ← Volver al menú
+        </button>
+      </div>
+    );
   return (
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#100607] text-slate-100">
       <img src={BANNER_ART} alt="" className="absolute inset-0 h-full w-full object-cover object-[50%_35%] opacity-40" />
@@ -95,28 +136,67 @@ export default function Inicio({ onSkirmish, onCrusade, canResume, onResume }: {
           <div className="font-display text-sm font-bold uppercase tracking-[0.4em] text-slate-300">Warhammer 40.000</div>
           <div className="font-display text-4xl font-bold uppercase tracking-wider text-red-400">The Anarchist Wind</div>
         </div>
-        <button onClick={onSkirmish} className={`${big} border-red-500/50 bg-red-950/70 hover:bg-red-900/80`}>
-          <div className="text-xl font-bold text-red-200">⚔ Escaramuza</div>
-          <div className="font-sans text-[12px] normal-case tracking-normal text-slate-400">Una batalla suelta contra el ejército que elijas.</div>
-        </button>
-        <button onClick={onCrusade} className={`${big} border-amber-500/50 bg-amber-950/70 hover:bg-amber-900/80`}>
-          <div className="text-xl font-bold text-amber-200">🌌 Cruzada</div>
-          <div className="font-sans text-[12px] normal-case tracking-normal text-slate-400">Continúa tu última campaña por el sector.</div>
-        </button>
-        <div className="grid grid-cols-2 gap-3">
-          <button onClick={() => setSlots(true)} className={`${big} border-white/15 bg-black/60 py-3 hover:bg-white/10`}>
-            <div className="text-sm font-bold">📂 Cargar cruzada</div>
-            <div className="font-sans text-[11px] normal-case tracking-normal text-slate-400">o empezar una nueva</div>
+        {!naming ? (
+          <button disabled={!list || busy} onClick={() => (blank ? void start() : setNaming(true))} className={`${big} border-red-500/50 bg-red-950/70 hover:bg-red-900/80`}>
+            <div className="text-xl font-bold text-red-200">✚ Nueva Cruzada</div>
+            <div className={sub}>{going ? 'Una galaxia nueva desde cero (la actual queda guardada).' : 'Una galaxia entera, distinta cada vez. Empieza tu conquista.'}</div>
           </button>
-          <button disabled={!canResume} onClick={onResume} className={`${big} border-white/15 bg-black/60 py-3 hover:bg-white/10`} title={canResume ? '' : 'No hay ninguna batalla a medias'}>
-            <div className="text-sm font-bold">💾 Cargar partida</div>
-            <div className="font-sans text-[11px] normal-case tracking-normal text-slate-400">{canResume ? 'la batalla a medias' : 'ninguna a medias'}</div>
-          </button>
-        </div>
+        ) : (
+          <div className="space-y-2 rounded-2xl border border-red-500/50 bg-red-950/70 p-4">
+            <div className="font-display text-xl font-bold uppercase tracking-wider text-red-200">✚ Nueva Cruzada</div>
+            <input
+              autoFocus
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && void start()}
+              placeholder="Nombre de la cruzada (opcional)"
+              maxLength={40}
+              className="w-full rounded-lg border border-white/15 bg-black/60 px-3 py-1.5 text-sm"
+            />
+            <div className="flex gap-2">
+              <button disabled={busy} onClick={() => void start()} className="flex-1 rounded-lg bg-red-700 px-4 py-1.5 font-bold hover:bg-red-600 disabled:opacity-40">
+                {busy ? 'Forjando la galaxia…' : 'Empezar'}
+              </button>
+              <button onClick={() => setNaming(false)} className="rounded-lg border border-white/15 px-3 text-sm text-slate-300 hover:bg-white/10">
+                Cancelar
+              </button>
+            </div>
+          </div>
+        )}
+        <button
+          disabled={!going || busy}
+          onClick={() => void resume()}
+          className={`${big} border-amber-500/50 bg-amber-950/70 hover:bg-amber-900/80`}
+          title={going ? '' : 'No hay ninguna cruzada en marcha'}
+        >
+          <div className="text-xl font-bold text-amber-200">🌌 Continuar Cruzada</div>
+          <div className={sub}>{!list ? 'Leyendo los archivos de la flota…' : going ? `${going.name} · turno ${going.turn} · ${going.worlds} mundos` : 'Ninguna cruzada en marcha'}</div>
+        </button>
+        <button onClick={onSkirmish} className={`${big} border-white/20 bg-black/60 hover:bg-white/10`}>
+          <div className="text-xl font-bold text-slate-100">⚔ Escaramuza</div>
+          <div className={sub}>Una batalla suelta contra el ejército que elijas.</div>
+        </button>
+        <button onClick={quit} className={`${big} border-white/10 bg-black/40 py-3 hover:bg-white/5`}>
+          <div className="text-base font-bold text-slate-400">⏻ Salir del juego</div>
+        </button>
+        {(others > 1 || canResume) && (
+          <div className="flex justify-center gap-4 pt-1 text-[12px]">
+            {others > 1 && (
+              <button onClick={() => setSlots(true)} className="text-slate-400 underline-offset-2 hover:text-slate-200 hover:underline">
+                📂 Otras cruzadas guardadas ({others})
+              </button>
+            )}
+            {canResume && (
+              <button onClick={onResume} className="text-slate-400 underline-offset-2 hover:text-slate-200 hover:underline">
+                💾 Batalla a medias
+              </button>
+            )}
+          </div>
+        )}
       </div>
       {slots && (
         <Slots
-          onClose={() => setSlots(false)}
+          onClose={() => (setSlots(false), void listCrusades().then(setList))}
           onOpen={() => {
             setSlots(false);
             onCrusade();

@@ -6,7 +6,7 @@
 //   se comparan (exactas, sinónimos y parecidas) y se devuelve un informe recortado para su autovaloración.
 // Se guarda en el servidor local (data/archivo.json); si no hay servidor, en el navegador.
 import { battle } from './battle';
-import { awHeaders } from './reset';
+import { awHeaders, reloadIfStale } from './reset';
 import type { Game, Side } from './game';
 import { isVehicle, PHASE_NAME, squads, terrainPolys, unitName } from './game';
 import * as Mi from './missions';
@@ -221,6 +221,7 @@ function save() {
     fetch('/api/archivo', { method: 'PUT', headers: awHeaders(), body })
       .then(async (r) => {
         if (r.status !== 200 && r.status !== 409) throw new Error(`error ${r.status}`);
+        if (r.status === 409 && (await reloadIfStale())) return;
         const j = (await r.json()) as Archive;
         if (j?.v === 1 && (rev === mine || r.status === 409)) adopt(j); // 409: otra pestaña borró el archivo
       })

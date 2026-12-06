@@ -132,13 +132,13 @@ export function cruzadaProxy(root: string): Plugin {
   };
   const safe = (id: string) => /^[a-z0-9-]{1,40}$/.test(id);
   const meta = (j: Slot | null, active: boolean) => {
-    const c = (j?.crusade ?? null) as { turn?: number; owner?: Record<string, string>; victory?: string; lost?: boolean } | null;
+    const c = (j?.crusade ?? null) as { turn?: number; worlds?: number; owner?: Record<string, string>; victory?: string; lost?: boolean } | null;
     return {
       id: j?.slot ?? 'principal',
       name: j?.name ?? 'Cruzada',
       active,
       turn: c?.turn ?? 0,
-      worlds: c?.owner ? Object.values(c.owner).filter((o) => o === 'anarquia').length : 0,
+      worlds: c?.worlds ?? (c?.owner ? Object.values(c.owner).filter((o) => o === 'anarquia').length : 0),
       started: !!c,
       ended: c?.victory ? 'victoria' : c?.lost ? 'derrota' : null,
       updated: j?.updated ?? 0,

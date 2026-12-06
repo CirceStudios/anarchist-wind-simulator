@@ -4,4 +4,6 @@ import './index.css';
 
 import { installClickSounds } from './play/sfx';
 installClickSounds();
+import { watchReset } from './play/reset';
+watchReset();
 createRoot(document.getElementById('root')!).render(<Root />);
