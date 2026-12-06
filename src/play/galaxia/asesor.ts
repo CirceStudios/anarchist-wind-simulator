@@ -7,7 +7,7 @@
 // - PREGUNTAS: chat directo con ella, contestado por DeepSeek y narrado por Polly.
 import { galaxy, galaxySnapshot, gstate, mineSys, ownerOf, save, visibleSet, type GState } from './estado';
 import { ECO, fmt } from './escala';
-import { buildersAt, queueOf } from './economia';
+import { buildersAt, jobStalled, queueOf } from './economia';
 import { lg, piracy } from './logistica';
 import { AGENDA, pol } from './politica';
 import { gu } from './guerra';
@@ -249,13 +249,19 @@ export function alerts(g: GState): Alert[] {
       text: `Hay ${sites.length} sitio${sites.length > 1 ? 's' : ''} descubierto${sites.length > 1 ? 's' : ''} sin explorar (${sites.map(name).slice(0, 3).join(', ')}): manda una nave científica.`,
       go: { kind: 'sys', id: sites[0] },
     });
-  for (const sys of [...new Set(queueOf(g).map((j) => j.sys))])
+  for (const sys of [
+    ...new Set(
+      queueOf(g)
+        .filter((j) => jobStalled(g, j))
+        .map((j) => j.sys),
+    ),
+  ])
     if (!buildersAt(g, sys))
       out.push({
         id: `obra-${sys}`,
         sev: 'urgente',
         icon: '🏗',
-        text: `Las obras de ${name(sys)} están paradas: no hay ninguna nave de construcción allí. Mándale una o bota otra en el astillero.`,
+        text: `Las obras de ${name(sys)} están paradas: estaciones mineras y centros disformes necesitan una nave de construcción en órbita y no hay ninguna. Mándale una o bota otra en el astillero.`,
         go: { kind: 'sys', id: sys },
       });
   if (econ.laborFree >= 6 * ECO)

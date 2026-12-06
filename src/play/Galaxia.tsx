@@ -143,6 +143,12 @@ import {
   build,
   buildBlock,
   buildersAt,
+  habitable,
+  hasOwnInfra,
+  inhospito,
+  isSurveyed,
+  jobStalled,
+  warpSpot,
   buildTurns,
   CAT_NAME,
   colonize,
@@ -703,11 +709,14 @@ function BodyCard({ g, s, b }: { g: GState; s: Sys; b: Body }) {
                 : b.kind === 'estacion'
                   ? 'Estación abandonada'
                   : `${PLANET_TYPES[b.type!].name}${b.moons ? ` · ${b.moons} luna${b.moons > 1 ? 's' : ''}` : ''}`}
+            {b.kind === 'planeta' && (habitable(b) ? <span className="text-emerald-300"> · habitable</span> : <span className="text-amber-300"> · inhóspito</span>)}
           </div>
         </div>
       </div>
       {b.kind === 'anomalia' ? (
         <div className="text-fuchsia-200">{PHENOMENA[b.phenomenon!].text}</div>
+      ) : !isSurveyed(g, s.id) ? (
+        <div className="text-slate-400">❔ Sin prospectar: manda una sonda o una nave científica para conocer sus recursos, si hay anomalías disformes y qué se puede construir.</div>
       ) : (
         <div className="grid grid-cols-2 gap-x-3">
           <div>⛏ Minerales{bar(b.minerals, '#a8a29e')}</div>
@@ -717,6 +726,10 @@ function BodyCard({ g, s, b }: { g: GState; s: Sys; b: Body }) {
           {b.kind === 'planeta' && <div>🌱 Habitable{bar(b.habit, '#84cc16')}</div>}
           {b.pop > 0 && <div>👥 {b.pop >= 1000 ? `${(b.pop / 1000).toFixed(1)} mil millones` : `${b.pop} millones`}</div>}
         </div>
+      )}
+      {warpSpot(g, s.id, b) && <div className="text-fuchsia-300">🔮 Anomalía disforme detectada: se puede levantar un centro de investigación disforme.</div>}
+      {isSurveyed(g, s.id) && inhospito(b) && (
+        <div className="text-[11px] text-slate-400">Inhóspito: no se puede colonizar. Solo estaciones mineras, prospección y logística, con una nave de construcción en órbita.</div>
       )}
       {mine && <SlotGrid g={g} s={s} b={b} have={have} setMsg={setMsg} />}
       {msg && <div className="text-[11px] text-emerald-200">{msg}</div>}
@@ -732,7 +745,8 @@ function SlotGrid({ g, s, b, have, setMsg }: { g: GState; s: Sys; b: Body; have:
   const fresh = jobs.filter((j) => j.slot === undefined);
   const free = Math.max(0, slots - have.length - fresh.length);
   const builders = buildersAt(g, s.id);
-  const opts = instOptions(b);
+  const opts = instOptions(g, s.id, b);
+  const own = hasOwnInfra(g, s.id, b.id);
   const order = (k: InstKind, slot?: number) => {
     const r = build(s.id, b.id, k, slot);
     const ok = !r || r.startsWith('Encargado');
@@ -744,9 +758,15 @@ function SlotGrid({ g, s, b, have, setMsg }: { g: GState; s: Sys; b: Body; have:
     <div className="space-y-1 border-t border-white/10 pt-1">
       <div className="flex items-center text-[11px] text-slate-400">
         Huecos {have.length + fresh.length}/{slots}
-        <span className={`ml-auto ${builders ? 'text-emerald-300' : 'text-amber-300'}`}>
-          🏗 {builders ? `${builders} nave${builders > 1 ? 's' : ''} de construcción aquí` : 'sin nave de construcción: las obras no avanzan'}
-        </span>
+        {own ? (
+          <span className="ml-auto text-emerald-300" title="Los mundos con colonia construyen con su propia infraestructura">
+            🏙 infraestructura propia: no necesita nave
+          </span>
+        ) : (
+          <span className={`ml-auto ${builders ? 'text-emerald-300' : 'text-amber-300'}`}>
+            🏗 {builders ? `${builders} nave${builders > 1 ? 's' : ''} de construcción en órbita` : 'sin nave de construcción en órbita: las obras no avanzan'}
+          </span>
+        )}
       </div>
       <div className="grid grid-cols-4 gap-1">
         {have.map((i, idx) => {
@@ -892,7 +912,7 @@ function ResourceBar({ g, onSys }: { g: GState; onSys: (id: string) => void }) {
           {!q.length && !yards.length && <div className="text-[12px] text-slate-400">Nada en obras. Pulsa un hueco libre de un planeta tuyo, o encarga una nave en un astillero.</div>}
           {q.map((j) => {
             const b = gal.byId[j.sys].bodies.find((x) => x.id === j.body);
-            const n = buildersAt(g, j.sys);
+            const n = !jobStalled(g, j);
             return (
               <div key={j.id} className="mb-1 flex items-center gap-2 rounded border border-white/10 bg-white/[0.03] px-2 py-1 text-[12px]">
                 <span className="text-[15px]">{INST[j.k].sign}</span>

@@ -12,7 +12,7 @@ import { militaryMult } from './politica';
 import { bagText, canPay, galaxy, gstate, log, ownerOf, pay, save, type GRes, type GState } from './estado';
 import { other } from './gen';
 import { ECO, x100 } from './escala';
-import { buildersAt, eco, network } from './economia';
+import { buildersAt, eco, network, survey } from './economia';
 import { fl, type Fleet, type ShipCls, SHIPS } from './flotas';
 import { emp } from './empireo';
 import { obras } from './obras';
@@ -336,9 +336,14 @@ export function logisticsTurn(g: GState): string[] {
   for (const p of g.probes) {
     if (p.until <= g.turn) continue;
     reveal(g, p.sys, 'Una sonda', notes);
+    survey(g, p.sys, 'Una sonda', notes);
     for (const l of gal.adj[p.sys]) reveal(g, other(l, p.sys), 'Una sonda', notes);
   }
-  for (const f of fl(g).fleets) if ((f.ships.cientifica ?? 0) > 0 && !f.prog) reveal(g, f.at, `La nave científica de ${f.name}`, notes);
+  for (const f of fl(g).fleets)
+    if ((f.ships.cientifica ?? 0) > 0 && !f.prog) {
+      reveal(g, f.at, `La nave científica de ${f.name}`, notes);
+      survey(g, f.at, `La nave científica de ${f.name}`, notes);
+    }
   // expediciones científicas
   for (const t of [...s.tasks]) {
     const f = fl(g).fleets.find((x) => x.id === t.fleet);

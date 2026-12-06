@@ -14,6 +14,7 @@ import { bagText, canPay, galaxy, GRES, GRES_INFO, log, ownerOf, pay, refreshFog
 type Bag = Partial<Record<GRes, number>>;
 export type InstKind =
   | 'colonia'
+  | 'prospeccion'
   | 'granja'
   | 'procesado'
   | 'agua'
@@ -42,7 +43,7 @@ export interface InstDef {
   text: string;
   cost: Bag; // nivel 1 (cada nivel más multiplica)
   labor: number; // trabajadores por nivel
-  can: (b: Body) => string | null; // null = se puede construir aquí
+  can: (b: Body, x: { warp: boolean }) => string | null; // null = se puede construir aquí (warp: anomalía disforme detectada)
   out: (b: Body, lvl: number) => Bag; // producción por turno
   eats?: (lvl: number) => Bag; // consumo por turno
   workers?: (b: Body, lvl: number) => number; // voluntarios que aporta por turno (colonias)
@@ -53,7 +54,11 @@ export interface InstDef {
   research?: number; // conocimiento por nivel
 }
 
-const habitable = (b: Body) => b.kind === 'planeta' && b.habit >= 35;
+/** Mundo habitable (colonizable): planeta con 35 % o más de habitabilidad. */
+export const habitable = (b: Body) => b.kind === 'planeta' && b.habit >= 35;
+/** Mundo inhóspito: planeta no colonizable. Solo admite estaciones mineras, prospección y logística (y un centro de
+ * investigación disforme si se detecta una anomalía). */
+export const inhospito = (b: Body) => b.kind === 'planeta' && b.habit < 35;
 const r = (x: number) => Math.max(0, Math.round(x));
 
 export const INST: Record<InstKind, InstDef> = {
@@ -69,6 +74,16 @@ export const INST: Record<InstKind, InstDef> = {
     eats: (l) => ({ alimentos: l, agua: l, bienes: l / 2 }),
     workers: (b, l) => Math.max(1, Math.round((b.habit / 30) * l)),
   },
+  prospeccion: {
+    cat: 'extraccion',
+    name: 'Prospección y perforación',
+    sign: '🔎',
+    text: 'Sondeos profundos y perforadoras: +25 % por nivel a lo que extraen las estaciones mineras de este cuerpo. Solo en mundos inhóspitos y asteroides; la levanta la nave de construcción.',
+    cost: { ceramita: 6, explosivos: 2 },
+    labor: 1,
+    can: (b) => (inhospito(b) || b.kind === 'asteroides' ? null : 'Solo en mundos inhóspitos y cinturones de asteroides.'),
+    out: () => ({}),
+  },
   granja: {
     cat: 'extraccion',
     name: 'Granjas hidropónicas',
@@ -76,14 +91,14 @@ export const INST: Record<InstKind, InstDef> = {
     text: 'Alimentos según la habitabilidad y el agua del mundo.',
     cost: { ceramita: 5, agua: 5 },
     labor: 2,
-    can: (b) => (b.kind === 'planeta' && b.habit >= 20 ? null : 'Necesita un planeta con algo de habitabilidad.'),
+    can: (b) => (habitable(b) ? null : 'Solo en mundos habitables (35 %+): en los inhóspitos no crece nada.'),
     out: (b, l) => ({ alimentos: r(l * (1 + (b.habit / 100) * 3 + (b.water / 100) * 1.5)) }),
   },
   agua: {
     cat: 'extraccion',
     name: 'Extractor de agua',
     sign: '💧',
-    text: 'Bombea océanos, funde hielo o exprime asteroides.',
+    text: 'Bombea océanos, funde hielo o exprime asteroides (estación de extracción).',
     cost: { ceramita: 6 },
     labor: 1,
     can: (b) => (b.water >= 25 && b.kind !== 'anomalia' && b.kind !== 'gigante' ? null : 'Necesita agua (25 % o más).'),
@@ -93,7 +108,7 @@ export const INST: Record<InstKind, InstDef> = {
     cat: 'extraccion',
     name: 'Mina',
     sign: '⛏',
-    text: 'Ceramita del mineral; si la veta es rica (70 %+), también adamantium.',
+    text: 'Estación minera: ceramita del mineral; si la veta es rica (70 %+), también adamantium. En asteroides y mundos inhóspitos necesita la nave de construcción en órbita.',
     cost: { ceramita: 4 },
     labor: 2,
     can: (b) => ((b.kind === 'planeta' || b.kind === 'asteroides') && b.minerals >= 20 ? null : 'Necesita minerales (20 % o más).'),
@@ -136,6 +151,7 @@ export const INST: Record<InstKind, InstDef> = {
     text: 'Forja armas y explosivos con el mineral del planeta; en mundos volcánicos o forja, el doble.',
     cost: { ceramita: 8 },
     labor: 3,
+    urban: true,
     can: (b) => (b.kind === 'planeta' && (b.type === 'volcanico' || b.type === 'forja' || b.minerals >= 45) ? null : 'Necesita un mundo volcánico, forja o con mucho mineral (45 %+).'),
     out: (b, l) => {
       const k = b.type === 'volcanico' || b.type === 'forja' ? 2 : 1;
@@ -154,12 +170,12 @@ export const INST: Record<InstKind, InstDef> = {
   },
   laboratorio: {
     cat: 'ciencia',
-    name: 'Laboratorio del Empíreo',
+    name: 'Centro de investigación disforme',
     sign: '🔮',
-    text: 'Estudia la anomalía: conocimiento cada turno (más en grietas y ruinas). Algunos investigadores no vuelven a dormir.',
+    text: 'Estudia la anomalía disforme: conocimiento cada turno (más en grietas y ruinas). Sobre fenómenos de la disformidad, o en mundos inhóspitos y asteroides donde una sonda o una nave científica haya detectado una anomalía. Lo levanta la nave de construcción. Algunos investigadores no vuelven a dormir.',
     cost: { ceramita: 10, oro: 6, diamantes: 2 },
     labor: 2,
-    can: (b) => (b.kind === 'anomalia' ? null : 'Solo sobre anomalías.'),
+    can: (b, x) => (b.kind === 'anomalia' || x.warp ? null : 'Solo sobre fenómenos de la disformidad, o donde se haya detectado una anomalía disforme.'),
     out: () => ({}),
     research: 2,
   },
@@ -215,7 +231,7 @@ export const INST: Record<InstKind, InstDef> = {
     cat: 'logistica',
     name: 'Complejo de carreteras',
     sign: '🛣',
-    text: 'Infraestructura planetaria en 5 niveles: +5 % de producción de todo el sistema por nivel y las obras van más rápido.',
+    text: 'Logística en 5 niveles (carreteras, lanzaderas, cintas de carga): +5 % de producción de todo el sistema por nivel y las obras van más rápido. En los inhóspitos, para extraer mejor y más rápido.',
     cost: { ceramita: 6, explosivos: 1 },
     labor: 1,
     max: 5,
@@ -315,6 +331,7 @@ interface Eco {
   labor: number; // mano de obra libre
   income?: Bag; // lo que llegó a la reserva el último turno
   queue?: Job[]; // obras en marcha
+  surveyed?: string[]; // sistemas prospectados por sondas o naves científicas
   next?: number;
 }
 export interface Job {
@@ -333,6 +350,39 @@ export function eco(g: GState): Eco {
   return e.eco;
 }
 const key = (sys: string, body: string) => `${sys}:${body}`;
+const hashN = (a: number, s_: string) => {
+  let h = a >>> 0;
+  for (let i = 0; i < s_.length; i++) h = Math.imul(h ^ s_.charCodeAt(i), 2654435761) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0;
+  return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
+};
+// ───────── prospección: hasta que una sonda o una nave científica no estudia un sistema, no sabes qué se puede construir ─────────
+/** Sistemas prospectados (al cargar una partida vieja, los tuyos ya lo están). */
+export function surveyedList(g: GState): string[] {
+  return (eco(g).surveyed ??= galaxy(g)
+    .systems.filter((s) => ownerOf(g, s.id) === 'anarquia')
+    .map((s) => s.id));
+}
+export const isSurveyed = (g: GState, sys: string) => surveyedList(g).includes(sys);
+/** Anomalía disforme oculta en un mundo inhóspito o un asteroide (fija para la semilla). */
+export const warpRaw = (g: GState, sys: string, b: Body) => (inhospito(b) || b.kind === 'asteroides') && hashN(g.seed ^ 0xa11e, `${sys}:${b.id}`) < 0.22;
+/** ¿Se ha detectado una anomalía disforme en ese cuerpo? */
+export const warpSpot = (g: GState, sys: string, b: Body) => isSurveyed(g, sys) && warpRaw(g, sys, b);
+/** Una sonda o una nave científica prospecta el sistema: recursos de cada mundo y anomalías disformes. */
+export function survey(g: GState, sys: string, by: string, notes: string[]) {
+  const list = surveyedList(g);
+  if (list.includes(sys)) return;
+  list.push(sys);
+  const s = galaxy(g).byId[sys];
+  const warp = s.bodies.filter((b) => warpRaw(g, sys, b));
+  if (warp.length) notes.push(`🔮 ${by} detecta una anomalía disforme en ${warp.map((b) => b.name).join(' y ')} (${s.name}): allí se puede levantar un centro de investigación disforme.`);
+}
+/** ¿Tiene ese cuerpo una colonia (o la tendrá)? Los mundos colonizados construyen con su propia infraestructura. */
+export const hasOwnInfra = (g: GState, sys: string, body: string) => instOf(g, sys, body).some((i) => i.k === 'colonia');
+/** ¿Esta obra necesita una nave de construcción en órbita? */
+export const needsShip = (g: GState, j: { sys: string; body: string }) => !hasOwnInfra(g, j.sys, j.body);
+/** ¿Está parada esta obra por falta de nave de construcción? */
+export const jobStalled = (g: GState, j: { sys: string; body: string }) => needsShip(g, j) && !buildersAt(g, j.sys);
 export const instOf = (g: GState, sys: string, body: string) => eco(g).inst[key(sys, body)] ?? [];
 export const levelCost = (d: InstDef, lvl: number): Bag => Object.fromEntries(Object.entries(d.cost).map(([k, v]) => [k, (v ?? 0) * lvl])) as Bag;
 export const queueOf = (g: GState) => (eco(g).queue ??= []);
@@ -377,8 +427,9 @@ export function seedEconomy(g: GState) {
 /** ¿Se puede construir (slot undefined) o mejorar (slot = índice del hueco) aquí? */
 export function buildBlock(g: GState, sys: string, b: Body, k: InstKind, slot?: number): string | null {
   if (ownerOf(g, sys) !== 'anarquia') return 'El sistema no es tuyo.';
+  if (!isSurveyed(g, sys)) return 'Sin prospectar: manda una sonda o una nave científica para saber qué se puede construir aquí.';
   const d = INST[k];
-  const why = d.can(b);
+  const why = d.can(b, { warp: warpSpot(g, sys, b) });
   if (why) return why;
   const have = instOf(g, sys, b.id);
   const jobs = jobsAt(g, sys, b.id);
@@ -413,7 +464,9 @@ export function build(sys: string, bodyId: string, k: InstKind, slot?: number): 
   queueOf(g).push({ id: `j${(e.next = (e.next ?? 0) + 1)}`, sys, body: bodyId, k, lvl, left: t, total: t, ...(slot !== undefined ? { slot } : {}) });
   log(g, 'sistema', `⚒ Encargado: ${INST[k].name}${lvl > 1 ? ` (nivel ${lvl})` : ''} en ${b.name}.`);
   save();
-  return buildersAt(g, sys) ? null : `Encargado, pero no hay ninguna nave de construcción en ${galaxy(g).byId[sys].name}: la obra no avanzará hasta que llegue una.`;
+  return !needsShip(g, { sys, body: bodyId }) || buildersAt(g, sys)
+    ? null
+    : `Encargado, pero ${b.name} no tiene colonia y no hay ninguna nave de construcción en órbita de ${galaxy(g).byId[sys].name}: la obra no avanzará hasta que llegue una.`;
 }
 /** Cancela una obra: se devuelve la mitad de lo pagado y los trabajadores. */
 export function cancelJob(id: string) {
@@ -434,8 +487,10 @@ function advanceJobs(g: GState, notes: string[]) {
   const done: Job[] = [];
   for (const [sys, jobs] of Object.entries(bySys)) {
     if (ownerOf(g, sys) !== 'anarquia') continue;
+    // los mundos con colonia construyen solos; el resto, una obra por nave de construcción en órbita
+    for (const j of jobs.filter((x) => !needsShip(g, x))) if (--j.left <= 0) done.push(j);
     const n = buildersAt(g, sys);
-    for (const j of jobs.slice(0, n)) if (--j.left <= 0) done.push(j);
+    for (const j of jobs.filter((x) => needsShip(g, x)).slice(0, n)) if (--j.left <= 0) done.push(j);
   }
   for (const j of done) {
     const list = (eco(g).inst[key(j.sys, j.body)] ??= []);
@@ -494,12 +549,14 @@ export function sysOutput(g: GState, s: Sys): { out: Bag; eats: Bag; workers: nu
   for (const b of s.bodies) {
     const list = instOf(g, s.id, b.id);
     const proc = list.filter((i) => i.k === 'procesado').reduce((a, i) => a + i.lvl, 0);
+    const pros = list.filter((i) => i.k === 'prospeccion').reduce((a, i) => a + i.lvl, 0);
     for (const i of list) {
       const d = INST[i.k];
       const o = d.out(b, i.lvl);
       const bm = budgetMult(g, d.cat);
       for (const r of Object.keys(o) as GRes[]) o[r] = Math.round((o[r] ?? 0) * bm);
       if (i.k === 'granja' && proc && o.alimentos) o.alimentos = Math.round(o.alimentos * (1 + 0.3 * proc));
+      if (pros && (i.k === 'mina' || i.k === 'oro' || i.k === 'diamantes' || i.k === 'agua')) for (const r of Object.keys(o) as GRes[]) o[r] = Math.round((o[r] ?? 0) * (1 + 0.25 * pros));
       add(out, o);
       if (d.eats) add(eats, d.eats(i.lvl));
       if (d.workers) workers += d.workers(b, i.lvl);
@@ -608,6 +665,7 @@ export function colonizeBlock(g: GState, sys: string): string | null {
   const gal = galaxy(g);
   if (ownerOf(g, sys) !== 'libre') return 'Solo sistemas sin dueño.';
   if (!gal.adj[sys].some((l) => l.kind !== 'salto' && ownerOf(g, other(l, sys)) === 'anarquia')) return 'Tiene que estar a un salto de un sistema tuyo.';
+  if (!isSurveyed(g, sys)) return 'Sin prospectar: manda antes una sonda o una nave científica para saber si hay un mundo habitable.';
   if (garrisonOf(g, sys) > 0) return 'Hay piratas en el sistema: habrá que limpiarlo por las armas (fase E).';
   if (!colonyShipAt(g, sys)) return 'Necesitas una nave colonia parada en este sistema (se construye en el astillero).';
   if (eco(g).labor < colonizeLabor(g)) return `Necesitas ${fmt(colonizeLabor(g))} de mano de obra libre.`;
@@ -627,13 +685,24 @@ export function colonize(sys: string): string | null {
   eco(g).labor -= lab;
   g.owner[sys] = 'anarquia';
   refreshFog(g);
-  log(g, 'sistema', `⚑ Expedición colonial: ${galaxy(g).byId[sys].name} es ahora un sistema libre.`);
+  // la nave colonia funda la colonia en el mundo más habitable; si no hay ninguno, queda como enclave minero
+  const best = galaxy(g)
+    .byId[sys].bodies.filter(habitable)
+    .sort((a, b) => b.habit - a.habit)[0];
+  if (best) (eco(g).inst[key(sys, best.id)] ??= []).unshift({ k: 'colonia', lvl: 1 });
+  log(
+    g,
+    'sistema',
+    best
+      ? `⚑ Expedición colonial: colonia fundada en ${best.name}; ${galaxy(g).byId[sys].name} es ahora un sistema libre.`
+      : `⚑ ${galaxy(g).byId[sys].name} reclamado como enclave minero: no tiene mundos habitables, solo estaciones mineras con nave de construcción.`,
+  );
   save();
   return null;
 }
 
 /** Instalaciones que tendría sentido construir en un cuerpo (para la interfaz). */
-export const instOptions = (b: Body): InstKind[] => (Object.keys(INST) as InstKind[]).filter((k) => !INST[k].can(b));
+export const instOptions = (g: GState, sys: string, b: Body): InstKind[] => (Object.keys(INST) as InstKind[]).filter((k) => !INST[k].can(b, { warp: warpSpot(g, sys, b) }));
 export const bodyLabel = (b: Body) => (b.type ? PLANET_TYPES[b.type].name : b.kind);
 export const resText = (b: Bag) =>
   Object.entries(b)

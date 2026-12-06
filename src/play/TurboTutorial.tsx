@@ -64,7 +64,7 @@ const STEPS: Step[] = [
   {
     title: 'Haz crecer la roca',
     target: 'orbital',
-    text: 'Este es el mapa orbital. Pulsa un planeta o el asteroide: verás sus huecos de construcción, seis en un mundo inhóspito y hasta veinte en uno grande y habitable. Pulsa un hueco vacío con el más y elige qué levantar: minas, granjas, plantas de procesado, carreteras, centros de investigación, altares, coliseos… En tu capital ya tienes un centro de investigación de base. Nada se levanta solo: lo construye tu nave de construcción, el Martillo del Pueblo, que está aparcada aquí.',
+    text: 'Este es el mapa orbital. Pulsa un planeta o el asteroide: verás sus huecos de construcción, seis en un mundo inhóspito y hasta veinte en uno grande y habitable. Pulsa un hueco vacío con el más y elige qué levantar: minas, granjas, plantas de procesado, carreteras, centros de investigación, altares, coliseos… En tu capital ya tienes un centro de investigación de base. Los mundos habitados con colonia construyen con su propia infraestructura. Los mundos inhóspitos y los asteroides no se pueden colonizar: allí solo van estaciones mineras, prospección y logística, y un centro de investigación disforme si hay una anomalía detectada. Todo eso lo levanta una nave de construcción en órbita, como el Martillo del Pueblo, que está aparcada aquí.',
     base: levels,
     check: (g, _ui, b) => levels(g) > b,
   },
@@ -102,7 +102,7 @@ const STEPS: Step[] = [
   {
     title: 'Una sonda',
     target: 'map',
-    text: 'Pulsa cualquier sistema explorado y lanza una Sonda: ve ese sistema y sus vecinos durante unos turnos. Lo que no ves, te mata.',
+    text: 'Pulsa cualquier sistema explorado y lanza una Sonda: ve ese sistema y sus vecinos durante unos turnos y, al pasar el turno, prospecta su sistema: qué recursos tiene cada mundo, si hay anomalías disformes y qué se puede construir. Sin prospectar no se construye ni se coloniza. Lo que no ves, te mata.',
     check: (g) => g.probes.length > 0,
   },
   {
