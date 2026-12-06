@@ -290,6 +290,9 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
       if (boons.length) cfg.boons = boons;
       const vets = vetsForBattle(); // tu legión: mejoras del árbol y secuelas
       if (vets) cfg.vets = vets;
+    } else if (cfg.crusade) {
+      const vets = vetsForBattle(); // Circe dirige tu legión en la Cruzada: con sus mejoras y secuelas
+      if (vets) cfg.vets = vets;
     }
     setVerdict(null);
     setVetNotes([]);
@@ -495,6 +498,12 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
       clearCurrent();
       setSaved(null);
       setReplays(loadReplays());
+      // Cruzada dirigida por Circe: bajas, experiencia y botín cuentan de verdad
+      if (g.cfg.crusade)
+        void loadTemple().then(() => {
+          setVetNotes(recordVeterans(g));
+          setCrusadeNotes(resolveBattle(g));
+        });
       void learnFilm(g, memRef.current, voxRef.current, sv).then((r) => {
         setFilmEnd(r);
         setFilms(loadFilms());
@@ -908,6 +917,25 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
               </div>
             )}
             {filmEnd && g?.over && !replay && <FilmEnd rec={filmEnd} onAgain={startFilm} onMenu={() => setScreen('setup')} />}
+            {g?.over && !replay && g.cfg.film && g.cfg.crusade && crusadeNotes.length > 0 && (
+              <div className="fixed bottom-4 left-4 z-[80] max-h-[45vh] w-[420px] overflow-y-auto rounded-xl border border-red-700/60 bg-black/90 p-3 shadow-2xl">
+                <div className="mb-1 font-display text-sm font-bold uppercase tracking-wider text-red-300">🌌 La Cruzada · misión dirigida por Circe</div>
+                {[...crusadeNotes, ...vetNotes].map((n, i) => (
+                  <div key={i} className="text-[12px] text-red-100/90">
+                    {n}
+                  </div>
+                ))}
+                <button
+                  onClick={() => {
+                    setScreen('setup');
+                    setCruzada(true);
+                  }}
+                  className="mt-2 rounded-lg bg-red-700 px-4 py-2 text-sm font-bold hover:bg-red-600"
+                >
+                  🌌 Volver al mapa del sector
+                </button>
+              </div>
+            )}
             {report && g?.over && !replay && (
               <EndScreen
                 g={g}

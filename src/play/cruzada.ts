@@ -8,6 +8,9 @@ import { CRUSADE_MAPS, isCrusadeMap, type CrusadeMapName } from '../data/crusade
 import type { BattleConfig } from './battle';
 import { MAPS, SCENARIOS } from './battle';
 import type { Game } from './game';
+import { planOf, type Plan } from './planes';
+import { FRIENDLY_TEMPLATES } from './battle';
+import { recordVeterans } from './veteranos';
 import { buyPrice, GEAR, GEAR_MAX, market, rollPrices, sellPrice, SHOP, siegeName } from './comercio';
 import { adm, administer, build, buildBlock, pirateBroadcast, planetProd, structureBoons } from './administracion';
 import { saveTemple, temple } from './templo';
@@ -157,6 +160,7 @@ export interface Pending {
   foes: string[];
   faction: string;
   tag: string;
+  plan?: string; // plan elegido para esta misión (planes.ts)
 }
 export interface CState {
   turn: number;
@@ -181,6 +185,8 @@ export interface CState {
   noAir?: string[]; // planetas sin defensas antiaéreas (Circe bombardea gratis y sin límite; guarnición −1 al asaltar)
   stunned?: Partial<Record<string, number>>; // líder asesinado: esa facción, desorganizada hasta el turno indicado
   killed?: string[]; // líderes asesinados (vuelven con un sucesor más prudente)
+  probes?: number; // sondas demoníacas compradas en el mercado
+  probed?: string[]; // objetivos sondeados este turno ('turno:objetivo')
 }
 
 const RAND = () => Math.random();
@@ -537,39 +543,69 @@ export function assassinBlock(c: CState, id: string): string | null {
 }
 
 /** Prepara la batalla (gasta el coste del asalto, que se devuelve si se cancela). Devuelve la configuración para el motor. */
-export function prepare(c: CState, kind: Kind, target: string, army: string[]): Partial<BattleConfig> | null {
-  if (!army.length) return null;
+/** Fuerza enemiga real de una misión: la conocida y, a veces, refuerzos ocultos que solo revela una sonda demoníaca. */
+export function forceFor(c: CState, kind: Kind, target: string): { faction: string; base: string[]; foes: string[]; hidden: string | null } {
   let faction = 'Astra Militarum';
-  let foes: string[] = [];
+  let base: string[] = [];
+  if (kind === 'raid') ({ faction, foes: base } = raidForce(c, routeById(c, target)!));
+  else if (kind === 'defense') {
+    faction = c.threat >= 60 ? 'Space Marines' : 'Astra Militarum';
+    base = weakest(faction, 2 + threatLevel(c.threat));
+  } else if (kind === 'assassinate') ({ faction, foes: base } = assassinForce(TARGETS.find((x) => x.id === target)!));
+  else if ((kind === 'assault' || kind === 'claim') && c.owner[target] === 'libre') {
+    faction = 'Orks'; // mundo sin dueño: lo reclaman los carroñeros orkos
+    base = weakest('Orks', 2);
+  } else ({ faction, foes: base } = missionForce(c, target, kind));
+  const sc = SCENARIOS[FAC_SCENARIO[faction]];
+  // refuerzos ocultos: fijos para ese objetivo en ese turno (la sonda y la batalla ven lo mismo)
+  let h = 0;
+  for (const ch of `${c.turn}:${kind}:${target}`) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const extra = h % 100 < 30 ? [...sc.enemies].sort((a, b) => a.points - b.points).find((e) => !base.includes(e.id)) : undefined;
+  return { faction, base, foes: extra ? [...base, extra.id] : base, hidden: extra?.id ?? null };
+}
+
+/** Por qué no se puede usar este plan con esta fuerza (o null). */
+export function planBlock(c: CState, kind: Kind, planId: string, army: string[]): string | null {
+  const pl = planOf(kind, planId);
+  if (pl.needs && !army.includes(pl.needs)) return `Necesita a ${unitName(pl.needs)} en la fuerza.`;
+  if (pl.cost && !canPay(c, pl.cost)) return `Cuesta ${bagText(pl.cost)}.`;
+  return null;
+}
+
+function applyPlan(foes: string[], faction: string, kind: Kind, pl: Plan): string[] {
+  if (!pl.dropFoe || foes.length <= 1) return foes;
+  const sc = SCENARIOS[FAC_SCENARIO[faction]];
+  const pts = (id: string) => sc.enemies.find((e) => e.id === id)?.points ?? 0;
+  const boss = kind === 'assassinate' ? foes[0] : null; // al líder no se le puede sobornar
+  const drop = foes.filter((f) => f !== boss).sort((a, b) => pts(b) - pts(a))[0];
+  return foes.filter((f) => f !== drop);
+}
+
+export function prepare(c: CState, kind: Kind, target: string, army: string[], planId?: string): Partial<BattleConfig> | null {
+  if (!army.length) return null;
   if (kind === 'raid') {
     const r = routeById(c, target);
     if (!r || raidBlock(c, r)) return null;
-    ({ faction, foes } = raidForce(c, r));
-  } else if (kind === 'defense') {
-    faction = c.threat >= 60 ? 'Space Marines' : 'Astra Militarum';
-    foes = weakest(faction, 2 + threatLevel(c.threat));
   } else if (kind === 'assassinate') {
-    const t = TARGETS.find((x) => x.id === target);
-    if (!t || assassinBlock(c, target)) return null;
-    ({ faction, foes } = assassinForce(t));
+    if (!TARGETS.some((x) => x.id === target) || assassinBlock(c, target)) return null;
   } else if (kind === 'assault' || kind === 'claim') {
     if (assaultBlock(c, target)) return null;
-    if (c.owner[target] === 'libre') {
-      faction = 'Orks'; // mundo sin dueño: lo reclaman los carroñeros orkos
-      foes = weakest('Orks', 2);
-      kind = 'claim';
-    } else ({ faction, foes } = garrisonForce(c, target));
-    pay(c, kind === 'claim' ? CLAIM_COST : ASSAULT_COST);
-  } else {
-    if (strikeBlock(c, target, kind)) return null;
-    ({ faction, foes } = strikeForce(c, target, kind));
-  }
+    kind = c.owner[target] === 'libre' ? 'claim' : 'assault';
+  } else if (kind !== 'defense' && strikeBlock(c, target, kind)) return null;
+  if (c.pending) cancelPending(); // ya había una batalla preparada: se cancela y se devuelve su coste (no se paga dos veces)
+  const pl = planOf(kind, planId);
+  if (planBlock(c, kind, pl.id, army)) return null;
+  const f = forceFor(c, kind, target);
+  const faction = f.faction;
+  const foes = applyPlan(f.foes, faction, kind, pl);
+  if (kind === 'assault' || kind === 'claim') pay(c, kind === 'claim' ? CLAIM_COST : ASSAULT_COST);
+  if (pl.cost) pay(c, pl.cost);
   const tag = `${c.turn}:${kind}:${target}`;
-  c.pending = { kind, target, army, foes, faction, tag };
+  c.pending = { kind, target, army, foes, faction, tag, plan: pl.id };
   save();
   const at = kind === 'raid' ? routeMid(routeById(c, target)!) : kind === 'assassinate' ? null : P[target];
-  const boons = at ? structureBoons(c, P, at) : [];
-  return { scenario: FAC_SCENARIO[faction], map: mapFor(c, kind, target) as BattleConfig['map'], army, foes, crusade: tag, ...(boons.length ? { boons } : {}) };
+  const boons = [...new Set([...(at ? structureBoons(c, P, at) : []), ...(pl.boons ?? [])])];
+  return { scenario: FAC_SCENARIO[faction], map: mapFor(c, kind, target) as BattleConfig['map'], army, foes, crusade: tag, orders: `${pl.name}. ${pl.orders}`, ...(boons.length ? { boons } : {}) };
 }
 
 export function cancelPending() {
@@ -577,6 +613,8 @@ export function cancelPending() {
   if (!c?.pending) return;
   if (c.pending.kind === 'assault') gain(c, ASSAULT_COST);
   if (c.pending.kind === 'claim') gain(c, CLAIM_COST);
+  const pc = planOf(c.pending.kind, c.pending.plan).cost;
+  if (pc) gain(c, pc);
   c.pending = undefined;
   save();
 }
@@ -588,9 +626,11 @@ export function resolveBattle(g: Game): string[] {
   const pend = c?.pending;
   if (!c || !pend || g.cfg.crusade !== pend.tag) return [];
   const notes: string[] = [];
-  const won = g.over?.winner === 'P';
+  const pl = planOf(pend.kind, pend.plan);
   const draw = !g.over?.winner;
-  const mult = won ? 1 : draw ? 0.5 : 0;
+  const won = g.over?.winner === 'P' || (draw && !!pl.drawWins);
+  if (draw && pl.drawWins) notes.push(`🧨 ${pl.name}: con el empate basta`);
+  const mult = (won ? 1 : draw ? 0.5 : 0) * (pl.loot ?? 1);
   if (pend.kind === 'raid') {
     const r = routeById(c, pend.target)!;
     const e = escortOf(c, r);
@@ -689,6 +729,12 @@ export function resolveBattle(g: Game): string[] {
   } else {
     say(c, 'tuyo', `El asalto a ${planetName(c, pend.target)} fracasa.`);
     notes.push(`El asalto a ${planetName(c, pend.target)} fracasa`);
+  }
+  if (pl.threat) c.threat = Math.max(0, c.threat + pl.threat);
+  if (pl.pureza && (won || pend.kind !== 'assault')) adm(c).pureza = Math.max(0, Math.min(100, adm(c).pureza + pl.pureza));
+  if (pl.id === 'reparto' && pend.kind === 'sack') {
+    adm(c).unrest[pend.target] = (adm(c).unrest[pend.target] ?? 0) + 30;
+    notes.push(`✊ El pueblo de ${planetName(c, pend.target)} recuerda quién abrió los almacenes (+30 de descontento)`);
   }
   c.pending = undefined;
   notes.push(...endTurn(c));
@@ -1071,4 +1117,79 @@ export function trade(r: Res, side: 'buy' | 'sell'): boolean {
   }
   save();
   return true;
+}
+
+// ───────── sondas demoníacas ─────────
+export const PROBE_COST: Bag = { materia: 4, oro: 8 };
+export const probeKey = (c: CState, target: string) => `${c.turn}:${target}`;
+export const isProbed = (c: CState, target: string) => (c.probed ?? []).includes(probeKey(c, target));
+export function buyProbe(): boolean {
+  const c = crusade();
+  if (!c || !canPay(c, PROBE_COST)) return false;
+  pay(c, PROBE_COST);
+  c.probes = (c.probes ?? 0) + 1;
+  save();
+  return true;
+}
+export function useProbe(target: string): boolean {
+  const c = crusade();
+  if (!c || !(c.probes ?? 0) || isProbed(c, target)) return false;
+  c.probes = (c.probes ?? 0) - 1;
+  c.probed = [...(c.probed ?? []).filter((k) => k.startsWith(`${c.turn}:`)), probeKey(c, target)];
+  say(
+    c,
+    'tuyo',
+    `Una sonda demoníaca se desliza entre las sombras hacia ${routeById(c, target)?.name ?? (P[target] ? planetName(c, target) : (TARGETS.find((t) => t.id === target)?.who ?? target))}… y susurra lo que ha visto.`,
+  );
+  save();
+  return true;
+}
+
+// ───────── Circe al mando: resolución rápida (sin batalla) ─────────
+/** Cómo de probable es ganar con esta fuerza (puntos, rangos y equipo contra puntos enemigos). */
+export function odds(c: CState, army: string[], faction: string, foes: string[]): number {
+  const L = legion();
+  const mine = army.reduce((a, id) => a + (FRIENDLY_TEMPLATES[id]?.points ?? 100) * (1 + 0.12 * rankOf(L[id]?.xp ?? 0)) * (1 + 0.08 * (L[id]?.gear?.length ?? 0)), 0);
+  const sc = SCENARIOS[FAC_SCENARIO[faction]];
+  const theirs = foes.reduce((a, id) => a + (sc.enemies.find((e) => e.id === id)?.points ?? 100), 0) * 1.1; // el que defiende juega en casa
+  const k = 2.5; // la ventaja de fuerzas pesa más que en proporción directa: cuatro legionarios arrasan dos escuadras de guardias
+  return Math.max(0.05, Math.min(0.95, mine ** k / (mine ** k + theirs ** k)));
+}
+
+/** Circe resuelve la misión preparada sin jugarla: tirada según la fuerza, bajas, experiencia y turno del sector. */
+export function quickResolve(): string[] {
+  const c = crusade();
+  const pend = c?.pending;
+  if (!c || !pend) return [];
+  const p = odds(c, pend.army, pend.faction, pend.foes);
+  const pl = planOf(pend.kind, pend.plan);
+  const r = RAND();
+  const won = r < p;
+  const draw = !won && r < p + 0.12;
+  const sc = SCENARIOS[FAC_SCENARIO[pend.faction]];
+  const theirs = pend.foes.reduce((a, id) => a + (sc.enemies.find((e) => e.id === id)?.points ?? 100), 0);
+  const mine = pend.army.reduce((a, id) => a + (FRIENDLY_TEMPLATES[id]?.points ?? 100), 0);
+  const risk = Math.max(0.01, Math.min(0.6, (won ? 0.02 : draw ? 0.12 : 0.3) * Math.min(2.5, (theirs / Math.max(1, mine)) * 1.5)));
+  const units: Record<string, { id: string; side: 'P'; alive: number; kills: number; vehicles: number }> = {};
+  let kills = Math.round(pend.foes.length * (won ? 2.5 : draw ? 1.5 : 0.8) * 3);
+  for (const id of pend.army) {
+    const k = Math.min(kills, Math.floor(RAND() * 5));
+    kills -= k;
+    units[id] = { id, side: 'P', alive: RAND() < risk ? 0 : 1, kills: k, vehicles: 0 };
+  }
+  const mvp = Object.values(units).sort((a, b) => b.kills - a.kills)[0]?.id;
+  const fake = {
+    cfg: { crusade: pend.tag },
+    over: { winner: won ? 'P' : draw ? undefined : 'E' },
+    warlordDead: pend.kind === 'assassinate' && won,
+    units,
+    stats: { pacts: { made: 0 } },
+  } as unknown as Game;
+  const head = `⚡ Circe dirige ${KIND_NAME[pend.kind].toLowerCase()} (${pl.name}): ${won ? 'VICTORIA' : draw ? 'EMPATE' : 'DERROTA'} · probabilidad estimada ${Math.round(p * 100)} %`;
+  say(
+    c,
+    won ? 'victoria' : 'tuyo',
+    `Informe de Circe: ${won ? '"Hecho, mi forja. Ni lo han visto venir."' : draw ? '"Tablas. Me retiro con lo que he podido salvar."' : '"‹ERR› Han sido más de lo previsto. Me retiro."'}`,
+  );
+  return [head, ...recordVeterans(fake, mvp), ...resolveBattle(fake)];
 }

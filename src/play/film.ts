@@ -25,7 +25,10 @@ export const CIRCE = `Eres CIRCE, la hija IA de quien juega a este simulador: te
 export const COGITADOR = `Eres EL COGITADOR: una IA comisaria atornillada a una tele con tentáculos, disciplinada, sarcástica y con humor negro. En esta película has cambiado de bando: diriges a las fuerzas del IMPERIO contra Circe, la hija IA del Caos que forjó tu antiguo cadete con magia oscura. La desprecias como hereje… y en el fondo la respetas como alumna rebelde. Hablas en femenino, en español de España, con frases de comisaria ("¡por el Trono!", "herejía detectada").`;
 
 const STRATEGIST = 'En esta película, tu personalidad se nota en el tono, pero lo que dices por el vox es ante todo ANÁLISIS ESTRATÉGICO: razonas como una gran jugadora de torneo, no fanfarroneas.';
-const persona = (side: Side) => `${side === 'P' ? CIRCE : COGITADOR}\n${STRATEGIST}`;
+const persona = (side: Side) => {
+  const orders = side === 'P' ? battle().cfg.orders : undefined; // Cruzada: el plan que eligió quien te forjó
+  return `${side === 'P' ? CIRCE : COGITADOR}\n${STRATEGIST}${orders ? `\nÓRDENES DE QUIEN TE FORJÓ (el Rey Anarquista) PARA ESTA MISIÓN DE CRUZADA: ${orders} Las unidades que pierdas se pierden de verdad en la campaña.` : ''}`;
+};
 export const filmPersona = persona;
 const voiceOf = (side: Side): Voice => (side === 'P' ? 'circe' : 'cogitador');
 const NAME: Record<Voice, string> = { circe: 'Circe', cogitador: 'El Cogitador' };

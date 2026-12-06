@@ -1,7 +1,9 @@
 // 🌌 Pantalla de la Cruzada: mapa del sector (estilo de los tableros: pizarra, rejilla y ámbar), rutas de comercio con
 // sus convoyes, emboscadas, planetas, tus dos legiones, las victorias posibles y el parte de guerra.
 import * as sfx from './sfx';
-import { useEffect, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { PLANS } from './planes';
+import { buyProbe, forceFor, isProbed, odds, planBlock, PROBE_COST, quickResolve, useProbe } from './cruzada';
 import type { BattleConfig } from './battle';
 import {
   allRoutes,
@@ -199,17 +201,41 @@ function SectorMap({ c, sel, setSel }: { c: CState; sel: Sel; setSel: (s: Sel) =
   );
 }
 
-function ForcePicker({ max, onGo, label }: { max?: number; onGo: (army: string[]) => void; label: string }) {
+/** Lanzar una misión: la pantalla de la Cruzada da el lanzador y el panel de informes de Circe. */
+const CruzCtx = createContext<{ launch: (o: Partial<BattleConfig>) => void; report: (n: string[]) => void }>({ launch: () => {}, report: () => {} });
+type Mode = 'yo' | 'film' | 'rapido';
+const MODES: { id: Mode; label: string; hint: string }[] = [
+  { id: 'yo', label: '👑 Lo dirijo yo', hint: 'Juegas tú la batalla.' },
+  { id: 'film', label: '🎬 Circe (película)', hint: 'Circe dirige la fuerza elegida con DeepSeek contra el Cogitador y tú la ves. Las bajas cuentan.' },
+  { id: 'rapido', label: '⚡ Circe (al instante)', hint: 'Circe resuelve la misión sin jugarla, según la fuerza de cada bando.' },
+];
+export const filmOver = (o: Partial<BattleConfig>): Partial<BattleConfig> => ({ ...o, film: true, brain: 'deepseek', aiStyle: 'beligerante', deploy: false });
+
+function ForcePicker({ c, kind, target, max, label }: { c: CState; kind: Kind; target: string; max?: number; label: string }) {
+  const { launch, report } = useContext(CruzCtx);
   const av = available();
   const [pick, setPick] = useState<string[]>(av.slice(0, max ?? av.length));
+  const [plan, setPlan] = useState(PLANS[kind][0].id);
+  const [mode, setMode] = useState<Mode>('yo');
+  useEffect(() => setPlan(PLANS[kind][0].id), [kind]);
   const toggle = (id: string) => setPick((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  const f = forceFor(c, kind, target);
+  const known = isProbed(c, target) ? f.foes : f.base;
+  const pb = planBlock(c, kind, plan, pick);
+  const go = () => {
+    const o = prepare(c, kind, target, pick, plan);
+    if (!o) return;
+    if (mode === 'yo') launch(o);
+    else if (mode === 'film') launch(filmOver(o));
+    else report(quickResolve());
+  };
   return (
     <div className="mt-2 space-y-1">
       <div className="text-[11px] uppercase tracking-wider text-slate-400">Fuerza de ataque (lo que pierdas, perdido queda)</div>
       {LEGIONS.map((l) => (
         <div key={l.id}>
           <div className={`text-[10px] font-bold uppercase tracking-wider ${l.id === 'rey' ? 'text-red-300' : 'text-fuchsia-300'}`}>{l.name}</div>
-          {(l.id === 'rey' ? l.units : circeUnits(crusade())).map((id) => {
+          {(l.id === 'rey' ? l.units : circeUnits(c)).map((id) => {
             const ok = av.includes(id);
             return (
               <label key={id} className={`flex items-center gap-2 text-[12px] ${ok ? '' : 'opacity-40'}`}>
@@ -220,9 +246,100 @@ function ForcePicker({ max, onGo, label }: { max?: number; onGo: (army: string[]
           })}
         </div>
       ))}
-      <button disabled={!pick.length} onClick={() => onGo(pick)} className="mt-1 w-full rounded-lg bg-red-700 px-3 py-2 text-sm font-bold hover:bg-red-600 disabled:opacity-40">
-        {label} ({pick.length} unidades)
+      <div className="pt-1 text-[11px] uppercase tracking-wider text-slate-400">Plan de la misión</div>
+      {PLANS[kind].map((x) => {
+        const b = planBlock(c, kind, x.id, pick);
+        return (
+          <label
+            key={x.id}
+            className={`flex items-start gap-2 rounded border px-2 py-1 text-[12px] ${plan === x.id ? 'border-amber-400/60 bg-amber-500/10' : 'border-white/10'} ${b ? 'opacity-50' : ''}`}
+            title={b ?? ''}
+          >
+            <input type="radio" className="mt-0.5" checked={plan === x.id} onChange={() => setPlan(x.id)} />
+            <span>
+              <b>{x.name}</b>
+              {x.cost ? <span className="text-[10px] text-slate-400"> · {bagText(x.cost)}</span> : null}
+              <span className="block text-[10px] text-slate-400">{x.text}</span>
+              {b && <span className="block text-[10px] text-amber-300">{b}</span>}
+            </span>
+          </label>
+        );
+      })}
+      <div className="pt-1 text-[11px] uppercase tracking-wider text-slate-400">Al mando</div>
+      <div className="grid grid-cols-3 gap-1">
+        {MODES.map((m) => (
+          <button
+            key={m.id}
+            onClick={() => setMode(m.id)}
+            title={m.hint}
+            className={`rounded border px-1 py-1 text-[11px] ${mode === m.id ? 'border-fuchsia-400 bg-fuchsia-950/50 text-fuchsia-100' : 'border-white/10 hover:bg-white/5'}`}
+          >
+            {m.label}
+          </button>
+        ))}
+      </div>
+      <div className="text-[10px] text-slate-500">
+        {MODES.find((m) => m.id === mode)?.hint}
+        {mode === 'rapido' &&
+          pick.length > 0 &&
+          ` Victoria estimada contra lo que sabes: ${Math.round(odds(c, pick, f.faction, known) * 100)} %${isProbed(c, target) ? '' : ' (sin sonda puede haber sorpresas)'}.`}
+      </div>
+      <button disabled={!pick.length || !!pb} onClick={go} className="mt-1 w-full rounded-lg bg-red-700 px-3 py-2 text-sm font-bold hover:bg-red-600 disabled:opacity-40">
+        {label} ({pick.length} unidades{mode === 'yo' ? '' : ' · Circe al mando'})
       </button>
+    </div>
+  );
+}
+
+/** Lo que se sabe del enemigo: la Radio Libre da lo básico; una sonda demoníaca, todo (y los refuerzos ocultos). */
+function Intel({ c, kind, target }: { c: CState; kind: Kind; target: string }) {
+  const [, setN] = useState(0);
+  const f = forceFor(c, kind, target);
+  const sc = SCENARIOS.find((s) => s.faction === f.faction)!;
+  const probed = isProbed(c, target);
+  const list = (probed ? f.foes : f.base).map((id) => sc.enemies.find((e) => e.id === id)!).filter(Boolean);
+  return (
+    <div className={`rounded-md border p-2 text-[12px] ${probed ? 'border-violet-400/50 bg-violet-950/30' : 'border-white/10 bg-black/30'}`}>
+      <div className="mb-1 flex items-center gap-2">
+        <b className={probed ? 'text-violet-200' : 'text-slate-300'}>{probed ? '👁 Informe de la sonda demoníaca' : '📻 Lo que sabe la Radio Libre'}</b>
+        {!probed && (
+          <button
+            disabled={!(c.probes ?? 0)}
+            onClick={() => useProbe(target) && setN((n) => n + 1)}
+            className="ml-auto rounded border border-violet-400/50 px-1.5 py-0.5 text-[10px] text-violet-200 hover:bg-violet-900/40 disabled:opacity-40"
+            title={(c.probes ?? 0) ? '' : `Compra sondas en el Comercio (${bagText(PROBE_COST)} cada una)`}
+          >
+            👁 lanzar sonda ({c.probes ?? 0})
+          </button>
+        )}
+      </div>
+      {probed ? (
+        <>
+          {list.map((e) => (
+            <div key={e.id} className={`flex gap-2 ${e.id === f.hidden ? 'font-bold text-amber-300' : ''}`}>
+              <span className="flex-1">
+                {e.id === f.hidden ? '⚠ ' : ''}
+                {e.name}
+                {e.leaderProfile ? ' (con líder)' : ''}
+              </span>
+              <span className="font-mono text-[10px] text-slate-400">
+                M{e.stats.movement} R{e.stats.toughness} Sv{e.stats.save}+ H{e.stats.woundsPerModel}×{e.modelsCount} · {e.points} pts
+              </span>
+            </div>
+          ))}
+          <div className={f.hidden ? 'text-amber-300' : 'text-emerald-300'}>{f.hidden ? '⚠ Hay refuerzos ocultos: la Radio Libre no los había visto.' : '✔ Sin refuerzos ocultos.'}</div>
+          <div className="text-[10px] text-slate-400">
+            Total: {list.reduce((a, e) => a + e.points, 0)} pts de {f.faction}.
+          </div>
+        </>
+      ) : (
+        <>
+          <div>
+            {f.faction}: {list.map((e) => e.name.replace(/\s*\(×\d+\)/, '')).join(', ')}.
+          </div>
+          <div className="text-[10px] text-slate-500">¿Refuerzos ocultos? Desconocido. Una sonda demoníaca lo revela todo.</div>
+        </>
+      )}
     </div>
   );
 }
@@ -235,13 +352,8 @@ function Detail({ c, sel, launch }: { c: CState; sel: Sel; launch: (over: Partia
       <div className="space-y-2">
         <div className="font-display text-lg font-bold uppercase text-red-300">⚠ Defensa de {planetName(c, c.defense)}</div>
         <div className="text-sm text-slate-300">El Imperio ha desembarcado. Si no lo defiendes en tu próxima batalla, lo pierdes.</div>
-        <ForcePicker
-          label="⚔ Defender"
-          onGo={(army) => {
-            const o = prepare(c, 'defense', c.defense!, army);
-            if (o) launch(o);
-          }}
-        />
+        <Intel c={c} kind="defense" target={c.defense} />
+        <ForcePicker c={c} kind="defense" target={c.defense} label="⚔ Defender" />
       </div>
     );
   }
@@ -276,18 +388,8 @@ function Detail({ c, sel, launch }: { c: CState; sel: Sel; launch: (over: Partia
             Botín si vences: unos {8 + e * 6}–{13 + e * 6} de cada carga (la mitad si empatas). Mapa: {mapFor(c, 'raid', r.id)}.
           </div>
         </div>
-        {block ? (
-          <div className="text-[12px] text-amber-300">{block}</div>
-        ) : (
-          <ForcePicker
-            label="⚔ Apostarse y asaltar"
-            max={e + 2}
-            onGo={(army) => {
-              const o = prepare(c, 'raid', r.id, army);
-              if (o) launch(o);
-            }}
-          />
-        )}
+        {!block && <Intel c={c} kind="raid" target={r.id} />}
+        {block ? <div className="text-[12px] text-amber-300">{block}</div> : <ForcePicker c={c} kind="raid" target={r.id} label="⚔ Apostarse y asaltar" max={e + 2} />}
       </div>
     );
   }
@@ -388,16 +490,16 @@ function PlanetMissions({ c, id, launch, assaultBlock: aBlock }: { c: CState; id
             Mapa: <b>{mapFor(c, k!, id)}</b> · Rival: {force?.faction} ({force?.foes.length} unidades)
           </div>
           <div className="text-slate-500">{MISSIONS.find((m) => m.id === k || (k === 'assault' && m.id === 'assault'))?.text}</div>
+          {!blockOf(k!) && <Intel c={c} kind={owner === 'libre' ? 'claim' : k!} target={id} />}
           {blockOf(k!) ? (
             <div className="text-amber-300">{blockOf(k!)}</div>
           ) : (
             <ForcePicker
+              c={c}
+              kind={owner === 'libre' ? 'claim' : k!}
+              target={id}
               label={`${sel.sign} ${sel.label}${k === 'assault' && owner !== 'libre' ? ` (${bagText(ASSAULT_COST)})` : ''}`}
               max={k === 'skirmish' ? 3 : undefined}
-              onGo={(army) => {
-                const o = prepare(c, k!, id, army);
-                if (o) launch(o);
-              }}
             />
           )}
         </div>
@@ -460,14 +562,10 @@ function Missions({ c, launch }: { c: CState; launch: (over: Partial<BattleConfi
                     );
                   })}
                   {target && !assassinBlock(c, target) && (
-                    <ForcePicker
-                      label="🗡 Lanzar la incursión"
-                      max={3}
-                      onGo={(army) => {
-                        const o = prepare(c, 'assassinate', target, army);
-                        if (o) launch(o);
-                      }}
-                    />
+                    <>
+                      <Intel c={c} kind="assassinate" target={target} />
+                      <ForcePicker c={c} kind="assassinate" target={target} label="🗡 Lanzar la incursión" max={3} />
+                    </>
                   )}
                 </div>
               )}
@@ -664,6 +762,22 @@ function Commerce({ c }: { c: CState }) {
       </div>
       <div className="rounded-xl border border-amber-500/30 bg-amber-950/10 p-3">
         <div className="font-display text-sm font-bold uppercase tracking-wider text-amber-300">🪙 El mercado de Ulla Varr, mercader renegada</div>
+        <div className="my-2 flex items-center gap-2 rounded border border-violet-400/40 bg-violet-950/30 px-2 py-1.5 text-[12px]">
+          <span>👁</span>
+          <span className="flex-1">
+            <b className="text-violet-200">Sonda demoníaca</b> · tienes {c.probes ?? 0}
+            <span className="block text-[10px] text-slate-400">
+              Un diablillo atado a un auspex: antes de una misión revela la guarnición enemiga entera, con perfiles y puntos, y si hay refuerzos ocultos (30 % de las veces).
+            </span>
+          </span>
+          <button
+            onClick={() => buyProbe() && setMsg('Ulla Varr te entrega una sonda demoníaca en una jaula de plata.')}
+            disabled={!canPay(c, PROBE_COST)}
+            className={`${btn} border-violet-400/50 text-violet-200 hover:bg-violet-900/40`}
+          >
+            comprar · {bagText(PROBE_COST)}
+          </button>
+        </div>
         <div className="mb-2 text-[11px] text-slate-400">
           Compra y vende en lotes de {LOT}, pagando en oro. Los precios cambian cada turno. Tienes {c.res.oro} de oro.
         </div>
@@ -811,152 +925,197 @@ export default function Cruzada({ onClose, onLaunch }: { onClose: () => void; on
   const c = crusade();
   const lv = c ? threatLevel(c.threat) : 0;
   const log = useMemo(() => (c ? [...c.log].reverse() : []), [c, c?.log.length]);
+  const [quick, setQuick] = useState<string[] | null>(null);
 
   return (
-    <div className="fixed inset-0 z-[120] overflow-y-auto bg-black/90 p-3 backdrop-blur-sm">
-      <div className="mx-auto max-w-[1500px] rounded-2xl border border-amber-700/40 bg-[#0E1318] p-4 text-slate-100 shadow-2xl">
-        <div className="mb-3 flex flex-wrap items-center gap-3">
-          <div className="flex-1">
-            <div className="font-display text-xs font-bold uppercase tracking-[0.35em] text-slate-400">Sector Ceniza-Austral</div>
-            <div className="font-display text-2xl font-bold uppercase tracking-wider text-red-400">🌌 La Cruzada Anarquista</div>
-          </div>
-          {c && (
-            <div className="text-right text-[12px]">
-              <div>
-                Turno <b>{c.turn}</b> · Mundos <b>{mine(c).length}</b>/25 · 🌀 Disformidad <b>{warp()}</b>
+    <CruzCtx.Provider
+      value={{
+        launch: onLaunch,
+        report: (n) => {
+          setQuick(n);
+          setSel(null);
+        },
+      }}
+    >
+      {quick && (
+        <div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/70 p-4" onClick={() => setQuick(null)}>
+          <div className="w-full max-w-lg rounded-2xl border border-fuchsia-500/50 bg-[#140a1a] p-4 text-slate-100 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-2 font-display text-lg font-bold uppercase tracking-wider text-fuchsia-300">🎯 Informe de Circe</div>
+            {quick.map((n, i) => (
+              <div key={i} className={`text-[13px] ${i === 0 ? 'mb-1 font-bold text-fuchsia-100' : 'text-slate-200'}`}>
+                {n}
               </div>
-              <div title={PUREZA_LEVELS[purezaLevel(adm(c).pureza)].hint}>
-                Pureza Anarquista:{' '}
-                <b className={['text-red-400', 'text-orange-400', 'text-slate-200', 'text-emerald-300'][purezaLevel(adm(c).pureza)]}>{PUREZA_LEVELS[purezaLevel(adm(c).pureza)].name}</b> (
-                {adm(c).pureza})
-              </div>
-              <div title={THREAT_LEVELS[lv].hint}>
-                Amenaza: <b className={['text-emerald-300', 'text-amber-300', 'text-orange-400', 'text-red-400'][lv]}>{THREAT_LEVELS[lv].name}</b> ({c.threat})
-              </div>
-            </div>
-          )}
-          <button onClick={onClose} className="rounded-lg border border-white/15 px-3 py-1.5 text-sm hover:bg-white/10">
-            Cerrar ✕
-          </button>
-        </div>
-
-        {!ready ? (
-          <div className="p-8 text-center text-slate-400">Abriendo los mapas estelares…</div>
-        ) : !c ? (
-          <div className="mx-auto max-w-2xl space-y-3 py-8 text-center">
-            <div className="text-lg text-slate-200">Roca Negra. Un asteroide hueco, dos legiones y ningún amo.</div>
-            <div className="text-sm text-slate-400">
-              El Imperio y los T'au se desangran en la Frontera del Fuego Austral. Nadie mira hacia los Confines de Varn. Empezarás con poco: tu legión de asalto y la legión de asedio de Circe. Lo que
-              pierdas, perdido queda… hasta que puedas resucitarlo o reclutarlo de nuevo.
-            </div>
-            <button onClick={() => startCrusade()} className="rounded-lg bg-red-700 px-6 py-3 font-display text-lg font-bold uppercase tracking-wider hover:bg-red-600">
-              Empezar la Cruzada
+            ))}
+            <button onClick={() => setQuick(null)} className="mt-3 rounded-lg bg-fuchsia-800 px-4 py-2 text-sm font-bold hover:bg-fuchsia-700">
+              Volver al mapa
             </button>
           </div>
-        ) : (
-          <>
-            <div className="mb-2 flex flex-wrap gap-2">
-              {RES.map((k) => (
-                <div key={k} className="rounded-lg border border-white/10 bg-black/40 px-2 py-1 text-[12px]" title={RES_INFO[k].name}>
-                  <span style={{ color: RES_INFO[k].color }}>{RES_INFO[k].sign}</span> {RES_INFO[k].name} <b className="font-mono">{c.res[k]}</b>
+        </div>
+      )}
+      <div className="fixed inset-0 z-[120] overflow-y-auto bg-black/90 p-3 backdrop-blur-sm">
+        <div className="mx-auto max-w-[1500px] rounded-2xl border border-amber-700/40 bg-[#0E1318] p-4 text-slate-100 shadow-2xl">
+          <div className="mb-3 flex flex-wrap items-center gap-3">
+            <div className="flex-1">
+              <div className="font-display text-xs font-bold uppercase tracking-[0.35em] text-slate-400">Sector Ceniza-Austral</div>
+              <div className="font-display text-2xl font-bold uppercase tracking-wider text-red-400">🌌 La Cruzada Anarquista</div>
+            </div>
+            {c && (
+              <div className="text-right text-[12px]">
+                <div>
+                  Turno <b>{c.turn}</b> · Mundos <b>{mine(c).length}</b>/25 · 🌀 Disformidad <b>{warp()}</b>
                 </div>
-              ))}
-              <button
-                disabled={c.res.materia < 1}
-                onClick={() => feedWarp(5)}
-                className="rounded-lg border border-violet-500/50 px-2 py-1 text-[12px] text-violet-200 hover:bg-violet-900/40 disabled:opacity-40"
-                title="1 de materia oscura → 2 de disformidad"
-              >
-                🌑→🌀 Alimentar la disformidad (5)
+                <div title={PUREZA_LEVELS[purezaLevel(adm(c).pureza)].hint}>
+                  Pureza Anarquista:{' '}
+                  <b className={['text-red-400', 'text-orange-400', 'text-slate-200', 'text-emerald-300'][purezaLevel(adm(c).pureza)]}>{PUREZA_LEVELS[purezaLevel(adm(c).pureza)].name}</b> (
+                  {adm(c).pureza})
+                </div>
+                <div title={THREAT_LEVELS[lv].hint}>
+                  Amenaza: <b className={['text-emerald-300', 'text-amber-300', 'text-orange-400', 'text-red-400'][lv]}>{THREAT_LEVELS[lv].name}</b> ({c.threat})
+                </div>
+              </div>
+            )}
+            <button onClick={onClose} className="rounded-lg border border-white/15 px-3 py-1.5 text-sm hover:bg-white/10">
+              Cerrar ✕
+            </button>
+          </div>
+
+          {!ready ? (
+            <div className="p-8 text-center text-slate-400">Abriendo los mapas estelares…</div>
+          ) : !c ? (
+            <div className="mx-auto max-w-2xl space-y-3 py-8 text-center">
+              <div className="text-lg text-slate-200">Roca Negra. Un asteroide hueco, dos legiones y ningún amo.</div>
+              <div className="text-sm text-slate-400">
+                El Imperio y los T'au se desangran en la Frontera del Fuego Austral. Nadie mira hacia los Confines de Varn. Empezarás con poco: tu legión de asalto y la legión de asedio de Circe. Lo
+                que pierdas, perdido queda… hasta que puedas resucitarlo o reclutarlo de nuevo.
+              </div>
+              <button onClick={() => startCrusade()} className="rounded-lg bg-red-700 px-6 py-3 font-display text-lg font-bold uppercase tracking-wider hover:bg-red-600">
+                Empezar la Cruzada
               </button>
             </div>
-            {available().length === 0 && (
-              <div className="mb-2 rounded-xl border border-red-500/60 bg-red-950/50 p-3 text-sm text-red-100">
-                ☠ Toda tu fuerza ha caído. Recluta voluntarios ({bagText(RECRUIT_COST)} cada unidad, en «Las dos legiones») o resucita a tus caídos en el Templo con disformidad. Si no puedes ninguna
-                de las dos cosas, la Cruzada está perdida: abandónala y vuelve a empezar desde Roca Negra.
-              </div>
-            )}
-            {c.victory && (
-              <div className="mb-2 rounded-xl border border-fuchsia-400/50 bg-fuchsia-950/40 p-3 text-center font-display text-xl font-bold uppercase text-fuchsia-200">
-                {victories(c).find((v) => v.id === c.victory)?.sign} {victories(c).find((v) => v.id === c.victory)?.name}: el sector no tiene amos
-              </div>
-            )}
-            {c.pending && (
-              <div className="mb-2 flex items-center gap-3 rounded-lg border border-amber-500/40 bg-amber-950/30 px-3 py-2 text-sm">
-                Batalla preparada sin terminar ({KIND_NAME[c.pending.kind]}).
+          ) : (
+            <>
+              <div className="mb-2 flex flex-wrap gap-2">
+                {RES.map((k) => (
+                  <div key={k} className="rounded-lg border border-white/10 bg-black/40 px-2 py-1 text-[12px]" title={RES_INFO[k].name}>
+                    <span style={{ color: RES_INFO[k].color }}>{RES_INFO[k].sign}</span> {RES_INFO[k].name} <b className="font-mono">{c.res[k]}</b>
+                  </div>
+                ))}
                 <button
-                  onClick={() =>
-                    onLaunch({
-                      scenario: SCENARIOS.findIndex((s) => s.faction === c.pending!.faction),
-                      map: mapFor(c, c.pending!.kind, c.pending!.target) as BattleConfig['map'],
-                      army: c.pending!.army,
-                      foes: c.pending!.foes,
-                      crusade: c.pending!.tag,
-                    })
-                  }
-                  className="rounded bg-red-700 px-2 py-1 text-[12px] font-bold"
+                  disabled={c.res.materia < 1}
+                  onClick={() => feedWarp(5)}
+                  className="rounded-lg border border-violet-500/50 px-2 py-1 text-[12px] text-violet-200 hover:bg-violet-900/40 disabled:opacity-40"
+                  title="1 de materia oscura → 2 de disformidad"
                 >
-                  Lanzarla
-                </button>
-                <button onClick={cancelPending} className="rounded border border-white/15 px-2 py-1 text-[12px]">
-                  Cancelar (se devuelve el coste)
+                  🌑→🌀 Alimentar la disformidad (5)
                 </button>
               </div>
-            )}
-            <div className="grid grid-cols-1 gap-3 xl:grid-cols-[1fr_360px]">
-              <div className="aspect-[122/74] overflow-hidden rounded-xl border border-white/10">
-                <SectorMap c={c} sel={sel} setSel={setSel} />
-              </div>
-              <div className="rounded-xl border border-white/10 bg-black/40 p-3">
-                <Detail c={c} sel={sel} launch={onLaunch} />
-              </div>
-            </div>
-            <div className="mt-3 flex gap-1 border-b border-white/10">
-              {(
-                [
-                  ['misiones', '🎯 Misiones'],
-                  ['parte', '📜 Parte de guerra'],
-                  ['admin', '🏛 Administración'],
-                  ['comercio', '🪙 Comercio'],
-                  ['ejercitos', '⚔ Las dos legiones'],
-                  ['victorias', '🏆 Caminos a la victoria'],
-                ] as const
-              ).map(([k, label]) => (
-                <button
-                  key={k}
-                  onClick={() => setTab(k)}
-                  className={`rounded-t-lg px-4 py-1.5 font-display text-sm font-bold uppercase tracking-wider ${tab === k ? 'bg-amber-900/30 text-amber-200' : 'text-slate-400 hover:text-slate-200'}`}
-                >
-                  {label}
-                </button>
-              ))}
-              <button
-                onClick={() => confirm('¿Abandonar la Cruzada? Se pierde el mapa, no tu Legión ni el Templo.') && abandonCrusade()}
-                className="ml-auto text-[11px] text-slate-500 hover:text-red-300"
-              >
-                abandonar campaña
-              </button>
-            </div>
-            <div className="max-h-[38vh] overflow-y-auto pt-3">
-              {tab === 'parte' && (
-                <div className="space-y-1">
-                  {log.map((l, i) => (
-                    <div key={i} className={`text-[13px] ${LOG_COLOR[l.kind] ?? ''}`}>
-                      <span className="mr-2 font-mono text-[11px] text-slate-500">T{l.turn}</span>
-                      {l.text}
-                    </div>
-                  ))}
+              {available().length === 0 && (
+                <div className="mb-2 rounded-xl border border-red-500/60 bg-red-950/50 p-3 text-sm text-red-100">
+                  ☠ Toda tu fuerza ha caído. Recluta voluntarios ({bagText(RECRUIT_COST)} cada unidad, en «Las dos legiones») o resucita a tus caídos en el Templo con disformidad. Si no puedes ninguna
+                  de las dos cosas, la Cruzada está perdida: abandónala y vuelve a empezar desde Roca Negra.
                 </div>
               )}
-              {tab === 'misiones' && <Missions c={c} launch={onLaunch} />}
-              {tab === 'admin' && <Admin c={c} />}
-              {tab === 'comercio' && <Commerce c={c} />}
-              {tab === 'ejercitos' && <Armies c={c} />}
-              {tab === 'victorias' && <Victories c={c} />}
-            </div>
-          </>
-        )}
+              {c.victory && (
+                <div className="mb-2 rounded-xl border border-fuchsia-400/50 bg-fuchsia-950/40 p-3 text-center font-display text-xl font-bold uppercase text-fuchsia-200">
+                  {victories(c).find((v) => v.id === c.victory)?.sign} {victories(c).find((v) => v.id === c.victory)?.name}: el sector no tiene amos
+                </div>
+              )}
+              {c.pending && (
+                <div className="mb-2 flex items-center gap-3 rounded-lg border border-amber-500/40 bg-amber-950/30 px-3 py-2 text-sm">
+                  Batalla preparada sin terminar ({KIND_NAME[c.pending.kind]}).
+                  <button
+                    onClick={() =>
+                      onLaunch({
+                        scenario: SCENARIOS.findIndex((s) => s.faction === c.pending!.faction),
+                        map: mapFor(c, c.pending!.kind, c.pending!.target) as BattleConfig['map'],
+                        army: c.pending!.army,
+                        foes: c.pending!.foes,
+                        crusade: c.pending!.tag,
+                      })
+                    }
+                    className="rounded bg-red-700 px-2 py-1 text-[12px] font-bold"
+                  >
+                    Lanzarla
+                  </button>
+                  <button
+                    onClick={() =>
+                      onLaunch(
+                        filmOver({
+                          scenario: SCENARIOS.findIndex((s) => s.faction === c.pending!.faction),
+                          map: mapFor(c, c.pending!.kind, c.pending!.target) as BattleConfig['map'],
+                          army: c.pending!.army,
+                          foes: c.pending!.foes,
+                          crusade: c.pending!.tag,
+                        }),
+                      )
+                    }
+                    className="rounded border border-fuchsia-400/50 px-2 py-1 text-[12px] text-fuchsia-200"
+                  >
+                    🎬 Que la dirija Circe
+                  </button>
+                  <button onClick={() => setQuick(quickResolve())} className="rounded border border-fuchsia-400/50 px-2 py-1 text-[12px] text-fuchsia-200">
+                    ⚡ Que la resuelva Circe
+                  </button>
+                  <button onClick={cancelPending} className="rounded border border-white/15 px-2 py-1 text-[12px]">
+                    Cancelar (se devuelve el coste)
+                  </button>
+                </div>
+              )}
+              <div className="grid grid-cols-1 gap-3 xl:grid-cols-[1fr_360px]">
+                <div className="aspect-[122/74] overflow-hidden rounded-xl border border-white/10">
+                  <SectorMap c={c} sel={sel} setSel={setSel} />
+                </div>
+                <div className="rounded-xl border border-white/10 bg-black/40 p-3">
+                  <Detail c={c} sel={sel} launch={onLaunch} />
+                </div>
+              </div>
+              <div className="mt-3 flex gap-1 border-b border-white/10">
+                {(
+                  [
+                    ['misiones', '🎯 Misiones'],
+                    ['parte', '📜 Parte de guerra'],
+                    ['admin', '🏛 Administración'],
+                    ['comercio', '🪙 Comercio'],
+                    ['ejercitos', '⚔ Las dos legiones'],
+                    ['victorias', '🏆 Caminos a la victoria'],
+                  ] as const
+                ).map(([k, label]) => (
+                  <button
+                    key={k}
+                    onClick={() => setTab(k)}
+                    className={`rounded-t-lg px-4 py-1.5 font-display text-sm font-bold uppercase tracking-wider ${tab === k ? 'bg-amber-900/30 text-amber-200' : 'text-slate-400 hover:text-slate-200'}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+                <button
+                  onClick={() => confirm('¿Abandonar la Cruzada? Se pierde el mapa, no tu Legión ni el Templo.') && abandonCrusade()}
+                  className="ml-auto text-[11px] text-slate-500 hover:text-red-300"
+                >
+                  abandonar campaña
+                </button>
+              </div>
+              <div className="max-h-[38vh] overflow-y-auto pt-3">
+                {tab === 'parte' && (
+                  <div className="space-y-1">
+                    {log.map((l, i) => (
+                      <div key={i} className={`text-[13px] ${LOG_COLOR[l.kind] ?? ''}`}>
+                        <span className="mr-2 font-mono text-[11px] text-slate-500">T{l.turn}</span>
+                        {l.text}
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {tab === 'misiones' && <Missions c={c} launch={onLaunch} />}
+                {tab === 'admin' && <Admin c={c} />}
+                {tab === 'comercio' && <Commerce c={c} />}
+                {tab === 'ejercitos' && <Armies c={c} />}
+                {tab === 'victorias' && <Victories c={c} />}
+              </div>
+            </>
+          )}
+        </div>
       </div>
-    </div>
+    </CruzCtx.Provider>
   );
 }
