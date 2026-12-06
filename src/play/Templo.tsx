@@ -249,7 +249,8 @@ export default function Templo({ onClose }: { onClose: () => void }) {
               <div lang="es" className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-4 py-3 leading-[1.55]">
                 {!chat.length && (
                   <div className="text-center text-sm text-slate-500">
-                    Pregunta lo que quieras: cómo jugar contra un ejército, qué unidad potenciar, qué opinan de tu última batalla… Contestarán por orden de favor. O no.
+                    Son tus co-comandantes y lo ven todo de tu Cruzada. Háblales de estrategia, de tus aspiraciones, de lo que quieren para sus templos… Solo contestarán los que se sientan atraídos
+                    por tus palabras, o los que quieran ponerte a prueba.
                   </div>
                 )}
                 {chat.map((m, i) => (i > ink.cursor && !instant(i) ? null : bubble(m, i)))}
@@ -278,6 +279,22 @@ export default function Templo({ onClose }: { onClose: () => void }) {
             </section>
 
             <aside className="space-y-3">
+              {(temple().retos ?? []).length > 0 && (
+                <div className="rounded-xl border border-red-500/30 bg-black/40 p-3">
+                  <div className="mb-1 font-display text-xs font-bold uppercase tracking-wider text-red-300">Retos de los dioses</div>
+                  <ul className="space-y-1 text-[12px]">
+                    {[...(temple().retos ?? [])]
+                      .reverse()
+                      .slice(0, 6)
+                      .map((r, i) => (
+                        <li key={i}>
+                          <span style={{ color: GOD_INFO[r.dios].color }}>{GOD_INFO[r.dios].sign}</span> {r.reto}
+                          {r.turno ? <span className="text-[10px] text-slate-500"> · turno {r.turno}</span> : null}
+                        </li>
+                      ))}
+                  </ul>
+                </div>
+              )}
               <div className="rounded-xl border border-white/10 bg-black/40 p-3">
                 <div className="mb-1 font-display text-xs font-bold uppercase tracking-wider text-slate-300">Tu próxima batalla</div>
                 {boons.length ? (

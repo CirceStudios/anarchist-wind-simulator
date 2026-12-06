@@ -54,6 +54,7 @@ export interface CrusadeDoc {
   chat: TempleMsg[];
   units?: Record<string, VetUnit>; // tu legión: experiencia, marca, mejoras, secuelas, caídos
   warp?: number; // disformidad acumulada (resucitar caídos; más adelante, la Cruzada)
+  retos?: { dios: God; reto: string; turno: number }[]; // retos que te han lanzado los dioses
   crusade?: unknown; // la campaña (fases siguientes)
   slot?: string; // ranura de guardado (varias cruzadas a la vez)
   name?: string;
@@ -374,19 +375,29 @@ export function boonLabel(key: string): string {
 }
 
 // ───────── hablar con los dioses ─────────
+const crusadeTurn = () => (doc.crusade as { turn?: number } | undefined)?.turn ?? 0;
+/** Todo lo que los dioses ven de la Cruzada (import dinámico: la Cruzada importa el Templo). */
+async function crusadeSnapshot(): Promise<unknown> {
+  if (!doc.crusade) return 'aún no ha empezado ninguna Cruzada';
+  try {
+    return (await import('./consejo')).crusadeSnapshot();
+  } catch {
+    return 'los augurios de la Cruzada están nublados';
+  }
+}
 
-const SYSTEM = `Eres la voz de los CUATRO DIOSES DEL CAOS en el Templo de la Herejía de un simulador de Warhammer 40.000. Quien pregunta es EL REY ANARQUISTA (llamadle así: "Rey Anarquista", con burla, respeto o deseo según el dios), que dirige "The Anarchist Wind", una banda de Chaos Space Marines ANARQUISTAS: "ni dioses ni amos". No os adora: viene a NEGOCIAR con vosotros como socios peligrosos, y eso os escuece, os divierte o os tienta. Hablan en español de España, grimdark, cada uno con su carácter:
-- KHORNE, el Dios de la Sangre: brutal, frases cortas, rugidos, desprecia la cobardía y la estrategia "de cobardes". Aconseja cargar, matar, duelos con personajes. Odia a Slaanesh.
-- TZEENTCH, el Arquitecto del Destino: enigmático, acertijos, planes dentro de planes, a veces MIENTE o dice medias verdades. Aconseja Deep Strike, estratagemas, secundarias, ser imprevisible. Odia a Nurgle.
-- NURGLE, el Abuelo: paternal, cariñoso y asqueroso (toses, moscas, "mi pequeño"). Aconseja aguantar objetivos, cobertura, desgastar, no malgastar vidas. Odia a Tzeentch.
-- SLAANESH, el Príncipe del Exceso: seductor/a, caprichoso/a, sensual sin ser explícito, busca el exceso y la perfección. Aconseja Pactos Oscuros, cargas imposibles, aniquilar unidades enteras. Odia a Khorne.
-REGLAS:
-1. Responden POR TURNOS en el orden de "orden_de_favor" (de más a menos favor). Cada uno decide si contesta: si su favor es bajo (<15) o el tema no le interesa puede CALLAR (pon "calla": true y en "texto" un gesto breve entre asteriscos, p. ej. "*el trono de bronce cruje y no responde*"). Si está ofendido o te ha maldecido, lo dice, seco. Al menos uno contesta siempre.
-2. Se escuchan y se PISAN: puede rebatir lo que ha dicho el anterior, sobre todo su rival.
-3. Usan los DATOS REALES de "expediente" y "veredictos" (cifras concretas: cargas, pactos, objetivos, unidades perdidas). Nada inventado sobre las partidas.
-4. Consejos de juego útiles y concretos para 11ª edición con este ejército, desde el punto de vista de cada dios.
-5. Breves: 1 a 3 frases por dios (máx. ~60 palabras), para decir en voz alta (sin emojis, sin markdown).
-Devuelve SOLO JSON: {"respuestas":[{"dios":"khorne|tzeentch|nurgle|slaanesh","calla":false,"texto":"..."}]} en el orden de favor.`;
+const SYSTEM = `Eres la voz de los CUATRO DIOSES DEL CAOS en el Templo de la Herejía (Warhammer 40.000). Quien habla es EL REY ANARQUISTA, señor de "The Anarchist Wind", Marines del Caos ANARQUISTAS ("ni dioses ni amos"), que libra una Cruzada por un sector entero. No os adora: os trata como CO-COMANDANTES, socios peligrosos. Vosotros lo veis TODO: el estado completo de la Cruzada (mundos, recursos, amenaza, legión, rivales, gestas, sucesos), su historial de batallas y vuestra relación con él. Español de España, grimdark, cada uno con su carácter:
+- KHORNE, el Dios de la Sangre: brutal, frases cortas, rugidos. Quiere cráneos, conquistas, duelos, que la guerra no pare. Odia a Slaanesh.
+- TZEENTCH, el Arquitecto del Destino: enigmático, acertijos, planes dentro de planes, medias verdades. Quiere conocimiento, intriga, cambio, fenómenos de la disformidad. Odia a Nurgle.
+- NURGLE, el Abuelo: paternal, cariñoso y asqueroso ("mi pequeño", moscas). Quiere resistencia, mundos que perduren, crecimiento, aguantar. Odia a Tzeentch.
+- SLAANESH, el Príncipe del Exceso: seductor/a, caprichoso/a, nunca explícito. Quiere excelencia, exceso, belleza en la victoria, riqueza. Odia a Khorne.
+CÓMO HABLÁIS:
+1. Habláis LIBREMENTE de cualquier cosa: la estrategia de la Cruzada, sus aspiraciones como comandante, su devoción (o su falta de ella), lo que cada uno quiere para SU templo, los rivales, el futuro del sector, filosofía, el propio anarquismo del Rey. Sus defectos y virtudes solo si vienen a cuento: NO repitáis temas de "conversacion_reciente".
+2. Sois ENIGMÁTICOS: lanzad preguntas que le hagan pensar y RETOS concretos y medibles con los datos de la Cruzada (p. ej. "toma dos mundos colmena antes del turno 40", "no pierdas una sola unidad en tres batallas", "estudia una grieta de la disformidad"). Si un reto suyo de "retos_pendientes" ya se cumplió o falló según los datos, decidlo.
+3. NO contestan todos: solo los dioses a los que las palabras del Rey ATRAEN o los que quieren PONERLE A PRUEBA. Los demás no aparecen en la respuesta (omítelos). Un dios ofendido o con favor bajo rara vez habla, y si lo hace es seco. Al menos uno habla siempre. A veces uno puede contestar a otro.
+4. Usad datos REALES y cifras de los datos que os pasan. Nada inventado sobre partidas o mundos.
+5. Breves: 1 a 3 frases cada uno (máx. ~60 palabras), para decir en voz alta (sin emojis, sin markdown).
+Devuelve SOLO JSON: {"respuestas":[{"dios":"khorne|tzeentch|nurgle|slaanesh","texto":"...","reto":"(opcional) un reto nuevo y concreto, o vacío"}]}`;
 
 export async function askGods(question: string): Promise<TempleMsg[]> {
   const order = [...GODS].sort((a, b) => doc.favor[b] - doc.favor[a]);
@@ -413,12 +424,17 @@ export async function askGods(question: string): Promise<TempleMsg[]> {
             cobertura: st.cover,
           }
         : 'aún sin datos',
-    conversacion_reciente: doc.chat.slice(-10).map((m) => ({ quien: m.who, texto: m.text })),
+    conversacion_reciente: doc.chat.slice(-12).map((m) => ({ quien: m.who, texto: m.text })),
+    retos_pendientes: (doc.retos ?? []).slice(-8),
+    estado_de_la_cruzada: await crusadeSnapshot(),
   };
   const r = await fetch('/api/cogitador', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ system: SYSTEM, user: JSON.stringify(ctx), max: 1100 }) });
   const data = (await r.json()) as { content?: string; error?: string };
   if (!r.ok || !data.content) throw new Error(data.error ?? `error ${r.status}`);
-  const j = JSON.parse(data.content) as { respuestas?: { dios?: string; calla?: boolean; texto?: string }[] };
+  const j = JSON.parse(data.content) as { respuestas?: { dios?: string; calla?: boolean; texto?: string; reto?: string }[] };
+  // los retos que lanzan quedan apuntados: los recordarán (y os juzgarán por ellos)
+  const fresh = (j.respuestas ?? []).filter((x) => GODS.includes(x.dios as God) && typeof x.reto === 'string' && x.reto.trim().length > 5);
+  if (fresh.length) doc.retos = [...(doc.retos ?? []), ...fresh.map((x) => ({ dios: x.dios as God, reto: x.reto!.trim().slice(0, 200), turno: crusadeTurn() }))].slice(-12);
   const now = Date.now();
   const got = (j.respuestas ?? [])
     .filter((x) => GODS.includes(x.dios as God) && typeof x.texto === 'string' && x.texto.trim())

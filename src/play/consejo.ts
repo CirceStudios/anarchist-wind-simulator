@@ -91,3 +91,16 @@ export async function circeTalk(text: string): Promise<string> {
   crusadeSave();
   return reply;
 }
+
+/** El estado de la Cruzada para quien deba verlo todo (los dioses del Templo). */
+export function crusadeSnapshot() {
+  const c = crusade();
+  return c
+    ? {
+        ...snapshot(c),
+        consejos_de_circe: consejo(c)
+          .slice(-4)
+          .map((m) => `${m.who === 'rey' ? 'Rey' : 'Circe'}: ${m.text}`),
+      }
+    : null;
+}
