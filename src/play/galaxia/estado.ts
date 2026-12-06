@@ -1,6 +1,7 @@
 // 🌌 ESTADO DE LA GRAN CRUZADA (v2). La galaxia sale de la semilla; aquí solo se guarda lo que cambia: dueños,
 // guarniciones, lo explorado, las sondas activas, recursos, Amenaza y turno. Vive en temple().crusade con v = 2.
 import { saveTemple, temple } from '../templo';
+import { economy, economyTurn, seedEconomy } from './economia';
 import { generateGalaxy, other, type Fac, type Galaxy, type Lane, type LaneKind, type Sys } from './gen';
 
 export type GRes = 'ceramita' | 'alimentos' | 'armas' | 'explosivos' | 'oro' | 'diamantes' | 'adamantium' | 'materia' | 'agua';
@@ -78,6 +79,7 @@ export function startGalaxy(seed = Math.floor(Math.random() * 2 ** 31)): GState 
     log: [],
   };
   ext().crusade = g;
+  seedEconomy(g);
   refreshFog(g);
   log(g, 'sistema', `Roca Negra. Un asteroide hueco en un sector perdido, rodeado por la zona muerta. Más allá, el Imperio, los T'au y los orkos. Galaxia ${seed}: ${gal.systems.length} sistemas.`);
   save();
@@ -148,11 +150,12 @@ export function launchProbe(id: string): string | null {
   return null;
 }
 
-/** Fin de turno (fase B: el tiempo pasa y las sondas se apagan; producción y flotas llegan en las fases C y D). */
+/** Fin de turno: producción y consumo, voluntarios, el tiempo pasa y las sondas se apagan (flotas: fase D). */
 export function endTurn(): string[] {
   const g = gstate();
   if (!g) return [];
   const notes: string[] = [];
+  notes.push(...economyTurn(g));
   g.turn += 1;
   const gone = g.probes.filter((p) => p.until <= g.turn);
   g.probes = g.probes.filter((p) => p.until > g.turn);
@@ -177,6 +180,18 @@ export function galaxySnapshot() {
     conocidos: { imperio: count('imperio'), tau: count('tau'), orkos: count('orkos'), sin_dueño: count('libre') },
     recursos: Object.fromEntries(GRES.map((k) => [GRES_INFO[k].name, g.res[k]])),
     amenaza: g.threat,
+    economia: (() => {
+      const e = economy(g);
+      const t = (b: Partial<Record<GRes, number>>) => bagText(Object.fromEntries(Object.entries(b).filter(([, v]) => v)));
+      return {
+        ingresos_por_turno: t(e.income),
+        consumo_por_turno: t(e.eats),
+        varado_sin_convoy: t(e.stranded),
+        mano_de_obra_libre: e.laborFree,
+        mano_de_obra_ocupada: e.laborUsed,
+        voluntarios_por_turno: e.workers,
+      };
+    })(),
     anomalias_conocidas: [...ex]
       .map((id) => gal.byId[id])
       .filter((s) => s.bodies.some((b) => b.kind === 'anomalia'))

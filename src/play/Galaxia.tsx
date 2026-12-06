@@ -30,6 +30,7 @@ import {
   visibleSet,
 } from './galaxia/estado';
 import { circeTalk, consejo } from './consejo';
+import { build, buildBlock, colonize, colonizeBlock, colonizeCost, colonizeLabor, demolish, economy, eco, INST, instOf, instOptions, levelCost, MAX_LVL, resText, sysOutput } from './galaxia/economia';
 import { speak } from './voice';
 
 const TOUR_KEY = 'aw-gal-tour';
@@ -294,7 +295,11 @@ const bar = (v: number, col: string) => (
   </span>
 );
 
-function BodyCard({ b }: { b: Body }) {
+function BodyCard({ g, s, b }: { g: GState; s: Sys; b: Body }) {
+  const [msg, setMsg] = useState('');
+  useEffect(() => setMsg(''), [b.id]);
+  const mine = ownerOf(g, s.id) === 'anarquia';
+  const have = instOf(g, s.id, b.id);
   return (
     <div className="space-y-1 rounded-lg border border-white/10 bg-black/30 p-2 text-[12px]">
       <div className="font-bold text-amber-200">{b.name}</div>
@@ -319,7 +324,46 @@ function BodyCard({ b }: { b: Body }) {
           {b.pop > 0 && <div>👥 {b.pop >= 1000 ? `${(b.pop / 1000).toFixed(1)} mil millones` : `${b.pop} millones`}</div>}
         </div>
       )}
-      <div className="text-[10px] text-slate-500">Extracción, agua e instalaciones: fase C.</div>
+      {mine && b.kind !== 'anomalia' && (
+        <div className="space-y-1 border-t border-white/10 pt-1">
+          {have.map((i) => (
+            <div key={i.k} className="flex items-center gap-1">
+              <span className="flex-1">
+                {INST[i.k].sign} {INST[i.k].name} <span className="text-slate-500">nv {i.lvl}</span> <span className="text-emerald-300">{resText(INST[i.k].out(b, i.lvl))}</span>
+                {INST[i.k].workers && <span className="text-emerald-300"> +{INST[i.k].workers!(b, i.lvl)} 👥</span>}
+              </span>
+              <button
+                onClick={() => (demolish(s.id, b.id, i.k), setMsg('Desmantelada: los trabajadores vuelven.'))}
+                title="Desmantelar (recuperas los trabajadores)"
+                className="text-[10px] text-slate-500 hover:text-red-300"
+              >
+                ✕
+              </button>
+            </div>
+          ))}
+          <div className="flex flex-wrap gap-1">
+            {instOptions(b).map((k) => {
+              const cur = have.find((i) => i.k === k);
+              if (cur && cur.lvl >= MAX_LVL) return null;
+              const why = buildBlock(g, s.id, b, k);
+              const lvl = (cur?.lvl ?? 0) + 1;
+              return (
+                <button
+                  key={k}
+                  disabled={!!why}
+                  onClick={() => setMsg(build(s.id, b.id, k) ?? `${INST[k].name} lista.`)}
+                  title={`${INST[k].text}\nCoste: ${bagText(levelCost(INST[k], lvl))} · ${INST[k].labor} 👥\nProduce: ${resText(INST[k].out(b, 1)) || '—'} por nivel${why ? `\n✗ ${why}` : ''}`}
+                  className="rounded border border-emerald-600/40 bg-emerald-950/40 px-1.5 py-0.5 text-[11px] text-emerald-100 hover:bg-emerald-900/60 disabled:opacity-35"
+                >
+                  {cur ? '⬆' : '＋'} {INST[k].sign} {INST[k].name}
+                  {cur ? ` ${lvl}` : ''}
+                </button>
+              );
+            })}
+          </div>
+          {msg && <div className="text-[11px] text-emerald-200">{msg}</div>}
+        </div>
+      )}
     </div>
   );
 }
@@ -358,8 +402,9 @@ function SystemPanel({ g, s, body, setBody, onLane }: { g: GState; s: Sys; body:
             <div>🪐 Estabilidad{bar(s.stability, '#e2e8f0')}</div>
             <div>🌀 Corrupción{bar(s.corruption, '#a855f7')}</div>
           </div>
+          {own === 'anarquia' && <SysEconomy g={g} s={s} />}
           {live && own !== 'anarquia' && <div className="text-[12px]">Guarnición: {'▮'.repeat(garrisonOf(g, s.id)) || 'ninguna'}</div>}
-          {b ? <BodyCard b={b} /> : <div className="text-[11px] text-slate-500">Pulsa un planeta, cinturón o anomalía en el mapa orbital.</div>}
+          {b ? <BodyCard g={g} s={s} b={b} /> : <div className="text-[11px] text-slate-500">Pulsa un planeta, cinturón o anomalía en el mapa orbital.</div>}
           <div className="text-[11px] uppercase tracking-wider text-slate-400">Rutas</div>
           <div className="space-y-0.5">
             {gal.adj[s.id]
@@ -376,6 +421,17 @@ function SystemPanel({ g, s, body, setBody, onLane }: { g: GState; s: Sys; body:
           </div>
         </>
       )}
+      {live && own === 'libre' && (
+        <button
+          disabled={!!colonizeBlock(g, s.id)}
+          title={colonizeBlock(g, s.id) ?? ''}
+          onClick={() => setMsg(colonize(s.id) ?? 'La expedición colonial planta la bandera negra.')}
+          className="w-full rounded-lg border border-red-500/50 bg-red-950/40 px-3 py-1.5 text-[12px] font-bold text-red-200 hover:bg-red-900/60 disabled:opacity-40"
+        >
+          ⚑ Expedición colonial ({bagText(colonizeCost(g))}, {colonizeLabor(g)} 👥)
+          {colonizeBlock(g, s.id) && <div className="text-[10px] font-normal text-slate-400">{colonizeBlock(g, s.id)}</div>}
+        </button>
+      )}
       {own !== 'anarquia' && (
         <button
           disabled={!!pb}
@@ -387,6 +443,28 @@ function SystemPanel({ g, s, body, setBody, onLane }: { g: GState; s: Sys; body:
         </button>
       )}
       {msg && <div className="text-[12px] text-sky-200">{msg}</div>}
+    </div>
+  );
+}
+
+function SysEconomy({ g, s }: { g: GState; s: Sys }) {
+  const o = sysOutput(g, s);
+  const net = economy(g).network.has(s.id);
+  const stock = eco(g).stock[s.id];
+  return (
+    <div className="rounded-lg border border-emerald-700/30 bg-emerald-950/20 p-1.5 text-[11px]">
+      <div>
+        🏭 Produce: <span className="text-emerald-300">{resText(o.out) || 'nada aún'}</span>
+        {o.workers > 0 && <span className="text-emerald-300"> · +{o.workers} 👥</span>}
+      </div>
+      {resText(o.eats) && (
+        <div>
+          🍽 Consume: <span className="text-orange-300">{resText(o.eats).replace(/\+/g, '−')}</span>
+        </div>
+      )}
+      <div className={net ? 'text-slate-400' : 'text-amber-300'}>
+        {net ? 'Unido a Roca Negra: lo producido llega a la reserva.' : `Sin conexión con Roca Negra: se acumula aquí${stock ? ` (${resText(stock)})` : ''}. Hará falta un convoy.`}
+      </div>
     </div>
   );
 }
@@ -497,6 +575,7 @@ export default function Galaxia({ onClose }: { onClose: () => void }) {
   const btns = useRef<Record<string, HTMLButtonElement | null>>({});
   const s = sys ? gal.byId[sys] : null;
   const ex = new Set(g.explored);
+  const econ = economy(g);
   const openMenu = (m: Menu | null) => {
     setMenu(m);
     if (!m) return;
@@ -556,22 +635,27 @@ export default function Galaxia({ onClose }: { onClose: () => void }) {
     {
       target: 'orbital',
       title: 'El mapa orbital',
-      text: 'Al pulsar un sistema se abre su mapa táctico: la estrella, las órbitas, cada planeta con su tipo, los cinturones de asteroides, estaciones abandonadas y fenómenos de la disformidad. Pulsa un cuerpo para ver sus minerales, agua, oro y diamantes.',
+      text: 'Al pulsar un sistema se abre su mapa táctico: la estrella, las órbitas, cada planeta con su tipo, los cinturones de asteroides, estaciones abandonadas y fenómenos de la disformidad. Pulsa un cuerpo para ver sus minerales, agua, oro y diamantes, y para construir en él: colonias, granjas, extractores de agua, minas, fundiciones o cosechadoras de gas, según lo que sea.',
       before: () => (openMenu(null), pick(gal.home)),
     },
     {
       target: 'side',
       title: 'Ficha del sistema',
-      text: 'Aquí ves la riqueza, el agua, la estabilidad y la corrupción del sistema, su guarnición y sus rutas. Desde aquí lanzas sondas para ver lo que la niebla esconde durante unos turnos.',
+      text: 'Aquí ves la riqueza, el agua, la estabilidad y la corrupción del sistema, lo que produce y consume, y sus rutas. Lo que producen los sistemas unidos a Roca Negra llega solo a tu reserva; los aislados lo acumulan hasta que llegue un convoy. Desde aquí lanzas sondas y, en los sistemas libres vecinos, mandas expediciones coloniales.',
     },
     { target: ['m-estado', 'panel'], title: 'Estado', text: 'Turno, sistemas, exploración y Amenaza. Desde aquí puedes reiniciar esta cruzada.', before: () => (setSys(null), openMenu('estado')) },
     {
       target: ['m-recursos', 'panel'],
       title: 'Recursos',
-      text: 'Tus almacenes, ahora también con agua. La extracción, la mano de obra y las flotas civiles llegan en las próximas fases.',
+      text: 'Tus almacenes y lo que entra o falta cada turno. Abajo, la mano de obra: todo lo que construyes necesita trabajadores, que salen de tus colonias y de los voluntarios a la causa. Las colonias comen y beben: si falta, llegan la mitad.',
       before: () => openMenu('recursos'),
     },
-    { target: 'fin', title: 'Fin de turno', text: 'Cuando hayas dado tus órdenes, pulsa Fin de turno: pasa el tiempo, las sondas se gastan y la galaxia se mueve.', before: () => openMenu(null) },
+    {
+      target: 'fin',
+      title: 'Fin de turno',
+      text: 'Cuando hayas dado tus órdenes, pulsa Fin de turno: se cosecha lo producido, comen las colonias, llegan voluntarios, las sondas se gastan y la galaxia se mueve.',
+      before: () => openMenu(null),
+    },
     { target: 'circe', title: 'Circe', text: 'Pulsa mi insignia y hablamos de por dónde explorar. Y el Templo sigue arriba: los dioses lo ven todo.' },
     { target: ['zoom', 'ayuda'], title: 'Controles', text: 'Acerca, aleja y vuelve a casa con estos botones. La interrogación repite este tutorial. A explorar, mi Rey.' },
   ];
@@ -714,14 +798,30 @@ export default function Galaxia({ onClose }: { onClose: () => void }) {
                     </button>
                   </div>
                 )}
-                {menu === 'recursos' &&
-                  GRES.map((k) => (
-                    <div key={k} className="flex items-center gap-2">
-                      <span style={{ color: GRES_INFO[k].color }}>{GRES_INFO[k].sign}</span>
-                      <span className="flex-1">{GRES_INFO[k].name}</span>
-                      <b className="font-mono">{g.res[k]}</b>
+                {menu === 'recursos' && (
+                  <div className="space-y-0.5">
+                    {GRES.map((k) => {
+                      const d = econ.net[k] ?? 0;
+                      return (
+                        <div key={k} className="flex items-center gap-2">
+                          <span style={{ color: GRES_INFO[k].color }}>{GRES_INFO[k].sign}</span>
+                          <span className="flex-1">{GRES_INFO[k].name}</span>
+                          <b className="font-mono">{g.res[k]}</b>
+                          <span className={`w-10 text-right font-mono text-[11px] ${d > 0 ? 'text-emerald-300' : d < 0 ? 'text-red-300' : 'text-slate-600'}`}>{d > 0 ? `+${d}` : d || '·'}</span>
+                        </div>
+                      );
+                    })}
+                    <div className="mt-1 flex items-center gap-2 border-t border-white/10 pt-1">
+                      <span>👥</span>
+                      <span className="flex-1">Mano de obra libre</span>
+                      <b className="font-mono">{econ.laborFree}</b>
+                      <span className="w-10 text-right font-mono text-[11px] text-emerald-300">+{econ.workers}</span>
                     </div>
-                  ))}
+                    <div className="text-[11px] text-slate-500">
+                      {econ.laborUsed} trabajando. La columna derecha es lo que entra (o falta) cada turno; las colonias comen y beben, y si falta comida o agua llegan la mitad de voluntarios.
+                    </div>
+                  </div>
+                )}
                 {menu === 'leyenda' && (
                   <div className="space-y-2">
                     <div className="grid grid-cols-2 gap-1">
