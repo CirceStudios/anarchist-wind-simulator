@@ -1,0 +1,10 @@
+FOTOS PROVISIONALES — Retratos
+
+Pon aquí <clave>.jpg (o .png / .webp), cuadrada, 512–1024 px.
+Mientras falte, el juego muestra un hueco provisional con su emoji y 📷.
+
+Claves:
+  Facciones (Comunicador): imperio, tau, orkos, llama
+  rey (Gobierno), cogitadora (chat de la Cogitadora), circe (modo película)
+  Asamblea: varn, brandt, austral
+  Dioses (monumentos): khorne_dios, tzeentch_dios, nurgle_dios, slaanesh_dios

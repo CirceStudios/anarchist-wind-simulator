@@ -1,4 +1,5 @@
 // Canal de vox del modo película: Circe (Caos) y el Cogitador (Imperio) se dan órdenes, se hablan y se maldicen.
+import Foto from './Foto';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Ink, useInkQueue } from './Ink';
 import { hush, speak, speaking } from './voice';
@@ -21,7 +22,10 @@ interface Props {
 /** Sigilo de Circe: estrella del Caos en un círculo carmesí. */
 function CirceSigil({ d, pulse }: { d: number; pulse?: boolean }) {
   return (
-    <div className={`flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-red-700 via-rose-900 to-black text-white ring-1 ring-red-400/70 ${pulse ? 'pl-breath' : ''}`} style={{ width: d, height: d, fontSize: d * 0.62 }}>
+    <div
+      className={`flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-red-700 via-rose-900 to-black text-white ring-1 ring-red-400/70 ${pulse ? 'pl-breath' : ''}`}
+      style={{ width: d, height: d, fontSize: d * 0.62 }}
+    >
       ✷
     </div>
   );
@@ -87,7 +91,9 @@ export default function FilmPanel({ g, step, mem, vox, live, pace }: Props) {
       if (g.over) parts.push(`FIN DE LA BATALLA: ${g.over.reason}`);
       const fresh = mem.rolls.length > prev.current.rolls ? mem.rolls.slice(prev.current.rolls - mem.rolls.length) : [];
       if (key !== prev.current.key && prev.current.key.endsWith('|DESPLIEGUE'))
-        parts.push('Termina el DESPLIEGUE ALTERNO. Analizad cómo han quedado los dos ejércitos: quién llega antes a cada objetivo, qué unidades están a cubierto y cuáles expuestas, las líneas de fuego y las amenazas de carga de la ronda 1, qué hay en la Reserva y qué plan de partida deja ver cada despliegue');
+        parts.push(
+          'Termina el DESPLIEGUE ALTERNO. Analizad cómo han quedado los dos ejércitos: quién llega antes a cada objetivo, qué unidades están a cubierto y cuáles expuestas, las líneas de fuego y las amenazas de carga de la ronda 1, qué hay en la Reserva y qué plan de partida deja ver cada despliegue',
+        );
       else if (fresh.length) parts.push(`Termina la fase de ${prevPhase.current || 'la fase anterior'}. Resultados: ${fresh.join(' | ')}`);
       else if (key !== prev.current.key && g.phase === 'MANDO') parts.push(`Empieza la ronda ${g.round}, turno del ${g.turn === 'P' ? 'Caos' : 'Imperio'}`);
       prev.current = { key, rolls: mem.rolls.length };
@@ -116,12 +122,16 @@ export default function FilmPanel({ g, step, mem, vox, live, pace }: Props) {
   return (
     <section className="flex h-[34vh] min-h-[180px] flex-col overflow-hidden rounded-xl border border-white/15 bg-gradient-to-r from-[#1f0608] via-[#0d0a12] to-[#160a22] text-white lg:h-[24vh]">
       <div className="flex items-center gap-3 border-b border-white/10 bg-black/40 px-3 py-1">
-        <CirceSigil d={28} pulse={talking === 'circe'} />
+        <Foto dir="retratos" k="circe" sign={<CirceSigil d={28} pulse={talking === 'circe'} />} name="Circe" className="h-7 w-7" round icon />
         <div className="font-display text-sm font-bold uppercase tracking-widest text-red-300">Circe · Caos</div>
         <div className="mx-auto flex items-center gap-3 font-display text-xs uppercase tracking-[0.3em] text-slate-400">
           🎬 canal de vox interceptado · {g.vp.P} – {g.vp.E}
           {pending && (
-            <button onClick={skip} className="rounded-md border border-white/20 bg-white/10 px-2 py-0.5 text-[10px] tracking-widest text-slate-200 hover:bg-white/20" title="Calla la voz y muestra el texto entero">
+            <button
+              onClick={skip}
+              className="rounded-md border border-white/20 bg-white/10 px-2 py-0.5 text-[10px] tracking-widest text-slate-200 hover:bg-white/20"
+              title="Calla la voz y muestra el texto entero"
+            >
               ⏭ Saltar
             </button>
           )}
@@ -134,7 +144,7 @@ export default function FilmPanel({ g, step, mem, vox, live, pace }: Props) {
         {vox.map((l, i) =>
           i > ink.cursor ? null : l.who === 'circe' ? (
             <div key={i} className="flex max-w-[min(72%,56rem)] items-end gap-2">
-              <CirceSigil d={26} />
+              <Foto dir="retratos" k="circe" sign={<CirceSigil d={26} />} name="Circe" className="h-[26px] w-[26px]" round icon />
               <div className={`rounded-2xl rounded-bl-sm px-4 py-2 ${l.kind === 'orden' ? 'bg-red-950/70 text-red-100/90 italic' : 'bg-red-800/85 text-white'}`}>
                 <div className="text-[10px] font-bold uppercase tracking-widest text-red-300/80">{l.kind === 'orden' ? 'Circe · orden' : VOICE_NAME.circe}</div>
                 {i < ink.cursor ? <Rich text={l.text} /> : <Ink text={l.text} hurry={ink.hurry} onDone={ink.advance} render={(dry, wet) => <Rich text={dry} tail={wet} />} />}
@@ -148,7 +158,7 @@ export default function FilmPanel({ g, step, mem, vox, live, pace }: Props) {
                 {i < ink.cursor ? <Rich text={l.text} /> : <Ink text={l.text} hurry={ink.hurry} onDone={ink.advance} render={(dry, wet) => <Rich text={dry} tail={wet} />} />}
               </div>
             </div>
-          )
+          ),
         )}
         {talking && <div className={`pl-breath text-[12px] ${talking === 'circe' ? 'text-red-300' : 'ml-auto w-fit text-fuchsia-200'}`}>⚙ {VOICE_NAME[talking]} abre el vox…</div>}
         <div ref={bottom} />

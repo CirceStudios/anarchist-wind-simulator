@@ -1,5 +1,6 @@
 // 🛡 GUERRA: el creador de legiones (1.000/2.000/3.000 puntos, con fotos), el embarque de legiones, el taller naval
 // y un resumen de las guarniciones.
+import Foto from './Foto';
 import { useState } from 'react';
 import * as sfx from './sfx';
 import UnitPhoto from './UnitPhoto';
@@ -401,6 +402,7 @@ function Taller({ g, sel, setSel, run }: { g: GState; sel: string | null; setSel
                 onChange={(e) => run(renameTpl(t.id, e.target.value))}
                 className="w-72 rounded border border-white/15 bg-black/40 px-2 py-0.5 font-display text-[15px] font-bold text-red-200"
               />
+              <Foto dir="naves" k={t.hull} sign="🚀" name={SHIPS[t.hull].name} className="h-10 w-14" />
               <span className="text-slate-400">{SHIPS[t.hull].name}</span>
               <button onClick={() => run(deleteTpl(t.id))} className="ml-auto text-[11px] text-slate-500 hover:text-red-300">
                 borrar
@@ -411,7 +413,9 @@ function Taller({ g, sel, setSel, run }: { g: GState; sel: string | null; setSel
                 const s = t.slots[i];
                 return (
                   <div key={i} className={`w-40 rounded border p-1.5 text-[11px] ${s ? 'border-red-600/60 bg-red-950/30' : 'border-dashed border-white/20'}`}>
-                    <div className="text-slate-500">Hueco {i + 1}</div>
+                    <div className="flex items-center gap-1 text-slate-500">
+                      <Foto dir="modulos" k={s ?? 'vacio'} sign={s ? SLOT_INFO[s].sign : '·'} name={s ? SLOT_INFO[s].name : 'vacío'} className="h-8 w-8" label={!!s} /> Hueco {i + 1}
+                    </div>
                     <select value={s ?? ''} onChange={(e) => run(setSlot(t.id, s ? i : t.slots.length, (e.target.value || null) as Slot | null))} className="w-full rounded bg-black/60 px-1">
                       <option value="">— vacío —</option>
                       {SLOT_ORDER.filter((k) => SHIPS[t.hull].kind !== 'civil' || SLOT_INFO[k].civil).map((k) => (

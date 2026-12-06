@@ -1,5 +1,6 @@
 // ☩ La Cogitadora Maldita en la Gran Cruzada: asuntos pendientes, consejos de DeepSeek, chat directo (con su voz
 // de Polly) y lo que sabes de los mandos enemigos.
+import Foto from './Foto';
 import { useEffect, useRef, useState } from 'react';
 import Cogitator from '../tutorial/Cogitator';
 import { speak, speaking } from './voice';
@@ -90,7 +91,8 @@ export default function CogitadorGalaxia({
       {open && (
         <div className="fixed bottom-24 left-3 z-[127] flex h-[62vh] w-[min(440px,94vw)] flex-col rounded-xl border border-red-700/60 bg-[#0D0607]/95 text-slate-100 shadow-2xl">
           <div className="flex items-center gap-2 border-b border-white/10 px-3 py-2">
-            <div className="font-display text-[14px] font-bold uppercase tracking-widest text-red-300">☩ La Cogitadora Maldita</div>
+            <Foto dir="retratos" k="cogitadora" sign="☩" name="La Cogitadora Maldita" className="h-9 w-9" round />
+            <div className="font-display text-[14px] font-bold uppercase tracking-widest text-red-300">La Cogitadora Maldita</div>
             <button onClick={onTutorial} className="ml-auto rounded border border-red-700/50 px-2 py-0.5 text-[11px] text-red-200 hover:bg-red-900/40" title="Repetir el turbotutorial demoníaco">
               ⛧ Turbotutorial
             </button>

@@ -1,0 +1,10 @@
+FOTOS PROVISIONALES — Guarnición, logística y restos
+
+Pon aquí <clave>.jpg (o .png / .webp), cuadrada, 512–1024 px.
+Mientras falte, el juego muestra un hueco provisional con su emoji y 📷.
+
+Claves:
+  Guarnición: bunker, antiaerea, escudo, minas
+  Logística: puesto, atalaya
+  Lugares: ruinas, punto
+  Restos de batalla: chatarra

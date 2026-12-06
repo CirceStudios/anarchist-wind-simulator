@@ -1,4 +1,5 @@
 // 🛡 Piezas de guerra para las fichas de sistema, flota y astillero: guarnición, legión a bordo, cascos, plantillas y chatarra.
+import Foto from './Foto';
 import { useState } from 'react';
 import * as sfx from './sfx';
 import { bagText, galaxy, ownerOf, type GState } from './galaxia/estado';
@@ -32,7 +33,8 @@ export function GuarnicionBox({ g, s, onWar }: { g: GState; s: Sys; onWar: () =>
         return (
           <div key={k} className="flex items-center gap-1" title={DEFS[k].text}>
             <span className="flex-1">
-              {DEFS[k].sign} {DEFS[k].name}{' '}
+              <Foto dir="defensas" k={k} sign={DEFS[k].sign} name={DEFS[k].name} className="mr-1 inline-flex h-7 w-7 align-middle" label={false} />
+              {DEFS[k].name}{' '}
               <span className="text-slate-500">
                 {'▮'.repeat(lvl)}
                 {'▯'.repeat(DEF_MAX - lvl)}
@@ -135,7 +137,8 @@ export function FleetWar({ g, f, onAssault, onWar }: { g: GState; f: Fleet; onAs
       )}
       {wreck && (
         <div className="rounded border border-white/10 p-1">
-          ♻ Restos{wreck.xeno ? ` (${wreck.xeno})` : ''}: {bagText(wreck.value)} {wreck.tow ? `· remolcando (${wreck.tow.left} t)` : `· se dispersan en ${wreck.left} t`}
+          <Foto dir="defensas" k="chatarra" sign="♻" name="Chatarra" className="mr-1 inline-flex h-8 w-8 align-middle" label={false} /> Restos{wreck.xeno ? ` (${wreck.xeno})` : ''}:{' '}
+          {bagText(wreck.value)} {wreck.tow ? `· remolcando (${wreck.tow.left} t)` : `· se dispersan en ${wreck.left} t`}
           {!wreck.tow && (
             <button
               disabled={!!towBlock(g, f.at)}

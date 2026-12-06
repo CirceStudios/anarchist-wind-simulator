@@ -9,6 +9,7 @@ import GobiernoPanel from './GobiernoPanel';
 import { pol, writeAssembly } from './galaxia/politica';
 import { legionArmy } from './galaxia/guerra';
 import GuerraPanel from './GuerraPanel';
+import Foto from './Foto';
 import { FleetWar, GuarnicionBox, YardTemplates } from './GuerraBits';
 import { fleetSupp, knownSite, lg, piracy, SUPP } from './galaxia/logistica';
 import Templo from './Templo';
@@ -652,15 +653,27 @@ function BodyCard({ g, s, b }: { g: GState; s: Sys; b: Body }) {
   const have = instOf(g, s.id, b.id);
   return (
     <div className="space-y-1 rounded-lg border border-white/10 bg-black/30 p-2 text-[12px]">
-      <div className="font-bold text-amber-200">{b.name}</div>
-      <div className="text-slate-400">
-        {b.kind === 'anomalia'
-          ? 'Fenómeno de la disformidad'
-          : b.kind === 'asteroides'
-            ? 'Cinturón de asteroides'
-            : b.kind === 'estacion'
-              ? 'Estación abandonada'
-              : `${PLANET_TYPES[b.type!].name}${b.moons ? ` · ${b.moons} luna${b.moons > 1 ? 's' : ''}` : ''}`}
+      <div className="flex items-center gap-2">
+        <Foto
+          dir="planetas"
+          k={b.kind === 'planeta' || b.kind === 'gigante' ? (b.type ?? 'gaseoso') : b.kind === 'estacion' ? 'estacion_cuerpo' : b.kind}
+          sign={<span className="text-[22px]">{b.kind === 'anomalia' ? '🌀' : b.kind === 'asteroides' ? '🪨' : b.kind === 'estacion' ? '🛰' : b.kind === 'gigante' ? '🪐' : '🌍'}</span>}
+          name={b.name}
+          className="h-14 w-14"
+          round
+        />
+        <div className="min-w-0">
+          <div className="font-bold text-amber-200">{b.name}</div>
+          <div className="text-slate-400">
+            {b.kind === 'anomalia'
+              ? 'Fenómeno de la disformidad'
+              : b.kind === 'asteroides'
+                ? 'Cinturón de asteroides'
+                : b.kind === 'estacion'
+                  ? 'Estación abandonada'
+                  : `${PLANET_TYPES[b.type!].name}${b.moons ? ` · ${b.moons} luna${b.moons > 1 ? 's' : ''}` : ''}`}
+          </div>
+        </div>
       </div>
       {b.kind === 'anomalia' ? (
         <div className="text-fuchsia-200">{PHENOMENA[b.phenomenon!].text}</div>
@@ -712,7 +725,7 @@ function SlotGrid({ g, s, b, have, setMsg }: { g: GState; s: Sys; b: Body; have:
           const prod = i.k === 'laboratorio' || d.research ? `+${(d.research ?? 2) * i.lvl} 🔮` : d.moral ? `+${d.moral * i.lvl} moral` : resText(d.out(b, i.lvl));
           return (
             <div key={idx} className="group relative rounded border border-emerald-700/50 bg-emerald-950/40 p-1 text-center" title={`${d.name} · nivel ${i.lvl}/${maxLvl(i.k)}\n${d.text}\n${prod}`}>
-              <div className="text-[16px] leading-none">{d.sign}</div>
+              <Foto dir="edificios" k={i.k} sign={<span className="text-[16px]">{d.sign}</span>} name={d.name} className="mx-auto h-9 w-full" />
               <div className="truncate text-[9px] text-emerald-100">{d.name}</div>
               <div className="text-[9px] text-slate-400">nv {i.lvl}</div>
               {job ? (
@@ -741,7 +754,7 @@ function SlotGrid({ g, s, b, have, setMsg }: { g: GState; s: Sys; b: Body; have:
         })}
         {fresh.map((j) => (
           <div key={j.id} className="rounded border border-amber-600/50 bg-amber-950/30 p-1 text-center" title={`${INST[j.k].name}: en obras`}>
-            <div className="text-[16px] leading-none opacity-60">{INST[j.k].sign}</div>
+            <Foto dir="edificios" k={j.k} sign={<span className="text-[16px]">{INST[j.k].sign}</span>} name={INST[j.k].name} className="mx-auto h-9 w-full opacity-60" />
             <div className="truncate text-[9px] text-amber-100">{INST[j.k].name}</div>
             <div className="text-[9px] text-amber-300">
               ⏳ {j.left}/{j.total}t
@@ -779,9 +792,9 @@ function SlotGrid({ g, s, b, have, setMsg }: { g: GState; s: Sys; b: Body; have:
                         disabled={!!why}
                         onClick={() => order(k)}
                         title={`${d.text}\nCoste: ${bagText(levelCost(d, 1))} · ${fmt(d.labor)} 👥 · ${buildTurns(g, s.id, 1)} turnos${why ? `\n✗ ${why}` : ''}`}
-                        className="rounded border border-emerald-600/40 bg-emerald-950/40 px-1.5 py-0.5 text-[11px] text-emerald-100 hover:bg-emerald-900/60 disabled:opacity-35"
+                        className="flex items-center gap-1 rounded border border-emerald-600/40 bg-emerald-950/40 py-0.5 pl-0.5 pr-1.5 text-[11px] text-emerald-100 hover:bg-emerald-900/60 disabled:opacity-35"
                       >
-                        {d.sign} {d.name}
+                        <Foto dir="edificios" k={k} sign={<span className="text-[12px]">{d.sign}</span>} name={d.name} className="h-6 w-6" label={false} /> {d.name}
                       </button>
                     );
                   })}
@@ -814,7 +827,7 @@ function ResourceBar({ g, onSys }: { g: GState; onSys: (id: string) => void }) {
             className="flex shrink-0 items-center gap-1 whitespace-nowrap"
             title={`${GRES_INFO[k].name}: ${fmt(g.res[k] ?? 0)}\nPor turno: ${net >= 0 ? '+' : ''}${fmt(net)}${stuck ? `\nVarado sin convoy: ${fmt(stuck)}` : ''}`}
           >
-            <span>{GRES_INFO[k].sign}</span>
+            <Foto dir="recursos" k={k} sign={<span>{GRES_INFO[k].sign}</span>} name={GRES_INFO[k].name} className="h-4 w-4" icon />
             <b className="font-mono" style={{ color: GRES_INFO[k].color }}>
               {fmt(g.res[k] ?? 0)}
             </b>
@@ -1073,7 +1086,8 @@ function ObrasPanel({ g, s }: { g: GState; s: Sys }) {
         return (
           <div key={k} className="flex items-center gap-1">
             <span className="flex-1" title={OBRAS[k].text}>
-              {OBRAS[k].sign} {OBRAS[k].name} {lvl ? <span className="text-slate-400">nv {lvl}</span> : <span className="text-slate-500">—</span>}
+              <Foto dir="edificios" k={k} sign={OBRAS[k].sign} name={OBRAS[k].name} className="mr-1 inline-flex h-6 w-6 align-middle" label={false} />
+              {OBRAS[k].name} {lvl ? <span className="text-slate-400">nv {lvl}</span> : <span className="text-slate-500">—</span>}
             </span>
             {lvl < OBRAS[k].max && (
               <button
@@ -1090,7 +1104,8 @@ function ObrasPanel({ g, s }: { g: GState; s: Sys }) {
       })}
       {o.monumento ? (
         <div style={{ color: MONUMENT[o.monumento].color }}>
-          🗿 {MONUMENT[o.monumento].name} <span className="text-[11px] text-slate-400">· {MONUMENT[o.monumento].text}</span>
+          <Foto dir="edificios" k={o.monumento} sign="🗿" name={MONUMENT[o.monumento].name} className="mr-1 inline-flex h-10 w-10 align-middle" /> {MONUMENT[o.monumento].name}{' '}
+          <span className="text-[11px] text-slate-400">· {MONUMENT[o.monumento].text}</span>
         </div>
       ) : (
         <div>
@@ -1111,6 +1126,7 @@ function ObrasPanel({ g, s }: { g: GState; s: Sys }) {
                   className="rounded border px-1.5 py-0.5 text-left text-[11px] hover:bg-white/5"
                   style={{ borderColor: MONUMENT[k].color + '88' }}
                 >
+                  <Foto dir="retratos" k={`${k}_dios`} sign="⛧" name={k} className="mr-1 inline-flex h-7 w-7 align-middle" round label={false} />
                   <b style={{ color: MONUMENT[k].color }}>{MONUMENT[k].name}</b>
                   <div className="text-slate-400">{MONUMENT[k].text}</div>
                 </button>
@@ -1256,10 +1272,10 @@ function Yard({ g, s, onFleet }: { g: GState; s: Sys; onFleet: (id: string) => v
                     disabled={!!why}
                     onClick={() => setMsg(orderShip(s.id, c) ?? `${d.name} en grada: ${d.turns} turnos.`)}
                     title={`${d.text}\nCoste: ${bagText(shipCost(c))} · ${fmt(d.labor)} 👥 de tripulación · ${d.turns} turnos\n${d.cargo ? `Bodega ${fmt(d.cargo)} · ` : ''}${d.troops ? `${d.troops} escuadras · ` : ''}Armada ${d.armada} · supresión pirata ${SUPP[c] ?? 0} · velocidad ${d.speed}${why ? `\n✗ ${why}` : ''}`}
-                    className="rounded border px-1.5 py-0.5 text-[11px] hover:bg-white/10 disabled:opacity-35"
+                    className="flex items-center gap-1 rounded border py-0.5 pl-0.5 pr-1.5 text-[11px] hover:bg-white/10 disabled:opacity-35"
                     style={{ borderColor: KIND_INFO[d.kind].color + '66', color: KIND_INFO[d.kind].color }}
                   >
-                    {KIND_INFO[d.kind].sign} {d.name}
+                    <Foto dir="naves" k={c} sign={<span className="text-[12px]">{KIND_INFO[d.kind].sign}</span>} name={d.name} className="h-6 w-8" label={false} /> {d.name}
                   </button>
                 );
               })}
@@ -1336,7 +1352,7 @@ function FleetPanel({
       <div className="space-y-0.5">
         {SHIP_ORDER.filter((c) => f.ships[c]).map((c) => (
           <div key={c} className="flex items-center gap-2">
-            <span style={{ color: KIND_INFO[SHIPS[c].kind].color }}>{KIND_INFO[SHIPS[c].kind].sign}</span>
+            <Foto dir="naves" k={c} sign={<span style={{ color: KIND_INFO[SHIPS[c].kind].color }}>{KIND_INFO[SHIPS[c].kind].sign}</span>} name={SHIPS[c].name} className="h-8 w-12" />
             <span className="flex-1">
               {f.ships[c]} × {SHIPS[c].name}
             </span>
@@ -1490,7 +1506,8 @@ function FleetBattles({ g, f, onBattle }: { g: GState; f: Fleet; onBattle: (kind
             onClick={() => onBattle('abordaje', p.id)}
             className="w-full rounded border border-amber-500/50 px-2 py-1 text-left text-[12px] font-bold text-amber-100 hover:bg-amber-900/40 disabled:opacity-40"
           >
-            🪝 Abordar {PATROL_NAME[p.fac].toLowerCase()} (fuerza {p.str}) · premio: {SHIPS[prizeOf(p)].name.toLowerCase()}
+            <Foto dir="naves" k={`nave_${p.fac}`} sign="🪝" name={PATROL_NAME[p.fac]} className="mr-1 inline-flex h-7 w-10 align-middle" label={false} /> Abordar {PATROL_NAME[p.fac].toLowerCase()}{' '}
+            (fuerza {p.str}) · premio: {SHIPS[prizeOf(p)].name.toLowerCase()}
             {b && <div className="text-[10px] font-normal text-slate-400">{b}</div>}
           </button>
         );

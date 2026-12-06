@@ -1,4 +1,5 @@
 // 📡 El Comunicador: canales con los líderes rivales (DeepSeek + Polly), intercepciones entre IAs y doctrinas enemigas.
+import Foto from './Foto';
 import { useEffect, useRef, useState } from 'react';
 import {
   answer,
@@ -171,7 +172,7 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
                     className={`block w-full rounded-lg border p-2 text-left disabled:opacity-40 ${fac === f ? 'border-red-500/60 bg-red-950/30' : 'border-white/10 hover:bg-white/5'}`}
                   >
                     <div className="flex items-center gap-1 font-bold" style={{ color: LEADER[f].color }}>
-                      <span className="text-lg">{LEADER[f].sign}</span> {LEADER[f].name}
+                      <Foto dir="retratos" k={f} sign={<span className="text-lg">{LEADER[f].sign}</span>} name={LEADER[f].name} className="h-9 w-9" round /> {LEADER[f].name}
                       {p && <span className="ml-auto animate-pulse rounded bg-red-600 px-1 text-[10px] text-white">llamada</span>}
                     </div>
                     <div className="text-[10px] text-slate-500">{LEADER[f].title}</div>
@@ -215,8 +216,8 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
                           style={m.who === 'ellos' ? { borderColor: L.color + '66' } : {}}
                         >
                           {m.who === 'ellos' && (
-                            <div className="text-[10px] font-bold" style={{ color: L.color }}>
-                              {L.sign} {L.name}
+                            <div className="flex items-center gap-1 text-[10px] font-bold" style={{ color: L.color }}>
+                              <Foto dir="retratos" k={fac} sign={L.sign} name={L.name} className="h-5 w-5" round icon /> {L.name}
                             </div>
                           )}
                           {m.text}

@@ -1,4 +1,5 @@
 // 📦 Logística del sistema: piratería, sitios descubiertos, puestos avanzados, atalayas, suministro y descontento.
+import Foto from './Foto';
 import { useEffect, useState } from 'react';
 import * as sfx from './sfx';
 import { bagText, ownerOf, type GRes, type GState } from './galaxia/estado';
@@ -73,7 +74,8 @@ export default function LogisticaPanel({ g, s }: { g: GState; s: Sys }) {
       {site && (
         <div className="rounded border border-fuchsia-700/40 bg-fuchsia-950/20 p-1">
           <div>
-            {SITE_INFO[site.kind].sign} <b>{SITE_INFO[site.kind].name}</b> {site.done && <span className="text-emerald-300">· {site.kind === 'ruinas' ? 'excavadas' : 'estudiado'}</span>}
+            <Foto dir="defensas" k={site.kind} sign={SITE_INFO[site.kind].sign} name={SITE_INFO[site.kind].name} className="mr-1 inline-flex h-10 w-10 align-middle" />{' '}
+            <b>{SITE_INFO[site.kind].name}</b> {site.done && <span className="text-emerald-300">· {site.kind === 'ruinas' ? 'excavadas' : 'estudiado'}</span>}
           </div>
           <div className="text-[11px] text-slate-400">{SITE_INFO[site.kind].text}</div>
           {task ? (
@@ -107,7 +109,8 @@ export default function LogisticaPanel({ g, s }: { g: GState; s: Sys }) {
       {post && (
         <div className="flex flex-wrap items-center gap-2">
           <span>
-            🛰 Puesto avanzado: +{6 + post.def} 🔮/turno · defensa <b>{post.def}</b>/3
+            <Foto dir="defensas" k="puesto" sign="🛰" name="Puesto de investigación" className="mr-1 inline-flex h-8 w-8 align-middle" /> Puesto avanzado: +{6 + post.def} 🔮/turno · defensa{' '}
+            <b>{post.def}</b>/3
           </span>
           {post.def < 3 && (
             <button
@@ -123,7 +126,8 @@ export default function LogisticaPanel({ g, s }: { g: GState; s: Sys }) {
       )}
       {watch && (
         <div className={watch.hungry ? 'text-amber-300' : ''}>
-          🗼 Atalaya: ve a 2 saltos · consume {bagText(WATCH_SUPPLY)}/turno{watch.hungry ? ` · ${watch.hungry} turno${watch.hungry > 1 ? 's' : ''} sin suministro (a los 4 deserta)` : ' · abastecida'}
+          <Foto dir="defensas" k="atalaya" sign="🗼" name="Atalaya" className="mr-1 inline-flex h-8 w-8 align-middle" /> Atalaya: ve a 2 saltos · consume {bagText(WATCH_SUPPLY)}/turno
+          {watch.hungry ? ` · ${watch.hungry} turno${watch.hungry > 1 ? 's' : ''} sin suministro (a los 4 deserta)` : ' · abastecida'}
           <div className="text-[11px] text-slate-400">Se abastece sola si está junto a tu red; si no, mándale un convoy.</div>
         </div>
       )}

@@ -1,0 +1,8 @@
+FOTOS PROVISIONALES — Planetas y cuerpos (ficha de cada cuerpo)
+
+Pon aquí <clave>.jpg (o .png / .webp), cuadrada, 512–1024 px.
+Mientras falte, el juego muestra un hueco provisional con su emoji y 📷.
+
+Claves:
+  colmena, forja, agricola, minero, oceanico, helado, desertico, volcanico, toxico, jardin, muerto, tumba, gaseoso
+  asteroides, estacion_cuerpo, anomalia

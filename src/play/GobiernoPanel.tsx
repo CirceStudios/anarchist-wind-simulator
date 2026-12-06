@@ -1,5 +1,6 @@
 // ⚖ GOBIERNO DEL REY ANARQUISTA: asambleas y gobernadores, presupuestos, sindicatos del Caos, misiones de gremio,
 // pactos ruinosos y la Gran Asamblea (con las voces de DeepSeek y Polly).
+import Foto from './Foto';
 import { useState } from 'react';
 import * as sfx from './sfx';
 import { speak } from './voice';
@@ -39,6 +40,7 @@ export default function GobiernoPanel({ g, onClose, onSys }: { g: GState; onClos
     <div className="fixed inset-0 z-[160] flex items-center justify-center bg-black/70 p-3" onClick={onClose}>
       <div className="flex max-h-[92vh] w-[min(1000px,100%)] flex-col rounded-xl border border-red-700/50 bg-[#0D0607] text-slate-100 shadow-2xl" onClick={(ev) => ev.stopPropagation()}>
         <div className="flex items-center gap-3 border-b border-white/10 px-4 py-2">
+          <Foto dir="retratos" k="rey" sign="👑" name="El Rey Anarquista" className="h-9 w-9" round />
           <div className="font-display text-lg font-bold uppercase tracking-widest text-red-300">⚖ Gobierno</div>
           <div
             className="text-[12px] text-slate-300"
@@ -223,10 +225,13 @@ export default function GobiernoPanel({ g, onClose, onSys }: { g: GState; onClos
                     </button>
                   </div>
                   <div className="text-[13px] text-slate-200">{p.assembly.last.summary}</div>
-                  {p.assembly.last.lines.map((l) => (
-                    <div key={l.sys} className="rounded border border-white/10 bg-white/[0.03] px-3 py-2">
-                      <b>{l.who}</b> <span className="text-slate-500">· {gal.byId[l.sys]?.name}</span> <span className={`text-[12px] font-bold uppercase ${STANCE[l.stance]}`}>{l.stance}</span>
-                      <div className="italic text-slate-300">«{l.text}»</div>
+                  {p.assembly.last.lines.map((l, i) => (
+                    <div key={l.sys} className="flex gap-2 rounded border border-white/10 bg-white/[0.03] px-3 py-2">
+                      <Foto dir="retratos" k={(['varn', 'brandt', 'austral'] as const)[i % 3]} sign="🗣" name={l.who} className="h-12 w-12" round />
+                      <div className="min-w-0">
+                        <b>{l.who}</b> <span className="text-slate-500">· {gal.byId[l.sys]?.name}</span> <span className={`text-[12px] font-bold uppercase ${STANCE[l.stance]}`}>{l.stance}</span>
+                        <div className="italic text-slate-300">«{l.text}»</div>
+                      </div>
                     </div>
                   ))}
                 </>

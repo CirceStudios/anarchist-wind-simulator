@@ -1,0 +1,10 @@
+FOTOS PROVISIONALES — Naves (astillero, ficha de flota, taller naval, abordajes)
+
+Pon aquí <clave>.jpg (o .png / .webp), cuadrada, 512–1024 px.
+Mientras falte, el juego muestra un hueco provisional con su emoji y 📷.
+
+Claves:
+  Civiles: carguero, granCarguero, cientifica, constructora, colonia
+  Transporte: lanzadera, barcaza, crucero
+  Combate: corbeta, destructor, fragata, fortaleza
+  Enemigas: nave_imperio, nave_tau, nave_orkos, nave_piratas, nave_llama
