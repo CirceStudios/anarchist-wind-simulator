@@ -66,6 +66,20 @@ const send = (res: ServerResponse, code: number, body: string) => {
   res.end(body);
 };
 
+/** Borrón: data/reset.json guarda el sello del último borrado total. Escribir sin ese sello (una pestaña de antes) → 409. */
+const resetFile = (root: string) => path.join(root, 'data', 'reset.json');
+const resetStamp = (root: string): string => {
+  try {
+    return existsSync(resetFile(root)) ? String((JSON.parse(readFileSync(resetFile(root), 'utf8')) as { epoch?: number }).epoch ?? '') : '';
+  } catch {
+    return '';
+  }
+};
+const staleTab = (root: string, req: IncomingMessage) => {
+  const stamp = resetStamp(root);
+  return !!stamp && req.headers['x-aw-reset'] !== stamp;
+};
+
 export function archivoProxy(root: string): Plugin {
   const dir = path.join(root, 'data');
   const file = path.join(dir, 'archivo.json');
@@ -75,6 +89,7 @@ export function archivoProxy(root: string): Plugin {
       if (req.method === 'GET') return send(res, 200, existsSync(file) ? readFileSync(file, 'utf8') : 'null');
       if (req.method === 'PUT') {
         const body = await readBody(req);
+        if (staleTab(root, req)) return send(res, 409, existsSync(file) ? readFileSync(file, 'utf8') : 'null');
         const j = JSON.parse(body) as Doc;
         if (!j || typeof j !== 'object' || j.v !== 1) return send(res, 400, '{"error":"formato inválido"}');
         const cur = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Doc | null) : null;
@@ -182,7 +197,9 @@ export function cruzadaProxy(root: string): Plugin {
     return send(res, 405, '{"error":"método no permitido"}');
   };
   const handler = async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
+    if (req.url === '/api/reset') return send(res, 200, JSON.stringify({ epoch: resetStamp(root) }));
     if (req.url?.startsWith('/api/cruzadas')) {
+      if (req.method !== 'GET' && staleTab(root, req)) return send(res, 409, '{"error":"datos borrados: recarga la página"}');
       try {
         return await slotHandler(req, res);
       } catch (e) {
@@ -194,6 +211,7 @@ export function cruzadaProxy(root: string): Plugin {
       if (req.method === 'GET') return send(res, 200, existsSync(file) ? readFileSync(file, 'utf8') : 'null');
       if (req.method === 'PUT') {
         const body = await readBody(req);
+        if (staleTab(root, req)) return send(res, 409, existsSync(file) ? readFileSync(file, 'utf8') : 'null');
         const j = JSON.parse(body) as { v?: number; rev?: number };
         if (!j || typeof j !== 'object' || j.v !== 1 || typeof j.rev !== 'number') return send(res, 400, '{"error":"formato inválido"}');
         const cur = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as { rev?: number } | null) : null;

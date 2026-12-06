@@ -15,6 +15,19 @@
   </head>
   <body class="bg-[#0E1318] text-slate-100 antialiased selection:bg-red-600/30 selection:text-red-100">
     <div id="root"></div>
+    <script>
+      // Borrón: si en el servidor se borraron todos los datos, este navegador también olvida lo suyo (antes de arrancar).
+      try {
+        var x = new XMLHttpRequest();
+        x.open('GET', '/api/reset', false);
+        x.send();
+        var e = x.status === 200 ? JSON.parse(x.responseText).epoch : '';
+        if (e && localStorage.getItem('aw-reset') !== e) {
+          Object.keys(localStorage).filter(function (k) { return k.indexOf('aw-') === 0; }).forEach(function (k) { localStorage.removeItem(k); });
+          localStorage.setItem('aw-reset', e);
+        }
+      } catch (err) {}
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

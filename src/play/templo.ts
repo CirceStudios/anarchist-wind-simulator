@@ -3,6 +3,7 @@
 // The Anarchist Wind no adora a nadie: con los dioses se PACTA. Ni dioses ni amos… pero sí socios peligrosos.
 // Estado en el servidor local: data/cruzada.json (lo compartirá la Cruzada).
 import { archive, Dec, GameSum, Player } from './archivo';
+import { awHeaders } from './reset';
 
 export type God = 'khorne' | 'tzeentch' | 'nurgle' | 'slaanesh';
 export const GODS: God[] = ['khorne', 'tzeentch', 'nurgle', 'slaanesh'];
@@ -91,14 +92,7 @@ export function loadTemple(force = false): Promise<CrusadeDoc> {
       const r = await fetch('/api/cruzada', { cache: 'no-store' });
       if (r.ok) {
         const j = await r.json();
-        if (j) adopt(j);
-        else {
-          try {
-            adopt(JSON.parse(localStorage.getItem(LS) ?? 'null'));
-          } catch {
-            /* nada guardado */
-          }
-        }
+        if (j) adopt(j); // el servidor manda: si no tiene nada, se empieza de cero (no se rescata el navegador)
       }
     } catch {
       try {
@@ -128,7 +122,7 @@ export function saveTemple(now = false) {
   if (timer) clearTimeout(timer);
   const put = async () => {
     try {
-      const r = await fetch('/api/cruzada', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(doc) });
+      const r = await fetch('/api/cruzada', { method: 'PUT', headers: awHeaders(), body: JSON.stringify(doc) });
       if (r.status === 409) {
         adopt(await r.json());
         notify();
@@ -178,7 +172,7 @@ export async function listCrusades(): Promise<SlotMeta[]> {
 async function slotAction(body: object): Promise<boolean> {
   await flushTemple();
   try {
-    const r = await fetch('/api/cruzadas', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const r = await fetch('/api/cruzadas', { method: 'POST', headers: awHeaders(), body: JSON.stringify(body) });
     if (!r.ok) return false;
     await loadTemple(true);
     notify();
@@ -193,7 +187,7 @@ export const newCrusade = (name?: string) => slotAction({ accion: 'nueva', name 
 export const activateCrusade = (id: string) => slotAction({ accion: 'activar', id });
 export async function deleteCrusade(id: string): Promise<boolean> {
   try {
-    return (await fetch(`/api/cruzadas/${encodeURIComponent(id)}`, { method: 'DELETE' })).ok;
+    return (await fetch(`/api/cruzadas/${encodeURIComponent(id)}`, { method: 'DELETE', headers: awHeaders() })).ok;
   } catch {
     return false;
   }
