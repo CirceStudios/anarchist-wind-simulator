@@ -45,7 +45,7 @@ export function cogitadorProxy(key: string | undefined): Plugin {
       if (typeof system !== 'string' || !turns?.length) return send(res, 400, { error: 'petición inválida' });
       const json = body.json !== false;
       const stream = body.stream === true && !json; // texto libre: se reenvía trozo a trozo según escribe DeepSeek
-      const max = Math.min(Math.max(Number(body.max) || 700, 100), 1600);
+      const max = Math.min(Math.max(Number(body.max) || 700, 100), 4000); // el informe de situación pide hasta 4000
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 30_000);
       const r = await fetch(URL, {

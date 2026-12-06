@@ -10,6 +10,7 @@ import { pol, writeAssembly } from './galaxia/politica';
 import { legionArmy } from './galaxia/guerra';
 import GuerraPanel from './GuerraPanel';
 import Foto, { ShipBadge } from './Foto';
+import InformeSituacion from './InformeSituacion';
 import { FleetWar, GuarnicionBox, YardTemplates } from './GuerraBits';
 import { fleetSupp, knownSite, lg, piracy, SUPP } from './galaxia/logistica';
 import Templo from './Templo';
@@ -34,6 +35,7 @@ import {
   probeCost,
   probeLife,
   probeBlock,
+  save as saveG,
   type GState,
   visibleSet,
 } from './galaxia/estado';
@@ -1870,12 +1872,20 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
     const w = Math.min(MENUS.find((x) => x.id === m)!.w, window.innerWidth - 16);
     setMenuX(Math.max(8, Math.min(window.innerWidth - w - 8, b ? b.left : 8)));
   };
+  // cruzada nueva → turbotutorial (siempre, en cada cruzada nueva); cruzada empezada → informe de situación de la Cogitadora
+  const [informe, setInforme] = useState(false);
   useEffect(() => {
-    if (localStorage.getItem(TOUR_KEY)) return;
-    localStorage.setItem(TOUR_KEY, '1');
-    // la primera vez, el turbotutorial demoníaco (el tour narrado sigue en ❓)
-    if (!turboDone()) setTurbo(true);
-    else setTour(true);
+    const g0 = gstate() as (GState & { tuto?: boolean }) | null;
+    if (!g0) return;
+    if (!g0.tuto && g0.turn <= 1) {
+      g0.tuto = true;
+      saveG();
+      localStorage.setItem(TOUR_KEY, '1');
+      setTurbo(true);
+    } else {
+      g0.tuto = true;
+      setInforme(true);
+    }
   }, []);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -2022,6 +2032,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
       )}
       {viewNaval && <NavalViewer rec={viewNaval} onClose={() => setViewNaval(null)} />}
       {!tour && !sys && !fleet && !lane && <PrimerosPasos g={g} onNotes={(n) => setNotes(n)} />}
+      {informe && !turbo && <InformeSituacion g={g} onClose={() => setInforme(false)} />}
       {turbo && <TurboTutorial ui={{ sys, fleet, empireo, comms, cog: cogOpen, gob: gobierno, war: guerra }} onClose={() => setTurbo(false)} />}
       <CogitadorGalaxia
         onTutorial={() => (setCogOpen(false), setTurbo(true))}
