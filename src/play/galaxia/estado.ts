@@ -2,6 +2,7 @@
 // guarniciones, lo explorado, las sondas activas, recursos, Amenaza y turno. Vive en temple().crusade con v = 2.
 import { saveTemple, temple } from '../templo';
 import { economy, economyTurn, seedEconomy } from './economia';
+import { fleetEyes, fleetsSnapshot, fleetsTurn, seedFleets } from './flotas';
 import { generateGalaxy, other, type Fac, type Galaxy, type Lane, type LaneKind, type Sys } from './gen';
 
 export type GRes = 'ceramita' | 'alimentos' | 'armas' | 'explosivos' | 'oro' | 'diamantes' | 'adamantium' | 'materia' | 'agua';
@@ -20,7 +21,7 @@ export const GRES_INFO: Record<GRes, { name: string; sign: string; color: string
 
 export interface GLog {
   turn: number;
-  kind: 'sistema' | 'sonda' | 'turno' | 'imperio';
+  kind: 'sistema' | 'sonda' | 'turno' | 'imperio' | 'flota';
   text: string;
 }
 export interface GState {
@@ -74,12 +75,13 @@ export function startGalaxy(seed = Math.floor(Math.random() * 2 ** 31)): GState 
     explored: [],
     known: {},
     probes: [],
-    res: { ceramita: 10, alimentos: 20, agua: 15, armas: 10, explosivos: 5, oro: 15, diamantes: 0, adamantium: 0, materia: 6 },
+    res: { ceramita: 25, alimentos: 20, agua: 15, armas: 15, explosivos: 8, oro: 15, diamantes: 0, adamantium: 0, materia: 6 },
     threat: 0,
     log: [],
   };
   ext().crusade = g;
   seedEconomy(g);
+  seedFleets(g);
   refreshFog(g);
   log(g, 'sistema', `Roca Negra. Un asteroide hueco en un sector perdido, rodeado por la zona muerta. Más allá, el Imperio, los T'au y los orkos. Galaxia ${seed}: ${gal.systems.length} sistemas.`);
   save();
@@ -105,6 +107,7 @@ export function visibleSet(g: GState): Set<string> {
   };
   for (const s of mineSys(g)) around(s.id);
   for (const p of g.probes) if (p.until > g.turn) around(p.sys);
+  for (const id of fleetEyes(g)) around(id);
   return v;
 }
 /** Lo visible pasa a explorado y se apunta su dueño actual. */
@@ -150,12 +153,13 @@ export function launchProbe(id: string): string | null {
   return null;
 }
 
-/** Fin de turno: producción y consumo, voluntarios, el tiempo pasa y las sondas se apagan (flotas: fase D). */
+/** Fin de turno: producción y consumo, voluntarios, astilleros, flotas y convoyes, patrullas, sondas. */
 export function endTurn(): string[] {
   const g = gstate();
   if (!g) return [];
   const notes: string[] = [];
   notes.push(...economyTurn(g));
+  notes.push(...fleetsTurn(g));
   g.turn += 1;
   const gone = g.probes.filter((p) => p.until <= g.turn);
   g.probes = g.probes.filter((p) => p.until > g.turn);
@@ -197,6 +201,7 @@ export function galaxySnapshot() {
       .filter((s) => s.bodies.some((b) => b.kind === 'anomalia'))
       .map((s) => `${s.name}: ${s.bodies.find((b) => b.kind === 'anomalia')!.name}`)
       .slice(0, 8),
+    ...fleetsSnapshot(g, visibleSet(g)),
     sucesos_recientes: g.log.slice(-6).map((l) => l.text),
   };
 }

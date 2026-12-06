@@ -116,6 +116,7 @@ export const INST: Record<InstKind, InstDef> = {
   },
 };
 export const MAX_LVL = 3;
+export const SAFE_LANE = 3; // Amenaza máxima de una ruta para que la red interna funcione sin convoyes
 const COLONIZE_BASE: Bag = { alimentos: 12, agua: 12, ceramita: 10 };
 /** Cada sistema más cuesta más: un imperio grande es difícil de sostener. */
 export const colonizeCost = (g: GState): Bag => {
@@ -205,7 +206,8 @@ export function demolish(sys: string, bodyId: string, k: InstKind) {
 }
 
 // ───────── red interna y producción ─────────
-/** Sistemas tuyos unidos a Roca Negra por sistemas tuyos: lo que producen llega directo a la reserva. */
+/** Sistemas tuyos unidos a Roca Negra por sistemas tuyos y rutas seguras (Amenaza 3 o menos): lo que producen llega
+ * directo a la reserva. Más allá, en la zona muerta, hacen falta convoyes. */
 export function network(g: GState): Set<string> {
   const gal = galaxy(g);
   const seen = new Set<string>();
@@ -216,7 +218,7 @@ export function network(g: GState): Set<string> {
     const x = q.pop()!;
     for (const l of gal.adj[x]) {
       const o = other(l, x);
-      if (l.kind !== 'salto' && !seen.has(o) && ownerOf(g, o) === 'anarquia') {
+      if (l.kind !== 'salto' && l.danger <= SAFE_LANE && !seen.has(o) && ownerOf(g, o) === 'anarquia') {
         seen.add(o);
         q.push(o);
       }
@@ -306,8 +308,6 @@ export function economyTurn(g: GState): string[] {
   e.income = got;
   const gotText = bagText(Object.fromEntries(Object.entries(got).filter(([, v]) => v)) as Bag);
   notes.push(`🏭 Producción: ${gotText || 'nada'} · 👥 +${workers} de mano de obra`);
-  const stranded = Object.keys(e.stock).filter((id) => Object.values(e.stock[id]).some((v) => (v ?? 0) > 0));
-  if (stranded.length) notes.push(`📦 ${stranded.length} sistema${stranded.length > 1 ? 's' : ''} sin conexión acumula${stranded.length > 1 ? 'n' : ''} recursos: necesitarán convoyes.`);
   return notes;
 }
 

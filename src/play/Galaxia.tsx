@@ -30,6 +30,44 @@ import {
   visibleSet,
 } from './galaxia/estado';
 import { circeTalk, consejo } from './consejo';
+import {
+  armada,
+  buildYard,
+  cargoCap,
+  cargoOf,
+  embark,
+  fl,
+  fleetById,
+  fleetKind,
+  fleetPos,
+  fleetText,
+  KIND_INFO,
+  mergeFleets,
+  moveFleet,
+  orderShip,
+  PATROL_COLOR,
+  PATROL_NAME,
+  recruit,
+  recruitBlock,
+  setConvoy,
+  setMode,
+  SHIP_ORDER,
+  SHIPS,
+  shipBlock,
+  shipCount,
+  speedOf,
+  splitFleet,
+  stopFleet,
+  TROOP_COST,
+  TROOP_LABOR,
+  troopCap,
+  YARD_COST,
+  YARD_LABOR,
+  yardBlock,
+  yardLvl,
+  yardSite,
+  type Fleet,
+} from './galaxia/flotas';
 import { build, buildBlock, colonize, colonizeBlock, colonizeCost, colonizeLabor, demolish, economy, eco, INST, instOf, instOptions, levelCost, MAX_LVL, resText, sysOutput } from './galaxia/economia';
 import { speak } from './voice';
 
@@ -43,10 +81,37 @@ function useTick() {
 }
 
 // ───────── mapa galáctico ─────────
-function GalaxyMap({ g, view, setView, sel, onPick }: { g: GState; view: View; setView: (v: View) => void; sel: string | null; onPick: (id: string) => void }) {
+/** Relleno del territorio: el color de la facción muy oscurecido (sobre él se ve su frontera en color pleno). */
+const shade = (hex: string, t: number) => {
+  const n = parseInt(hex.slice(1), 16);
+  const mix = (c: number, b: number) => Math.round(c * t + b * (1 - t));
+  return `rgb(${mix(n >> 16, 7)},${mix((n >> 8) & 255, 10)},${mix(n & 255, 15)})`;
+};
+const TERR_FILL = Object.fromEntries(Object.entries(FAC_COLOR).map(([f, c]) => [f, shade(c, 0.32)])) as Record<string, string>;
+function GalaxyMap({
+  g,
+  view,
+  setView,
+  sel,
+  onPick,
+  fleetSel,
+  onFleet,
+  aiming,
+}: {
+  g: GState;
+  view: View;
+  setView: (v: View) => void;
+  sel: string | null;
+  onPick: (id: string) => void;
+  fleetSel: string | null;
+  onFleet: (id: string) => void;
+  aiming: boolean;
+}) {
   const gal = galaxy(g);
   const ex = useMemo(() => new Set(g.explored), [g.explored.length, g.turn]);
-  const vis = useMemo(() => visibleSet(g), [g.turn, g.probes.length, g.explored.length]);
+  const vis = visibleSet(g);
+  const fleets = fl(g).fleets;
+  const patrols = fl(g).patrols.filter((p) => vis.has(p.at));
   const svg = useRef<SVGSVGElement>(null);
   const drag = useRef<{ x: number; y: number; vx: number; vy: number; moved: boolean } | null>(null);
   const h = view.w * ASPECT;
@@ -104,6 +169,21 @@ function GalaxyMap({ g, view, setView, sel, onPick }: { g: GState; view: View; s
         if (d && !d.moved) {
           // clic: el sistema más cercano al puntero
           const p = toWorld(e.clientX, e.clientY);
+          // primero las flotas (si no se está eligiendo destino)
+          if (!aiming) {
+            let fb: Fleet | null = null;
+            let fd = (14 / p.s) ** 2;
+            for (const f of fleets) {
+              const q = fleetPos(g, f);
+              const off = f.prog ? 0 : 12 / p.s;
+              const dd = (q.x + off - p.x) ** 2 + (q.y - off - p.y) ** 2;
+              if (dd < fd) {
+                fd = dd;
+                fb = f;
+              }
+            }
+            if (fb) return onFleet(fb.id);
+          }
           let best: Sys | null = null;
           let bd = (22 / p.s) ** 2 + 18 ** 2;
           for (const s of gal.systems) {
@@ -134,6 +214,48 @@ function GalaxyMap({ g, view, setView, sel, onPick }: { g: GState; view: View; s
       <rect x={0} y={0} width={GW} height={GH} fill="url(#gx-grid)" />
       {/* bruma de la zona muerta */}
       <circle cx={GW / 2} cy={GH * 0.42} r={520} fill="url(#gx-neb)" />
+      {/* territorios: la unión de las áreas de influencia de cada facción (sistemas, corredores por sus rutas y los
+          triángulos entre vecinos), con su frontera en color pleno */}
+      {(['imperio', 'tau', 'orkos', 'anarquia'] as const).map((f) => {
+        const ownerSeen = (id: string) => (ex.has(id) ? (vis.has(id) ? ownerOf(g, id) : g.known[id]) : undefined);
+        const mine = gal.systems.filter((s) => ownerSeen(s.id) === f);
+        if (!mine.length) return null;
+        const set = new Set(mine.map((s) => s.id));
+        const rad = (s: Sys) => 46 + Math.min(6, garrisonOf(g, s.id)) * 3 + (s.capital ? 34 : 0);
+        const links = gal.lanes.filter((l) => l.kind !== 'salto' && set.has(l.a) && set.has(l.b));
+        // huecos entre vecinos: triángulos y cuadriláteros de sistemas propios conectados
+        const nbOf = (id: string) => gal.adj[id].filter((l) => l.kind !== 'salto' && set.has(other(l, id))).map((l) => other(l, id));
+        const tris: Sys[][] = [];
+        for (const s of mine) {
+          const nb = nbOf(s.id);
+          for (let i = 0; i < nb.length; i++)
+            for (let j = i + 1; j < nb.length; j++) {
+              const [a, b] = [nb[i], nb[j]];
+              if (s.id < a && s.id < b && nbOf(a).includes(b)) tris.push([s, gal.byId[a], gal.byId[b]]);
+              for (const c of nbOf(a)) if (c !== s.id && c !== b && nbOf(b).includes(c) && s.id < c) tris.push([s, gal.byId[a], gal.byId[c], gal.byId[b]]);
+            }
+        }
+        const edge = 2.5 * Math.max(0.6, k);
+        const layer = (fill: string, grow: number) => (
+          <>
+            {mine.map((s) => (
+              <circle key={s.id} cx={s.x} cy={s.y} r={rad(s) + grow} fill={fill} />
+            ))}
+            {links.map((l) => (
+              <line key={l.id} x1={gal.byId[l.a].x} y1={gal.byId[l.a].y} x2={gal.byId[l.b].x} y2={gal.byId[l.b].y} stroke={fill} strokeWidth={80 + grow * 2} strokeLinecap="round" />
+            ))}
+            {tris.map((t) => (
+              <polygon key={t.map((x) => x.id).join()} points={t.map((x) => `${x.x},${x.y}`).join(' ')} fill={fill} stroke={fill} strokeWidth={grow * 2} strokeLinejoin="round" />
+            ))}
+          </>
+        );
+        return (
+          <g key={f} opacity={0.5} style={{ pointerEvents: 'none' }}>
+            {layer(FAC_COLOR[f], edge)}
+            {layer(TERR_FILL[f], 0)}
+          </g>
+        );
+      })}
       {/* rutas */}
       {lanes.map((l) => {
         const a = gal.byId[l.a];
@@ -206,6 +328,66 @@ function GalaxyMap({ g, view, setView, sel, onPick }: { g: GState; view: View; s
             {labels && live && own !== 'anarquia' && garrisonOf(g, s.id) > 0 && (
               <text x={s.x} y={s.y + r + 11 * Math.max(0.55, k)} fontSize={9 * Math.max(0.55, k)} textAnchor="middle" fill="rgba(203,213,225,0.55)" style={{ pointerEvents: 'none' }}>
                 {'▮'.repeat(Math.min(6, garrisonOf(g, s.id)))}
+              </text>
+            )}
+          </g>
+        );
+      })}
+      {/* rumbo de la flota elegida */}
+      {fleets
+        .filter((f) => f.id === fleetSel && f.path.length)
+        .map((f) => {
+          const q = fleetPos(g, f);
+          const pts = [q, ...f.path.map((id) => gal.byId[id])].map((v) => `${v.x},${v.y}`).join(' ');
+          return <polyline key="ruta" points={pts} fill="none" stroke="#fde68a" strokeWidth={2 * k} strokeDasharray={`${5 * k} ${4 * k}`} opacity={0.9} style={{ pointerEvents: 'none' }} />;
+        })}
+      {/* patrullas enemigas a la vista */}
+      {patrols.map((p) => {
+        const sy = gal.byId[p.at];
+        const z = 6 * Math.max(0.6, k);
+        const x = sy.x - 12 * Math.max(0.6, k);
+        const y = sy.y + 10 * Math.max(0.6, k);
+        return (
+          <g key={p.id} style={{ pointerEvents: 'none' }}>
+            <path d={`M${x} ${y - z} L${x + z} ${y} L${x} ${y + z} L${x - z} ${y} Z`} fill={PATROL_COLOR[p.fac]} stroke="#05070a" strokeWidth={1 * k} />
+            {labels && (
+              <text x={x} y={y + z + 9 * Math.max(0.55, k)} fontSize={8 * Math.max(0.55, k)} textAnchor="middle" fill={PATROL_COLOR[p.fac]}>
+                {PATROL_NAME[p.fac]} · {p.str}
+              </text>
+            )}
+          </g>
+        );
+      })}
+      {/* tus flotas */}
+      {fleets.map((f) => {
+        const q = fleetPos(g, f);
+        const m = Math.max(0.6, k);
+        const off = f.prog ? 0 : 12 * m;
+        const x = q.x + off;
+        const y = q.y - off;
+        const next = f.path[0] ? gal.byId[f.path[0]] : null;
+        const ang = next ? (Math.atan2(next.y - q.y, next.x - q.x) * 180) / Math.PI : -90;
+        const z = 7 * m;
+        const isSel = f.id === fleetSel;
+        return (
+          <g key={f.id} transform={`translate(${x} ${y})`}>
+            <g transform={`rotate(${ang + 90})`}>
+              <path
+                d={`M0 ${-z} L${z * 0.75} ${z * 0.8} L0 ${z * 0.35} L${-z * 0.75} ${z * 0.8} Z`}
+                fill={KIND_INFO[fleetKind(f)].color}
+                stroke={isSel ? '#fff' : '#05070a'}
+                strokeWidth={(isSel ? 2 : 1) * k}
+              />
+            </g>
+            {(labels || isSel) && (
+              <text y={-z - 3 * m} fontSize={9 * Math.max(0.55, k)} textAnchor="middle" fill="#fde68a" style={{ pointerEvents: 'none' }}>
+                {f.name}
+                {shipCount(f) > 1 ? ` ×${shipCount(f)}` : ''}
+              </text>
+            )}
+            {f.wait && (
+              <text x={z} y={z} fontSize={10 * m} style={{ pointerEvents: 'none' }}>
+                ⏸
               </text>
             )}
           </g>
@@ -368,7 +550,7 @@ function BodyCard({ g, s, b }: { g: GState; s: Sys; b: Body }) {
   );
 }
 
-function SystemPanel({ g, s, body, setBody, onLane }: { g: GState; s: Sys; body: string | null; setBody: (id: string) => void; onLane: (l: Lane) => void }) {
+function SystemPanel({ g, s, body, setBody, onLane, onFleet }: { g: GState; s: Sys; body: string | null; setBody: (id: string) => void; onLane: (l: Lane) => void; onFleet: (id: string) => void }) {
   const gal = galaxy(g);
   const vis = visibleSet(g);
   const known = isExplored(g, s.id);
@@ -403,6 +585,8 @@ function SystemPanel({ g, s, body, setBody, onLane }: { g: GState; s: Sys; body:
             <div>🌀 Corrupción{bar(s.corruption, '#a855f7')}</div>
           </div>
           {own === 'anarquia' && <SysEconomy g={g} s={s} />}
+          {live && <FleetsHere g={g} s={s} onFleet={onFleet} />}
+          {own === 'anarquia' && <Yard g={g} s={s} />}
           {live && own !== 'anarquia' && <div className="text-[12px]">Guarnición: {'▮'.repeat(garrisonOf(g, s.id)) || 'ninguna'}</div>}
           {b ? <BodyCard g={g} s={s} b={b} /> : <div className="text-[11px] text-slate-500">Pulsa un planeta, cinturón o anomalía en el mapa orbital.</div>}
           <div className="text-[11px] uppercase tracking-wider text-slate-400">Rutas</div>
@@ -463,8 +647,241 @@ function SysEconomy({ g, s }: { g: GState; s: Sys }) {
         </div>
       )}
       <div className={net ? 'text-slate-400' : 'text-amber-300'}>
-        {net ? 'Unido a Roca Negra: lo producido llega a la reserva.' : `Sin conexión con Roca Negra: se acumula aquí${stock ? ` (${resText(stock)})` : ''}. Hará falta un convoy.`}
+        {net
+          ? 'Unido a Roca Negra: lo producido llega a la reserva.'
+          : `Sin conexión segura con Roca Negra (rutas con Amenaza mayor de 3): se acumula aquí${stock ? ` (${resText(stock)})` : ''}. Hará falta un convoy.`}
       </div>
+    </div>
+  );
+}
+
+function FleetsHere({ g, s, onFleet }: { g: GState; s: Sys; onFleet: (id: string) => void }) {
+  const here = fl(g).fleets.filter((f) => f.at === s.id && !f.prog);
+  const enemies = fl(g).patrols.filter((p) => p.at === s.id);
+  if (!here.length && !enemies.length) return null;
+  return (
+    <div className="space-y-0.5 text-[12px]">
+      {here.map((f) => (
+        <button key={f.id} onClick={() => onFleet(f.id)} className="flex w-full items-center gap-1.5 rounded px-1 text-left hover:bg-white/5">
+          <span style={{ color: KIND_INFO[fleetKind(f)].color }}>▲</span>
+          <b>{f.name}</b>
+          <span className="truncate text-slate-400">{fleetText(f)}</span>
+        </button>
+      ))}
+      {enemies.map((p) => (
+        <div key={p.id} className="flex items-center gap-1.5 px-1">
+          <span style={{ color: PATROL_COLOR[p.fac] }}>◆</span>
+          <span>
+            {PATROL_NAME[p.fac]} <span className="text-slate-400">· fuerza {p.str}</span>
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Yard({ g, s }: { g: GState; s: Sys }) {
+  const [msg, setMsg] = useState('');
+  useEffect(() => setMsg(''), [s.id]);
+  const lvl = yardLvl(g, s.id);
+  const site = yardSite(g, s.id);
+  const home = galaxy(g).home === s.id;
+  if (!site && !home) return null;
+  const y = fl(g).yards[s.id];
+  const yb = yardBlock(g, s.id);
+  const rb = recruitBlock(g);
+  return (
+    <div data-tour="yard" className="space-y-1 rounded-lg border border-sky-700/30 bg-sky-950/20 p-1.5 text-[12px]">
+      {site && (
+        <>
+          <div className="flex items-center gap-2">
+            <b className="text-sky-200">⚓ Astillero {lvl ? `nivel ${lvl}` : ''}</b>
+            <span className="text-[11px] text-slate-400">{site}</span>
+            {lvl < 3 && (
+              <button
+                disabled={!!yb}
+                title={yb ?? ''}
+                onClick={() => setMsg(buildYard(s.id) ?? (lvl ? 'Astillero ampliado.' : 'Astillero construido.'))}
+                className="ml-auto rounded border border-sky-500/40 px-1.5 text-[11px] text-sky-100 hover:bg-sky-900/50 disabled:opacity-35"
+              >
+                {lvl ? '⬆ ampliar' : '＋ construir'} ({bagText(YARD_COST[lvl + 1])}, {YARD_LABOR[lvl + 1]} 👥)
+              </button>
+            )}
+          </div>
+          {y?.queue.length ? <div className="text-[11px] text-slate-300">En grada: {y.queue.map((b) => `${SHIPS[b.cls].name} (${b.left} t)`).join(' · ')}</div> : null}
+          {lvl > 0 && (
+            <div className="flex flex-wrap gap-1">
+              {SHIP_ORDER.map((c) => {
+                const d = SHIPS[c];
+                const why = shipBlock(g, s.id, c);
+                if (d.yard > lvl) return null;
+                return (
+                  <button
+                    key={c}
+                    disabled={!!why}
+                    onClick={() => setMsg(orderShip(s.id, c) ?? `${d.name} en grada: ${d.turns} turnos.`)}
+                    title={`${d.text}\nCoste: ${bagText(d.cost)} · ${d.labor} 👥 de tripulación · ${d.turns} turnos\n${d.cargo ? `Bodega ${d.cargo} · ` : ''}${d.troops ? `${d.troops} escuadras · ` : ''}Armada ${d.armada} · velocidad ${d.speed}${why ? `\n✗ ${why}` : ''}`}
+                    className="rounded border px-1.5 py-0.5 text-[11px] hover:bg-white/10 disabled:opacity-35"
+                    style={{ borderColor: KIND_INFO[d.kind].color + '66', color: KIND_INFO[d.kind].color }}
+                  >
+                    {KIND_INFO[d.kind].sign} {d.name}
+                  </button>
+                );
+              })}
+              {lvl < 3 && (
+                <span className="text-[10px] text-slate-500">Amplía el astillero para {lvl === 1 ? 'destructores, barcazas y grandes cargueros' : 'fragatas con cazas y cruceros de asalto'}.</span>
+              )}
+            </div>
+          )}
+        </>
+      )}
+      {home && (
+        <div className="flex items-center gap-2">
+          <span>
+            🪖 Escuadras en Roca Negra: <b>{fl(g).troops}</b>
+          </span>
+          <button
+            disabled={!!rb}
+            title={rb ?? ''}
+            onClick={() => setMsg(recruit() ?? 'Una escuadra más jura la causa.')}
+            className="ml-auto rounded border border-red-500/40 px-1.5 text-[11px] text-red-100 hover:bg-red-900/50 disabled:opacity-35"
+          >
+            ＋ reclutar ({bagText(TROOP_COST)}, {TROOP_LABOR} 👥)
+          </button>
+        </div>
+      )}
+      {msg && <div className="text-[11px] text-sky-200">{msg}</div>}
+    </div>
+  );
+}
+
+function FleetPanel({ g, f, onAim, onPick }: { g: GState; f: Fleet; onAim: (kind: 'move' | 'convoy') => void; onPick: (id: string) => void }) {
+  const gal = galaxy(g);
+  const [msg, setMsg] = useState('');
+  useEffect(() => setMsg(''), [f.id]);
+  const kind = fleetKind(f);
+  const atHome = f.at === gal.home && !f.prog;
+  const mates = fl(g).fleets.filter((o) => o !== f && o.at === f.at && !o.prog && !f.prog);
+  const dest = f.path.length ? gal.byId[f.path[f.path.length - 1]] : null;
+  const btn = 'rounded-lg border px-2 py-1 text-[12px] font-bold hover:bg-white/10 disabled:opacity-35';
+  return (
+    <div className="space-y-2 text-[12px]">
+      <div>
+        <div className="font-display text-lg font-bold uppercase" style={{ color: KIND_INFO[kind].color }}>
+          {KIND_INFO[kind].sign} {f.name}
+        </div>
+        <div className="text-slate-400">
+          Flota {KIND_INFO[kind].name.toLowerCase()} · {f.prog ? `entre ${gal.byId[f.at].name} y ${gal.byId[f.path[0]].name}` : `en ${gal.byId[f.at].name}`}
+        </div>
+      </div>
+      <div className="space-y-0.5">
+        {SHIP_ORDER.filter((c) => f.ships[c]).map((c) => (
+          <div key={c} className="flex items-center gap-2">
+            <span style={{ color: KIND_INFO[SHIPS[c].kind].color }}>{KIND_INFO[SHIPS[c].kind].sign}</span>
+            <span className="flex-1">
+              {f.ships[c]} × {SHIPS[c].name}
+            </span>
+            {shipCount(f) > (f.ships[c] ?? 0) && (
+              <button
+                onClick={() => setMsg(splitFleet(f.id, c) ?? 'Separadas en una flota nueva.')}
+                className="text-[10px] text-slate-500 hover:text-sky-300"
+                title="Separar estas naves en otra flota"
+              >
+                separar
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+      <div className="grid grid-cols-2 gap-x-3 text-[11px] text-slate-300">
+        <div>⚔ Armada {armada(f)}</div>
+        <div>➤ Velocidad {speedOf(f)}</div>
+        {cargoCap(f) > 0 && (
+          <div className="col-span-2">
+            📦 Bodega {cargoOf(f)}/{cargoCap(f)} {cargoOf(f) ? `(${resText(f.cargo)})` : ''}
+          </div>
+        )}
+        {troopCap(f) > 0 && (
+          <div className="col-span-2">
+            🪖 Escuadras {f.troops}/{troopCap(f)}
+          </div>
+        )}
+      </div>
+      {dest && (
+        <div className="text-amber-200">
+          ➤ Rumbo a {dest.name} ({f.path.length} salto{f.path.length > 1 ? 's' : ''}){f.convoy ? ` · convoy ${gal.byId[f.convoy.a].name} ⇄ Roca Negra` : ''}
+        </div>
+      )}
+      {!dest && f.convoy && <div className="text-amber-200">Convoy {gal.byId[f.convoy.a].name} ⇄ Roca Negra</div>}
+      {f.wait && <div className="rounded border border-amber-600/40 bg-amber-950/30 p-1.5 text-amber-200">⏸ {f.wait}</div>}
+      <div className="flex flex-wrap gap-1">
+        <button
+          className={`${btn} border-amber-500/50 text-amber-200`}
+          disabled={!!f.prog}
+          onClick={() => onAim('move')}
+          title={f.prog ? 'Espera a que llegue al siguiente sistema' : 'Elige el destino en el mapa'}
+        >
+          ➤ Mover
+        </button>
+        {cargoCap(f) > 0 && (
+          <button
+            className={`${btn} border-yellow-500/50 text-yellow-200`}
+            onClick={() => onAim('convoy')}
+            title="Elige un sistema tuyo aislado: el convoy irá y vendrá trayendo lo que se acumula allí"
+          >
+            📦 Convoy
+          </button>
+        )}
+        {(f.path.length > 0 || f.convoy) && (
+          <button className={`${btn} border-slate-500/50 text-slate-300`} onClick={() => stopFleet(f.id)}>
+            ■ Parar
+          </button>
+        )}
+        <button className={`${btn} border-slate-500/50 text-slate-300`} onClick={() => onPick(f.at)}>
+          ◎ Sistema
+        </button>
+      </div>
+      <div className="flex items-center gap-2 text-[11px]">
+        <span className="text-slate-400">Rumbo:</span>
+        {(['discreto', 'rapido'] as const).map((m) => (
+          <button key={m} onClick={() => setMode(f.id, m)} className={`rounded px-1.5 ${f.mode === m ? 'bg-white/15 text-white' : 'text-slate-400 hover:text-white'}`}>
+            {m === 'discreto' ? '🤫 discreto' : '⚡ rápido'}
+          </button>
+        ))}
+      </div>
+      <div className="text-[10px] text-slate-500">
+        Discreto evita las rutas con alarma (sube menos la Amenaza); rápido va por el camino más corto. Los cargueros no zarpan por una ruta cuya Amenaza supere su Armada: dales escolta uniéndoles
+        naves de combate. El resto de naves sí van, pero arriesgan perder alguna.
+      </div>
+      {troopCap(f) > 0 && atHome && (
+        <div className="flex gap-1">
+          <button className={`${btn} border-sky-500/50 text-sky-200`} onClick={() => setMsg(embark(f.id, true) ?? 'Escuadras a bordo.')}>
+            🪖 Embarcar
+          </button>
+          {f.troops > 0 && (
+            <button className={`${btn} border-slate-500/50 text-slate-300`} onClick={() => setMsg(embark(f.id, false) ?? 'Escuadras en tierra.')}>
+              Desembarcar
+            </button>
+          )}
+        </div>
+      )}
+      {mates.length > 0 && (
+        <div className="space-y-0.5">
+          <div className="text-[11px] uppercase tracking-wider text-slate-400">En el mismo sistema</div>
+          {mates.map((o) => (
+            <div key={o.id} className="flex items-center gap-2">
+              <span style={{ color: KIND_INFO[fleetKind(o)].color }}>▲</span>
+              <span className="flex-1 truncate">
+                {o.name} <span className="text-slate-400">· {fleetText(o)}</span>
+              </span>
+              <button onClick={() => setMsg(mergeFleets(f.id, o.id) ?? `${o.name} se une a ${f.name}.`)} className="text-[11px] text-sky-300 hover:text-sky-100">
+                unir
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      {msg && <div className="text-sky-200">{msg}</div>}
     </div>
   );
 }
@@ -547,10 +964,11 @@ function CirceChat() {
   );
 }
 
-type Menu = 'estado' | 'recursos' | 'leyenda' | 'parte';
+type Menu = 'estado' | 'recursos' | 'flotas' | 'leyenda' | 'parte';
 const MENUS: { id: Menu; label: string; w: number }[] = [
   { id: 'estado', label: '⚑ Estado', w: 340 },
   { id: 'recursos', label: '⛁ Recursos', w: 320 },
+  { id: 'flotas', label: '🚀 Flotas', w: 420 },
   { id: 'leyenda', label: '🗺 Leyenda', w: 460 },
   { id: 'parte', label: '📜 Parte', w: 540 },
 ];
@@ -564,6 +982,8 @@ export default function Galaxia({ onClose }: { onClose: () => void }) {
   const [sys, setSys] = useState<string | null>(null); // sistema abierto (mapa orbital)
   const [body, setBody] = useState<string | null>(null);
   const [lane, setLane] = useState<Lane | null>(null);
+  const [fleet, setFleet] = useState<string | null>(null);
+  const [aim, setAim] = useState<{ id: string; kind: 'move' | 'convoy' } | null>(null);
   const [side, setSide] = useState<'circe' | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
   const [menuX, setMenuX] = useState(0);
@@ -591,19 +1011,36 @@ export default function Galaxia({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || tour) return;
-      if (menu) setMenu(null);
+      if (aim) setAim(null);
+      else if (menu) setMenu(null);
+      else if (fleet) setFleet(null);
       else if (sys) setSys(null);
       else if (lane || side) (setLane(null), setSide(null));
     };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
-  }, [menu, sys, lane, side, tour]);
+  }, [menu, sys, lane, side, tour, aim, fleet]);
   const pick = (id: string) => {
+    if (aim) {
+      const err = aim.kind === 'move' ? moveFleet(aim.id, id) : setConvoy(aim.id, id);
+      setAim(null);
+      setNotes([err ?? (aim.kind === 'move' ? `➤ Rumbo fijado a ${gal.byId[id].name}.` : `📦 Convoy entre ${gal.byId[id].name} y Roca Negra.`)]);
+      return;
+    }
+    setFleet(null);
     setSys(id);
     setBody(null);
     setLane(null);
     setMenu(null);
   };
+  const pickFleet = (id: string) => {
+    setFleet(id);
+    setSys(null);
+    setLane(null);
+    setMenu(null);
+    setSide(null);
+  };
+  const fo = fleet ? fleetById(g, fleet) : undefined;
   const zoomBy = (k: number) => setView((v) => ({ w: Math.max(260, Math.min(GW * 1.1, v.w * k)), x: v.x + (v.w - v.w * k) / 2, y: v.y + ((v.w - v.w * k) * ASPECT) / 2 }));
   const homeView = () => setView({ w: 760, x: home.x - 380, y: home.y - 380 * ASPECT });
 
@@ -623,7 +1060,7 @@ export default function Galaxia({ onClose }: { onClose: () => void }) {
     {
       target: 'map',
       title: 'Niebla de guerra',
-      text: 'Solo ves tus sistemas y los vecinos a un salto. Lo que exploraste antes se recuerda en gris, con el último dato que tuviste. Las estrellas tenues son sistemas que nadie ha visto aún.',
+      text: 'Solo ves tus sistemas y los vecinos a un salto. Cada facción tiene su territorio sombreado con su color: sus sistemas y su área de influencia. Lo que exploraste antes se recuerda en gris, con el último dato que tuviste. Las estrellas tenues son sistemas que nadie ha visto aún.',
       before: homeView,
     },
     {
@@ -651,9 +1088,27 @@ export default function Galaxia({ onClose }: { onClose: () => void }) {
       before: () => openMenu('recursos'),
     },
     {
+      target: 'map',
+      title: 'Tus flotas',
+      text: 'Los triángulos son tus flotas: amarillas las civiles, azules las de transporte, rojas las de combate. Púlsalas para darles órdenes: mover, montar un convoy, unir o separar naves. Los rombos son patrullas enemigas y piratas: solo los ves si están al alcance de tus sistemas, flotas o sondas.',
+      before: () => (setSys(null), openMenu(null), homeView()),
+    },
+    {
+      target: ['m-flotas', 'panel'],
+      title: 'Flotas y astilleros',
+      text: 'Aquí tienes todas tus flotas y astilleros. Las naves se construyen en astilleros sobre mundos forja, volcánicos, mineros o asteroides ricos: primero corbetas, cargueros y lanzaderas; ampliando, destructores y barcazas; y al final fragatas con cazas y cruceros de asalto. Cada nave necesita tripulación de tu mano de obra.',
+      before: () => openMenu('flotas'),
+    },
+    {
+      target: 'map',
+      title: 'Convoyes y Amenaza',
+      text: 'Lo que producen tus sistemas aislados lo traen los convoyes. Pero los cargueros no zarpan por una ruta cuya Amenaza supere su Armada: escóltalo con naves de combate. Y cuidado: cada ruta vigilada que uses sube la Amenaza imperial. Ve en modo discreto si no quieres que te encuentren.',
+      before: () => openMenu(null),
+    },
+    {
       target: 'fin',
       title: 'Fin de turno',
-      text: 'Cuando hayas dado tus órdenes, pulsa Fin de turno: se cosecha lo producido, comen las colonias, llegan voluntarios, las sondas se gastan y la galaxia se mueve.',
+      text: 'Cuando hayas dado tus órdenes, pulsa Fin de turno: se cosecha lo producido, comen las colonias, llegan voluntarios, se botan naves, las flotas avanzan, las patrullas se mueven y las sondas se gastan.',
       before: () => openMenu(null),
     },
     { target: 'circe', title: 'Circe', text: 'Pulsa mi insignia y hablamos de por dónde explorar. Y el Templo sigue arriba: los dioses lo ven todo.' },
@@ -741,7 +1196,7 @@ export default function Galaxia({ onClose }: { onClose: () => void }) {
                 </div>
               )
             ) : (
-              <GalaxyMap g={g} view={view} setView={setView} sel={lane ? null : sys} onPick={pick} />
+              <GalaxyMap g={g} view={view} setView={setView} sel={lane ? null : sys} onPick={pick} fleetSel={fleet} onFleet={pickFleet} aiming={!!aim} />
             )}
           </div>
 
@@ -787,7 +1242,11 @@ export default function Galaxia({ onClose }: { onClose: () => void }) {
                       Explorados <b>{ex.size}</b> ({Math.round((ex.size / gal.systems.length) * 100)} %)
                     </div>
                     <div>
-                      Amenaza imperial <b>{g.threat}</b>
+                      Amenaza imperial <b>{g.threat}</b>{' '}
+                      <span className="text-[11px] text-slate-500">{g.threat < 10 ? '· no te ven' : g.threat < 20 ? '· sospechan: algunas patrullas te buscan' : '· te cazan'}</span>
+                    </div>
+                    <div className="text-[11px] text-slate-500">
+                      Sube cada vez que tus flotas usan rutas con alarma o destruyen patrullas; baja 1 por turno. Con Amenaza alta, la Armada imperial patrulla hacia tus fronteras.
                     </div>
                     <div className="text-[11px] text-slate-500">Galaxia nº {g.seed}</div>
                     <button
@@ -822,6 +1281,40 @@ export default function Galaxia({ onClose }: { onClose: () => void }) {
                     </div>
                   </div>
                 )}
+                {menu === 'flotas' && (
+                  <div className="space-y-1">
+                    {fl(g).fleets.map((f) => (
+                      <button
+                        key={f.id}
+                        onClick={() => {
+                          const q = fleetPos(g, f);
+                          setView((v) => ({ ...v, x: q.x - v.w / 2, y: q.y - (v.w * ASPECT) / 2 }));
+                          pickFleet(f.id);
+                        }}
+                        className="flex w-full items-center gap-2 rounded px-1 py-0.5 text-left hover:bg-white/5"
+                      >
+                        <span style={{ color: KIND_INFO[fleetKind(f)].color }}>▲</span>
+                        <span className="flex-1">
+                          <b>{f.name}</b> <span className="text-[11px] text-slate-400">{fleetText(f)}</span>
+                          <div className="text-[11px] text-slate-500">
+                            {gal.byId[f.at].name}
+                            {f.path.length ? ` ➤ ${gal.byId[f.path[f.path.length - 1]].name}` : ''}
+                            {f.convoy ? ' · convoy' : ''}
+                            {f.wait ? ' · ⏸ parada' : ''}
+                          </div>
+                        </span>
+                        <span className="text-[11px] text-slate-400">⚔ {armada(f)}</span>
+                      </button>
+                    ))}
+                    {!fl(g).fleets.length && <div className="text-slate-400">No te queda ninguna flota. Construye naves en un astillero.</div>}
+                    <div className="border-t border-white/10 pt-1 text-[11px] text-slate-500">
+                      Astilleros:{' '}
+                      {Object.entries(fl(g).yards)
+                        .map(([id, y]) => `${gal.byId[id].name} (nivel ${y.lvl}${y.queue.length ? `, ${y.queue.length} en grada` : ''})`)
+                        .join(' · ') || 'ninguno'}
+                    </div>
+                  </div>
+                )}
                 {menu === 'leyenda' && (
                   <div className="space-y-2">
                     <div className="grid grid-cols-2 gap-1">
@@ -833,6 +1326,15 @@ export default function Galaxia({ onClose }: { onClose: () => void }) {
                       ))}
                       <div className="flex items-center gap-2 text-[12px]">
                         <span className="inline-block h-3 w-3 rounded-full border border-dashed border-fuchsia-500" /> Fenómeno de la disformidad
+                      </div>
+                      <div className="flex items-center gap-2 text-[12px]">
+                        <span className="text-yellow-300">▲</span>
+                        <span className="text-sky-300">▲</span>
+                        <span className="text-red-400">▲</span> Tus flotas: civil, transporte, combate
+                      </div>
+                      <div className="flex items-center gap-2 text-[12px]">
+                        <span style={{ color: '#E2B865' }}>◆</span>
+                        <span style={{ color: '#c084fc' }}>◆</span> Patrullas enemigas y piratas (solo a la vista)
                       </div>
                     </div>
                     <div className="space-y-1">
@@ -863,23 +1365,39 @@ export default function Galaxia({ onClose }: { onClose: () => void }) {
             </>
           )}
 
-          {(s || lane || side) && (
+          {(s || lane || side || fo) && (
             <div
               data-tour="side"
               className="absolute bottom-2 right-2 top-2 z-[5] flex w-[min(380px,calc(100%-1rem))] flex-col rounded-xl border border-white/10 bg-[#0E1318]/95 shadow-2xl backdrop-blur"
             >
               <div className="flex items-center gap-2 border-b border-white/10 px-3 py-1.5">
-                <span className="font-display text-xs font-bold uppercase tracking-widest text-slate-400">{side === 'circe' ? '🜏 Circe' : lane ? 'Ruta' : 'Sistema'}</span>
-                <button onClick={() => (side ? setSide(null) : lane ? setLane(null) : setSys(null))} className="ml-auto text-slate-400 hover:text-white">
+                <span className="font-display text-xs font-bold uppercase tracking-widest text-slate-400">{side === 'circe' ? '🜏 Circe' : lane ? 'Ruta' : s ? 'Sistema' : 'Flota'}</span>
+                <button onClick={() => (side ? setSide(null) : lane ? setLane(null) : s ? setSys(null) : setFleet(null))} className="ml-auto text-slate-400 hover:text-white">
                   ✕
                 </button>
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto p-3">
-                {side === 'circe' ? <CirceChat /> : lane ? <LanePanel g={g} l={lane} /> : s ? <SystemPanel g={g} s={s} body={body} setBody={setBody} onLane={(l) => setLane(l)} /> : null}
+                {side === 'circe' ? (
+                  <CirceChat />
+                ) : lane ? (
+                  <LanePanel g={g} l={lane} />
+                ) : s ? (
+                  <SystemPanel g={g} s={s} body={body} setBody={setBody} onLane={(l) => setLane(l)} onFleet={pickFleet} />
+                ) : fo ? (
+                  <FleetPanel g={g} f={fo} onAim={(kind) => (setAim({ id: fo.id, kind }), setSys(null))} onPick={pick} />
+                ) : null}
               </div>
             </div>
           )}
 
+          {aim && (
+            <div className="absolute left-1/2 top-2 z-[7] -translate-x-1/2 rounded-lg border border-amber-500/60 bg-amber-950/90 px-3 py-1.5 text-[12px] text-amber-100 shadow-lg">
+              {aim.kind === 'move' ? '➤ Elige el destino de la flota en el mapa' : '📦 Elige el sistema tuyo de donde el convoy recogerá la carga'} ·{' '}
+              <button onClick={() => setAim(null)} className="underline">
+                cancelar
+              </button>
+            </div>
+          )}
           {notes.length > 0 && (
             <div className="pointer-events-none absolute bottom-2 left-2 z-[4] flex max-w-[min(520px,60%)] flex-col items-start gap-1.5">
               {notes.map((n, i) => (
@@ -890,7 +1408,7 @@ export default function Galaxia({ onClose }: { onClose: () => void }) {
             </div>
           )}
 
-          <div className={`absolute bottom-2 z-[6] ${s || lane || side ? 'right-[min(396px,calc(100%-1rem))]' : 'right-2'}`}>
+          <div className={`absolute bottom-2 z-[6] ${s || lane || side || fo ? 'right-[min(396px,calc(100%-1rem))]' : 'right-2'}`}>
             <button
               data-tour="circe"
               onClick={() => setSide(side === 'circe' ? null : 'circe')}
