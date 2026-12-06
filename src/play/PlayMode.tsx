@@ -40,7 +40,8 @@ import {
 import * as sfx from './sfx';
 
 interface Props {
-  onExit: () => void;
+  onExit: () => void; // al tutorial
+  onAdvanced?: () => void; // al simulador completo
 }
 
 const FRIENDLY_INFO = Object.fromEntries(BOARD_UNITS.map((u) => [u.id, u]));
@@ -85,7 +86,7 @@ interface Replay {
   playing: boolean;
 }
 
-export default function PlayMode({ onExit }: Props) {
+export default function PlayMode({ onExit, onAdvanced }: Props) {
   const [chronicle, setChronicle] = useState<Chronicle>(() => loadChronicle());
   const [screen, setScreen] = useState<'setup' | 'play'>('setup');
   const [difficulty, setDifficulty] = useState<Difficulty>('veterano');
@@ -630,6 +631,7 @@ export default function PlayMode({ onExit }: Props) {
           setFilms(loadFilms());
         }}
         onExit={onExit}
+        onAdvanced={onAdvanced}
         onRename={(id, name) => {
           const ch = { ...chronicle, units: { ...chronicle.units, [id]: { ...chronicle.units[id], name } } };
           saveChronicle(ch);
@@ -1181,6 +1183,7 @@ function Setup({
   films,
   onForgetFilms,
   onExit,
+  onAdvanced,
   onRename,
 }: {
   chronicle: Chronicle;
@@ -1198,6 +1201,7 @@ function Setup({
   films: ReturnType<typeof loadFilms>;
   onForgetFilms: () => void;
   onExit: () => void;
+  onAdvanced?: () => void;
   onRename: (id: string, name: string) => void;
 }) {
   const b = chronicle.battles;
@@ -1212,18 +1216,36 @@ function Setup({
         <div className="relative mb-6 flex h-48 items-end justify-between overflow-hidden rounded-2xl border border-white/10 p-5">
           <img src={BANNER_ART} alt="" className="absolute inset-0 h-full w-full object-cover object-[50%_35%]" />
           <div className="absolute inset-0 bg-gradient-to-t from-[#0E1318] via-[#0E1318]/40 to-transparent" />
-          <div className="relative font-display text-3xl font-bold uppercase tracking-wider text-red-400 drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">
-            Partida libre <span className="text-slate-200">· Anarchist Wind contra {sc.faction}</span>
+          <div className="relative drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">
+            <div className="font-display text-sm font-bold uppercase tracking-[0.35em] text-slate-300">The Anarchist Wind</div>
+            <div className="font-display text-3xl font-bold uppercase tracking-wider text-red-400">
+              Partida libre <span className="text-slate-200">· contra {sc.faction}</span>
+            </div>
           </div>
-          <button
-            onClick={() => {
-              sfx.stopMusic();
-              onExit();
-            }}
-            className="relative rounded-lg border border-white/15 bg-black/50 px-3 py-1.5 text-sm text-slate-200 hover:bg-white/10"
-          >
-            ← Volver al tutorial
-          </button>
+          <div className="relative flex flex-wrap justify-end gap-2">
+            <button
+              onClick={() => {
+                sfx.stopMusic();
+                onExit();
+              }}
+              className="rounded-lg border border-emerald-500/50 bg-emerald-950/70 px-3 py-1.5 text-sm font-bold text-emerald-200 hover:bg-emerald-900"
+              title="Aprende a jugar paso a paso"
+            >
+              🎓 Tutorial
+            </button>
+            {onAdvanced && (
+              <button
+                onClick={() => {
+                  sfx.stopMusic();
+                  onAdvanced();
+                }}
+                className="rounded-lg border border-white/15 bg-black/50 px-3 py-1.5 text-sm text-slate-200 hover:bg-white/10"
+                title="El simulador completo de combate"
+              >
+                ⚙ Simulador avanzado
+              </button>
+            )}
+          </div>
         </div>
 
         {saved && (

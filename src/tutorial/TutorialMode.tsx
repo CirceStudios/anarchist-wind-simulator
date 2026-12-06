@@ -266,7 +266,7 @@ export default function TutorialMode({ onExit, onPlay }: Props) {
           </button>
           {onPlay && (
             <button onClick={onPlay} className="rounded-lg bg-red-600 px-3 py-1 text-xs font-bold text-white hover:bg-red-500">
-              ⚔ Partida libre
+              ← Inicio
             </button>
           )}
           <button onClick={onExit} className="rounded-lg border border-white/15 px-3 py-1 text-xs text-slate-300 hover:bg-white/10">
