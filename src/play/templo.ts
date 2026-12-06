@@ -165,7 +165,8 @@ export async function listCrusades(): Promise<SlotMeta[]> {
   await flushTemple();
   try {
     const r = await fetch('/api/cruzadas', { cache: 'no-store' });
-    return r.ok ? ((await r.json()) as SlotMeta[]) : [];
+    const j = r.ok ? ((await r.json()) as unknown) : null;
+    return Array.isArray(j) ? (j as SlotMeta[]) : [];
   } catch {
     return [];
   }

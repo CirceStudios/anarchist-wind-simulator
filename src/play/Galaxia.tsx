@@ -505,20 +505,21 @@ function GalaxyMap({
         // las flotas aparcadas en el mismo sistema se reparten alrededor de la estrella
         const parked = f.prog ? [] : fleets.filter((o) => !o.prog && o.at === f.at);
         const idx = parked.indexOf(f);
-        const a_ = ((-45 + idx * 50) * Math.PI) / 180;
-        const x = f.prog ? q.x : q.x + Math.cos(a_) * 17 * m;
-        const y = f.prog ? q.y : q.y + Math.sin(a_) * 17 * m;
+        const a_ = ((-45 + idx * 58) * Math.PI) / 180;
+        const x = f.prog ? q.x : q.x + Math.cos(a_) * 30 * m;
+        const y = f.prog ? q.y : q.y + Math.sin(a_) * 30 * m;
         const crowd = parked.length > 1;
         const next = f.path[0] ? gal.byId[f.path[0]] : null;
         const ang = next ? (Math.atan2(next.y - q.y, next.x - q.x) * 180) / Math.PI : -90;
         const z = 7 * m;
+        const R = z * 2.3; // radio de la insignia con foto
         const isSel = f.id === fleetSel;
         return (
           <g key={f.id} transform={`translate(${x} ${y})`}>
             <ShipBadge
               cls={flagship(f)}
               id={`g${f.id}`}
-              r={z * 1.25}
+              r={R}
               color={KIND_INFO[fleetKind(f)].color}
               sel={isSel}
               stroke={k}
@@ -535,11 +536,11 @@ function GalaxyMap({
             />
             {next && (
               <g transform={`rotate(${ang + 90})`} style={{ pointerEvents: 'none' }}>
-                <path d={`M0 ${-z * 1.25 - 5 * m} L${3 * m} ${-z * 1.25 - 1 * m} L${-3 * m} ${-z * 1.25 - 1 * m} Z`} fill={KIND_INFO[fleetKind(f)].color} />
+                <path d={`M0 ${-R - 6 * m} L${3.5 * m} ${-R - 1 * m} L${-3.5 * m} ${-R - 1 * m} Z`} fill={KIND_INFO[fleetKind(f)].color} />
               </g>
             )}
             {(isSel || (labels && !crowd) || (labels && idx === 0)) && (
-              <text y={-z - 3 * m} fontSize={9 * Math.max(0.55, k)} textAnchor="middle" fill="#fde68a" style={{ pointerEvents: 'none' }}>
+              <text y={-R - 7 * m} fontSize={9 * Math.max(0.55, k)} textAnchor="middle" fill="#fde68a" style={{ pointerEvents: 'none' }}>
                 {crowd && !isSel ? `${parked.length} flotas` : f.name}
                 {(!crowd || isSel) && shipCount(f) > 1 ? ` ×${shipCount(f)}` : ''}
               </text>
@@ -639,14 +640,14 @@ function OrbitalMap({ g, s, body, setBody, onFleet }: { g: GState; s: Sys; body:
       ].map((f, i) => {
         const fs = Math.max(6, maxR / 34);
         const x = -maxR * 1.38;
-        const y = -maxR * 0.72 + i * fs * 2.4;
+        const y = -maxR * 0.72 + i * fs * 4.6;
         return (
           <g key={f.id} onClick={() => f.mine && onFleet(f.id)} className={f.mine ? 'cursor-pointer' : ''}>
             <g transform={`translate(${x} ${y})`}>
               <ShipBadge
                 cls={f.cls}
                 id={`o${f.id}`}
-                r={fs * 0.95}
+                r={fs * 2}
                 color={f.col}
                 stroke={fs / 10}
                 fallback={
@@ -658,7 +659,7 @@ function OrbitalMap({ g, s, body, setBody, onFleet }: { g: GState; s: Sys; body:
                 }
               />
             </g>
-            <text x={x + fs * 1.3} y={y + fs * 0.4} fontSize={fs} fill={f.mine ? '#fde68a' : f.col}>
+            <text x={x + fs * 2.6} y={y + fs * 0.4} fontSize={fs} fill={f.mine ? '#fde68a' : f.col}>
               {f.name}
             </text>
           </g>
@@ -1081,7 +1082,7 @@ function FleetsHere({ g, s, onFleet }: { g: GState; s: Sys; onFleet: (id: string
     <div className="space-y-0.5 text-[12px]">
       {here.map((f) => (
         <button key={f.id} onClick={() => onFleet(f.id)} className="flex w-full items-center gap-1.5 rounded px-1 text-left hover:bg-white/5">
-          <Foto dir="naves" k={flagship(f)} sign={<span style={{ color: KIND_INFO[fleetKind(f)].color }}>▲</span>} name={SHIPS[flagship(f)].name} className="h-6 w-8" icon />
+          <Foto dir="naves" k={flagship(f)} sign={<span style={{ color: KIND_INFO[fleetKind(f)].color }}>▲</span>} name={SHIPS[flagship(f)].name} className="h-10 w-14" icon />
           <b>{f.name}</b>
           <span className="truncate text-slate-400">{fleetText(f)}</span>
         </button>
