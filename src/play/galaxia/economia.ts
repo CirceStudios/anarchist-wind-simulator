@@ -4,10 +4,11 @@
 // Lo producido se guarda en el almacén del sistema; solo llega a tu reserva central si el sistema está unido a
 // Roca Negra por sistemas tuyos (red interna). Lo demás tendrá que viajar en convoyes (fase D).
 import { other, PLANET_TYPES, type Body, type Sys } from './gen';
+import { prodMult, safeLane, workersFlat, workersMult } from './empireo';
 import { bagText, canPay, galaxy, GRES, GRES_INFO, log, ownerOf, pay, refreshFog, save, type GRes, type GState, gstate, garrisonOf } from './estado';
 
 type Bag = Partial<Record<GRes, number>>;
-export type InstKind = 'colonia' | 'granja' | 'agua' | 'mina' | 'oro' | 'diamantes' | 'gas' | 'fundicion' | 'estacion';
+export type InstKind = 'colonia' | 'granja' | 'agua' | 'mina' | 'oro' | 'diamantes' | 'gas' | 'fundicion' | 'estacion' | 'laboratorio';
 export interface Inst {
   k: InstKind;
   lvl: number;
@@ -114,6 +115,15 @@ export const INST: Record<InstKind, InstDef> = {
     can: (b) => (b.kind === 'estacion' ? null : 'Solo en estaciones abandonadas.'),
     out: (_b, l) => ({ oro: 2 * l }),
   },
+  laboratorio: {
+    name: 'Laboratorio del Empíreo',
+    sign: '🔮',
+    text: 'Estudia la anomalía: conocimiento cada turno (más en grietas y ruinas). Algunos investigadores no vuelven a dormir.',
+    cost: { ceramita: 10, oro: 6, diamantes: 2 },
+    labor: 2,
+    can: (b) => (b.kind === 'anomalia' ? null : 'Solo sobre anomalías.'),
+    out: () => ({}),
+  },
 };
 export const MAX_LVL = 3;
 export const SAFE_LANE = 3; // Amenaza máxima de una ruta para que la red interna funcione sin convoyes
@@ -218,7 +228,7 @@ export function network(g: GState): Set<string> {
     const x = q.pop()!;
     for (const l of gal.adj[x]) {
       const o = other(l, x);
-      if (l.kind !== 'salto' && l.danger <= SAFE_LANE && !seen.has(o) && ownerOf(g, o) === 'anarquia') {
+      if (l.kind !== 'salto' && l.danger <= safeLane(g) && !seen.has(o) && ownerOf(g, o) === 'anarquia') {
         seen.add(o);
         q.push(o);
       }
@@ -242,6 +252,7 @@ export function sysOutput(g: GState, s: Sys): { out: Bag; eats: Bag; workers: nu
       if (d.eats) add(eats, d.eats(i.lvl));
       if (d.workers) workers += d.workers(b, i.lvl);
     }
+  for (const k of Object.keys(out) as GRes[]) out[k] = Math.round((out[k] ?? 0) * prodMult(k, g));
   return { out, eats, workers };
 }
 
@@ -265,6 +276,7 @@ export function economy(g: GState) {
     const v = (income[k] ?? 0) - (eats[k] ?? 0);
     if (v) net_[k] = v;
   }
+  workers = Math.round(workers * workersMult(g)) + workersFlat(g);
   return { income, stranded, eats, net: net_, workers, laborFree: eco(g).labor, laborUsed: laborUsed(g), network: net };
 }
 
@@ -292,6 +304,7 @@ export function economyTurn(g: GState): string[] {
     } else add((e.stock[s.id] ??= {}), o.out);
   }
   add(g.res, got);
+  workers = Math.round(workers * workersMult(g)) + workersFlat(g);
   // las colonias comen y beben; si falta, llegan menos voluntarios
   let hungry = false;
   for (const [k, v] of Object.entries(eats)) {

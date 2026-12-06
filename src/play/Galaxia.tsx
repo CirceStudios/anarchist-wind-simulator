@@ -23,8 +23,8 @@ import {
   launchProbe,
   mineSys,
   ownerOf,
-  PROBE_COST,
-  PROBE_TURNS,
+  probeCost,
+  probeLife,
   probeBlock,
   type GState,
   visibleSet,
@@ -70,6 +70,9 @@ import {
 } from './galaxia/flotas';
 import NavalViewer from './NavalViewer';
 import IntroCruzada from './IntroCruzada';
+import EmpireoPanel from './EmpireoPanel';
+import { emp, pendingRevelations, researchSources } from './galaxia/empireo';
+import { shipCost } from './galaxia/flotas';
 import { energyCap, energyUse, fleetTitle, installMod, modBlock, modCost } from './galaxia/flotas';
 import { MOD_MAX, MOD_ORDER, MODS, navalRank, NAVAL_RANKS, NAVAL_XP, type NavalRecord } from './galaxia/naval';
 import {
@@ -530,12 +533,13 @@ function BodyCard({ g, s, b }: { g: GState; s: Sys; b: Body }) {
           {b.pop > 0 && <div>👥 {b.pop >= 1000 ? `${(b.pop / 1000).toFixed(1)} mil millones` : `${b.pop} millones`}</div>}
         </div>
       )}
-      {mine && b.kind !== 'anomalia' && (
+      {mine && (b.kind !== 'anomalia' || have.length > 0 || instOptions(b).length > 0) && (
         <div className="space-y-1 border-t border-white/10 pt-1">
           {have.map((i) => (
             <div key={i.k} className="flex items-center gap-1">
               <span className="flex-1">
-                {INST[i.k].sign} {INST[i.k].name} <span className="text-slate-500">nv {i.lvl}</span> <span className="text-emerald-300">{resText(INST[i.k].out(b, i.lvl))}</span>
+                {INST[i.k].sign} {INST[i.k].name} <span className="text-slate-500">nv {i.lvl}</span>{' '}
+                <span className="text-emerald-300">{i.k === 'laboratorio' ? 'conocimiento 🔮' : resText(INST[i.k].out(b, i.lvl))}</span>
                 {INST[i.k].workers && <span className="text-emerald-300"> +{INST[i.k].workers!(b, i.lvl)} 👥</span>}
               </span>
               <button
@@ -644,10 +648,10 @@ function SystemPanel({ g, s, body, setBody, onLane, onFleet }: { g: GState; s: S
         <button
           disabled={!!pb}
           title={pb ?? ''}
-          onClick={() => setMsg(launchProbe(s.id) ?? `Sonda en órbita durante ${PROBE_TURNS} turnos.`)}
+          onClick={() => setMsg(launchProbe(s.id) ?? `Sonda en órbita durante ${probeLife()} turnos.`)}
           className="w-full rounded-lg border border-sky-500/50 bg-sky-950/40 px-3 py-1.5 text-[12px] font-bold text-sky-200 hover:bg-sky-900/60 disabled:opacity-40"
         >
-          📡 Lanzar sonda ({bagText(PROBE_COST)})
+          📡 Lanzar sonda ({bagText(probeCost())})
         </button>
       )}
       {msg && <div className="text-[12px] text-sky-200">{msg}</div>}
@@ -744,7 +748,7 @@ function Yard({ g, s }: { g: GState; s: Sys }) {
                     key={c}
                     disabled={!!why}
                     onClick={() => setMsg(orderShip(s.id, c) ?? `${d.name} en grada: ${d.turns} turnos.`)}
-                    title={`${d.text}\nCoste: ${bagText(d.cost)} · ${d.labor} 👥 de tripulación · ${d.turns} turnos\n${d.cargo ? `Bodega ${d.cargo} · ` : ''}${d.troops ? `${d.troops} escuadras · ` : ''}Armada ${d.armada} · velocidad ${d.speed}${why ? `\n✗ ${why}` : ''}`}
+                    title={`${d.text}\nCoste: ${bagText(shipCost(c))} · ${d.labor} 👥 de tripulación · ${d.turns} turnos\n${d.cargo ? `Bodega ${d.cargo} · ` : ''}${d.troops ? `${d.troops} escuadras · ` : ''}Armada ${d.armada} · velocidad ${d.speed}${why ? `\n✗ ${why}` : ''}`}
                     className="rounded border px-1.5 py-0.5 text-[11px] hover:bg-white/10 disabled:opacity-35"
                     style={{ borderColor: KIND_INFO[d.kind].color + '66', color: KIND_INFO[d.kind].color }}
                   >
@@ -1216,6 +1220,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
   const [prep, setPrep] = useState<{ kind: BKind; fleet: string; patrol?: string } | null>(null);
   const [viewNaval, setViewNaval] = useState<NavalRecord | null>(null);
   const [intro, setIntro] = useState(false);
+  const [empireo, setEmpireo] = useState(false);
   const [freshNaval, setFreshNaval] = useState<NavalRecord[]>([]);
   const [side, setSide] = useState<'circe' | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
@@ -1344,6 +1349,12 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
       text: 'Si una flota tuya acaba el turno junto a una patrulla, o en la órbita de un sistema enemigo con defensas, hay batalla naval: se simula sola y puedes verla entera, con cañones, misiles, cañones de riel y cazas. Las flotas ganan rango hasta ser legendarias, y en los astilleros les instalas módulos sin pasarte de energía. Con escuadras a bordo puedes abordar naves para capturarlas o asaltar planetas para liberarlos: esas batallas se juegan en el tablero, como tú elijas.',
     },
     {
+      target: 'empireo',
+      title: 'El Empíreo',
+      text: 'La disformidad también se estudia. Levanta laboratorios sobre las anomalías y manda naves científicas a los fenómenos disformes: ganarás conocimiento para el Árbol de la Anarquía, y cada fenómeno nuevo esconde un hallazgo con un dilema… a veces con un Dios Menor mirando. Con suficiente conocimiento, el Empíreo te revelará tecnologías únicas. Y cuidado: tus enemigos también investigan.',
+      before: () => openMenu(null),
+    },
+    {
       target: 'fin',
       title: 'Fin de turno',
       text: 'Cuando hayas dado tus órdenes, pulsa Fin de turno: se cosecha lo producido, comen las colonias, llegan voluntarios, se botan naves, las flotas avanzan, las patrullas se mueven y las sondas se gastan.',
@@ -1362,6 +1373,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
         </div>
       )}
       {viewNaval && <NavalViewer rec={viewNaval} onClose={() => setViewNaval(null)} />}
+      {empireo && <EmpireoPanel g={g} onClose={() => setEmpireo(false)} onNotes={(n) => setNotes(n)} />}
       {intro && <IntroCruzada onDone={() => (setIntro(false), sfx.sceneMusic('entropy'))} />}
       {prep && fleetById(g, prep.fleet) && (
         <BattlePrep g={g} kind={prep.kind} f={fleetById(g, prep.fleet)!} patrol={prep.patrol} onClose={() => setPrep(null)} onLaunch={onLaunch} onNotes={(n) => setNotes(n)} />
@@ -1400,6 +1412,17 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
             className="whitespace-nowrap rounded-md px-2 py-1 text-[12px] font-bold uppercase tracking-wider text-fuchsia-300 hover:bg-fuchsia-950/50"
           >
             🜏 Templo
+          </button>
+          <button
+            data-tour="empireo"
+            onClick={() => (setMenu(null), setEmpireo(true))}
+            className="whitespace-nowrap rounded-md px-2 py-1 text-[12px] font-bold uppercase tracking-wider text-violet-300 hover:bg-violet-950/50"
+            title={`Conocimiento ${emp(g).research} (+${researchSources(g).total}/turno)`}
+          >
+            🔮 Empíreo <span className="font-mono text-[11px] text-violet-200">{emp(g).research}</span>
+            {pendingRevelations(g) + emp(g).findings.filter((f) => !f.done).length > 0 && (
+              <span className="ml-1 rounded bg-fuchsia-600 px-1 text-[10px] text-white">{pendingRevelations(g) + emp(g).findings.filter((f) => !f.done).length}</span>
+            )}
           </button>
           <div className="ml-auto flex items-center gap-1">
             <button

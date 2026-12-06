@@ -5,6 +5,7 @@
 // La batalla se juega en el tablero con el modo que elijas (tú, 2 contra 2 con Circe, película o al instante) y su
 // resultado vuelve a la galaxia (BattleConfig.crusade lleva la etiqueta de la batalla pendiente).
 import type { Game } from '../game';
+import { armyBonus, groundBonus } from './empireo';
 import type { BattleConfig } from '../battle';
 import { SCENARIOS } from '../battle';
 import { CRUSADE_MAPS, isCrusadeMap } from '../../data/crusadeMaps';
@@ -45,7 +46,7 @@ const foesPoints = (faction: string, foes: string[]) => SCENARIOS[FAC_SCENARIO[f
 /** Las unidades que pueden luchar: tu legión y la legión de asedio de Circe (los caídos luchan como reemplazos). */
 export const armyPool = (): string[] => [...UNIT_IDS, ...SIEGE_IDS];
 export const isFallen = (id: string) => !!legion()[id]?.fallen;
-export const maxArmy = (f: Fleet) => Math.max(1, Math.min(8, f.troops));
+export const maxArmy = (f: Fleet) => Math.max(1, Math.min(8 + armyBonus(), f.troops + armyBonus()));
 
 // ───────── qué se puede hacer y contra qué ─────────
 export function assaultForce(g: GState, sys: string): { faction: string; foes: string[]; map: string } {
@@ -179,7 +180,7 @@ export function resolveInstant(): string[] {
   let h = 0;
   for (const ch of pend.tag) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   const roll = (h % 1000) / 1000;
-  const p = ours / (ours + theirs * 0.9);
+  const p = Math.min(0.95, ours / (ours + theirs * 0.9) + groundBonus());
   const won = roll < p;
   const notes = [`🎲 Resolución al instante: ${Math.round(p * 100)} % de probabilidad.`];
   // bajas: más si pierdes

@@ -36,6 +36,7 @@ export const HULLS: Record<ShipCls, HullDef> = {
   crucero: { name: 'Crucero de asalto', hp: 120, shield: 30, energy: 5, speed: 32, size: 13, weapons: [K(4), M(6)], str: 3 },
   corbeta: { name: 'Corbeta', hp: 42, shield: 10, energy: 4, speed: 62, size: 7, weapons: [K(3, 150, 0.8), M(5)], str: 2 },
   destructor: { name: 'Destructor', hp: 105, shield: 25, energy: 6, speed: 46, size: 10, weapons: [K(4), M(7, 320, 3), M(7, 320, 3.4)], str: 4 },
+  cientifica: { name: 'Nave científica', hp: 35, shield: 18, energy: 4, speed: 50, size: 7, weapons: [], civil: true, str: 0 },
   fragata: { name: 'Fragata', hp: 165, shield: 50, energy: 9, speed: 38, size: 14, weapons: [K(5, 190), K(5, 190), M(8, 340)], hangar: 4, str: 7 },
 };
 
@@ -123,8 +124,8 @@ export interface NavalRecord {
   turn: number;
   where: string;
   seed: number;
-  ours: { name: string; ships: Partial<Record<ShipCls, number>>; mods: Partial<Record<ModKind, number>>; rank: number };
-  theirs: { name: string; fac: EnemyFac; hulls: number[] };
+  ours: { name: string; ships: Partial<Record<ShipCls, number>>; mods: Partial<Record<ModKind, number>>; rank: number; tech?: { hp: number; hit: number } };
+  theirs: { name: string; fac: EnemyFac; hulls: number[]; lvl?: number }; // lvl: nivel tecnológico enemigo (+10 % de casco cada uno)
   result?: NavalResult;
 }
 export interface Ent {
@@ -190,7 +191,7 @@ function build(rec: NavalRecord): Ent[] {
     const ws: (Weapon & { t: number })[] = h.weapons.map((w) => ({ ...w, dmg: w.dmg * (w.kind === 'misil' ? 1 + 0.3 * (m.misiles ?? 0) : 1) * (1 + 0.06 * rk), t: 0.5 + (i % 5) * 0.3 }));
     if (combat && (m.riel ?? 0) > 0 && h.str >= 2) ws.push({ kind: 'riel', dmg: 8 * (m.riel ?? 0) * (1 + 0.06 * rk), range: 400, cd: 4, t: 1 + (i % 3) });
     const sh = h.shield * (1 + 0.25 * (m.escudos ?? 0));
-    const hp = h.hp * (1 + 0.05 * rk);
+    const hp = h.hp * (1 + 0.05 * rk + (rec.ours.tech?.hp ?? 0) / 100);
     ents.push({
       id: id++,
       side: 'P',
@@ -224,8 +225,8 @@ function build(rec: NavalRecord): Ent[] {
       name: h.name,
       cls: h.name,
       hull: h,
-      hp: h.hp,
-      maxHp: h.hp,
+      hp: h.hp * (1 + 0.1 * (rec.theirs.lvl ?? 0)),
+      maxHp: h.hp * (1 + 0.1 * (rec.theirs.lvl ?? 0)),
       sh: h.shield,
       maxSh: h.shield,
       x: 420 + (i % 3) * 25,
@@ -355,7 +356,7 @@ export function simulate(rec: NavalRecord, record = false): { result: NavalResul
         w.t -= DT;
         if (w.t > 0 || dist > w.range) continue;
         w.t = w.cd * (0.9 + r() * 0.2);
-        const hit = r() < Math.max(0.15, 0.78 - tgt.ev - (w.kind === 'misil' ? 0 : dist / w.range) * 0.18);
+        const hit = r() < Math.max(0.15, 0.78 + (e.side === 'P' ? (rec.ours.tech?.hit ?? 0) / 100 : 0) - tgt.ev - (w.kind === 'misil' ? 0 : dist / w.range) * 0.18);
         const dur = w.kind === 'misil' ? dist / 260 : 0.18;
         if (record) shots.push({ t, from: e.id, to: tgt.id, kind: w.kind, hit, fx: e.x, fy: e.y, tx: tgt.x, ty: tgt.y, dur });
         if (!hit) continue;

@@ -3,6 +3,7 @@
 import { saveTemple, temple } from '../templo';
 import { economy, economyTurn, seedEconomy } from './economia';
 import { fleetEyes, fleetsSnapshot, fleetsTurn, seedFleets } from './flotas';
+import { empireoTurn, empSnapshot, probeCostMult, probeTurns } from './empireo';
 import { generateGalaxy, other, type Fac, type Galaxy, type Lane, type LaneKind, type Sys } from './gen';
 
 export type GRes = 'ceramita' | 'alimentos' | 'armas' | 'explosivos' | 'oro' | 'diamantes' | 'adamantium' | 'materia' | 'agua';
@@ -52,8 +53,10 @@ export const LANE_STYLE: Record<LaneKind, { name: string; color: string; dash?: 
 };
 export const ALARM_NAME = ['silenciosa', 'discreta', 'vigilada', 'alarma total'];
 
-export const PROBE_COST: Partial<Record<GRes, number>> = { materia: 2, oro: 5 };
-export const PROBE_TURNS = 5;
+const PROBE_BASE: Partial<Record<GRes, number>> = { materia: 2, oro: 5 };
+/** Coste y duración de una sonda (las sondas disformes duran el doble y cuestan la mitad). */
+export const probeCost = (): Partial<Record<GRes, number>> => Object.fromEntries(Object.entries(PROBE_BASE).map(([k, v]) => [k, Math.ceil((v ?? 0) * probeCostMult())]));
+export const probeLife = () => probeTurns();
 
 const ext = () => temple() as ReturnType<typeof temple> & { crusade?: unknown };
 /** La Gran Cruzada activa (null si no hay). */
@@ -137,7 +140,7 @@ export const bagText = (b: Partial<Record<GRes, number>>) =>
 /** Sonda de largo alcance: lanzada desde Roca Negra, vigila un sistema y sus vecinos durante unos turnos. */
 export function probeBlock(g: GState, id: string): string | null {
   if (g.probes.some((p) => p.sys === id && p.until > g.turn)) return 'Ya hay una sonda en ese sistema.';
-  if (!canPay(g, PROBE_COST)) return `Necesitas ${bagText(PROBE_COST)}.`;
+  if (!canPay(g, probeCost())) return `Necesitas ${bagText(probeCost())}.`;
   return null;
 }
 export function launchProbe(id: string): string | null {
@@ -145,10 +148,10 @@ export function launchProbe(id: string): string | null {
   if (!g) return 'No hay cruzada.';
   const b = probeBlock(g, id);
   if (b) return b;
-  pay(g, PROBE_COST);
-  g.probes = [...g.probes.filter((p) => p.until > g.turn), { sys: id, until: g.turn + PROBE_TURNS }];
+  pay(g, probeCost());
+  g.probes = [...g.probes.filter((p) => p.until > g.turn), { sys: id, until: g.turn + probeLife() }];
   refreshFog(g);
-  log(g, 'sonda', `Sonda en órbita de ${galaxy(g).byId[id].name}: vigila el sistema y sus vecinos hasta el turno ${g.turn + PROBE_TURNS}.`);
+  log(g, 'sonda', `Sonda en órbita de ${galaxy(g).byId[id].name}: vigila el sistema y sus vecinos hasta el turno ${g.turn + probeLife()}.`);
   save();
   return null;
 }
@@ -160,6 +163,7 @@ export function endTurn(): string[] {
   const notes: string[] = [];
   notes.push(...economyTurn(g));
   notes.push(...fleetsTurn(g));
+  notes.push(...empireoTurn(g));
   g.turn += 1;
   const gone = g.probes.filter((p) => p.until <= g.turn);
   g.probes = g.probes.filter((p) => p.until > g.turn);
@@ -202,6 +206,7 @@ export function galaxySnapshot() {
       .map((s) => `${s.name}: ${s.bodies.find((b) => b.kind === 'anomalia')!.name}`)
       .slice(0, 8),
     ...fleetsSnapshot(g, visibleSet(g)),
+    empireo: empSnapshot(g),
     sucesos_recientes: g.log.slice(-6).map((l) => l.text),
   };
 }
