@@ -62,6 +62,8 @@ import {
   Kind,
 } from './cruzada';
 import { loadTemple, onTemple, temple } from './templo';
+import { adm, canAgitate, planetProd, PUREZA_LEVELS, purezaLevel, radioReaches, SD, slotsOf, STRUCTS, WORK_TYPES } from './administracion';
+import { broadcast, buildStruct, buildStructBlock, setWorldPolicy } from './cruzada';
 import { legion, reviveCost, unitName, warp } from './veteranos';
 import { SCENARIOS } from './battle';
 
@@ -176,6 +178,18 @@ function SectorMap({ c, sel, setSel }: { c: CState; sel: Sel; setSel: (s: Sel) =
                 ⚠
               </text>
             )}
+            {(adm(c).unrest[p.id] ?? 0) > 0 && owner !== 'anarquia' && (
+              <g>
+                <rect x={p.x - 2.5} y={p.y + r + 2.3} width={5} height={0.6} fill="rgba(255,255,255,0.12)" />
+                <rect x={p.x - 2.5} y={p.y + r + 2.3} width={Math.min(5, (adm(c).unrest[p.id] / 100) * 5)} height={0.6} fill="#ef4444" />
+              </g>
+            )}
+            {owner === 'anarquia' && (adm(c).struct[p.id] ?? []).length > 0 && (
+              <text x={p.x} y={p.y + r + 2} fontSize="1.3" textAnchor="middle">
+                {(adm(c).struct[p.id] ?? []).map((sid) => SD[sid]?.sign).join('')}
+              </text>
+            )}
+            {adm(c).demon.includes(p.id) && <circle cx={p.x} cy={p.y} r={r + 1.6} fill="none" stroke="#a855f7" strokeWidth="0.35" strokeDasharray="0.4 0.3" />}
           </g>
         );
       })}
@@ -307,7 +321,25 @@ function Detail({ c, sel, launch }: { c: CState; sel: Sel; launch: (over: Partia
           🎯 Circe: bombardeo de asedio (−1 guarnición · {bagText(BOMBARD_COST)})
         </button>
       )}
+      {owner !== 'anarquia' && owner !== 'libre' && WORK_TYPES.includes(p.type) && (
+        <div className="space-y-1 text-[12px]">
+          <div>
+            Descontento: <b className="text-red-300">{adm(c).unrest[p.id] ?? 0}</b>/100 {radioReaches(c, P, p.id) ? '· al alcance de la Radio Libre' : ''}
+          </div>
+          {radioReaches(c, P, p.id) && (
+            <button
+              onClick={() => setMsg(broadcast(p.id) ?? 'Emisión pirata en el aire: el descontento sube.')}
+              disabled={!!canAgitate(c, P, p.id)}
+              title={canAgitate(c, P, p.id) ?? ''}
+              className="w-full rounded-lg border border-red-500/50 bg-red-950/40 px-3 py-1.5 font-bold text-red-200 hover:bg-red-900/60 disabled:opacity-40"
+            >
+              📻 Emisión pirata (+20 de descontento)
+            </button>
+          )}
+        </div>
+      )}
       {msg && <div className="text-[12px] text-fuchsia-200">{msg}</div>}
+      {owner === 'anarquia' && <WorldAdmin c={c} id={p.id} />}
       <PlanetMissions c={c} id={p.id} launch={launch} assaultBlock={block} />
     </div>
   );
@@ -445,6 +477,102 @@ function Missions({ c, launch }: { c: CState; launch: (over: Partial<BattleConfi
   );
 }
 
+function WorldAdmin({ c, id }: { c: CState; id: string }) {
+  const a = adm(c);
+  const p = P[id];
+  const have = a.struct[id] ?? [];
+  const [msg, setMsg] = useState('');
+  if (!c.conquests) return <div className="text-[12px] text-slate-500">La administración se abre al conquistar tu primer mundo (Carcer-9).</div>;
+  const prod = planetProd(c, p);
+  return (
+    <div className="space-y-1.5 rounded-md border border-red-500/30 bg-red-950/20 p-2 text-[12px]">
+      <div className="font-bold uppercase tracking-wider text-red-200">🏛 Gobierno de este mundo</div>
+      <div>Produce ahora: {bagText(prod) || 'nada'}</div>
+      {p.id !== 'roca' && (
+        <div className="flex gap-1">
+          {(['asamblea', 'hierro'] as const).map((pol) => (
+            <button
+              key={pol}
+              onClick={() => setWorldPolicy(id, pol)}
+              className={`flex-1 rounded border px-2 py-1 ${(a.policy[id] ?? 'asamblea') === pol ? (pol === 'hierro' ? 'border-orange-400 bg-orange-950/50' : 'border-emerald-400 bg-emerald-950/40') : 'border-white/10 hover:bg-white/5'}`}
+              title={pol === 'hierro' ? '×1,6 producción, −3 Pureza por turno' : 'producción normal; si está liberado, +0,5 Pureza por turno'}
+            >
+              {pol === 'asamblea' ? '✊ Asamblea' : '⛓ Mano de hierro'}
+            </button>
+          ))}
+        </div>
+      )}
+      <div>
+        Estructuras ({have.length}/{slotsOf(p)}): {have.map((sid) => `${SD[sid].sign} ${SD[sid].name}`).join(' · ') || 'ninguna'}
+        {a.demon.includes(id) ? ' · 👁 Mundo Demoníaco' : a.corruption[id] ? ` · corrupción ${a.corruption[id]}/10` : ''}
+      </div>
+      {have.length < slotsOf(p) && (
+        <div className="grid grid-cols-1 gap-1">
+          {STRUCTS.filter((x) => !have.includes(x.id)).map((x) => {
+            const b = buildStructBlock(id, x.id);
+            return (
+              <button
+                key={x.id}
+                disabled={!!b}
+                onClick={() => buildStruct(id, x.id) && setMsg(`${x.name} construida.`)}
+                className={`rounded border px-2 py-1 text-left disabled:opacity-40 ${x.kind === 'anarquia' ? 'border-red-400/30 hover:bg-red-900/30' : 'border-violet-400/30 hover:bg-violet-900/30'}`}
+                title={b ?? x.text}
+              >
+                <div className="flex gap-1">
+                  <span>{x.sign}</span>
+                  <b>{x.name}</b>
+                  <span className="ml-auto text-[10px] text-slate-400">{bagText(x.cost)}</span>
+                </div>
+                <div className="text-[10px] text-slate-400">{x.text}</div>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {msg && <div className="text-emerald-300">{msg}</div>}
+    </div>
+  );
+}
+
+function Admin({ c }: { c: CState }) {
+  const a = adm(c);
+  const lvl = purezaLevel(a.pureza);
+  if (!c.conquests)
+    return <div className="text-sm text-slate-400">La administración y el comercio se abren al conquistar tu primer mundo: Carcer-9, que pasará a llamarse «El nacimiento de The Anarchist Wind».</div>;
+  return (
+    <div className="space-y-3">
+      <div className="rounded-xl border border-white/10 bg-black/30 p-3">
+        <div className="flex items-baseline gap-2">
+          <span className="font-display text-sm font-bold uppercase tracking-wider">✊ Pureza Anarquista</span>
+          <span className="ml-auto font-mono">{a.pureza}/100</span>
+        </div>
+        <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-white/10">
+          <div className="h-full rounded-full" style={{ width: `${a.pureza}%`, background: ['#dc2626', '#f97316', '#e2e8f0', '#34d399'][lvl] }} />
+        </div>
+        <div className="mt-1 text-[12px] text-slate-400">
+          <b className="text-slate-200">{PUREZA_LEVELS[lvl].name}:</b> {PUREZA_LEVELS[lvl].hint} Sube con las estructuras anarquistas y los mundos en asamblea; baja con la mano de hierro y los
+          saqueos.
+        </div>
+      </div>
+      <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
+        {mine(c).map((p) => (
+          <div key={p.id} className="rounded-xl border border-white/10 bg-black/30 p-2">
+            <div className="mb-1 flex items-baseline gap-2">
+              <b className="text-red-200">{planetName(c, p.id)}</b>
+              <span className="text-[11px] text-slate-400">{TYPE_NAME[p.type]}</span>
+            </div>
+            <WorldAdmin c={c} id={p.id} />
+          </div>
+        ))}
+      </div>
+      <div className="text-[12px] text-slate-500">
+        Las estructuras del Caos bendicen las batallas a 30" de su mundo y lo corrompen: con 10 de corrupción se convierte en Mundo Demoníaco (×1,5 producción y +2 de disformidad por turno, pero +10
+        de Amenaza). La Radio Libre agita los mundos de trabajo enemigos a 35": al llegar a 100 de descontento se levantan solos.
+      </div>
+    </div>
+  );
+}
+
 function Armies({ c }: { c: CState }) {
   const L = legion();
   const [msg, setMsg] = useState('');
@@ -540,7 +668,7 @@ export default function Cruzada({ onClose, onLaunch }: { onClose: () => void; on
   useTick();
   const [ready, setReady] = useState(false);
   const [sel, setSel] = useState<Sel>(null);
-  const [tab, setTab] = useState<'misiones' | 'ejercitos' | 'victorias' | 'parte'>('misiones');
+  const [tab, setTab] = useState<'misiones' | 'admin' | 'ejercitos' | 'victorias' | 'parte'>('misiones');
   useEffect(() => void loadTemple().then(() => setReady(true)), []);
   void temple();
   const c = crusade();
@@ -559,6 +687,11 @@ export default function Cruzada({ onClose, onLaunch }: { onClose: () => void; on
             <div className="text-right text-[12px]">
               <div>
                 Turno <b>{c.turn}</b> · Mundos <b>{mine(c).length}</b>/25 · 🌀 Disformidad <b>{warp()}</b>
+              </div>
+              <div title={PUREZA_LEVELS[purezaLevel(adm(c).pureza)].hint}>
+                Pureza Anarquista:{' '}
+                <b className={['text-red-400', 'text-orange-400', 'text-slate-200', 'text-emerald-300'][purezaLevel(adm(c).pureza)]}>{PUREZA_LEVELS[purezaLevel(adm(c).pureza)].name}</b> (
+                {adm(c).pureza})
               </div>
               <div title={THREAT_LEVELS[lv].hint}>
                 Amenaza: <b className={['text-emerald-300', 'text-amber-300', 'text-orange-400', 'text-red-400'][lv]}>{THREAT_LEVELS[lv].name}</b> ({c.threat})
@@ -602,7 +735,8 @@ export default function Cruzada({ onClose, onLaunch }: { onClose: () => void; on
             </div>
             {available().length === 0 && (
               <div className="mb-2 rounded-xl border border-red-500/60 bg-red-950/50 p-3 text-sm text-red-100">
-                ☠ Toda tu fuerza ha caído. Recluta voluntarios ({bagText(RECRUIT_COST)} cada unidad, en «Las dos legiones») o resucita a tus caídos en el Templo con disformidad. Si no puedes ninguna de las dos cosas, la Cruzada está perdida: abandónala y vuelve a empezar desde Roca Negra.
+                ☠ Toda tu fuerza ha caído. Recluta voluntarios ({bagText(RECRUIT_COST)} cada unidad, en «Las dos legiones») o resucita a tus caídos en el Templo con disformidad. Si no puedes ninguna
+                de las dos cosas, la Cruzada está perdida: abandónala y vuelve a empezar desde Roca Negra.
               </div>
             )}
             {c.victory && (
@@ -645,6 +779,7 @@ export default function Cruzada({ onClose, onLaunch }: { onClose: () => void; on
                 [
                   ['misiones', '🎯 Misiones'],
                   ['parte', '📜 Parte de guerra'],
+                  ['admin', '🏛 Administración'],
                   ['ejercitos', '⚔ Las dos legiones'],
                   ['victorias', '🏆 Caminos a la victoria'],
                 ] as const
@@ -676,6 +811,7 @@ export default function Cruzada({ onClose, onLaunch }: { onClose: () => void; on
                 </div>
               )}
               {tab === 'misiones' && <Missions c={c} launch={onLaunch} />}
+              {tab === 'admin' && <Admin c={c} />}
               {tab === 'ejercitos' && <Armies c={c} />}
               {tab === 'victorias' && <Victories c={c} />}
             </div>

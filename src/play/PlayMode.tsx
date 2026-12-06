@@ -285,7 +285,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
     const cfg = { ...urlConfig(config), ...over };
     // Templo de la Herejía: las bendiciones pactadas y las maldiciones pendientes caen sobre tu batalla (no en la película)
     if (!cfg.film) {
-      const boons = consumeBoons();
+      const boons = [...new Set([...(cfg.boons ?? []), ...consumeBoons()])]; // las de la Cruzada (estructuras) y las del Templo
       if (boons.length) cfg.boons = boons;
       const vets = vetsForBattle(); // tu legión: mejoras del árbol y secuelas
       if (vets) cfg.vets = vets;

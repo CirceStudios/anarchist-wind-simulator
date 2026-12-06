@@ -8,6 +8,7 @@ import { CRUSADE_MAPS, isCrusadeMap, type CrusadeMapName } from '../data/crusade
 import type { BattleConfig } from './battle';
 import { MAPS, SCENARIOS } from './battle';
 import type { Game } from './game';
+import { adm, administer, build, buildBlock, pirateBroadcast, planetProd, structureBoons } from './administracion';
 import { saveTemple, temple } from './templo';
 import { legion, rankOf, unitName } from './veteranos';
 
@@ -563,7 +564,9 @@ export function prepare(c: CState, kind: Kind, target: string, army: string[]): 
   const tag = `${c.turn}:${kind}:${target}`;
   c.pending = { kind, target, army, foes, faction, tag };
   save();
-  return { scenario: FAC_SCENARIO[faction], map: mapFor(c, kind, target) as BattleConfig['map'], army, foes, crusade: tag };
+  const at = kind === 'raid' ? routeMid(routeById(c, target)!) : kind === 'assassinate' ? null : P[target];
+  const boons = at ? structureBoons(c, P, at) : [];
+  return { scenario: FAC_SCENARIO[faction], map: mapFor(c, kind, target) as BattleConfig['map'], army, foes, crusade: tag, ...(boons.length ? { boons } : {}) };
 }
 
 export function cancelPending() {
@@ -607,6 +610,7 @@ export function resolveBattle(g: Game): string[] {
     } else {
       c.owner[pl] = 'imperio';
       c.garrison[pl] = 2;
+      delete adm(c).struct[pl]; // tus estructuras, arrasadas
       c.liberated = c.liberated.filter((x) => x !== pl);
       say(c, 'imperio', `${planetName(c, pl)} cae ante el Imperio. Las horcas vuelven a las plazas.`);
       notes.push(`☠ Pierdes ${planetName(c, pl)}`);
@@ -632,7 +636,10 @@ export function resolveBattle(g: Game): string[] {
     if (pend.kind === 'skirmish' && won) loot.armas = (loot.armas ?? 0) + 4;
     gain(c, loot);
     c.threat += pend.kind === 'sack' ? (won ? 6 : 3) : 2;
-    if (pend.kind === 'sack' && won) c.garrison[id] = Math.min(3, (c.garrison[id] ?? 0) + 1);
+    if (pend.kind === 'sack' && won) {
+      c.garrison[id] = Math.min(3, (c.garrison[id] ?? 0) + 1);
+      adm(c).pureza = Math.max(0, adm(c).pureza - 2); // saquear a trabajadores no es muy anarquista
+    }
     const what = bagText(loot) || 'nada';
     say(
       c,
@@ -694,11 +701,13 @@ function endTurn(c: CState): string[] {
   c.turn += 1;
   // producción de tus mundos
   const prod: Bag = {};
-  for (const p of mine(c)) for (const k of RES) if (p.prod[k]) prod[k] = (prod[k] ?? 0) + p.prod[k]!;
+  for (const p of mine(c)) for (const [k, v] of Object.entries(planetProd(c, p)) as [Res, number][]) prod[k] = (prod[k] ?? 0) + v;
   if (Object.keys(prod).length) {
     gain(c, prod);
     notes.push(`Producción de tus mundos: ${bagText(prod)}`);
   }
+  // administración: estructuras, Pureza, agitación, corrupción
+  notes.push(...administer(c, P, PLANETS, (k, t) => say(c, k, t), RAND));
   // rutas temporales que caducan
   c.temp = c.temp.filter((r) => (r.temp ?? 0) > c.turn);
   // la gran guerra
@@ -946,4 +955,47 @@ export function briefing(map: string): string | null {
     assassinate: `Turno ${c.turn} de la Cruzada. Incursión para asesinar a ${where}. Basta con que muera.`,
   };
   return `${intro[pd.kind]}${isCrusadeMap(map) ? ` ${CRUSADE_MAPS[map].blurb}` : ''}`;
+}
+
+// ───────── administración (envoltorios para la pantalla) ─────────
+export function buildStructBlock(pid: string, sid: string): string | null {
+  const c = crusade();
+  return c ? buildBlock(c, P, pid, sid, (b) => canPay(c, b)) : 'Sin campaña.';
+}
+export function buildStruct(pid: string, sid: string): boolean {
+  const c = crusade();
+  if (!c || buildStructBlock(pid, sid)) return false;
+  build(c, pid, sid, (b) => pay(c, b));
+  say(c, 'tuyo', `Se levanta ${sid === 'radio' ? 'una' : 'un'} ${STRUCT_NAME(sid)} en ${planetName(c, pid)}.`);
+  save();
+  return true;
+}
+const STRUCT_NAME = (sid: string) =>
+  ({
+    altar: 'Altar de Cráneos',
+    biblioteca: 'Biblioteca de Cristal',
+    pozo: 'Pozo de la Plaga',
+    palacio: 'Palacio del Exceso',
+    grieta: 'Grieta Disforme',
+    radio: 'Radio Libre',
+    ateneo: 'Ateneo Herético',
+    comuna: 'Comuna de Forja',
+  })[sid] ?? sid;
+export function setWorldPolicy(pid: string, pol: 'asamblea' | 'hierro') {
+  const c = crusade();
+  if (!c || c.owner[pid] !== 'anarquia') return;
+  adm(c).policy[pid] = pol;
+  say(c, pol === 'hierro' ? 'aviso' : 'tuyo', pol === 'hierro' ? `Mano de hierro en ${planetName(c, pid)}: más producción, menos libertad.` : `${planetName(c, pid)} vuelve a gobernarse en asamblea.`);
+  save();
+}
+export function broadcast(pid: string): string | null {
+  const c = crusade();
+  if (!c) return 'Sin campaña.';
+  const r = pirateBroadcast(c, P, pid, (k, t) => say(c, k, t));
+  if (!r) {
+    const notes: string[] = [];
+    checkVictory(c, notes);
+    save();
+  }
+  return r;
 }
