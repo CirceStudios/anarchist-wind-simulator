@@ -5,6 +5,8 @@ import * as sfx from './sfx';
 import { setVoiceEnabled, useVoice } from './voice';
 import Tour, { type TourStep } from './Tour';
 import LogisticaPanel from './LogisticaPanel';
+import GobiernoPanel from './GobiernoPanel';
+import { pol, writeAssembly } from './galaxia/politica';
 import { fleetSupp, knownSite, lg, piracy, SUPP } from './galaxia/logistica';
 import Templo from './Templo';
 import { onTemple, restartCrusade, temple } from './templo';
@@ -823,6 +825,9 @@ function ResourceBar({ g, onSys }: { g: GState; onSys: (id: string) => void }) {
         title={`Mano de obra libre ${fmt(econ.laborFree)} · trabajando ${fmt(econ.laborUsed)} · +${fmt(econ.workers)} por turno\nPoblación de tus mundos: ${pop} millones`}
       >
         👥 <b className="font-mono text-slate-100">{fmt(econ.laborFree)}</b> <span className="text-[10px] text-emerald-400">+{fmt(econ.workers)}</span>
+      </span>
+      <span className="shrink-0 whitespace-nowrap" title={`Respeto al Rey: más respeto, más producción de tus gobernadores. Gasto en oro por turno: ${fmt(pol(g).upkeep?.total ?? 0)}`}>
+        👑 <b className={`font-mono ${pol(g).respect >= 60 ? 'text-emerald-300' : pol(g).respect < 30 ? 'text-red-400' : 'text-amber-200'}`}>{pol(g).respect}</b>
       </span>
       <span className="shrink-0 whitespace-nowrap" title="Amenaza: cuánto te busca el Imperio">
         🚨 <b className="font-mono text-red-300">{g.threat}</b>
@@ -1760,6 +1765,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
   const [viewNaval, setViewNaval] = useState<NavalRecord | null>(null);
   const [intro, setIntro] = useState(false);
   const [empireo, setEmpireo] = useState(false);
+  const [gobierno, setGobierno] = useState(false);
   const [comms, setComms] = useState(false);
   const [freshNaval, setFreshNaval] = useState<NavalRecord[]>([]);
   const [side, setSide] = useState<'circe' | null>(null);
@@ -1936,7 +1942,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
       )}
       {viewNaval && <NavalViewer rec={viewNaval} onClose={() => setViewNaval(null)} />}
       {!tour && !sys && !fleet && !lane && <PrimerosPasos g={g} onNotes={(n) => setNotes(n)} />}
-      {turbo && <TurboTutorial ui={{ sys, fleet, empireo, comms, cog: cogOpen }} onClose={() => setTurbo(false)} />}
+      {turbo && <TurboTutorial ui={{ sys, fleet, empireo, comms, cog: cogOpen, gob: gobierno }} onClose={() => setTurbo(false)} />}
       <CogitadorGalaxia
         onTutorial={() => (setCogOpen(false), setTurbo(true))}
         line={cogLine}
@@ -1945,6 +1951,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
         onGo={(go) => {
           setMenu(null);
           if (go.kind === 'empireo') setEmpireo(true);
+          if (go.kind === 'gobierno') setGobierno(true);
           else if (go.kind === 'comms') setComms(true);
           else if (go.kind === 'fleet' && go.id) (setSys(null), setFleet(go.id));
           else if (go.kind === 'sys' && go.id) {
@@ -1956,6 +1963,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
         }}
       />
       {comms && <ComunicadorPanel g={g} onClose={() => setComms(false)} onNotes={(n) => setNotes(n)} />}
+      {gobierno && <GobiernoPanel g={g} onClose={() => setGobierno(false)} onSys={(id) => (setFleet(null), setSys(id))} />}
       {empireo && <EmpireoPanel g={g} onClose={() => setEmpireo(false)} onNotes={(n) => setNotes(n)} />}
       {intro && <IntroCruzada onDone={() => (setIntro(false), sfx.sceneMusic('entropy'))} />}
       {prep && fleetById(g, prep.fleet) && (
@@ -2005,6 +2013,15 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
             {pendingCalls(g).length > 0 && <span className="ml-1 animate-pulse rounded bg-red-600 px-1 text-[10px] text-white">{pendingCalls(g).length}</span>}
           </button>
           <button
+            data-tour="gobierno"
+            onClick={() => (setMenu(null), setGobierno(true))}
+            className="whitespace-nowrap rounded-md px-2 py-1 text-[12px] font-bold uppercase tracking-wider text-red-300 hover:bg-red-950/50"
+            title={`Respeto al Rey ${pol(g).respect}/100 · ${Object.keys(pol(g).gov).length} gobernadores · ${pol(g).synd.length} exigencias sindicales`}
+          >
+            ⚖ Gobierno
+            {(pol(g).synd.length > 0 || (!!pol(g).assembly.last && pol(g).seen !== pol(g).assembly.last?.turn)) && <span className="ml-1 animate-pulse text-[11px] text-amber-300">●</span>}
+          </button>
+          <button
             data-tour="empireo"
             onClick={() => (setMenu(null), setEmpireo(true))}
             className="whitespace-nowrap rounded-md px-2 py-1 text-[12px] font-bold uppercase tracking-wider text-violet-300 hover:bg-violet-950/50"
@@ -2047,6 +2064,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                   if (d.length) setNotes((x) => [...x, ...d]);
                   const a = await commandAgents();
                   if (a.length) setNotes((x) => [...x, ...a]);
+                  if (await writeAssembly()) setGobierno(true);
                 })();
               }}
               className="mr-2 rounded-lg bg-red-700 px-3 py-1 font-display text-[12px] font-bold uppercase tracking-wider hover:bg-red-600"

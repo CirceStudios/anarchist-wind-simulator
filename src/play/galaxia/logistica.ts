@@ -8,6 +8,7 @@
 //   puesto de investigación avanzado, que hay que fortificar contra los piratas).
 // · Atalayas: puestos de vigilancia en sistemas libres; dan visión a 2 saltos y su guarnición hay que abastecerla.
 // Azar propio (semilla + turno + sal): no toca el de las batallas.
+import { militaryMult } from './politica';
 import { bagText, canPay, galaxy, gstate, log, ownerOf, pay, save, type GRes, type GState } from './estado';
 import { other } from './gen';
 import { ECO, x100 } from './escala';
@@ -142,8 +143,8 @@ export function suppression(g: GState, sys: string): number {
   let s = 0;
   for (const f of fl(g).fleets) {
     if (f.prog) continue;
-    if (f.at === sys) s += fleetSupp(f);
-    else if (near.has(f.at)) s += fleetSupp(f) / 2;
+    if (f.at === sys) s += fleetSupp(f) * militaryMult(g);
+    else if (near.has(f.at)) s += (fleetSupp(f) * militaryMult(g)) / 2;
   }
   s += 2 * (obras(g).sys[sys]?.bateria ?? 0);
   if (lg(g).watch[sys]) s += 1;

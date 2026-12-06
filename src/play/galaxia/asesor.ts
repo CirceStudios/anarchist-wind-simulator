@@ -9,6 +9,7 @@ import { galaxy, galaxySnapshot, gstate, mineSys, ownerOf, save, visibleSet, typ
 import { ECO, fmt } from './escala';
 import { buildersAt, queueOf } from './economia';
 import { lg, piracy } from './logistica';
+import { AGENDA, pol } from './politica';
 import { economy } from './economia';
 import { fl, type Patrol } from './flotas';
 import { emp, pendingRevelations, researchNow, researchOptions, researchSources } from './empireo';
@@ -18,7 +19,7 @@ import { INTEL_COST, planKnown } from './agentes';
 import { other } from './gen';
 
 export type Sev = 'urgente' | 'aviso' | 'idea';
-export type Go = { kind: 'sys' | 'fleet' | 'empireo' | 'comms' | 'pasos' | 'intel'; id?: string };
+export type Go = { kind: 'sys' | 'fleet' | 'empireo' | 'comms' | 'pasos' | 'intel' | 'gobierno'; id?: string };
 export interface Alert {
   id: string;
   sev: Sev;
@@ -167,6 +168,36 @@ export function alerts(g: GState): Alert[] {
       });
   }
   // economía
+  // política
+  const P = pol(g);
+  if (P.upkeep && P.upkeep.paid < P.upkeep.total)
+    out.push({
+      id: 'impago',
+      sev: 'urgente',
+      icon: '🪙',
+      text: 'No llega el oro para sueldos y mantenimiento: sube la producción de oro o recorta presupuestos en Gobierno.',
+      go: { kind: 'gobierno' },
+    });
+  for (const [sys, gv] of Object.entries(P.gov))
+    if (gv.loyalty < 30)
+      out.push({
+        id: `leal-${sys}`,
+        sev: P.assembly.next - g.turn <= 5 ? 'urgente' : 'aviso',
+        icon: '🗳',
+        text: `${gv.name}, gobernador de ${name(sys)}, tiene lealtad ${gv.loyalty}: quiere «${AGENDA[gv.agenda].name}».`,
+        go: { kind: 'gobierno' },
+      });
+  for (const d of P.synd)
+    if (d.until - g.turn <= 3) out.push({ id: `synd-${d.id}`, sev: 'aviso', icon: '⛓', text: `${d.synd} espera: ${d.text} (quedan ${d.until - g.turn} turnos).`, go: { kind: 'gobierno' } });
+  if (P.respect < 30)
+    out.push({
+      id: 'respeto',
+      sev: 'urgente',
+      icon: '👑',
+      text: `El respeto al Rey está en ${P.respect}: habrá deserciones y tus enemigos se envalentonan. Gana batallas, cumple misiones y agendas.`,
+      go: { kind: 'gobierno' },
+    });
+  if (P.assembly.last && P.seen !== P.assembly.last.turn) out.push({ id: 'asamblea', sev: 'aviso', icon: '🏛', text: 'Hay acta nueva de la Gran Asamblea.', go: { kind: 'gobierno' } });
   // logística y piratería
   const L = lg(g);
   for (const [sys, v] of Object.entries(L.unrest))

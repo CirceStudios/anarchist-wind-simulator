@@ -7,6 +7,7 @@
 //    (cinco en toda la cruzada), con nombre y leyenda propios y un efecto de una lista cerrada.
 //  · Las facciones enemigas también avanzan: su nivel tecnológico endurece patrullas y defensas.
 // Todo lo que llega de DeepSeek se valida y se recorta; si no contesta, hay respaldos escritos a mano.
+import { budgetMult } from './politica';
 import { postsResearch } from './logistica';
 import { PHENOMENA, type Phenomenon } from './gen';
 import { ECO, x100 } from './escala';
@@ -175,7 +176,7 @@ export function researchSources(g: GState): { labs: number; ships: number; total
         if (i.k === 'centro') sys += i.lvl * 4 * (net.has(s.id) ? 1 : 0.4) * (goldOk ? 1 : 0.5) * (goodsOk ? 1 : 0.6);
         if (i.k === 'biblioteca') ((sys += i.lvl * 2), (libs += i.lvl));
       }
-    labs += sys * (1 + Math.min(0.75, 0.25 * libs));
+    labs += sys * (1 + Math.min(0.75, 0.25 * libs)) * budgetMult(g, 'ciencia');
   }
   labs += postsResearch(g); // puestos avanzados y tecnología xenos
   let ships = 0;

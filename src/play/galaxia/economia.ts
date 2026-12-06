@@ -3,6 +3,7 @@
 // asignados), que sale de las colonias y de los voluntarios a la causa anarquista. Las colonias comen y beben.
 // Lo producido se guarda en el almacén del sistema; solo llega a tu reserva central si el sistema está unido a
 // Roca Negra por sistemas tuyos (red interna). Lo demás tendrá que viajar en convoyes (fase D).
+import { budgetMult, govMult } from './politica';
 import { civilTurn, drawLocal } from './logistica';
 import { other, PLANET_TYPES, type Body, type Sys } from './gen';
 import { sysProdMult } from './obras';
@@ -496,6 +497,8 @@ export function sysOutput(g: GState, s: Sys): { out: Bag; eats: Bag; workers: nu
     for (const i of list) {
       const d = INST[i.k];
       const o = d.out(b, i.lvl);
+      const bm = budgetMult(g, d.cat);
+      for (const r of Object.keys(o) as GRes[]) o[r] = Math.round((o[r] ?? 0) * bm);
       if (i.k === 'granja' && proc && o.alimentos) o.alimentos = Math.round(o.alimentos * (1 + 0.3 * proc));
       add(out, o);
       if (d.eats) add(eats, d.eats(i.lvl));
@@ -503,7 +506,7 @@ export function sysOutput(g: GState, s: Sys): { out: Bag; eats: Bag; workers: nu
     }
   }
   // carreteras (+5 %/nivel) y moral (+3 %/punto, hasta +30 %)
-  const k_ = 1 + 0.05 * roadsOf(g, s.id) + Math.min(0.3, 0.03 * moralOf(g, s.id));
+  const k_ = (1 + 0.05 * roadsOf(g, s.id) + Math.min(0.3, 0.03 * moralOf(g, s.id))) * govMult(g, s.id);
   for (const k of Object.keys(out) as GRes[]) out[k] = Math.round((out[k] ?? 0) * prodMult(k, g) * sysProdMult(g, s.id, k) * k_);
   return { out, eats, workers };
 }

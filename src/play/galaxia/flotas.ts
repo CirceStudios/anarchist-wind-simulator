@@ -3,6 +3,7 @@
 // rutas. Cada ruta usada sube la Amenaza según su alarma. Los convoyes civiles solo zarpan si su Armada (escolta)
 // iguala el Nivel de Amenaza de la ruta. En la niebla vagan patrullas imperiales, t'au, orkas y piratas: solo las
 // ves con tus sistemas, tus flotas o tus sondas. Si te cazan, batalla naval simulada (naval.ts), que luego puedes ver.
+import { civilMult } from './politica';
 import { isSite, lg, pirateToll, supplyWant } from './logistica';
 import { ECO, x100 } from './escala';
 import { other, rng, type Fac, type Lane } from './gen';
@@ -256,7 +257,10 @@ export function fl(g: GState): FlState {
 const each = (f: Fleet) => Object.entries(f.ships).filter(([, n]) => (n ?? 0) > 0) as [ShipCls, number][];
 export const shipCount = (f: Fleet) => each(f).reduce((a, [, n]) => a + n, 0);
 export const armada = (f: Fleet) => each(f).reduce((a, [c, n]) => a + SHIPS[c].armada * n, 0);
-export const cargoCap = (f: Fleet) => Math.floor(each(f).reduce((a, [c, n]) => a + SHIPS[c].cargo * n, 0) * cargoMult());
+export const cargoCap = (f: Fleet) => {
+  const g = gstate();
+  return Math.floor(each(f).reduce((a, [c, n]) => a + SHIPS[c].cargo * n, 0) * cargoMult() * (g ? civilMult(g) : 1));
+};
 export const troopCap = (f: Fleet) => each(f).reduce((a, [c, n]) => a + SHIPS[c].troops * n, 0);
 export const speedOf = (f: Fleet) => Math.round(Math.min(...each(f).map(([c]) => SHIPS[c].speed), 999) * (1 + 0.15 * (f.mods?.postquemadores ?? 0)) * speedMult());
 export const cargoOf = (f: Fleet) => Object.values(f.cargo).reduce((a, v) => a + (v ?? 0), 0);

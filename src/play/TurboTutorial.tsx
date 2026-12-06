@@ -15,6 +15,7 @@ export interface TurboUI {
   empireo: boolean;
   comms: boolean;
   cog: boolean;
+  gob?: boolean;
 }
 interface Step {
   title: string;
@@ -93,6 +94,12 @@ const STEPS: Step[] = [
     title: 'Logística y piratas',
     target: 'map',
     text: 'Las sondas y las naves científicas destapan ruinas, que se excavan, y puntos de disformidad, donde puedes levantar un puesto de investigación avanzado; fortifícalo o los piratas lo arrasan. Desde el turno cuatro, los piratas saquean tus mundos: los frenan tus naves de batalla aparcadas, cada clase con su índice de supresión. Un mundo fuera de tu red solo come lo que produce y lo que le llevan tus convoyes, que van y vuelven: traen lo producido y le llevan comida, agua y bienes. Si le falta, su gente emigra. Y con una nave de construcción puedes alzar atalayas en sistemas libres para ver a dos saltos, siempre que alimentes a su guarnición.',
+  },
+  {
+    title: 'El Gobierno',
+    target: 'gobierno',
+    text: 'Abre el Gobierno. Cada mundo con colonia elige en asamblea a un gobernador con su propia agenda: cúmplela y te será leal. El Respeto al Rey, la corona de la barra, sube con conquistas, victorias y misiones, y baja con derrotas e impagos; con más respeto, tus gobernadores producen más. Aquí también repartes el oro en presupuestos, atiendes a los sindicatos del Caos y a los gremios, y sellas pactos ruinosos: guillotina para los burócratas, armas para el obrero. Cada veinticinco turnos, la Gran Asamblea: los traidores se pasan al Imperio con su mundo.',
+    check: (_g, ui) => !!ui.gob,
   },
   {
     title: 'El Comunicador',

@@ -3,6 +3,7 @@
 import { saveTemple, temple } from '../templo';
 import { obrasTurn } from './obras';
 import { ECO, fmt, x100 } from './escala';
+import { politicsSnapshot, politicsTurn } from './politica';
 import { logisticsSnapshot, logisticsTurn, watchEyes } from './logistica';
 import { llamaSnapshot, llamaSystems, llamaTurn, seedLlama } from './llama';
 import { asesorTurn } from './asesor';
@@ -193,6 +194,7 @@ export function endTurn(): string[] {
   notes.push(...agentsTurn(g));
   notes.push(...llamaTurn(g));
   notes.push(...obrasTurn(g));
+  notes.push(...politicsTurn(g, notes));
   asesorTurn(g);
   g.turn += 1;
   const gone = g.probes.filter((p) => p.until <= g.turn);
@@ -241,6 +243,7 @@ export function galaxySnapshot() {
     inteligencia: intelSnapshot(g),
     aliado_caos: llamaSnapshot(g),
     logistica: logisticsSnapshot(g),
+    politica: politicsSnapshot(g),
     sucesos_recientes: g.log.slice(-6).map((l) => l.text),
   };
 }

@@ -5,6 +5,8 @@
 // - PLANES: cada pocos turnos elige una orden (expandirse, fortificar un paso, incursión, conquista, rearme, caza,
 //   ¡Waaagh!, traición…). El código calcula las opciones legales y una elección de reserva; DeepSeek, con el carácter
 //   del líder, elige entre ellas y escribe su «orden del día». La ejecución es determinista (no toca el RNG de batallas).
+import { pol } from './politica';
+import { piracy } from './logistica';
 import { galaxy, gstate, log, ownerOf, garrisonOf, save, visibleSet, type GRes, type GState } from './estado';
 import { other, rng, type Fac } from './gen';
 import { atPeace, dip, LEADER, RIVALS, type Rival } from './diplomacia';
@@ -263,6 +265,8 @@ function candidates(g: GState, f: Rival): Cand[] {
     );
   // contra los anarquistas
   const mine = Object.keys(near).filter((id) => ownerOf(g, id) === 'anarquia');
+  // un Rey sin respeto huele a sangre: sus enemigos se envalentonan
+  const weak = Math.max(0, (50 - pol(g).respect) / 10);
   if (war && mine.length) {
     const tgt = [...mine].sort((x, y) => near[x] - near[y] || gal.byId[y].wealth - gal.byId[x].wealth);
     add({
@@ -270,17 +274,17 @@ function candidates(g: GState, f: Rival): Cand[] {
       target: tgt[0],
       foe: 'anarquia',
       text: `lanzar una incursión de saqueo contra ${name(tgt[0])}`,
-      score: 2 + p.agresion / 12 + p.codicia / 20 + rc / 15 + (agenda === 'saqueo' || agenda === 'cruzada' ? 3 : 0) + Math.min(4, g.threat / 8),
+      score: 2 + p.agresion / 12 + p.codicia / 20 + rc / 15 + (agenda === 'saqueo' || agenda === 'cruzada' ? 3 : 0) + Math.min(4, g.threat / 8) + weak,
       dur: 7,
     });
     const conq = tgt.filter((id) => id !== gal.home && near[id] === 1);
-    if (conq.length && (rc >= 30 || agenda === 'cruzada' || agenda === 'reconquista' || agenda === 'waaagh'))
+    if (conq.length && (rc >= 30 || weak >= 2 || agenda === 'cruzada' || agenda === 'reconquista' || agenda === 'waaagh'))
       add({
         orden: 'conquista',
         target: conq[0],
         foe: 'anarquia',
         text: `arrebatar ${name(conq[0])} a los anarquistas`,
-        score: 2 + p.agresion / 10 + p.ambicion / 15 + rc / 12 + (agenda === 'cruzada' ? 4 : 0),
+        score: 2 + p.agresion / 10 + p.ambicion / 15 + rc / 12 + (agenda === 'cruzada' ? 4 : 0) + weak,
         dur: 8,
       });
     // cazar flotas anarquistas cerca de su territorio
@@ -550,7 +554,17 @@ function situation(g: GState, f: Rival) {
     relacion_con_otras_potencias: Object.fromEntries(
       RIVALS.filter((x) => x !== f).map((o) => [o, dip(g).ai[[f, o].sort((x, y) => RIVALS.indexOf(x) - RIVALS.indexOf(y)).join('_') as keyof ReturnType<typeof dip>['ai']]]),
     ),
-    anarquistas: { sistemas: ana.length, flotas: fl(g).fleets.length, poder_naval: fl(g).fleets.reduce((s, x) => s + armada(x), 0), amenaza: g.threat },
+    anarquistas: {
+      sistemas: ana.length,
+      flotas: fl(g).fleets.length,
+      poder_naval: fl(g).fleets.reduce((s, x) => s + armada(x), 0),
+      amenaza: g.threat,
+      respeto_a_su_rey: pol(g).respect,
+      gobernadores_descontentos: Object.entries(pol(g).gov)
+        .filter(([, v]) => v.loyalty < 30)
+        .map(([id]) => gal.byId[id].name),
+      piratas_en_sus_mundos: ana.filter((s) => piracy(g, s.id) > 0).map((s) => s.name),
+    },
     sistemas_por_potencia: Object.fromEntries((['imperio', 'tau', 'orkos'] as const).map((x) => [x, gal.systems.filter((s) => ownerOf(g, s.id) === x).length])),
     tus_planes_anteriores: ag(g)
       .hist.filter((h) => h.fac === f)
@@ -575,7 +589,7 @@ export async function commandAgents(): Promise<string[]> {
     }
     const r = await ask(
       `Estás en Warhammer 40.000, en la Gran Cruzada de The Anarchist Wind (Marines del Caos anarquistas del «Rey Anarquista»). Eres el MANDO ESTRATÉGICO de ${LEADER[f].name} (${LEADER[f].title}). Carácter: ${LEADER[f].persona}
-Esta partida eres «${a1.per[f].epiteto}». Decide como lo haría tu personaje, según tus rasgos (0–100), tu agenda, tu rencor y lo que recuerdas. Elige UNA de las opciones legales que te paso (por su id) y escribe la orden del día que das a tus oficiales: 1 o 2 frases, en tu estilo, en español, sin nombres de personas reales.
+Esta partida eres «${a1.per[f].epiteto}». Decide como lo haría tu personaje, según tus rasgos (0–100), tu agenda, tu rencor y lo que recuerdas. Fíjate en la debilidad de los anarquistas: un rey con poco respeto, gobernadores descontentos o mundos plagados de piratas son una oportunidad. Elige UNA de las opciones legales que te paso (por su id) y escribe la orden del día que das a tus oficiales: 1 o 2 frases, en tu estilo, en español, sin nombres de personas reales.
 Responde SOLO con JSON: {"opcion":"id","orden_del_dia":"...","razon":"una frase"}`,
       { tu_personalidad: personaContext(g1, f), situacion: situation(g1, f), opciones: cs.map((c) => ({ id: c.id, orden: ORDEN[c.orden].name, detalle: c.text })) },
     );
