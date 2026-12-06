@@ -9,7 +9,7 @@ import GobiernoPanel from './GobiernoPanel';
 import { pol, writeAssembly } from './galaxia/politica';
 import { legionArmy } from './galaxia/guerra';
 import GuerraPanel from './GuerraPanel';
-import Foto from './Foto';
+import Foto, { ShipBadge } from './Foto';
 import { FleetWar, GuarnicionBox, YardTemplates } from './GuerraBits';
 import { fleetSupp, knownSite, lg, piracy, SUPP } from './galaxia/logistica';
 import Templo from './Templo';
@@ -51,6 +51,8 @@ import {
   fleetText,
   KIND_INFO,
   mergeFleets,
+  formFleet,
+  flagship,
   moveFleet,
   orderShip,
   PATROL_COLOR,
@@ -513,14 +515,29 @@ function GalaxyMap({
         const isSel = f.id === fleetSel;
         return (
           <g key={f.id} transform={`translate(${x} ${y})`}>
-            <g transform={`rotate(${ang + 90})`}>
-              <path
-                d={`M0 ${-z} L${z * 0.75} ${z * 0.8} L0 ${z * 0.35} L${-z * 0.75} ${z * 0.8} Z`}
-                fill={KIND_INFO[fleetKind(f)].color}
-                stroke={isSel ? '#fff' : '#070304'}
-                strokeWidth={(isSel ? 2 : 1) * k}
-              />
-            </g>
+            <ShipBadge
+              cls={flagship(f)}
+              id={`g${f.id}`}
+              r={z * 1.25}
+              color={KIND_INFO[fleetKind(f)].color}
+              sel={isSel}
+              stroke={k}
+              fallback={
+                <g transform={`rotate(${ang + 90})`}>
+                  <path
+                    d={`M0 ${-z} L${z * 0.75} ${z * 0.8} L0 ${z * 0.35} L${-z * 0.75} ${z * 0.8} Z`}
+                    fill={KIND_INFO[fleetKind(f)].color}
+                    stroke={isSel ? '#fff' : '#070304'}
+                    strokeWidth={(isSel ? 2 : 1) * k}
+                  />
+                </g>
+              }
+            />
+            {next && (
+              <g transform={`rotate(${ang + 90})`} style={{ pointerEvents: 'none' }}>
+                <path d={`M0 ${-z * 1.25 - 5 * m} L${3 * m} ${-z * 1.25 - 1 * m} L${-3 * m} ${-z * 1.25 - 1 * m} Z`} fill={KIND_INFO[fleetKind(f)].color} />
+              </g>
+            )}
             {(isSel || (labels && !crowd) || (labels && idx === 0)) && (
               <text y={-z - 3 * m} fontSize={9 * Math.max(0.55, k)} textAnchor="middle" fill="#fde68a" style={{ pointerEvents: 'none' }}>
                 {crowd && !isSel ? `${parked.length} flotas` : f.name}
@@ -613,11 +630,11 @@ function OrbitalMap({ g, s, body, setBody, onFleet }: { g: GState; s: Sys; body:
       {[
         ...fl(g)
           .fleets.filter((f) => f.at === s.id && !f.prog)
-          .map((f) => ({ id: f.id, name: `${f.name} ×${shipCount(f)}`, col: KIND_INFO[fleetKind(f)].color, mine: true })),
+          .map((f) => ({ id: f.id, name: `${f.name} ×${shipCount(f)}`, col: KIND_INFO[fleetKind(f)].color, mine: true, cls: flagship(f) as string })),
         ...(visibleSet(g).has(s.id)
           ? fl(g)
               .patrols.filter((p) => p.at === s.id)
-              .map((p) => ({ id: p.id, name: `${PATROL_NAME[p.fac]} · ${p.str}`, col: PATROL_COLOR[p.fac], mine: false }))
+              .map((p) => ({ id: p.id, name: `${PATROL_NAME[p.fac]} · ${p.str}`, col: PATROL_COLOR[p.fac], mine: false, cls: `nave_${p.fac}` }))
           : []),
       ].map((f, i) => {
         const fs = Math.max(6, maxR / 34);
@@ -625,12 +642,23 @@ function OrbitalMap({ g, s, body, setBody, onFleet }: { g: GState; s: Sys; body:
         const y = -maxR * 0.72 + i * fs * 2.4;
         return (
           <g key={f.id} onClick={() => f.mine && onFleet(f.id)} className={f.mine ? 'cursor-pointer' : ''}>
-            {f.mine ? (
-              <path d={`M${x} ${y - fs * 0.7} L${x + fs * 0.6} ${y + fs * 0.5} L${x - fs * 0.6} ${y + fs * 0.5} Z`} fill={f.col} />
-            ) : (
-              <path d={`M${x} ${y - fs * 0.7} L${x + fs * 0.7} ${y} L${x} ${y + fs * 0.7} L${x - fs * 0.7} ${y} Z`} fill={f.col} />
-            )}
-            <text x={x + fs * 1.1} y={y + fs * 0.4} fontSize={fs} fill={f.mine ? '#fde68a' : f.col}>
+            <g transform={`translate(${x} ${y})`}>
+              <ShipBadge
+                cls={f.cls}
+                id={`o${f.id}`}
+                r={fs * 0.95}
+                color={f.col}
+                stroke={fs / 10}
+                fallback={
+                  f.mine ? (
+                    <path d={`M0 ${-fs * 0.7} L${fs * 0.6} ${fs * 0.5} L${-fs * 0.6} ${fs * 0.5} Z`} fill={f.col} />
+                  ) : (
+                    <path d={`M0 ${-fs * 0.7} L${fs * 0.7} 0 L0 ${fs * 0.7} L${-fs * 0.7} 0 Z`} fill={f.col} />
+                  )
+                }
+              />
+            </g>
+            <text x={x + fs * 1.3} y={y + fs * 0.4} fontSize={fs} fill={f.mine ? '#fde68a' : f.col}>
               {f.name}
             </text>
           </g>
@@ -1045,6 +1073,7 @@ function SysEconomy({ g, s }: { g: GState; s: Sys }) {
 }
 
 function FleetsHere({ g, s, onFleet }: { g: GState; s: Sys; onFleet: (id: string) => void }) {
+  const [msg, setMsg] = useState('');
   const here = fl(g).fleets.filter((f) => f.at === s.id && !f.prog);
   const enemies = fl(g).patrols.filter((p) => p.at === s.id);
   if (!here.length && !enemies.length) return null;
@@ -1052,11 +1081,22 @@ function FleetsHere({ g, s, onFleet }: { g: GState; s: Sys; onFleet: (id: string
     <div className="space-y-0.5 text-[12px]">
       {here.map((f) => (
         <button key={f.id} onClick={() => onFleet(f.id)} className="flex w-full items-center gap-1.5 rounded px-1 text-left hover:bg-white/5">
-          <span style={{ color: KIND_INFO[fleetKind(f)].color }}>▲</span>
+          <Foto dir="naves" k={flagship(f)} sign={<span style={{ color: KIND_INFO[fleetKind(f)].color }}>▲</span>} name={SHIPS[flagship(f)].name} className="h-6 w-8" icon />
           <b>{f.name}</b>
           <span className="truncate text-slate-400">{fleetText(f)}</span>
         </button>
       ))}
+      {here.length > 1 && (
+        <button
+          data-tour="formar-flota"
+          onClick={() => (setMsg(formFleet(s.id) ?? '⚓ Flotas reunidas en una sola.'), sfx.click('build'))}
+          className="mt-0.5 rounded border border-sky-500/50 px-2 py-0.5 text-[11px] font-bold text-sky-100 hover:bg-sky-900/40"
+          title="Reúne todas tus flotas paradas aquí en una sola (la nave de mayor rango la encabeza)"
+        >
+          ⚓ Formar flota con las {here.length}
+        </button>
+      )}
+      {msg && <div className="text-[11px] text-sky-200">{msg}</div>}
       {enemies.map((p) => (
         <div key={p.id} className="flex items-center gap-1.5 px-1">
           <span style={{ color: PATROL_COLOR[p.fac] }}>◆</span>
@@ -1331,6 +1371,7 @@ function FleetPanel({
   const btn = 'rounded-lg border px-2 py-1 text-[12px] font-bold hover:bg-white/10 disabled:opacity-35';
   return (
     <div className="space-y-2 text-[12px]">
+      <Foto dir="naves" k={flagship(f)} sign={<span className="text-[28px]">{KIND_INFO[kind].sign}</span>} name={`${SHIPS[flagship(f)].name} insignia`} className="h-28 w-full" />
       <div>
         <div className="font-display text-lg font-bold uppercase" style={{ color: KIND_INFO[kind].color }}>
           {KIND_INFO[kind].sign} {fleetTitle(f)}
@@ -1458,7 +1499,14 @@ function FleetPanel({
       <FleetBomb g={g} f={f} />
       {mates.length > 0 && (
         <div className="space-y-0.5">
-          <div className="text-[11px] uppercase tracking-wider text-slate-400">En el mismo sistema</div>
+          <div className="flex items-center text-[11px] uppercase tracking-wider text-slate-400">
+            En el mismo sistema
+            {mates.length > 1 && (
+              <button onClick={() => setMsg(formFleet(f.at) ?? '⚓ Todas reunidas en una sola flota.')} className="ml-auto normal-case text-sky-300 hover:text-sky-100">
+                ⚓ unir todas
+              </button>
+            )}
+          </div>
           {mates.map((o) => (
             <div key={o.id} className="flex items-center gap-2">
               <span style={{ color: KIND_INFO[fleetKind(o)].color }}>▲</span>

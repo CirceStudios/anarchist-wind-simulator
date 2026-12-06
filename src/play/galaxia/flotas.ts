@@ -6,7 +6,7 @@
 import { afterNaval, fleetTpl, podsOf, sumBags, tplById, tplCost, xenoEdge } from './taller';
 import { civilMult } from './politica';
 import { isSite, lg, pirateToll, supplyWant } from './logistica';
-import { legionReserve } from './guerra';
+import { gu, legionReserve } from './guerra';
 import { ECO, x100 } from './escala';
 import { other, rng, type Fac, type Lane } from './gen';
 import { batteryHp, troopCostMult } from './obras';
@@ -512,7 +512,19 @@ export function mergeFleets(into: string, from: string): string | null {
   const a = fleetById(g, into);
   const b = fleetById(g, from);
   if (!a || !b || a.at !== b.at || a.prog || b.prog) return 'Tienen que estar en el mismo sistema.';
+  if (a === b) return 'Es la misma flota.';
+  if (a.legion && b.legion) return 'Las dos llevan una legión: desembarca una antes de unirlas.';
+  for (const [c] of each(b))
+    if ((a.ships[c] ?? 0) > 0 && (a.tpl?.[c] ?? '') !== (b.tpl?.[c] ?? '')) return `Sus ${SHIPS[c].name.toLowerCase()} llevan plantillas distintas: reacondiciónalas igual en un astillero antes.`;
   const [na, nb] = [shipCount(a), shipCount(b)];
+  // cascos: media ponderada; plantillas y legión pasan a la flota que queda
+  if ((a.hull ?? 100) < 100 || (b.hull ?? 100) < 100) a.hull = Math.round(((a.hull ?? 100) * na + (b.hull ?? 100) * nb) / Math.max(1, na + nb));
+  if (b.tpl) a.tpl = { ...b.tpl, ...(a.tpl ?? {}) };
+  if (b.legion) {
+    a.legion = b.legion;
+    const l = gu(g).legions.find((x) => x.id === b.legion);
+    if (l) l.fleet = a.id;
+  }
   for (const [c, n] of each(b)) a.ships[c] = (a.ships[c] ?? 0) + n;
   for (const [k, v] of Object.entries(b.cargo)) a.cargo[k as GRes] = (a.cargo[k as GRes] ?? 0) + (v ?? 0);
   a.troops += b.troops;
@@ -527,6 +539,25 @@ export function mergeFleets(into: string, from: string): string | null {
   save();
   return null;
 }
+/** Reúne en una sola flota todas las tuyas paradas en un sistema (la mayor se queda el nombre). */
+export function formFleet(sys: string): string | null {
+  const g = gstate();
+  if (!g) return 'No hay cruzada.';
+  const here = fl(g)
+    .fleets.filter((f) => f.at === sys && !f.prog && shipCount(f))
+    .sort((x, y) => SHIP_RANK.indexOf(flagship(x)) - SHIP_RANK.indexOf(flagship(y)) || shipCount(y) - shipCount(x));
+  if (here.length < 2) return 'Necesitas al menos dos flotas paradas aquí.';
+  const [head, ...rest] = here;
+  const left: string[] = [];
+  for (const f of rest) {
+    const why = mergeFleets(head.id, f.id);
+    if (why) left.push(`${f.name} (${why})`);
+  }
+  return left.length ? `Unidas en ${head.name}, salvo: ${left.join(' · ')}` : null;
+}
+/** Rango de las naves (de más a menos): la de mayor rango da la foto e identidad a la flota. */
+export const SHIP_RANK: ShipCls[] = ['fortaleza', 'crucero', 'fragata', 'destructor', 'corbeta', 'barcaza', 'lanzadera', 'granCarguero', 'colonia', 'cientifica', 'constructora', 'carguero'];
+export const flagship = (f: { ships: Partial<Record<ShipCls, number>> }): ShipCls => SHIP_RANK.find((c) => (f.ships[c] ?? 0) > 0) ?? 'carguero';
 /** Separa todas las naves de una clase en una flota nueva. */
 export function splitFleet(id: string, cls: ShipCls): string | null {
   const g = gstate();
@@ -537,8 +568,11 @@ export function splitFleet(id: string, cls: ShipCls): string | null {
   if (!n || n === shipCount(f)) return 'No queda nada que separar.';
   delete f.ships[cls];
   const nf = newFleet(g, f.at, { [cls]: n });
+  if (f.tpl?.[cls]) ((nf.tpl = { [cls]: f.tpl[cls] }), delete f.tpl[cls]);
+  if (f.hull !== undefined) nf.hull = f.hull;
   if (SHIPS[cls].troops) {
-    nf.troops = Math.min(f.troops, troopCap(nf));
+    const keep = f.legion ? legionReserve(g, f) : 0; // la legión se queda en la flota original
+    nf.troops = Math.max(0, Math.min(f.troops - keep, troopCap(nf)));
     f.troops -= nf.troops;
   }
   f.troops = Math.min(f.troops, troopCap(f));

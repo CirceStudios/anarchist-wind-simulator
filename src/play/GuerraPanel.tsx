@@ -4,6 +4,7 @@ import Foto from './Foto';
 import { useState } from 'react';
 import * as sfx from './sfx';
 import UnitPhoto from './UnitPhoto';
+import Galeria from './Galeria';
 import { bagText, galaxy, ownerOf, type GState } from './galaxia/estado';
 import { fmt } from './galaxia/escala';
 import { fl, SHIP_ORDER, SHIPS, type ShipCls } from './galaxia/flotas';
@@ -36,7 +37,7 @@ import {
 } from './galaxia/guerra';
 import { deleteTpl, HULL_SLOTS, newTpl, renameTpl, setSlot, SLOT_INFO, SLOT_ORDER, ta, tplCost, type Slot } from './galaxia/taller';
 
-type Tab = 'legiones' | 'taller' | 'guarnicion';
+type Tab = 'legiones' | 'taller' | 'guarnicion' | 'galeria';
 
 export default function GuerraPanel({ g, onClose, onSys, onFleet }: { g: GState; onClose: () => void; onSys: (id: string) => void; onFleet: (id: string) => void }) {
   const [tab, setTab] = useState<Tab>('legiones');
@@ -64,6 +65,7 @@ export default function GuerraPanel({ g, onClose, onSys, onFleet }: { g: GState;
               ['legiones', '⚔ Legiones'],
               ['taller', '🔧 Taller naval'],
               ['guarnicion', '🧱 Guarniciones'],
+              ['galeria', '📷 Galería'],
             ] as [Tab, string][]
           ).map(([id, name]) => (
             <button
@@ -108,6 +110,7 @@ export default function GuerraPanel({ g, onClose, onSys, onFleet }: { g: GState;
               <div className="min-w-0 flex-1">{l ? <LegionEditor g={g} l={l} run={run} onFleet={onFleet} /> : <div className="text-slate-400">Crea tu primera legión.</div>}</div>
             </div>
           )}
+          {tab === 'galeria' && <Galeria />}
           {tab === 'taller' && <Taller g={g} sel={tsel} setSel={setTsel} run={run} />}
           {tab === 'guarnicion' && (
             <div className="space-y-1">

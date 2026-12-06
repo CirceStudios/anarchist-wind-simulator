@@ -90,3 +90,121 @@ export default function Foto({
     </div>
   );
 }
+
+/** Todas las claves que el juego busca, por carpeta (para la Galería). */
+export const FOTO_KEYS: Record<FotoDir, { title: string; keys: string[] }> = {
+  unidades: {
+    title: 'Unidades',
+    keys: [
+      'master_of_executions',
+      'master_of_possession',
+      'possessed',
+      'legionaries',
+      'lord_discordant',
+      'chaos_terminators',
+      'havocs',
+      'obliterators',
+      'warpsmith',
+      'cultists',
+      'forgefiend',
+      'defiler',
+      'predator',
+      'chaos_lord',
+      'dark_apostle',
+      'daemon_prince',
+      'cultist_mob',
+      'legionaries_band',
+      'accursed_cultists',
+      'chosen',
+      'raptors',
+      'warp_talons',
+      'chaos_spawn',
+      'helbrute',
+      'venomcrawler',
+      'rhino',
+      'land_raider',
+    ],
+  },
+  naves: {
+    title: 'Naves',
+    keys: [
+      'carguero',
+      'granCarguero',
+      'cientifica',
+      'constructora',
+      'colonia',
+      'lanzadera',
+      'barcaza',
+      'crucero',
+      'corbeta',
+      'destructor',
+      'fragata',
+      'fortaleza',
+      'nave_imperio',
+      'nave_tau',
+      'nave_orkos',
+      'nave_piratas',
+      'nave_llama',
+    ],
+  },
+  edificios: {
+    title: 'Edificios',
+    keys: [
+      'colonia',
+      'granja',
+      'agua',
+      'mina',
+      'oro',
+      'diamantes',
+      'gas',
+      'fundicion',
+      'procesado',
+      'fabrica',
+      'estacion',
+      'laboratorio',
+      'centro',
+      'biblioteca',
+      'carreteras',
+      'admin',
+      'ocio',
+      'altar',
+      'coliseo',
+      'cuartel',
+      'bateria',
+      'khorne',
+      'tzeentch',
+      'nurgle',
+      'slaanesh',
+    ],
+  },
+  defensas: { title: 'Guarnición y logística', keys: ['bunker', 'antiaerea', 'escudo', 'minas', 'puesto', 'atalaya', 'ruinas', 'punto', 'chatarra'] },
+  modulos: { title: 'Módulos navales', keys: ['laser', 'cinetico', 'misiles', 'abordaje', 'escudo', 'blindaje'] },
+  planetas: {
+    title: 'Planetas',
+    keys: ['colmena', 'forja', 'agricola', 'minero', 'oceanico', 'helado', 'desertico', 'volcanico', 'toxico', 'jardin', 'muerto', 'tumba', 'gaseoso', 'asteroides', 'estacion_cuerpo', 'anomalia'],
+  },
+  retratos: {
+    title: 'Retratos',
+    keys: ['imperio', 'tau', 'orkos', 'llama', 'rey', 'cogitadora', 'circe', 'varn', 'brandt', 'austral', 'khorne_dios', 'tzeentch_dios', 'nurgle_dios', 'slaanesh_dios'],
+  },
+  recursos: { title: 'Recursos', keys: ['ceramita', 'alimentos', 'agua', 'bienes', 'armas', 'explosivos', 'oro', 'diamantes', 'adamantium', 'materia'] },
+};
+
+/** Insignia SVG con la foto de una nave (círculo con aro de color). Si aún no hay foto, dibuja `fallback`. */
+export function ShipBadge({ cls, r, color, sel, id, fallback, stroke = 1 }: { cls: string; r: number; color: string; sel?: boolean; id: string; fallback: ReactNode; stroke?: number }) {
+  const url = useFoto('naves', cls);
+  if (!url) return <>{fallback}</>;
+  const cid = `nb-${id}`;
+  return (
+    <g>
+      <defs>
+        <clipPath id={cid}>
+          <circle r={r} />
+        </clipPath>
+      </defs>
+      <circle r={r + stroke * 1.6} fill="#070304" />
+      <image href={url} x={-r * 1.5} y={-r} width={r * 3} height={r * 2} preserveAspectRatio="xMidYMid slice" clipPath={`url(#${cid})`} />
+      <circle r={r} fill="none" stroke={sel ? '#fff' : color} strokeWidth={stroke * (sel ? 2 : 1.4)} />
+    </g>
+  );
+}
