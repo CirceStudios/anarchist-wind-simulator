@@ -152,8 +152,7 @@ const busyWithAction = (g: Game, id: string) => g.ms.actions.some((a) => a.unit 
 
 // ───────────── utilidades ─────────────
 
-const ENGAGE_RINGS = (g: Game, side: Side, r: number, color: Ring['color']): Ring[] =>
-  squads(g, side).map((id) => ({ at: id, r, color, dashed: true }));
+const ENGAGE_RINGS = (g: Game, side: Side, r: number, color: Ring['color']): Ring[] => squads(g, side).map((id) => ({ at: id, r, color, dashed: true }));
 
 function damageText(name: string, r: RollResult, o: Outcome, target: string): string {
   if (o.destroyed) return `¡${unitName(target)} DESTRUIDA! ${r.headline}`;
@@ -162,8 +161,7 @@ function damageText(name: string, r: RollResult, o: Outcome, target: string): st
   return r.headline;
 }
 
-const cinematicFor = (g: Game, target: string, maxDamageGuess: number) =>
-  isVehicle(target) || target === 'lord_discordant' || woundsLeft(g, target) <= maxDamageGuess;
+const cinematicFor = (g: Game, target: string, maxDamageGuess: number) => isVehicle(target) || target === 'lord_discordant' || woundsLeft(g, target) <= maxDamageGuess;
 
 function* reactToLoss(g: Game, target: string, o: Outcome): Generator<Step, void, Answer> {
   if (!o.destroyed && !o.leaderKilled) return;
@@ -273,12 +271,15 @@ export function whyNoShot(g: Game, id: string): string | null {
   if (engagedShooting(g, sid) !== null) return 'Está trabada en combate y no puede disparar a quien la traba.';
   const foes = squads(g, 'E');
   const inRange = foes.filter((t) => weaponsInRange(g, sid, t, 'RANGED', { all: true, fleshmetal: 'oblit_hail' }).length > 0);
-  if (inRange.length) return `Tiene a alcance a ${inRange.map(unitName).join(', ')}, pero sin LÍNEA DE VISIÓN: las ruinas los tapan. Muévela en tu próxima fase de Movimiento para verlos (o mete a la infantería DENTRO de una ruina: desde dentro se ve y dispara).`;
+  if (inRange.length)
+    return `Tiene a alcance a ${inRange.map(unitName).join(', ')}, pero sin LÍNEA DE VISIÓN: las ruinas los tapan. Muévela en tu próxima fase de Movimiento para verlos (o mete a la infantería DENTRO de una ruina: desde dentro se ve y dispara).`;
   const max = Math.max(...ws.map((w) => w.rangeInches));
   // se mide desde quien lleva el arma de más alcance (p. ej. el líder unido, que puede ir detrás)
   const bearer = members(g, sid).find((m) => weaponsOf(m, 'RANGED', { all: true }).some((w) => w.rangeInches === max)) ?? u;
   const near = foes.map((t) => ({ t, d: edge(unitModels(bearer), squadModels(g, t)) })).sort((a, b) => a.d - b.d)[0];
-  return near ? `Ningún enemigo a alcance: su arma de más alcance llega a ${max}"${bearer.id !== sid ? ` (la lleva ${bearer.name})` : ''} y el enemigo más cercano (${unitName(near.t)}) está a ${near.d.toFixed(1)}".` : 'No hay enemigos sobre la mesa.';
+  return near
+    ? `Ningún enemigo a alcance: su arma de más alcance llega a ${max}"${bearer.id !== sid ? ` (la lleva ${bearer.name})` : ''} y el enemigo más cercano (${unitName(near.t)}) está a ${near.d.toFixed(1)}".`
+    : 'No hay enemigos sobre la mesa.';
 }
 
 /** Puntos de una unidad (Rapid Escalation: máximo 400). */
@@ -301,6 +302,8 @@ export function actionsFor(g: Game, sel: string): Action[] {
   const id = squadOf(g, sel);
   const u = g.units[id];
   if (!u || u.side !== 'P' || u.alive <= 0) return [];
+  // 2 contra 2: en tus fases, las unidades de Circe solo las mueve ella
+  if (duoOwns(id) && !circeActing && (g.phase === 'MOVIMIENTO' || g.phase === 'DISPARO' || g.phase === 'CARGA')) return [];
   const out: Action[] = [];
   const M = statsOf(u).movement;
   const deepStriker = keywordsOf(id).includes('DEEP_STRIKE');
@@ -319,11 +322,17 @@ export function actionsFor(g: Game, sel: string): Action[] {
       const escalation = g.round === 1 && g.ms.twist === 'escalation' && escalationLeft(g) >= unitPoints(g, id);
       if (g.round >= 2 && deepStriker) out.push({ id: 'deep', label: '☄ Deep Strike', hint: 'cae a más de 9" de cualquier enemigo', tone: 'purple' });
       if ((g.round >= 2 && !deepStriker) || escalation) {
-        out.push({ id: 'edge', label: '🚩 Entrar por un borde', hint: `Reserva Estratégica: entera a 6" de un borde, fuera de la zona rival y a más de 9" de enemigos${escalation ? ' (Rapid Escalation)' : ''}`, tone: 'purple' });
+        out.push({
+          id: 'edge',
+          label: '🚩 Entrar por un borde',
+          hint: `Reserva Estratégica: entera a 6" de un borde, fuera de la zona rival y a más de 9" de enemigos${escalation ? ' (Rapid Escalation)' : ''}`,
+          tone: 'purple',
+        });
       }
       return out;
     }
-    if (chStrat === 'pivotal' && !u.pivotal) out.push({ id: 'ch:pivotal', label: '🃏 Pivotal Moment (0 PM)', hint: 'carta Challenger: esta unidad podrá disparar y cargar aunque avance o retroceda', tone: 'gold' });
+    if (chStrat === 'pivotal' && !u.pivotal)
+      out.push({ id: 'ch:pivotal', label: '🃏 Pivotal Moment (0 PM)', hint: 'carta Challenger: esta unidad podrá disparar y cargar aunque avance o retroceda', tone: 'gold' });
     if (u.moved) return out;
     if (chStrat === 'haste' && !isEngaged(g, id)) out.push({ id: 'ch:haste', label: `🃏 Great Haste (0 PM): ${M}" + D6`, hint: 'carta Challenger: movimiento normal con D6" extra', tone: 'gold' });
     if (isEngaged(g, id)) {
@@ -345,7 +354,8 @@ export function actionsFor(g: Game, sel: string): Action[] {
     }
     const trabada = engagedShooting(g, id);
     if (!u.shot && (!u.fellBack || u.pivotal) && (trabada === null || trabada.length > 0)) {
-      if (rangedTargets(g, id).length) out.push({ id: 'shoot', label: '🎯 Disparar', hint: trabada ? 'Point Blank: solo contra quien te traba, sin armas [BLAST]' : 'arma por arma, cada una a su blanco' });
+      if (rangedTargets(g, id).length)
+        out.push({ id: 'shoot', label: '🎯 Disparar', hint: trabada ? 'Point Blank: solo contra quien te traba, sin armas [BLAST]' : 'arma por arma, cada una a su blanco' });
     }
     if (!u.shot && !u.fellBack && !isEngaged(g, id)) {
       const gren = members(g, id).some((m) => keywordsOf(m.id).includes('GRENADES'));
@@ -353,12 +363,16 @@ export function actionsFor(g: Game, sel: string): Action[] {
         out.push({ id: 'grenades', label: '💣 Granadas (1 PM)', hint: '6D6: cada 4+ es una herida mortal', tone: 'red' });
       }
       if (chStrat === 'focus' && !u.focus) out.push({ id: 'ch:focus', label: '🃏 Renewed Focus (0 PM)', hint: 'carta Challenger: repite los 1 al impactar y al herir en esta fase', tone: 'gold' });
-      if (chStrat === 'harbored' && !u.harbored) out.push({ id: 'ch:harbored', label: '🃏 Harbored Power (0 PM)', hint: 'carta Challenger: Lethal o Sustained sin pacto, pero todas sus armas son Hazardous', tone: 'gold' });
-      if (chStrat === 'opstrike' && opstrikeTargets(g, id).length) out.push({ id: 'ch:opstrike', label: '🃏 Opportunistic Strike (0 PM)', hint: 'carta Challenger: 6D6 contra un enemigo a 6", cada 4+ es una mortal', tone: 'gold' });
+      if (chStrat === 'harbored' && !u.harbored)
+        out.push({ id: 'ch:harbored', label: '🃏 Harbored Power (0 PM)', hint: 'carta Challenger: Lethal o Sustained sin pacto, pero todas sus armas son Hazardous', tone: 'gold' });
+      if (chStrat === 'opstrike' && opstrikeTargets(g, id).length)
+        out.push({ id: 'ch:opstrike', label: '🃏 Opportunistic Strike (0 PM)', hint: 'carta Challenger: 6D6 contra un enemigo a 6", cada 4+ es una mortal', tone: 'gold' });
       for (const off of Mi.actionOffers(g, id, 'P')) out.push({ id: `mis:${off.key}:${off.obj ?? ''}:${off.area ?? ''}`, label: off.label, hint: off.hint, tone: 'purple' });
     }
-    if (!isEngaged(g, id) && chStrat === 'burst') out.push({ id: 'ch:burst', label: '🃏 Burst of Speed (0 PM): mover D6"', hint: 'carta Challenger: al final del disparo; luego ya no dispara', tone: 'gold' });
-    if (!isEngaged(g, id) && chStrat === 'retreat' && !isVehicle(id)) out.push({ id: 'ch:retreat', label: '🃏 Strategic Retreat (0 PM)', hint: 'carta Challenger: vuelve a la Reserva y entra luego por un borde', tone: 'gold' });
+    if (!isEngaged(g, id) && chStrat === 'burst')
+      out.push({ id: 'ch:burst', label: '🃏 Burst of Speed (0 PM): mover D6"', hint: 'carta Challenger: al final del disparo; luego ya no dispara', tone: 'gold' });
+    if (!isEngaged(g, id) && chStrat === 'retreat' && !isVehicle(id))
+      out.push({ id: 'ch:retreat', label: '🃏 Strategic Retreat (0 PM)', hint: 'carta Challenger: vuelve a la Reserva y entra luego por un borde', tone: 'gold' });
   }
   if (g.phase === 'CARGA' && !u.reserve && !u.charged && (!u.fellBack || u.pivotal) && !isEngaged(g, id) && !busyWithAction(g, id)) {
     const near = squads(g, 'E').filter((t) => squadEdge(g, id, t) <= chargeRange(g));
@@ -469,14 +483,16 @@ function* moveFlow(g: Game, id: string, mode: 'move' | 'advance' | 'fallback'): 
       fixed = true;
     }
     if (!fixed && id === 'lord_discordant' && canUse(g, 'P', 'warpcharged')) {
-      const a = takeArmed(g, 'warpcharged') ? 'yes' : yield {
-        say: 'Vas a avanzar con el Lord Discordant. ¿Usas WARPCHARGED ENGINES (1 PM) para sumar +6" seguros en vez de tirar el dado?',
-        choice: [
-          { id: 'yes', label: `Warpcharged Engines (1 PM): ${M + 6}" fijos`, tone: 'purple' },
-          { id: 'no', label: 'Tirar 1D6 (gratis)', tone: 'gray' },
-        ],
-        focus: [id],
-      };
+      const a = takeArmed(g, 'warpcharged')
+        ? 'yes'
+        : yield {
+            say: 'Vas a avanzar con el Lord Discordant. ¿Usas WARPCHARGED ENGINES (1 PM) para sumar +6" seguros en vez de tirar el dado?',
+            choice: [
+              { id: 'yes', label: `Warpcharged Engines (1 PM): ${M + 6}" fijos`, tone: 'purple' },
+              { id: 'no', label: 'Tirar 1D6 (gratis)', tone: 'gray' },
+            ],
+            focus: [id],
+          };
       if (a === 'yes') {
         useStrat(g, 'P', 'warpcharged');
         max = M + 6;
@@ -497,7 +513,7 @@ function* moveFlow(g: Game, id: string, mode: 'move' | 'advance' | 'fallback'): 
     max,
     mode,
     `${verb} hasta ${max}": haz clic en el tablero donde quieras dejar a ${unitName(id)} (el círculo marca el alcance). ${mode === 'advance' ? 'Si cancelas, se queda quieta pero cuenta como que ha avanzado.' : ''}`,
-    roll ? { roll: { result: roll } } : {}
+    roll ? { roll: { result: roll } } : {},
   );
   if (!ok && mode !== 'advance') return;
   for (const m of members(g, id)) {
@@ -523,7 +539,7 @@ function* deepFlow(g: Game, id: string, mode: 'deep' | 'edge' = 'deep'): Flow {
     mode === 'deep'
       ? `¿Dónde caen los ${unitName(id)}? En cualquier sitio a MÁS de 9" de todos los enemigos (los círculos rojos son zona prohibida).`
       : `¿Por dónde entran los ${unitName(id)}? Haz clic ENTERA a 6" o menos de un borde, fuera de la zona rival y a más de 9" de los enemigos.`,
-    { rings: ENGAGE_RINGS(g, 'E', 9, 'red') }
+    { rings: ENGAGE_RINGS(g, 'E', 9, 'red') },
   );
   if (!ok) return;
   for (const m of members(g, id)) {
@@ -591,7 +607,13 @@ function* challengerStratFlow(g: Game, id: string, key: string): Flow {
       const result = resolveRoll({ kind: 'grenades', target: targetOf(g, t) });
       result.ctx = { kind: 'other', label: 'Opportunistic Strike', unit: id, target: t };
       const outcome = applyMortals(g, t, result.damage, id);
-      yield { roll: { result }, say: `${result.headline}.${outcome.destroyed ? ` ¡${unitName(t)} eliminada!` : ''}`, arrows: [{ from: id, to: t, kind: 'shoot' }], boom: outcome.destroyed ? t : undefined, mood: 'malvado' };
+      yield {
+        roll: { result },
+        say: `${result.headline}.${outcome.destroyed ? ` ¡${unitName(t)} eliminada!` : ''}`,
+        arrows: [{ from: id, to: t, kind: 'shoot' }],
+        boom: outcome.destroyed ? t : undefined,
+        mood: 'malvado',
+      };
       yield* reactToLoss(g, t, outcome);
       checkWipe(g);
       return;
@@ -608,7 +630,11 @@ function* challengerStratFlow(g: Game, id: string, key: string): Flow {
       Mi.cancelActionsOf(g, id);
       for (const m of members(g, id)) m.reserve = true;
       updateControl(g);
-      yield { title: 'Strategic Retreat', say: `${unitName(id)} vuelve a la Reserva. En tu próxima Fase de Movimiento podrá entrar por un borde (si no lo hace antes del final de la ronda 3... se pierde).`, mood: 'pensando' };
+      yield {
+        title: 'Strategic Retreat',
+        say: `${unitName(id)} vuelve a la Reserva. En tu próxima Fase de Movimiento podrá entrar por un borde (si no lo hace antes del final de la ronda 3... se pierde).`,
+        mood: 'pensando',
+      };
       return;
   }
 }
@@ -639,7 +665,9 @@ function* hazardousCheck(g: Game, owner: string, w: WeaponProfile): Generator<St
   yield {
     title: '⚠ Hazardous',
     roll: { result, cinematic: true },
-    say: fails ? `La sobrecarga se cobra su precio: ${unitName(owner)} pierde ${g.units[owner].max === 1 ? `${3 * fails} heridas` : `${fails} miniatura${fails > 1 ? 's' : ''}`}.` : 'Sobrecarga sin consecuencias. ¡Ha merecido la pena!',
+    say: fails
+      ? `La sobrecarga se cobra su precio: ${unitName(owner)} pierde ${g.units[owner].max === 1 ? `${3 * fails} heridas` : `${fails} miniatura${fails > 1 ? 's' : ''}`}.`
+      : 'Sobrecarga sin consecuencias. ¡Ha merecido la pena!',
     mood: fails ? 'preocupado' : 'emocionado',
     boom: o?.destroyed ? owner : undefined,
   };
@@ -706,12 +734,7 @@ function* shootFlow(g: Game, id: string): Flow {
         return `${unitName(t)} ~${e.dmg.toFixed(1)}${e.killChance > 0.05 ? ` (${Math.round(e.killChance * 100)}% de rematarla)` : ''}`;
       })
       .join(' · ');
-    const t = yield {
-      say: `${weaponLabel(weapon)} (${weaponStats(weapon)}). Elige blanco: ${hints}.`,
-      pickUnit: { candidates: cands },
-      focus: [id, ...cands],
-      mood: 'pensando',
-    };
+    const t = yield { say: `${weaponLabel(weapon)} (${weaponStats(weapon)}). Elige blanco: ${hints}.`, pickUnit: { candidates: cands }, focus: [id, ...cands], mood: 'pensando' };
     if (typeof t !== 'string' || !cands.includes(t)) {
       if (ready.length === 1 && fired.size === 0) return;
       continue;
@@ -919,13 +942,21 @@ function* askPrecision(g: Game, id: string, t: string): Generator<Step, string[]
   if (onObj && canUse(g, 'P', 'scour')) opts.push({ id: 'scour', label: 'Scour and Seize (1 PM)', hint: `el rival pisa un objetivo: TODA la unidad gana Precision`, tone: 'gold' });
   if (opts.length === 1) return [];
   const pre = opts.some((o) => o.id === 'epic') && takeArmed(g, 'epic') ? 'epic' : opts.some((o) => o.id === 'scour') && takeArmed(g, 'scour') ? 'scour' : null;
-  const a = pre ?? (yield {
-    say: `${unitName(t)} protege a ${leaderName(t)} (${tu.leaderWounds} heridas). Con PRECISION puedes saltarte a los guardaespaldas y atacarle directamente.`,
-    choice: opts,
-    focus: [id, t],
-    mood: 'malvado',
-  });
-  if (pre) yield { title: pre === 'epic' ? 'Epic Challenge' : 'Scour and Seize', say: `Usas ${pre === 'epic' ? 'EPIC CHALLENGE' : 'SCOUR AND SEIZE'} (1 PM, preparada desde el menú): a por ${leaderName(t)}.`, focus: [id, t], mood: 'malvado' };
+  const a =
+    pre ??
+    (yield {
+      say: `${unitName(t)} protege a ${leaderName(t)} (${tu.leaderWounds} heridas). Con PRECISION puedes saltarte a los guardaespaldas y atacarle directamente.`,
+      choice: opts,
+      focus: [id, t],
+      mood: 'malvado',
+    });
+  if (pre)
+    yield {
+      title: pre === 'epic' ? 'Epic Challenge' : 'Scour and Seize',
+      say: `Usas ${pre === 'epic' ? 'EPIC CHALLENGE' : 'SCOUR AND SEIZE'} (1 PM, preparada desde el menú): a por ${leaderName(t)}.`,
+      focus: [id, t],
+      mood: 'malvado',
+    };
   if (a === 'inherent') return inherent.map((e) => e.w.id);
   if (a === 'epic') {
     useStrat(g, 'P', 'epic');
@@ -989,17 +1020,19 @@ function* fightOne(g: Game, id: string): Generator<Step, void, Answer> {
     t = aiMeleeTarget(g, id);
     if (canUse(g, 'P', 'obdurate')) {
       const e = expected(g, id, t, 'MELEE', {}, 20);
-      const a = takeArmed(g, 'obdurate') ? 'yes' : yield {
-        title: `${unitName(id)} ataca a ${unitName(t)}`,
-        say: `Te van a pegar (~${e.dmg.toFixed(1)} de daño esperado). ¿UNFAILINGLY OBDURATE (1 PM)? Su FP empeora en 1 toda la fase. Te quedan ${g.cp.P} PM.`,
-        choice: [
-          { id: 'yes', label: 'Unfailingly Obdurate (1 PM)', tone: 'gold' },
-          { id: 'no', label: 'Aguantar sin gastar', tone: 'gray' },
-        ],
-        focus: [id, t],
-        arrows: [{ from: id, to: t, kind: 'charge' }],
-        mood: 'preocupado',
-      };
+      const a = takeArmed(g, 'obdurate')
+        ? 'yes'
+        : yield {
+            title: `${unitName(id)} ataca a ${unitName(t)}`,
+            say: `Te van a pegar (~${e.dmg.toFixed(1)} de daño esperado). ¿UNFAILINGLY OBDURATE (1 PM)? Su FP empeora en 1 toda la fase. Te quedan ${g.cp.P} PM.`,
+            choice: [
+              { id: 'yes', label: 'Unfailingly Obdurate (1 PM)', tone: 'gold' },
+              { id: 'no', label: 'Aguantar sin gastar', tone: 'gray' },
+            ],
+            focus: [id, t],
+            arrows: [{ from: id, to: t, kind: 'charge' }],
+            mood: 'preocupado',
+          };
       if (a === 'yes') {
         useStrat(g, 'P', 'obdurate');
         penalty = true;
@@ -1050,7 +1083,9 @@ function* fightPhase(g: Game, side: Side): Flow {
   yield { title: 'Fase de Combate', say: 'Primero pegan las unidades que han cargado; luego, por turnos, todas las demás que estén trabadas.', intensity: 1, mood: 'malvado' };
   const fight = function* (id: string): Generator<Step, void, Answer> {
     const wasEnemy = g.units[id].side === 'E' && !g.units[id].fought;
-    yield* fightOne(g, id);
+    if (duoOwns(id))
+      yield* autoPilot(g, fightOne(g, id)); // 2 contra 2: Circe elige sus blancos
+    else yield* fightOne(g, id);
     if (wasEnemy && !g.over) yield* offerCounter(g);
   };
   for (const id of engaged(side).filter((i) => g.units[i].charged)) {
@@ -1069,16 +1104,18 @@ function* fightPhase(g: Game, side: Side): Flow {
   if (side === 'P') {
     for (const id of squads(g, 'P')) {
       const u = g.units[id];
-      if (!u.fought || u.alive <= 0 || !canUse(g, 'P', 'raiders')) continue;
+      if (!u.fought || u.alive <= 0 || !canUse(g, 'P', 'raiders') || duoOwns(id)) continue;
       const max = keywordsOf(id).includes('MOUNTED') ? 12 : 6;
-      const a = takeArmed(g, 'raiders') ? 'yes' : yield {
-        say: `¿OPPORTUNISTIC RAIDERS (1 PM) con ${unitName(id)}? Se retira hasta ${max}" y no se queda trabada en el turno rival.`,
-        choice: [
-          { id: 'yes', label: `Retirarse ${max}" (1 PM)`, tone: 'gold' },
-          { id: 'no', label: 'Quedarse luchando', tone: 'gray' },
-        ],
-        focus: [id],
-      };
+      const a = takeArmed(g, 'raiders')
+        ? 'yes'
+        : yield {
+            say: `¿OPPORTUNISTIC RAIDERS (1 PM) con ${unitName(id)}? Se retira hasta ${max}" y no se queda trabada en el turno rival.`,
+            choice: [
+              { id: 'yes', label: `Retirarse ${max}" (1 PM)`, tone: 'gold' },
+              { id: 'no', label: 'Quedarse luchando', tone: 'gray' },
+            ],
+            focus: [id],
+          };
       if (a !== 'yes') continue;
       useStrat(g, 'P', 'raiders');
       yield* pickDestination(g, id, max, 'raid', `¿A dónde se retira ${unitName(id)}? (hasta ${max}", sin acabar a menos de 1" de un enemigo)`);
@@ -1223,7 +1260,16 @@ function* offerRapidIngress(g: Game): Generator<Step, void, Answer> {
     m.x = -50;
     m.y = -50;
   }
-  const ok = yield* pickDestination(g, a, 99, mode, mode === 'deep' ? `¿Dónde caen los ${unitName(a)}? A más de 9" de cualquier enemigo.` : `¿Por dónde entran los ${unitName(a)}? A 6" de un borde, fuera de la zona rival y a más de 9" de los enemigos.`, { rings: ENGAGE_RINGS(g, 'E', 9, 'red') });
+  const ok = yield* pickDestination(
+    g,
+    a,
+    99,
+    mode,
+    mode === 'deep'
+      ? `¿Dónde caen los ${unitName(a)}? A más de 9" de cualquier enemigo.`
+      : `¿Por dónde entran los ${unitName(a)}? A 6" de un borde, fuera de la zona rival y a más de 9" de los enemigos.`,
+    { rings: ENGAGE_RINGS(g, 'E', 9, 'red') },
+  );
   if (!ok) return;
   useStrat(g, 'P', 'ingress');
   for (const m of members(g, a)) m.reserve = false;
@@ -1301,7 +1347,11 @@ function moveOptions(g: Game, id: string, foe: Side = 'P', adv = false) {
     const p = approach(g, id, o, M);
     if (!p) continue;
     const d = Math.max(0, Math.hypot(o.x - p.x, o.y - p.y) - o.radiusInches);
-    out.push({ id: `obj:${o.id}`, label: `hacia ${Mi.objLabel(g, o.id)} (${g.control[o.id] === me ? 'vuestro' : g.control[o.id] === foe ? 'del enemigo' : 'libre'}); quedaría ${d < 0.5 ? 'ENCIMA' : `a ${d.toFixed(1)}"`}`, to: p });
+    out.push({
+      id: `obj:${o.id}`,
+      label: `hacia ${Mi.objLabel(g, o.id)} (${g.control[o.id] === me ? 'vuestro' : g.control[o.id] === foe ? 'del enemigo' : 'libre'}); quedaría ${d < 0.5 ? 'ENCIMA' : `a ${d.toFixed(1)}"`}`,
+      to: p,
+    });
   }
   for (const f of squads(g, foe)) {
     const F = g.units[f];
@@ -1315,7 +1365,8 @@ function moveOptions(g: Game, id: string, foe: Side = 'P', adv = false) {
   if (adv) {
     // Combat Doctrines (11ª): con Assault o Devastator Doctrine activa, avanzar (M + D6) no le quita la carga o el disparo
     const tail = 'M+D6; solo si eliges Assault Doctrine (luego puede cargar) o Devastator Doctrine (luego puede disparar)';
-    for (const o of g.objs.filter((o) => g.control[o.id] !== me)) out.push({ id: `adv:obj:${o.id}`, label: `AVANZAR hacia ${Mi.objLabel(g, o.id)} (${tail})`, to: null, goal: { x: o.x, y: o.y }, keep: 0 });
+    for (const o of g.objs.filter((o) => g.control[o.id] !== me))
+      out.push({ id: `adv:obj:${o.id}`, label: `AVANZAR hacia ${Mi.objLabel(g, o.id)} (${tail})`, to: null, goal: { x: o.x, y: o.y }, keep: 0 });
     const near = squads(g, foe)
       .map((f) => ({ f, d: Math.hypot(g.units[f].x - u.x, g.units[f].y - u.y) }))
       .filter((x) => x.d < M + 30)
@@ -1341,10 +1392,16 @@ function deepSpot(g: Game, id: string, target: Pos): Pos | null {
 }
 
 /** Escuadras rivales esperando en la Reserva. */
-const enemyReserves = (g: Game) => Object.values(g.units).filter((u) => u.side === 'E' && u.reserve && u.alive > 0 && !(u.attachedTo && g.units[u.attachedTo])).map((u) => u.id);
+const enemyReserves = (g: Game) =>
+  Object.values(g.units)
+    .filter((u) => u.side === 'E' && u.reserve && u.alive > 0 && !(u.attachedTo && g.units[u.attachedTo]))
+    .map((u) => u.id);
 
 /** Cabezas de escuadra (los personajes unidos bajan con su unidad). */
-const deployHeads = (g: Game, side: Side) => Object.values(g.units).filter((u) => u.side === side && u.alive > 0 && !(u.attachedTo && g.units[u.attachedTo])).map((u) => u.id);
+const deployHeads = (g: Game, side: Side) =>
+  Object.values(g.units)
+    .filter((u) => u.side === side && u.alive > 0 && !(u.attachedTo && g.units[u.attachedTo]))
+    .map((u) => u.id);
 
 function offTable(g: Game, id: string) {
   moveSquad(g, id, { x: -50, y: -50 });
@@ -1358,8 +1415,7 @@ export function deploySpots(g: Game, id: string, side: Side): Pos[] {
   const was = g.units[id].reserve;
   setReserve(g, id, false);
   const out: Pos[] = [];
-  for (let x = 1.5; x <= 58.5; x += 1.5)
-    for (let y = 1.5; y <= 42.5; y += 1.5) if (inZone({ x, y }, side) && !checkDestination(g, id, { x, y }, 99, 'deploy')) out.push({ x, y });
+  for (let x = 1.5; x <= 58.5; x += 1.5) for (let y = 1.5; y <= 42.5; y += 1.5) if (inZone({ x, y }, side) && !checkDestination(g, id, { x, y }, 99, 'deploy')) out.push({ x, y });
   setReserve(g, id, was);
   return out;
 }
@@ -1458,9 +1514,16 @@ function* alternateDeploy(g: Game, intro: Step): Flow {
   }
   g.pendingDeploy = undefined;
   updateControl(g);
-  const inRes = Object.values(g.units).filter((u) => u.side === 'P' && u.reserve && u.alive > 0 && !u.attachedTo).map((u) => unitName(u.id));
+  const inRes = Object.values(g.units)
+    .filter((u) => u.side === 'P' && u.reserve && u.alive > 0 && !u.attachedTo)
+    .map((u) => unitName(u.id));
   const eRes = enemyReserves(g).map(unitName);
-  yield { title: 'Despliegue completo', say: `Los dos ejércitos están sobre la mesa.${inRes.length ? ` En la Reserva del Caos: ${inRes.join(', ')}.` : ''}${eRes.length ? ` En la Reserva del Imperio: ${eRes.join(', ')} (pueden caer por Deep Strike desde la ronda 2).` : ''}`, mood: 'emocionado', intensity: 0.3 };
+  yield {
+    title: 'Despliegue completo',
+    say: `Los dos ejércitos están sobre la mesa.${inRes.length ? ` En la Reserva del Caos: ${inRes.join(', ')}.` : ''}${eRes.length ? ` En la Reserva del Imperio: ${eRes.join(', ')} (pueden caer por Deep Strike desde la ronda 2).` : ''}`,
+    mood: 'emocionado',
+    intensity: 0.3,
+  };
 }
 
 /** Antes de desplegar: cada bando declara qué unidades con Deep Strike deja en la Reserva. */
@@ -1477,7 +1540,9 @@ function* declareReserves(g: Game, side: Side, res: { n: number; max: number }, 
         title: 'Reservas · antes de desplegar',
         say: `¿Qué unidades con Deep Strike dejas en la RESERVA? (como mucho ${res.max}). Se libran de los disparos de la ronda 1 y caen desde la ronda 2 a más de 9" del enemigo, pero mientras esperan no puntúan. En la Reserva ahora: ${chosen.length ? chosen.map(unitName).join(', ') : 'ninguna'}.`,
         choice: [
-          ...ds.map((id): Choice => (chosen.includes(id) ? { id: `out:${id}`, label: `📍 ${unitName(id)}: mejor a la mesa`, tone: 'red' } : { id: `in:${id}`, label: `☄ ${unitName(id)} a la Reserva`, tone: 'purple' })),
+          ...ds.map((id): Choice =>
+            chosen.includes(id) ? { id: `out:${id}`, label: `📍 ${unitName(id)}: mejor a la mesa`, tone: 'red' } : { id: `in:${id}`, label: `☄ ${unitName(id)} a la Reserva`, tone: 'purple' },
+          ),
           { id: 'ok', label: '✔ Listo: a desplegar', tone: 'gold' },
         ],
         mood: 'pensando',
@@ -1493,7 +1558,11 @@ function* declareReserves(g: Game, side: Side, res: { n: number; max: number }, 
     if (ai) {
       const a = yield {
         title: `${who} decide sus reservas…`,
-        aiAsk: { phase: 'DESPLIEGUE', side: side === 'P' ? 'P' : undefined, units: [{ id: '__reservas', name: `Reservas (como mucho ${res.max})`, options: ds.map((id) => ({ id, label: unitName(id) })) }] },
+        aiAsk: {
+          phase: 'DESPLIEGUE',
+          side: side === 'P' ? 'P' : undefined,
+          units: [{ id: '__reservas', name: `Reservas (como mucho ${res.max})`, options: ds.map((id) => ({ id, label: unitName(id) })) }],
+        },
         say: `${who} decide qué deja en la Reserva antes de desplegar.`,
         mood: 'pensando',
       };
@@ -1510,7 +1579,12 @@ function* declareReserves(g: Game, side: Side, res: { n: number; max: number }, 
   res.n = chosen.length;
   const list = chosen.length ? chosen.map(unitName).join(', ') : '';
   if (side === 'P' && film()) yield { title: 'Circe · Reservas', say: `Circe ${list ? `deja en la Reserva: ${list}` : 'no deja nada en la Reserva'}${why ? `: «${why}»` : '.'}`, mood: 'malvado' };
-  else if (side === 'E') yield { title: 'Despliegue rival', say: `${who} ${list ? `deja en la Reserva: ${list}.` : 'no deja nada en la Reserva: todo irá a la mesa.'}${why ? `\n• Reservas: ${why}` : ''}`, mood: 'pensando' };
+  else if (side === 'E')
+    yield {
+      title: 'Despliegue rival',
+      say: `${who} ${list ? `deja en la Reserva: ${list}.` : 'no deja nada en la Reserva: todo irá a la mesa.'}${why ? `\n• Reservas: ${why}` : ''}`,
+      mood: 'pensando',
+    };
   else yield { title: 'Reservas', say: list ? `Dejas en la Reserva: ${list}.` : 'No dejas nada en la Reserva.', mood: 'pensando' };
   if (film() && talk) yield { title: `${who} · Reservas`, vox: { who: side === 'P' ? 'circe' : 'cogitador', text: talk }, say: `${who} explica sus reservas por el vox.`, mood: 'pensando' };
   return chosen;
@@ -1525,7 +1599,10 @@ function* deployOne(g: Game, side: Side, list: string[], resAll: Record<Side, { 
       const a = yield {
         title: 'Despliegue · te toca',
         say: `Te toca desplegar (${list.length} por colocar). Elige qué unidad bajas a la mesa: pulsa uno de los botones rojos 📍 de abajo, o haz clic en su nombre en la lista «Por desplegar» del tablero.`,
-        choice: list.flatMap((id): Choice[] => [{ id: `put:${id}`, label: `📍 ${unitName(id)}`, tone: 'red' }, ...(canRes(id) ? [{ id: `res:${id}`, label: `☄ ${unitName(id)} a la Reserva`, tone: 'purple' as const }] : [])]),
+        choice: list.flatMap((id): Choice[] => [
+          { id: `put:${id}`, label: `📍 ${unitName(id)}`, tone: 'red' },
+          ...(canRes(id) ? [{ id: `res:${id}`, label: `☄ ${unitName(id)} a la Reserva`, tone: 'purple' as const }] : []),
+        ]),
         mood: 'pensando',
       };
       const [k, id] = typeof a === 'string' ? a.split(':') : ['', ''];
@@ -1552,7 +1629,11 @@ function* deployOne(g: Game, side: Side, list: string[], resAll: Record<Side, { 
   if (ai) {
     const a = yield {
       title: `${who} despliega…`,
-      aiAsk: { phase: 'DESPLIEGUE', side: side === 'P' ? 'P' : undefined, units: [{ id: '__deploy', name: 'Despliegue', options: list.map((u) => ({ id: u, label: `${unitName(u)}${canRes(u) ? ' (puede quedarse en la Reserva)' : ''}` })) }] },
+      aiAsk: {
+        phase: 'DESPLIEGUE',
+        side: side === 'P' ? 'P' : undefined,
+        units: [{ id: '__deploy', name: 'Despliegue', options: list.map((u) => ({ id: u, label: `${unitName(u)}${canRes(u) ? ' (puede quedarse en la Reserva)' : ''}` })) }],
+      },
       say: `${who} estudia el tablero para colocar su siguiente unidad.`,
       mood: 'pensando',
     };
@@ -1584,7 +1665,8 @@ function* deployOne(g: Game, side: Side, list: string[], resAll: Record<Side, { 
   const where = goRes && g.units[id].reserve ? 'la deja en la Reserva' : `coloca a ${unitName(id)}`;
   const text = goRes && g.units[id].reserve ? `${unitName(id)} se queda en la Reserva` : unitName(id);
   if (side === 'P' && film()) yield { title: `Circe · Despliegue`, say: `Circe ${where}${why ? `: «${why}»` : '.'}`, focus: [id], mood: 'malvado' };
-  else yield { title: side === 'E' ? 'Despliegue rival' : 'Despliegue', say: side === 'E' ? `${who} ${where}.${why ? `\n• ${text}: ${why}` : ''}` : `Despliegas ${text}.`, focus: [id], mood: 'pensando' };
+  else
+    yield { title: side === 'E' ? 'Despliegue rival' : 'Despliegue', say: side === 'E' ? `${who} ${where}.${why ? `\n• ${text}: ${why}` : ''}` : `Despliegas ${text}.`, focus: [id], mood: 'pensando' };
   if (film() && talk) yield { title: `${who} · Despliegue`, vox: { who: side === 'P' ? 'circe' : 'cogitador', text: talk }, say: `${who} explica su despliegue por el vox.`, mood: 'pensando' };
   return id;
 }
@@ -1692,7 +1774,10 @@ function shootOptions(g: Game, id: string, foe: Side = 'P') {
     if (!canSee(g, id, t) || !weaponsInRange(g, id, t, 'RANGED').length) continue;
     const plan = planAttack(g, id, t, 'RANGED', {});
     const o = attackOdds(plan.weapons, targetOf(g, t), plan.mods);
-    out.push({ id: `shoot:${t}`, label: `disparar a ${unitName(t)}: ~${o.damage.toFixed(1)} daño, ~${o.kills.toFixed(1)} bajas, ${Math.round(o.pWipe * 100)}% de aniquilarla${objectiveOf(g, t) ? ' (está en un objetivo)' : ''}` });
+    out.push({
+      id: `shoot:${t}`,
+      label: `disparar a ${unitName(t)}: ~${o.damage.toFixed(1)} daño, ~${o.kills.toFixed(1)} bajas, ${Math.round(o.pWipe * 100)}% de aniquilarla${objectiveOf(g, t) ? ' (está en un objetivo)' : ''}`,
+    });
   }
   if (foe === 'P') for (const a of Mi.actionOffers(g, id, 'E')) out.push({ id: `act:${a.key}:${a.obj ?? a.area ?? ''}`, label: `acción de misión en vez de disparar: ${a.label} (${a.hint})` });
   return out;
@@ -1713,7 +1798,9 @@ function* askBrain(g: Game, ask: AiAsk): Generator<Step, AiPlan | null, Answer> 
   const a = yield { title: `${who} piensa…`, aiAsk: ask, say: `${who} estudia el campo de batalla: ${PHASE_NAME[ask.phase]}.`, mood: 'pensando' };
   const plan = parsePlan(a);
   const talk = plan?.comentario?.replace(/\s+/g, ' ').trim().slice(0, 1400); // ya viene recortado por frases
-  if (film() && talk) yield { title: `${who} · ${PHASE_NAME[ask.phase]}`, vox: { who: ask.side === 'P' ? 'circe' : 'cogitador', text: talk }, say: `${who} explica su plan por el vox.`, mood: 'pensando' };
+  if (film() && talk)
+    yield { title: `${who} · ${PHASE_NAME[ask.phase]}`, vox: { who: ask.side === 'P' ? 'circe' : 'cogitador', text: talk }, say: `${who} explica su plan por el vox.`, mood: 'pensando' };
+  else if (ask.side === 'P' && talk) yield { title: `Circe · ${PHASE_NAME[ask.phase]}`, say: `Circe, por el vox de mando: «${say1(talk)}»`, mood: 'malvado' };
   return plan;
 }
 
@@ -1724,7 +1811,11 @@ function* askBrain(g: Game, ask: AiAsk): Generator<Step, AiPlan | null, Answer> 
 // salen idénticas sin volver a llamar a DeepSeek.
 
 const film = () => !!battle().cfg.film;
-const voice = () => (film() ? "El Cogitador" : boss());
+/** 2 contra 2: unidades tuyas que dirige Circe (no en la película, donde ya lo dirige todo). */
+const duo = () => (battle().cfg.film ? [] : (battle().cfg.duo ?? []));
+const duoOwns = (id: string) => duo().includes(id);
+let circeActing = false;
+const voice = () => (film() ? 'El Cogitador' : boss());
 let intent: { unit: string; dest?: Pos; target?: string } | null = null;
 let autoGuard = 0;
 
@@ -1822,7 +1913,13 @@ function* autoPilot(g: Game, inner: Flow): Flow {
 
 /** Una orden por defecto si DeepSeek no contesta (motor clásico para Circe). */
 function circeDefault(g: Game, id: string, phase: AiAsk['phase'], opts: { id: string }[]): string {
-  if (phase === 'MOVIMIENTO') return opts.find((o) => o.id.startsWith('act:deep') || o.id.startsWith('act:edge'))?.id ?? opts.find((o) => o.id.startsWith('obj:') && g.control[o.id.slice(4)] !== 'P')?.id ?? opts.find((o) => o.id.startsWith('foe:'))?.id ?? 'stay';
+  if (phase === 'MOVIMIENTO')
+    return (
+      opts.find((o) => o.id.startsWith('act:deep') || o.id.startsWith('act:edge'))?.id ??
+      opts.find((o) => o.id.startsWith('obj:') && g.control[o.id.slice(4)] !== 'P')?.id ??
+      opts.find((o) => o.id.startsWith('foe:'))?.id ??
+      'stay'
+    );
   if (phase === 'DISPARO') {
     const shots = opts.filter((o) => o.id.startsWith('shoot:')).map((o) => ({ o: o.id, e: expected(g, id, o.id.slice(6), 'RANGED', {}, 12).dmg }));
     return shots.sort((a, b) => b.e - a.e)[0]?.o ?? 'none';
@@ -1833,20 +1930,35 @@ function circeDefault(g: Game, id: string, phase: AiAsk['phase'], opts: { id: st
 }
 
 /** Fase de Circe: pide el plan a DeepSeek (queda en el registro) y lo ejecuta unidad a unidad. */
-function* circePhase(g: Game, phase: AiAsk['phase']): Flow {
+function* circePhase(g: Game, phase: AiAsk['phase'], only?: string[]): Flow {
   const units: AiAsk['units'] = [];
   const dests: Record<string, Record<string, Pos | null>> = {};
-  for (const id of phase === 'MOVIMIENTO' ? [...squads(g, 'P'), ...Object.values(g.units).filter((u) => u.side === 'P' && u.reserve && u.alive > 0 && !u.attachedTo).map((u) => u.id)] : squads(g, 'P')) {
+  for (const id of (phase === 'MOVIMIENTO'
+    ? [
+        ...squads(g, 'P'),
+        ...Object.values(g.units)
+          .filter((u) => u.side === 'P' && u.reserve && u.alive > 0 && !u.attachedTo)
+          .map((u) => u.id),
+      ]
+    : squads(g, 'P')
+  ).filter((i) => !only || only.includes(i))) {
     const acts = actionsFor(g, id);
     let options: { id: string; label: string }[] = [];
     if (phase === 'MOVIMIENTO') {
       if (g.units[id].reserve) {
         const a = acts.find((x) => x.id === 'deep' || x.id === 'edge');
         if (!a) continue;
-        options = [{ id: 'stay', label: 'seguir en la Reserva' }, ...squads(g, 'E').map((t) => ({ id: `act:${a.id}:${t}`, label: `${a.id === 'deep' ? 'Deep Strike' : 'entrar por un borde'} cerca de ${unitName(t)} (a más de 9")` }))];
+        options = [
+          { id: 'stay', label: 'seguir en la Reserva' },
+          ...squads(g, 'E').map((t) => ({ id: `act:${a.id}:${t}`, label: `${a.id === 'deep' ? 'Deep Strike' : 'entrar por un borde'} cerca de ${unitName(t)} (a más de 9")` })),
+        ];
       } else {
         if (!acts.some((x) => x.id === 'move')) {
-          if (acts.some((x) => x.id === 'fallback')) options = [{ id: 'stay', label: 'seguir luchando (trabada)' }, { id: 'act:fallback', label: 'retirarse del combate (Fall Back)' }];
+          if (acts.some((x) => x.id === 'fallback'))
+            options = [
+              { id: 'stay', label: 'seguir luchando (trabada)' },
+              { id: 'act:fallback', label: 'retirarse del combate (Fall Back)' },
+            ];
           else continue;
         } else {
           const mo = moveOptions(g, id, 'E');
@@ -1910,7 +2022,13 @@ function* enemyTurn(g: Game): Flow {
   const lostUnits = squads(g, 'E').length < battle().scenario.enemies.length;
   if ((g.vp.P >= g.vp.E + 10 || g.warlordDead || (lostUnits && g.round >= 3)) && g.mood !== 'furioso') {
     g.mood = 'furioso';
-    yield { title: `Ronda ${g.round} · Turno rival`, radio: line('furious'), say: `${boss()} cambia de táctica: deja los objetivos y va a por ti. Tú también ganas 1 PM (tienes ${g.cp.P}).`, mood: 'preocupado', intensity: 0.7 };
+    yield {
+      title: `Ronda ${g.round} · Turno rival`,
+      radio: line('furious'),
+      say: `${boss()} cambia de táctica: deja los objetivos y va a por ti. Tú también ganas 1 PM (tienes ${g.cp.P}).`,
+      mood: 'preocupado',
+      intensity: 0.7,
+    };
   } else {
     const k = g.round === 1 ? 'start' : g.vp.E > g.vp.P ? 'ahead' : g.vp.E < g.vp.P ? 'behind' : 'start';
     yield { title: `Ronda ${g.round} · Turno rival`, radio: line(k), say: `Turno del rival. En su Fase de Mando tú también ganas 1 PM (tienes ${g.cp.P}).`, mood: 'pensando', intensity: 0.5 };
@@ -1950,7 +2068,11 @@ function* enemyTurn(g: Game): Flow {
   if (brain)
     for (const id of squads(g, 'E')) {
       if (!isEngaged(g, id)) mOpts[id] = moveOptions(g, id, 'P', canAdv);
-      else if (docs.includes('tactical')) mOpts[id] = [{ id: 'stay', label: 'seguir trabada en combate', to: null }, { id: 'fallback', label: 'RETIRARSE del combate (solo si eliges Tactical Doctrine: después aún puede disparar y cargar)', to: null }];
+      else if (docs.includes('tactical'))
+        mOpts[id] = [
+          { id: 'stay', label: 'seguir trabada en combate', to: null },
+          { id: 'fallback', label: 'RETIRARSE del combate (solo si eliges Tactical Doctrine: después aún puede disparar y cargar)', to: null },
+        ];
     }
   const askUnits = Object.entries(mOpts).map(([id, os]) => ({ id, name: unitName(id), options: os.map(({ id: oid, label }) => ({ id: oid, label })) }));
   const eRes = g.round >= 2 ? enemyReserves(g) : [];
@@ -1961,7 +2083,10 @@ function* enemyTurn(g: Game): Flow {
         name: `${unitName(id)} (EN LA RESERVA: puede caer por Deep Strike a más de 9" de todo enemigo)`,
         options: [
           { id: 'stay', label: g.round >= 3 ? 'seguir en la Reserva (¡se PIERDE al final de esta ronda 3!)' : 'seguir en la Reserva un turno más' },
-          ...g.objs.map((o) => ({ id: `ds:obj:${o.id}`, label: `Deep Strike junto al objetivo ${Mi.objLabel(g, o.id)} (${g.control[o.id] === 'E' ? 'tuyo' : g.control[o.id] === 'P' ? 'del rival' : 'libre'})` })),
+          ...g.objs.map((o) => ({
+            id: `ds:obj:${o.id}`,
+            label: `Deep Strike junto al objetivo ${Mi.objLabel(g, o.id)} (${g.control[o.id] === 'E' ? 'tuyo' : g.control[o.id] === 'P' ? 'del rival' : 'libre'})`,
+          })),
           ...squads(g, 'P').map((t) => ({ id: `ds:foe:${t}`, label: `Deep Strike lo más cerca posible de ${unitName(t)} (a más de 9")` })),
         ],
       });
@@ -1970,7 +2095,10 @@ function* enemyTurn(g: Game): Flow {
     askUnits.unshift({
       id: '__doctrina',
       name: 'COMBAT DOCTRINE de este turno (regla de ejército: cada doctrina tiene usos limitados por batalla)',
-      options: [{ id: 'none', label: 'ninguna: guardarlas para otro turno' }, ...docs.map((d) => ({ id: d, label: `${DOCTRINE_NAME[d]}: ${DOCTRINE_TEXT[d]} (usos restantes: ${uses[d] - (g.doctrineUsed?.[d] ?? 0)})` }))],
+      options: [
+        { id: 'none', label: 'ninguna: guardarlas para otro turno' },
+        ...docs.map((d) => ({ id: d, label: `${DOCTRINE_NAME[d]}: ${DOCTRINE_TEXT[d]} (usos restantes: ${uses[d] - (g.doctrineUsed?.[d] ?? 0)})` })),
+      ],
     });
   }
   const mPlan = brain ? yield* askBrain(g, { phase: 'MOVIMIENTO', units: askUnits }) : null;
@@ -2064,7 +2192,10 @@ function* enemyTurn(g: Game): Flow {
   updateControl(g);
   yield {
     title: 'Movimiento rival',
-    say: (moved.length ? `Se mueven: ${moved.map(unitName).join(', ')}.` : 'El rival no se mueve: aguanta sus posiciones.') + (moveNotes.length ? `\n${moveNotes.join('. ')}.` : '') + (whyMove.length ? `\n${whyMove.join('\n')}` : ''),
+    say:
+      (moved.length ? `Se mueven: ${moved.map(unitName).join(', ')}.` : 'El rival no se mueve: aguanta sus posiciones.') +
+      (moveNotes.length ? `\n${moveNotes.join('. ')}.` : '') +
+      (whyMove.length ? `\n${whyMove.join('\n')}` : ''),
     radio: mPlan?.arenga ? `${voice()}: «${say1(mPlan.arenga)}»` : undefined,
     arrows,
     focus: moved,
@@ -2144,17 +2275,19 @@ function* enemyShot(g: Game, id: string, t: string, why = ''): Generator<Step, v
     let penalty = false;
     if (canUse(g, 'P', 'obdurate')) {
       const e = expected(g, id, t, 'RANGED', {}, 20);
-      const a = takeArmed(g, 'obdurate') ? 'yes' : yield {
-        title: `${unitName(id)} apunta a ${unitName(t)}`,
-        say: `Daño esperado: ~${e.dmg.toFixed(1)}${e.killChance > 0.05 ? ` (${Math.round(e.killChance * 100)}% de que la destruyan)` : ''}. ¿UNFAILINGLY OBDURATE (1 PM)? Te quedan ${g.cp.P} PM.`,
-        choice: [
-          { id: 'yes', label: 'Unfailingly Obdurate (1 PM)', tone: 'gold' },
-          { id: 'no', label: 'Aguantar sin gastar', tone: 'gray' },
-        ],
-        arrows: [{ from: id, to: t, kind: 'shoot' }],
-        focus: [id, t],
-        mood: 'preocupado',
-      };
+      const a = takeArmed(g, 'obdurate')
+        ? 'yes'
+        : yield {
+            title: `${unitName(id)} apunta a ${unitName(t)}`,
+            say: `Daño esperado: ~${e.dmg.toFixed(1)}${e.killChance > 0.05 ? ` (${Math.round(e.killChance * 100)}% de que la destruyan)` : ''}. ¿UNFAILINGLY OBDURATE (1 PM)? Te quedan ${g.cp.P} PM.`,
+            choice: [
+              { id: 'yes', label: 'Unfailingly Obdurate (1 PM)', tone: 'gold' },
+              { id: 'no', label: 'Aguantar sin gastar', tone: 'gray' },
+            ],
+            arrows: [{ from: id, to: t, kind: 'shoot' }],
+            focus: [id, t],
+            mood: 'preocupado',
+          };
       if (a === 'yes') {
         useStrat(g, 'P', 'obdurate');
         penalty = true;
@@ -2228,7 +2361,12 @@ function* commandMissions(g: Game, side: Side): Flow {
   if (drawn.length) {
     yield {
       title: side === 'P' ? 'Secundarias robadas' : 'Secundarias del rival',
-      say: `${side === 'P' ? 'Robas' : 'El rival roba'}${g.cfg.secFill ? ' hasta tener 2' : ''}: ${drawn.map((c) => { const d = Mi.describeCard(g, c); return `${d.name.toUpperCase()} (${d.text})`; }).join(' · ')}`,
+      say: `${side === 'P' ? 'Robas' : 'El rival roba'}${g.cfg.secFill ? ' hasta tener 2' : ''}: ${drawn
+        .map((c) => {
+          const d = Mi.describeCard(g, c);
+          return `${d.name.toUpperCase()} (${d.text})`;
+        })
+        .join(' · ')}`,
       mood: side === 'P' ? 'feliz' : 'pensando',
     };
   }
@@ -2247,14 +2385,19 @@ function* commandMissions(g: Game, side: Side): Flow {
 /** Informe final: apunta posiciones al final de cada turno (el marcador se apunta tras puntuar, más abajo). */
 // eslint-disable-next-line require-yield
 function* turnRecord(g: Game, _side: Side): Flow {
-  for (const s of ['P', 'E'] as Side[]) for (const id of squads(g, s)) if (!g.units[id].reserve) g.stats.trail?.push({ id, side: s, x: Math.round(g.units[id].x * 10) / 10, y: Math.round(g.units[id].y * 10) / 10 });
+  for (const s of ['P', 'E'] as Side[])
+    for (const id of squads(g, s)) if (!g.units[id].reserve) g.stats.trail?.push({ id, side: s, x: Math.round(g.units[id].x * 10) / 10, y: Math.round(g.units[id].y * 10) / 10 });
 }
 
 /** Foto para el Archivo Táctico (solo si está escuchando). */
 function snapFor(g: Game, side: Side) {
-  return squads(g, side).map((id) => ({ id, x: g.units[id].x, y: g.units[id].y, reserve: false })).concat(
-    Object.values(g.units).filter((u) => u.side === side && u.reserve && u.alive > 0 && !u.attachedTo).map((u) => ({ id: u.id, x: 0, y: 0, reserve: true }))
-  );
+  return squads(g, side)
+    .map((id) => ({ id, x: g.units[id].x, y: g.units[id].y, reserve: false }))
+    .concat(
+      Object.values(g.units)
+        .filter((u) => u.side === side && u.reserve && u.alive > 0 && !u.attachedTo)
+        .map((u) => ({ id: u.id, x: 0, y: 0, reserve: true })),
+    );
 }
 
 function* endOfTurn(g: Game, side: Side): Flow {
@@ -2322,13 +2465,18 @@ function* endOfTurn(g: Game, side: Side): Flow {
 
 function* startOfRound(g: Game): Flow {
   g.ms.roundKills = { P: 0, E: 0 };
+  if (g.cfg.laststand && g.round === g.cfg.laststand.orks) yield* orkHorde(g);
   if (g.ms.primary === 'supply' && (g.round === 4 || g.round === 5)) {
     const id = g.round === 4 ? g.ms.supply.alpha : g.ms.supply.omega;
     if (id && g.objs.some((o) => o.id === id)) {
       const label = Mi.objLabel(g, id);
       g.objs = g.objs.filter((o) => o.id !== id);
       delete g.control[id];
-      yield { title: 'Supply Drop', say: `Empieza la ronda ${g.round}: el objetivo ${g.round === 4 ? 'ALFA' : 'OMEGA'} (${label}) se retira de la mesa. ${g.round === 4 ? 'Los que quedan en tierra de nadie valen 8 PV' : '¡Los que quedan en tierra de nadie valen 15 PV!'}`, mood: 'emocionado' };
+      yield {
+        title: 'Supply Drop',
+        say: `Empieza la ronda ${g.round}: el objetivo ${g.round === 4 ? 'ALFA' : 'OMEGA'} (${label}) se retira de la mesa. ${g.round === 4 ? 'Los que quedan en tierra de nadie valen 8 PV' : '¡Los que quedan en tierra de nadie valen 15 PV!'}`,
+        mood: 'emocionado',
+      };
     }
   }
   if (!g.ms.challengerOn || g.round < 2) return;
@@ -2369,7 +2517,8 @@ function* endOfRound(g: Game): Flow {
       u.alive = 0;
       g.stats.reserveLost.push(u.name);
     }
-    if (lost.length) yield { say: `Al final de la ronda 3, lo que sigue en Reserva se da por perdido: ${lost.map((u) => u.name).join(', ')}. Lección: baja los refuerzos a tiempo.`, mood: 'preocupado' };
+    if (lost.length)
+      yield { say: `Al final de la ronda 3, lo que sigue en Reserva se da por perdido: ${lost.map((u) => u.name).join(', ')}. Lección: baja los refuerzos a tiempo.`, mood: 'preocupado' };
   }
 }
 
@@ -2380,7 +2529,9 @@ function phaseIntro(g: Game, ph: Phase): string {
   switch (ph) {
     case 'MOVIMIENTO':
       return `Fase de Movimiento. Haz clic en una de tus unidades y elige qué hace.${
-        inRes.length && g.round >= 2 ? ` Tienes en Reserva: ${inRes.map((u) => u.name).join(', ')}: pulsa «☄ Bajar…» abajo (o haz clic en ellos en el recuadro de Reserva).${g.round === 3 ? ' ¡ÚLTIMA OPORTUNIDAD: si no bajan esta ronda, se pierden!' : ''}` : ''
+        inRes.length && g.round >= 2
+          ? ` Tienes en Reserva: ${inRes.map((u) => u.name).join(', ')}: pulsa «☄ Bajar…» abajo (o haz clic en ellos en el recuadro de Reserva).${g.round === 3 ? ' ¡ÚLTIMA OPORTUNIDAD: si no bajan esta ronda, se pierden!' : ''}`
+          : ''
       } Cuando acabes, pulsa «Terminar fase».`;
     case 'DISPARO':
       return `Fase de Disparo. Elige una unidad y dispara arma por arma, o haz una ACCIÓN de misión (la unidad no dispara).${g.ms.twist === 'blank' ? ' Point Blank: las unidades trabadas pueden disparar a quien las traba.' : ' Unidad que retrocedió o está trabada en combate no dispara.'}${g.ms.twist === 'night' ? ' Night Fighting: solo a 18" o menos.' : ''}`;
@@ -2400,6 +2551,7 @@ function recordTurn(g: Game) {
 }
 
 export function* gameLoop(g: Game): Flow {
+  circeActing = false; // por si una partida anterior se quedó a medias dentro de una fase de Circe (deshacer)
   if (film()) {
     intent = null;
     autoGuard = 0;
@@ -2476,7 +2628,24 @@ function* playerTurn(g: Game, round: number): Generator<Step, boolean, Answer> {
       if (film()) {
         yield { title: `Ronda ${round} · ${PHASE_NAME[ph]} del Caos`, say: `Circe toma el mando: fase de ${PHASE_NAME[ph]}.`, mood: 'malvado' };
         yield* circePhase(g, ph as AiAsk['phase']);
-      } else yield { free: true, title: `Ronda ${round} · ${PHASE_NAME[ph]}`, say: phaseIntro(g, ph), mood: 'pensando' };
+      } else {
+        circeActing = false;
+        yield {
+          free: true,
+          title: `Ronda ${round} · ${PHASE_NAME[ph]}`,
+          say: phaseIntro(g, ph) + (duo().length ? ' (2 contra 2: tú mueves tu legión; cuando termines, Circe moverá la suya.)' : ''),
+          mood: 'pensando',
+        };
+        if (duo().length && !g.over && squads(g, 'P').some((id) => duoOwns(id))) {
+          yield { title: `Ronda ${round} · Circe · ${PHASE_NAME[ph]}`, say: `Tu turno de ${PHASE_NAME[ph]} ha terminado: ahora Circe dirige su legión.`, mood: 'malvado' };
+          circeActing = true;
+          try {
+            yield* autoPilot(g, circePhase(g, ph as AiAsk['phase'], duo()));
+          } finally {
+            circeActing = false;
+          }
+        }
+      }
       if (ph === 'DISPARO') for (const u of Object.values(g.units)) u.focus = false; // Renewed Focus dura una fase
       if (checkWipe(g)) break;
     }
@@ -2514,7 +2683,8 @@ function* checkSurrender(g: Game): Generator<Step, boolean, Answer> {
     const foe: Side = side === 'P' ? 'E' : 'P';
     const who = side === 'E' ? (g.cfg.film ? 'El Cogitador' : boss()) : 'Circe';
     g.over = { winner: foe, reason: `${who} se rinde en la ronda ${g.round}: ${o.deficit} puntos por detrás y con solo el ${Math.round(o.ratio * 100)}% de las fuerzas del rival.` };
-    const text = side === 'E' ? 'Retirada. Hoy el campo es vuestro; guardaré lo que queda de mis hermanos para otra guerra.' : 'Me retiro. No voy a malgastar a mis guerreros en una batalla perdida… esta vez.';
+    const text =
+      side === 'E' ? 'Retirada. Hoy el campo es vuestro; guardaré lo que queda de mis hermanos para otra guerra.' : 'Me retiro. No voy a malgastar a mis guerreros en una batalla perdida… esta vez.';
     yield {
       title: '🏳 Rendición',
       say: `${g.over.reason} Rendirse a tiempo también es estrategia: salva unidades para la campaña, pero la partida cuenta como derrota.`,
@@ -2530,10 +2700,16 @@ function* checkSurrender(g: Game): Generator<Step, boolean, Answer> {
 export function surrenderNow(g: Game, side: Side) {
   emit(g, { k: 'surrender', side });
   const who = side === 'P' ? (g.cfg.film ? 'Circe' : 'Te') : g.cfg.film ? 'El Cogitador' : boss();
-  g.over = { winner: side === 'P' ? 'E' : 'P', reason: side === 'P' && !g.cfg.film ? `Te has rendido en la ronda ${g.round} (marcador ${g.vp.P}-${g.vp.E}).` : `${who} se rinde en la ronda ${g.round} (marcador ${g.vp.P}-${g.vp.E}).` };
+  g.over = {
+    winner: side === 'P' ? 'E' : 'P',
+    reason: side === 'P' && !g.cfg.film ? `Te has rendido en la ronda ${g.round} (marcador ${g.vp.P}-${g.vp.E}).` : `${who} se rinde en la ronda ${g.round} (marcador ${g.vp.P}-${g.vp.E}).`,
+  };
 }
 
 export function* finale(g: Game): Flow {
+  if (!g.over && g.cfg.laststand && squads(g, 'P').length) {
+    g.over = { winner: 'P', reason: `¡HABÉIS RESISTIDO! Rodeados, superados en número, y aún en pie al final de la ronda ${ROUNDS} (marcador ${g.vp.P}-${g.vp.E}). La Cruzada Imperial se retira.` };
+  }
   if (!g.over) {
     const { P, E } = g.vp;
     g.over =
@@ -2601,7 +2777,10 @@ export function advice(g: Game, sel: string | null): string {
   const theirs = objectivesHeld(g, 'E');
   const tips: string[] = [];
   if (g.phase === 'MOVIMIENTO') {
-    if (held < 2) tips.push(`Controlas ${held} objetivo${held === 1 ? '' : 's'} y el rival ${theirs}. La primaria (${Mi.PRIMARIES[g.ms.primary].name}) va de objetivos: los Legionaries (OC 2) son tus mejores ocupas.`);
+    if (held < 2)
+      tips.push(
+        `Controlas ${held} objetivo${held === 1 ? '' : 's'} y el rival ${theirs}. La primaria (${Mi.PRIMARIES[g.ms.primary].name}) va de objetivos: los Legionaries (OC 2) son tus mejores ocupas.`,
+      );
     if (g.ms.hand.P.length) tips.push(`Tus secundarias: ${g.ms.hand.P.map((c) => Mi.SECONDARIES[c.key].name).join(' y ')}. ¡Mueve pensando en ellas!`);
     const res = Object.values(g.units).filter((u) => u.side === 'P' && u.reserve && u.alive > 0);
     if (res.length && g.round >= 2) tips.push(`Tienes ${res.length} unidad${res.length > 1 ? 'es' : ''} en Reserva lista${res.length > 1 ? 's' : ''} para Deep Strike.`);
@@ -2685,17 +2864,44 @@ export function analysis(g: Game): Analysis {
 
 function stratName(k: string): string {
   return (
-    {
-      grenades: 'Granadas',
-      obdurate: 'Unfailingly Obdurate',
-      reroll: 'Command Re-roll',
-      reavers: "Reavers' Haste",
-      epic: 'Epic Challenge',
-      scour: 'Scour and Seize',
-      counter: 'Counter-Offensive',
-      ingress: 'Rapid Ingress',
-      raiders: 'Opportunistic Raiders',
-      warpcharged: 'Warpcharged Engines',
-    } as Record<string, string>
-  )[k] ?? k;
+    (
+      {
+        grenades: 'Granadas',
+        obdurate: 'Unfailingly Obdurate',
+        reroll: 'Command Re-roll',
+        reavers: "Reavers' Haste",
+        epic: 'Epic Challenge',
+        scour: 'Scour and Seize',
+        counter: 'Counter-Offensive',
+        ingress: 'Rapid Ingress',
+        raiders: 'Opportunistic Raiders',
+        warpcharged: 'Warpcharged Engines',
+      } as Record<string, string>
+    )[k] ?? k
+  );
+}
+
+/** La Última Resistencia: la horda orka de la Liga Secreta cae sobre la retaguardia imperial. */
+function* orkHorde(g: Game): Flow {
+  yield {
+    title: '¡WAAAGH!',
+    say: 'Un rugido sacude el planeta. Por el horizonte asoma una marea verde: el Kaudillo ha mandado a TODO su grueso. Después de tantas traiciones, los orkos de la Liga Secreta caen sobre la retaguardia imperial. ¡Aguantad!',
+    radio: '¡WAAAAAAGH! ¡Nadie pega a loz anarkiztaz máz ke Grakkuz! ¡A por laz latas!',
+    sound: 'scream',
+    mood: 'emocionado',
+    intensity: 1,
+  };
+  for (const id of squads(g, 'E')) {
+    if (g.units[id]?.alive <= 0) continue;
+    const n = Math.ceil(rollD6() / 2) + 2; // D3+2 mortales: los chikoz llegan por la espalda
+    const o = applyMortals(g, id, n);
+    yield {
+      title: '¡WAAAGH!',
+      say: `Los orkos arrollan a ${unitName(id)}: ${n} heridas mortales.${o.destroyed ? ' ¡No queda nadie!' : ''}`,
+      focus: [id],
+      boom: o.destroyed ? id : undefined,
+      mood: 'emocionado',
+    };
+    if (checkWipe(g)) return;
+  }
 }

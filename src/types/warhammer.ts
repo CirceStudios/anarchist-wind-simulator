@@ -1,13 +1,6 @@
 export type PhaseType = 'SHOOTING' | 'FIGHT';
 
-export type TurnPhase =
-  | 'DEPLOYMENT'
-  | 'SCOUT'
-  | 'COMMAND'
-  | 'MOVEMENT'
-  | 'SHOOTING'
-  | 'CHARGE'
-  | 'FIGHT';
+export type TurnPhase = 'DEPLOYMENT' | 'SCOUT' | 'COMMAND' | 'MOVEMENT' | 'SHOOTING' | 'CHARGE' | 'FIGHT';
 
 export type DarkPactChoice = 'NONE' | 'LETHAL_HITS' | 'SUSTAINED_HITS_1';
 
@@ -41,18 +34,7 @@ export type WeaponAbility =
   | 'ANTI_PSYKER_2'
   | 'CLEAVE_1';
 
-export type UnitKeyword =
-  | 'HERETIC_ASTARTES'
-  | 'INFANTRY'
-  | 'CHARACTER'
-  | 'MOUNTED'
-  | 'VEHICLE'
-  | 'MONSTER'
-  | 'PSYKER'
-  | 'TERMINATOR'
-  | 'DEEP_STRIKE'
-  | 'GRENADES'
-  | 'FLY';
+export type UnitKeyword = 'HERETIC_ASTARTES' | 'INFANTRY' | 'CHARACTER' | 'MOUNTED' | 'VEHICLE' | 'MONSTER' | 'PSYKER' | 'TERMINATOR' | 'DEEP_STRIKE' | 'GRENADES' | 'FLY';
 
 export interface WeaponProfile {
   id: string;
@@ -112,14 +94,7 @@ export interface Enhancement {
   pdfPage: number;
 }
 
-export type StratagemPhaseScope =
-  | 'COMMAND'
-  | 'MOVEMENT'
-  | 'SHOOTING'
-  | 'CHARGE'
-  | 'FIGHT'
-  | 'ENEMY_TURN'
-  | 'ANY';
+export type StratagemPhaseScope = 'COMMAND' | 'MOVEMENT' | 'SHOOTING' | 'CHARGE' | 'FIGHT' | 'ENEMY_TURN' | 'ANY';
 
 export interface Stratagem {
   id: string;
@@ -183,21 +158,8 @@ export interface CoherencyStatus {
 
 export type LegionaryChampionRanged = 'plasma_pistol' | 'bolt_pistol' | 'boltgun';
 export type LegionaryChampionMelee = 'heavy_melee' | 'accursed_weapon' | 'chainsword';
-export type LegionarySpecialSlot =
-  | 'heavy_melee'
-  | 'lascannon'
-  | 'havoc_autocannon'
-  | 'heavy_bolter'
-  | 'missile_launcher'
-  | 'reaper_chaincannon'
-  | 'meltagun'
-  | 'plasma_gun'
-  | 'flamer'
-  | 'chainsword';
-export type LegionaryIconBearerGear =
-  | 'plasma_chainsword'
-  | 'bolt_pistol_chainsword'
-  | 'boltgun_ccw';
+export type LegionarySpecialSlot = 'heavy_melee' | 'lascannon' | 'havoc_autocannon' | 'heavy_bolter' | 'missile_launcher' | 'reaper_chaincannon' | 'meltagun' | 'plasma_gun' | 'flamer' | 'chainsword';
+export type LegionaryIconBearerGear = 'plasma_chainsword' | 'bolt_pistol_chainsword' | 'boltgun_ccw';
 export type LegionaryTrooperGear = 'chainsword_bolt_pistol' | 'boltgun_ccw';
 
 export type LordSecondaryWeapon = 'magma_cutter' | 'techno_virus_injector';
@@ -208,12 +170,7 @@ export type TerminatorMeleeOption = 'power_fist' | 'chainfist' | 'accursed_weapo
 
 export type HavocChampionRanged = 'plasma_gun' | 'meltagun' | 'flamer' | 'boltgun';
 export type HavocChampionMelee = 'power_fist' | 'accursed_weapon' | 'chainsword';
-export type HavocHeavyWeapon =
-  | 'havoc_lascannon'
-  | 'havoc_autocannon'
-  | 'havoc_heavy_bolter'
-  | 'havoc_missile_launcher'
-  | 'havoc_reaper_chaincannon';
+export type HavocHeavyWeapon = 'havoc_lascannon' | 'havoc_autocannon' | 'havoc_heavy_bolter' | 'havoc_missile_launcher' | 'havoc_reaper_chaincannon';
 
 export interface UnitLoadoutConfig {
   // Chaos Icon toggle (Possessed & Legionaries)
@@ -238,31 +195,14 @@ export interface UnitLoadoutConfig {
 
   // Chaos Terminators (5 models)
   termHeavySlot?: TerminatorHeavySlot; // Model #1 ranged (or falls back to termRanged1)
-  termRanged?: [
-    TerminatorRangedOption,
-    TerminatorRangedOption,
-    TerminatorRangedOption,
-    TerminatorRangedOption,
-    TerminatorRangedOption,
-  ];
-  termMelee?: [
-    TerminatorMeleeOption,
-    TerminatorMeleeOption,
-    TerminatorMeleeOption,
-    TerminatorMeleeOption,
-    TerminatorMeleeOption,
-  ];
+  termRanged?: [TerminatorRangedOption, TerminatorRangedOption, TerminatorRangedOption, TerminatorRangedOption, TerminatorRangedOption];
+  termMelee?: [TerminatorMeleeOption, TerminatorMeleeOption, TerminatorMeleeOption, TerminatorMeleeOption, TerminatorMeleeOption];
   termPaired5?: boolean; // Model #5 swaps gun + melee for Paired accursed weapons
 
   // Havocs (5 models: Champion + 4 Heavy Havocs)
   havocChampRanged?: HavocChampionRanged;
   havocChampMelee?: HavocChampionMelee;
-  havocHeavySlots?: [
-    HavocHeavyWeapon,
-    HavocHeavyWeapon,
-    HavocHeavyWeapon,
-    HavocHeavyWeapon,
-  ];
+  havocHeavySlots?: [HavocHeavyWeapon, HavocHeavyWeapon, HavocHeavyWeapon, HavocHeavyWeapon];
   havocPlasmaMode?: 'standard' | 'supercharge';
   havocMissileMode?: 'krak' | 'frag';
 }
@@ -296,14 +236,7 @@ export interface FriendlyBoardUnitState {
   obliteratorProfile: 'focused_warp' | 'warp_hail' | 'warp_rupture';
   activeWeaponIds: string[];
   loadout: UnitLoadoutConfig;
-  phaseDone: {
-    SCOUT: boolean;
-    COMMAND: boolean;
-    MOVEMENT: boolean;
-    SHOOTING: boolean;
-    CHARGE: boolean;
-    FIGHT: boolean;
-  };
+  phaseDone: { SCOUT: boolean; COMMAND: boolean; MOVEMENT: boolean; SHOOTING: boolean; CHARGE: boolean; FIGHT: boolean };
 }
 
 export interface EnemyUnitInScenario {
@@ -317,14 +250,7 @@ export interface EnemyUnitInScenario {
   position: BoardPosition;
   stats: UnitStats;
   keywords: UnitKeyword[];
-  leaderProfile?: {
-    name: string;
-    points: number;
-    baseMm: number;
-    stats: UnitStats;
-    keywords: UnitKeyword[];
-    grantAbility: string;
-  };
+  leaderProfile?: { name: string; points: number; baseMm: number; stats: UnitStats; keywords: UnitKeyword[]; grantAbility: string };
   specialAbility?: string;
 }
 
@@ -367,7 +293,8 @@ export type DeploymentMapType =
   | 'Crucero de Escolta'
   | 'Muelle Orbital'
   | 'Distrito del Diezmo'
-  | 'Muralla de la Colmena';
+  | 'Muralla de la Colmena'
+  | 'El Último Bastión';
 
 export interface TrainingScenario {
   id: string;
@@ -423,21 +350,9 @@ export interface EnemyAttackResolution {
   summaryLine: string;
 }
 
-export type AiTurnPhaseStep =
-  | 'AI_COMMAND'
-  | 'AI_MOVEMENT'
-  | 'AI_SHOOTING'
-  | 'AI_CHARGE'
-  | 'AI_FIGHT'
-  | 'AI_DONE';
+export type AiTurnPhaseStep = 'AI_COMMAND' | 'AI_MOVEMENT' | 'AI_SHOOTING' | 'AI_CHARGE' | 'AI_FIGHT' | 'AI_DONE';
 
-export type CombatStep =
-  | 'SETUP'
-  | 'DARK_PACT'
-  | 'HIT_ROLLS'
-  | 'WOUND_ROLLS'
-  | 'SAVE_ROLLS'
-  | 'DAMAGE_APPLIED';
+export type CombatStep = 'SETUP' | 'DARK_PACT' | 'HIT_ROLLS' | 'WOUND_ROLLS' | 'SAVE_ROLLS' | 'DAMAGE_APPLIED';
 
 export interface DieOutcome {
   id: string;
@@ -531,10 +446,7 @@ export interface FormationPreset {
   id: string;
   name: string;
   description: string;
-  positions: Record<
-    string,
-    { x: number; y: number; inReserve?: boolean; movedInches?: number; advanced?: boolean }
-  >;
+  positions: Record<string, { x: number; y: number; inReserve?: boolean; movedInches?: number; advanced?: boolean }>;
 }
 
 export interface MovementAlert {

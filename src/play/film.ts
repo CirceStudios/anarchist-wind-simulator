@@ -27,7 +27,12 @@ export const COGITADOR = `Eres EL COGITADOR: una IA comisaria atornillada a una 
 const STRATEGIST = 'En esta película, tu personalidad se nota en el tono, pero lo que dices por el vox es ante todo ANÁLISIS ESTRATÉGICO: razonas como una gran jugadora de torneo, no fanfarroneas.';
 const persona = (side: Side) => {
   const orders = side === 'P' ? battle().cfg.orders : undefined; // Cruzada: el plan que eligió quien te forjó
-  return `${side === 'P' ? CIRCE : COGITADOR}\n${STRATEGIST}${orders ? `\nÓRDENES DE QUIEN TE FORJÓ (el Rey Anarquista) PARA ESTA MISIÓN DE CRUZADA: ${orders} Las unidades que pierdas se pierden de verdad en la campaña.` : ''}`;
+  const cfg = battle().cfg;
+  const duo =
+    side === 'P' && !cfg.film && cfg.duo?.length
+      ? `\n2 CONTRA 2: hoy luchas CODO CON CODO con quien te forjó, el Rey Anarquista. Tú solo diriges tu legión de asedio (las unidades que te preguntan); el resto son suyas y las mueve él antes que tú en cada fase. Coordínate con su plan: cúbrele, castiga a quien le amenace, presume un poco.`
+      : '';
+  return `${side === 'P' ? CIRCE : COGITADOR}\n${STRATEGIST}${orders ? `\nÓRDENES DE QUIEN TE FORJÓ (el Rey Anarquista) PARA ESTA MISIÓN DE CRUZADA: ${orders} Las unidades que pierdas se pierden de verdad en la campaña.` : ''}${duo}`;
 };
 export const filmPersona = persona;
 const voiceOf = (side: Side): Voice => (side === 'P' ? 'circe' : 'cogitador');
@@ -99,9 +104,19 @@ function filmState(g: Game, side: Side, mem: BattleMemory) {
   const mine = (s: Side) =>
     squads(g, s)
       .map((id) => unitLine(g, id))
-      .concat(Object.values(g.units).filter((u) => u.side === s && u.reserve && u.alive > 0 && !u.attachedTo).map((u) => ({ ...unitLine(g, u.id), en_reserva: true })));
+      .concat(
+        Object.values(g.units)
+          .filter((u) => u.side === s && u.reserve && u.alive > 0 && !u.attachedTo)
+          .map((u) => ({ ...unitLine(g, u.id), en_reserva: true })),
+      );
   return {
-    momento: { ronda: `${g.round}/5`, fase: PHASE_NAME[g.phase] ?? g.phase, turno: g.turn === side ? 'el tuyo' : 'el del rival', PV: { tu: g.vp[side], rival: g.vp[foe] }, PM: { tu: g.cp[side], rival: g.cp[foe] } },
+    momento: {
+      ronda: `${g.round}/5`,
+      fase: PHASE_NAME[g.phase] ?? g.phase,
+      turno: g.turn === side ? 'el tuyo' : 'el del rival',
+      PV: { tu: g.vp[side], rival: g.vp[foe] },
+      PM: { tu: g.cp[side], rival: g.cp[foe] },
+    },
     mision: {
       tu_ejercito: side === 'P' ? 'The Anarchist Wind (Caos)' : `${sc.faction} (Imperio)`,
       ejercito_rival: side === 'P' ? `${sc.faction} (Imperio)` : 'The Anarchist Wind (Caos)',
@@ -109,7 +124,11 @@ function filmState(g: Game, side: Side, mem: BattleMemory) {
       orden_de_turno: g.attacker ? `${g.attacker === side ? 'Eres la ATACANTE: juegas primero' : 'Eres la DEFENSORA: juegas segunda'} en cada ronda` : undefined,
       primaria: `${Mi.PRIMARIES[g.ms.primary].name}: ${Mi.PRIMARIES[g.ms.primary].text}`,
       tus_secundarias: g.ms.hand[side].map((c) => `${Mi.SECONDARIES[c.key].name}: ${Mi.SECONDARIES[c.key].text}`),
-      objetivos: g.objs.map((o) => ({ nombre: Mi.objLabel(g, o.id), pos: [Math.round(o.x), Math.round(o.y)], control: g.control[o.id] === side ? 'tuyo' : g.control[o.id] === foe ? 'del rival' : 'nadie' })),
+      objetivos: g.objs.map((o) => ({
+        nombre: Mi.objLabel(g, o.id),
+        pos: [Math.round(o.x), Math.round(o.y)],
+        control: g.control[o.id] === side ? 'tuyo' : g.control[o.id] === foe ? 'del rival' : 'nadie',
+      })),
     },
     tus_unidades: mine(side),
     unidades_rivales: mine(foe),
@@ -161,7 +180,7 @@ export async function decideFilm(g: Game, ask: AiAsk, mem: BattleMemory, vox: Vo
       user: JSON.stringify(user),
       max: 1800,
     },
-    signal
+    signal,
   );
   const j = JSON.parse(raw) as { o?: Record<string, string>; why?: Record<string, string>; arenga?: string; comentario?: string };
   noteFor(g, side, `órdenes de ${PHASE_NAME[ask.phase]}`, j);
@@ -193,7 +212,9 @@ Responde SOLO JSON: {"lineas":[{"quien":"circe"|"cogitador","texto":"..."}]}`;
     unidades_vivas: { caos: squads(g, 'P').map((id) => unitLine(g, id)), imperio: squads(g, 'E').map((id) => unitLine(g, id)) },
     contexto: {
       caos: 'Renegade Raiders (Raiders and Reavers: [ASSAULT] y +1 FP contra unidades en objetivo) · regla de ejército Dark Pacts',
-      imperio: g.detachments?.length ? `${g.detachments.map((d) => detachmentDoc(d)?.name).join(' + ')} · Combat Doctrines${g.doctrine ? ` (activa: ${DOCTRINE_NAME[g.doctrine]})` : ''}` : battle().scenario.faction,
+      imperio: g.detachments?.length
+        ? `${g.detachments.map((d) => detachmentDoc(d)?.name).join(' + ')} · Combat Doctrines${g.doctrine ? ` (activa: ${DOCTRINE_NAME[g.doctrine]})` : ''}`
+        : battle().scenario.faction,
       puntos_de_mando: { circe: g.cp.P, cogitador: g.cp.E },
       primaria: Mi.PRIMARIES[g.ms.primary].name,
       secundarias: { circe: g.ms.hand.P.map((c) => Mi.SECONDARIES[c.key].name), cogitador: g.ms.hand.E.map((c) => Mi.SECONDARIES[c.key].name) },
@@ -244,14 +265,17 @@ Responde SOLO JSON: {"circe":{"lecciones":["..."],"veredicto":"..."},"cogitador"
           mapa: rec.map,
           primaria: rec.primary,
           tiradas: mem.rolls.slice(-25),
-          ordenes: vox.filter((l) => l.kind === 'orden').slice(-30).map((l) => `${NAME[l.who]}: ${l.text}`),
+          ordenes: vox
+            .filter((l) => l.kind === 'orden')
+            .slice(-30)
+            .map((l) => `${NAME[l.who]}: ${l.text}`),
           duelo: rec.vox.map((l) => `${NAME[l.who]}: ${l.text}`),
           estratagemas_del_caos: g.stats.strats,
           lecciones_previas: db.lessons,
         }),
         max: 900,
       },
-      undefined
+      undefined,
     );
     const j = JSON.parse(raw) as Partial<Record<Voice, { lecciones?: unknown; veredicto?: unknown }>>;
     for (const v of ['circe', 'cogitador'] as Voice[]) {

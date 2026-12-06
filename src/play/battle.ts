@@ -44,6 +44,9 @@ export interface BattleConfig {
   scouts?: boolean; // Mark of the Hound: Scouts 6" antes de la ronda 1 (partidas antiguas: no)
   rerolls?: boolean; // reglas de repetir completas: Despoilers, Warp-sighted Butcher, Veterans of the Long War en CaC (partidas antiguas: no)
   film?: boolean; // modo película: Circe (DeepSeek) dirige al Caos y el Cogitador (DeepSeek) al Imperio
+  duo?: string[]; // 2 contra 2: estas unidades tuyas las dirige Circe (DeepSeek) y el resto tú
+  allies?: { scenario: number; foes: string[] }; // una segunda facción enemiga en la misma batalla (p. ej. Varn y Brandt juntos)
+  laststand?: { orks: number }; // La Última Resistencia: aguantar con vida hasta el final; la horda orka llega en esa ronda
   orders?: string; // Cruzada: el plan de la misión, que Circe recibe como órdenes si dirige ella (solo texto, no toca los dados)
   surrender?: boolean; // el rival (y en la película, cualquiera de las dos) puede rendirse si la partida está perdida
   secFill?: boolean; // secundarias tácticas: robar HASTA tener 2 (partidas antiguas: 2 nuevas cada turno)
@@ -61,13 +64,7 @@ export interface BattleConfig {
 /** Bendición o maldición activa en esta batalla (k = Khorne, t = Tzeentch, n = Nurgle, s = Slaanesh). */
 export const boon = (key: string) => !!battle().cfg.boons?.includes(key);
 
-export const DEFAULT_CONFIG: BattleConfig = {
-  scenario: 0,
-  map: 'Hammer and Anvil',
-  loadout: { ld_primary: 'ld_autocannon', ld_secondary: 'ld_injector' },
-  deploy: true,
-  mission: DEFAULT_MISSION,
-};
+export const DEFAULT_CONFIG: BattleConfig = { scenario: 0, map: 'Hammer and Anvil', loadout: { ld_primary: 'ld_autocannon', ld_secondary: 'ld_injector' }, deploy: true, mission: DEFAULT_MISSION };
 
 // ───────────── comandantes rivales ─────────────
 
@@ -262,13 +259,13 @@ const COMMANDERS: Record<string, Commander> = {
     defense: 'Escudos de interferencia',
     lines: {
       start: ['Por el Bien Supremo. Calibrad los sistemas de puntería.', 'Mantened la distancia. Ellos vienen a morir.'],
-      furious: ['¡Protocolo Mont\'ka! ¡Golpe definitivo!'],
+      furious: ["¡Protocolo Mont'ka! ¡Golpe definitivo!"],
       ahead: ['La superioridad táctica es evidente.'],
       behind: ['Recalculando... Kauyon. Paciencia.'],
       kill: ['Amenaza eliminada. Siguiente objetivo.', 'El Bien Supremo prevalece.'],
       lost: ['¡Hemos perdido un equipo! ¡Fuego de cobertura!'],
       vehicle: ['¡Battlesuit caída! ¡Sacad al piloto!'],
-      leader: ['(Shas\'vre) ¡El comandante ha caído! ¡Venganza por el Bien Supremo!'],
+      leader: ["(Shas'vre) ¡El comandante ha caído! ¡Venganza por el Bien Supremo!"],
       obdurate: ['¿Por qué no caen? ¡Concentrad el fuego de pulso!'],
       failCharge: ['Bien. No queremos el cuerpo a cuerpo.'],
       win: ['Por el Bien Supremo. Victoria lógica.'],
@@ -331,12 +328,15 @@ export function setBattle(raw: BattleConfig): Battle {
   const cfg: BattleConfig = { ...DEFAULT_CONFIG, ...raw, loadout: { ...DEFAULT_CONFIG.loadout, ...raw.loadout }, mission: { ...DEFAULT_MISSION, ...raw.mission } };
   const base = SCENARIOS[cfg.scenario] ?? SCENARIOS[0];
   // Cruzada: fuerzas parciales (sin cambiar nada en las partidas que no lo piden)
-  const scenario = cfg.foes?.length ? { ...base, enemies: base.enemies.filter((e) => cfg.foes!.includes(e.id)) } : base;
+  const own = cfg.foes?.length ? base.enemies.filter((e) => cfg.foes!.includes(e.id)) : base.enemies;
+  // 2 contra 2: la facción aliada del rival aporta sus unidades (solo si la Cruzada lo pide)
+  const allied = cfg.allies ? (SCENARIOS[cfg.allies.scenario]?.enemies ?? []).filter((e) => cfg.allies!.foes.includes(e.id) && !own.some((o) => o.id === e.id)) : [];
+  const scenario = cfg.foes?.length || allied.length ? { ...base, enemies: [...own, ...allied] } : base;
   const tutorialLabels = Object.fromEntries(BOARD_UNITS.map((u) => [u.id, u.label]));
   // la legión de asedio de Circe solo entra cuando la Cruzada la lleva en cfg.army
-  const friendly = [...BOARD_UNITS.filter((u) => u.side === 'FRIENDLY'), ...SIEGE_BOARD].filter((u) => (cfg.army?.length ? cfg.army.includes(u.id) : !SIEGE_IDS.includes(u.id))).map((u) =>
-    u.attachedTo && cfg.army?.length && !cfg.army.includes(u.attachedTo) ? { ...u, attachedTo: undefined } : u,
-  );
+  const friendly = [...BOARD_UNITS.filter((u) => u.side === 'FRIENDLY'), ...SIEGE_BOARD]
+    .filter((u) => (cfg.army?.length ? cfg.army.includes(u.id) : !SIEGE_IDS.includes(u.id)))
+    .map((u) => (u.attachedTo && cfg.army?.length && !cfg.army.includes(u.attachedTo) ? { ...u, attachedTo: undefined } : u));
   const enemies: BoardUnitInfo[] = scenario.enemies.map((e) => ({
     id: e.id,
     label: tutorialLabels[e.id] ?? shortName(e.name),

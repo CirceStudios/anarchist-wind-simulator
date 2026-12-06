@@ -28,24 +28,7 @@ import { BoardLayers, Datasheet, ExamCard, Heatmap, LayerBar, LayerKey, PhaseBar
 import { examFor, examReport } from './professor';
 import * as Mi from './missions';
 import { clearCurrent, loadCurrent, loadReplays, SavedGame, saveCurrent, Session, storeReplay } from './session';
-import {
-  bodyguards,
-  DIFFICULTY,
-  Difficulty,
-  Game,
-  hasLeader,
-  isEngaged,
-  leaderName,
-  maxWounds,
-  objectiveOf,
-  objectivesHeld,
-  PHASE_NAME,
-  ROUNDS,
-  squadOf,
-  statsOf,
-  unitName,
-  woundsLeft,
-} from './game';
+import { bodyguards, DIFFICULTY, Difficulty, Game, hasLeader, isEngaged, leaderName, maxWounds, objectiveOf, objectivesHeld, PHASE_NAME, ROUNDS, squadOf, statsOf, unitName, woundsLeft } from './game';
 import * as sfx from './sfx';
 
 interface Props {
@@ -68,12 +51,28 @@ const MAP_NAME: Record<DeploymentMapType, string> = {
   'Muelle Orbital': 'Muelle Orbital (atraque)',
   'Distrito del Diezmo': 'Distrito del Diezmo (ciudad)',
   'Muralla de la Colmena': 'Muralla de la Colmena (asedio)',
+  'El Último Bastión': 'El Último Bastión (la resistencia final)',
 };
 
 function loadConfig(): BattleConfig {
   try {
     const c = JSON.parse(localStorage.getItem(CONFIG_KEY) ?? 'null');
-    if (c && typeof c.scenario === "number") return { ...DEFAULT_CONFIG, ...c, loadout: { ...DEFAULT_CONFIG.loadout, ...c.loadout }, mission: { ...DEFAULT_CONFIG.mission, ...c.mission, twist: 'none', challenger: false }, heavyInRuins: true, aiSecondaries: true, scouts: true, rerolls: true, modelRange: true, codex11: true, altDeploy: true, secFill: true, surrender: true }; // giros y Challenger desactivados; vehículos en ruinas
+    if (c && typeof c.scenario === 'number')
+      return {
+        ...DEFAULT_CONFIG,
+        ...c,
+        loadout: { ...DEFAULT_CONFIG.loadout, ...c.loadout },
+        mission: { ...DEFAULT_CONFIG.mission, ...c.mission, twist: 'none', challenger: false },
+        heavyInRuins: true,
+        aiSecondaries: true,
+        scouts: true,
+        rerolls: true,
+        modelRange: true,
+        codex11: true,
+        altDeploy: true,
+        secFill: true,
+        surrender: true,
+      }; // giros y Challenger desactivados; vehículos en ruinas
   } catch {
     /* config por defecto */
   }
@@ -242,7 +241,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
       if (wasMain && !s.busy) setSelected(null);
       refresh();
     },
-    [revealing, refresh]
+    [revealing, refresh],
   );
 
   const [surrenderAsk, setSurrenderAsk] = useState(false);
@@ -404,12 +403,18 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
       refresh();
     };
     (step.aiAsk.phase === 'DESPLIEGUE'
-      ? (step.aiAsk.units[0]?.id === '__reservas' ? pickReserves : pickDeploy)(s.g, step.aiAsk, s.g.cfg.film ? filmPersona(step.aiAsk.side === 'P' ? 'P' : 'E') : PERSONA, s.g.cfg.film ? null : s.g.cfg.aiStyle ?? 'beligerante')
+      ? (step.aiAsk.units[0]?.id === '__reservas' ? pickReserves : pickDeploy)(
+          s.g,
+          step.aiAsk,
+          s.g.cfg.film ? filmPersona(step.aiAsk.side === 'P' ? 'P' : 'E') : PERSONA,
+          s.g.cfg.film ? null : (s.g.cfg.aiStyle ?? 'beligerante'),
+        )
       : step.aiAsk.phase === 'DESTACAMENTO'
-      ? pickDetachments(s.g, step.aiAsk, s.g.cfg.film ? COGITADOR : PERSONA, s.g.cfg.film ? null : s.g.cfg.aiStyle ?? 'beligerante')
-      : s.g.cfg.film
-        ? decideFilm(s.g, step.aiAsk, memRef.current, voxRef.current)
-        : decide(s.g, step.aiAsk, memRef.current, s.g.cfg.aiStyle ?? 'beligerante'))
+        ? pickDetachments(s.g, step.aiAsk, s.g.cfg.film ? COGITADOR : PERSONA, s.g.cfg.film ? null : (s.g.cfg.aiStyle ?? 'beligerante'))
+        : s.g.cfg.film || step.aiAsk.side === 'P' // película, o 2 contra 2: Circe decide por su legión
+          ? decideFilm(s.g, step.aiAsk, memRef.current, voxRef.current)
+          : decide(s.g, step.aiAsk, memRef.current, s.g.cfg.aiStyle ?? 'beligerante')
+    )
       .then(answer)
       .catch(() => answer('')); // sin conexión: decide el motor clásico
   }, [step, replay, refresh]);
@@ -427,9 +432,13 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
     if (c && r) {
       if (c.kind === 'attack') {
         const o = attackOdds(c.weapons, c.target, c.mods);
-        m.rolls.push(`R${gg.round}: ${unitName(c.attacker)} ${c.type === 'RANGED' ? 'disparó a' : 'golpeó a'} ${unitName(c.defender)}: ${r.damage} daño y ${r.modelsKilled} bajas (esperado ${o.damage.toFixed(1)} daño, ${o.kills.toFixed(1)} bajas)`);
+        m.rolls.push(
+          `R${gg.round}: ${unitName(c.attacker)} ${c.type === 'RANGED' ? 'disparó a' : 'golpeó a'} ${unitName(c.defender)}: ${r.damage} daño y ${r.modelsKilled} bajas (esperado ${o.damage.toFixed(1)} daño, ${o.kills.toFixed(1)} bajas)`,
+        );
       } else if (c.kind === 'charge') {
-        m.rolls.push(`R${gg.round}: ${unitName(c.attacker)} cargó a ${unitName(c.defender)}: necesitaba ${c.needed}", sacó ${r.total}" (${Math.round(c.p * 100)}% de probabilidad) → ${r.success ? 'LLEGA' : 'FALLA'}`);
+        m.rolls.push(
+          `R${gg.round}: ${unitName(c.attacker)} cargó a ${unitName(c.defender)}: necesitaba ${c.needed}", sacó ${r.total}" (${Math.round(c.p * 100)}% de probabilidad) → ${r.success ? 'LLEGA' : 'FALLA'}`,
+        );
       } else m.rolls.push(`R${gg.round}: ${c.label}${c.unit ? ` (${unitName(c.unit)})` : ''}: ${r.headline}`);
     }
     if (m.said.length > 40) m.said.splice(0, m.said.length - 40);
@@ -704,36 +713,36 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
             }}
           />
         )}
-      <Setup
-        onCrusade={() => setCruzada(true)}
-        chronicle={chronicle}
-        difficulty={difficulty}
-        setDifficulty={setDifficulty}
-        config={config}
-        setConfig={setConfig}
-        saved={saved}
-        onResume={resume}
-        onDiscard={() => {
-          clearCurrent();
-          setSaved(null);
-        }}
-        replays={replays}
-        onWatch={watch}
-        onStart={() => start()}
-        onFilm={startFilm}
-        films={films}
-        onForgetFilms={() => {
-          forgetFilms();
-          setFilms(loadFilms());
-        }}
-        onExit={onExit}
-        onAdvanced={onAdvanced}
-        onRename={(id, name) => {
-          const ch = { ...chronicle, units: { ...chronicle.units, [id]: { ...chronicle.units[id], name } } };
-          saveChronicle(ch);
-          setChronicle(ch);
-        }}
-      />
+        <Setup
+          onCrusade={() => setCruzada(true)}
+          chronicle={chronicle}
+          difficulty={difficulty}
+          setDifficulty={setDifficulty}
+          config={config}
+          setConfig={setConfig}
+          saved={saved}
+          onResume={resume}
+          onDiscard={() => {
+            clearCurrent();
+            setSaved(null);
+          }}
+          replays={replays}
+          onWatch={watch}
+          onStart={() => start()}
+          onFilm={startFilm}
+          films={films}
+          onForgetFilms={() => {
+            forgetFilms();
+            setFilms(loadFilms());
+          }}
+          onExit={onExit}
+          onAdvanced={onAdvanced}
+          onRename={(id, name) => {
+            const ch = { ...chronicle, units: { ...chronicle.units, [id]: { ...chronicle.units[id], name } } };
+            saveChronicle(ch);
+            setChronicle(ch);
+          }}
+        />
       </>
     );
   }
@@ -742,7 +751,11 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
     <div className="flex min-h-screen flex-col bg-[#0E1318] text-slate-100 lg:h-screen lg:overflow-hidden">
       <header className="flex flex-wrap items-center gap-2 border-b border-white/10 bg-black/30 px-3 py-1">
         <div className="font-display text-lg font-bold uppercase tracking-wider text-red-400">
-          The Anarchist Wind <span className="text-slate-400">· {replay ? 'Repetición' : b?.cfg.crusade ? 'Cruzada' : 'Partida libre'}{b ? ` contra ${b.scenario.faction}` : ''}</span>
+          The Anarchist Wind{' '}
+          <span className="text-slate-400">
+            · {replay ? 'Repetición' : b?.cfg.crusade ? 'Cruzada' : 'Partida libre'}
+            {b ? ` contra ${b.scenario.faction}` : ''}
+          </span>
         </div>
         {g && (
           <div className="flex flex-1 flex-wrap items-center gap-2 text-sm">
@@ -768,7 +781,11 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
               title="Puntos de Mando (rival) · clic: menú de estratagemas"
             >
               ⚡ {g.cp.P} PM <span className="text-xs font-normal text-blue-300">· rival {g.cp.E}</span>
-              {(g.cmdArmed || !!g.armed?.length) && <span className="ml-1.5 rounded bg-emerald-500 px-1 text-[10px] text-black">✔ {(g.armed?.length ?? 0) + (g.cmdArmed ? 1 : 0)} PREPARADA{(g.armed?.length ?? 0) + (g.cmdArmed ? 1 : 0) > 1 ? 'S' : ''}</span>}
+              {(g.cmdArmed || !!g.armed?.length) && (
+                <span className="ml-1.5 rounded bg-emerald-500 px-1 text-[10px] text-black">
+                  ✔ {(g.armed?.length ?? 0) + (g.cmdArmed ? 1 : 0)} PREPARADA{(g.armed?.length ?? 0) + (g.cmdArmed ? 1 : 0) > 1 ? 'S' : ''}
+                </span>
+              )}
             </button>
           )}
           <button
@@ -878,7 +895,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
                 guidePos={guidePos}
                 guideRadius={guideRadius}
                 guideSide={guideSide}
-                mood={revealing ? 'preocupado' : step?.mood ?? 'pensando'}
+                mood={revealing ? 'preocupado' : (step?.mood ?? 'pensando')}
                 talking={false}
                 cogitatorHidden
                 phaseBanner={phaseBanner}
@@ -907,7 +924,11 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
                 <div className="flex flex-col items-center gap-3">
                   <div className="flex gap-3">
                     {[0, 1].map((i) => (
-                      <div key={i} className="pl-tumble flex h-14 w-14 items-center justify-center rounded-xl bg-white text-3xl font-black text-black shadow-[0_0_30px_rgba(251,191,36,0.6)]" style={{ animationDelay: `${i * 90}ms` }}>
+                      <div
+                        key={i}
+                        className="pl-tumble flex h-14 w-14 items-center justify-center rounded-xl bg-white text-3xl font-black text-black shadow-[0_0_30px_rgba(251,191,36,0.6)]"
+                        style={{ animationDelay: `${i * 90}ms` }}
+                      >
                         ?
                       </div>
                     ))}
@@ -967,10 +988,10 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
           {/* diálogo */}
           <div onMouseEnter={() => setHoverSay(true)} onMouseLeave={() => setHoverSay(false)} className="relative mt-1 rounded-lg border border-emerald-500/40 bg-[#0d1a12] px-3 pb-1.5 pt-2.5">
             <div className="absolute -top-2 left-3 rounded bg-emerald-600 px-1.5 font-display text-[10px] font-bold uppercase tracking-widest text-black">Campo de batalla</div>
-            {auto && !interactive && running && !g?.cfg.film && <div className="absolute -top-2 right-3 rounded bg-black/80 px-1.5 text-[10px] text-emerald-300">{hoverSay ? '⏸ leyendo…' : '▶▶ avanza solo'}</div>}
-            <p className="max-h-[4.5rem] min-h-[1.25rem] overflow-y-auto whitespace-pre-line font-mono text-[13px] leading-snug text-emerald-100">
-              {revealing ? '...' : sayText}
-            </p>
+            {auto && !interactive && running && !g?.cfg.film && (
+              <div className="absolute -top-2 right-3 rounded bg-black/80 px-1.5 text-[10px] text-emerald-300">{hoverSay ? '⏸ leyendo…' : '▶▶ avanza solo'}</div>
+            )}
+            <p className="max-h-[4.5rem] min-h-[1.25rem] overflow-y-auto whitespace-pre-line font-mono text-[13px] leading-snug text-emerald-100">{revealing ? '...' : sayText}</p>
           </div>
 
           {/* controles */}
@@ -986,7 +1007,11 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
               >
                 {replay.playing ? '⏸ Pausa' : '▶ Reproducir'}
               </button>
-              <button onClick={replayForward} disabled={replay.idx >= replay.saved.log.length || revealing} className="rounded-lg bg-white/10 px-4 py-1.5 font-semibold hover:bg-white/15 disabled:opacity-40">
+              <button
+                onClick={replayForward}
+                disabled={replay.idx >= replay.saved.log.length || revealing}
+                className="rounded-lg bg-white/10 px-4 py-1.5 font-semibold hover:bg-white/15 disabled:opacity-40"
+              >
                 ⏭ Paso
               </button>
               <div className="h-2 min-w-[120px] flex-1 overflow-hidden rounded bg-white/10">
@@ -997,114 +1022,146 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
               </div>
             </div>
           ) : (
-          <div className="flex flex-wrap items-center gap-2">
-            {step?.choice && !revealing &&
-              step.choice.map((c) => (
-                <button
-                  key={c.id}
-                  onClick={() => advance(c.id)}
-                  title={c.hint}
-                  className={`rounded-lg px-3 py-1.5 text-left font-bold transition ${
-                    c.tone === 'gold'
-                      ? 'bg-amber-600 text-black hover:bg-amber-500'
-                      : c.tone === 'red'
-                        ? 'bg-red-700 hover:bg-red-600'
-                        : c.tone === 'purple'
-                          ? 'bg-purple-700 hover:bg-purple-600'
-                          : 'bg-white/10 hover:bg-white/15'
-                  }`}
-                >
-                  {c.label}
-                  {c.hint && <span className="block text-[11px] font-normal opacity-80">{c.hint}</span>}
-                </button>
-              ))}
-            {(step?.pickPoint || step?.pickUnit) && (
-              <button onClick={() => advance(null)} className="rounded-lg bg-white/10 px-4 py-1.5 font-semibold hover:bg-white/15">
-                ✕ Cancelar (Esc)
-              </button>
-            )}
-            {g &&
-              step?.free &&
-              !busy &&
-              g.phase === 'MOVIMIENTO' &&
-              Object.values(g.units)
-                .filter((u) => u.side === 'P' && u.reserve && u.alive > 0 && actionsFor(g, u.id).length > 0)
-                .map((u) => (
+            <div className="flex flex-wrap items-center gap-2">
+              {step?.choice &&
+                !revealing &&
+                step.choice.map((c) => (
                   <button
-                    key={u.id}
-                    onClick={() => {
-                      const s = sessionRef.current;
-                      if (!s || s.busy || revealing) return;
-                      setSelected(u.id);
-                      s.startAction(u.id, actionsFor(g, u.id)[0].id);
-                      refresh();
-                    }}
-                    className="rounded-lg bg-purple-700 px-4 py-1.5 font-bold text-white hover:bg-purple-600"
-                    title="Baja desde la Reserva a más de 9 pulgadas de cualquier enemigo"
+                    key={c.id}
+                    onClick={() => advance(c.id)}
+                    title={c.hint}
+                    className={`rounded-lg px-3 py-1.5 text-left font-bold transition ${
+                      c.tone === 'gold'
+                        ? 'bg-amber-600 text-black hover:bg-amber-500'
+                        : c.tone === 'red'
+                          ? 'bg-red-700 hover:bg-red-600'
+                          : c.tone === 'purple'
+                            ? 'bg-purple-700 hover:bg-purple-600'
+                            : 'bg-white/10 hover:bg-white/15'
+                    }`}
                   >
-                    ☄ Bajar {u.name}
+                    {c.label}
+                    {c.hint && <span className="block text-[11px] font-normal opacity-80">{c.hint}</span>}
                   </button>
                 ))}
-            {step?.free && !busy && (
-              <button onClick={() => advance()} className="rounded-lg bg-red-600 px-5 py-1.5 font-bold text-white hover:bg-red-500">
-                Terminar fase de {g ? PHASE_NAME[g.phase] : ''} ▶
-              </button>
-            )}
-            {step && !interactive && running && (
-              <button onClick={() => advance()} disabled={revealing} className="rounded-lg bg-red-600 px-5 py-1.5 font-bold text-white hover:bg-red-500 disabled:opacity-40">
-                Siguiente ▶
-              </button>
-            )}
-            {session?.canUndo() && !g?.cfg.film && (
-              <button onClick={undo} disabled={revealing} className="rounded-lg bg-white/5 px-4 py-1.5 font-semibold hover:bg-white/10 disabled:opacity-40" title="Vuelve a tu última decisión (Ctrl+Z)">
-                ↶ Deshacer
-              </button>
-            )}
-            {running && !replay && !g?.cfg.film && (
-              <button onClick={() => setStratOpen(true)} className="rounded-lg border border-amber-500/40 bg-amber-950/30 px-4 py-1.5 font-semibold text-amber-200 hover:bg-amber-900/40" title="Todas tus estratagemas: cuándo se usan y si puedes ahora">
-                📜 Estratagemas{g && (g.cmdArmed || g.armed?.length) ? ` · ✔${(g.armed?.length ?? 0) + (g.cmdArmed ? 1 : 0)}` : ''}
-              </button>
-            )}
-            {running && !replay && (
-              <span className="relative">
-                <button onClick={() => setSurrenderAsk((v) => !v)} className="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 font-semibold text-slate-300 hover:bg-white/10" title={g?.cfg.film ? 'Haz que una de las dos se rinda' : 'Rendirte: la partida termina como derrota'}>
-                  🏳 {g?.cfg.film ? 'Rendición' : 'Rendirse'}
+              {(step?.pickPoint || step?.pickUnit) && (
+                <button onClick={() => advance(null)} className="rounded-lg bg-white/10 px-4 py-1.5 font-semibold hover:bg-white/15">
+                  ✕ Cancelar (Esc)
                 </button>
-                {surrenderAsk && (
-                  <div className="absolute bottom-full left-0 z-40 mb-2 w-72 rounded-xl border border-white/15 bg-[#11171d] p-3 text-sm shadow-2xl">
-                    {g?.cfg.film ? (
-                      <>
-                        <div className="mb-2 text-slate-300">¿Quién se rinde?</div>
-                        <div className="flex gap-2">
-                          <button onClick={() => surrender('P')} className="flex-1 rounded-lg bg-red-800 px-2 py-1.5 font-bold hover:bg-red-700">Circe (Caos)</button>
-                          <button onClick={() => surrender('E')} className="flex-1 rounded-lg bg-fuchsia-800 px-2 py-1.5 font-bold hover:bg-fuchsia-700">El Cogitador</button>
-                        </div>
-                      </>
-                    ) : (
-                      <>
-                        <div className="mb-2 text-slate-300">¿Seguro que te rindes? La partida termina ya y cuenta como <b>derrota</b> (marcador {g?.vp.P}-{g?.vp.E}).</div>
-                        <div className="flex gap-2">
-                          <button onClick={() => surrender('P')} className="flex-1 rounded-lg bg-red-700 px-2 py-1.5 font-bold hover:bg-red-600">🏳 Me rindo</button>
-                          <button onClick={() => setSurrenderAsk(false)} className="flex-1 rounded-lg bg-white/10 px-2 py-1.5 font-bold hover:bg-white/15">Seguir luchando</button>
-                        </div>
-                      </>
-                    )}
-                  </div>
-                )}
-              </span>
-            )}
-            {running && (
-              <button onClick={() => setAuto((a) => !a)} className={`rounded-lg px-4 py-1.5 font-semibold ${auto ? 'bg-emerald-600 text-black' : 'bg-white/5 hover:bg-white/10'}`} title="Los pasos informativos y las tiradas avanzan solos; se para en cada decisión tuya. Ratón sobre la narración = espera.">
-                {auto ? (g?.cfg.film ? '⏸ Pausa' : '▶▶ Auto: sí') : g?.cfg.film ? '▶ Reanudar película' : '▶▶ Auto: no'}
-              </button>
-            )}
-            {voiceOk && (
-              <button onClick={() => setVoiceEnabled(!voiceOn)} className={`rounded-lg px-3 py-1.5 font-semibold ${voiceOn ? 'bg-fuchsia-700 text-white' : 'bg-white/5 hover:bg-white/10'}`} title="Voces de Amazon Polly: el Cogitador, Circe y el comandante rival">
-                {voiceOn ? '🔊 Voces' : '🔇 Voces'}
-              </button>
-            )}
-            <div className="ml-auto hidden text-[11px] text-slate-500 2xl:block">Clic en tus unidades para actuar · Esc cancela · espacio = siguiente · Ctrl+Z deshace · se guarda sola</div>
-          </div>
+              )}
+              {g &&
+                step?.free &&
+                !busy &&
+                g.phase === 'MOVIMIENTO' &&
+                Object.values(g.units)
+                  .filter((u) => u.side === 'P' && u.reserve && u.alive > 0 && actionsFor(g, u.id).length > 0)
+                  .map((u) => (
+                    <button
+                      key={u.id}
+                      onClick={() => {
+                        const s = sessionRef.current;
+                        if (!s || s.busy || revealing) return;
+                        setSelected(u.id);
+                        s.startAction(u.id, actionsFor(g, u.id)[0].id);
+                        refresh();
+                      }}
+                      className="rounded-lg bg-purple-700 px-4 py-1.5 font-bold text-white hover:bg-purple-600"
+                      title="Baja desde la Reserva a más de 9 pulgadas de cualquier enemigo"
+                    >
+                      ☄ Bajar {u.name}
+                    </button>
+                  ))}
+              {step?.free && !busy && (
+                <button onClick={() => advance()} className="rounded-lg bg-red-600 px-5 py-1.5 font-bold text-white hover:bg-red-500">
+                  Terminar fase de {g ? PHASE_NAME[g.phase] : ''} ▶
+                </button>
+              )}
+              {step && !interactive && running && (
+                <button onClick={() => advance()} disabled={revealing} className="rounded-lg bg-red-600 px-5 py-1.5 font-bold text-white hover:bg-red-500 disabled:opacity-40">
+                  Siguiente ▶
+                </button>
+              )}
+              {session?.canUndo() && !g?.cfg.film && (
+                <button
+                  onClick={undo}
+                  disabled={revealing}
+                  className="rounded-lg bg-white/5 px-4 py-1.5 font-semibold hover:bg-white/10 disabled:opacity-40"
+                  title="Vuelve a tu última decisión (Ctrl+Z)"
+                >
+                  ↶ Deshacer
+                </button>
+              )}
+              {running && !replay && !g?.cfg.film && (
+                <button
+                  onClick={() => setStratOpen(true)}
+                  className="rounded-lg border border-amber-500/40 bg-amber-950/30 px-4 py-1.5 font-semibold text-amber-200 hover:bg-amber-900/40"
+                  title="Todas tus estratagemas: cuándo se usan y si puedes ahora"
+                >
+                  📜 Estratagemas{g && (g.cmdArmed || g.armed?.length) ? ` · ✔${(g.armed?.length ?? 0) + (g.cmdArmed ? 1 : 0)}` : ''}
+                </button>
+              )}
+              {running && !replay && (
+                <span className="relative">
+                  <button
+                    onClick={() => setSurrenderAsk((v) => !v)}
+                    className="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 font-semibold text-slate-300 hover:bg-white/10"
+                    title={g?.cfg.film ? 'Haz que una de las dos se rinda' : 'Rendirte: la partida termina como derrota'}
+                  >
+                    🏳 {g?.cfg.film ? 'Rendición' : 'Rendirse'}
+                  </button>
+                  {surrenderAsk && (
+                    <div className="absolute bottom-full left-0 z-40 mb-2 w-72 rounded-xl border border-white/15 bg-[#11171d] p-3 text-sm shadow-2xl">
+                      {g?.cfg.film ? (
+                        <>
+                          <div className="mb-2 text-slate-300">¿Quién se rinde?</div>
+                          <div className="flex gap-2">
+                            <button onClick={() => surrender('P')} className="flex-1 rounded-lg bg-red-800 px-2 py-1.5 font-bold hover:bg-red-700">
+                              Circe (Caos)
+                            </button>
+                            <button onClick={() => surrender('E')} className="flex-1 rounded-lg bg-fuchsia-800 px-2 py-1.5 font-bold hover:bg-fuchsia-700">
+                              El Cogitador
+                            </button>
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <div className="mb-2 text-slate-300">
+                            ¿Seguro que te rindes? La partida termina ya y cuenta como <b>derrota</b> (marcador {g?.vp.P}-{g?.vp.E}).
+                          </div>
+                          <div className="flex gap-2">
+                            <button onClick={() => surrender('P')} className="flex-1 rounded-lg bg-red-700 px-2 py-1.5 font-bold hover:bg-red-600">
+                              🏳 Me rindo
+                            </button>
+                            <button onClick={() => setSurrenderAsk(false)} className="flex-1 rounded-lg bg-white/10 px-2 py-1.5 font-bold hover:bg-white/15">
+                              Seguir luchando
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </span>
+              )}
+              {running && (
+                <button
+                  onClick={() => setAuto((a) => !a)}
+                  className={`rounded-lg px-4 py-1.5 font-semibold ${auto ? 'bg-emerald-600 text-black' : 'bg-white/5 hover:bg-white/10'}`}
+                  title="Los pasos informativos y las tiradas avanzan solos; se para en cada decisión tuya. Ratón sobre la narración = espera."
+                >
+                  {auto ? (g?.cfg.film ? '⏸ Pausa' : '▶▶ Auto: sí') : g?.cfg.film ? '▶ Reanudar película' : '▶▶ Auto: no'}
+                </button>
+              )}
+              {voiceOk && (
+                <button
+                  onClick={() => setVoiceEnabled(!voiceOn)}
+                  className={`rounded-lg px-3 py-1.5 font-semibold ${voiceOn ? 'bg-fuchsia-700 text-white' : 'bg-white/5 hover:bg-white/10'}`}
+                  title="Voces de Amazon Polly: el Cogitador, Circe y el comandante rival"
+                >
+                  {voiceOn ? '🔊 Voces' : '🔇 Voces'}
+                </button>
+              )}
+              <div className="ml-auto hidden text-[11px] text-slate-500 2xl:block">Clic en tus unidades para actuar · Esc cancela · espacio = siguiente · Ctrl+Z deshace · se guarda sola</div>
+            </div>
           )}
         </div>
 
@@ -1130,15 +1187,21 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
           <div className="lg:col-span-2">
             {g.cfg.film ? (
               <>
-              <FilmPanel g={g} step={step} mem={memRef.current} vox={voxRef.current} live={!replay} pace={paceRef.current} />
-              {frozen && (
-                <button onClick={() => { setFrozen(false); advance(); }} className="pl-breath mx-auto -mt-1 block rounded-xl bg-gradient-to-r from-red-700 to-fuchsia-700 px-8 py-2 font-display text-base font-bold uppercase tracking-widest text-white shadow-lg ring-1 ring-white/30 hover:brightness-110">
-                  ▶ Continuar
-                </button>
-              )}
+                <FilmPanel g={g} step={step} mem={memRef.current} vox={voxRef.current} live={!replay} pace={paceRef.current} />
+                {frozen && (
+                  <button
+                    onClick={() => {
+                      setFrozen(false);
+                      advance();
+                    }}
+                    className="pl-breath mx-auto -mt-1 block rounded-xl bg-gradient-to-r from-red-700 to-fuchsia-700 px-8 py-2 font-display text-base font-bold uppercase tracking-widest text-white shadow-lg ring-1 ring-white/30 hover:brightness-110"
+                  >
+                    ▶ Continuar
+                  </button>
+                )}
               </>
             ) : (
-              <CogitatorPanel g={g} selected={selected} mood={revealing ? 'preocupado' : step?.mood ?? 'pensando'} version={version} mem={memRef.current} />
+              <CogitatorPanel g={g} selected={selected} mood={revealing ? 'preocupado' : (step?.mood ?? 'pensando')} version={version} mem={memRef.current} />
             )}
           </div>
         )}
@@ -1207,9 +1270,7 @@ function MissionPanel({ g }: { g: Game }) {
           <div className="text-[11px] leading-snug text-slate-300">{ms.chUse.P === 'strat' ? Mi.CHALLENGERS[ch].stratText : Mi.CHALLENGERS[ch].text}</div>
         </div>
       )}
-      {pending.length > 0 && (
-        <div className="mb-2 text-[11px] text-purple-200">Acciones en curso: {pending.map((a) => `${g.units[a.unit]?.name} (${a.key})`).join(' · ')}</div>
-      )}
+      {pending.length > 0 && <div className="mb-2 text-[11px] text-purple-200">Acciones en curso: {pending.map((a) => `${g.units[a.unit]?.name} (${a.key})`).join(' · ')}</div>}
       <div className="mb-1 text-[11px] font-bold uppercase text-blue-300">Secundarias del rival</div>
       <div className="flex flex-col gap-1">{ms.hand.E.length ? ms.hand.E.map((c, i) => card(c, false, i)) : <div className="text-[11px] text-slate-500">—</div>}</div>
       {ms.scored.length > 0 && (
@@ -1278,7 +1339,15 @@ function UnitPanel({ g, id, actions, onAction }: { g: Game; id: string; actions:
               key={a.id}
               onClick={() => onAction(a.id)}
               className={`rounded-lg px-3 py-2 text-left text-sm font-bold transition ${
-                a.tone === 'gold' ? 'bg-amber-600 text-black hover:bg-amber-500' : a.tone === 'red' ? 'bg-red-700 hover:bg-red-600' : a.tone === 'purple' ? 'bg-purple-700 hover:bg-purple-600' : a.tone === 'gray' ? 'bg-white/10 hover:bg-white/15' : 'bg-emerald-700 hover:bg-emerald-600'
+                a.tone === 'gold'
+                  ? 'bg-amber-600 text-black hover:bg-amber-500'
+                  : a.tone === 'red'
+                    ? 'bg-red-700 hover:bg-red-600'
+                    : a.tone === 'purple'
+                      ? 'bg-purple-700 hover:bg-purple-600'
+                      : a.tone === 'gray'
+                        ? 'bg-white/10 hover:bg-white/15'
+                        : 'bg-emerald-700 hover:bg-emerald-600'
               }`}
             >
               {a.label}
@@ -1404,7 +1473,8 @@ function Setup({
             <div className="flex-1">
               <div className="font-display text-lg font-bold uppercase text-amber-300">Tienes una batalla a medias</div>
               <div className="text-sm text-slate-300">
-                Contra {SCENARIOS[saved.cfg.scenario]?.faction} en {saved.cfg.map} · {DIFFICULTY[saved.difficulty].label} · {saved.log.length} decisiones · {new Date(saved.savedAt).toLocaleString('es-ES')}
+                Contra {SCENARIOS[saved.cfg.scenario]?.faction} en {saved.cfg.map} · {DIFFICULTY[saved.difficulty].label} · {saved.log.length} decisiones ·{' '}
+                {new Date(saved.savedAt).toLocaleString('es-ES')}
               </div>
             </div>
             <button onClick={onResume} className="rounded-lg bg-amber-500 px-5 py-2.5 font-bold text-black hover:bg-amber-400">
@@ -1452,7 +1522,11 @@ function Setup({
                 <div className={section}>Dificultad</div>
                 <div className="flex flex-col gap-1.5">
                   {(Object.keys(DIFFICULTY) as Difficulty[]).map((d) => (
-                    <button key={d} onClick={() => setDifficulty(d)} className={`rounded-lg border px-3 py-1.5 text-left ${difficulty === d ? 'border-red-500 bg-red-950/50' : 'border-white/10 hover:bg-white/5'}`}>
+                    <button
+                      key={d}
+                      onClick={() => setDifficulty(d)}
+                      className={`rounded-lg border px-3 py-1.5 text-left ${difficulty === d ? 'border-red-500 bg-red-950/50' : 'border-white/10 hover:bg-white/5'}`}
+                    >
                       <div className="text-sm font-bold">{DIFFICULTY[d].label}</div>
                       <div className="text-[11px] text-slate-400">{DIFFICULTY[d].hint}</div>
                     </button>
@@ -1488,7 +1562,10 @@ function Setup({
               </label>
             </div>
 
-            <button onClick={onStart} className="rounded-xl bg-red-600 px-6 py-4 font-display text-2xl font-bold uppercase tracking-widest text-white shadow-[0_0_40px_rgba(220,38,38,0.35)] hover:bg-red-500">
+            <button
+              onClick={onStart}
+              className="rounded-xl bg-red-600 px-6 py-4 font-display text-2xl font-bold uppercase tracking-widest text-white shadow-[0_0_40px_rgba(220,38,38,0.35)] hover:bg-red-500"
+            >
               ⚔ ¡A la batalla!
             </button>
             <FilmCard films={films} onFilm={onFilm} onWatch={onWatch} onForget={onForgetFilms} map={config.map} faction={sc.faction} />
@@ -1620,7 +1697,11 @@ function MissionSetup({ config, setConfig }: { config: BattleConfig; setConfig: 
       <div className="mt-3 text-xs text-slate-400">Secundarias</div>
       <div className="mt-1 flex flex-wrap gap-1.5">
         {(['tactical', 'fixed'] as const).map((m) => (
-          <button key={m} onClick={() => set({ secMode: m })} className={`rounded-lg border px-3 py-1.5 text-left ${mc.secMode === m ? 'border-red-500 bg-red-950/50' : 'border-white/10 hover:bg-white/5'}`}>
+          <button
+            key={m}
+            onClick={() => set({ secMode: m })}
+            className={`rounded-lg border px-3 py-1.5 text-left ${mc.secMode === m ? 'border-red-500 bg-red-950/50' : 'border-white/10 hover:bg-white/5'}`}
+          >
             <div className="text-sm font-bold">{m === 'tactical' ? 'Tácticas' : 'Fijas'}</div>
             <div className="text-[11px] text-slate-400">{m === 'tactical' ? 'siempre 2 activas: al empezar tu turno robas hasta tener 2' : 'eliges 2 para toda la partida'}</div>
           </button>
@@ -1829,11 +1910,17 @@ function BrainSetup({ config, setConfig }: { config: BattleConfig; setConfig: (c
     <div className={`rounded-xl border p-4 ${on ? 'border-emerald-500/50 bg-emerald-950/20' : 'border-white/10 bg-black/30'}`}>
       <div className={section}>Contrincante</div>
       <div className="grid gap-1.5 sm:grid-cols-2">
-        <button onClick={() => setConfig({ ...config, brain: 'classic' })} className={`rounded-lg border px-3 py-2 text-left ${!on ? 'border-red-500 bg-red-950/50' : 'border-white/10 hover:bg-white/5'}`}>
+        <button
+          onClick={() => setConfig({ ...config, brain: 'classic' })}
+          className={`rounded-lg border px-3 py-2 text-left ${!on ? 'border-red-500 bg-red-950/50' : 'border-white/10 hover:bg-white/5'}`}
+        >
           <div className="text-sm font-bold">⚙ Motor clásico</div>
           <div className="text-[11px] text-slate-400">la IA de siempre, rápida y sin conexión</div>
         </button>
-        <button onClick={() => setConfig({ ...config, brain: 'deepseek', aiStyle: style })} className={`rounded-lg border px-3 py-2 text-left ${on ? 'border-emerald-400 bg-emerald-900/40' : 'border-white/10 hover:bg-white/5'}`}>
+        <button
+          onClick={() => setConfig({ ...config, brain: 'deepseek', aiStyle: style })}
+          className={`rounded-lg border px-3 py-2 text-left ${on ? 'border-emerald-400 bg-emerald-900/40' : 'border-white/10 hover:bg-white/5'}`}
+        >
           <div className="text-sm font-bold">🧠 El Cogitador (DeepSeek)</div>
           <div className="text-[11px] text-slate-400">tu maestra dirige al enemigo, te narra cada jugada y aprende de ti</div>
         </button>
@@ -1843,7 +1930,11 @@ function BrainSetup({ config, setConfig }: { config: BattleConfig; setConfig: (c
           <div className="mt-3 mb-1 text-xs text-slate-400">Nivel del examen</div>
           <div className="grid gap-1.5 sm:grid-cols-3">
             {(Object.keys(STYLES) as AiStyle[]).map((k) => (
-              <button key={k} onClick={() => setConfig({ ...config, brain: 'deepseek', aiStyle: k })} className={`rounded-lg border px-3 py-1.5 text-left ${style === k ? 'border-emerald-400 bg-emerald-900/40' : 'border-white/10 hover:bg-white/5'}`}>
+              <button
+                key={k}
+                onClick={() => setConfig({ ...config, brain: 'deepseek', aiStyle: k })}
+                className={`rounded-lg border px-3 py-1.5 text-left ${style === k ? 'border-emerald-400 bg-emerald-900/40' : 'border-white/10 hover:bg-white/5'}`}
+              >
                 <div className="text-sm font-bold">{STYLES[k].label}</div>
                 <div className="text-[11px] text-slate-400">{STYLES[k].hint}</div>
               </button>
@@ -1874,7 +1965,21 @@ function BrainSetup({ config, setConfig }: { config: BattleConfig; setConfig: (c
 }
 
 /** Modo película: arranque y registro de las batallas entre Circe y el Cogitador. */
-function FilmCard({ films, onFilm, onWatch, onForget, map, faction }: { films: ReturnType<typeof loadFilms>; onFilm: () => void; onWatch: (s: SavedGame) => void; onForget: () => void; map: string; faction: string }) {
+function FilmCard({
+  films,
+  onFilm,
+  onWatch,
+  onForget,
+  map,
+  faction,
+}: {
+  films: ReturnType<typeof loadFilms>;
+  onFilm: () => void;
+  onWatch: (s: SavedGame) => void;
+  onForget: () => void;
+  map: string;
+  faction: string;
+}) {
   const [open, setOpen] = useState<number | null>(null);
   const fs = films.films;
   const cw = fs.filter((f) => f.winner === 'circe').length;
@@ -1885,9 +1990,13 @@ function FilmCard({ films, onFilm, onWatch, onForget, map, faction }: { films: R
         🎬 <span className="text-red-300">Circe</span> <span className="text-slate-500">contra</span> <span className="text-fuchsia-200">el Cogitador</span>
       </div>
       <div className="mb-3 text-xs text-slate-400">
-        Modo película: tu hija IA, forjada con magia oscura y código binario, dirige a The Anarchist Wind (Caos); el Cogitador dirige al Imperio ({faction}, {map}). Las dos piensan con DeepSeek, se hablan y se maldicen por el vox, y aprenden de cada película.
+        Modo película: tu hija IA, forjada con magia oscura y código binario, dirige a The Anarchist Wind (Caos); el Cogitador dirige al Imperio ({faction}, {map}). Las dos piensan con DeepSeek, se
+        hablan y se maldicen por el vox, y aprenden de cada película.
       </div>
-      <button onClick={onFilm} className="w-full rounded-lg bg-gradient-to-r from-red-700 to-fuchsia-800 px-4 py-2.5 font-display text-lg font-bold uppercase tracking-widest text-white hover:brightness-110">
+      <button
+        onClick={onFilm}
+        className="w-full rounded-lg bg-gradient-to-r from-red-700 to-fuchsia-800 px-4 py-2.5 font-display text-lg font-bold uppercase tracking-widest text-white hover:brightness-110"
+      >
         🎬 Rodar película
       </button>
       {fs.length > 0 && (
@@ -1902,7 +2011,10 @@ function FilmCard({ films, onFilm, onWatch, onForget, map, faction }: { films: R
             <div key={i} className="border-t border-white/5 py-1.5 text-xs">
               <div className="flex items-center gap-2">
                 <button onClick={() => setOpen(open === i ? null : i)} className="flex-1 text-left text-slate-300 hover:text-white">
-                  <b className={f.winner === 'circe' ? 'text-red-300' : f.winner === 'cogitador' ? 'text-fuchsia-200' : 'text-slate-300'}>{f.winner === 'circe' ? 'Gana Circe' : f.winner === 'cogitador' ? 'Gana el Cogitador' : 'Empate'}</b> {f.score} · {f.faction} · {f.map} <span className="text-slate-500">· {f.date}</span>
+                  <b className={f.winner === 'circe' ? 'text-red-300' : f.winner === 'cogitador' ? 'text-fuchsia-200' : 'text-slate-300'}>
+                    {f.winner === 'circe' ? 'Gana Circe' : f.winner === 'cogitador' ? 'Gana el Cogitador' : 'Empate'}
+                  </b>{' '}
+                  {f.score} · {f.faction} · {f.map} <span className="text-slate-500">· {f.date}</span>
                 </button>
                 {f.saved && (
                   <button onClick={() => onWatch(f.saved!)} className="rounded-md bg-white/10 px-2 py-0.5 font-bold hover:bg-white/15">
@@ -1912,7 +2024,9 @@ function FilmCard({ films, onFilm, onWatch, onForget, map, faction }: { films: R
               </div>
               {open === i && (
                 <div className="mt-1 space-y-1 rounded-lg bg-black/30 p-2">
-                  <div className="text-slate-400">{f.reason} Primaria: {f.primary}.</div>
+                  <div className="text-slate-400">
+                    {f.reason} Primaria: {f.primary}.
+                  </div>
                   {f.verdict.circe && <div className="text-red-200">✷ Circe: «{f.verdict.circe}»</div>}
                   {f.verdict.cogitador && <div className="text-fuchsia-200">📺 Cogitador: «{f.verdict.cogitador}»</div>}
                   {f.vox.slice(-4).map((l, k) => (
@@ -1925,7 +2039,7 @@ function FilmCard({ films, onFilm, onWatch, onForget, map, faction }: { films: R
                       <div key={v} className="text-slate-400">
                         <b className={v === 'circe' ? 'text-red-300' : 'text-fuchsia-200'}>Aprende {v === 'circe' ? 'Circe' : 'el Cogitador'}:</b> {f.lessons[v].join(' · ')}
                       </div>
-                    ) : null
+                    ) : null,
                   )}
                 </div>
               )}
@@ -1949,7 +2063,9 @@ function FilmEnd({ rec, onAgain, onMenu }: { rec: FilmRecord | 'pending'; onAgai
           <div className="pl-breath py-6 font-display text-xl uppercase tracking-widest text-slate-300">Fin del rodaje · Circe y el Cogitador escriben sus lecciones…</div>
         ) : (
           <>
-            <div className={`font-display text-3xl font-bold uppercase tracking-widest ${rec.winner === 'circe' ? 'text-red-300' : rec.winner === 'cogitador' ? 'text-fuchsia-200' : 'text-slate-200'}`}>
+            <div
+              className={`font-display text-3xl font-bold uppercase tracking-widest ${rec.winner === 'circe' ? 'text-red-300' : rec.winner === 'cogitador' ? 'text-fuchsia-200' : 'text-slate-200'}`}
+            >
               {rec.winner === 'circe' ? '✷ Gana Circe' : rec.winner === 'cogitador' ? '📺 Gana el Cogitador' : 'Empate'} · {rec.score}
             </div>
             <div className="mb-3 text-sm text-slate-400">{rec.reason}</div>

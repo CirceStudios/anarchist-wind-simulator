@@ -3,17 +3,7 @@ import { ReactNode, useEffect, useRef, useState } from 'react';
 import { generateCoherentClusterOffsets } from '../engine/combatEngine';
 import { DeploymentMapType, ObjectiveMarker, TerrainZone } from '../types/warhammer';
 import Cogitator from './Cogitator';
-import {
-  Arrow,
-  BOARD_UNITS,
-  BoardUnitInfo,
-  Mood,
-  Placement,
-  Pos,
-  Ring,
-  TUTORIAL_OBJECTIVES,
-  TUTORIAL_TERRAIN,
-} from './scenes';
+import { Arrow, BOARD_UNITS, BoardUnitInfo, Mood, Placement, Pos, Ring, TUTORIAL_OBJECTIVES, TUTORIAL_TERRAIN } from './scenes';
 
 const W = 60;
 const H = 44;
@@ -43,20 +33,9 @@ const ZONES: Record<DeploymentMapType, { P: string; E: string; lp: Pos; le: Pos 
   ...(Object.fromEntries(Object.entries(CRUSADE_MAPS).map(([k, m]) => [k, m.zone])) as Record<CrusadeMapName, { P: string; E: string; lp: Pos; le: Pos }>),
 };
 
-const RING_COLORS: Record<Ring['color'], string> = {
-  red: '#ef4444',
-  blue: '#60a5fa',
-  gold: '#fbbf24',
-  purple: '#c084fc',
-  green: '#4ade80',
-};
+const RING_COLORS: Record<Ring['color'], string> = { red: '#ef4444', blue: '#60a5fa', gold: '#fbbf24', purple: '#c084fc', green: '#4ade80' };
 
-const ARROW_COLORS: Record<Arrow['kind'], string> = {
-  move: '#e2e8f0',
-  shoot: '#fb923c',
-  charge: '#f43f5e',
-  deep: '#c084fc',
-};
+const ARROW_COLORS: Record<Arrow['kind'], string> = { move: '#e2e8f0', shoot: '#fb923c', charge: '#f43f5e', deep: '#c084fc' };
 
 interface Props {
   placements: Record<string, Placement>;
@@ -93,16 +72,10 @@ interface Props {
 }
 
 export const MINI_PHOTOS: Record<string, string> = Object.fromEntries(
-  [
-    'lord_discordant',
-    'possessed',
-    'master_of_possession',
-    'legionaries',
-    'master_of_executions',
-    'havocs',
-    'chaos_terminators',
-    'obliterators',
-  ].map((id) => [id, `${import.meta.env.BASE_URL}minis/${id}.jpg`])
+  ['lord_discordant', 'possessed', 'master_of_possession', 'legionaries', 'master_of_executions', 'havocs', 'chaos_terminators', 'obliterators'].map((id) => [
+    id,
+    `${import.meta.env.BASE_URL}minis/${id}.jpg`,
+  ]),
 );
 
 export default function TutorialBoard({
@@ -155,10 +128,7 @@ export default function TutorialBoard({
   }, []);
 
   // El Cogitador se coloca al lado del punto que explica, como un perrito fiel.
-  const target: Pos = {
-    x: Math.min(W - 5, Math.max(4, guidePos.x + (guideSide === 'left' ? -1 : 1) * (guideRadius + 4))),
-    y: Math.min(H - 6, Math.max(6, guidePos.y - 1)),
-  };
+  const target: Pos = { x: Math.min(W - 5, Math.max(4, guidePos.x + (guideSide === 'left' ? -1 : 1) * (guideRadius + 4))), y: Math.min(H - 6, Math.max(6, guidePos.y - 1)) };
 
   useEffect(() => {
     const prev = lastGuide.current;
@@ -190,8 +160,7 @@ export default function TutorialBoard({
     return { x: p.x, y: p.y };
   };
 
-  const radiusOf = (ref: string | Pos): number =>
-    typeof ref === 'string' && UNIT_BY_ID[ref] ? unitRadius(UNIT_BY_ID[ref]) : 0;
+  const radiusOf = (ref: string | Pos): number => (typeof ref === 'string' && UNIT_BY_ID[ref] ? unitRadius(UNIT_BY_ID[ref]) : 0);
 
   const waiting = new Set([...(pending?.P ?? []), ...(pending?.E ?? [])]);
   const reserveUnits = units.filter((u) => placements[u.id]?.reserve && !placements[u.id]?.hidden && !waiting.has(u.id));
@@ -239,15 +208,36 @@ export default function TutorialBoard({
         <line x1="0" y1={H / 2} x2={W} y2={H / 2} stroke="rgba(148,163,184,0.16)" strokeWidth="0.08" strokeDasharray="0.45 0.35" />
 
         {/* zonas de despliegue */}
-        <path d={zone.P} fill="rgb(220,38,38)" fillOpacity={highlight === 'zones' ? 0.2 : 0.06} stroke="rgba(248,113,113,0.48)" strokeWidth="0.14" strokeDasharray="0.55 0.35" className="transition-all duration-700" />
-        <path d={zone.E} fill="rgb(59,130,246)" fillOpacity={highlight === 'zones' ? 0.2 : 0.06} stroke="rgba(96,165,250,0.48)" strokeWidth="0.14" strokeDasharray="0.55 0.35" className="transition-all duration-700" />
+        <path
+          d={zone.P}
+          fill="rgb(220,38,38)"
+          fillOpacity={highlight === 'zones' ? 0.2 : 0.06}
+          stroke="rgba(248,113,113,0.48)"
+          strokeWidth="0.14"
+          strokeDasharray="0.55 0.35"
+          className="transition-all duration-700"
+        />
+        <path
+          d={zone.E}
+          fillRule="evenodd"
+          fill="rgb(59,130,246)"
+          fillOpacity={highlight === 'zones' ? 0.2 : 0.06}
+          stroke="rgba(96,165,250,0.48)"
+          strokeWidth="0.14"
+          strokeDasharray="0.55 0.35"
+          className="transition-all duration-700"
+        />
         <text x="1" y="1.7" fill="rgba(248,113,113,0.78)" fontSize="1" fontFamily="JetBrains Mono, monospace" pointerEvents="none">
           60" × 44" · {map.toUpperCase()} · ANARCHIST WIND
         </text>
         {highlight === 'zones' && (
           <>
-            <text x={zone.lp.x} y={zone.lp.y} textAnchor="middle" fontSize="1.6" fill="#fca5a5" fontWeight="700">TU ZONA</text>
-            <text x={zone.le.x} y={zone.le.y} textAnchor="middle" fontSize="1.6" fill="#93c5fd" fontWeight="700">ZONA ENEMIGA</text>
+            <text x={zone.lp.x} y={zone.lp.y} textAnchor="middle" fontSize="1.6" fill="#fca5a5" fontWeight="700">
+              TU ZONA
+            </text>
+            <text x={zone.le.x} y={zone.le.y} textAnchor="middle" fontSize="1.6" fill="#93c5fd" fontWeight="700">
+              ZONA ENEMIGA
+            </text>
           </>
         )}
 
@@ -264,23 +254,21 @@ export default function TutorialBoard({
           const accent = o.kind === 'HOME_RED' ? '#F87171' : o.kind === 'HOME_BLUE' ? '#60A5FA' : '#E2E8F0';
           const { x, y } = o;
           return (
-          <g key={o.id}>
-            <circle
-              cx={x}
-              cy={y}
-              r={o.radiusInches}
-              fill={highlight === 'objectives' ? 'rgba(245,158,11,0.14)' : 'rgba(15,23,42,0.22)'}
-              stroke={highlight === 'objectives' && !owner ? '#F59E0B' : oc}
-              strokeWidth={0.1}
-              strokeDasharray="0.45 0.3"
-              className={highlight === 'objectives' ? 'tb-pulse' : ''}
-            />
-            {o.kind === 'DIAMOND' && (
-              <rect x={x - 0.85} y={y - 0.85} width="1.7" height="1.7" transform={`rotate(45 ${x} ${y})`} fill="rgba(245,158,11,0.14)" stroke={oc} strokeWidth="0.1" />
-            )}
-            <circle cx={x} cy={y} r={0.79} fill={home ? 'rgba(15,23,42,0.75)' : 'rgba(245,158,11,0.18)'} stroke={oc} strokeWidth={0.12} />
-            <Skull x={x} y={y} color={accent} />
-          </g>
+            <g key={o.id}>
+              <circle
+                cx={x}
+                cy={y}
+                r={o.radiusInches}
+                fill={highlight === 'objectives' ? 'rgba(245,158,11,0.14)' : 'rgba(15,23,42,0.22)'}
+                stroke={highlight === 'objectives' && !owner ? '#F59E0B' : oc}
+                strokeWidth={0.1}
+                strokeDasharray="0.45 0.3"
+                className={highlight === 'objectives' ? 'tb-pulse' : ''}
+              />
+              {o.kind === 'DIAMOND' && <rect x={x - 0.85} y={y - 0.85} width="1.7" height="1.7" transform={`rotate(45 ${x} ${y})`} fill="rgba(245,158,11,0.14)" stroke={oc} strokeWidth="0.1" />}
+              <circle cx={x} cy={y} r={0.79} fill={home ? 'rgba(15,23,42,0.75)' : 'rgba(245,158,11,0.18)'} stroke={oc} strokeWidth={0.12} />
+              <Skull x={x} y={y} color={accent} />
+            </g>
           );
         })}
 
@@ -291,16 +279,7 @@ export default function TutorialBoard({
           const rad = r.r + radiusOf(r.at);
           return (
             <g key={`ring-${i}`} className="tb-fade-in">
-              <circle
-                cx={p.x}
-                cy={p.y}
-                r={rad}
-                fill={RING_COLORS[r.color]}
-                fillOpacity={0.06}
-                stroke={RING_COLORS[r.color]}
-                strokeWidth={0.18}
-                strokeDasharray={r.dashed ? '0.8 0.5' : undefined}
-              />
+              <circle cx={p.x} cy={p.y} r={rad} fill={RING_COLORS[r.color]} fillOpacity={0.06} stroke={RING_COLORS[r.color]} strokeWidth={0.18} strokeDasharray={r.dashed ? '0.8 0.5' : undefined} />
               {r.label && (
                 <text x={p.x} y={p.y - rad - 0.4} textAnchor="middle" fontSize="1.4" fontWeight="700" fill={RING_COLORS[r.color]}>
                   {r.label}
@@ -341,21 +320,11 @@ export default function TutorialBoard({
               className={onUnitClick && visible && !destroyed ? 'cursor-pointer' : undefined}
               onMouseEnter={onUnitHover && visible && !destroyed ? () => onUnitHover(u.id) : undefined}
               onMouseLeave={onUnitHover ? () => onUnitHover(null) : undefined}
-              style={{
-                transform: `translate(${p.x}px, ${p.y}px)`,
-                transition: 'transform 1.8s cubic-bezier(.45,.05,.25,1), opacity .8s',
-                opacity: visible ? (focused ? 1 : 0.35) : 0,
-              }}
+              style={{ transform: `translate(${p.x}px, ${p.y}px)`, transition: 'transform 1.8s cubic-bezier(.45,.05,.25,1), opacity .8s', opacity: visible ? (focused ? 1 : 0.35) : 0 }}
             >
-              {selected === u.id && visible && (
-                <circle r={unitRadius(u) + 1} fill="#fbbf24" fillOpacity={0.12} stroke="#fbbf24" strokeWidth={0.3} />
-              )}
-              {isTarget && visible && !destroyed && (
-                <circle r={unitRadius(u) + 1} fill="#ef4444" fillOpacity={0.1} stroke="#f87171" strokeWidth={0.3} strokeDasharray="0.7 0.4" className="tb-pulse" />
-              )}
-              {focus?.includes(u.id) && visible && (
-                <circle r={unitRadius(u) + 0.8} fill="none" stroke={friendly ? '#f87171' : '#60a5fa'} strokeWidth={0.25} className="tb-pulse" />
-              )}
+              {selected === u.id && visible && <circle r={unitRadius(u) + 1} fill="#fbbf24" fillOpacity={0.12} stroke="#fbbf24" strokeWidth={0.3} />}
+              {isTarget && visible && !destroyed && <circle r={unitRadius(u) + 1} fill="#ef4444" fillOpacity={0.1} stroke="#f87171" strokeWidth={0.3} strokeDasharray="0.7 0.4" className="tb-pulse" />}
+              {focus?.includes(u.id) && visible && <circle r={unitRadius(u) + 0.8} fill="none" stroke={friendly ? '#f87171' : '#60a5fa'} strokeWidth={0.25} className="tb-pulse" />}
               {offs.map((o, i) => {
                 if (i >= n && !destroyed) return null;
                 const isLeader = u.leader && i === n - 1;
@@ -365,27 +334,23 @@ export default function TutorialBoard({
                   strokeWidth: photo ? 0.2 : 0.12,
                   opacity: destroyed ? 0.5 : 1,
                 };
-                return u.ovalMm ? (
-                  <ellipse key={i} cx={o.x} cy={o.y} rx={u.ovalMm[0] / 25.4 / 2} ry={u.ovalMm[1] / 25.4 / 2} {...common} />
-                ) : (
-                  <circle key={i} cx={o.x} cy={o.y} r={r} {...common} />
-                );
+                return u.ovalMm ? <ellipse key={i} cx={o.x} cy={o.y} rx={u.ovalMm[0] / 25.4 / 2} ry={u.ovalMm[1] / 25.4 / 2} {...common} /> : <circle key={i} cx={o.x} cy={o.y} r={r} {...common} />;
               })}
               {!(u.attachedTo && !placements[u.attachedTo]?.hidden) && (
-              <text
-                y={p.y + unitRadius(u) + 1.6 > H ? -unitRadius(u) - 0.6 : unitRadius(u) + 1.3}
-                textAnchor="middle"
-                fontSize="1.15"
-                fontWeight="700"
-                fill={friendly ? '#fecaca' : '#bfdbfe'}
-                stroke="#0b0f14"
-                strokeWidth="0.25"
-                paintOrder="stroke"
-              >
-                {destroyed ? `${u.label} ✝` : n < u.models ? `${u.label} (${n}/${u.models})` : u.label}
-                {leaderOf[u.id] && !placements[leaderOf[u.id].id]?.hidden && (alive[leaderOf[u.id].id] ?? 1) > 0 ? ` + ${leaderOf[u.id].label}` : ''}
-                {wounds?.[u.id] ? ` ${wounds[u.id]}` : ''}
-              </text>
+                <text
+                  y={p.y + unitRadius(u) + 1.6 > H ? -unitRadius(u) - 0.6 : unitRadius(u) + 1.3}
+                  textAnchor="middle"
+                  fontSize="1.15"
+                  fontWeight="700"
+                  fill={friendly ? '#fecaca' : '#bfdbfe'}
+                  stroke="#0b0f14"
+                  strokeWidth="0.25"
+                  paintOrder="stroke"
+                >
+                  {destroyed ? `${u.label} ✝` : n < u.models ? `${u.label} (${n}/${u.models})` : u.label}
+                  {leaderOf[u.id] && !placements[leaderOf[u.id].id]?.hidden && (alive[leaderOf[u.id].id] ?? 1) > 0 ? ` + ${leaderOf[u.id].label}` : ''}
+                  {wounds?.[u.id] ? ` ${wounds[u.id]}` : ''}
+                </text>
               )}
             </g>
           );
@@ -454,12 +419,16 @@ export default function TutorialBoard({
                   {units
                     .filter((u) => pending[s].includes(u.id))
                     .map((u) => (
-                      <div key={u.id} onClick={onUnitClick && s === 'P' ? () => onUnitClick(u.id) : undefined} className={`pointer-events-auto text-slate-200 ${onUnitClick && s === 'P' ? 'cursor-pointer hover:text-amber-200' : 'text-slate-400'}`}>
+                      <div
+                        key={u.id}
+                        onClick={onUnitClick && s === 'P' ? () => onUnitClick(u.id) : undefined}
+                        className={`pointer-events-auto text-slate-200 ${onUnitClick && s === 'P' ? 'cursor-pointer hover:text-amber-200' : 'text-slate-400'}`}
+                      >
                         ◆ {u.label}
                       </div>
                     ))}
                 </div>
-              ) : null
+              ) : null,
             )}
           </div>
         )}
@@ -481,7 +450,10 @@ export default function TutorialBoard({
 
       {/* banner de fase */}
       {phaseBanner && (
-        <div key={phaseBanner} className="tb-banner pointer-events-none absolute left-1/2 top-[38%] -translate-x-1/2 whitespace-nowrap rounded-lg border border-amber-400/60 bg-black/80 px-6 py-2 font-display text-2xl font-bold uppercase tracking-widest text-amber-300 sm:text-4xl">
+        <div
+          key={phaseBanner}
+          className="tb-banner pointer-events-none absolute left-1/2 top-[38%] -translate-x-1/2 whitespace-nowrap rounded-lg border border-amber-400/60 bg-black/80 px-6 py-2 font-display text-2xl font-bold uppercase tracking-widest text-amber-300 sm:text-4xl"
+        >
           {phaseBanner}
         </div>
       )}
@@ -510,7 +482,12 @@ const AMBER = '#F59E0B';
 function Skull({ x, y, color }: { x: number; y: number; color: string }) {
   return (
     <g transform={`translate(${x} ${y}) scale(0.95)`} pointerEvents="none">
-      <path d="M -0.42 0.02 A 0.42 0.42 0 1 1 0.42 0.02 L 0.42 0.16 Q 0.42 0.26 0.3 0.28 L 0.26 0.46 L -0.26 0.46 L -0.3 0.28 Q -0.42 0.26 -0.42 0.16 Z" fill={color} stroke="#0b0f14" strokeWidth="0.05" />
+      <path
+        d="M -0.42 0.02 A 0.42 0.42 0 1 1 0.42 0.02 L 0.42 0.16 Q 0.42 0.26 0.3 0.28 L 0.26 0.46 L -0.26 0.46 L -0.3 0.28 Q -0.42 0.26 -0.42 0.16 Z"
+        fill={color}
+        stroke="#0b0f14"
+        strokeWidth="0.05"
+      />
       <circle cx="-0.16" cy="0.02" r="0.115" fill="#0b0f14" />
       <circle cx="0.16" cy="0.02" r="0.115" fill="#0b0f14" />
       <path d="M 0 0.15 L -0.06 0.25 L 0.06 0.25 Z" fill="#0b0f14" />

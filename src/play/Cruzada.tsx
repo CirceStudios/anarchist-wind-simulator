@@ -3,9 +3,9 @@
 import * as sfx from './sfx';
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { PLANS } from './planes';
-import { betrayalChance, dealBlock, dealTargets, DEALS, LD, lastReports, leadersAct, leadersDue, liga, ligaTalk, makeDeal, reportHistory, respect, type Report } from './lideres';
+import { betrayalChance, dealBlock, dealTargets, DEALS, LD, lastReports, leaderName, leadersAct, leadersDue, liga, ligaTalk, makeDeal, reportHistory, respect, type Report } from './lideres';
 import { speak } from './voice';
-import { buyProbe, forceFor, isProbed, odds, planBlock, PROBE_COST, quickResolve, useProbe } from './cruzada';
+import { buyProbe, finalForce, finaleNow, finalSite, forceFor, isProbed, legionOf, odds, orkRound, planBlock, PROBE_COST, quickResolve, useProbe } from './cruzada';
 import type { BattleConfig } from './battle';
 import {
   allRoutes,
@@ -205,9 +205,10 @@ function SectorMap({ c, sel, setSel }: { c: CState; sel: Sel; setSel: (s: Sel) =
 
 /** Lanzar una misión: la pantalla de la Cruzada da el lanzador y el panel de informes de Circe. */
 const CruzCtx = createContext<{ launch: (o: Partial<BattleConfig>) => void; report: (n: string[]) => void }>({ launch: () => {}, report: () => {} });
-type Mode = 'yo' | 'film' | 'rapido';
+type Mode = 'yo' | 'duo' | 'film' | 'rapido';
 const MODES: { id: Mode; label: string; hint: string }[] = [
   { id: 'yo', label: '👑 Lo dirijo yo', hint: 'Juegas tú la batalla.' },
+  { id: 'duo', label: '🤝 Juntos (2 contra 2)', hint: 'Tú diriges las unidades de tu legión y Circe las de la suya, cada una en su turno de cada fase. Elige unidades de las dos legiones.' },
   { id: 'film', label: '🎬 Circe (película)', hint: 'Circe dirige la fuerza elegida con DeepSeek contra el Cogitador y tú la ves. Las bajas cuentan.' },
   { id: 'rapido', label: '⚡ Circe (al instante)', hint: 'Circe resuelve la misión sin jugarla, según la fuerza de cada bando.' },
 ];
@@ -218,7 +219,10 @@ function ForcePicker({ c, kind, target, max, label }: { c: CState; kind: Kind; t
   const av = available();
   const [pick, setPick] = useState<string[]>(av.slice(0, max ?? av.length));
   const [plan, setPlan] = useState(PLANS[kind][0].id);
-  const [mode, setMode] = useState<Mode>('yo');
+  const [mode, setMode] = useState<Mode>(kind === 'laststand' ? 'duo' : 'yo');
+  const modes = MODES.filter((m) => !(kind === 'laststand' && m.id === 'rapido')); // la batalla final no se resuelve al instante
+  const circeSide = pick.filter((id) => legionOf(id) === 'circe');
+  const duoBlock = mode === 'duo' && (!circeSide.length || circeSide.length === pick.length) ? 'Para jugar juntos, elige unidades de las dos legiones.' : null;
   useEffect(() => setPlan(PLANS[kind][0].id), [kind]);
   const toggle = (id: string) => setPick((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   const f = forceFor(c, kind, target);
@@ -228,6 +232,7 @@ function ForcePicker({ c, kind, target, max, label }: { c: CState; kind: Kind; t
     const o = prepare(c, kind, target, pick, plan);
     if (!o) return;
     if (mode === 'yo') launch(o);
+    else if (mode === 'duo') launch({ ...o, duo: circeSide });
     else if (mode === 'film') launch(filmOver(o));
     else report(quickResolve());
   };
@@ -268,8 +273,8 @@ function ForcePicker({ c, kind, target, max, label }: { c: CState; kind: Kind; t
         );
       })}
       <div className="pt-1 text-[11px] uppercase tracking-wider text-slate-400">Al mando</div>
-      <div className="grid grid-cols-3 gap-1">
-        {MODES.map((m) => (
+      <div className="grid grid-cols-2 gap-1">
+        {modes.map((m) => (
           <button
             key={m.id}
             onClick={() => setMode(m.id)}
@@ -286,8 +291,9 @@ function ForcePicker({ c, kind, target, max, label }: { c: CState; kind: Kind; t
           pick.length > 0 &&
           ` Victoria estimada contra lo que sabes: ${Math.round(odds(c, pick, f.faction, known) * 100)} %${isProbed(c, target) ? '' : ' (sin sonda puede haber sorpresas)'}.`}
       </div>
-      <button disabled={!pick.length || !!pb} onClick={go} className="mt-1 w-full rounded-lg bg-red-700 px-3 py-2 text-sm font-bold hover:bg-red-600 disabled:opacity-40">
-        {label} ({pick.length} unidades{mode === 'yo' ? '' : ' · Circe al mando'})
+      {duoBlock && <div className="text-[11px] text-amber-300">{duoBlock}</div>}
+      <button disabled={!pick.length || !!pb || !!duoBlock} onClick={go} className="mt-1 w-full rounded-lg bg-red-700 px-3 py-2 text-sm font-bold hover:bg-red-600 disabled:opacity-40">
+        {label} ({pick.length} unidades{mode === 'yo' ? '' : mode === 'duo' ? ' · con Circe' : ' · Circe al mando'})
       </button>
     </div>
   );
@@ -349,6 +355,35 @@ function Intel({ c, kind, target }: { c: CState; kind: Kind; target: string }) {
 function Detail({ c, sel, launch }: { c: CState; sel: Sel; launch: (over: Partial<BattleConfig>) => void }) {
   const [msg, setMsg] = useState('');
   useEffect(() => setMsg(''), [sel]);
+  if (finaleNow(c)) {
+    const site = finalSite(c);
+    const ff = finalForce();
+    const name = (fac: string, id: string) =>
+      SCENARIOS.find((s) => s.faction === fac)!
+        .enemies.find((e) => e.id === id)
+        ?.name.replace(/\s*\(×\d+\)/, '') ?? id;
+    return (
+      <div className="space-y-2">
+        <div className="font-display text-lg font-bold uppercase text-red-300">🛡 La Cruzada Imperial</div>
+        <div className="text-sm text-slate-300">
+          Varn y Brandt rodean {planetName(c, site)}. No hay más misiones: solo esta batalla. Se gana estando vivos al final de la ronda 5. Si cae, perderás {planetName(c, site)}
+          {mine(c).length <= 1 ? ', tu último mundo: la Cruzada perecería' : ''}.
+        </div>
+        <div className="rounded-md border border-white/10 bg-black/30 p-2 text-[12px]">
+          <div>
+            <b className="text-sky-300">Space Marines de {leaderName(c, 'varn')}:</b> {ff.sm.map((id) => name('Space Marines', id)).join(', ')}
+          </div>
+          <div>
+            <b className="text-amber-300">Astra Militarum de {leaderName(c, 'brandt')}:</b> {ff.am.map((id) => name('Astra Militarum', id)).join(', ')}
+          </div>
+          <div className="mt-1 text-lime-300">
+            🟢 La horda de Grakkuz llegará en la ronda {orkRound()} {orkRound() === 2 ? '(te respetan: llegan antes)' : '(con más respeto orko llegarían en la ronda 2)'}.
+          </div>
+        </div>
+        <ForcePicker c={c} kind="laststand" target={site} label="🛡 Resistir hasta el último hombre" />
+      </div>
+    );
+  }
   if (c.defense) {
     return (
       <div className="space-y-2">
@@ -991,13 +1026,21 @@ function Victories({ c }: { c: CState }) {
   return (
     <div className="space-y-2">
       {victories(c).map((v) => (
-        <div key={v.id} className={`rounded-lg border border-white/10 bg-black/30 p-2 ${v.soon ? 'opacity-60' : ''}`}>
+        <div
+          key={v.id}
+          className={`rounded-lg border p-2 ${v.final ? 'border-amber-400/60 bg-amber-950/20' : c.feats?.includes(v.id) ? 'border-emerald-400/40 bg-emerald-950/20' : 'border-white/10 bg-black/30'}`}
+        >
           <div className="flex items-baseline gap-2">
             <span className="text-lg">{v.sign}</span>
             <span className="font-display text-sm font-bold uppercase tracking-wider">{v.name}</span>
             <span className="ml-auto font-mono text-[12px] text-slate-300">{v.soon ? 'final de campaña' : v.id === 'mercado' ? `${Math.round(v.have * 100)} %` : `${v.have}/${v.need}`}</span>
           </div>
           <div className="text-[12px] text-slate-400">{v.text}</div>
+          {v.reward && (
+            <div className={`text-[11px] ${c.feats?.includes(v.id) ? 'text-emerald-300' : 'text-slate-500'}`}>
+              {c.feats?.includes(v.id) ? '✔ Gesta cumplida' : 'Gesta'} · recompensa: {v.reward}
+            </div>
+          )}
           {!v.soon && (
             <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
               <div className="h-full rounded-full bg-amber-400" style={{ width: `${Math.min(100, (v.have / v.need) * 100)}%` }} />
@@ -1159,7 +1202,22 @@ export default function Cruzada({ onClose, onLaunch }: { onClose: () => void; on
               )}
               {c.victory && (
                 <div className="mb-2 rounded-xl border border-fuchsia-400/50 bg-fuchsia-950/40 p-3 text-center font-display text-xl font-bold uppercase text-fuchsia-200">
-                  {victories(c).find((v) => v.id === c.victory)?.sign} {victories(c).find((v) => v.id === c.victory)?.name}: el sector no tiene amos
+                  ⚑ ¡Los 25 mundos son libres! El sector Ceniza-Austral ya no tiene amos
+                </div>
+              )}
+              {c.lost && (
+                <div className="mb-2 rounded-xl border border-red-500/60 bg-red-950/60 p-3 text-center font-display text-xl font-bold uppercase text-red-200">
+                  ☠ La Cruzada ha perecido en el intento: no te queda ningún mundo
+                </div>
+              )}
+              {c.finale && !finaleNow(c) && !c.lost && (
+                <div className="mb-2 rounded-xl border border-red-500/60 bg-red-950/40 p-3 text-sm text-red-100">
+                  ⚠ <b>LA CRUZADA IMPERIAL</b> llega a {planetName(c, finalSite(c))} en el turno {c.finale} (quedan {c.finale - c.turn}). Prepárate: compra, recluta, resucita y gana respeto orko.
+                </div>
+              )}
+              {finaleNow(c) && (
+                <div className="mb-2 animate-pulse rounded-xl border border-red-500/70 bg-red-950/60 p-3 text-center font-display text-lg font-bold uppercase text-red-200">
+                  🛡 La Cruzada Imperial ha llegado: solo queda resistir
                 </div>
               )}
               {listening && (
@@ -1249,7 +1307,7 @@ export default function Cruzada({ onClose, onLaunch }: { onClose: () => void; on
                     ['admin', '🏛 Administración'],
                     ['comercio', '🪙 Comercio'],
                     ['ejercitos', '⚔ Las dos legiones'],
-                    ['victorias', '🏆 Caminos a la victoria'],
+                    ['victorias', '🏆 Gestas y conquista'],
                   ] as const
                 ).map(([k, label]) => (
                   <button

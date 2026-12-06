@@ -152,7 +152,7 @@ export interface LogLine {
   text: string;
   kind: 'guerra' | 'tuyo' | 'imperio' | 'tau' | 'orkos' | 'aviso' | 'victoria';
 }
-export type Kind = 'raid' | 'assault' | 'defense' | 'claim' | 'sack' | 'skirmish' | 'groundDef' | 'airDef' | 'assassinate';
+export type Kind = 'raid' | 'assault' | 'defense' | 'claim' | 'sack' | 'skirmish' | 'groundDef' | 'airDef' | 'assassinate' | 'laststand';
 export interface Pending {
   kind: Kind;
   target: string; // ruta o planeta
@@ -185,6 +185,10 @@ export interface CState {
   noAir?: string[]; // planetas sin defensas antiaéreas (Circe bombardea gratis y sin límite; guarnición −1 al asaltar)
   stunned?: Partial<Record<string, number>>; // líder asesinado: esa facción, desorganizada hasta el turno indicado
   killed?: string[]; // líderes asesinados (vuelven con un sucesor más prudente)
+  finale?: number; // turno en que la Cruzada Imperial llega a tu mundo (se anuncia antes)
+  held?: boolean; // La Última Resistencia: aguantaste
+  lost?: boolean; // la Cruzada ha perecido (sin ningún mundo)
+  feats?: string[]; // gestas cumplidas (tecno, revolucion, disformidad, mercado, resistencia)
   probes?: number; // sondas demoníacas compradas en el mercado
   probed?: string[]; // objetivos sondeados este turno ('turno:objetivo')
 }
@@ -394,10 +398,9 @@ export const MISSIONS: MissionDef[] = [
     tier: 4,
     sign: '🛡',
     name: 'La Última Resistencia',
-    text: 'Rodeado por la Cruzada Imperial, junto a Circe, hasta el último hombre.',
+    text: 'Con Amenaza 75 llega la Cruzada Imperial (Varn y Brandt juntos): te rodea en tu primer mundo y solo queda aguantar junto a Circe. Si vuelves a ser una amenaza, volverá.',
     where: '—',
-    map: 'mapa oficial',
-    soon: true,
+    map: 'El Último Bastión',
   },
 ];
 export const KIND_NAME: Record<Kind, string> = {
@@ -410,6 +413,7 @@ export const KIND_NAME: Record<Kind, string> = {
   groundDef: 'sabotaje de defensas terrestres',
   airDef: 'sabotaje antiaéreo',
   assassinate: 'asesinato',
+  laststand: 'La Última Resistencia',
 };
 /** Objetivos de asesinato: el señor de la guerra de cada facción. */
 export const TARGETS: { id: string; faction: string; fac: Fac; who: string }[] = [
@@ -552,6 +556,7 @@ export function forceFor(c: CState, kind: Kind, target: string): { faction: stri
     faction = c.threat >= 60 ? 'Space Marines' : 'Astra Militarum';
     base = weakest(faction, 2 + threatLevel(c.threat));
   } else if (kind === 'assassinate') ({ faction, foes: base } = assassinForce(TARGETS.find((x) => x.id === target)!));
+  else if (kind === 'laststand') return { faction: 'Space Marines', base: finalForce().sm, foes: finalForce().sm, hidden: null };
   else if ((kind === 'assault' || kind === 'claim') && c.owner[target] === 'libre') {
     faction = 'Orks'; // mundo sin dueño: lo reclaman los carroñeros orkos
     base = weakest('Orks', 2);
@@ -591,7 +596,11 @@ export function prepare(c: CState, kind: Kind, target: string, army: string[], p
   } else if (kind === 'assault' || kind === 'claim') {
     if (assaultBlock(c, target)) return null;
     kind = c.owner[target] === 'libre' ? 'claim' : 'assault';
+  } else if (kind === 'laststand') {
+    if (!finaleNow(c)) return null;
+    c.defense = undefined; // la Cruzada Imperial engulle cualquier otro contraataque
   } else if (kind !== 'defense' && strikeBlock(c, target, kind)) return null;
+  if (finaleNow(c) && kind !== 'laststand') return null; // ha llegado la Cruzada Imperial: solo queda resistir
   if (c.pending) cancelPending(); // ya había una batalla preparada: se cancela y se devuelve su coste (no se paga dos veces)
   const pl = planOf(kind, planId);
   if (planBlock(c, kind, pl.id, army)) return null;
@@ -605,6 +614,20 @@ export function prepare(c: CState, kind: Kind, target: string, army: string[], p
   save();
   const at = kind === 'raid' ? routeMid(routeById(c, target)!) : kind === 'assassinate' ? null : P[target];
   const boons = [...new Set([...(at ? structureBoons(c, P, at) : []), ...(pl.boons ?? [])])];
+  if (kind === 'laststand') {
+    const ff = finalForce();
+    return {
+      scenario: 0,
+      map: 'El Último Bastión' as BattleConfig['map'],
+      army,
+      foes: ff.sm,
+      allies: { scenario: FAC_SCENARIO['Astra Militarum'], foes: ff.am },
+      laststand: { orks: orkRound() },
+      crusade: tag,
+      orders: `${pl.name}. ${pl.orders}`,
+      ...(boons.length ? { boons } : {}),
+    };
+  }
   return { scenario: FAC_SCENARIO[faction], map: mapFor(c, kind, target) as BattleConfig['map'], army, foes, crusade: tag, orders: `${pl.name}. ${pl.orders}`, ...(boons.length ? { boons } : {}) };
 }
 
@@ -657,6 +680,26 @@ export function resolveBattle(g: Game): string[] {
       c.liberated = c.liberated.filter((x) => x !== pl);
       say(c, 'imperio', `${planetName(c, pl)} cae ante el Imperio. Las horcas vuelven a las plazas.`);
       notes.push(`☠ Pierdes ${planetName(c, pl)}`);
+    }
+  } else if (pend.kind === 'laststand') {
+    c.finale = undefined; // si la Amenaza vuelve a 75, el Imperio volverá a intentarlo
+    if (won) {
+      c.held = true;
+      say(
+        c,
+        'victoria',
+        `LA ÚLTIMA RESISTENCIA. Rodeados en las ruinas de ${planetName(c, pend.target)}, sin retirada posible, aguantasteis. La horda de Grakkuz arrasó la retaguardia y la Cruzada Imperial se retira. The Anarchist Wind sigue soplando: ahora, a por el resto del sector.`,
+      );
+      notes.push('🛡 ¡HABÉIS RESISTIDO! La Cruzada Imperial se retira');
+    } else {
+      const pl = pend.target;
+      c.owner[pl] = 'imperio';
+      c.garrison[pl] = 3;
+      delete adm(c).struct[pl];
+      c.liberated = c.liberated.filter((x) => x !== pl);
+      c.threat = 50;
+      say(c, 'imperio', `${planetName(c, pl)} cae ante la Cruzada Imperial. Las horcas se alzan en la plaza de la asamblea. Los supervivientes huyen a vuestros otros mundos… si os queda alguno.`);
+      notes.push(`☠ Pierdes ${planetName(c, pl)} ante la Cruzada Imperial`);
     }
   } else if (pend.kind === 'assassinate') {
     const t = TARGETS.find((x) => x.id === pend.target)!;
@@ -754,6 +797,22 @@ function endTurn(c: CState): string[] {
   if (Object.keys(prod).length) {
     gain(c, prod);
     notes.push(`Producción de tus mundos: ${bagText(prod)}`);
+  }
+  // la Cruzada Imperial: con Amenaza 75 se anuncia; dos turnos después cae sobre tu primer mundo
+  if (c.threat >= 75 && !c.finale && !c.victory && !c.lost) {
+    c.finale = c.turn + 2;
+    say(
+      c,
+      'imperio',
+      `LA CRUZADA IMPERIAL. Las flotas de Varn y Brandt se reúnen en los Confines: Space Marines y Astra Militarum, juntos, contra The Anarchist Wind. Llegarán a ${planetName(c, finalSite(c))} en el turno ${c.finale}. Prepárate: será la última batalla.`,
+    );
+    notes.push(`⚠ ¡LA CRUZADA IMPERIAL! Llega en el turno ${c.finale}`);
+  }
+  // gesta de la Esfera de Dyson Oscura: una estrella apagada que alimenta la disformidad
+  if (c.feats?.includes('tecno')) {
+    c.res.materia += 6;
+    temple().warp = (temple().warp ?? 0) + 4;
+    notes.push('🌑 La Esfera de Dyson Oscura: +6 de materia oscura, +4 de disformidad');
   }
   // el mercado de Ulla Varr se mueve
   rollPrices(c, RAND);
@@ -938,13 +997,31 @@ export interface VictoryTrack {
   have: number;
   need: number;
   soon?: boolean;
+  final?: boolean; // la única que termina la campaña
+  reward?: string; // gesta: lo que te da al cumplirla
 }
 export function victories(c: CState): VictoryTrack[] {
   const warp = temple().warp ?? 0;
   const wealth = Math.min(c.res.oro / (MARKET_COST.oro ?? 1), c.res.diamantes / (MARKET_COST.diamantes ?? 1));
   return [
-    { id: 'tecno', name: 'Victoria tecnológica', sign: '🌑', text: 'Completa el Proyecto Esfera de Dyson Oscura: apaga una estrella y el sector entero dependerá de ti.', have: c.dyson, need: 5 },
-    { id: 'conquista', name: 'Victoria por conquista', sign: '⚑', text: 'Gobierna 13 de los 25 mundos del sector.', have: mine(c).length, need: 13 },
+    {
+      id: 'conquista',
+      name: 'EL FINAL: conquistarlo todo',
+      sign: '⚑',
+      text: 'Los 25 mundos del sector libres o en tus manos. Es la única forma de terminar la Cruzada… la otra es perecer en el intento (quedarte sin ningún mundo).',
+      have: mine(c).length,
+      need: 25,
+      final: true,
+    },
+    {
+      id: 'tecno',
+      name: 'La Esfera de Dyson Oscura',
+      sign: '🌑',
+      text: 'Completa el Proyecto Esfera de Dyson Oscura: apaga una estrella y el sector entero dependerá de ti.',
+      have: c.dyson,
+      need: 5,
+      reward: 'cada turno, +6 de materia oscura y +4 de disformidad',
+    },
     {
       id: 'revolucion',
       name: 'La Gran Huelga Galáctica',
@@ -952,6 +1029,7 @@ export function victories(c: CState): VictoryTrack[] {
       text: 'Libera 6 mundos de trabajo (penales, colmenas, agrícolas, mineros): el sector se gobierna en asamblea y el Imperio se queda sin mano de obra.',
       have: c.liberated.length,
       need: 6,
+      reward: 'todos los mundos de trabajo enemigos, +40 de descontento',
     },
     {
       id: 'disformidad',
@@ -960,6 +1038,7 @@ export function victories(c: CState): VictoryTrack[] {
       text: 'Acumula 150 de disformidad: abre una Tormenta Disforme que se traga el sector y lo aísla del Imperio para siempre.',
       have: warp,
       need: 150,
+      reward: '+10 de experiencia a toda tu legión',
     },
     {
       id: 'mercado',
@@ -968,17 +1047,56 @@ export function victories(c: CState): VictoryTrack[] {
       text: `Reúne ${bagText(MARKET_COST)} y compra la lealtad de la flota imperial del sector: los almirantes se pasan a tu bando.`,
       have: c.bought ? 1 : Math.min(0.99, wealth),
       need: 1,
+      reward: 'la flota imperial deserta: −1 guarnición en todos los mundos imperiales',
     },
-    { id: 'resistencia', name: 'La Última Resistencia', sign: '🛡', text: 'Cuando llegue la Cruzada Imperial, aguanta hasta el último hombre… y quizá no estés solo.', have: 0, need: 1, soon: true },
+    {
+      id: 'resistencia',
+      name: 'La Última Resistencia',
+      sign: '🛡',
+      text: 'Cuando llegue la Cruzada Imperial (Amenaza 75), aguanta hasta el último hombre junto a Circe… y quizá no estés solo.',
+      have: c.held ? 1 : 0,
+      need: 1,
+      reward: 'el Imperio queda desorganizado 4 turnos y la Amenaza baja a 30',
+    },
   ];
 }
 function checkVictory(c: CState, notes: string[]) {
-  if (c.victory) return;
-  const v = victories(c).find((t) => !t.soon && t.have >= t.need);
-  if (!v) return;
-  c.victory = v.id;
-  say(c, 'victoria', `${v.sign} ${v.name.toUpperCase()}. El sector Ceniza-Austral ya no tiene amos.`);
-  notes.push(`${v.sign} ¡${v.name}!`);
+  if (c.victory || c.lost) return;
+  // perecer en el intento: sin ningún mundo, la Cruzada ha terminado
+  if (!mine(c).length) {
+    c.lost = true;
+    say(c, 'imperio', 'No queda ningún mundo libre. The Anarchist Wind se apaga… por ahora. La Cruzada Anarquista ha perecido en el intento.');
+    notes.push('☠ LA CRUZADA HA PERECIDO');
+    return;
+  }
+  const feats = (c.feats ??= []);
+  for (const v of victories(c)) {
+    if (v.have < v.need) continue;
+    if (v.final) {
+      c.victory = v.id;
+      say(c, 'victoria', `${v.sign} ¡LOS 25 MUNDOS SON LIBRES! El sector Ceniza-Austral ya no tiene amos. The Anarchist Wind ha soplado sobre todo el sector.`);
+      notes.push(`${v.sign} ¡EL FINAL: lo habéis conquistado todo!`);
+      return;
+    }
+    if (feats.includes(v.id)) continue;
+    feats.push(v.id);
+    grantFeat(c, v.id);
+    say(c, 'victoria', `${v.sign} GESTA: ${v.name.toUpperCase()}. ${v.reward ? `Recompensa: ${v.reward}.` : ''} La Cruzada sigue: el final es conquistarlo todo.`);
+    notes.push(`${v.sign} Gesta: ${v.name}`);
+  }
+}
+
+/** Recompensa de cada gesta (una sola vez, salvo la Esfera, que produce cada turno). */
+function grantFeat(c: CState, id: string) {
+  if (id === 'revolucion')
+    for (const p of PLANETS)
+      if (['penal', 'colmena', 'agricola', 'minero'].includes(p.type) && (c.owner[p.id] === 'imperio' || c.owner[p.id] === 'tau')) adm(c).unrest[p.id] = (adm(c).unrest[p.id] ?? 0) + 40;
+  if (id === 'disformidad') for (const u of Object.values(legion())) if (!u.fallen) u.xp += 10;
+  if (id === 'mercado') for (const p of PLANETS) if (c.owner[p.id] === 'imperio') c.garrison[p.id] = Math.max(0, (c.garrison[p.id] ?? p.garrison) - 1);
+  if (id === 'resistencia') {
+    c.stunned = { ...(c.stunned ?? {}), imperio: c.turn + 4 };
+    c.threat = 30;
+  }
 }
 
 /** Lo que el selector de fuerzas muestra de cada unidad. */
@@ -1004,6 +1122,7 @@ export function briefing(map: string): string | null {
     groundDef: `Turno ${c.turn} de la Cruzada. Comando de sabotaje contra los búnkeres de ${where}.`,
     airDef: `Turno ${c.turn} de la Cruzada. Asalto a la plataforma antiaérea de ${where}: si cae, su cielo será de Circe.`,
     assassinate: `Turno ${c.turn} de la Cruzada. Incursión para asesinar a ${where}. Basta con que muera.`,
+    laststand: `Turno ${c.turn} de la Cruzada. LA CRUZADA IMPERIAL. Varn y Brandt os rodean en ${where}: Space Marines y Astra Militarum juntos. No hay retirada. Se gana estando vivos al final de la ronda 5.`,
   };
   return `${intro[pd.kind]}${isCrusadeMap(map) ? ` ${CRUSADE_MAPS[map].blurb}` : ''}`;
 }
@@ -1208,3 +1327,21 @@ export const crusadeGain = (b: Bag) => {
   if (c) gain(c, b);
 };
 export const crusadeSave = () => save();
+
+// ───────── La Última Resistencia ─────────
+/** Dónde te asedian: tu primer mundo libre, o Roca Negra si lo perdiste. */
+export const finalSite = (c: CState) => (c.owner[BIRTH] === 'anarquia' ? BIRTH : 'roca');
+/** ¿Ha llegado ya la Cruzada Imperial? Entonces solo queda una batalla. */
+export const finaleNow = (c: CState) => !!c.finale && c.turn >= c.finale && !c.lost && !c.victory;
+/** La fuerza de la Cruzada Imperial, según lo que te queda en pie: Space Marines de Varn y Astra Militarum de Brandt. */
+export function finalForce() {
+  const n = available().length;
+  return { sm: weakest('Space Marines', Math.min(5, 2 + Math.floor(n / 3))), am: weakest('Astra Militarum', Math.min(4, 1 + Math.floor(n / 3))) };
+}
+/** Los orkos llegan antes si te respetan. */
+export function orkRound(): number {
+  const c = crusade();
+  const lg = (c as (CState & { liga?: { bonus: number } }) | null)?.liga;
+  const respect = c ? 25 + 3 * c.raids + 6 * c.conquests + (lg?.bonus ?? 0) : 0;
+  return respect >= 60 ? 2 : 3;
+}

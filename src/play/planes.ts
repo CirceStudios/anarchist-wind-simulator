@@ -144,6 +144,36 @@ export const PLANS: Record<Kind, Plan[]> = {
     P({ id: 'trincheras', name: 'Trincheras del pueblo', text: 'La población cava con vosotros: +1 OC.', boons: ['n+'], orders: 'Trincheras: no cedas ni un objetivo.' }),
     P({ id: 'nocturno', name: 'Contraataque nocturno', text: 'Golpeáis antes de que formen: +1 a las cargas.', boons: ['k+'], orders: 'Contraataque: carga antes de que se organicen.' }),
   ],
+  laststand: [
+    P({
+      id: 'hombro',
+      name: 'Hombro con hombro',
+      text: 'Todos en la asamblea, cubriéndoos unos a otros.',
+      orders: 'La Última Resistencia: NO SE GANA POR PUNTOS, se gana estando vivos al final de la ronda 5. Conserva tus unidades, cúbrete, que no te aniquilen.',
+    }),
+    P({
+      id: 'trincheras',
+      name: 'Trincheras del pueblo',
+      text: 'Toda la población cava con vosotros: +1 OC.',
+      boons: ['n+'],
+      orders: 'Resistencia en trincheras: aguanta y que no os aniquilen; los orkos llegarán.',
+    }),
+    P({
+      id: 'arsenal',
+      name: 'Abrir el arsenal',
+      text: 'Todo lo que queda, repartido: empiezas con +1 PM.',
+      cost: { armas: 10, explosivos: 10 },
+      boons: ['t+'],
+      orders: 'Arsenal abierto: castiga a quien se acerque, pero lo importante es seguir vivos.',
+    }),
+    P({
+      id: 'furia',
+      name: 'Morir matando',
+      text: 'Si caemos, que lo recuerden: +1 a las cargas.',
+      boons: ['k+'],
+      orders: 'Morir matando: carga contra quien amenace la asamblea, pero lo que cuenta es que quede alguien en pie.',
+    }),
+  ],
   assassinate: [
     P({ id: 'golpe', name: 'Golpe directo', text: 'A por la cabeza.', orders: 'Asesinato: mata al señor de la guerra enemigo aunque pierdas la partida.' }),
     P({

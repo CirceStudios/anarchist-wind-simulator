@@ -4,7 +4,7 @@
 // contenedores no se atraviesan; los compartimentos en ruinas dan cobertura y se cruzan a pie.
 import type { ObjectiveMarker, RuinWallStyle, TerrainZone } from '../types/warhammer';
 
-export type CrusadeMapName = 'Carguero Clase Gélida' | 'Crucero de Escolta' | 'Muelle Orbital' | 'Distrito del Diezmo' | 'Muralla de la Colmena';
+export type CrusadeMapName = 'Carguero Clase Gélida' | 'Crucero de Escolta' | 'Muelle Orbital' | 'Distrito del Diezmo' | 'Muralla de la Colmena' | 'El Último Bastión';
 
 interface CrusadeMap {
   blurb: string;
@@ -15,10 +15,51 @@ interface CrusadeMap {
   zoneText: { P: string; E: string };
 }
 
-const wall = (id: string, name: string, x: number, y: number, w: number, h: number): TerrainZone => ({ id, name, sizeCategory: '10x3', x, y, width: w, height: h, losBlocked: true, providesCover: true, wallStyle: w >= h ? 'BAR_H' : 'BAR_V' });
-const crate = (id: string, name: string, x: number, y: number, w: number, h: number): TerrainZone => ({ id, name, sizeCategory: '6x4', x, y, width: w, height: h, losBlocked: true, providesCover: true, wallStyle: 'CONTAINER' });
-const ruin = (id: string, name: string, x: number, y: number, w: number, h: number, style: RuinWallStyle, los = true): TerrainZone => ({ id, name, sizeCategory: w * h >= 60 ? '12x6' : '6x4', x, y, width: w, height: h, losBlocked: los, providesCover: true, wallStyle: style });
-const obj = (id: string, label: string, x: number, y: number, kind: ObjectiveMarker['kind'], linked?: string): ObjectiveMarker => ({ id, label, x, y, radiusInches: 3.79, kind, linkedTerrainId: linked });
+const wall = (id: string, name: string, x: number, y: number, w: number, h: number): TerrainZone => ({
+  id,
+  name,
+  sizeCategory: '10x3',
+  x,
+  y,
+  width: w,
+  height: h,
+  losBlocked: true,
+  providesCover: true,
+  wallStyle: w >= h ? 'BAR_H' : 'BAR_V',
+});
+const crate = (id: string, name: string, x: number, y: number, w: number, h: number): TerrainZone => ({
+  id,
+  name,
+  sizeCategory: '6x4',
+  x,
+  y,
+  width: w,
+  height: h,
+  losBlocked: true,
+  providesCover: true,
+  wallStyle: 'CONTAINER',
+});
+const ruin = (id: string, name: string, x: number, y: number, w: number, h: number, style: RuinWallStyle, los = true): TerrainZone => ({
+  id,
+  name,
+  sizeCategory: w * h >= 60 ? '12x6' : '6x4',
+  x,
+  y,
+  width: w,
+  height: h,
+  losBlocked: los,
+  providesCover: true,
+  wallStyle: style,
+});
+const obj = (id: string, label: string, x: number, y: number, kind: ObjectiveMarker['kind'], linked?: string): ObjectiveMarker => ({
+  id,
+  label,
+  x,
+  y,
+  radiusInches: 3.79,
+  kind,
+  linkedTerrainId: linked,
+});
 
 export const CRUSADE_MAPS: Record<CrusadeMapName, CrusadeMap> = {
   // Asalto a convoy con escolta ligera: un carguero lleno hasta los topes.
@@ -151,6 +192,34 @@ export const CRUSADE_MAPS: Record<CrusadeMapName, CrusadeMap> = {
     zone: { P: 'M0 0H14V44H0Z', E: 'M44 0H60V44H44Z', lp: { x: 7, y: 42.5 }, le: { x: 52, y: 42.5 } },
     inZone: (x, _y, s) => (s === 'P' ? x <= 14 : x >= 44),
     zoneText: { P: 'campamento de asedio: x ≤ 14', E: 'tras la muralla: x ≥ 44' },
+  },
+  // El final: La Última Resistencia. Estás en el centro, en las ruinas de tu primer mundo libre, y la Cruzada Imperial
+  // te rodea por todos los lados. No hay retaguardia: solo aguantar.
+  'El Último Bastión': {
+    blurb: 'Las ruinas de la asamblea de tu primer mundo libre. La Cruzada Imperial te rodea por los cuatro costados: no hay retirada posible. Aguanta hasta el final… y quizá no estés solo.',
+    terrain: [
+      ruin('asamblea', 'Salón de la asamblea', 27, 19.5, 6, 5, 'U_SHAPE'),
+      ruin('b_no', 'Bastión noroeste', 19, 11, 6, 5, 'L_TOP_LEFT'),
+      ruin('b_ne', 'Bastión noreste', 35, 11, 6, 5, 'L_TOP_RIGHT'),
+      ruin('b_so', 'Bastión suroeste', 19, 28, 6, 5, 'L_BOTTOM_LEFT'),
+      ruin('b_se', 'Bastión sureste', 35, 28, 6, 5, 'L_BOTTOM_RIGHT'),
+      crate('barr_n', 'Barricada de chatarra', 28, 7, 4, 2.5),
+      crate('barr_s', 'Barricada de chatarra', 28, 34.5, 4, 2.5),
+      ruin('ext_1', 'Restos de la colmena', 3, 4, 8, 6, 'L_TOP_LEFT'),
+      ruin('ext_2', 'Restos de la colmena', 49, 34, 8, 6, 'L_BOTTOM_RIGHT'),
+      ruin('ext_3', 'Fábrica tomada', 4, 33, 7, 7, 'U_SHAPE', false),
+      ruin('ext_4', 'Torre de vox caída', 50, 4, 7, 6, 'OPEN', false),
+    ],
+    objectives: [
+      obj('obj_home', 'Asamblea', 30, 22, 'HOME_RED', 'asamblea'),
+      obj('obj_norte', 'Puerta norte', 30, 10, 'DIAMOND'),
+      obj('obj_center', 'Puerta oeste', 16.5, 22, 'CENTER'),
+      obj('obj_sur', 'Puerta sur', 30, 34, 'DIAMOND'),
+      obj('obj_enemy', 'Puerta este', 43.5, 22, 'HOME_BLUE'),
+    ],
+    zone: { P: 'M21 22A9 9 0 1 0 39 22A9 9 0 1 0 21 22Z', E: 'M0 0H60V44H0Z M11 22A19 19 0 1 0 49 22A19 19 0 1 0 11 22Z', lp: { x: 30, y: 32.5 }, le: { x: 52, y: 42.5 } },
+    inZone: (x, y, s) => (s === 'P' ? Math.hypot(x - 30, y - 22) <= 9 : Math.hypot(x - 30, y - 22) >= 19),
+    zoneText: { P: 'la asamblea: a 9" o menos del centro', E: 'el cerco: a 19" o más del centro, por todos los lados' },
   },
 };
 
