@@ -13,8 +13,8 @@ export interface PollyEnv {
   engine?: string; // 'standard' (el más barato), 'neural' o 'generative' (la más natural; no en todas las regiones)
 }
 
-type Role = 'cogitador' | 'circe' | 'rival' | 'khorne' | 'tzeentch' | 'nurgle' | 'slaanesh';
-const ROLES: Role[] = ['cogitador', 'circe', 'rival', 'khorne', 'tzeentch', 'nurgle', 'slaanesh'];
+type Role = 'cogitador' | 'circe' | 'rival' | 'khorne' | 'tzeentch' | 'nurgle' | 'slaanesh' | 'varn' | 'brandt' | 'austral' | 'grakkuz';
+const ROLES: Role[] = ['cogitador', 'circe', 'rival', 'khorne', 'tzeentch', 'nurgle', 'slaanesh', 'varn', 'brandt', 'austral', 'grakkuz'];
 
 // Voces: el Cogitador habla con Enrique (es-ES), Circe con Lucía (aguda, de chica), el comandante rival con Miguel (es-US) y los dioses con voces deformadas
 type Engine = 'standard' | 'neural' | 'generative';
@@ -28,6 +28,11 @@ const VOICES: Record<Engine, Record<Role, { id: string; pitch?: string; rate?: s
     tzeentch: { id: 'Penelope', pitch: '-12%', rate: '112%' },
     nurgle: { id: 'Miguel', pitch: '-22%', rate: '88%' },
     slaanesh: { id: 'Mia', pitch: '+4%', rate: '92%' },
+    // los líderes de facción de la Cruzada
+    varn: { id: 'Enrique', pitch: '-14%', rate: '92%' },
+    brandt: { id: 'Conchita', pitch: '-6%', rate: '106%' },
+    austral: { id: 'Miguel', pitch: '+6%', rate: '94%' },
+    grakkuz: { id: 'Miguel', pitch: '-35%', rate: '82%' },
   },
   neural: {
     cogitador: { id: 'Sergio', rate: '104%' },
@@ -37,6 +42,10 @@ const VOICES: Record<Engine, Record<Role, { id: string; pitch?: string; rate?: s
     tzeentch: { id: 'Andres', rate: '112%' },
     nurgle: { id: 'Pedro', rate: '88%' },
     slaanesh: { id: 'Mia', rate: '92%' },
+    varn: { id: 'Sergio', rate: '92%' },
+    brandt: { id: 'Lupe', rate: '106%' },
+    austral: { id: 'Andres', rate: '94%' },
+    grakkuz: { id: 'Pedro', rate: '82%' },
   },
   // generativas: texto plano (sin SSML de tono ni velocidad)
   generative: {
@@ -47,6 +56,10 @@ const VOICES: Record<Engine, Record<Role, { id: string; pitch?: string; rate?: s
     tzeentch: { id: 'Andres' },
     nurgle: { id: 'Pedro' },
     slaanesh: { id: 'Mia' },
+    varn: { id: 'Sergio' },
+    brandt: { id: 'Lupe' },
+    austral: { id: 'Andres' },
+    grakkuz: { id: 'Pedro' },
   },
 };
 
@@ -119,7 +132,7 @@ export function vozProxy(env: PollyEnv): Plugin {
       const body = JSON.stringify(
         engine === 'generative'
           ? { Text: clean, TextType: 'text', VoiceId: v.id, Engine: engine, OutputFormat: 'mp3', SampleRate: '24000' }
-          : { Text: ssml, TextType: 'ssml', VoiceId: v.id, Engine: engine, OutputFormat: 'mp3', SampleRate: engine === 'neural' ? '24000' : '22050' }
+          : { Text: ssml, TextType: 'ssml', VoiceId: v.id, Engine: engine, OutputFormat: 'mp3', SampleRate: engine === 'neural' ? '24000' : '22050' },
       );
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 20_000);
@@ -138,9 +151,5 @@ export function vozProxy(env: PollyEnv): Plugin {
       sendJson(res, 500, { error: e instanceof Error ? e.message : 'error' });
     }
   };
-  return {
-    name: 'voz-proxy',
-    configureServer: (server) => void server.middlewares.use(handler),
-    configurePreviewServer: (server) => void server.middlewares.use(handler),
-  };
+  return { name: 'voz-proxy', configureServer: (server) => void server.middlewares.use(handler), configurePreviewServer: (server) => void server.middlewares.use(handler) };
 }

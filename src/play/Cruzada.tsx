@@ -3,6 +3,8 @@
 import * as sfx from './sfx';
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { PLANS } from './planes';
+import { betrayalChance, dealBlock, dealTargets, DEALS, LD, lastReports, leadersAct, leadersDue, liga, ligaTalk, makeDeal, reportHistory, respect, type Report } from './lideres';
+import { speak } from './voice';
 import { buyProbe, forceFor, isProbed, odds, planBlock, PROBE_COST, quickResolve, useProbe } from './cruzada';
 import type { BattleConfig } from './battle';
 import {
@@ -673,6 +675,132 @@ function Admin({ c }: { c: CState }) {
   );
 }
 
+function ReportLine({ r }: { r: Report }) {
+  return (
+    <div className="flex gap-2 border-b border-white/5 py-1 text-[13px]">
+      <button onClick={() => speak(`${r.name}: ${r.text}`, LD[r.who].voice)} className="h-fit rounded border border-white/15 px-1 text-[11px] hover:bg-white/10" title="Escuchar">
+        🔊
+      </button>
+      <div>
+        <b style={{ color: FAC_INFO[LD[r.who].fac].color }}>{r.name}</b>: «{r.text}»{r.effect && <div className="text-[11px] text-amber-300">→ {r.effect}</div>}
+      </div>
+    </div>
+  );
+}
+
+function Vox({ c }: { c: CState }) {
+  const lg = liga(c);
+  const [msg, setMsg] = useState('');
+  const [txt, setTxt] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [targets, setTargets] = useState<Record<string, string>>({});
+  const hist = reportHistory(c);
+  const send = async () => {
+    const t = txt.trim();
+    if (!t || busy) return;
+    setTxt('');
+    setBusy(true);
+    const r = await ligaTalk(t).finally(() => setBusy(false));
+    speak(r, 'grakkuz');
+  };
+  return (
+    <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+      <div className="rounded-xl border border-sky-500/30 bg-sky-950/10 p-3">
+        <div className="font-display text-sm font-bold uppercase tracking-wider text-sky-300">📡 Partes interceptados</div>
+        <div className="mb-2 text-[11px] text-slate-400">Cada turno, los cuatro líderes del sector dan sus órdenes, y lo que deciden cambia el mapa de verdad. La Radio Libre lo escucha todo.</div>
+        {hist.length === 0 && <div className="text-[12px] text-slate-500">Aún nada: los primeros partes llegan al terminar tu primer turno.</div>}
+        {hist.map((h) => (
+          <div key={h.turn} className="mb-2">
+            <div className="font-mono text-[11px] text-slate-500">Turno {h.turn}</div>
+            {h.reports.map((r) => (
+              <ReportLine key={r.who} r={r} />
+            ))}
+          </div>
+        ))}
+        {lastReports(c).length === 0 && hist.length > 0 && null}
+      </div>
+      <div className="rounded-xl border border-lime-600/40 bg-lime-950/10 p-3">
+        <div className="font-display text-sm font-bold uppercase tracking-wider text-lime-300">🟢 La Liga Secreta</div>
+        {!lg.open ? (
+          <div className="text-[12px] text-slate-400">
+            Los orkos todavía no saben quién eres. Cuando empieces a molestar al Imperio (Amenaza: Molestia) o el Kaudillo te escriba, se abrirá un canal de vox secreto.
+          </div>
+        ) : (
+          <>
+            <div className="mb-1 text-[12px]">
+              Respeto orko: <b className="text-lime-200">{respect(c)}</b>/100 · tratos {lg.deals} · traiciones {lg.betrayals} · riesgo de que incumplan:{' '}
+              <b className="text-red-300">{Math.round(betrayalChance(c) * 100)} %</b>
+              {lg.truce && lg.truce > c.turn ? ` · tributo pagado hasta el turno ${lg.truce}` : ''}
+            </div>
+            <div className="mb-2 text-[11px] text-slate-500">
+              El respeto crece con tus victorias y con los tratos cumplidos. Un orko es un orko: puede quedarse el pago… o venir a por tus almacenes.
+            </div>
+            <div className="space-y-1">
+              {DEALS.map((d) => {
+                const b = dealBlock(c, d);
+                const opts = dealTargets(c, d);
+                const tg = targets[d.id] ?? opts[0]?.id;
+                return (
+                  <div key={d.id} className="rounded border border-white/10 bg-black/30 px-2 py-1 text-[12px]">
+                    <div className="flex items-center gap-2">
+                      <b className="text-lime-100">{d.name}</b>
+                      <span className="text-[10px] text-slate-400">{bagText(d.cost)}</span>
+                      {d.target && (
+                        <select
+                          value={tg}
+                          onChange={(e) => setTargets((t) => ({ ...t, [d.id]: e.target.value }))}
+                          className="ml-auto max-w-[180px] rounded border border-white/15 bg-black/60 px-1 text-[11px]"
+                        >
+                          {opts.map((o) => (
+                            <option key={o.id} value={o.id}>
+                              {o.label}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      <button
+                        disabled={!!b}
+                        title={b ?? ''}
+                        onClick={() => setMsg(makeDeal(d.id, tg))}
+                        className={`${d.target ? '' : 'ml-auto'} rounded border border-lime-500/50 px-2 py-0.5 text-[11px] text-lime-200 hover:bg-lime-900/40 disabled:opacity-40`}
+                      >
+                        cerrar trato
+                      </button>
+                    </div>
+                    <div className="text-[10px] text-slate-400">{d.text}</div>
+                  </div>
+                );
+              })}
+            </div>
+            {msg && <div className="mt-1 text-[12px] text-lime-200">{msg}</div>}
+            <div className="mt-2 max-h-64 space-y-1 overflow-y-auto rounded border border-white/10 bg-black/40 p-2">
+              {lg.chat.length === 0 && <div className="text-[12px] text-slate-500">Canal abierto. Krrzzt… Di algo.</div>}
+              {lg.chat.map((m, i) => (
+                <div key={i} className={`text-[12px] ${m.who === 'rey' ? 'text-right text-red-200' : 'text-lime-200'}`}>
+                  <b>{m.who === 'rey' ? 'Tú' : 'Grakkuz'}:</b> {m.text}
+                </div>
+              ))}
+              {busy && <div className="animate-pulse text-[12px] text-lime-300/70">Grakkuz gruñe por el vox…</div>}
+            </div>
+            <div className="mt-1 flex gap-1">
+              <input
+                value={txt}
+                onChange={(e) => setTxt(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && void send()}
+                placeholder="Habla con el Kaudillo…"
+                className="flex-1 rounded border border-white/15 bg-black/60 px-2 py-1 text-[12px]"
+              />
+              <button onClick={() => void send()} disabled={busy || !txt.trim()} className="rounded bg-lime-800 px-3 text-[12px] font-bold disabled:opacity-40">
+                ➤
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function Commerce({ c }: { c: CState }) {
   const L = legion();
   const [msg, setMsg] = useState('');
@@ -919,13 +1047,27 @@ export default function Cruzada({ onClose, onLaunch }: { onClose: () => void; on
   useTick();
   const [ready, setReady] = useState(false);
   const [sel, setSel] = useState<Sel>(null);
-  const [tab, setTab] = useState<'misiones' | 'admin' | 'comercio' | 'ejercitos' | 'victorias' | 'parte'>('misiones');
+  const [tab, setTab] = useState<'misiones' | 'vox' | 'admin' | 'comercio' | 'ejercitos' | 'victorias' | 'parte'>('misiones');
+  const [listening, setListening] = useState(false);
+  const [fresh, setFresh] = useState<Report[] | null>(null);
   useEffect(() => void loadTemple().then(() => setReady(true)), []);
   void temple();
   const c = crusade();
   const lv = c ? threatLevel(c.threat) : 0;
   const log = useMemo(() => (c ? [...c.log].reverse() : []), [c, c?.log.length]);
   const [quick, setQuick] = useState<string[] | null>(null);
+  // cada turno nuevo, los líderes de facción dan sus órdenes (DeepSeek) y la Radio Libre intercepta sus partes
+  useEffect(() => {
+    if (!ready || !c || !leadersDue(c) || listening) return;
+    setListening(true);
+    void leadersAct()
+      .then((r) => {
+        if (!r.length) return;
+        setFresh(r);
+        for (const x of r) speak(`${x.name}: ${x.text}`, LD[x.who].voice);
+      })
+      .finally(() => setListening(false));
+  }, [ready, c?.turn]);
 
   return (
     <CruzCtx.Provider
@@ -1020,6 +1162,35 @@ export default function Cruzada({ onClose, onLaunch }: { onClose: () => void; on
                   {victories(c).find((v) => v.id === c.victory)?.sign} {victories(c).find((v) => v.id === c.victory)?.name}: el sector no tiene amos
                 </div>
               )}
+              {listening && (
+                <div className="mb-2 animate-pulse rounded-lg border border-sky-500/40 bg-sky-950/30 px-3 py-2 text-sm text-sky-200">
+                  📡 La Radio Libre intercepta las comunicaciones de los líderes de facción…
+                </div>
+              )}
+              {fresh && !listening && (
+                <div className="mb-2 rounded-lg border border-sky-500/40 bg-sky-950/30 px-3 py-2 text-[13px]">
+                  <div className="mb-1 flex items-center gap-2 font-bold text-sky-200">
+                    📡 Comunicaciones interceptadas · turno {c.turn}
+                    <button
+                      onClick={() => {
+                        setTab('vox');
+                        setFresh(null);
+                      }}
+                      className="ml-auto rounded border border-sky-400/40 px-2 py-0.5 text-[11px] font-normal"
+                    >
+                      ver en el Vox
+                    </button>
+                    <button onClick={() => setFresh(null)} className="rounded border border-white/15 px-2 py-0.5 text-[11px] font-normal">
+                      ✕
+                    </button>
+                  </div>
+                  {fresh.map((r) => (
+                    <div key={r.who} className="text-slate-200">
+                      <b className="text-sky-100">{r.name}:</b> «{r.text}»{r.effect && <span className="text-amber-300"> → {r.effect}</span>}
+                    </div>
+                  ))}
+                </div>
+              )}
               {c.pending && (
                 <div className="mb-2 flex items-center gap-3 rounded-lg border border-amber-500/40 bg-amber-950/30 px-3 py-2 text-sm">
                   Batalla preparada sin terminar ({KIND_NAME[c.pending.kind]}).
@@ -1074,6 +1245,7 @@ export default function Cruzada({ onClose, onLaunch }: { onClose: () => void; on
                   [
                     ['misiones', '🎯 Misiones'],
                     ['parte', '📜 Parte de guerra'],
+                    ['vox', '📡 Vox'],
                     ['admin', '🏛 Administración'],
                     ['comercio', '🪙 Comercio'],
                     ['ejercitos', '⚔ Las dos legiones'],
@@ -1107,6 +1279,7 @@ export default function Cruzada({ onClose, onLaunch }: { onClose: () => void; on
                   </div>
                 )}
                 {tab === 'misiones' && <Missions c={c} launch={onLaunch} />}
+                {tab === 'vox' && <Vox c={c} />}
                 {tab === 'admin' && <Admin c={c} />}
                 {tab === 'comercio' && <Commerce c={c} />}
                 {tab === 'ejercitos' && <Armies c={c} />}

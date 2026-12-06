@@ -1193,3 +1193,18 @@ export function quickResolve(): string[] {
   );
   return [head, ...recordVeterans(fake, mvp), ...resolveBattle(fake)];
 }
+
+// ───────── para los líderes de facción y la Liga Secreta (lideres.ts) ─────────
+export const crusadeSay = (kind: LogLine['kind'], text: string) => {
+  const c = crusade();
+  if (c) say(c, kind, text);
+};
+export const crusadePay = (b: Bag) => {
+  const c = crusade();
+  if (c) pay(c, b);
+};
+export const crusadeGain = (b: Bag) => {
+  const c = crusade();
+  if (c) gain(c, b);
+};
+export const crusadeSave = () => save();
