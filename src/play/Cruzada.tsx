@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import * as sfx from './sfx';
 import Galaxia from './Galaxia';
+import IntroCruzada from './IntroCruzada';
 import { startGalaxy } from './galaxia/estado';
 import type { BattleConfig } from './battle';
 import { loadTemple, onTemple, temple } from './templo';
@@ -14,8 +15,19 @@ export default function Cruzada({ onClose, onLaunch }: { onClose: () => void; on
   const [, tick] = useState(0);
   useEffect(() => onTemple(() => tick((n) => n + 1)), []);
   const [ready, setReady] = useState(false);
+  const [intro, setIntro] = useState<'nueva' | 'ver' | null>(null);
   useEffect(() => void loadTemple().then(() => setReady(true)), []);
   const raw = temple().crusade as { v?: number } | undefined;
+  if (intro)
+    return (
+      <IntroCruzada
+        onDone={() => {
+          if (intro === 'nueva' && !(temple().crusade as { v?: number } | undefined)) startGalaxy();
+          setIntro(null);
+          sfx.sceneMusic('entropy');
+        }}
+      />
+    );
   if (!ready) return <div className="fixed inset-0 z-[120] flex items-center justify-center bg-[#070a0f] text-slate-400">Abriendo los mapas estelares…</div>;
   if (raw?.v === 2) return <Galaxia onClose={onClose} onLaunch={onLaunch} />;
   return (
@@ -30,9 +42,14 @@ export default function Cruzada({ onClose, onLaunch }: { onClose: () => void; on
           Una galaxia entera, distinta cada vez: cientos de sistemas solares, el Imperio, los T'au y los orkos en sus fronteras y, entre ellos, la zona muerta. Tú empiezas en un sector aislado, en el
           centro, sin ver más allá de tus vecinos. El final es conquistarlo todo… o perecer en el intento.
         </div>
-        <button onClick={() => startGalaxy()} className="rounded-lg bg-red-700 px-6 py-3 font-display text-lg font-bold uppercase tracking-wider hover:bg-red-600">
+        <button onClick={() => setIntro('nueva')} className="rounded-lg bg-red-700 px-6 py-3 font-display text-lg font-bold uppercase tracking-wider hover:bg-red-600">
           Empezar la Cruzada
         </button>
+        <div>
+          <button onClick={() => startGalaxy()} className="text-[12px] text-slate-500 hover:text-slate-300">
+            empezar sin la intro
+          </button>
+        </div>
       </div>
     </div>
   );

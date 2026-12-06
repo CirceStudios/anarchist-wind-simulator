@@ -69,6 +69,7 @@ import {
   type Fleet,
 } from './galaxia/flotas';
 import NavalViewer from './NavalViewer';
+import IntroCruzada from './IntroCruzada';
 import { energyCap, energyUse, fleetTitle, installMod, modBlock, modCost } from './galaxia/flotas';
 import { MOD_MAX, MOD_ORDER, MODS, navalRank, NAVAL_RANKS, NAVAL_XP, type NavalRecord } from './galaxia/naval';
 import {
@@ -1214,6 +1215,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
   const [aim, setAim] = useState<{ id: string; kind: 'move' | 'convoy' } | null>(null);
   const [prep, setPrep] = useState<{ kind: BKind; fleet: string; patrol?: string } | null>(null);
   const [viewNaval, setViewNaval] = useState<NavalRecord | null>(null);
+  const [intro, setIntro] = useState(false);
   const [freshNaval, setFreshNaval] = useState<NavalRecord[]>([]);
   const [side, setSide] = useState<'circe' | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
@@ -1360,6 +1362,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
         </div>
       )}
       {viewNaval && <NavalViewer rec={viewNaval} onClose={() => setViewNaval(null)} />}
+      {intro && <IntroCruzada onDone={() => (setIntro(false), sfx.sceneMusic('entropy'))} />}
       {prep && fleetById(g, prep.fleet) && (
         <BattlePrep g={g} kind={prep.kind} f={fleetById(g, prep.fleet)!} patrol={prep.patrol} onClose={() => setPrep(null)} onLaunch={onLaunch} onNotes={(n) => setNotes(n)} />
       )}
@@ -1501,6 +1504,9 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                       Sube cada vez que tus flotas usan rutas con alarma o destruyen patrullas; baja 1 por turno. Con Amenaza alta, la Armada imperial patrulla hacia tus fronteras.
                     </div>
                     <div className="text-[11px] text-slate-500">Galaxia nº {g.seed}</div>
+                    <button onClick={() => (setMenu(null), setIntro(true))} className="block text-[11px] text-slate-400 hover:text-red-300">
+                      ▶ ver la intro de la Cruzada
+                    </button>
                     <button
                       onClick={() => confirm('¿Reiniciar esta cruzada desde cero? Se pierden la galaxia, la legión y el Templo de esta cruzada.') && (restartCrusade(), setMenu(null))}
                       className="text-[11px] text-slate-500 hover:text-red-300"
