@@ -6,6 +6,7 @@ import { getEnemyUnitWeapons, isPositionInDeploymentZone } from '../engine/oppon
 import { DiceExpr, ObjectiveMarker, TerrainZone, UnitKeyword, UnitStats, WeaponProfile } from '../types/warhammer';
 import { AttackMods, RollResult, TargetProfile, resolveRoll } from '../tutorial/dice';
 import { Pos, initialPlacements } from '../tutorial/scenes';
+import { applyStats, applyWeapon, chargeFx } from './vetFx';
 import { Battle, BattleConfig, battle, boon, FRIENDLY_TEMPLATES as FRIENDLY, setBattle } from './battle';
 import { DEFAULT_MISSION, MissionState, recordDestroyed, recordHit, setupMissions } from './missions';
 import { emit } from './tap';
@@ -144,7 +145,8 @@ export function statsOf(u: Unit, part: 'auto' | 'leader' = 'auto'): UnitStats {
 
 function friendStats(id: string): UnitStats {
   const st = FRIENDLY[id].stats;
-  const base = codex11() && CSM11_STATS[id] ? { ...st, ...CSM11_STATS[id] } : st;
+  const raw = codex11() && CSM11_STATS[id] ? { ...st, ...CSM11_STATS[id] } : st;
+  const base = applyStats(raw, battle().cfg.vets?.[id]); // veteranía: mejoras del árbol y secuelas
   // Nurgle: su bendición da +1 OC; su maldición, −1" de movimiento
   if (!battle().cfg.boons?.length) return base;
   return { ...base, oc: base.oc + (boon('n+') ? 1 : 0), movement: Math.max(1, base.movement - (boon('n-') ? 1 : 0)) };
@@ -193,7 +195,8 @@ export function weaponsOf(u: Unit, type: 'RANGED' | 'MELEE', o: WeaponOpts = {})
   if (u.side === 'P') {
     const loadout = battle().cfg.loadout;
     const c11 = codex11();
-    list = FRIENDLY[u.id].weapons.map((w) => (c11 && CSM11_WEAPONS[w.id] ? { ...w, ...CSM11_WEAPONS[w.id] } : w)).filter((w) => {
+    const vk = battle().cfg.vets?.[u.id];
+    list = FRIENDLY[u.id].weapons.map((w) => applyWeapon(c11 && CSM11_WEAPONS[w.id] ? { ...w, ...CSM11_WEAPONS[w.id] } : w, vk)).filter((w) => {
       const grp = w.optionGroup;
       if (!grp) return true;
       if (o.all && SHOT_CHOICE.has(grp)) return true;
@@ -1075,6 +1078,13 @@ export function chargeBonus(g: Game, id: string, target: string, haste: boolean)
   if (members(g, id).some((m) => m.id === 'master_of_possession')) {
     bonus++;
     why.push('+1 Master of Possession');
+  }
+  if (g.units[id].side === 'P' && g.cfg.vets) {
+    const fx = Math.max(...members(g, id).map((m) => chargeFx(g.cfg.vets?.[m.id])), 0);
+    if (fx) {
+      bonus += fx;
+      why.push(`+${fx} veteranía de la legión`);
+    }
   }
   if (g.units[id].side === 'P' && boon('k+')) {
     bonus++;

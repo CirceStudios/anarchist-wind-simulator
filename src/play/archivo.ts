@@ -13,7 +13,7 @@ import { Session, type SavedGame } from './session';
 import { tap, type TapEvent } from './tap';
 
 export type Player = 'cadete' | 'circe' | 'cogitador';
-export const PLAYER_NAME: Record<Player, string> = { cadete: 'el cadete', circe: 'Circe', cogitador: 'el Cogitador' };
+export const PLAYER_NAME: Record<Player, string> = { cadete: 'El Rey Anarquista', circe: 'Circe', cogitador: 'el Cogitador' };
 type Who = Player | 'motor';
 
 /** Una jugada registrada. */
@@ -589,7 +589,7 @@ const pct = (x: number) => `${Math.round(x * 100)} %`;
 function detect(p: Player, st: Stats): Found[] {
   const out: Found[] = [];
   const f = (key: string, kind: Kind, text: string, tags: string[], n: number) => out.push({ key, kind, text, tags, n });
-  const who = p === 'cadete' ? 'El cadete' : PLAYER_NAME[p];
+  const who = PLAYER_NAME[p];
   if (st.charges >= 3) {
     const rs = st.risky / st.charges;
     if (rs >= 0.35) f('riesgo_cargas', 'debilidad', `${who} carga con probabilidades bajas: ${st.risky} de ${st.charges} cargas con menos del 40 %; acierta el ${pct(st.chargeOk / st.charges)}.`, ['accion:carga', 'fase:carga', 'rasgo:riesgo'], st.charges);

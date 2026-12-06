@@ -26,7 +26,7 @@ const KIND: Record<Kind, { label: string; color: string }> = {
   contramedida: { label: 'Contramedida', color: 'text-fuchsia-300 border-fuchsia-500/40' },
 };
 const PLAYERS: Player[] = ['cadete', 'circe', 'cogitador'];
-const TITLE: Record<Player, string> = { cadete: 'Tú, cadete', circe: 'Circe', cogitador: 'El Cogitador' };
+const TITLE: Record<Player, string> = { cadete: 'El Rey Anarquista', circe: 'Circe', cogitador: 'El Cogitador' };
 
 function Bar({ v, color = '#f59e0b' }: { v: number; color?: string }) {
   return (

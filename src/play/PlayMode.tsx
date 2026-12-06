@@ -11,6 +11,7 @@ import { backfill, ingest, learnAbout, loadArchive, setLiveSession } from './arc
 import Expediente from './Expediente';
 import Templo from './Templo';
 import { boonLabel, consumeBoons, GOD_INFO, GODS, judge, loadTemple, Verdict } from './templo';
+import { recordVeterans, vetsForBattle } from './veteranos';
 import type { BattleMemory } from './cogitatorAI';
 import { hush, setVoiceEnabled, speak, speaking, useVoice } from './voice';
 import { decide, forgetBrain, learn, loadBrain, PERSONA, pickDeploy, pickDetachments, pickReserves, STYLES, AiStyle } from './enemyBrain';
@@ -145,6 +146,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
   const [effects, setEffects] = useState(sfx.isSfxOn());
   const [report, setReport] = useState<BattleRecord | null>(null);
   const [verdict, setVerdict] = useState<Verdict | null>(null); // el juicio de los dioses de la última batalla
+  const [vetNotes, setVetNotes] = useState<string[]>([]); // ascensos, caídos y disformidad de la última batalla
   const quiet = useRef(false); // tras deshacer, no repetir sonidos ni redobles
   const [speed, setSpeedState] = useState<Speed>(() => loadSpeed());
   const setSpeed = (v: Speed) => {
@@ -276,8 +278,11 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
     if (!cfg.film) {
       const boons = consumeBoons();
       if (boons.length) cfg.boons = boons;
+      const vets = vetsForBattle(); // tu legión: mejoras del árbol y secuelas
+      if (vets) cfg.vets = vets;
     }
     setVerdict(null);
+    setVetNotes([]);
     const sc = SCENARIOS[cfg.scenario];
     const dif = cfg.brain === 'deepseek' ? STYLES[cfg.aiStyle ?? 'beligerante'].difficulty : difficulty; // el estilo del Cogitador marca la dificultad
     const s = new Session(Math.floor(Math.random() * 2 ** 31), nextMission(chronicle, sc.faction, commanderFor(sc.faction).name), dif, cfg);
@@ -505,6 +510,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
       void loadTemple().then(() => setVerdict(judge(sum))); // el juicio de los dioses
       void learnAbout('cadete', 'cogitador', sum, PERSONA).catch(() => {});
     });
+    void loadTemple().then(() => setVetNotes(recordVeterans(g, rec.mvp)));
     setChronicle(ch);
     setReport(rec);
     storeReplay(session, `${rec.result.toUpperCase()} ${g.vp.P}-${g.vp.E} contra ${sc.faction} · ${g.cfg.map}`);
@@ -881,6 +887,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
                 g={g}
                 report={report}
                 verdict={verdict}
+                vetNotes={vetNotes}
                 chronicle={chronicle}
                 onAgain={() => setScreen('setup')}
                 onReplay={() => replays[0] && watch(replays[0])}
@@ -1586,6 +1593,7 @@ function EndScreen({
   g,
   report,
   verdict,
+  vetNotes,
   chronicle,
   onAgain,
   onReplay,
@@ -1594,6 +1602,7 @@ function EndScreen({
   g: Game;
   report: BattleRecord;
   verdict: Verdict | null;
+  vetNotes: string[];
   chronicle: Chronicle;
   onAgain: () => void;
   onReplay: () => void;
@@ -1668,6 +1677,17 @@ function EndScreen({
         <div className="mt-3">
           <ExamCard report={examReport()} />
         </div>
+        {vetNotes.length > 0 && (
+          <div className="mt-3 rounded-xl border border-amber-700/50 bg-amber-950/20 p-3">
+            <div className="mb-1 font-display text-sm font-bold uppercase tracking-wider text-amber-300">⚔ La Legión</div>
+            {vetNotes.map((n, i) => (
+              <div key={i} className="text-[12px] text-amber-100/90">
+                {n}
+              </div>
+            ))}
+            <div className="mt-1 text-[11px] text-slate-500">Mejoras, Marcas y resurrecciones: en el Templo, pestaña La Legión.</div>
+          </div>
+        )}
         {(verdict || g.cfg.boons?.length) && (
           <div className="mt-3 rounded-xl border border-red-900/60 bg-red-950/20 p-3">
             <div className="mb-1 font-display text-sm font-bold uppercase tracking-wider text-red-300">🜏 El juicio de los dioses</div>
@@ -1745,7 +1765,7 @@ function BrainSetup({ config, setConfig }: { config: BattleConfig; setConfig: (c
             ))}
           </div>
           <div className="mt-3 rounded-lg bg-black/30 p-2 text-[12px] text-slate-300">
-            📚 <b>Expediente del cadete:</b>{' '}
+            📚 <b>Expediente del Rey Anarquista:</b>{' '}
             {db.games.length ? `${db.games.length} simulaciones (${wins} victorias tuyas). ${db.lessons.length} lecciones apuntadas.` : 'aún no te conoce: la primera partida empieza el expediente.'}
             {db.lessons.length > 0 && <div className="mt-1 text-[11px] italic text-emerald-200/80">Última lección: «{db.lessons[db.lessons.length - 1]}»</div>}
             {db.games.length > 0 && (
