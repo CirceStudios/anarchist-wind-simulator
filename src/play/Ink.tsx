@@ -80,13 +80,21 @@ export function Ink({ text, streaming, hurry, onDone, startAt = 0, render }: Ink
 
 /**
  * Cola ordenada de mensajes: devuelve hasta qué índice se muestran y quién está escribiendo.
- * Los mensajes `instant` (los tuyos) aparecen de golpe.
+ * Los mensajes `instant` (los tuyos) aparecen de golpe; con `waitVoice`, esperan a que termine la voz (película).
  */
-export function useInkQueue(count: number, instant: (i: number) => boolean) {
+export function useInkQueue(count: number, instant: (i: number) => boolean, waitVoice = false) {
   const [cursor, setCursor] = useState(0);
   useEffect(() => {
-    if (cursor < count && instant(cursor)) setCursor((c) => c + 1);
-  }, [cursor, count, instant]);
+    if (!(cursor < count && instant(cursor))) return;
+    if (!waitVoice || !speaking()) return void setCursor((c) => c + 1);
+    // respeta el turno: no aparece nada mientras alguien está hablando
+    const id = setInterval(() => {
+      if (speaking()) return;
+      clearInterval(id);
+      setCursor((c) => c + 1);
+    }, 200);
+    return () => clearInterval(id);
+  }, [cursor, count, instant, waitVoice]);
   useEffect(() => {
     if (cursor > count) setCursor(count); // la lista se ha recortado o reiniciado
   }, [cursor, count]);

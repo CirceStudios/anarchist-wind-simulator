@@ -28,6 +28,7 @@ import {
   hasLeader,
   isEngaged,
   leaderName,
+  maxWounds,
   objectiveOf,
   objectivesHeld,
   PHASE_NAME,
@@ -541,11 +542,13 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
   const b = g ? battle() : null;
   const UNIT_INFO = b?.infos ?? FRIENDLY_INFO;
   const wounds: Record<string, string> = {};
+  const hp: Record<string, [number, number]> = {}; // contador de heridas: solo si ha perdido alguna
   if (g) {
     for (const u of Object.values(g.units)) {
       if (u.alive <= 0) continue;
-      const s = statsOf(u);
-      if (u.max === 1 && u.wounds < s.woundsPerModel) wounds[u.id] = `♥${u.wounds}`;
+      const left = woundsLeft(g, u.id);
+      const full = maxWounds(u);
+      if (left < full) hp[u.id] = [left, full];
       if (hasLeader(u)) {
         const full = statsOf(u, 'leader').woundsPerModel;
         if (bodyguards(u) <= 0) wounds[u.id] = `(solo ${leaderName(u.id)} ♥${u.leaderWounds})`;
@@ -797,6 +800,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
                 selected={selected}
                 targets={step?.pickUnit?.candidates ?? (g ? step?.choice?.map((c) => c.id).filter((id) => !!g.units[id]) : undefined)}
                 wounds={wounds}
+                hp={hp}
                 shake={shake}
                 objectiveControl={g.control}
                 units={b!.units}

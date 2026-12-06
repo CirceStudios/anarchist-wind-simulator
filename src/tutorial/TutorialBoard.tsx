@@ -77,6 +77,7 @@ interface Props {
   selected?: string | null;
   targets?: string[]; // unidades que se pueden elegir ahora mismo
   wounds?: Record<string, string>; // texto extra de heridas por unidad
+  hp?: Record<string, [number, number]>; // contador de heridas [quedan, iniciales]: solo las unidades dañadas
   shake?: number; // cambia para sacudir el tablero (explosión)
   cogitatorHidden?: boolean;
   objectiveControl?: Record<string, 'P' | 'E' | null>; // colorea cada objetivo según quién lo controla
@@ -122,6 +123,7 @@ export default function TutorialBoard({
   selected,
   targets,
   wounds,
+  hp,
   shake,
   cogitatorHidden,
   objectiveControl,
@@ -275,17 +277,7 @@ export default function TutorialBoard({
               <rect x={x - 0.85} y={y - 0.85} width="1.7" height="1.7" transform={`rotate(45 ${x} ${y})`} fill="rgba(245,158,11,0.14)" stroke={oc} strokeWidth="0.1" />
             )}
             <circle cx={x} cy={y} r={0.79} fill={home ? 'rgba(15,23,42,0.75)' : 'rgba(245,158,11,0.18)'} stroke={oc} strokeWidth={0.12} />
-            {home ? (
-              <path
-                d={`M ${x - 0.36} ${y + 0.32} L ${x - 0.36} ${y - 0.28} L ${x - 0.18} ${y - 0.28} L ${x - 0.18} ${y - 0.12} L ${x - 0.08} ${y - 0.12} L ${x - 0.08} ${y - 0.28} L ${x + 0.08} ${y - 0.28} L ${x + 0.08} ${y - 0.12} L ${x + 0.18} ${y - 0.12} L ${x + 0.18} ${y - 0.28} L ${x + 0.36} ${y - 0.28} L ${x + 0.36} ${y + 0.32} Z`}
-                fill={accent}
-              />
-            ) : (
-              <g>
-                <circle cx={x} cy={y - 0.08} r="0.28" fill="rgba(248,250,252,0.9)" />
-                <rect x={x - 0.16} y={y + 0.18} width="0.32" height="0.16" fill="rgba(248,250,252,0.9)" />
-              </g>
-            )}
+            <Skull x={x} y={y} color={accent} />
           </g>
           );
         })}
@@ -397,6 +389,19 @@ export default function TutorialBoard({
           );
         })}
 
+        {/* contadores de heridas: encima de todas las peanas para que ninguna los tape */}
+        {hp &&
+          units.map((u) => {
+            const p = placements[u.id];
+            const h = hp[u.id];
+            if (!p || !h || p.hidden || p.reserve || (alive[u.id] ?? u.models) <= 0) return null;
+            return (
+              <g key={`hp-${u.id}`} style={{ transform: `translate(${p.x}px, ${p.y}px)`, transition: 'transform 1.8s cubic-bezier(.45,.05,.25,1)' }}>
+                <WoundBadge u={u} left={h[0]} full={h[1]} />
+              </g>
+            );
+          })}
+
         {/* flechas */}
         {arrows?.map((a, i) => {
           const from = posOf(a.from);
@@ -498,6 +503,39 @@ export default function TutorialBoard({
 }
 
 const AMBER = '#F59E0B';
+
+/** Calavera pequeña en el centro de cada objetivo (en los de casa, del color del bando). */
+function Skull({ x, y, color }: { x: number; y: number; color: string }) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(0.95)`} pointerEvents="none">
+      <path d="M -0.42 0.02 A 0.42 0.42 0 1 1 0.42 0.02 L 0.42 0.16 Q 0.42 0.26 0.3 0.28 L 0.26 0.46 L -0.26 0.46 L -0.3 0.28 Q -0.42 0.26 -0.42 0.16 Z" fill={color} stroke="#0b0f14" strokeWidth="0.05" />
+      <circle cx="-0.16" cy="0.02" r="0.115" fill="#0b0f14" />
+      <circle cx="0.16" cy="0.02" r="0.115" fill="#0b0f14" />
+      <path d="M 0 0.15 L -0.06 0.25 L 0.06 0.25 Z" fill="#0b0f14" />
+      <line x1="-0.1" y1="0.3" x2="-0.1" y2="0.46" stroke="#0b0f14" strokeWidth="0.04" />
+      <line x1="0.1" y1="0.3" x2="0.1" y2="0.46" stroke="#0b0f14" strokeWidth="0.04" />
+      <line x1="0" y1="0.3" x2="0" y2="0.46" stroke="#0b0f14" strokeWidth="0.04" />
+    </g>
+  );
+}
+
+/** Contador de heridas: aparece en cuanto la unidad pierde una y se queda hasta que muere. */
+function WoundBadge({ u, left, full }: { u: BoardUnitInfo; left: number; full: number }) {
+  const rad = unitRadius(u);
+  const txt = `♥ ${left}/${full}`;
+  const w = txt.length * 0.66 + 0.9;
+  const frac = left / full;
+  const col = frac <= 0.34 ? '#f87171' : frac <= 0.67 ? '#fbbf24' : '#e2e8f0';
+  return (
+    <g transform={`translate(0 ${-rad - 1.15})`} pointerEvents="none">
+      <rect x={-w / 2} y={-0.8} width={w} height={1.6} rx={0.35} fill="#0b0f14" fillOpacity={0.92} stroke={col} strokeWidth={0.12} />
+      <rect x={-w / 2 + 0.15} y={0.5} width={(w - 0.3) * frac} height={0.14} fill={col} />
+      <text y={0.32} textAnchor="middle" fontSize="1.1" fontWeight="700" fill={col} fontFamily="JetBrains Mono, monospace">
+        {txt}
+      </text>
+    </g>
+  );
+}
 const EDGE = 'rgba(217,119,6,0.48)';
 
 /** Ojo tachado: la pieza bloquea la línea de visión. */

@@ -264,6 +264,13 @@ export function woundsLeft(g: Game, id: string): number {
   return lead + u.wounds + (body - 1) * enemyOrFriendStats(u).woundsPerModel;
 }
 
+/** Heridas totales con las que empezó la unidad (líder incluido). */
+export function maxWounds(u: Unit): number {
+  const lp = u.side === 'E' ? enemyOf(u.id)?.leaderProfile : undefined;
+  const w = enemyOrFriendStats(u).woundsPerModel;
+  return lp ? lp.stats.woundsPerModel + (u.max - 1) * w : u.max * w;
+}
+
 export const enemyOrFriendStats = (u: Unit): UnitStats => (u.side === 'P' ? friendStats(u.id) : foeStats(u.id));
 
 // ───────────── unidades y escuadras ─────────────
