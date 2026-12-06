@@ -38,10 +38,12 @@ function env(c: AudioContext, g: GainNode, t: number, peak: number, attack: numb
 const TRACKS = {
   anarchy: `${import.meta.env.BASE_URL}music/wind-of-anarchy.mp3`,
   veterans: `${import.meta.env.BASE_URL}music/veterans-of-the-long-war.mp3`,
+  chaos: `${import.meta.env.BASE_URL}music/chaos.mp3`,
+  entropy: `${import.meta.env.BASE_URL}music/enthropy-will-win.mp3`,
 };
 export type Track = keyof typeof TRACKS;
 // En batalla se alternan los temas; en el menú suena el himno de la banda.
-const BATTLE_LIST: Track[] = ['veterans', 'anarchy'];
+const BATTLE_LIST: Track[] = ['veterans', 'chaos', 'anarchy', 'entropy'];
 let current: Track | null = null;
 let playlist: Track[] | null = null;
 
@@ -73,7 +75,7 @@ function play(track: Track) {
   if (musicOn) void music.play().catch(() => {});
 }
 
-/** Música de batalla: lista de reproducción con los dos temas. */
+/** Música de batalla: lista de reproducción con los temas de la BSO. */
 export function startMusic() {
   playlist = BATTLE_LIST;
   if (current && BATTLE_LIST.includes(current) && music && !music.paused) {
@@ -88,6 +90,18 @@ export function menuMusic() {
   playlist = null;
   play('anarchy');
   if (music) music.loop = true;
+}
+
+/** Música de una pantalla (Templo: Chaos · Cruzada: Enthropy Will Win), en bucle. */
+export function sceneMusic(track: Track) {
+  playlist = null;
+  play(track);
+  if (music) music.loop = true;
+}
+
+/** Al cerrar esa pantalla vuelve el himno del menú (salvo que ya haya empezado la batalla). */
+export function leaveScene(track: Track) {
+  if (current === track && !playlist) menuMusic();
 }
 
 export function stopMusic() {

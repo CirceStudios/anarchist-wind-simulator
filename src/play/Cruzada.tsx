@@ -1,5 +1,6 @@
 // 🌌 Pantalla de la Cruzada: mapa del sector (estilo de los tableros: pizarra, rejilla y ámbar), rutas de comercio con
 // sus convoyes, emboscadas, planetas, tus dos legiones, las victorias posibles y el parte de guerra.
+import * as sfx from './sfx';
 import { useEffect, useMemo, useState } from 'react';
 import type { BattleConfig } from './battle';
 import {
@@ -797,6 +798,10 @@ const LOG_COLOR: Record<string, string> = {
 };
 
 export default function Cruzada({ onClose, onLaunch }: { onClose: () => void; onLaunch: (over: Partial<BattleConfig>) => void }) {
+  useEffect(() => {
+    sfx.sceneMusic('entropy');
+    return () => sfx.leaveScene('entropy');
+  }, []);
   useTick();
   const [ready, setReady] = useState(false);
   const [sel, setSel] = useState<Sel>(null);

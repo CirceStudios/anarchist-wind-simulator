@@ -1,5 +1,6 @@
 // 🜏 TEMPLO DE LA HEREJÍA: cuatro altares, el favor de cada dios, sus maldiciones y bendiciones, y la mesa de
 // negociación: preguntas y los dioses contestan (o callan) por turnos, del favorito al despreciado, cada uno con su voz.
+import * as sfx from './sfx';
 import { useEffect, useRef, useState } from 'react';
 import { loadArchive } from './archivo';
 import { Rich } from './CogitatorPanel';
@@ -93,6 +94,10 @@ function Altar({ god, onSay }: { god: God; onSay: (t: string) => void }) {
 }
 
 export default function Templo({ onClose }: { onClose: () => void }) {
+  useEffect(() => {
+    sfx.sceneMusic('chaos');
+    return () => sfx.leaveScene('chaos');
+  }, []);
   const d = useTemple();
   const [first, setFirst] = useState<number | null>(null); // mensajes que ya estaban: se ven de golpe
   const [q, setQ] = useState('');
