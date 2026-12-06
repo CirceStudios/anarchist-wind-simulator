@@ -211,8 +211,16 @@ export default function TutorialBoard({
                 <image href={href} width="1" height="1" preserveAspectRatio="xMidYMid slice" />
               </pattern>
             ))}
+          {/* estilo del simulador avanzado: tapete gris pizarra, cuadrícula de 1" y 6", ruinas en ámbar */}
+          <pattern id="tb-grid1" width="1" height="1" patternUnits="userSpaceOnUse">
+            <path d="M1 0 L0 0 0 1" fill="none" stroke="rgba(148,163,184,0.08)" strokeWidth="0.04" />
+          </pattern>
           <pattern id="tb-grid" width="6" height="6" patternUnits="userSpaceOnUse">
-            <path d="M6 0 L0 0 0 6" fill="none" stroke="rgba(255,255,255,0.04)" strokeWidth="0.08" />
+            <rect width="6" height="6" fill="url(#tb-grid1)" />
+            <path d="M6 0 L0 0 0 6" fill="none" stroke="rgba(148,163,184,0.18)" strokeWidth="0.08" />
+          </pattern>
+          <pattern id="tb-hatch" width="1.2" height="1.2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <line x1="0" y1="0" x2="0" y2="1.2" stroke="rgba(217,119,6,0.22)" strokeWidth="0.14" />
           </pattern>
           {(['move', 'shoot', 'charge', 'deep'] as const).map((k) => (
             <marker key={k} id={`tb-arrow-${k}`} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse">
@@ -221,12 +229,17 @@ export default function TutorialBoard({
           ))}
         </defs>
 
-        <rect width={W} height={H} fill="#2b3226" />
+        <rect width={W} height={H} fill="#121921" />
         <rect width={W} height={H} fill="url(#tb-grid)" />
+        <line x1={W / 2} y1="0" x2={W / 2} y2={H} stroke="rgba(148,163,184,0.16)" strokeWidth="0.08" strokeDasharray="0.45 0.35" />
+        <line x1="0" y1={H / 2} x2={W} y2={H / 2} stroke="rgba(148,163,184,0.16)" strokeWidth="0.08" strokeDasharray="0.45 0.35" />
 
         {/* zonas de despliegue */}
-        <path d={zone.P} fill="#ef4444" opacity={highlight === 'zones' ? 0.22 : 0.07} className="transition-opacity duration-700" />
-        <path d={zone.E} fill="#3b82f6" opacity={highlight === 'zones' ? 0.22 : 0.07} className="transition-opacity duration-700" />
+        <path d={zone.P} fill="rgb(220,38,38)" fillOpacity={highlight === 'zones' ? 0.2 : 0.06} stroke="rgba(248,113,113,0.48)" strokeWidth="0.14" strokeDasharray="0.55 0.35" className="transition-all duration-700" />
+        <path d={zone.E} fill="rgb(59,130,246)" fillOpacity={highlight === 'zones' ? 0.2 : 0.06} stroke="rgba(96,165,250,0.48)" strokeWidth="0.14" strokeDasharray="0.55 0.35" className="transition-all duration-700" />
+        <text x="1" y="1.7" fill="rgba(248,113,113,0.78)" fontSize="1" fontFamily="JetBrains Mono, monospace" pointerEvents="none">
+          60" × 44" · {map.toUpperCase()} · ANARCHIST WIND
+        </text>
         {highlight === 'zones' && (
           <>
             <text x={zone.lp.x} y={zone.lp.y} textAnchor="middle" fontSize="1.6" fill="#fca5a5" fontWeight="700">TU ZONA</text>
@@ -242,22 +255,37 @@ export default function TutorialBoard({
         {/* objetivos */}
         {objectives.map((o) => {
           const owner = objectiveControl?.[o.id];
-          const oc = owner === 'P' ? '#ef4444' : owner === 'E' ? '#3b82f6' : '#fbbf24';
+          const oc = owner === 'P' ? '#EF4444' : owner === 'E' ? '#3B82F6' : 'rgba(148,163,184,0.55)';
+          const home = o.kind === 'HOME_RED' || o.kind === 'HOME_BLUE';
+          const accent = o.kind === 'HOME_RED' ? '#F87171' : o.kind === 'HOME_BLUE' ? '#60A5FA' : '#E2E8F0';
+          const { x, y } = o;
           return (
           <g key={o.id}>
             <circle
-              cx={o.x}
-              cy={o.y}
+              cx={x}
+              cy={y}
               r={o.radiusInches}
-              fill={oc}
-              fillOpacity={highlight === 'objectives' ? 0.2 : 0.07}
-              stroke={oc}
-              strokeOpacity={highlight === 'objectives' || owner ? 0.9 : 0.4}
-              strokeWidth={0.15}
-              strokeDasharray="0.6 0.4"
+              fill={highlight === 'objectives' ? 'rgba(245,158,11,0.14)' : 'rgba(15,23,42,0.22)'}
+              stroke={highlight === 'objectives' && !owner ? '#F59E0B' : oc}
+              strokeWidth={0.1}
+              strokeDasharray="0.45 0.3"
               className={highlight === 'objectives' ? 'tb-pulse' : ''}
             />
-            <circle cx={o.x} cy={o.y} r={0.8} fill={oc} stroke="#1f2937" strokeWidth={0.15} />
+            {o.kind === 'DIAMOND' && (
+              <rect x={x - 0.85} y={y - 0.85} width="1.7" height="1.7" transform={`rotate(45 ${x} ${y})`} fill="rgba(245,158,11,0.14)" stroke={oc} strokeWidth="0.1" />
+            )}
+            <circle cx={x} cy={y} r={0.79} fill={home ? 'rgba(15,23,42,0.75)' : 'rgba(245,158,11,0.18)'} stroke={oc} strokeWidth={0.12} />
+            {home ? (
+              <path
+                d={`M ${x - 0.36} ${y + 0.32} L ${x - 0.36} ${y - 0.28} L ${x - 0.18} ${y - 0.28} L ${x - 0.18} ${y - 0.12} L ${x - 0.08} ${y - 0.12} L ${x - 0.08} ${y - 0.28} L ${x + 0.08} ${y - 0.28} L ${x + 0.08} ${y - 0.12} L ${x + 0.18} ${y - 0.12} L ${x + 0.18} ${y - 0.28} L ${x + 0.36} ${y - 0.28} L ${x + 0.36} ${y + 0.32} Z`}
+                fill={accent}
+              />
+            ) : (
+              <g>
+                <circle cx={x} cy={y - 0.08} r="0.28" fill="rgba(248,250,252,0.9)" />
+                <rect x={x - 0.16} y={y + 0.18} width="0.32" height="0.16" fill="rgba(248,250,252,0.9)" />
+              </g>
+            )}
           </g>
           );
         })}
@@ -469,10 +497,28 @@ export default function TutorialBoard({
   );
 }
 
-const WALL = '#0f766e';
-const GOLD = '#d4a017';
+const AMBER = '#F59E0B';
+const EDGE = 'rgba(217,119,6,0.48)';
 
-// Dibuja una pieza del mapa oficial: ruina (muros verdes en L), barricada, muro o contenedores.
+/** Ojo tachado: la pieza bloquea la línea de visión. */
+function LosEye({ x, y }: { x: number; y: number }) {
+  return (
+    <g opacity="0.8">
+      <circle cx={x} cy={y} r="0.52" fill="#0E1318" stroke="rgba(253,230,138,0.6)" strokeWidth="0.08" />
+      <ellipse cx={x} cy={y} rx="0.3" ry="0.15" fill="none" stroke="rgba(253,230,138,0.85)" strokeWidth="0.07" />
+      <line x1={x - 0.3} y1={y + 0.28} x2={x + 0.3} y2={y - 0.28} stroke={AMBER} strokeWidth="0.09" />
+    </g>
+  );
+}
+
+const Label = ({ t }: { t: TerrainZone }) =>
+  t.sizeCategory ? (
+    <text x={t.x + 0.45} y={t.y + 1.15} fill="rgba(253,230,138,0.8)" fontSize="0.72" fontWeight="600" fontFamily="JetBrains Mono, monospace">
+      {t.sizeCategory}
+    </text>
+  ) : null;
+
+// Dibuja una pieza del mapa oficial con el estilo del simulador avanzado: huella rayada en ámbar, muros ámbar.
 function TerrainPiece({ t }: { t: TerrainZone }) {
   const cx = t.x + t.width / 2;
   const cy = t.y + t.height / 2;
@@ -484,8 +530,8 @@ function TerrainPiece({ t }: { t: TerrainZone }) {
     const [a, b] = [t.outline[0], t.outline[1]];
     return (
       <g>
-        <polygon points={pts} fill="#9ca3af" fillOpacity={0.55} stroke="#d1d5db" strokeOpacity={0.6} strokeWidth={0.12} />
-        <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={WALL} strokeWidth={0.55} strokeLinecap="round" />
+        <polygon points={pts} fill="url(#tb-hatch)" stroke={EDGE} strokeWidth={0.1} />
+        <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={AMBER} strokeWidth={0.22} strokeLinecap="square" />
       </g>
     );
   }
@@ -495,7 +541,7 @@ function TerrainPiece({ t }: { t: TerrainZone }) {
     const n = 2;
     return (
       <g transform={rot}>
-        <rect x={x} y={y} width={w} height={h} rx={0.3} fill="#9ca3af" fillOpacity={0.45} stroke="#d1d5db" strokeOpacity={0.5} strokeWidth={0.1} />
+        <rect x={x} y={y} width={w} height={h} rx={0.25} fill="url(#tb-hatch)" stroke={EDGE} strokeWidth={0.1} />
         {Array.from({ length: n }, (_, i) => {
           const f = (i + 0.5) / n;
           return (
@@ -505,44 +551,44 @@ function TerrainPiece({ t }: { t: TerrainZone }) {
               cy={long ? cy : y + h * f}
               rx={long ? w / (n * 2.4) : w * 0.36}
               ry={long ? h * 0.36 : h / (n * 2.4)}
-              fill={WALL}
-              stroke="#064e3b"
-              strokeWidth={0.12}
+              fill="#0E1318"
+              stroke={AMBER}
+              strokeWidth={0.16}
             />
           );
         })}
+        {t.losBlocked && <LosEye x={x + w - 0.85} y={y + h - 0.85} />}
       </g>
     );
   }
 
   if (t.wallStyle === 'BAR_H' || t.wallStyle === 'BAR_V') {
     const horiz = t.wallStyle === 'BAR_H';
-    const green = !!t.losBlocked; // muro alto (verde) frente a barricada baja (dorada)
-    const color = green ? WALL : GOLD;
+    const high = !!t.losBlocked; // muro alto frente a barricada baja
     const posts = Math.max(2, Math.round((horiz ? w : h) / 2.5));
     return (
       <g transform={rot}>
-        <rect x={x} y={y} width={w} height={h} rx={0.3} fill="#9ca3af" fillOpacity={0.35} />
+        <rect x={x} y={y} width={w} height={h} rx={0.25} fill="url(#tb-hatch)" stroke={EDGE} strokeWidth={0.1} />
         {horiz ? (
-          <line x1={x + 0.3} y1={cy} x2={x + w - 0.3} y2={cy} stroke={color} strokeWidth={green ? 0.7 : 0.3} strokeLinecap="round" />
+          <line x1={x + 0.3} y1={cy} x2={x + w - 0.3} y2={cy} stroke={AMBER} strokeWidth={high ? 0.4 : 0.22} strokeLinecap="square" />
         ) : (
-          <line x1={cx} y1={y + 0.3} x2={cx} y2={y + h - 0.3} stroke={color} strokeWidth={green ? 0.7 : 0.3} strokeLinecap="round" />
+          <line x1={cx} y1={y + 0.3} x2={cx} y2={y + h - 0.3} stroke={AMBER} strokeWidth={high ? 0.4 : 0.22} strokeLinecap="square" />
         )}
-        {!green &&
+        {!high &&
           Array.from({ length: posts }, (_, i) => {
             const f = (i + 1) / (posts + 1);
             return horiz ? (
-              <line key={i} x1={x + w * f} y1={cy - 0.5} x2={x + w * f} y2={cy + 0.5} stroke={GOLD} strokeWidth={0.22} />
+              <line key={i} x1={x + w * f} y1={cy - 0.5} x2={x + w * f} y2={cy + 0.5} stroke={AMBER} strokeWidth={0.22} strokeLinecap="square" />
             ) : (
-              <line key={i} x1={cx - 0.5} y1={y + h * f} x2={cx + 0.5} y2={y + h * f} stroke={GOLD} strokeWidth={0.22} />
+              <line key={i} x1={cx - 0.5} y1={y + h * f} x2={cx + 0.5} y2={y + h * f} stroke={AMBER} strokeWidth={0.22} strokeLinecap="square" />
             );
           })}
       </g>
     );
   }
 
-  // Ruina: huella gris + muros en L en la esquina indicada.
-  const L = 0.62;
+  // Ruina: huella rayada + muros en L en la esquina indicada (como en el simulador avanzado).
+  const L = 0.75;
   const walls: [number, number, number, number][] = [];
   if (t.wallStyle === 'L_TOP_LEFT') walls.push([x, y, x + w * L, y], [x, y, x, y + h * L]);
   if (t.wallStyle === 'L_TOP_RIGHT') walls.push([x + w * (1 - L), y, x + w, y], [x + w, y, x + w, y + h * L]);
@@ -551,11 +597,13 @@ function TerrainPiece({ t }: { t: TerrainZone }) {
   if (t.wallStyle === 'U_SHAPE') walls.push([x, y, x + w, y], [x, y, x, y + h], [x + w, y, x + w, y + h]);
   return (
     <g transform={rot}>
-      <rect x={x} y={y} width={w} height={h} rx={0.25} fill="#9ca3af" fillOpacity={0.55} stroke="#d1d5db" strokeOpacity={0.6} strokeWidth={0.12} />
-      {t.splitDiagonal && <line x1={x} y1={y + h} x2={x + w} y2={y} stroke="#e5e7eb" strokeOpacity={0.35} strokeWidth={0.1} />}
+      <rect x={x} y={y} width={w} height={h} rx={0.25} fill="url(#tb-hatch)" stroke={EDGE} strokeWidth={0.1} />
+      {t.splitDiagonal && <line x1={x} y1={y + h} x2={x + w} y2={y} stroke="rgba(217,119,6,0.45)" strokeWidth={0.1} strokeDasharray="0.4 0.3" />}
       {walls.map(([x1, y1, x2, y2], i) => (
-        <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke={WALL} strokeWidth={0.55} strokeLinecap="round" />
+        <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke={AMBER} strokeWidth={0.22} strokeLinecap="square" />
       ))}
+      {t.losBlocked && <LosEye x={x + w - 0.85} y={y + h - 0.85} />}
+      <Label t={t} />
     </g>
   );
 }
