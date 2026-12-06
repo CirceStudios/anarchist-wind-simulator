@@ -34,6 +34,8 @@ export interface SavedGame {
   log: Input[];
   savedAt: number;
   summary?: string; // "Victoria 35-20 contra Orks"
+  times?: number[]; // cuándo se tomó cada decisión (ms), para el Archivo Táctico; no afecta a la partida
+  undos?: number; // veces que se usó Deshacer
 }
 
 export class Session {
@@ -41,6 +43,9 @@ export class Session {
   step: Step | null = null;
   done = false;
   readonly log: Input[] = [];
+  times: number[] = []; // marca de tiempo de cada entrada del registro (solo informativa)
+  undos = 0;
+  private replaying = false;
   private main: Flow;
   private mainStep: Step | null = null;
   private action: Flow | null = null;
@@ -77,12 +82,14 @@ export class Session {
   next(a?: Answer, decision = false) {
     if (this.done) return;
     this.log.push({ k: 'next', a, cp: decision });
+    this.stamp();
     this.run(() => this.advanceFlow(a));
   }
 
   startAction(unit: string, action: string) {
     if (this.action || this.done) return;
     this.log.push({ k: 'action', unit, action });
+    this.stamp();
     this.run(() => {
       this.action = runAction(this.g, unit, action);
       this.advanceFlow(undefined);
@@ -93,6 +100,7 @@ export class Session {
   surrender(side: Side = 'P') {
     if (this.done || this.g.over) return;
     this.log.push({ k: 'surrender', side });
+    this.stamp();
     this.run(() => {
       surrenderNow(this.g, side);
       this.action = null;
@@ -106,12 +114,18 @@ export class Session {
     if (this.done) return;
     if (!key || key === 'reroll') {
       this.log.push({ k: 'arm', on });
+      this.stamp();
       this.g.cmdArmed = on;
       return;
     }
     this.log.push({ k: 'arm', on, key });
+    this.stamp();
     const rest = (this.g.armed ?? []).filter((k) => k !== key);
     this.g.armed = on ? [...rest, key] : rest;
+  }
+
+  private stamp() {
+    if (!this.replaying) this.times.push(Date.now());
   }
 
   private advanceFlow(a: Answer) {
@@ -143,22 +157,28 @@ export class Session {
     let i = this.log.length - 1;
     while (i >= 0 && !isCheckpoint(this.log[i])) i--;
     if (i < 0) return this;
-    return Session.replay(this.save(), this.log.slice(0, i));
+    const out = Session.replay(this.save(), this.log.slice(0, i));
+    out.undos = this.undos + 1;
+    return out;
   }
 
   save(): SavedGame {
-    return { v: 3, seed: this.seed, mission: this.mission, difficulty: this.difficulty, cfg: this.cfg, log: [...this.log], savedAt: Date.now() };
+    return { v: 3, seed: this.seed, mission: this.mission, difficulty: this.difficulty, cfg: this.cfg, log: [...this.log], savedAt: Date.now(), times: this.times.slice(0, this.log.length), undos: this.undos };
   }
 
   /** Reconstruye una partida guardada (o sus primeras `log` decisiones). */
   static replay(s: SavedGame, log: Input[] = s.log): Session {
     const out = new Session(s.seed, s.mission, s.difficulty, s.cfg);
+    out.replaying = true;
+    out.times = (s.times ?? []).slice(0, log.length);
+    out.undos = s.undos ?? 0;
     for (const inp of log) {
       if (inp.k === 'next') out.next(inp.a, inp.cp);
       else if (inp.k === 'arm') out.arm(inp.on, inp.key);
       else if (inp.k === 'surrender') out.surrender(inp.side);
       else out.startAction(inp.unit, inp.action);
     }
+    out.replaying = false;
     return out;
   }
 }

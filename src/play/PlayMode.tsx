@@ -5,8 +5,10 @@ import { BOARD_UNITS, Placement, Pos, Ring } from '../tutorial/scenes';
 import TutorialBoard, { MINI_PHOTOS, unitRadius } from '../tutorial/TutorialBoard';
 import CogitatorPanel from './CogitatorPanel';
 import FilmPanel from './FilmPanel';
-import { COGITADOR, decideFilm, filmPersona, FilmRecord, forgetFilms, learnFilm, loadFilms, VoxLine } from './film';
+import { CIRCE, COGITADOR, decideFilm, filmPersona, FilmRecord, forgetFilms, learnFilm, loadFilms, VoxLine } from './film';
 import StratagemMenu from './StratagemMenu';
+import { backfill, ingest, learnAbout, loadArchive, setLiveSession } from './archivo';
+import Expediente from './Expediente';
 import type { BattleMemory } from './cogitatorAI';
 import { hush, setVoiceEnabled, speak, speaking, useVoice } from './voice';
 import { decide, forgetBrain, learn, loadBrain, PERSONA, pickDeploy, pickDetachments, pickReserves, STYLES, AiStyle } from './enemyBrain';
@@ -169,6 +171,25 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
     setFlash((n) => n + 1);
     if (sessionRef.current?.g.units[st.boom]?.side === 'P') setTimeout(() => sfx.scream(), 350);
   }, []);
+
+  // Archivo Táctico: lo carga, le enseña la partida en curso y, en el menú, le pasa las grabaciones que aún no conoce
+  const screenRef = useRef(screen);
+  screenRef.current = screen;
+  useEffect(() => {
+    setLiveSession(() => sessionRef.current);
+    void loadArchive();
+  }, []);
+  useEffect(() => {
+    if (screen !== 'setup') return;
+    const t = setTimeout(() => {
+      void loadArchive().then(() => {
+        if (screenRef.current !== 'setup') return;
+        const saves = [...loadReplays(), ...loadFilms().films.flatMap((f) => (f.saved ? [f.saved] : []))];
+        backfill(saves, undefined, () => screenRef.current === 'setup');
+      });
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [screen]);
 
   // En el menú suena Wind of Anarchy (si el navegador lo permite sin clic, si no, al primer clic).
   useEffect(() => {
@@ -452,12 +473,25 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
         setFilmEnd(r);
         setFilms(loadFilms());
       });
+      // al Archivo: cada una estudia a la otra
+      void loadArchive().then(() => {
+        const sum = ingest(sv);
+        if (!sum) return;
+        void learnAbout('cogitador', 'circe', sum, CIRCE).catch(() => {});
+        void learnAbout('circe', 'cogitador', sum, COGITADOR).catch(() => {});
+      });
       return;
     }
     const ch = loadChronicle();
     const sc = battle().scenario;
     const rec = recordBattle(ch, g, sc.faction, battle().commander.name);
     if (g.cfg.brain === 'deepseek') void learn(g, memRef.current, g.cfg.aiStyle ?? 'beligerante'); // el Cogitador aprende de esta partida
+    // al Archivo Táctico: la comisaria estudia al cadete (dirija o no al rival)
+    const sv = session.save();
+    void loadArchive().then(() => {
+      const sum = ingest(sv);
+      if (sum) void learnAbout('cadete', 'cogitador', sum, PERSONA).catch(() => {});
+    });
     setChronicle(ch);
     setReport(rec);
     storeReplay(session, `${rec.result.toUpperCase()} ${g.vp.P}-${g.vp.E} contra ${sc.faction} · ${g.cfg.map}`);
@@ -1220,6 +1254,7 @@ function Setup({
   const sc = SCENARIOS[config.scenario];
   const cmd = commanderFor(sc.faction);
   const section = 'mb-2 font-display text-sm font-bold uppercase tracking-wider text-slate-300';
+  const [expediente, setExpediente] = useState(false);
   return (
     <div className="min-h-screen bg-[#0E1318] px-4 py-8 text-slate-100">
       <div className="mx-auto max-w-6xl">
@@ -1233,6 +1268,13 @@ function Setup({
             </div>
           </div>
           <div className="relative flex flex-wrap justify-end gap-2">
+            <button
+              onClick={() => setExpediente(true)}
+              className="rounded-lg border border-red-500/50 bg-red-950/70 px-3 py-1.5 text-sm font-bold text-red-200 hover:bg-red-900"
+              title="Lo que las IAs saben de ti, de Circe y del Cogitador"
+            >
+              🧠 Expediente
+            </button>
             <button
               onClick={() => {
                 sfx.stopMusic();
@@ -1258,6 +1300,7 @@ function Setup({
           </div>
         </div>
 
+        {expediente && <Expediente onClose={() => setExpediente(false)} />}
         {saved && (
           <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-amber-500/40 bg-amber-950/30 p-4">
             <div className="flex-1">

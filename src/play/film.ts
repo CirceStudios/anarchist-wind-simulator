@@ -10,6 +10,7 @@ import { Game, PHASE_NAME, Side, squads, unitName } from './game';
 import * as Mi from './missions';
 import { detachmentDoc, DOCTRINE_NAME } from '../data/codex11';
 import type { SavedGame } from './session';
+import { ARCHIVO_RULES, noteFor, rivalDossier } from './archivo';
 
 export type Voice = 'circe' | 'cogitador';
 export interface VoxLine {
@@ -149,9 +150,18 @@ export async function decideFilm(g: Game, ask: AiAsk, mem: BattleMemory, vox: Vo
     estado: filmState(g, side, mem),
     memoria: record(loadFilms(), me),
     duelo_reciente: vox.slice(-8).map((l) => `${NAME[l.who]}: ${l.text}`),
+    archivo: rivalDossier(g, side, [`fase:${PHASE_NAME[ask.phase]}`]) ?? undefined,
   };
-  const raw = await call({ system: `${persona(side)}\n\n${RULES}`, user: JSON.stringify(user), max: 1600 }, signal);
+  const raw = await call(
+    {
+      system: `${persona(side)}\n\n${RULES}\n\n${ARCHIVO_RULES} Cuando explotes algo del archivo, dilo en el comentario con el dato ("sé que siempre…").\nAñade a tu JSON las claves "valoracion", "etiquetas" y "contramedidas_usadas".`,
+      user: JSON.stringify(user),
+      max: 1800,
+    },
+    signal
+  );
   const j = JSON.parse(raw) as { o?: Record<string, string>; why?: Record<string, string>; arenga?: string; comentario?: string };
+  noteFor(g, side, `órdenes de ${PHASE_NAME[ask.phase]}`, j);
   const o: Record<string, string> = {};
   const why: Record<string, string> = {};
   for (const u of ask.units) {
@@ -172,6 +182,7 @@ export async function banter(g: Game, mem: BattleMemory, vox: VoxLine[], event: 
 Son dos ESTRATEGAS analizando la partida en voz alta, durante TODA la batalla, en conversación natural y pausada: menos fanfarronería, más estrategia. Tras cada fase comentan: qué ha pasado y POR QUÉ (decisiones, tiradas clave y su probabilidad, qué funcionó y qué no), cómo cambia la situación (objetivos, primaria y secundarias, marcador, unidades expuestas o desgastadas, amenazas para el próximo turno) y qué ajuste de plan hace cada una. Habla también de las SINERGIAS (qué líder va con qué escuadra y qué le aporta, cómo se combinan la regla de ejército, el destacamento y las Combat Doctrines, qué unidad cubre o prepara a otra), de las ESTRATAGEMAS (las usadas, las que guardas con los PM que quedan y para qué momento) y de los PACTOS OSCUROS de Circe (Lethal o Sustained y por qué, el riesgo de mortales frente al daño extra). Se escuchan y se contestan: una analiza y la otra responde a ESE análisis, matizándolo, rebatiéndolo o concediendo. Prohibidas las bravatas, amenazas y cadenas de insultos; como mucho una ironía o un apodo breve en todo el intercambio (Circe puede llamar 'carcelera' al Cogitador; el Cogitador, 'hereje' a Circe). No repitas frases del "vox_reciente". Esto es un escenario de prueba para estudiar la batalla al milímetro: sé concreta y didáctica.
 Te llega el RESUMEN DE LA FASE que acaba de terminar ("evento": todas sus tiradas y resultados), el marcador y el contexto. Hablan LAS DOS: analizan lo importante de la fase (lo decisivo, no cada dado) y qué cambia para la siguiente. Si la fase no tuvo nada relevante, basta una línea corta o "lineas": [].
 Cuando hablen: 2 o 3 líneas alternas, cada una de 2 a 4 frases naturales con contenido táctico (unos 380 caracteres; nunca más de 600), basadas en los hechos (no inventes bajas ni números). Español de España; nombres de unidades y reglas en inglés; sin coordenadas ni identificadores internos.
+Cada una tiene su ARCHIVO TÁCTICO sobre la otra (perfil, Dioses, fortalezas, debilidades, patrones y lo que lleva hecho en esta batalla): úsalo para pincharse con datos reales ("otra vez guardas los PM, carcelera"; "tu tilt tras perder una unidad es de manual, hereje"), sin inventar.
 Responde SOLO JSON: {"lineas":[{"quien":"circe"|"cogitador","texto":"..."}]}`;
   const user = JSON.stringify({
     evento: event,
@@ -188,6 +199,8 @@ Responde SOLO JSON: {"lineas":[{"quien":"circe"|"cogitador","texto":"..."}]}`;
     },
     tiradas_recientes: mem.rolls.slice(-4),
     vox_reciente: vox.slice(-10).map((l) => `${NAME[l.who]}: ${l.text}`),
+    archivo_de_circe_sobre_el_cogitador: rivalDossier(g, 'P', [], 700) ?? undefined,
+    archivo_del_cogitador_sobre_circe: rivalDossier(g, 'E', [], 700) ?? undefined,
   });
   const raw = await call({ system, user, max: 1500 }, signal);
   const j = JSON.parse(raw) as { lineas?: { quien?: string; texto?: string }[] };

@@ -8,6 +8,7 @@ import { AttackMods, RollResult, TargetProfile, resolveRoll } from '../tutorial/
 import { Pos, initialPlacements } from '../tutorial/scenes';
 import { Battle, BattleConfig, battle, FRIENDLY_TEMPLATES as FRIENDLY, setBattle } from './battle';
 import { DEFAULT_MISSION, MissionState, recordDestroyed, recordHit, setupMissions } from './missions';
+import { emit } from './tap';
 import { CSM11_STATS, CSM11_WEAPONS, Doctrine, FLESHMETAL_11, SM11_LEADER, SM11_STATS, isGravis, isTacticus, sm11Weapons } from '../data/codex11';
 
 export type Side = 'P' | 'E';
@@ -618,6 +619,7 @@ export function moveSquad(g: Game, id: string, dest: Pos) {
   const head = g.units[squadOf(g, id)];
   const dx = dest.x - head.x;
   const dy = dest.y - head.y;
+  if (g.phase !== 'DESPLIEGUE' && !head.reserve && Math.hypot(dx, dy) <= 30 /* más es colocar o caer de la Reserva */) emit(g, { k: 'move', side: head.side, unit: head.id, d: Math.hypot(dx, dy), adv: head.advanced, fb: head.fellBack });
   for (const m of members(g, id)) {
     m.x += dx;
     m.y += dy;
@@ -729,6 +731,7 @@ export function takeArmed(g: Game, key: string, cost = 1): boolean {
 export function useStrat(g: Game, side: Side, key: string, cost = 1) {
   g.cp[side] -= cost;
   g.used.push(`${side}:${key}`);
+  emit(g, { k: 'strat', side, key, cp: cost });
   if (side === 'P') g.stats.strats[key] = (g.stats.strats[key] ?? 0) + 1;
 }
 
@@ -933,6 +936,7 @@ export function attack(g: Game, id: string, target: string, type: 'RANGED' | 'ME
   const owners = plan.weapons.map((w) => (crew.find((m) => weaponsOf(m, type, { all: true }).some((x) => x.id === w.id)) ?? crew[0])?.id ?? id);
   result.ctx = { kind: 'attack', attacker: id, defender: target, type, weapons: plan.weapons, owners, target: tp, mods: plan.mods, notes: plan.notes, precision: toLeader, before };
   const outcome = applyResult(g, target, result, id, toLeader);
+  emit(g, { k: type === 'RANGED' ? 'shoot' : 'melee', side: g.units[id].side, unit: squadOf(g, id), target, dmg: result.damage, kills: before.alive - t.alive, ok: outcome.destroyed });
   return { plan, result, outcome };
 }
 
@@ -1015,6 +1019,7 @@ function finishDamage(g: Game, id: string, before: number, leaderBefore: boolean
   const warlordKilled = leaderKilled && battle().warlord === id;
   if (leaderKilled && u.side === 'E') g.stats.leaders.push(leaderName(id));
   if (destroyed || leaderKilled) recordDestroyed(g, id, destroyed, leaderKilled, attackerId ? g.units[attackerId]?.side : undefined);
+  if (destroyed) emit(g, { k: 'lost', side: u.side, unit: id, char: leaderBefore || u.max === 1 });
   if (warlordKilled) g.warlordDead = true;
   const freedLeaders: string[] = [];
   if (destroyed) {

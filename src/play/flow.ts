@@ -10,6 +10,7 @@ import { battle, FRIENDLY_TEMPLATES } from './battle';
 
 const FRIENDLY_POINTS: Record<string, number> = Object.fromEntries(Object.values(FRIENDLY_TEMPLATES).map((u) => [u.id, u.points]));
 import * as Mi from './missions';
+import { emit, tap } from './tap';
 import { DEFAULT_SM_DETACHMENTS, Doctrine, DOCTRINE_NAME, DOCTRINE_TEXT, detachmentDoc, doctrineUses, DP_BUDGET, isTacticus, legalDetachments, PLAYABLE_SM } from '../data/codex11';
 import {
   applyMortals,
@@ -214,6 +215,7 @@ function* pactTest(g: Game, id: string): Generator<Step, void, Answer> {
   let r = resolveRoll({ kind: 'pact', needed: ld, rerollWithIcon: hasChaosIcon(id) });
   r.ctx = { kind: 'other', label: 'Pacto Oscuro', unit: id };
   g.stats.pacts.made++;
+  emit(g, { k: 'pact', side: g.units[id].side, unit: id });
   // Command Re-roll preparado: repite el test fallado (si no se repitió ya con el Icono)
   if (!r.success && g.cmdArmed && canUse(g, 'P', 'reroll') && !r.rows.some((row) => row.dice.some((d) => d.rerolled))) {
     useStrat(g, 'P', 'reroll');
@@ -854,6 +856,7 @@ function* chargeRoll(g: Game, side: Side, id: string, t: string, haste: boolean)
     }
   }
   g.stats.charges.push({ unit: id, target: t, p, ok: !!r.success, round: g.round, side });
+  emit(g, { k: 'charge', side, unit: id, target: t, p, ok: !!r.success });
   if (r.success) {
     Mi.cancelActionsOf(g, id);
     placeInContact(g, id, t);
@@ -2244,8 +2247,16 @@ function* turnRecord(g: Game, _side: Side): Flow {
   for (const s of ['P', 'E'] as Side[]) for (const id of squads(g, s)) if (!g.units[id].reserve) g.stats.trail?.push({ id, side: s, x: Math.round(g.units[id].x * 10) / 10, y: Math.round(g.units[id].y * 10) / 10 });
 }
 
+/** Foto para el Archivo Táctico (solo si está escuchando). */
+function snapFor(g: Game, side: Side) {
+  return squads(g, side).map((id) => ({ id, x: g.units[id].x, y: g.units[id].y, reserve: false })).concat(
+    Object.values(g.units).filter((u) => u.side === side && u.reserve && u.alive > 0 && !u.attachedTo).map((u) => ({ id: u.id, x: 0, y: 0, reserve: true }))
+  );
+}
+
 function* endOfTurn(g: Game, side: Side): Flow {
   updateControl(g);
+  if (tap.on) emit(g, { k: 'turnEnd', side, snap: snapFor(g, side), cp: g.cp[side], held: g.objs.filter((o) => g.control[o.id] === side).length });
   yield* turnRecord(g, side);
   const lines: string[] = [];
   lines.push(...Mi.completeActions(g, side));
@@ -2417,6 +2428,7 @@ function* mainLoop(g: Game): Flow {
     };
   }
   if (g.cfg.scouts) yield* scoutMoves(g);
+  if (tap.on) for (const s of ['P', 'E'] as Side[]) emit(g, { k: 'deployed', side: s, snap: snapFor(g, s) });
   for (let round = 1; round <= ROUNDS; round++) {
     g.round = round;
     yield* startOfRound(g);
@@ -2513,6 +2525,7 @@ function* checkSurrender(g: Game): Generator<Step, boolean, Answer> {
 
 /** El jugador (o, en la película, quien elijas) se rinde: la partida termina como derrota de ese bando. */
 export function surrenderNow(g: Game, side: Side) {
+  emit(g, { k: 'surrender', side });
   const who = side === 'P' ? (g.cfg.film ? 'Circe' : 'Te') : g.cfg.film ? 'El Cogitador' : boss();
   g.over = { winner: side === 'P' ? 'E' : 'P', reason: side === 'P' && !g.cfg.film ? `Te has rendido en la ronda ${g.round} (marcador ${g.vp.P}-${g.vp.E}).` : `${who} se rinde en la ronda ${g.round} (marcador ${g.vp.P}-${g.vp.E}).` };
 }

@@ -6,6 +6,7 @@ import { BattleMemory, unitLine } from './cogitatorAI';
 import type { AiAsk } from './flow';
 import { analysis, deploySpots, zoneText } from './flow';
 import { clip } from './film';
+import { ARCHIVO_RULES, IMPLACABLE, noteFor, rivalDossier } from './archivo';
 import { Game, keywordsOf, PHASE_NAME, squads, statsOf, terrainPolys, unitName, weaponsOf } from './game';
 import * as Mi from './missions';
 import { DOCTRINE_NAME, DP_BUDGET, detachmentDoc, legalDetachments } from '../data/codex11';
@@ -151,9 +152,11 @@ export async function decide(g: Game, ask: AiAsk, mem: BattleMemory, style: AiSt
     opciones: Object.fromEntries(ask.units.map((u) => [u.id, { unidad: u.name, opciones: Object.fromEntries(u.options.map((o) => [o.id, o.label])) }])),
     estado: battleState(g, mem),
     memoria: memoryFor(loadBrain()),
+    archivo: rivalDossier(g, 'E', [`fase:${PHASE_NAME[ask.phase]}`]) ?? undefined,
   };
-  const raw = await call({ system: BRAIN, user: JSON.stringify(user), max: 1400 }, signal);
+  const raw = await call({ system: `${BRAIN}\n\n${ARCHIVO_RULES}\n${IMPLACABLE} (en "why" y "arenga")\nAñade a tu JSON las claves "valoracion", "etiquetas" y "contramedidas_usadas".`, user: JSON.stringify(user), max: 1600 }, signal);
   const j = JSON.parse(raw) as { o?: Record<string, string>; why?: Record<string, string>; arenga?: string };
+  noteFor(g, 'E', `órdenes de ${PHASE_NAME[ask.phase]}`, j);
   const o: Record<string, string> = {};
   const why: Record<string, string> = {};
   for (const u of ask.units) {
@@ -178,9 +181,11 @@ Responde SOLO un objeto JSON: {"ids": ["id_destacamento", ...], "why": "por qué
     destacamentos_disponibles: Object.fromEntries((ask.units[0]?.options ?? []).map((o) => [o.id, o.label])),
     estado: battleState(g, { said: [], rolls: [], told: [], later: [], ai: [] }),
     memoria: memoryFor(loadBrain()),
+    archivo: rivalDossier(g, ask.side === 'P' ? 'P' : 'E', ['fase:despliegue', 'tema:destacamentos']) ?? undefined,
   };
-  const raw = await call({ system, user: JSON.stringify(user), max: 600 }, signal);
+  const raw = await call({ system: system + `\n\n${ARCHIVO_RULES}\nAñade a tu JSON las claves "valoracion", "etiquetas" y "contramedidas_usadas".`, user: JSON.stringify(user), max: 800 }, signal);
   const j = JSON.parse(raw) as { ids?: unknown; why?: string; arenga?: string };
+  noteFor(g, ask.side === 'P' ? 'P' : 'E', 'destacamentos', j);
   const ids = legalDetachments(j.ids);
   return JSON.stringify({ ids, why: typeof j.why === 'string' ? clip(j.why, 600) : undefined, arenga: typeof j.arenga === 'string' ? clip(j.arenga, 400) : undefined });
 }
@@ -211,9 +216,11 @@ Nombres de unidades en inglés; sin identificadores internos en los textos.`;
     objetivos: g.objs.map((o) => ({ nombre: Mi.objLabel(g, o.id), pos: [Math.round(o.x), Math.round(o.y)] })),
     primaria: `${Mi.PRIMARIES[g.ms.primary].name}: ${Mi.PRIMARIES[g.ms.primary].text}`,
     tus_secundarias: g.ms.hand[side].map((c) => Mi.SECONDARIES[c.key].name),
+    archivo: rivalDossier(g, side, ['fase:despliegue', 'tema:despliegue_rapido']) ?? undefined,
   };
-  const raw = await call({ system, user: JSON.stringify(user), max: 600 }, signal);
+  const raw = await call({ system: system + `\n\n${ARCHIVO_RULES}\nAñade a tu JSON las claves "valoracion", "etiquetas" y "contramedidas_usadas".`, user: JSON.stringify(user), max: 800 }, signal);
   const j = JSON.parse(raw) as { reserva?: unknown; why?: string; comentario?: string };
+  noteFor(g, side, 'reservas', j);
   return JSON.stringify({
     reserva: Array.isArray(j.reserva) ? j.reserva.filter((x): x is string => typeof x === 'string' && ids.includes(x)) : [],
     why: typeof j.why === 'string' ? clip(j.why, 400) : undefined,
@@ -269,9 +276,11 @@ Nombres de unidades en inglés; sin identificadores internos en los textos.`;
     }),
     primaria: `${Mi.PRIMARIES[g.ms.primary].name}: ${Mi.PRIMARIES[g.ms.primary].text}`,
     tus_secundarias: g.ms.hand[side].map((c) => Mi.SECONDARIES[c.key].name),
+    archivo: rivalDossier(g, side, ['fase:despliegue', 'tema:flanco'], 1200) ?? undefined,
   };
-  const raw = await call({ system, user: JSON.stringify(user), max: 700 }, signal);
+  const raw = await call({ system: system + `\n\n${ARCHIVO_RULES}\nAñade a tu JSON las claves "valoracion", "etiquetas" y "contramedidas_usadas".`, user: JSON.stringify(user), max: 900 }, signal);
   const j = JSON.parse(raw) as { unidad?: string; x?: number; y?: number; reserva?: boolean; why?: string; comentario?: string };
+  noteFor(g, side, 'despliegue', j);
   return JSON.stringify({
     unidad: typeof j.unidad === 'string' && ids.includes(j.unidad) ? j.unidad : undefined,
     x: typeof j.x === 'number' ? Math.round(j.x * 10) / 10 : undefined,
@@ -363,9 +372,16 @@ Estás charlando con tu cadete durante la partida. TÚ decides qué contestar y 
   }Respuestas extensas y vívidas (120 a 300 palabras), con números de la partida, en tu personaje y sin identificadores internos. Si te pide simular un choque, narra la escena golpe a golpe.
 
 ESTADO DE LA PARTIDA (JSON):
-${g ? JSON.stringify(battleState(g, mem)) : 'aún no ha empezado ninguna partida'}`;
+${g ? JSON.stringify(battleState(g, mem)) : 'aún no ha empezado ninguna partida'}
+${g && dossierFor(g) ? `\nARCHIVO TÁCTICO sobre tu cadete (su perfil, fortalezas, debilidades y lo que lleva hecho en esta partida; úsalo para conocerle y corregirle):\n${JSON.stringify(dossierFor(g))}\n${IMPLACABLE}` : ''}`;
   if (onChunk) return streamCall({ system, messages: history.slice(-14), max: 1000 }, onChunk, signal);
   return call({ system, messages: history.slice(-14), json: false, max: 1000 }, signal);
+}
+
+/** Lo que el Cogitador sabe del cadete (en partida libre la comisaria lo estudia siempre, dirija o no al rival). */
+function dossierFor(g: Game, budget = 1400) {
+  if (g.cfg.film) return null;
+  return rivalDossier(g, 'E', [], budget);
 }
 
 /** Lo que el cadete ve ahora mismo: fase y las últimas líneas del juego (la última es la actual). */
@@ -388,10 +404,13 @@ BALANCE DE FASE para tu cadete (hablas siempre). Acaba de terminar una fase y en
 Si hubo una sinergia, estratagema o pacto decisivo, menciónalo en media frase.
 ${deepseekRival ? 'Tú diriges también al rival: explica tus jugadas con honestidad, pero no reveles tus planes futuros (como mucho, una pista).' : 'El rival lo mueve el motor clásico de la simulación.'}
 MUY BREVE: 2 o 3 frases cortas, de 25 a 60 palabras en total (se lee y se oye en voz alta mientras la partida sigue). En tu personaje pero centrada en la estrategia; nunca coordenadas (di "en su flanco derecho", "a 14 pulgadas de tus Havocs"); no inventes cifras ni reglas; sin identificadores internos; puedes usar **negritas**.
-Responde SOLO JSON: {"texto": "..."}`;
-    const user = JSON.stringify({ evento: event, ahora_en_pantalla: onScreen(g, mem), chat_reciente: history.slice(-6).map((m) => `${m.role === 'user' ? 'Cadete' : 'Tú'}: ${m.content.slice(0, 300)}`), estado: battleState(g, mem), detalle: extra });
-    const out = await call({ system, user, json: true, max: 400 }, signal);
+${ARCHIVO_RULES}
+${IMPLACABLE}
+Responde SOLO JSON: {"valoracion": "...", "etiquetas": ["..."], "contramedidas_usadas": [], "texto": "..."}`;
+    const user = JSON.stringify({ evento: event, ahora_en_pantalla: onScreen(g, mem), chat_reciente: history.slice(-6).map((m) => `${m.role === 'user' ? 'Cadete' : 'Tú'}: ${m.content.slice(0, 300)}`), estado: battleState(g, mem), detalle: extra, archivo: dossierFor(g, 1200) ?? undefined });
+    const out = await call({ system, user, json: true, max: 550 }, signal);
     const j = JSON.parse(out) as { texto?: string };
+    noteFor(g, 'E', 'balance de fase', j);
     return typeof j.texto === 'string' && j.texto.trim() ? j.texto.trim() : null;
   }
   const system = `${PERSONA}
@@ -403,9 +422,12 @@ REGLA DE SILENCIO: mira "chat_reciente". Si tus últimos mensajes ya cubren lo e
 ${deepseekRival ? 'En esta simulación TÚ diriges también al rival: comenta tus jugadas con orgullo, pero no reveles tus planes futuros (como mucho, una pista críptica).' : 'El rival lo mueve el motor clásico de la simulación.'}
 Cuando hables: UNA o DOS frases cortas (de 10 a 40 palabras), al grano y en contexto, como un apunte al oído; en tu personaje, nunca coordenadas (di "en su flanco derecho", "a 14 pulgadas de tus Havocs"), con números de los datos (no inventes cifras ni reglas), sin identificadores internos; puedes usar **negritas**. Si hay un choque en juego, da la cifra clave de "simulaciones_exactas" (p. ej. "62% de carga, unas 4 bajas").
 Antes de decidir, escribe en "novedad" qué aporta este evento que NO esté ya en "chat_reciente" (o "nada"). Si novedad es "nada" o algo menor, hablar = false. "comentarios_en_esta_fase" te dice cuántas veces has hablado ya en esta fase: con 2 o más, solo hablas por algo importante (una tirada muy llamativa, una baja, un error grave, una amenaza nueva).
-Responde SOLO JSON: {"novedad": "...", "hablar": true|false, "texto": "..."}`;
-  const user = JSON.stringify({ evento: event, ahora_en_pantalla: onScreen(g, mem), comentarios_en_esta_fase: spokenThisPhase, chat_reciente: history.slice(-8).map((m) => `${m.role === 'user' ? 'Cadete' : 'Tú'}: ${m.content.slice(0, 300)}`), estado: battleState(g, mem), detalle: extra });
-  const out = await call({ system, user, json: true, max: 300 }, signal);
+${ARCHIVO_RULES}
+${IMPLACABLE} Un dato del archivo que el cadete está repitiendo AHORA es motivo de sobra para hablar.
+Responde SOLO JSON: {"valoracion": "...", "etiquetas": ["..."], "contramedidas_usadas": [], "novedad": "...", "hablar": true|false, "texto": "..."}`;
+  const user = JSON.stringify({ evento: event, ahora_en_pantalla: onScreen(g, mem), comentarios_en_esta_fase: spokenThisPhase, chat_reciente: history.slice(-8).map((m) => `${m.role === 'user' ? 'Cadete' : 'Tú'}: ${m.content.slice(0, 300)}`), estado: battleState(g, mem), detalle: extra, archivo: dossierFor(g, 1000) ?? undefined });
+  const out = await call({ system, user, json: true, max: 450 }, signal);
   const j = JSON.parse(out) as { hablar?: boolean; texto?: string };
+  noteFor(g, 'E', 'comentario', j);
   return j.hablar && typeof j.texto === 'string' && j.texto.trim() ? j.texto.trim() : null;
 }

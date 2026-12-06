@@ -1,0 +1,257 @@
+// 🧠 EXPEDIENTE: lo que el Archivo Táctico sabe de cada jugador (el cadete, Circe y el Cogitador).
+// Perfil psicológico, mezcla de Dioses del Caos, estadísticas, fortalezas/debilidades/patrones, contramedidas
+// y lo que han pensado las IAs durante las partidas. Se pueden borrar las entradas injustas.
+import { useEffect, useState } from 'react';
+import { archive, Axes, dominantGod, Entry, GOD_TITLE, hideEntry, Kind, loadArchive, onArchive, Player, PLAYER_NAME, Stats, wipeArchive } from './archivo';
+
+const GODS: { k: 'khorne' | 'tzeentch' | 'nurgle' | 'slaanesh'; name: string; color: string; sign: string }[] = [
+  { k: 'khorne', name: 'Khorne', color: '#dc2626', sign: '🩸' },
+  { k: 'tzeentch', name: 'Tzeentch', color: '#3b82f6', sign: '🜁' },
+  { k: 'nurgle', name: 'Nurgle', color: '#65a30d', sign: '☣' },
+  { k: 'slaanesh', name: 'Slaanesh', color: '#d946ef', sign: '✧' },
+];
+const AXES: { k: keyof Axes; name: string; hint: string }[] = [
+  { k: 'agresion', name: 'Agresión', hint: 'cargas por turno, cuánto adelanta el ejército, avances' },
+  { k: 'riesgo', name: 'Riesgo', hint: 'cargas con menos del 40 %, Pactos Oscuros, avances' },
+  { k: 'paciencia', name: 'Paciencia', hint: 'contención en la ronda 1, Reserva, PM guardados' },
+  { k: 'objetivos', name: 'Disciplina de objetivos', hint: 'objetivos controlados al acabar su turno' },
+  { k: 'adaptabilidad', name: 'Adaptabilidad', hint: 'cambia de conducta según el marcador; estratagemas' },
+  { k: 'tilt', name: 'Tilt', hint: '50 = sereno; más alto = se lanza tras perder una unidad' },
+];
+const KIND: Record<Kind, { label: string; color: string }> = {
+  fortaleza: { label: 'Fortaleza', color: 'text-emerald-300 border-emerald-500/40' },
+  debilidad: { label: 'Debilidad', color: 'text-red-300 border-red-500/40' },
+  patron: { label: 'Patrón', color: 'text-amber-300 border-amber-500/40' },
+  leccion: { label: 'Lección', color: 'text-sky-300 border-sky-500/40' },
+  contramedida: { label: 'Contramedida', color: 'text-fuchsia-300 border-fuchsia-500/40' },
+};
+const PLAYERS: Player[] = ['cadete', 'circe', 'cogitador'];
+const TITLE: Record<Player, string> = { cadete: 'Tú, cadete', circe: 'Circe', cogitador: 'El Cogitador' };
+
+function Bar({ v, color = '#f59e0b' }: { v: number; color?: string }) {
+  return (
+    <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
+      <div className="h-full rounded-full transition-all duration-700" style={{ width: `${Math.max(2, v)}%`, background: color }} />
+    </div>
+  );
+}
+
+function Tile({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  return (
+    <div className="rounded-lg border border-white/10 bg-black/30 px-3 py-2" title={hint}>
+      <div className="text-[10px] uppercase tracking-wider text-slate-400">{label}</div>
+      <div className="font-mono text-lg font-bold text-slate-100">{value}</div>
+    </div>
+  );
+}
+
+const pct = (x: number) => `${Math.round(x * 100)} %`;
+
+function StatTiles({ st }: { st: Stats }) {
+  const r = (a: number, b: number) => (b ? `${a}/${b}` : '—');
+  return (
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <Tile label="Partidas" value={`${st.games}`} hint={`${st.wins} victorias, ${st.losses} derrotas`} />
+      <Tile label="Victorias" value={st.games ? pct(st.wins / st.games) : '—'} />
+      <Tile label="Cargas logradas" value={r(st.chargeOk, st.charges)} />
+      <Tile label="Cargas < 40 %" value={r(st.risky, st.charges)} hint="cargas con menos del 40 % de probabilidad" />
+      <Tile label="Avance medio" value={pct(st.fwd)} hint="cuánto cruza la mesa al acabar su turno" />
+      <Tile label="A cubierto" value={pct(st.cover)} hint="unidades en ruinas al acabar su turno" />
+      <Tile label="Objetivos" value={`${st.held.toFixed(1)}/5`} hint="objetivos controlados al acabar su turno" />
+      <Tile label="PM sin gastar" value={st.cpLeft.toFixed(1)} hint="PM que le quedan al acabar su turno" />
+      <Tile label="Fuego concentrado" value={`${st.focus}`} hint="ataques por objetivo distinto en cada fase" />
+      <Tile label="Estratagemas" value={`${st.strats}`} />
+      <Tile label="Pactos Oscuros" value={`${st.pacts}`} />
+      <Tile label="Reserva inicial" value={pct(st.reserveR1)} />
+      <Tile label="Despliegue N/C/S" value={st.deploy.join('/')} hint="unidades desplegadas al norte, centro y sur" />
+      <Tile label="Bajas propias" value={`${st.lost}`} />
+      {st.think > 0 && <Tile label="Segundos por decisión" value={st.think.toFixed(1)} />}
+      {st.undos > 0 && <Tile label="Deshacer por partida" value={st.undos.toFixed(1)} />}
+    </div>
+  );
+}
+
+function EntryRow({ e, onHide }: { e: Entry; onHide: () => void }) {
+  const k = KIND[e.kind];
+  return (
+    <div className={`group flex items-start gap-2 rounded-lg border bg-black/30 px-3 py-2 ${k.color.split(' ')[1]}`}>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-1.5 text-[10px] uppercase tracking-wider">
+          <span className={`font-bold ${k.color.split(' ')[0]}`}>{k.label}</span>
+          <span className="text-slate-500">{e.src === 'datos' ? '📊 datos' : `🧠 ${e.by ? PLAYER_NAME[e.by] : 'IA'}`}</span>
+          <span className="text-slate-500">n={e.n} · fiabilidad {Math.round(e.conf * 100)} %</span>
+          {e.kind === 'contramedida' && <span className="text-fuchsia-300/80">{e.uses ? `usada ${e.uses} · funcionó ${e.wins ?? 0}` : 'sin probar'}</span>}
+        </div>
+        <div className="mt-0.5 text-sm text-slate-100">{e.text}</div>
+        <div className="mt-1 flex flex-wrap gap-1">
+          {e.tags.map((t) => (
+            <span key={t} className="rounded bg-white/5 px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
+              {t}
+            </span>
+          ))}
+        </div>
+      </div>
+      <button onClick={onHide} className="shrink-0 rounded px-1.5 py-0.5 text-xs text-slate-500 opacity-60 hover:bg-white/10 hover:text-red-300 group-hover:opacity-100" title="Me parece injusto: bórralo">
+        🗑
+      </button>
+    </div>
+  );
+}
+
+export default function Expediente({ onClose }: { onClose: () => void }) {
+  const [, bump] = useState(0);
+  const [who, setWho] = useState<Player>('cadete');
+  const [confirm, setConfirm] = useState(false);
+  useEffect(() => {
+    void loadArchive().then(() => bump((n) => n + 1));
+    return onArchive(() => bump((n) => n + 1));
+  }, []);
+  const db = archive();
+  const pr = db.profiles[who];
+  const st = db.stats[who];
+  const entries = db.entries.filter((e) => e.about === who && !e.hidden).sort((a, b) => b.conf - a.conf);
+  const groups: Kind[] = ['debilidad', 'fortaleza', 'patron', 'leccion', 'contramedida'];
+  const thoughts = db.thoughts.filter((t) => t.about === who).slice(-10).reverse();
+  const god = pr ? dominantGod(pr) : null;
+  return (
+    <div className="fixed inset-0 z-[120] overflow-y-auto bg-black/85 p-4 backdrop-blur-sm" onClick={onClose}>
+      <div className="mx-auto max-w-5xl rounded-2xl border border-white/15 bg-[#0E1318] p-5 text-slate-100 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <div className="flex-1">
+            <div className="font-display text-xs font-bold uppercase tracking-[0.35em] text-slate-400">Archivo Táctico</div>
+            <div className="font-display text-2xl font-bold uppercase tracking-wider text-red-400">🧠 Expediente</div>
+            <div className="text-xs text-slate-400">Lo que las IAs saben de cada jugador. Lo consultan en cada decisión y en cada frase, y lo amplían al acabar cada batalla.</div>
+          </div>
+          <button onClick={onClose} className="rounded-lg border border-white/15 px-3 py-1.5 text-sm hover:bg-white/10">
+            Cerrar ✕
+          </button>
+        </div>
+
+        <div className="mb-4 flex gap-1.5">
+          {PLAYERS.map((p) => (
+            <button key={p} onClick={() => setWho(p)} className={`rounded-lg border px-3 py-1.5 text-sm font-bold ${who === p ? 'border-red-500 bg-red-950/50 text-white' : 'border-white/10 text-slate-300 hover:bg-white/5'}`}>
+              {TITLE[p]}
+              <span className="ml-1.5 text-[11px] font-normal text-slate-400">{db.profiles[p]?.games ?? 0} partidas</span>
+            </button>
+          ))}
+        </div>
+
+        {!pr || !st ? (
+          <div className="rounded-xl border border-dashed border-white/15 p-6 text-center text-slate-400">
+            Aún no hay partidas de {PLAYER_NAME[who]} en el archivo. {who === 'cadete' ? 'Juega una partida libre' : 'Rueda una película'} y aquí aparecerá su perfil.
+          </div>
+        ) : (
+          <div className="grid gap-4 lg:grid-cols-[1fr_1.1fr]">
+            <div className="flex flex-col gap-4">
+              <div className="rounded-xl border border-white/10 bg-black/30 p-4">
+                <div className="mb-1 font-display text-sm font-bold uppercase tracking-wider text-slate-300">Dioses del Caos</div>
+                {god && <div className="mb-3 text-sm text-amber-200">{GOD_TITLE[god]}</div>}
+                <div className="flex flex-col gap-2">
+                  {GODS.map((x) => (
+                    <div key={x.k} className="grid grid-cols-[92px_1fr_44px] items-center gap-2 text-sm">
+                      <span>
+                        {x.sign} {x.name}
+                      </span>
+                      <Bar v={pr.gods[x.k]} color={x.color} />
+                      <span className="text-right font-mono text-slate-200">{pr.gods[x.k]} %</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-black/30 p-4">
+                <div className="mb-1 flex items-baseline justify-between">
+                  <span className="font-display text-sm font-bold uppercase tracking-wider text-slate-300">Perfil psicológico</span>
+                  <span className="text-[11px] text-slate-400">fiabilidad {Math.round(pr.conf * 100)} % · {pr.decisions} jugadas</span>
+                </div>
+                <div className="flex flex-col gap-2">
+                  {AXES.map((a) => (
+                    <div key={a.k} className="grid grid-cols-[150px_1fr_34px] items-center gap-2 text-sm" title={a.hint}>
+                      <span>{a.name}</span>
+                      <Bar v={pr.axes[a.k]} />
+                      <span className="text-right font-mono text-slate-200">{pr.axes[a.k]}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-black/30 p-4">
+                <div className="mb-2 font-display text-sm font-bold uppercase tracking-wider text-slate-300">Estadísticas</div>
+                <StatTiles st={st} />
+                {Object.keys(st.unitDmg).length > 0 && (
+                  <div className="mt-3 text-xs text-slate-400">
+                    Daño medio por partida:{' '}
+                    {Object.entries(st.unitDmg)
+                      .sort((a, b) => b[1] - a[1])
+                      .slice(0, 5)
+                      .map(([u, v]) => `${u} ${v}`)
+                      .join(' · ')}
+                  </div>
+                )}
+              </div>
+            </div>
+            <div className="flex flex-col gap-4">
+              {groups.map((k) => {
+                const xs = entries.filter((e) => e.kind === k);
+                if (!xs.length) return null;
+                return (
+                  <div key={k}>
+                    <div className={`mb-1.5 font-display text-sm font-bold uppercase tracking-wider ${KIND[k].color.split(' ')[0]}`}>
+                      {KIND[k].label === 'Patrón' ? 'Patrones' : KIND[k].label === 'Lección' ? 'Lecciones' : `${KIND[k].label}${k === 'debilidad' ? 'es' : 's'}`} ({xs.length})
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                      {xs.map((e) => (
+                        <EntryRow key={e.id} e={e} onHide={() => hideEntry(e.id)} />
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+              {thoughts.length > 0 && (
+                <div>
+                  <div className="mb-1.5 font-display text-sm font-bold uppercase tracking-wider text-slate-300">Lo que pensaron las IAs (autovaloraciones)</div>
+                  <div className="flex flex-col gap-1.5">
+                    {thoughts.map((t, i) => (
+                      <div key={i} className="rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-sm">
+                        <div className="text-[10px] uppercase tracking-wider text-slate-500">
+                          {PLAYER_NAME[t.by]} · {t.ctx} · {new Date(t.at).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })}
+                        </div>
+                        {t.text && <div className="italic text-slate-200">«{t.text}»</div>}
+                        {t.tags.length > 0 && <div className="mt-0.5 font-mono text-[10px] text-slate-500">quiere consultar: {t.tags.join(' · ')}</div>}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        <div className="mt-5 flex items-center justify-between border-t border-white/10 pt-3 text-xs text-slate-500">
+          <span>
+            {db.games.length} partidas · {db.decs.length} jugadas · {db.entries.length} entradas · guardado en data/archivo.json
+          </span>
+          {confirm ? (
+            <span className="flex items-center gap-2">
+              ¿Borrar todo el archivo?
+              <button
+                onClick={() => {
+                  void wipeArchive();
+                  setConfirm(false);
+                }}
+                className="rounded bg-red-700 px-2 py-1 font-bold text-white hover:bg-red-600"
+              >
+                Sí, borrar
+              </button>
+              <button onClick={() => setConfirm(false)} className="rounded border border-white/15 px-2 py-1 hover:bg-white/10">
+                No
+              </button>
+            </span>
+          ) : (
+            <button onClick={() => setConfirm(true)} className="rounded border border-white/10 px-2 py-1 hover:bg-white/10 hover:text-red-300">
+              Borrar archivo
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -13,3 +13,6 @@ reglamento/
 # credenciales de AWS descargadas: nunca al repo
 *accessKeys*.csv
 *credentials*.csv
+
+# Archivo Táctico de las IAs (perfiles y estadísticas del jugador): solo en local
+data/
