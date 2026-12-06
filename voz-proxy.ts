@@ -13,8 +13,8 @@ export interface PollyEnv {
   engine?: string; // 'standard' (el más barato), 'neural' o 'generative' (la más natural; no en todas las regiones)
 }
 
-type Role = 'cogitador' | 'circe' | 'rival' | 'khorne' | 'tzeentch' | 'nurgle' | 'slaanesh' | 'varn' | 'brandt' | 'austral' | 'grakkuz';
-const ROLES: Role[] = ['cogitador', 'circe', 'rival', 'khorne', 'tzeentch', 'nurgle', 'slaanesh', 'varn', 'brandt', 'austral', 'grakkuz'];
+type Role = 'cogitador' | 'circe' | 'rival' | 'khorne' | 'tzeentch' | 'nurgle' | 'slaanesh' | 'varn' | 'brandt' | 'austral' | 'grakkuz' | 'vhorska';
+const ROLES: Role[] = ['cogitador', 'circe', 'rival', 'khorne', 'tzeentch', 'nurgle', 'slaanesh', 'varn', 'brandt', 'austral', 'grakkuz', 'vhorska'];
 
 // Voces: el Cogitador habla con Enrique (es-ES), Circe con Lucía (aguda, de chica), el comandante rival con Miguel (es-US) y los dioses con voces deformadas
 type Engine = 'standard' | 'neural' | 'generative';
@@ -33,6 +33,7 @@ const VOICES: Record<Engine, Record<Role, { id: string; pitch?: string; rate?: s
     brandt: { id: 'Conchita', pitch: '-6%', rate: '106%' },
     austral: { id: 'Miguel', pitch: '+6%', rate: '94%' },
     grakkuz: { id: 'Miguel', pitch: '-35%', rate: '82%' },
+    vhorska: { id: 'Lucia', pitch: '-18%', rate: '88%' }, // la Señora de la Pira: grave, lenta, ardiente
   },
   neural: {
     cogitador: { id: 'Sergio', rate: '104%' },
@@ -46,6 +47,7 @@ const VOICES: Record<Engine, Record<Role, { id: string; pitch?: string; rate?: s
     brandt: { id: 'Lupe', rate: '106%' },
     austral: { id: 'Andres', rate: '94%' },
     grakkuz: { id: 'Pedro', rate: '82%' },
+    vhorska: { id: 'Lucia', rate: '86%' },
   },
   // generativas: texto plano (sin SSML de tono ni velocidad)
   generative: {
@@ -60,6 +62,7 @@ const VOICES: Record<Engine, Record<Role, { id: string; pitch?: string; rate?: s
     brandt: { id: 'Lupe' },
     austral: { id: 'Andres' },
     grakkuz: { id: 'Pedro' },
+    vhorska: { id: 'Lucia' },
   },
 };
 

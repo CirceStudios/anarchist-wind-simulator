@@ -854,7 +854,7 @@ function ResourceBar({ g, onSys }: { g: GState; onSys: (id: string) => void }) {
           <span
             key={k}
             className="flex shrink-0 items-center gap-1 whitespace-nowrap"
-            title={`${GRES_INFO[k].name}: ${fmt(g.res[k] ?? 0)}\nPor turno: ${net >= 0 ? '+' : ''}${fmt(net)}${stuck ? `\nVarado sin convoy: ${fmt(stuck)}` : ''}`}
+            title={`${GRES_INFO[k].name}: ${fmt(g.res[k] ?? 0)}\nPor turno: ${net >= 0 ? '+' : ''}${fmt(net)}${k === 'oro' && econ.upkeep ? `\n  (producción ${fmt(net + econ.upkeep)} − sueldos y mantenimiento ${fmt(econ.upkeep)}: lo ajusta el presupuesto del Gobierno)` : ''}${stuck ? `\nVarado sin convoy: ${fmt(stuck)}` : ''}`}
           >
             <Foto dir="recursos" k={k} sign={<span>{GRES_INFO[k].sign}</span>} name={GRES_INFO[k].name} className="h-4 w-4" icon />
             <b className="font-mono" style={{ color: GRES_INFO[k].color }}>

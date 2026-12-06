@@ -1,5 +1,7 @@
 // 📡 El Comunicador: canales con los líderes rivales (DeepSeek + Polly), intercepciones entre IAs y doctrinas enemigas.
 import Foto from './Foto';
+import AliadoCanal from './AliadoCanal';
+import { LLAMA_LEADER, st as llamaSt } from './galaxia/llama';
 import { useEffect, useRef, useState } from 'react';
 import {
   answer,
@@ -62,6 +64,7 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
   const firstPending = d.calls.find((c) => c.state === 'pendiente' && !c.mine)?.fac;
   const [fac, setFac] = useState<Rival>(firstPending ?? RIVALS.find((f) => d.rel[f].contact) ?? 'imperio');
   const [tab, setTab] = useState<Tab>('canales');
+  const [ally, setAlly] = useState(!firstPending && !RIVALS.some((f) => d.rel[f].contact)); // sin otros contactos, abre con la aliada
   const [busy, setBusy] = useState(false);
   const [text, setText] = useState('');
   const [kind, setKind] = useState<PKind | ''>('');
@@ -161,6 +164,20 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
         {tab === 'canales' && (
           <div className="flex min-h-0 flex-1">
             <div className="w-64 shrink-0 space-y-2 overflow-y-auto border-r border-white/10 p-2">
+              <button
+                data-tour="aliado"
+                onClick={() => setAlly(true)}
+                className={`block w-full rounded-lg border p-2 text-left ${ally ? 'border-orange-500/70 bg-orange-950/30' : 'border-orange-800/40 hover:bg-white/5'}`}
+              >
+                <div className="flex items-center gap-1 font-bold text-orange-300">
+                  <Foto dir="retratos" k="llama" sign={<span className="text-lg">🔥</span>} name={LLAMA_LEADER} className="h-9 w-9" round /> {LLAMA_LEADER}
+                </div>
+                <div className="text-[10px] text-slate-500">Señora de la guerra de la Llama Negra · tu aliada</div>
+                <div className="mt-1 flex items-center justify-between text-[11px]">
+                  <span className="text-orange-300">Alianza eterna</span>
+                  <span className="font-mono text-slate-400">favor {llamaSt(g).favor}</span>
+                </div>
+              </button>
               {RIVALS.map((f) => {
                 const r = d.rel[f];
                 const p = d.calls.some((c) => c.fac === f && c.state === 'pendiente' && !c.mine);
@@ -168,8 +185,8 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
                   <button
                     key={f}
                     disabled={!r.contact}
-                    onClick={() => setFac(f)}
-                    className={`block w-full rounded-lg border p-2 text-left disabled:opacity-40 ${fac === f ? 'border-red-500/60 bg-red-950/30' : 'border-white/10 hover:bg-white/5'}`}
+                    onClick={() => (setFac(f), setAlly(false))}
+                    className={`block w-full rounded-lg border p-2 text-left disabled:opacity-40 ${fac === f && !ally ? 'border-red-500/60 bg-red-950/30' : 'border-white/10 hover:bg-white/5'}`}
                   >
                     <div className="flex items-center gap-1 font-bold" style={{ color: LEADER[f].color }}>
                       <Foto dir="retratos" k={f} sign={<span className="text-lg">{LEADER[f].sign}</span>} name={LEADER[f].name} className="h-9 w-9" round /> {LEADER[f].name}
@@ -191,112 +208,116 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
                 );
               })}
             </div>
-            <div className="flex min-w-0 flex-1 flex-col">
-              <div className="border-b border-white/10 px-3 py-1.5 text-[11px] text-slate-400">
-                <span style={{ color: TREATY_INFO[rel.treaty].color }}>{TREATY_INFO[rel.treaty].name}</span>: {TREATY_INFO[rel.treaty].text}
-                {(rel.treaty === 'comercio' || rel.treaty === 'alianza') && (
-                  <span className="text-emerald-300">
-                    {' '}
-                    · te da {dipBag(Object.fromEntries(Object.entries(TRADE[fac]).map(([k, v]) => [k, (v ?? 0) * (rel.treaty === 'alianza' ? 2 : 1)])))} por turno
-                  </span>
-                )}
-                <span className="text-slate-500"> · como mucho: {TREATY_INFO[MAX_TREATY[fac]].name.toLowerCase()}</span>
-              </div>
-              <div ref={log} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3 text-[12px]">
-                {!calls.length && <div className="text-slate-500">Canal en silencio. Puedes abrirlo tú abajo.</div>}
-                {calls.map((c) => (
-                  <div key={c.id} className="space-y-1">
-                    <div className="text-center text-[10px] uppercase tracking-wider text-slate-500">
-                      turno {c.turn} · {c.mine ? 'tu llamada' : 'llamada entrante'} · {PKIND[c.p.kind]} · {c.state}
-                    </div>
-                    {c.msgs.map((m, i) => (
-                      <div key={i} className={`flex ${m.who === 'tu' ? 'justify-end' : ''}`}>
-                        <div
-                          className={`max-w-[80%] whitespace-pre-line rounded-lg px-3 py-1.5 ${m.who === 'tu' ? 'bg-red-950/60 text-red-100' : 'border bg-black/40'}`}
-                          style={m.who === 'ellos' ? { borderColor: L.color + '66' } : {}}
-                        >
-                          {m.who === 'ellos' && (
-                            <div className="flex items-center gap-1 text-[10px] font-bold" style={{ color: L.color }}>
-                              <Foto dir="retratos" k={fac} sign={L.sign} name={L.name} className="h-5 w-5" round icon /> {L.name}
-                            </div>
-                          )}
-                          {m.text}
-                        </div>
+            {ally ? (
+              <AliadoCanal g={g} onNotes={onNotes} />
+            ) : (
+              <div className="flex min-w-0 flex-1 flex-col">
+                <div className="border-b border-white/10 px-3 py-1.5 text-[11px] text-slate-400">
+                  <span style={{ color: TREATY_INFO[rel.treaty].color }}>{TREATY_INFO[rel.treaty].name}</span>: {TREATY_INFO[rel.treaty].text}
+                  {(rel.treaty === 'comercio' || rel.treaty === 'alianza') && (
+                    <span className="text-emerald-300">
+                      {' '}
+                      · te da {dipBag(Object.fromEntries(Object.entries(TRADE[fac]).map(([k, v]) => [k, (v ?? 0) * (rel.treaty === 'alianza' ? 2 : 1)])))} por turno
+                    </span>
+                  )}
+                  <span className="text-slate-500"> · como mucho: {TREATY_INFO[MAX_TREATY[fac]].name.toLowerCase()}</span>
+                </div>
+                <div ref={log} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3 text-[12px]">
+                  {!calls.length && <div className="text-slate-500">Canal en silencio. Puedes abrirlo tú abajo.</div>}
+                  {calls.map((c) => (
+                    <div key={c.id} className="space-y-1">
+                      <div className="text-center text-[10px] uppercase tracking-wider text-slate-500">
+                        turno {c.turn} · {c.mine ? 'tu llamada' : 'llamada entrante'} · {PKIND[c.p.kind]} · {c.state}
                       </div>
-                    ))}
-                    {c === pend && !c.msgs.length && <div className="text-slate-500">… estableciendo enlace …</div>}
-                    {c === pend && c.msgs.length > 0 && (
-                      <div className="rounded-lg border border-red-500/40 bg-red-950/20 p-2">
-                        <div className="font-bold text-red-200">Propuesta: {PKIND[c.p.kind]}</div>
-                        <div className="text-[11px] text-slate-300">
-                          {Object.keys(c.p.give).length > 0 && <>Te ofrece: {dipBag(c.p.give)} · </>}
-                          {Object.keys(c.p.take).length > 0 ? <>Te pide: {dipBag(c.p.take)}</> : 'No pide nada.'}
-                          {(c.p.kind === 'tregua' || c.p.kind === 'comercio' || c.p.kind === 'alianza') && <> · {TREATY_INFO[c.p.kind].text}</>}
-                          {c.p.kind === 'ultimatum' && <span className="text-red-300"> · si lo rechazas: guerra y +3 Amenaza</span>}
-                          {c.p.kind === 'informacion' && <> · te revela sistemas de la galaxia</>}
+                      {c.msgs.map((m, i) => (
+                        <div key={i} className={`flex ${m.who === 'tu' ? 'justify-end' : ''}`}>
+                          <div
+                            className={`max-w-[80%] whitespace-pre-line rounded-lg px-3 py-1.5 ${m.who === 'tu' ? 'bg-red-950/60 text-red-100' : 'border bg-black/40'}`}
+                            style={m.who === 'ellos' ? { borderColor: L.color + '66' } : {}}
+                          >
+                            {m.who === 'ellos' && (
+                              <div className="flex items-center gap-1 text-[10px] font-bold" style={{ color: L.color }}>
+                                <Foto dir="retratos" k={fac} sign={L.sign} name={L.name} className="h-5 w-5" round icon /> {L.name}
+                              </div>
+                            )}
+                            {m.text}
+                          </div>
                         </div>
-                        <div className="mt-1 flex gap-2">
-                          <button onClick={() => doAnswer(c, true)} className="rounded bg-emerald-700 px-3 py-0.5 font-bold hover:bg-emerald-600">
-                            Aceptar
-                          </button>
-                          <button onClick={() => doAnswer(c, false)} className="rounded bg-red-800 px-3 py-0.5 font-bold hover:bg-red-700">
-                            Rechazar
-                          </button>
-                          <span className="self-center text-[10px] text-slate-500">o contesta abajo para negociar ({3 - c.replies} réplicas)</span>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-              {rel.contact && (
-                <div className="space-y-1 border-t border-white/10 p-2">
-                  {!pend && (
-                    <div className="flex flex-wrap items-center gap-1 text-[11px]">
-                      <span className="text-slate-400">Proponer:</span>
-                      {opts.map((k) => (
-                        <button
-                          key={k}
-                          onClick={() => setKind(kind === k ? '' : k)}
-                          className={`rounded border px-2 py-0.5 ${kind === k ? 'border-red-400 bg-red-900/40' : 'border-white/15 hover:bg-white/10'}`}
-                        >
-                          {PKIND[k]}
-                        </button>
                       ))}
-                      {kind && kind !== 'romper' && (
-                        <span className="ml-2 text-slate-500">
-                          inclinación: <b className={inclination(g, fac, { kind, give, take }) > 0 ? 'text-red-300' : 'text-red-300'}>{inclination(g, fac, { kind, give, take })}</b>
-                        </span>
+                      {c === pend && !c.msgs.length && <div className="text-slate-500">… estableciendo enlace …</div>}
+                      {c === pend && c.msgs.length > 0 && (
+                        <div className="rounded-lg border border-red-500/40 bg-red-950/20 p-2">
+                          <div className="font-bold text-red-200">Propuesta: {PKIND[c.p.kind]}</div>
+                          <div className="text-[11px] text-slate-300">
+                            {Object.keys(c.p.give).length > 0 && <>Te ofrece: {dipBag(c.p.give)} · </>}
+                            {Object.keys(c.p.take).length > 0 ? <>Te pide: {dipBag(c.p.take)}</> : 'No pide nada.'}
+                            {(c.p.kind === 'tregua' || c.p.kind === 'comercio' || c.p.kind === 'alianza') && <> · {TREATY_INFO[c.p.kind].text}</>}
+                            {c.p.kind === 'ultimatum' && <span className="text-red-300"> · si lo rechazas: guerra y +3 Amenaza</span>}
+                            {c.p.kind === 'informacion' && <> · te revela sistemas de la galaxia</>}
+                          </div>
+                          <div className="mt-1 flex gap-2">
+                            <button onClick={() => doAnswer(c, true)} className="rounded bg-emerald-700 px-3 py-0.5 font-bold hover:bg-emerald-600">
+                              Aceptar
+                            </button>
+                            <button onClick={() => doAnswer(c, false)} className="rounded bg-red-800 px-3 py-0.5 font-bold hover:bg-red-700">
+                              Rechazar
+                            </button>
+                            <span className="self-center text-[10px] text-slate-500">o contesta abajo para negociar ({3 - c.replies} réplicas)</span>
+                          </div>
+                        </div>
                       )}
                     </div>
-                  )}
-                  {!pend && kind && kind !== 'romper' && (
-                    <div className="space-y-1">
-                      <BagPick label="Ofreces" value={give} onChange={setGive} />
-                      {kind === 'intercambio' && <BagPick label="Pides" value={take} onChange={setTake} />}
-                    </div>
-                  )}
-                  <div className="flex gap-1">
-                    <input
-                      value={text}
-                      onChange={(e) => setText(e.target.value)}
-                      onKeyDown={(e) => e.key === 'Enter' && !busy && (pend ? doReply(pend) : kind && doPropose())}
-                      placeholder={pend ? `Contesta a ${L.name}…` : kind ? `Tus palabras para ${L.name} (opcional)…` : 'Elige qué proponer…'}
-                      disabled={busy || (!pend && !kind) || (pend && pend.replies >= 3)}
-                      className="flex-1 rounded bg-black/60 px-2 py-1 text-[12px] disabled:opacity-40"
-                      maxLength={500}
-                    />
-                    <button
-                      disabled={busy || (pend ? !text.trim() || pend.replies >= 3 || !pend.msgs.length : !kind)}
-                      onClick={() => (pend ? doReply(pend) : doPropose())}
-                      className="rounded bg-red-800 px-3 py-1 text-[12px] font-bold hover:bg-red-700 disabled:opacity-40"
-                    >
-                      {busy ? '…' : pend ? 'Responder' : kind === 'romper' ? 'Romper el tratado' : 'Transmitir'}
-                    </button>
-                  </div>
+                  ))}
                 </div>
-              )}
-            </div>
+                {rel.contact && (
+                  <div className="space-y-1 border-t border-white/10 p-2">
+                    {!pend && (
+                      <div className="flex flex-wrap items-center gap-1 text-[11px]">
+                        <span className="text-slate-400">Proponer:</span>
+                        {opts.map((k) => (
+                          <button
+                            key={k}
+                            onClick={() => setKind(kind === k ? '' : k)}
+                            className={`rounded border px-2 py-0.5 ${kind === k ? 'border-red-400 bg-red-900/40' : 'border-white/15 hover:bg-white/10'}`}
+                          >
+                            {PKIND[k]}
+                          </button>
+                        ))}
+                        {kind && kind !== 'romper' && (
+                          <span className="ml-2 text-slate-500">
+                            inclinación: <b className={inclination(g, fac, { kind, give, take }) > 0 ? 'text-red-300' : 'text-red-300'}>{inclination(g, fac, { kind, give, take })}</b>
+                          </span>
+                        )}
+                      </div>
+                    )}
+                    {!pend && kind && kind !== 'romper' && (
+                      <div className="space-y-1">
+                        <BagPick label="Ofreces" value={give} onChange={setGive} />
+                        {kind === 'intercambio' && <BagPick label="Pides" value={take} onChange={setTake} />}
+                      </div>
+                    )}
+                    <div className="flex gap-1">
+                      <input
+                        value={text}
+                        onChange={(e) => setText(e.target.value)}
+                        onKeyDown={(e) => e.key === 'Enter' && !busy && (pend ? doReply(pend) : kind && doPropose())}
+                        placeholder={pend ? `Contesta a ${L.name}…` : kind ? `Tus palabras para ${L.name} (opcional)…` : 'Elige qué proponer…'}
+                        disabled={busy || (!pend && !kind) || (pend && pend.replies >= 3)}
+                        className="flex-1 rounded bg-black/60 px-2 py-1 text-[12px] disabled:opacity-40"
+                        maxLength={500}
+                      />
+                      <button
+                        disabled={busy || (pend ? !text.trim() || pend.replies >= 3 || !pend.msgs.length : !kind)}
+                        onClick={() => (pend ? doReply(pend) : doPropose())}
+                        className="rounded bg-red-800 px-3 py-1 text-[12px] font-bold hover:bg-red-700 disabled:opacity-40"
+                      >
+                        {busy ? '…' : pend ? 'Responder' : kind === 'romper' ? 'Romper el tratado' : 'Transmitir'}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
 

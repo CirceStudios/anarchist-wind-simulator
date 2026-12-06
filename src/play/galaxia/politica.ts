@@ -17,6 +17,8 @@ import { fl, PATROL_NAME, SHIPS, type ShipCls } from './flotas';
 import { emp, researchSources } from './empireo';
 import { obras } from './obras';
 import { lg, piracy, suppression } from './logistica';
+import { dip, type Rival } from './diplomacia';
+import { talkedToLlama } from './llama';
 
 type Bag = Partial<Record<GRes, number>>;
 export type Agenda = 'pan' | 'bienes' | 'moral' | 'ciencia' | 'guerra' | 'templos' | 'defensa' | 'expansion';
@@ -42,10 +44,10 @@ export const BUDGET_NAME: Record<BudgetKey, string> = {
   flota_militar: 'Flota militar',
   tropas: 'Tropas',
 };
-const WAGE = 0.05; // oro por unidad de mano de obra empleada
-const UPKEEP_CIVIL = 15;
-const UPKEEP_ARMADA = 10; // por punto de Armada
-const UPKEEP_TROOP = 10;
+const WAGE = 0.1; // oro por unidad de mano de obra empleada
+const UPKEEP_CIVIL = 30;
+const UPKEEP_ARMADA = 20; // por punto de Armada
+const UPKEEP_TROOP = 20;
 
 export type PactId = 'guillotina' | 'armas' | 'cimientos' | 'ofrenda';
 export const PACTS: Record<PactId, { name: string; sign: string; text: string; labor: number; cd: number; prefer: 'burocratas' | 'ceos' }> = {
@@ -83,7 +85,7 @@ export interface Demand {
 export interface Mission {
   id: string;
   guild: string;
-  kind: 'conquistar' | 'patrulla' | 'golpe' | 'excavar' | 'colonizar';
+  kind: 'conquistar' | 'patrulla' | 'golpe' | 'excavar' | 'colonizar' | 'contacto' | 'explorar' | 'convoy';
   target: string; // sistema, patrulla o facción
   title: string;
   text: string;
@@ -104,6 +106,7 @@ export interface PolState {
   budget: Record<BudgetKey, number>;
   synd: Demand[];
   missions: Mission[];
+  starter?: boolean; // encargos de bienvenida ya ofrecidos
   pacts: Partial<Record<PactId, number>>; // último turno usado
   strata: { burocratas: number; ceos: number };
   arsenal: number; // mejores armas de los sindicatos
@@ -382,6 +385,12 @@ function missionDone(g: GState, m: Mission): boolean {
       return !!lg(g).sites[m.target]?.done;
     case 'colonizar':
       return mineSys(g).length > (m.base ?? 0);
+    case 'contacto':
+      return m.target === 'llama' ? talkedToLlama(g) : !!dip(g).rel[m.target as Rival]?.contact;
+    case 'explorar':
+      return g.explored.length >= (m.base ?? 0) + 3;
+    case 'convoy':
+      return fl(g).fleets.some((f) => !!f.convoy);
   }
 }
 function newMission(g: GState, c: Cand): Mission {
@@ -401,6 +410,35 @@ function newMission(g: GState, c: Cand): Mission {
     base: c.kind === 'golpe' ? (p.wins[c.target] ?? 0) : c.kind === 'colonizar' ? mineSys(g).length : undefined,
     state: 'activa',
   };
+}
+
+/** Encargos de bienvenida: los gremios pagan en oro por los primeros pasos del Rey (al empezar, o en partidas jóvenes). */
+export function seedStarters(g: GState, notes: string[] = []) {
+  const p = pol(g);
+  if (!p.starter && g.turn <= 10) {
+    p.starter = true;
+    const W = (guild: number, kind: Mission['kind'], target: string, title: string, text: string, oro: number, base?: number): Mission => ({
+      id: `m${p.next++}`,
+      guild: GREMIOS[guild],
+      kind,
+      target,
+      title,
+      text,
+      until: g.turn + 30,
+      reward: x100({ oro }),
+      base,
+      state: 'activa',
+    });
+    const starters = [
+      W(3, 'contacto', 'llama', 'Habla con la Señora de la Pira (📡 Comunicador)', 'Los contrabandistas quieren saber si la alianza con la Llama Negra es firme. Abre el canal y háblale.', 10),
+      W(0, 'contacto', 'orkos', 'Establece contacto con los orkos', 'Los saqueadores quieren venderles chatarra a los pielesverdes. Explora uno de sus sistemas para abrir canal.', 20),
+      W(1, 'explorar', '', 'Explora tres sistemas más', 'Los cartógrafos pagan por cada estrella nueva en sus mapas. Lanza sondas o mueve flotas.', 15, g.explored.length),
+      W(3, 'convoy', '', 'Monta tu primer convoy', 'Sin rutas de suministro no hay comercio. Ordena a un carguero un convoy entre dos mundos.', 15),
+      W(2, 'colonizar', '', 'Funda un segundo mundo libre', 'La Cofradía necesita otro puerto. Coloniza un sistema libre con una nave colonia.', 25, mineSys(g).length),
+    ];
+    p.missions.push(...starters);
+    notes.push(`📜 Los gremios te ofrecen ${starters.length} encargos de bienvenida pagados en oro: míralos en ⚖ Gobierno → Misiones.`);
+  }
 }
 
 // ───────── fin de turno ─────────
@@ -494,6 +532,7 @@ export function politicsTurn(g: GState, turnNotes: string[]): string[] {
     }
   }
   p.missions = p.missions.filter((m) => m.state === 'activa' || g.turn - m.until < 10);
+  seedStarters(g, notes);
   if (g.turn >= 3 && g.turn % 10 === 3 && p.missions.filter((m) => m.state === 'activa').length < 2) {
     const cands = missionCands(g);
     if (cands.length) {

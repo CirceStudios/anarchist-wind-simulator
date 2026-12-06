@@ -3,7 +3,7 @@
 // asignados), que sale de las colonias y de los voluntarios a la causa anarquista. Las colonias comen y beben.
 // Lo producido se guarda en el almacén del sistema; solo llega a tu reserva central si el sistema está unido a
 // Roca Negra por sistemas tuyos (red interna). Lo demás tendrá que viajar en convoyes (fase D).
-import { budgetMult, govMult } from './politica';
+import { budgetMult, govMult, upkeepOf } from './politica';
 import { civilTurn, drawLocal } from './logistica';
 import { other, PLANET_TYPES, type Body, type Sys } from './gen';
 import { sysProdMult } from './obras';
@@ -537,8 +537,11 @@ export function economy(g: GState) {
     const v = (income[k] ?? 0) - (eats[k] ?? 0);
     if (v) net_[k] = v;
   }
+  // el oro también paga sueldos, flotas y tropas según el presupuesto del Gobierno
+  const upkeep = upkeepOf(g).total;
+  if (upkeep) net_.oro = (net_.oro ?? 0) - upkeep;
   workers = Math.round(workers * workersMult(g)) + workersFlat(g);
-  return { income, stranded, eats, net: net_, workers, laborFree: eco(g).labor, laborUsed: laborUsed(g), network: net };
+  return { income, stranded, eats, net: net_, upkeep, workers, laborFree: eco(g).labor, laborUsed: laborUsed(g), network: net };
 }
 
 /** Fin de turno: producción, consumo, voluntarios. Devuelve notas. */

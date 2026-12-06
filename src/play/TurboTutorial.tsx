@@ -111,7 +111,7 @@ const STEPS: Step[] = [
   {
     title: 'El Comunicador',
     target: 'comms',
-    text: 'Abre el Comunicador. Cuando contactes con el Imperio, los t’au o los orkos, sus líderes te llamarán. Cada partida tienen otro carácter: uno es paranoico, otro codicioso, otro traicionero. Recuerdan lo que les haces. Y conspiran.',
+    text: 'Abre el Comunicador. Cuando contactes con el Imperio, los t’au o los orkos, sus líderes te llamarán. Cada partida tienen otro carácter: uno es paranoico, otro codicioso, otro traicionero. Recuerdan lo que les haces. Y conspiran. Arriba del todo tienes a tu aliada desde el primer turno, la Señora de la Pira Vhorska: háblale, regálale oro para ganar su favor y pídele suministros de guerra cuando aprieten.',
     check: (_g, ui) => ui.comms,
   },
   {

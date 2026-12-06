@@ -5,7 +5,7 @@ import { obrasTurn } from './obras';
 import { ECO, fmt, x100 } from './escala';
 import { guerraSnapshot, guerraTurn } from './guerra';
 import { tallerTurn } from './taller';
-import { politicsSnapshot, politicsTurn } from './politica';
+import { politicsSnapshot, politicsTurn, seedStarters } from './politica';
 import { logisticsSnapshot, logisticsTurn, watchEyes } from './logistica';
 import { llamaSnapshot, llamaSystems, llamaTurn, seedLlama } from './llama';
 import { asesorTurn } from './asesor';
@@ -115,6 +115,7 @@ export function startGalaxy(seed = Math.floor(Math.random() * 2 ** 31)): GState 
   seedFleets(g);
   seedLlama(g);
   refreshFog(g);
+  seedStarters(g); // encargos de bienvenida de los gremios (oro)
   log(g, 'sistema', `Roca Negra. Un asteroide hueco en un sector perdido, rodeado por la zona muerta. Más allá, el Imperio, los T'au y los orkos. Galaxia ${seed}: ${gal.systems.length} sistemas.`);
   save();
   return g;
