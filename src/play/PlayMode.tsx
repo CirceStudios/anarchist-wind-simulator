@@ -12,6 +12,7 @@ import { backfill, ingest, learnAbout, loadArchive, setLiveSession } from './arc
 import Expediente from './Expediente';
 import Templo from './Templo';
 import Cruzada from './Cruzada';
+import Inicio from './Inicio';
 import { briefing, resolveBattle } from './cruzada';
 import { boonLabel, consumeBoons, GOD_INFO, GODS, judge, loadTemple, Verdict } from './templo';
 import { recordVeterans, vetsForBattle } from './veteranos';
@@ -156,6 +157,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
   const [vetNotes, setVetNotes] = useState<string[]>([]); // ascensos, caídos y disformidad de la última batalla
   const [crusadeNotes, setCrusadeNotes] = useState<string[]>([]); // lo que la batalla cambia en la Cruzada
   const [cruzada, setCruzada] = useState(false); // pantalla de la Cruzada abierta
+  const [home, setHome] = useState(true); // pantalla de inicio (Escaramuza · Cruzada · cargar)
   // el tablero cabe entero: en pantalla ancha se mide el hueco que queda y se ajusta el ancho a 60×44
   const boardBox = useRef<HTMLDivElement>(null);
   const [boardFit, setBoardFit] = useState<number | null>(null);
@@ -727,36 +729,41 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
             }}
           />
         )}
-        <Setup
-          onCrusade={() => setCruzada(true)}
-          chronicle={chronicle}
-          difficulty={difficulty}
-          setDifficulty={setDifficulty}
-          config={config}
-          setConfig={setConfig}
-          saved={saved}
-          onResume={resume}
-          onDiscard={() => {
-            clearCurrent();
-            setSaved(null);
-          }}
-          replays={replays}
-          onWatch={watch}
-          onStart={() => start()}
-          onFilm={startFilm}
-          films={films}
-          onForgetFilms={() => {
-            forgetFilms();
-            setFilms(loadFilms());
-          }}
-          onExit={onExit}
-          onAdvanced={onAdvanced}
-          onRename={(id, name) => {
-            const ch = { ...chronicle, units: { ...chronicle.units, [id]: { ...chronicle.units[id], name } } };
-            saveChronicle(ch);
-            setChronicle(ch);
-          }}
-        />
+        {home ? (
+          <Inicio onSkirmish={() => setHome(false)} onCrusade={() => setCruzada(true)} canResume={!!saved} onResume={resume} />
+        ) : (
+          <Setup
+            onHome={() => setHome(true)}
+            onCrusade={() => setCruzada(true)}
+            chronicle={chronicle}
+            difficulty={difficulty}
+            setDifficulty={setDifficulty}
+            config={config}
+            setConfig={setConfig}
+            saved={saved}
+            onResume={resume}
+            onDiscard={() => {
+              clearCurrent();
+              setSaved(null);
+            }}
+            replays={replays}
+            onWatch={watch}
+            onStart={() => start()}
+            onFilm={startFilm}
+            films={films}
+            onForgetFilms={() => {
+              forgetFilms();
+              setFilms(loadFilms());
+            }}
+            onExit={onExit}
+            onAdvanced={onAdvanced}
+            onRename={(id, name) => {
+              const ch = { ...chronicle, units: { ...chronicle.units, [id]: { ...chronicle.units[id], name } } };
+              saveChronicle(ch);
+              setChronicle(ch);
+            }}
+          />
+        )}
       </>
     );
   }
@@ -1395,6 +1402,7 @@ function Setup({
   onExit,
   onAdvanced,
   onRename,
+  onHome,
 }: {
   onCrusade: () => void;
   chronicle: Chronicle;
@@ -1414,6 +1422,7 @@ function Setup({
   onExit: () => void;
   onAdvanced?: () => void;
   onRename: (id: string, name: string) => void;
+  onHome: () => void;
 }) {
   const b = chronicle.battles;
   const wins = b.filter((x) => x.result === 'victoria').length;
@@ -1436,6 +1445,9 @@ function Setup({
             </div>
           </div>
           <div className="relative flex flex-wrap justify-end gap-2">
+            <button onClick={onHome} className="rounded-lg border border-white/15 bg-black/50 px-3 py-1.5 text-sm text-slate-200 hover:bg-white/10" title="Volver a la pantalla de inicio">
+              ← Inicio
+            </button>
             <button
               onClick={() => setExpediente(true)}
               className="rounded-lg border border-red-500/50 bg-red-950/70 px-3 py-1.5 text-sm font-bold text-red-200 hover:bg-red-900"

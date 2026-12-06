@@ -1,7 +1,7 @@
 // Archivo Táctico en el servidor local: data/archivo.json (fuera de git).
 // GET /api/archivo → el archivo entero · PUT /api/archivo → lo reemplaza (escritura atómica) · DELETE → lo borra.
 // Así sobrevive a borrar la caché del navegador y lo comparten todos los navegadores de este equipo.
-import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'fs';
 import type { IncomingMessage, ServerResponse } from 'http';
 import path from 'path';
 import type { Plugin } from 'vite';
@@ -97,22 +97,99 @@ export function archivoProxy(root: string): Plugin {
       return send(res, 500, JSON.stringify({ error: e instanceof Error ? e.message : 'error' }));
     }
   };
-  return {
-    name: 'archivo-proxy',
-    configureServer: (server) => void server.middlewares.use(handler),
-    configurePreviewServer: (server) => void server.middlewares.use(handler),
-  };
+  return { name: 'archivo-proxy', configureServer: (server) => void server.middlewares.use(handler), configurePreviewServer: (server) => void server.middlewares.use(handler) };
 }
 
 /**
  * Estado del Templo y de la Cruzada: data/cruzada.json. Cada guardado lleva un número de revisión: si otra pestaña
  * ha guardado algo más nuevo, se rechaza (409) y se devuelve lo vigente para que esa pestaña se ponga al día.
  */
+type Slot = { v: 1; rev: number; slot?: string; name?: string; updated?: number; crusade?: unknown };
 export function cruzadaProxy(root: string): Plugin {
   const dir = path.join(root, 'data');
   const file = path.join(dir, 'cruzada.json');
+  const slots = path.join(dir, 'cruzadas');
+  const readJson = (f: string) => (existsSync(f) ? (JSON.parse(readFileSync(f, 'utf8')) as Slot | null) : null);
+  const writeJson = (f: string, j: unknown) => {
+    mkdirSync(path.dirname(f), { recursive: true });
+    writeFileSync(`${f}.tmp`, JSON.stringify(j), 'utf8');
+    renameSync(`${f}.tmp`, f);
+  };
+  const safe = (id: string) => /^[a-z0-9-]{1,40}$/.test(id);
+  const meta = (j: Slot | null, active: boolean) => {
+    const c = (j?.crusade ?? null) as { turn?: number; owner?: Record<string, string>; victory?: string; lost?: boolean } | null;
+    return {
+      id: j?.slot ?? 'principal',
+      name: j?.name ?? 'Cruzada',
+      active,
+      turn: c?.turn ?? 0,
+      worlds: c?.owner ? Object.values(c.owner).filter((o) => o === 'anarquia').length : 0,
+      started: !!c,
+      ended: c?.victory ? 'victoria' : c?.lost ? 'derrota' : null,
+      updated: j?.updated ?? 0,
+    };
+  };
+  /** Guarda la cruzada activa en su ranura antes de cambiar a otra. */
+  const archive = () => {
+    const cur = readJson(file);
+    if (cur) writeJson(path.join(slots, `${cur.slot ?? 'principal'}.json`), { ...cur, slot: cur.slot ?? 'principal' });
+    return cur;
+  };
+  // Ranuras: GET /api/cruzadas (lista) · POST /api/cruzadas {accion: 'nueva', name} | {accion: 'activar', id} · DELETE /api/cruzadas/<id>
+  const slotHandler = async (req: IncomingMessage, res: ServerResponse) => {
+    const id = decodeURIComponent((req.url ?? '').replace(/^\/api\/cruzadas\/?/, '').split('?')[0]);
+    const cur = readJson(file);
+    const curId = cur?.slot ?? 'principal';
+    if (req.method === 'GET') {
+      const list = existsSync(slots)
+        ? readdirSync(slots)
+            .filter((f) => f.endsWith('.json'))
+            .map((f) => readJson(path.join(slots, f)))
+            .filter((j): j is Slot => !!j && (j.slot ?? 'principal') !== curId)
+            .map((j) => meta(j, false))
+        : [];
+      return send(res, 200, JSON.stringify([...(cur ? [meta(cur, true)] : []), ...list].sort((a, b) => Number(b.active) - Number(a.active) || b.updated - a.updated)));
+    }
+    if (req.method === 'POST') {
+      const j = JSON.parse(await readBody(req)) as { accion?: string; id?: string; name?: string };
+      const rev = (cur?.rev ?? 0) + 1;
+      if (j.accion === 'nueva') {
+        archive();
+        const nid = `c${Date.now().toString(36)}`;
+        const name =
+          String(j.name ?? '')
+            .trim()
+            .slice(0, 40) || `Cruzada ${new Date().toLocaleDateString('es-ES')}`;
+        writeJson(file, { v: 1, rev, slot: nid, name, updated: Date.now() });
+        return send(res, 200, JSON.stringify({ ok: true, id: nid }));
+      }
+      if (j.accion === 'activar' && j.id && safe(j.id)) {
+        if (j.id === curId) return send(res, 200, '{"ok":true}');
+        const target = readJson(path.join(slots, `${j.id}.json`));
+        if (!target) return send(res, 404, '{"error":"no existe"}');
+        archive();
+        writeJson(file, { ...target, rev });
+        return send(res, 200, '{"ok":true}');
+      }
+      return send(res, 400, '{"error":"acción inválida"}');
+    }
+    if (req.method === 'DELETE' && safe(id)) {
+      if (id === curId) return send(res, 409, '{"error":"no se puede borrar la cruzada activa"}');
+      const f = path.join(slots, `${id}.json`);
+      if (existsSync(f)) unlinkSync(f);
+      return send(res, 200, '{"ok":true}');
+    }
+    return send(res, 405, '{"error":"método no permitido"}');
+  };
   const handler = async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
-    if (!req.url?.startsWith('/api/cruzada')) return next();
+    if (req.url?.startsWith('/api/cruzadas')) {
+      try {
+        return await slotHandler(req, res);
+      } catch (e) {
+        return send(res, 500, JSON.stringify({ error: e instanceof Error ? e.message : 'error' }));
+      }
+    }
+    if (req.url !== '/api/cruzada' && !req.url?.startsWith('/api/cruzada?')) return next();
     try {
       if (req.method === 'GET') return send(res, 200, existsSync(file) ? readFileSync(file, 'utf8') : 'null');
       if (req.method === 'PUT') {
@@ -132,9 +209,5 @@ export function cruzadaProxy(root: string): Plugin {
       return send(res, 500, JSON.stringify({ error: e instanceof Error ? e.message : 'error' }));
     }
   };
-  return {
-    name: 'cruzada-proxy',
-    configureServer: (server) => void server.middlewares.use(handler),
-    configurePreviewServer: (server) => void server.middlewares.use(handler),
-  };
+  return { name: 'cruzada-proxy', configureServer: (server) => void server.middlewares.use(handler), configurePreviewServer: (server) => void server.middlewares.use(handler) };
 }

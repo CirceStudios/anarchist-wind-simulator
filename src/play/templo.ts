@@ -55,6 +55,9 @@ export interface CrusadeDoc {
   units?: Record<string, VetUnit>; // tu legión: experiencia, marca, mejoras, secuelas, caídos
   warp?: number; // disformidad acumulada (resucitar caídos; más adelante, la Cruzada)
   crusade?: unknown; // la campaña (fases siguientes)
+  slot?: string; // ranura de guardado (varias cruzadas a la vez)
+  name?: string;
+  updated?: number;
 }
 export interface VetUnit {
   xp: number;
@@ -111,8 +114,10 @@ export function loadTemple(force = false): Promise<CrusadeDoc> {
 
 let timer: ReturnType<typeof setTimeout> | null = null;
 /** Guarda (con una pequeña espera). Cada cambio sube la revisión; si otra pestaña guardó antes, se adopta lo suyo. */
+let inflight: Promise<void> = Promise.resolve();
 export function saveTemple(now = false) {
   doc.rev += 1;
+  doc.updated = Date.now();
   try {
     localStorage.setItem(LS, JSON.stringify(doc));
   } catch {
@@ -131,8 +136,71 @@ export function saveTemple(now = false) {
       /* sin servidor: queda en el navegador */
     }
   };
-  if (now) void put();
-  else timer = setTimeout(put, 800);
+  if (now) inflight = put();
+  else
+    timer = setTimeout(() => {
+      timer = null;
+      inflight = put();
+    }, 800);
+}
+
+/** Antes de cambiar de cruzada: que lo pendiente llegue al servidor. */
+async function flushTemple() {
+  if (timer) {
+    clearTimeout(timer);
+    timer = null;
+    saveTemple(true);
+  }
+  await inflight;
+}
+
+// ───────── ranuras: varias cruzadas guardadas ─────────
+export interface SlotMeta {
+  id: string;
+  name: string;
+  active: boolean;
+  turn: number;
+  worlds: number;
+  started: boolean;
+  ended: 'victoria' | 'derrota' | null;
+  updated: number;
+}
+export async function listCrusades(): Promise<SlotMeta[]> {
+  await flushTemple();
+  try {
+    const r = await fetch('/api/cruzadas', { cache: 'no-store' });
+    return r.ok ? ((await r.json()) as SlotMeta[]) : [];
+  } catch {
+    return [];
+  }
+}
+async function slotAction(body: object): Promise<boolean> {
+  await flushTemple();
+  try {
+    const r = await fetch('/api/cruzadas', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (!r.ok) return false;
+    await loadTemple(true);
+    notify();
+    return true;
+  } catch {
+    return false;
+  }
+}
+/** Nueva cruzada desde cero (legión, Templo y mapa nuevos); la actual queda guardada en su ranura. */
+export const newCrusade = (name?: string) => slotAction({ accion: 'nueva', name });
+/** Cambia a otra cruzada guardada. */
+export const activateCrusade = (id: string) => slotAction({ accion: 'activar', id });
+export async function deleteCrusade(id: string): Promise<boolean> {
+  try {
+    return (await fetch(`/api/cruzadas/${encodeURIComponent(id)}`, { method: 'DELETE' })).ok;
+  } catch {
+    return false;
+  }
+}
+/** Reinicia la cruzada activa desde cero, en la misma ranura. */
+export function restartCrusade() {
+  doc = { ...fresh(), rev: doc.rev, slot: doc.slot, name: doc.name };
+  saveTemple(true);
 }
 
 const clamp = (x: number) => Math.max(0, Math.min(100, Math.round(x)));
@@ -332,7 +400,19 @@ export async function askGods(question: string): Promise<TempleMsg[]> {
     bendiciones_pedidas: doc.blessings,
     ofensas_recientes: doc.offenses.slice(-6).map((o) => ({ dios: o.god, nivel: o.level, motivo: o.why })),
     veredictos: doc.verdicts.slice(-4).map((v) => ({ partida: v.label, favor: v.delta, notas: v.notes })),
-    expediente: prof && st ? { dioses_en_su_estilo: prof.gods, ejes_0_100: prof.axes, partidas: st.games, victorias: st.wins, cargas: `${st.chargeOk}/${st.charges}`, cargas_arriesgadas: st.risky, objetivos_medios: st.held, cobertura: st.cover } : 'aún sin datos',
+    expediente:
+      prof && st
+        ? {
+            dioses_en_su_estilo: prof.gods,
+            ejes_0_100: prof.axes,
+            partidas: st.games,
+            victorias: st.wins,
+            cargas: `${st.chargeOk}/${st.charges}`,
+            cargas_arriesgadas: st.risky,
+            objetivos_medios: st.held,
+            cobertura: st.cover,
+          }
+        : 'aún sin datos',
     conversacion_reciente: doc.chat.slice(-10).map((m) => ({ quien: m.who, texto: m.text })),
   };
   const r = await fetch('/api/cogitador', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ system: SYSTEM, user: JSON.stringify(ctx), max: 1100 }) });

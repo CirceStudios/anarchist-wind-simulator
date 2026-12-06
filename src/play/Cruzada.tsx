@@ -69,7 +69,7 @@ import {
   mapFor,
   Kind,
 } from './cruzada';
-import { loadTemple, onTemple, temple } from './templo';
+import { loadTemple, onTemple, restartCrusade, temple } from './templo';
 import { adm, canAgitate, planetProd, PUREZA_LEVELS, purezaLevel, radioReaches, SD, slotsOf, STRUCTS, WORK_TYPES } from './administracion';
 import { broadcast, buildStruct, buildStructBlock, buyGear, buyUnit, circeUnits, gearBlock, setWorldPolicy, trade, tradeBlock, unitShopBlock } from './cruzada';
 import { buyPrice, GEAR, gearName, gearText, LOT, market, sellPrice, SIEGE_SHOP, siegeName, TRADED, trend } from './comercio';
@@ -1195,7 +1195,9 @@ export default function Cruzada({ onClose, onLaunch }: { onClose: () => void; on
   }, [ready, c?.turn]);
   // la primera vez, el tutorial se abre solo
   useEffect(() => {
-    if (ready && c && !localStorage.getItem(TOUR_KEY)) setTour(true);
+    if (!ready || !c || localStorage.getItem(TOUR_KEY)) return;
+    localStorage.setItem(TOUR_KEY, '1'); // solo la primera vez; después, a demanda con ❓
+    setTour(true);
   }, [ready, !!c]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === 'Escape' && !tour && (menu ? setMenu(null) : side ? setSide(null) : null);
@@ -1320,9 +1322,15 @@ export default function Cruzada({ onClose, onLaunch }: { onClose: () => void; on
           </div>
           <div className="border-t border-white/10 pt-2 text-[11px] uppercase tracking-wider text-slate-400">Rango</div>
           <Rank c={c} />
-          <button onClick={() => confirm('¿Abandonar la Cruzada? Se pierde el mapa, no tu Legión ni el Templo.') && abandonCrusade()} className="pt-1 text-[11px] text-slate-500 hover:text-red-300">
-            abandonar campaña
+          <button
+            onClick={() =>
+              confirm('¿Reiniciar esta cruzada desde cero? Se pierden el mapa, la legión y el Templo de esta cruzada (las demás cruzadas guardadas no se tocan).') && (restartCrusade(), setMenu(null))
+            }
+            className="pt-1 text-[11px] text-slate-500 hover:text-red-300"
+          >
+            ↺ reiniciar esta cruzada
           </button>
+          <div className="text-[10px] text-slate-600">Para empezar otra sin perder esta: pantalla de inicio → 📂 Cargar cruzada.</div>
         </div>
       )}
       {menu === 'recursos' && c && (
@@ -1409,7 +1417,10 @@ export default function Cruzada({ onClose, onLaunch }: { onClose: () => void; on
       <div className="fixed inset-0 z-[120] flex flex-col bg-[#0b1016] text-slate-100">
         {/* barra fina: desplegables */}
         <div className="flex h-11 shrink-0 items-center gap-1 border-b border-white/10 bg-[#0E1318] px-2">
-          <div className="mr-2 font-display text-sm font-bold uppercase tracking-widest text-red-400">🌌 Cruzada{c ? <span className="ml-2 text-slate-400">T{c.turn}</span> : null}</div>
+          <div className="mr-2 max-w-[220px] truncate font-display text-sm font-bold uppercase tracking-widest text-red-400" title={temple().name ?? ''}>
+            🌌 {temple().name ?? 'Cruzada'}
+            {c ? <span className="ml-2 text-slate-400">T{c.turn}</span> : null}
+          </div>
           {c &&
             MENUS.map((m) => (
               <button
