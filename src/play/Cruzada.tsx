@@ -1,10 +1,13 @@
 // 🌌 Pantalla de la Cruzada: mapa del sector (estilo de los tableros: pizarra, rejilla y ámbar), rutas de comercio con
 // sus convoyes, emboscadas, planetas, tus dos legiones, las victorias posibles y el parte de guerra.
 import * as sfx from './sfx';
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { circeTalk, consejo } from './consejo';
 import { PLANS } from './planes';
 import { betrayalChance, dealBlock, dealTargets, DEALS, LD, lastReports, leaderName, leadersAct, leadersDue, liga, ligaTalk, makeDeal, reportHistory, respect, type Report } from './lideres';
-import { speak } from './voice';
+import { setVoiceEnabled, speak, useVoice } from './voice';
+import Tour, { type TourStep } from './Tour';
+import Templo from './Templo';
 import { buyProbe, finalForce, finaleNow, finalSite, forceFor, isProbed, legionOf, odds, orkRound, planBlock, PROBE_COST, quickResolve, useProbe } from './cruzada';
 import type { BattleConfig } from './battle';
 import {
@@ -86,7 +89,7 @@ const H = 74;
 function SectorMap({ c, sel, setSel }: { c: CState; sel: Sel; setSel: (s: Sel) => void }) {
   const routes = allRoutes(c);
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="h-full w-full select-none" style={{ background: '#121921' }}>
+    <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet" className="h-full w-full select-none" data-tour="map">
       <defs>
         <pattern id="cz-g1" width="2" height="2" patternUnits="userSpaceOnUse">
           <path d="M2 0H0V2" fill="none" stroke="rgba(148,163,184,0.06)" strokeWidth="0.08" />
@@ -99,8 +102,9 @@ function SectorMap({ c, sel, setSel }: { c: CState; sel: Sel; setSel: (s: Sel) =
           <stop offset="100%" stopColor="#dc2626" stopOpacity="0" />
         </radialGradient>
       </defs>
-      <rect width={W} height={H} fill="url(#cz-g1)" />
-      <rect width={W} height={H} fill="url(#cz-g6)" />
+      <rect width={W} height={H} fill="#121921" onClick={() => setSel(null)} />
+      <rect width={W} height={H} fill="url(#cz-g1)" pointerEvents="none" />
+      <rect width={W} height={H} fill="url(#cz-g6)" pointerEvents="none" />
       {/* sectores */}
       {[47, 86].map((x) => (
         <line key={x} x1={x} y1={1} x2={x} y2={H - 1} stroke="rgba(217,119,6,0.35)" strokeWidth="0.25" strokeDasharray="1.2 1" />
@@ -150,9 +154,11 @@ function SectorMap({ c, sel, setSel }: { c: CState; sel: Sel; setSel: (s: Sel) =
                 <text y={0.6} fontSize="1.6" textAnchor="middle" fill={isSel ? '#0b1016' : '#F59E0B'}>
                   ⚔
                 </text>
-                <text y={3.4} fontSize="1.25" textAnchor="middle" fill="rgba(245,158,11,0.85)">
-                  {r.name} · {ESCORT_NAME[e]}
-                </text>
+                {isSel && (
+                  <text y={3.4} fontSize="1.25" textAnchor="middle" fill="rgba(245,158,11,0.85)">
+                    {r.name} · {ESCORT_NAME[e]}
+                  </text>
+                )}
               </g>
             )}
           </g>
@@ -494,13 +500,22 @@ const PLANET_KINDS: { k: Kind; sign: string; label: string }[] = [
   { k: 'assault', sign: '⚑', label: 'Asalto planetario' },
 ];
 
+/** Dónde vive cada líder: Varn en su bastión, Brandt en Hespera Prime (o con Varn si la pierde), Austral y Grakkuz en sus capitales. */
+const SEATS: Record<string, string> = { varn: 'varn', brandt: 'hespera', austral: 'korvesa', grakkuz: 'grakkuz' };
+const LEADER_FAC: Record<string, string> = { varn: 'imperio', brandt: 'imperio', austral: 'tau', grakkuz: 'orkos' };
+const seatOf = (c: CState, who: string) => (who === 'brandt' && c.owner.hespera !== 'imperio' ? 'varn' : c.owner[SEATS[who]] === LEADER_FAC[who] ? SEATS[who] : null);
+
 function PlanetMissions({ c, id, launch, assaultBlock: aBlock }: { c: CState; id: string; launch: (over: Partial<BattleConfig>) => void; assaultBlock: string | null }) {
   const owner = c.owner[id];
   const [k, setK] = useState<Kind | null>(null);
   useEffect(() => setK(null), [id]);
   if (owner === 'anarquia') return null;
-  const kinds = owner === 'libre' ? [{ k: 'assault' as Kind, sign: '⚑', label: 'Colonizar' }] : PLANET_KINDS;
-  const blockOf = (x: Kind) => (x === 'assault' ? aBlock : strikeBlock(c, id, x));
+  const leaders = TARGETS.filter((t) => seatOf(c, t.id) === id);
+  const kinds =
+    owner === 'libre' ? [{ k: 'assault' as Kind, sign: '⚑', label: 'Colonizar' }] : [...PLANET_KINDS, ...(leaders.length ? [{ k: 'assassinate' as Kind, sign: '🗡', label: 'Asesinar al líder' }] : [])];
+  const [who, setWho] = useState<string | null>(null);
+  useEffect(() => setWho(null), [id]);
+  const blockOf = (x: Kind) => (x === 'assault' ? aBlock : x === 'assassinate' ? (who ? assassinBlock(c, who) : null) : strikeBlock(c, id, x));
   const sel = k ? kinds.find((x) => x.k === k) : null;
   const force = k ? missionForce(c, id, owner === 'libre' ? 'claim' : k) : null;
   return (
@@ -521,7 +536,33 @@ function PlanetMissions({ c, id, launch, assaultBlock: aBlock }: { c: CState; id
           </button>
         );
       })}
-      {sel && (
+      {k === 'assassinate' && (
+        <div className="mt-1 space-y-1 rounded-md border border-white/10 bg-black/30 p-2 text-[12px]">
+          {leaders.map((x) => {
+            const b = assassinBlock(c, x.id);
+            return (
+              <button
+                key={x.id}
+                disabled={!!b}
+                onClick={() => setWho(x.id)}
+                title={b ?? ''}
+                className={`block w-full rounded border px-2 py-0.5 text-left text-[11px] ${who === x.id ? 'border-red-400 bg-red-950/40' : 'border-white/10 hover:bg-white/5'} disabled:opacity-40`}
+              >
+                🗡 {x.who} · {x.faction}
+                {c.killed?.includes(x.id) ? ' (sucesor)' : ''}
+                {b ? ` · ${b}` : ''}
+              </button>
+            );
+          })}
+          {who && !assassinBlock(c, who) && (
+            <>
+              <Intel c={c} kind="assassinate" target={who} />
+              <ForcePicker c={c} kind="assassinate" target={who} label="🗡 Lanzar la incursión" max={3} />
+            </>
+          )}
+        </div>
+      )}
+      {sel && k !== 'assassinate' && (
         <div className="mt-1 rounded-md border border-white/10 bg-black/30 p-2 text-[12px]">
           <div className="text-slate-300">
             Mapa: <b>{mapFor(c, k!, id)}</b> · Rival: {force?.faction} ({force?.foes.length} unidades)
@@ -545,71 +586,18 @@ function PlanetMissions({ c, id, launch, assaultBlock: aBlock }: { c: CState; id
   );
 }
 
-function Missions({ c, launch }: { c: CState; launch: (over: Partial<BattleConfig>) => void }) {
+/** Tu rango en la Cruzada: abre misiones más duras. */
+function Rank({ c }: { c: CState }) {
   const t = tier(c);
-  const [target, setTarget] = useState<string | null>(null);
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap gap-1">
-        {TIERS.map((x, i) => (
-          <div
-            key={x.name}
-            className={`rounded-lg border px-2 py-1 text-[11px] ${i === t ? 'border-amber-400 bg-amber-500/15 text-amber-100' : i < t ? 'border-emerald-500/40 text-emerald-300' : 'border-white/10 text-slate-500'}`}
-          >
-            <b>
-              {['I', 'II', 'III', 'IV', 'V'][i]} · {x.name}
-            </b>
-            <div>{i <= t ? (i === t ? 'tu rango actual' : 'superado') : `requiere ${x.need}`}</div>
-          </div>
-        ))}
-      </div>
-      <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-        {MISSIONS.map((m) => {
-          const open = !m.soon && t >= m.tier;
-          return (
-            <div key={m.id} className={`rounded-lg border p-2 ${open ? 'border-white/15 bg-black/30' : 'border-white/5 bg-black/10 opacity-50'}`}>
-              <div className="flex items-baseline gap-2">
-                <span>{m.sign}</span>
-                <span className="text-[13px] font-bold">{m.name}</span>
-                <span className="ml-auto text-[10px] text-slate-500">
-                  {['I', 'II', 'III', 'IV', 'V'][m.tier]} · {m.where}
-                </span>
-              </div>
-              <div className="text-[11px] text-slate-400">{m.text}</div>
-              <div className="text-[10px] text-slate-500">
-                Mapa: {m.map}
-                {!open && (m.soon ? ' · final de campaña' : ` · 🔒 ${TIERS[m.tier].name}`)}
-                {open && m.where !== 'facción' && m.where !== '—' && ` · elige ${m.where === 'ruta' ? 'una ruta' : 'un planeta'} en el mapa`}
-              </div>
-              {m.id === 'assassinate' && open && (
-                <div className="mt-1 space-y-1">
-                  {TARGETS.map((x) => {
-                    const b = assassinBlock(c, x.id);
-                    return (
-                      <button
-                        key={x.id}
-                        disabled={!!b}
-                        onClick={() => setTarget(x.id)}
-                        className={`block w-full rounded border px-2 py-0.5 text-left text-[11px] ${target === x.id ? 'border-red-400 bg-red-950/40' : 'border-white/10 hover:bg-white/5'} disabled:opacity-40`}
-                        title={b ?? ''}
-                      >
-                        🗡 {x.who} · {x.faction}
-                        {c.killed?.includes(x.id) ? ' (sucesor)' : ''}
-                      </button>
-                    );
-                  })}
-                  {target && !assassinBlock(c, target) && (
-                    <>
-                      <Intel c={c} kind="assassinate" target={target} />
-                      <ForcePicker c={c} kind="assassinate" target={target} label="🗡 Lanzar la incursión" max={3} />
-                    </>
-                  )}
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
+    <div className="space-y-1">
+      {TIERS.map((x, i) => (
+        <div key={x.name} className={`flex items-baseline gap-2 text-[12px] ${i === t ? 'text-amber-200' : i < t ? 'text-emerald-300' : 'text-slate-500'}`}>
+          <b className="w-6 font-mono">{['I', 'II', 'III', 'IV', 'V'][i]}</b>
+          <span className="flex-1">{x.name}</span>
+          <span className="text-[10px]">{i === t ? '◀ tu rango' : i < t ? '✔' : x.need}</span>
+        </div>
+      ))}
     </div>
   );
 }
@@ -724,12 +712,32 @@ function ReportLine({ r }: { r: Report }) {
 }
 
 function Vox({ c }: { c: CState }) {
+  const hist = reportHistory(c);
+  return (
+    <div>
+      <div className="font-display text-sm font-bold uppercase tracking-wider text-sky-300">📡 Partes interceptados</div>
+      <div className="mb-2 text-[11px] text-slate-400">Cada turno, los cuatro líderes del sector dan sus órdenes, y lo que deciden cambia el mapa de verdad. La Radio Libre lo escucha todo.</div>
+      {hist.length === 0 && <div className="text-[12px] text-slate-500">Aún nada: los primeros partes llegan al terminar tu primer turno.</div>}
+      {hist.map((h) => (
+        <div key={h.turn} className="mb-2">
+          <div className="font-mono text-[11px] text-slate-500">Turno {h.turn}</div>
+          {h.reports.map((r) => (
+            <ReportLine key={r.who} r={r} />
+          ))}
+        </div>
+      ))}
+      {lastReports(c).length === 0 && hist.length > 0 && null}
+    </div>
+  );
+}
+
+/** La Liga Secreta: tratos con los orkos y el vox de Grakkuz (DeepSeek + Polly). */
+function Liga({ c }: { c: CState }) {
   const lg = liga(c);
   const [msg, setMsg] = useState('');
   const [txt, setTxt] = useState('');
   const [busy, setBusy] = useState(false);
   const [targets, setTargets] = useState<Record<string, string>>({});
-  const hist = reportHistory(c);
   const send = async () => {
     const t = txt.trim();
     if (!t || busy) return;
@@ -739,98 +747,139 @@ function Vox({ c }: { c: CState }) {
     speak(r, 'grakkuz');
   };
   return (
-    <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-      <div className="rounded-xl border border-sky-500/30 bg-sky-950/10 p-3">
-        <div className="font-display text-sm font-bold uppercase tracking-wider text-sky-300">📡 Partes interceptados</div>
-        <div className="mb-2 text-[11px] text-slate-400">Cada turno, los cuatro líderes del sector dan sus órdenes, y lo que deciden cambia el mapa de verdad. La Radio Libre lo escucha todo.</div>
-        {hist.length === 0 && <div className="text-[12px] text-slate-500">Aún nada: los primeros partes llegan al terminar tu primer turno.</div>}
-        {hist.map((h) => (
-          <div key={h.turn} className="mb-2">
-            <div className="font-mono text-[11px] text-slate-500">Turno {h.turn}</div>
-            {h.reports.map((r) => (
-              <ReportLine key={r.who} r={r} />
+    <div>
+      {!lg.open ? (
+        <div className="text-[12px] text-slate-400">
+          Los orkos todavía no saben quién eres. Cuando empieces a molestar al Imperio (Amenaza: Molestia) o el Kaudillo te escriba, se abrirá un canal de vox secreto.
+        </div>
+      ) : (
+        <>
+          <div className="mb-1 text-[12px]">
+            Respeto orko: <b className="text-lime-200">{respect(c)}</b>/100 · tratos {lg.deals} · traiciones {lg.betrayals} · riesgo de que incumplan:{' '}
+            <b className="text-red-300">{Math.round(betrayalChance(c) * 100)} %</b>
+            {lg.truce && lg.truce > c.turn ? ` · tributo pagado hasta el turno ${lg.truce}` : ''}
+          </div>
+          <div className="mb-2 text-[11px] text-slate-500">El respeto crece con tus victorias y con los tratos cumplidos. Un orko es un orko: puede quedarse el pago… o venir a por tus almacenes.</div>
+          <div className="space-y-1">
+            {DEALS.map((d) => {
+              const b = dealBlock(c, d);
+              const opts = dealTargets(c, d);
+              const tg = targets[d.id] ?? opts[0]?.id;
+              return (
+                <div key={d.id} className="rounded border border-white/10 bg-black/30 px-2 py-1 text-[12px]">
+                  <div className="flex items-center gap-2">
+                    <b className="text-lime-100">{d.name}</b>
+                    <span className="text-[10px] text-slate-400">{bagText(d.cost)}</span>
+                    {d.target && (
+                      <select
+                        value={tg}
+                        onChange={(e) => setTargets((t) => ({ ...t, [d.id]: e.target.value }))}
+                        className="ml-auto max-w-[180px] rounded border border-white/15 bg-black/60 px-1 text-[11px]"
+                      >
+                        {opts.map((o) => (
+                          <option key={o.id} value={o.id}>
+                            {o.label}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    <button
+                      disabled={!!b}
+                      title={b ?? ''}
+                      onClick={() => setMsg(makeDeal(d.id, tg))}
+                      className={`${d.target ? '' : 'ml-auto'} rounded border border-lime-500/50 px-2 py-0.5 text-[11px] text-lime-200 hover:bg-lime-900/40 disabled:opacity-40`}
+                    >
+                      cerrar trato
+                    </button>
+                  </div>
+                  <div className="text-[10px] text-slate-400">{d.text}</div>
+                </div>
+              );
+            })}
+          </div>
+          {msg && <div className="mt-1 text-[12px] text-lime-200">{msg}</div>}
+          <div className="mt-2 max-h-64 space-y-1 overflow-y-auto rounded border border-white/10 bg-black/40 p-2">
+            {lg.chat.length === 0 && <div className="text-[12px] text-slate-500">Canal abierto. Krrzzt… Di algo.</div>}
+            {lg.chat.map((m, i) => (
+              <div key={i} className={`text-[12px] ${m.who === 'rey' ? 'text-right text-red-200' : 'text-lime-200'}`}>
+                <b>{m.who === 'rey' ? 'Tú' : 'Grakkuz'}:</b> {m.text}
+              </div>
             ))}
+            {busy && <div className="animate-pulse text-[12px] text-lime-300/70">Grakkuz gruñe por el vox…</div>}
+          </div>
+          <div className="mt-1 flex gap-1">
+            <input
+              value={txt}
+              onChange={(e) => setTxt(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && void send()}
+              placeholder="Habla con el Kaudillo…"
+              className="flex-1 rounded border border-white/15 bg-black/60 px-2 py-1 text-[12px]"
+            />
+            <button onClick={() => void send()} disabled={busy || !txt.trim()} className="rounded bg-lime-800 px-3 text-[12px] font-bold disabled:opacity-40">
+              ➤
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Charla con Circe: consejos sobre los próximos movimientos (DeepSeek + Polly). */
+function CirceChat({ c }: { c: CState }) {
+  const [txt, setTxt] = useState('');
+  const [busy, setBusy] = useState(false);
+  const chat = consejo(c);
+  const end = useRef<HTMLDivElement>(null);
+  useEffect(() => end.current?.scrollIntoView({ block: 'end' }), [chat.length, busy]);
+  const send = async (q?: string) => {
+    const t = (q ?? txt).trim();
+    if (!t || busy) return;
+    setTxt('');
+    setBusy(true);
+    const r = await circeTalk(t).finally(() => setBusy(false));
+    speak(r, 'circe');
+  };
+  return (
+    <div className="flex h-full flex-col">
+      <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto">
+        {chat.length === 0 && <div className="text-[12px] text-slate-400">Pregúntale qué atacar, qué comprar, cómo tratar a los orkos… Ella ve todo el mapa.</div>}
+        {chat.map((m, i) => (
+          <div key={i} className={`text-[13px] ${m.who === 'rey' ? 'text-right text-red-200' : 'text-fuchsia-100'}`}>
+            {m.who === 'circe' && (
+              <button onClick={() => speak(m.text, 'circe')} className="mr-1 text-[11px] opacity-60 hover:opacity-100" title="Escuchar">
+                🔊
+              </button>
+            )}
+            {m.text}
           </div>
         ))}
-        {lastReports(c).length === 0 && hist.length > 0 && null}
+        {busy && <div className="animate-pulse text-[12px] text-fuchsia-300/70">Circe piensa…</div>}
+        <div ref={end} />
       </div>
-      <div className="rounded-xl border border-lime-600/40 bg-lime-950/10 p-3">
-        <div className="font-display text-sm font-bold uppercase tracking-wider text-lime-300">🟢 La Liga Secreta</div>
-        {!lg.open ? (
-          <div className="text-[12px] text-slate-400">
-            Los orkos todavía no saben quién eres. Cuando empieces a molestar al Imperio (Amenaza: Molestia) o el Kaudillo te escriba, se abrirá un canal de vox secreto.
-          </div>
-        ) : (
-          <>
-            <div className="mb-1 text-[12px]">
-              Respeto orko: <b className="text-lime-200">{respect(c)}</b>/100 · tratos {lg.deals} · traiciones {lg.betrayals} · riesgo de que incumplan:{' '}
-              <b className="text-red-300">{Math.round(betrayalChance(c) * 100)} %</b>
-              {lg.truce && lg.truce > c.turn ? ` · tributo pagado hasta el turno ${lg.truce}` : ''}
-            </div>
-            <div className="mb-2 text-[11px] text-slate-500">
-              El respeto crece con tus victorias y con los tratos cumplidos. Un orko es un orko: puede quedarse el pago… o venir a por tus almacenes.
-            </div>
-            <div className="space-y-1">
-              {DEALS.map((d) => {
-                const b = dealBlock(c, d);
-                const opts = dealTargets(c, d);
-                const tg = targets[d.id] ?? opts[0]?.id;
-                return (
-                  <div key={d.id} className="rounded border border-white/10 bg-black/30 px-2 py-1 text-[12px]">
-                    <div className="flex items-center gap-2">
-                      <b className="text-lime-100">{d.name}</b>
-                      <span className="text-[10px] text-slate-400">{bagText(d.cost)}</span>
-                      {d.target && (
-                        <select
-                          value={tg}
-                          onChange={(e) => setTargets((t) => ({ ...t, [d.id]: e.target.value }))}
-                          className="ml-auto max-w-[180px] rounded border border-white/15 bg-black/60 px-1 text-[11px]"
-                        >
-                          {opts.map((o) => (
-                            <option key={o.id} value={o.id}>
-                              {o.label}
-                            </option>
-                          ))}
-                        </select>
-                      )}
-                      <button
-                        disabled={!!b}
-                        title={b ?? ''}
-                        onClick={() => setMsg(makeDeal(d.id, tg))}
-                        className={`${d.target ? '' : 'ml-auto'} rounded border border-lime-500/50 px-2 py-0.5 text-[11px] text-lime-200 hover:bg-lime-900/40 disabled:opacity-40`}
-                      >
-                        cerrar trato
-                      </button>
-                    </div>
-                    <div className="text-[10px] text-slate-400">{d.text}</div>
-                  </div>
-                );
-              })}
-            </div>
-            {msg && <div className="mt-1 text-[12px] text-lime-200">{msg}</div>}
-            <div className="mt-2 max-h-64 space-y-1 overflow-y-auto rounded border border-white/10 bg-black/40 p-2">
-              {lg.chat.length === 0 && <div className="text-[12px] text-slate-500">Canal abierto. Krrzzt… Di algo.</div>}
-              {lg.chat.map((m, i) => (
-                <div key={i} className={`text-[12px] ${m.who === 'rey' ? 'text-right text-red-200' : 'text-lime-200'}`}>
-                  <b>{m.who === 'rey' ? 'Tú' : 'Grakkuz'}:</b> {m.text}
-                </div>
-              ))}
-              {busy && <div className="animate-pulse text-[12px] text-lime-300/70">Grakkuz gruñe por el vox…</div>}
-            </div>
-            <div className="mt-1 flex gap-1">
-              <input
-                value={txt}
-                onChange={(e) => setTxt(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && void send()}
-                placeholder="Habla con el Kaudillo…"
-                className="flex-1 rounded border border-white/15 bg-black/60 px-2 py-1 text-[12px]"
-              />
-              <button onClick={() => void send()} disabled={busy || !txt.trim()} className="rounded bg-lime-800 px-3 text-[12px] font-bold disabled:opacity-40">
-                ➤
-              </button>
-            </div>
-          </>
-        )}
+      <div className="mt-2 flex flex-wrap gap-1">
+        {['¿Qué hago ahora?', '¿Qué compro?', '¿Cómo voy hacia el Final?'].map((q) => (
+          <button
+            key={q}
+            disabled={busy}
+            onClick={() => void send(q)}
+            className="rounded-full border border-fuchsia-400/40 px-2 py-0.5 text-[11px] text-fuchsia-200 hover:bg-fuchsia-900/40 disabled:opacity-40"
+          >
+            {q}
+          </button>
+        ))}
+      </div>
+      <div className="mt-1 flex gap-1">
+        <input
+          value={txt}
+          onChange={(e) => setTxt(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && void send()}
+          placeholder="Habla con Circe…"
+          className="flex-1 rounded border border-white/15 bg-black/60 px-2 py-1 text-[12px]"
+        />
+        <button onClick={() => void send()} disabled={busy || !txt.trim()} className="rounded bg-fuchsia-800 px-3 text-[12px] font-bold disabled:opacity-40">
+          ➤
+        </button>
       </div>
     </div>
   );
@@ -1082,6 +1131,20 @@ const LOG_COLOR: Record<string, string> = {
   victoria: 'text-fuchsia-200 font-bold',
 };
 
+type Menu = 'estado' | 'recursos' | 'legiones' | 'admin' | 'comercio' | 'vox' | 'gestas' | 'parte';
+const MENUS: { id: Menu; label: string; w: number }[] = [
+  { id: 'estado', label: '⚑ Estado', w: 340 },
+  { id: 'recursos', label: '⛁ Recursos', w: 360 },
+  { id: 'legiones', label: '⚔ Legiones', w: 640 },
+  { id: 'admin', label: '🏛 Administración', w: 620 },
+  { id: 'comercio', label: '🪙 Comercio', w: 680 },
+  { id: 'vox', label: '📡 Vox', w: 520 },
+  { id: 'gestas', label: '🏆 Gestas', w: 560 },
+  { id: 'parte', label: '📜 Parte', w: 560 },
+];
+type Side = 'sel' | 'circe' | 'grakkuz' | null;
+const TOUR_KEY = 'aw-cruz-tour';
+
 export default function Cruzada({ onClose, onLaunch }: { onClose: () => void; onLaunch: (over: Partial<BattleConfig>) => void }) {
   useEffect(() => {
     sfx.sceneMusic('entropy');
@@ -1089,16 +1152,35 @@ export default function Cruzada({ onClose, onLaunch }: { onClose: () => void; on
   }, []);
   useTick();
   const [ready, setReady] = useState(false);
-  const [sel, setSel] = useState<Sel>(null);
-  const [tab, setTab] = useState<'misiones' | 'vox' | 'admin' | 'comercio' | 'ejercitos' | 'victorias' | 'parte'>('misiones');
+  const [sel, setSelRaw] = useState<Sel>(null);
+  const [side, setSide] = useState<Side>(null);
+  const [menu, setMenu] = useState<Menu | null>(null);
+  const [menuX, setMenuX] = useState(0);
   const [listening, setListening] = useState(false);
   const [fresh, setFresh] = useState<Report[] | null>(null);
+  const [templo, setTemplo] = useState(false);
+  const [tour, setTour] = useState(false);
+  const [music, setMusicOn] = useState(sfx.isMusicOn());
+  const [voiceOk, voiceOn] = useVoice();
+  const btns = useRef<Record<string, HTMLButtonElement | null>>({});
   useEffect(() => void loadTemple().then(() => setReady(true)), []);
   void temple();
   const c = crusade();
   const lv = c ? threatLevel(c.threat) : 0;
   const log = useMemo(() => (c ? [...c.log].reverse() : []), [c, c?.log.length]);
   const [quick, setQuick] = useState<string[] | null>(null);
+  const setSel = (x: Sel) => {
+    setSelRaw(x);
+    setSide(x ? 'sel' : null);
+    setMenu(null);
+  };
+  const openMenu = (m: Menu | null) => {
+    setMenu(m);
+    if (!m) return;
+    const b = btns.current[m]?.getBoundingClientRect();
+    const w = Math.min(MENUS.find((x) => x.id === m)!.w, window.innerWidth - 16);
+    setMenuX(Math.max(8, Math.min(window.innerWidth - w - 8, b ? b.left : 8)));
+  };
   // cada turno nuevo, los líderes de facción dan sus órdenes (DeepSeek) y la Radio Libre intercepta sus partes
   useEffect(() => {
     if (!ready || !c || !leadersDue(c) || listening) return;
@@ -1111,7 +1193,177 @@ export default function Cruzada({ onClose, onLaunch }: { onClose: () => void; on
       })
       .finally(() => setListening(false));
   }, [ready, c?.turn]);
+  // la primera vez, el tutorial se abre solo
+  useEffect(() => {
+    if (ready && c && !localStorage.getItem(TOUR_KEY)) setTour(true);
+  }, [ready, !!c]);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && !tour && (menu ? setMenu(null) : side ? setSide(null) : null);
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [menu, side, tour]);
+  const urgent = !!c && (finaleNow(c) || !!c.defense);
+  const pendingCfg = () => ({
+    scenario: SCENARIOS.findIndex((s) => s.faction === c!.pending!.faction),
+    map: mapFor(c!, c!.pending!.kind, c!.pending!.target) as BattleConfig['map'],
+    army: c!.pending!.army,
+    foes: c!.pending!.foes,
+    crusade: c!.pending!.tag,
+  });
 
+  const steps: TourStep[] = c
+    ? [
+        {
+          target: 'map',
+          title: 'El sector Ceniza-Austral',
+          text: 'Este mapa es tu Cruzada. Tres regiones: los Confines de Varn, del Imperio; la Frontera del Fuego Austral, donde el Imperio y los Tau se matan entre ellos; y los Páramos de Grakkuz, de los orkos. Cada punto es un planeta: rojo, tuyo; dorado, del Imperio; azul, de los Tau; verde, de los orkos; gris, sin dueño.',
+          before: () => setSel(null),
+        },
+        {
+          target: 'map',
+          title: 'Rutas, convoyes y alcance',
+          text: 'Las líneas son rutas de comercio y el puntito que viaja es un convoy. El rombo con espadas marca una emboscada a tu alcance. El círculo ámbar punteado rodea los planetas a los que llegan tus naves. Las barritas bajo un planeta son su guarnición, y la barra roja, su descontento.',
+        },
+        {
+          target: 'side',
+          title: 'Las misiones salen del mapa',
+          text: 'No hay lista de misiones: pulsa un planeta o un rombo y aquí aparece todo lo que puedes hacer allí. Asaltar, saquear, sabotear defensas, bombardear, emitir propaganda pirata, o asesinar a un líder en su capital. Eliges la fuerza, el plan, y quién manda: tú, los dos juntos en dos contra dos, o yo sola. Cada misión consume un turno.',
+          before: () => {
+            const t = PLANETS.find((p) => c.owner[p.id] !== 'anarquia' && planetInReach(c, p.id)) ?? PLANETS.find((p) => p.id === BIRTH)!;
+            setSel({ k: 'planet', id: t.id });
+          },
+        },
+        {
+          target: ['m-estado', 'panel'],
+          title: 'Estado',
+          text: 'Turno, mundos, Amenaza imperial y Pureza Anarquista, y tu rango, que abre misiones más duras. Con Amenaza setenta y cinco llega la Cruzada Imperial. Aquí también puedes abandonar la campaña.',
+          before: () => (setSide(null), openMenu('estado')),
+        },
+        {
+          target: ['m-recursos', 'panel'],
+          title: 'Recursos',
+          text: 'Lo que tienes en los almacenes: ceramita, alimentos, armas, explosivos, oro, diamantes, adamantium y materia oscura. La materia oscura se puede quemar para alimentar la disformidad, que es la moneda del Templo.',
+          before: () => openMenu('recursos'),
+        },
+        {
+          target: ['m-legiones', 'panel'],
+          title: 'Las dos legiones',
+          text: 'Tu legión de asalto y mi legión de asedio. Ves el rango de cada unidad, quién ha caído, y puedes reclutar voluntarios. Lo que muere en batalla, muerto queda, hasta que lo resucites en el Templo.',
+          before: () => openMenu('legiones'),
+        },
+        {
+          target: ['m-admin', 'panel'],
+          title: 'Administración',
+          text: 'Tus mundos libres: estructuras que construir, la política de cada mundo, la producción y la Pureza Anarquista. Se abre cuando conquistas tu primer mundo.',
+          before: () => openMenu('admin'),
+        },
+        {
+          target: ['m-comercio', 'panel'],
+          title: 'Comercio',
+          text: 'El mercado de Ulla Varr: compra unidades para mi legión de asedio, equipo para tus veteranos, sondas demoníacas para espiar guarniciones, y compra y vende recursos. Los precios cambian cada turno.',
+          before: () => openMenu('comercio'),
+        },
+        {
+          target: ['m-vox', 'panel'],
+          title: 'El Vox',
+          text: 'La Radio Libre intercepta cada turno las órdenes de los cuatro líderes del sector. Lo que deciden cambia el mapa de verdad: refuerzos, ofensivas, saqueos.',
+          before: () => openMenu('vox'),
+        },
+        {
+          target: ['m-gestas', 'panel'],
+          title: 'Gestas y el Final',
+          text: 'El único final es conquistar los veinticinco mundos, o perecer quedándote sin ninguno. Las gestas, como la Esfera de Dyson o la Gran Huelga, dan recompensas por el camino.',
+          before: () => openMenu('gestas'),
+        },
+        {
+          target: ['m-parte', 'panel'],
+          title: 'Parte de guerra',
+          text: 'La crónica de la Cruzada, turno a turno: batallas, conquistas, traiciones y todo lo que ha pasado.',
+          before: () => openMenu('parte'),
+        },
+        {
+          target: 'templo',
+          title: 'El Templo',
+          text: 'Desde aquí vas al Templo de los cuatro dioses: pactas bendiciones para la próxima batalla y resucitas a tus caídos con disformidad. Al cerrarlo vuelves a la Cruzada.',
+          before: () => openMenu(null),
+        },
+        { target: 'circe', title: 'Habla conmigo', text: 'Pulsa mi insignia y hablamos: qué atacar, qué comprar, cómo ir hacia el Final. Veo todo el mapa y te contesto en voz alta.' },
+        {
+          target: 'grakkuz',
+          title: 'Los orkos de Grakkuz',
+          text: 'La insignia verde es el vox de la Liga Secreta. Cuando los orkos sepan quién eres, podrás cerrar tratos con Grakkuz y charlar con él. Ojo: es un orko, puede traicionarte.',
+        },
+        {
+          target: 'alertas',
+          title: 'Avisos',
+          text: 'Aquí abajo salen los avisos: batallas a medias, partes interceptados, defensas urgentes y la llegada de la Cruzada Imperial. Púlsalos para actuar.',
+        },
+        { target: 'audio', title: 'Música y voces', text: 'Enciende o apaga la música y las voces.' },
+        { target: ['ayuda', 'cerrar'], title: 'Ayuda y salir', text: 'La interrogación repite este tutorial cuando quieras. La equis vuelve al menú. Y ahora, mi Rey, a por el sector.' },
+      ]
+    : [];
+
+  const drop = (
+    <>
+      {menu === 'estado' && c && (
+        <div className="space-y-2 text-[13px]">
+          <div>
+            Turno <b>{c.turn}</b> · Mundos <b>{mine(c).length}</b>/25 · 🌀 Disformidad <b>{warp()}</b>
+          </div>
+          <div title={THREAT_LEVELS[lv].hint}>
+            Amenaza: <b className={['text-emerald-300', 'text-amber-300', 'text-orange-400', 'text-red-400'][lv]}>{THREAT_LEVELS[lv].name}</b> ({c.threat}/75)
+            <div className="text-[11px] text-slate-500">{THREAT_LEVELS[lv].hint}</div>
+          </div>
+          <div>
+            Pureza Anarquista: <b className={['text-red-400', 'text-orange-400', 'text-slate-200', 'text-emerald-300'][purezaLevel(adm(c).pureza)]}>{PUREZA_LEVELS[purezaLevel(adm(c).pureza)].name}</b>{' '}
+            ({adm(c).pureza})<div className="text-[11px] text-slate-500">{PUREZA_LEVELS[purezaLevel(adm(c).pureza)].hint}</div>
+          </div>
+          <div className="border-t border-white/10 pt-2 text-[11px] uppercase tracking-wider text-slate-400">Rango</div>
+          <Rank c={c} />
+          <button onClick={() => confirm('¿Abandonar la Cruzada? Se pierde el mapa, no tu Legión ni el Templo.') && abandonCrusade()} className="pt-1 text-[11px] text-slate-500 hover:text-red-300">
+            abandonar campaña
+          </button>
+        </div>
+      )}
+      {menu === 'recursos' && c && (
+        <div className="space-y-1">
+          {RES.map((k) => (
+            <div key={k} className="flex items-center gap-2 text-[13px]">
+              <span style={{ color: RES_INFO[k].color }}>{RES_INFO[k].sign}</span>
+              <span className="flex-1">{RES_INFO[k].name}</span>
+              <b className="font-mono">{c.res[k]}</b>
+            </div>
+          ))}
+          <button
+            disabled={c.res.materia < 1}
+            onClick={() => feedWarp(5)}
+            className="mt-2 w-full rounded-lg border border-violet-500/50 px-2 py-1 text-[12px] text-violet-200 hover:bg-violet-900/40 disabled:opacity-40"
+            title="1 de materia oscura → 2 de disformidad"
+          >
+            🌑→🌀 Alimentar la disformidad (5 de materia)
+          </button>
+        </div>
+      )}
+      {menu === 'legiones' && c && <Armies c={c} />}
+      {menu === 'admin' && c && <Admin c={c} />}
+      {menu === 'comercio' && c && <Commerce c={c} />}
+      {menu === 'vox' && c && <Vox c={c} />}
+      {menu === 'gestas' && c && <Victories c={c} />}
+      {menu === 'parte' && c && (
+        <div className="space-y-1">
+          {log.map((l, i) => (
+            <div key={i} className={`text-[13px] ${LOG_COLOR[l.kind] ?? ''}`}>
+              <span className="mr-2 font-mono text-[11px] text-slate-500">T{l.turn}</span>
+              {l.text}
+            </div>
+          ))}
+        </div>
+      )}
+    </>
+  );
+
+  const chip = 'pointer-events-auto rounded-lg border px-3 py-1.5 text-left text-[12px] shadow-lg backdrop-blur';
+  const iconBtn = 'rounded-md px-2 py-1 text-[15px] text-slate-300 hover:bg-white/10';
   return (
     <CruzCtx.Provider
       value={{
@@ -1137,37 +1389,88 @@ export default function Cruzada({ onClose, onLaunch }: { onClose: () => void; on
           </div>
         </div>
       )}
-      <div className="fixed inset-0 z-[120] overflow-y-auto bg-black/90 p-3 backdrop-blur-sm">
-        <div className="mx-auto max-w-[1500px] rounded-2xl border border-amber-700/40 bg-[#0E1318] p-4 text-slate-100 shadow-2xl">
-          <div className="mb-3 flex flex-wrap items-center gap-3">
-            <div className="flex-1">
-              <div className="font-display text-xs font-bold uppercase tracking-[0.35em] text-slate-400">Sector Ceniza-Austral</div>
-              <div className="font-display text-2xl font-bold uppercase tracking-wider text-red-400">🌌 La Cruzada Anarquista</div>
-            </div>
+      {templo && (
+        <div className="relative z-[150]">
+          <Templo onClose={() => setTemplo(false)} />
+        </div>
+      )}
+      {tour && (
+        <Tour
+          steps={steps}
+          voice="circe"
+          onClose={() => {
+            setTour(false);
+            setMenu(null);
+            setSel(null);
+            localStorage.setItem(TOUR_KEY, '1');
+          }}
+        />
+      )}
+      <div className="fixed inset-0 z-[120] flex flex-col bg-[#0b1016] text-slate-100">
+        {/* barra fina: desplegables */}
+        <div className="flex h-11 shrink-0 items-center gap-1 border-b border-white/10 bg-[#0E1318] px-2">
+          <div className="mr-2 font-display text-sm font-bold uppercase tracking-widest text-red-400">🌌 Cruzada{c ? <span className="ml-2 text-slate-400">T{c.turn}</span> : null}</div>
+          {c &&
+            MENUS.map((m) => (
+              <button
+                key={m.id}
+                ref={(el) => {
+                  btns.current[m.id] = el;
+                }}
+                data-tour={`m-${m.id}`}
+                onClick={() => openMenu(menu === m.id ? null : m.id)}
+                className={`whitespace-nowrap rounded-md px-2 py-1 text-[12px] font-bold uppercase tracking-wider ${menu === m.id ? 'bg-amber-900/40 text-amber-200' : 'text-slate-400 hover:bg-white/5 hover:text-slate-200'}`}
+              >
+                {m.label} <span className="text-[9px] opacity-60">▾</span>
+              </button>
+            ))}
+          {c && (
+            <button
+              data-tour="templo"
+              onClick={() => (setMenu(null), setTemplo(true))}
+              className="whitespace-nowrap rounded-md px-2 py-1 text-[12px] font-bold uppercase tracking-wider text-fuchsia-300 hover:bg-fuchsia-950/50"
+            >
+              🜏 Templo
+            </button>
+          )}
+          <div className="ml-auto flex items-center gap-1">
+            <span data-tour="audio" className="flex">
+              <button
+                onClick={() => {
+                  sfx.setMusic(!music);
+                  if (!music) sfx.sceneMusic('entropy');
+                  setMusicOn(!music);
+                }}
+                className={`${iconBtn} ${music ? '' : 'opacity-40'}`}
+                title={music ? 'Apagar la música' : 'Encender la música'}
+              >
+                🎵
+              </button>
+              <button
+                onClick={() => setVoiceEnabled(!voiceOn)}
+                disabled={!voiceOk}
+                className={`${iconBtn} ${voiceOn && voiceOk ? '' : 'opacity-40'}`}
+                title={!voiceOk ? 'Voces no disponibles en el servidor' : voiceOn ? 'Apagar las voces' : 'Encender las voces'}
+              >
+                {voiceOn ? '🔊' : '🔇'}
+              </button>
+            </span>
             {c && (
-              <div className="text-right text-[12px]">
-                <div>
-                  Turno <b>{c.turn}</b> · Mundos <b>{mine(c).length}</b>/25 · 🌀 Disformidad <b>{warp()}</b>
-                </div>
-                <div title={PUREZA_LEVELS[purezaLevel(adm(c).pureza)].hint}>
-                  Pureza Anarquista:{' '}
-                  <b className={['text-red-400', 'text-orange-400', 'text-slate-200', 'text-emerald-300'][purezaLevel(adm(c).pureza)]}>{PUREZA_LEVELS[purezaLevel(adm(c).pureza)].name}</b> (
-                  {adm(c).pureza})
-                </div>
-                <div title={THREAT_LEVELS[lv].hint}>
-                  Amenaza: <b className={['text-emerald-300', 'text-amber-300', 'text-orange-400', 'text-red-400'][lv]}>{THREAT_LEVELS[lv].name}</b> ({c.threat})
-                </div>
-              </div>
+              <button data-tour="ayuda" onClick={() => (setMenu(null), setTour(true))} className={iconBtn} title="Tutorial narrado">
+                ❓
+              </button>
             )}
-            <button onClick={onClose} className="rounded-lg border border-white/15 px-3 py-1.5 text-sm hover:bg-white/10">
-              Cerrar ✕
+            <button data-tour="cerrar" onClick={onClose} className={iconBtn} title="Volver al menú">
+              ✕
             </button>
           </div>
+        </div>
 
+        <div className="relative min-h-0 flex-1">
           {!ready ? (
             <div className="p-8 text-center text-slate-400">Abriendo los mapas estelares…</div>
           ) : !c ? (
-            <div className="mx-auto max-w-2xl space-y-3 py-8 text-center">
+            <div className="mx-auto max-w-2xl space-y-3 py-16 text-center">
               <div className="text-lg text-slate-200">Roca Negra. Un asteroide hueco, dos legiones y ningún amo.</div>
               <div className="text-sm text-slate-400">
                 El Imperio y los T'au se desangran en la Frontera del Fuego Austral. Nadie mira hacia los Confines de Varn. Empezarás con poco: tu legión de asalto y la legión de asedio de Circe. Lo
@@ -1179,169 +1482,117 @@ export default function Cruzada({ onClose, onLaunch }: { onClose: () => void; on
             </div>
           ) : (
             <>
-              <div className="mb-2 flex flex-wrap gap-2">
-                {RES.map((k) => (
-                  <div key={k} className="rounded-lg border border-white/10 bg-black/40 px-2 py-1 text-[12px]" title={RES_INFO[k].name}>
-                    <span style={{ color: RES_INFO[k].color }}>{RES_INFO[k].sign}</span> {RES_INFO[k].name} <b className="font-mono">{c.res[k]}</b>
-                  </div>
-                ))}
-                <button
-                  disabled={c.res.materia < 1}
-                  onClick={() => feedWarp(5)}
-                  className="rounded-lg border border-violet-500/50 px-2 py-1 text-[12px] text-violet-200 hover:bg-violet-900/40 disabled:opacity-40"
-                  title="1 de materia oscura → 2 de disformidad"
-                >
-                  🌑→🌀 Alimentar la disformidad (5)
-                </button>
+              <div className="absolute inset-0 p-1">
+                <SectorMap c={c} sel={sel} setSel={setSel} />
               </div>
-              {available().length === 0 && (
-                <div className="mb-2 rounded-xl border border-red-500/60 bg-red-950/50 p-3 text-sm text-red-100">
-                  ☠ Toda tu fuerza ha caído. Recluta voluntarios ({bagText(RECRUIT_COST)} cada unidad, en «Las dos legiones») o resucita a tus caídos en el Templo con disformidad. Si no puedes ninguna
-                  de las dos cosas, la Cruzada está perdida: abandónala y vuelve a empezar desde Roca Negra.
-                </div>
+
+              {/* desplegable abierto */}
+              {menu && (
+                <>
+                  <div className="absolute inset-0 z-10" onClick={() => setMenu(null)} />
+                  <div
+                    data-tour="panel"
+                    className="absolute top-1 z-20 max-h-[calc(100%-1rem)] overflow-y-auto rounded-xl border border-amber-700/40 bg-[#0E1318]/97 p-3 shadow-2xl"
+                    style={{ left: menuX, width: Math.min(MENUS.find((x) => x.id === menu)!.w, window.innerWidth - 16) }}
+                  >
+                    {drop}
+                  </div>
+                </>
               )}
-              {c.victory && (
-                <div className="mb-2 rounded-xl border border-fuchsia-400/50 bg-fuchsia-950/40 p-3 text-center font-display text-xl font-bold uppercase text-fuchsia-200">
-                  ⚑ ¡Los 25 mundos son libres! El sector Ceniza-Austral ya no tiene amos
-                </div>
-              )}
-              {c.lost && (
-                <div className="mb-2 rounded-xl border border-red-500/60 bg-red-950/60 p-3 text-center font-display text-xl font-bold uppercase text-red-200">
-                  ☠ La Cruzada ha perecido en el intento: no te queda ningún mundo
-                </div>
-              )}
-              {c.finale && !finaleNow(c) && !c.lost && (
-                <div className="mb-2 rounded-xl border border-red-500/60 bg-red-950/40 p-3 text-sm text-red-100">
-                  ⚠ <b>LA CRUZADA IMPERIAL</b> llega a {planetName(c, finalSite(c))} en el turno {c.finale} (quedan {c.finale - c.turn}). Prepárate: compra, recluta, resucita y gana respeto orko.
-                </div>
-              )}
-              {finaleNow(c) && (
-                <div className="mb-2 animate-pulse rounded-xl border border-red-500/70 bg-red-950/60 p-3 text-center font-display text-lg font-bold uppercase text-red-200">
-                  🛡 La Cruzada Imperial ha llegado: solo queda resistir
-                </div>
-              )}
-              {listening && (
-                <div className="mb-2 animate-pulse rounded-lg border border-sky-500/40 bg-sky-950/30 px-3 py-2 text-sm text-sky-200">
-                  📡 La Radio Libre intercepta las comunicaciones de los líderes de facción…
-                </div>
-              )}
-              {fresh && !listening && (
-                <div className="mb-2 rounded-lg border border-sky-500/40 bg-sky-950/30 px-3 py-2 text-[13px]">
-                  <div className="mb-1 flex items-center gap-2 font-bold text-sky-200">
-                    📡 Comunicaciones interceptadas · turno {c.turn}
-                    <button
-                      onClick={() => {
-                        setTab('vox');
-                        setFresh(null);
-                      }}
-                      className="ml-auto rounded border border-sky-400/40 px-2 py-0.5 text-[11px] font-normal"
-                    >
-                      ver en el Vox
-                    </button>
-                    <button onClick={() => setFresh(null)} className="rounded border border-white/15 px-2 py-0.5 text-[11px] font-normal">
+
+              {/* panel lateral: lo que se puede hacer en el punto pulsado, o la charla con Circe / Grakkuz */}
+              {side && (
+                <div
+                  data-tour="side"
+                  className="absolute bottom-2 right-2 top-2 z-[5] flex w-[min(400px,calc(100%-1rem))] flex-col rounded-xl border border-white/10 bg-[#0E1318]/95 shadow-2xl backdrop-blur"
+                >
+                  <div className="flex items-center gap-2 border-b border-white/10 px-3 py-1.5">
+                    <span className="font-display text-xs font-bold uppercase tracking-widest text-slate-400">
+                      {side === 'circe' ? '🜏 Circe' : side === 'grakkuz' ? '🟢 La Liga Secreta' : urgent ? '⚠ Urgente' : 'Objetivo'}
+                    </span>
+                    <button onClick={() => setSide(null)} className="ml-auto text-slate-400 hover:text-white">
                       ✕
                     </button>
                   </div>
-                  {fresh.map((r) => (
-                    <div key={r.who} className="text-slate-200">
-                      <b className="text-sky-100">{r.name}:</b> «{r.text}»{r.effect && <span className="text-amber-300"> → {r.effect}</span>}
-                    </div>
-                  ))}
+                  <div className="min-h-0 flex-1 overflow-y-auto p-3">
+                    {side === 'circe' ? <CirceChat c={c} /> : side === 'grakkuz' ? <Liga c={c} /> : <Detail c={c} sel={sel} launch={onLaunch} />}
+                  </div>
                 </div>
               )}
-              {c.pending && (
-                <div className="mb-2 flex items-center gap-3 rounded-lg border border-amber-500/40 bg-amber-950/30 px-3 py-2 text-sm">
-                  Batalla preparada sin terminar ({KIND_NAME[c.pending.kind]}).
-                  <button
-                    onClick={() =>
-                      onLaunch({
-                        scenario: SCENARIOS.findIndex((s) => s.faction === c.pending!.faction),
-                        map: mapFor(c, c.pending!.kind, c.pending!.target) as BattleConfig['map'],
-                        army: c.pending!.army,
-                        foes: c.pending!.foes,
-                        crusade: c.pending!.tag,
-                      })
-                    }
-                    className="rounded bg-red-700 px-2 py-1 text-[12px] font-bold"
-                  >
-                    Lanzarla
+
+              {/* avisos */}
+              <div data-tour="alertas" className="pointer-events-none absolute bottom-2 left-2 z-[4] flex max-w-[min(520px,60%)] flex-col items-start gap-1.5">
+                {c.victory && <div className={`${chip} border-fuchsia-400/60 bg-fuchsia-950/80 font-bold text-fuchsia-100`}>⚑ ¡Los 25 mundos son libres! El sector ya no tiene amos</div>}
+                {c.lost && <div className={`${chip} border-red-500/70 bg-red-950/80 font-bold text-red-100`}>☠ La Cruzada ha perecido: no te queda ningún mundo</div>}
+                {finaleNow(c) && (
+                  <button onClick={() => setSide('sel')} className={`${chip} animate-pulse border-red-500/70 bg-red-950/80 font-bold text-red-100`}>
+                    🛡 La Cruzada Imperial ha llegado · resistir ▸
                   </button>
-                  <button
-                    onClick={() =>
-                      onLaunch(
-                        filmOver({
-                          scenario: SCENARIOS.findIndex((s) => s.faction === c.pending!.faction),
-                          map: mapFor(c, c.pending!.kind, c.pending!.target) as BattleConfig['map'],
-                          army: c.pending!.army,
-                          foes: c.pending!.foes,
-                          crusade: c.pending!.tag,
-                        }),
-                      )
-                    }
-                    className="rounded border border-fuchsia-400/50 px-2 py-1 text-[12px] text-fuchsia-200"
-                  >
-                    🎬 Que la dirija Circe
-                  </button>
-                  <button onClick={() => setQuick(quickResolve())} className="rounded border border-fuchsia-400/50 px-2 py-1 text-[12px] text-fuchsia-200">
-                    ⚡ Que la resuelva Circe
-                  </button>
-                  <button onClick={cancelPending} className="rounded border border-white/15 px-2 py-1 text-[12px]">
-                    Cancelar (se devuelve el coste)
-                  </button>
-                </div>
-              )}
-              <div className="grid grid-cols-1 gap-3 xl:grid-cols-[1fr_360px]">
-                <div className="aspect-[122/74] overflow-hidden rounded-xl border border-white/10">
-                  <SectorMap c={c} sel={sel} setSel={setSel} />
-                </div>
-                <div className="rounded-xl border border-white/10 bg-black/40 p-3">
-                  <Detail c={c} sel={sel} launch={onLaunch} />
-                </div>
-              </div>
-              <div className="mt-3 flex gap-1 border-b border-white/10">
-                {(
-                  [
-                    ['misiones', '🎯 Misiones'],
-                    ['parte', '📜 Parte de guerra'],
-                    ['vox', '📡 Vox'],
-                    ['admin', '🏛 Administración'],
-                    ['comercio', '🪙 Comercio'],
-                    ['ejercitos', '⚔ Las dos legiones'],
-                    ['victorias', '🏆 Gestas y conquista'],
-                  ] as const
-                ).map(([k, label]) => (
-                  <button
-                    key={k}
-                    onClick={() => setTab(k)}
-                    className={`rounded-t-lg px-4 py-1.5 font-display text-sm font-bold uppercase tracking-wider ${tab === k ? 'bg-amber-900/30 text-amber-200' : 'text-slate-400 hover:text-slate-200'}`}
-                  >
-                    {label}
-                  </button>
-                ))}
-                <button
-                  onClick={() => confirm('¿Abandonar la Cruzada? Se pierde el mapa, no tu Legión ni el Templo.') && abandonCrusade()}
-                  className="ml-auto text-[11px] text-slate-500 hover:text-red-300"
-                >
-                  abandonar campaña
-                </button>
-              </div>
-              <div className="max-h-[38vh] overflow-y-auto pt-3">
-                {tab === 'parte' && (
-                  <div className="space-y-1">
-                    {log.map((l, i) => (
-                      <div key={i} className={`text-[13px] ${LOG_COLOR[l.kind] ?? ''}`}>
-                        <span className="mr-2 font-mono text-[11px] text-slate-500">T{l.turn}</span>
-                        {l.text}
-                      </div>
-                    ))}
+                )}
+                {c.finale && !finaleNow(c) && !c.lost && (
+                  <div className={`${chip} border-red-500/50 bg-red-950/70 text-red-100`}>
+                    ⚠ La Cruzada Imperial llega a {planetName(c, finalSite(c))} en el turno {c.finale}
                   </div>
                 )}
-                {tab === 'misiones' && <Missions c={c} launch={onLaunch} />}
-                {tab === 'vox' && <Vox c={c} />}
-                {tab === 'admin' && <Admin c={c} />}
-                {tab === 'comercio' && <Commerce c={c} />}
-                {tab === 'ejercitos' && <Armies c={c} />}
-                {tab === 'victorias' && <Victories c={c} />}
+                {c.defense && !finaleNow(c) && (
+                  <button onClick={() => setSide('sel')} className={`${chip} border-red-500/60 bg-red-950/80 text-red-100`}>
+                    ⚠ El Imperio desembarca en {planetName(c, c.defense)} · defender ▸
+                  </button>
+                )}
+                {available().length === 0 && <div className={`${chip} border-red-500/60 bg-red-950/80 text-red-100`}>☠ Toda tu fuerza ha caído: recluta en ⚔ Legiones o resucita en el 🜏 Templo</div>}
+                {c.pending && (
+                  <div className={`${chip} border-amber-500/50 bg-amber-950/80 text-amber-100`}>
+                    ⚔ Batalla preparada ({KIND_NAME[c.pending.kind]})
+                    <span className="ml-2 inline-flex gap-1">
+                      <button onClick={() => onLaunch(pendingCfg())} className="rounded bg-red-700 px-1.5 text-[11px] font-bold">
+                        lanzar
+                      </button>
+                      <button onClick={() => onLaunch(filmOver(pendingCfg()))} className="rounded border border-fuchsia-400/50 px-1.5 text-[11px] text-fuchsia-200">
+                        🎬 Circe
+                      </button>
+                      {c.pending.kind !== 'laststand' && (
+                        <button onClick={() => setQuick(quickResolve())} className="rounded border border-fuchsia-400/50 px-1.5 text-[11px] text-fuchsia-200">
+                          ⚡
+                        </button>
+                      )}
+                      <button onClick={cancelPending} className="rounded border border-white/15 px-1.5 text-[11px]" title="Cancelar (se devuelve el coste)">
+                        ✕
+                      </button>
+                    </span>
+                  </div>
+                )}
+                {listening && <div className={`${chip} animate-pulse border-sky-500/40 bg-sky-950/70 text-sky-200`}>📡 La Radio Libre escucha…</div>}
+                {fresh && !listening && (
+                  <button
+                    onClick={() => {
+                      openMenu('vox');
+                      setFresh(null);
+                    }}
+                    className={`${chip} border-sky-500/50 bg-sky-950/80 text-sky-100`}
+                  >
+                    📡 {fresh.length} partes interceptados · turno {c.turn} ▸
+                  </button>
+                )}
+              </div>
+
+              {/* insignias para charlar: Circe y Grakkuz */}
+              <div className={`absolute bottom-2 z-[6] flex gap-2 ${side ? 'right-[min(416px,calc(100%-1rem))]' : 'right-2'}`}>
+                <button
+                  data-tour="circe"
+                  onClick={() => setSide(side === 'circe' ? null : 'circe')}
+                  className={`flex h-12 w-12 items-center justify-center rounded-full border-2 bg-fuchsia-950/80 text-2xl shadow-lg hover:scale-105 ${side === 'circe' ? 'border-fuchsia-300' : 'border-fuchsia-500/60'}`}
+                  title="Habla con Circe"
+                >
+                  🜏
+                </button>
+                <button
+                  data-tour="grakkuz"
+                  onClick={() => setSide(side === 'grakkuz' ? null : 'grakkuz')}
+                  className={`flex h-12 w-12 items-center justify-center rounded-full border-2 bg-lime-950/80 text-2xl shadow-lg hover:scale-105 ${side === 'grakkuz' ? 'border-lime-300' : 'border-lime-600/60'} ${liga(c).open ? '' : 'opacity-50'}`}
+                  title={liga(c).open ? 'La Liga Secreta: habla con Grakkuz' : 'Los orkos aún no saben quién eres'}
+                >
+                  💀
+                </button>
               </div>
             </>
           )}

@@ -156,6 +156,20 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
   const [vetNotes, setVetNotes] = useState<string[]>([]); // ascensos, caídos y disformidad de la última batalla
   const [crusadeNotes, setCrusadeNotes] = useState<string[]>([]); // lo que la batalla cambia en la Cruzada
   const [cruzada, setCruzada] = useState(false); // pantalla de la Cruzada abierta
+  // el tablero cabe entero: en pantalla ancha se mide el hueco que queda y se ajusta el ancho a 60×44
+  const boardBox = useRef<HTMLDivElement>(null);
+  const [boardFit, setBoardFit] = useState<number | null>(null);
+  useEffect(() => {
+    const el = boardBox.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => {
+      const r = el.getBoundingClientRect();
+      setBoardFit(window.innerWidth >= 1024 && r.height > 150 ? Math.floor(Math.min(r.width, ((r.height - 2) * 60) / 44)) : null);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [screen, !!sessionRef.current]);
+  const boardMax = boardFit ? `${boardFit}px` : 'max(420px, calc((74vh - 185px) * 60 / 44))';
   const quiet = useRef(false); // tras deshacer, no repetir sonidos ni redobles
   const [speed, setSpeedState] = useState<Speed>(() => loadSpeed());
   const setSpeed = (v: Speed) => {
@@ -879,110 +893,112 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
             {step?.pickUnit && <div className="rounded-md bg-red-500/15 px-2.5 py-1 text-xs font-bold uppercase text-red-300">Elige una unidad marcada</div>}
           </div>
           {g && !replay && (
-            <div className="mx-auto mb-1 flex w-full flex-col gap-1" style={{ maxWidth: 'max(420px, calc((74vh - 185px) * 60 / 44))' }}>
+            <div className="mx-auto mb-1 flex w-full flex-col gap-1" style={{ maxWidth: boardMax }}>
               <PhaseBar g={g} step={step} />
               <LayerBar on={layers} toggle={toggleLayer} />
             </div>
           )}
-          <div className="relative mx-auto w-full overflow-hidden rounded-xl border border-white/10 shadow-2xl" style={{ maxWidth: 'max(420px, calc((74vh - 185px) * 60 / 44))' }}>
-            {g && (
-              <TutorialBoard
-                placements={placements}
-                alive={alive}
-                focus={step?.focus}
-                rings={rings}
-                arrows={step?.arrows}
-                guidePos={guidePos}
-                guideRadius={guideRadius}
-                guideSide={guideSide}
-                mood={revealing ? 'preocupado' : (step?.mood ?? 'pensando')}
-                talking={false}
-                cogitatorHidden
-                phaseBanner={phaseBanner}
-                onUnitClick={onUnitClick}
-                pending={g.pendingDeploy}
-                onBoardClick={onBoardClick}
-                selected={selected}
-                targets={step?.pickUnit?.candidates ?? (g ? step?.choice?.map((c) => c.id).filter((id) => !!g.units[id]) : undefined)}
-                wounds={wounds}
-                hp={hp}
-                shake={shake}
-                objectiveControl={g.control}
-                units={b!.units}
-                terrain={b!.terrain}
-                objectives={g.objs}
-                map={g.cfg.map}
-                highlight={g.phase === 'DESPLIEGUE' ? 'zones' : undefined}
-                layers={<BoardLayers g={g} on={layers} focus={hovered ?? selected} />}
-                overlay={layers.has('vision') ? <SightLines g={g} from={hovered} /> : null}
-                onUnitHover={setHovered}
-              />
-            )}
-            {flash > 0 && <div key={flash} className="pl-flash pointer-events-none absolute inset-0 bg-orange-300 mix-blend-screen" />}
-            {revealing && (
-              <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/40">
-                <div className="flex flex-col items-center gap-3">
-                  <div className="flex gap-3">
-                    {[0, 1].map((i) => (
-                      <div
-                        key={i}
-                        className="pl-tumble flex h-14 w-14 items-center justify-center rounded-xl bg-white text-3xl font-black text-black shadow-[0_0_30px_rgba(251,191,36,0.6)]"
-                        style={{ animationDelay: `${i * 90}ms` }}
-                      >
-                        ?
-                      </div>
-                    ))}
+          <div ref={boardBox} className="flex min-h-0 flex-col lg:flex-1">
+            <div className="relative mx-auto w-full overflow-hidden rounded-xl border border-white/10 shadow-2xl" style={{ maxWidth: boardMax }}>
+              {g && (
+                <TutorialBoard
+                  placements={placements}
+                  alive={alive}
+                  focus={step?.focus}
+                  rings={rings}
+                  arrows={step?.arrows}
+                  guidePos={guidePos}
+                  guideRadius={guideRadius}
+                  guideSide={guideSide}
+                  mood={revealing ? 'preocupado' : (step?.mood ?? 'pensando')}
+                  talking={false}
+                  cogitatorHidden
+                  phaseBanner={phaseBanner}
+                  onUnitClick={onUnitClick}
+                  pending={g.pendingDeploy}
+                  onBoardClick={onBoardClick}
+                  selected={selected}
+                  targets={step?.pickUnit?.candidates ?? (g ? step?.choice?.map((c) => c.id).filter((id) => !!g.units[id]) : undefined)}
+                  wounds={wounds}
+                  hp={hp}
+                  shake={shake}
+                  objectiveControl={g.control}
+                  units={b!.units}
+                  terrain={b!.terrain}
+                  objectives={g.objs}
+                  map={g.cfg.map}
+                  highlight={g.phase === 'DESPLIEGUE' ? 'zones' : undefined}
+                  layers={<BoardLayers g={g} on={layers} focus={hovered ?? selected} />}
+                  overlay={layers.has('vision') ? <SightLines g={g} from={hovered} /> : null}
+                  onUnitHover={setHovered}
+                />
+              )}
+              {flash > 0 && <div key={flash} className="pl-flash pointer-events-none absolute inset-0 bg-orange-300 mix-blend-screen" />}
+              {revealing && (
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/40">
+                  <div className="flex flex-col items-center gap-3">
+                    <div className="flex gap-3">
+                      {[0, 1].map((i) => (
+                        <div
+                          key={i}
+                          className="pl-tumble flex h-14 w-14 items-center justify-center rounded-xl bg-white text-3xl font-black text-black shadow-[0_0_30px_rgba(251,191,36,0.6)]"
+                          style={{ animationDelay: `${i * 90}ms` }}
+                        >
+                          ?
+                        </div>
+                      ))}
+                    </div>
+                    <div className="pl-breath font-display text-xl font-bold uppercase tracking-widest text-amber-300">El Cogitador contiene el aliento...</div>
                   </div>
-                  <div className="pl-breath font-display text-xl font-bold uppercase tracking-widest text-amber-300">El Cogitador contiene el aliento...</div>
                 </div>
-              </div>
-            )}
-            {filmEnd && g?.over && !replay && <FilmEnd rec={filmEnd} onAgain={startFilm} onMenu={() => setScreen('setup')} />}
-            {g?.over && !replay && g.cfg.film && g.cfg.crusade && crusadeNotes.length > 0 && (
-              <div className="fixed bottom-4 left-4 z-[80] max-h-[45vh] w-[420px] overflow-y-auto rounded-xl border border-red-700/60 bg-black/90 p-3 shadow-2xl">
-                <div className="mb-1 font-display text-sm font-bold uppercase tracking-wider text-red-300">🌌 La Cruzada · misión dirigida por Circe</div>
-                {[...crusadeNotes, ...vetNotes].map((n, i) => (
-                  <div key={i} className="text-[12px] text-red-100/90">
-                    {n}
-                  </div>
-                ))}
-                <button
-                  onClick={() => {
+              )}
+              {filmEnd && g?.over && !replay && <FilmEnd rec={filmEnd} onAgain={startFilm} onMenu={() => setScreen('setup')} />}
+              {g?.over && !replay && g.cfg.film && g.cfg.crusade && crusadeNotes.length > 0 && (
+                <div className="fixed bottom-4 left-4 z-[80] max-h-[45vh] w-[420px] overflow-y-auto rounded-xl border border-red-700/60 bg-black/90 p-3 shadow-2xl">
+                  <div className="mb-1 font-display text-sm font-bold uppercase tracking-wider text-red-300">🌌 La Cruzada · misión dirigida por Circe</div>
+                  {[...crusadeNotes, ...vetNotes].map((n, i) => (
+                    <div key={i} className="text-[12px] text-red-100/90">
+                      {n}
+                    </div>
+                  ))}
+                  <button
+                    onClick={() => {
+                      setScreen('setup');
+                      setCruzada(true);
+                    }}
+                    className="mt-2 rounded-lg bg-red-700 px-4 py-2 text-sm font-bold hover:bg-red-600"
+                  >
+                    🌌 Volver al mapa del sector
+                  </button>
+                </div>
+              )}
+              {report && g?.over && !replay && (
+                <EndScreen
+                  g={g}
+                  report={report}
+                  verdict={verdict}
+                  vetNotes={vetNotes}
+                  crusadeNotes={crusadeNotes}
+                  onCrusade={() => {
                     setScreen('setup');
                     setCruzada(true);
                   }}
-                  className="mt-2 rounded-lg bg-red-700 px-4 py-2 text-sm font-bold hover:bg-red-600"
-                >
-                  🌌 Volver al mapa del sector
-                </button>
-              </div>
-            )}
-            {report && g?.over && !replay && (
-              <EndScreen
-                g={g}
-                report={report}
-                verdict={verdict}
-                vetNotes={vetNotes}
-                crusadeNotes={crusadeNotes}
-                onCrusade={() => {
-                  setScreen('setup');
-                  setCruzada(true);
-                }}
-                chronicle={chronicle}
-                onAgain={() => setScreen('setup')}
-                onReplay={() => replays[0] && watch(replays[0])}
-                onExit={onExit}
-              />
-            )}
-            {replay && g?.over && replay.idx >= replay.saved.log.length && (
-              <div className="absolute inset-x-0 bottom-4 z-30 mx-auto w-fit rounded-xl border border-white/15 bg-black/85 px-5 py-3 text-center">
-                <div className="font-display text-xl font-bold uppercase text-amber-300">Fin de la repetición</div>
-                <div className="mb-2 text-sm text-slate-300">{g.over.reason}</div>
-                <button onClick={() => setScreen('setup')} className="rounded-lg bg-red-600 px-4 py-2 font-bold hover:bg-red-500">
-                  Volver al menú
-                </button>
-              </div>
-            )}
+                  chronicle={chronicle}
+                  onAgain={() => setScreen('setup')}
+                  onReplay={() => replays[0] && watch(replays[0])}
+                  onExit={onExit}
+                />
+              )}
+              {replay && g?.over && replay.idx >= replay.saved.log.length && (
+                <div className="absolute inset-x-0 bottom-4 z-30 mx-auto w-fit rounded-xl border border-white/15 bg-black/85 px-5 py-3 text-center">
+                  <div className="font-display text-xl font-bold uppercase text-amber-300">Fin de la repetición</div>
+                  <div className="mb-2 text-sm text-slate-300">{g.over.reason}</div>
+                  <button onClick={() => setScreen('setup')} className="rounded-lg bg-red-600 px-4 py-2 font-bold hover:bg-red-500">
+                    Volver al menú
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
 
           {/* diálogo */}

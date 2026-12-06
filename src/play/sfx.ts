@@ -72,7 +72,22 @@ function play(track: Track) {
     const i = playlist.indexOf(track);
     play(playlist[(i + 1) % playlist.length]);
   };
-  if (musicOn) void music.play().catch(() => {});
+  if (musicOn) void music.play().catch(() => retryOnGesture());
+}
+
+/** Si el navegador bloquea el sonido hasta que el jugador toque algo, se reintenta al primer clic o tecla. */
+let retryArmed = false;
+function retryOnGesture() {
+  if (retryArmed || typeof window === 'undefined') return;
+  retryArmed = true;
+  const go = () => {
+    retryArmed = false;
+    window.removeEventListener('pointerdown', go);
+    window.removeEventListener('keydown', go);
+    if (musicOn && music && music.paused) void music.play().catch(() => retryOnGesture());
+  };
+  window.addEventListener('pointerdown', go);
+  window.addEventListener('keydown', go);
 }
 
 /** Música de batalla: lista de reproducción con los temas de la BSO. */
@@ -93,7 +108,9 @@ export function menuMusic() {
 }
 
 /** Música de una pantalla (Templo: Chaos · Cruzada: Enthropy Will Win), en bucle. */
+const scenes: Track[] = []; // pantallas abiertas una encima de otra (Cruzada → Templo)
 export function sceneMusic(track: Track) {
+  if (scenes[scenes.length - 1] !== track) scenes.push(track);
   playlist = null;
   play(track);
   if (music) music.loop = true;
@@ -101,7 +118,14 @@ export function sceneMusic(track: Track) {
 
 /** Al cerrar esa pantalla vuelve el himno del menú (salvo que ya haya empezado la batalla). */
 export function leaveScene(track: Track) {
-  if (current === track && !playlist) menuMusic();
+  const i = scenes.lastIndexOf(track);
+  if (i >= 0) scenes.splice(i, 1);
+  if (current !== track || playlist) return;
+  const under = scenes[scenes.length - 1];
+  if (under) {
+    play(under);
+    if (music) music.loop = true;
+  } else menuMusic();
 }
 
 export function stopMusic() {
@@ -125,7 +149,7 @@ export function setIntensity(v: number) {
 export function setMusic(on: boolean) {
   musicOn = on;
   if (!on) stopMusic();
-  else if (music) void music.play().catch(() => {});
+  else if (music) void music.play().catch(() => retryOnGesture());
   else startMusic();
 }
 
