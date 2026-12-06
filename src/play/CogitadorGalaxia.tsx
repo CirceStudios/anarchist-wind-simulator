@@ -12,7 +12,19 @@ import { emp } from './galaxia/empireo';
 type Tab = 'asuntos' | 'pregunta' | 'consejos' | 'mandos';
 const SEV: Record<Sev, { color: string; name: string }> = { urgente: { color: '#f87171', name: 'Urgente' }, aviso: { color: '#fbbf24', name: 'Aviso' }, idea: { color: '#a8a29e', name: 'Idea' } };
 
-export default function CogitadorGalaxia({ onGo, line, open, setOpen }: { onGo: (go: Go) => void; line: string | null; open: boolean; setOpen: (v: boolean) => void }) {
+export default function CogitadorGalaxia({
+  onGo,
+  line,
+  open,
+  setOpen,
+  onTutorial,
+}: {
+  onGo: (go: Go) => void;
+  line: string | null;
+  open: boolean;
+  setOpen: (v: boolean) => void;
+  onTutorial: () => void;
+}) {
   const g = gstate()!;
   const [tab, setTab] = useState<Tab>('asuntos');
   const [txt, setTxt] = useState('');
@@ -79,7 +91,10 @@ export default function CogitadorGalaxia({ onGo, line, open, setOpen }: { onGo: 
         <div className="fixed bottom-24 left-3 z-[127] flex h-[62vh] w-[min(440px,94vw)] flex-col rounded-xl border border-red-700/60 bg-[#0D0607]/95 text-slate-100 shadow-2xl">
           <div className="flex items-center gap-2 border-b border-white/10 px-3 py-2">
             <div className="font-display text-[14px] font-bold uppercase tracking-widest text-red-300">☩ La Cogitadora Maldita</div>
-            <button onClick={() => setOpen(false)} className="ml-auto rounded px-2 text-slate-400 hover:bg-white/10">
+            <button onClick={onTutorial} className="ml-auto rounded border border-red-700/50 px-2 py-0.5 text-[11px] text-red-200 hover:bg-red-900/40" title="Repetir el turbotutorial demoníaco">
+              ⛧ Turbotutorial
+            </button>
+            <button onClick={() => setOpen(false)} className="rounded px-2 text-slate-400 hover:bg-white/10">
               ✕
             </button>
           </div>

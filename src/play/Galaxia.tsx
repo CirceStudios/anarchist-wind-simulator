@@ -98,7 +98,8 @@ import {
 import type { God } from './templo';
 import { pendingCalls, resolveDoctrines, unwritten, writeCall } from './galaxia/diplomacia';
 import { commandAgents } from './galaxia/agentes';
-import { adviseTurn, wantsAdvice } from './galaxia/asesor';
+import { adviseTurn, turboDone, wantsAdvice } from './galaxia/asesor';
+import TurboTutorial from './TurboTutorial';
 import CogitadorGalaxia from './CogitadorGalaxia';
 import { emp, pendingRevelations, researchNow, researchSources } from './galaxia/empireo';
 import { shipCost } from './galaxia/flotas';
@@ -1484,6 +1485,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
   const [tour, setTour] = useState(false);
   const [cogLine, setCogLine] = useState<string | null>(null);
   const [cogOpen, setCogOpen] = useState(false);
+  const [turbo, setTurbo] = useState(false);
   const [notes, setNotes] = useState<string[]>([]);
   const [music, setMusicOn] = useState(sfx.isMusicOn());
   const [voiceOk, voiceOn] = useVoice();
@@ -1501,7 +1503,9 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
   useEffect(() => {
     if (localStorage.getItem(TOUR_KEY)) return;
     localStorage.setItem(TOUR_KEY, '1');
-    setTour(true);
+    // la primera vez, el turbotutorial demoníaco (el tour narrado sigue en ❓)
+    if (!turboDone()) setTurbo(true);
+    else setTour(true);
   }, []);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -1647,8 +1651,10 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
         </div>
       )}
       {viewNaval && <NavalViewer rec={viewNaval} onClose={() => setViewNaval(null)} />}
-      {!tour && <PrimerosPasos g={g} onNotes={(n) => setNotes(n)} />}
+      {!tour && !sys && !fleet && !lane && <PrimerosPasos g={g} onNotes={(n) => setNotes(n)} />}
+      {turbo && <TurboTutorial ui={{ sys, fleet, empireo, comms, cog: cogOpen }} onClose={() => setTurbo(false)} />}
       <CogitadorGalaxia
+        onTutorial={() => (setCogOpen(false), setTurbo(true))}
         line={cogLine}
         open={cogOpen}
         setOpen={setCogOpen}
