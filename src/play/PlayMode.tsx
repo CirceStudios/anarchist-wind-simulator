@@ -13,7 +13,7 @@ import Expediente from './Expediente';
 import Templo from './Templo';
 import Cruzada from './Cruzada';
 import Inicio from './Inicio';
-import { briefing, resolveBattle } from './cruzada';
+import { briefing, resolveBattle } from './galaxia/batallas';
 import { boonLabel, consumeBoons, GOD_INFO, GODS, judge, loadTemple, Verdict } from './templo';
 import { recordVeterans, vetsForBattle } from './veteranos';
 import type { BattleMemory } from './cogitatorAI';
@@ -1465,7 +1465,7 @@ function Setup({
             <button
               onClick={onCrusade}
               className="rounded-lg border border-amber-500/60 bg-amber-950/70 px-3 py-1.5 text-sm font-bold text-amber-200 hover:bg-amber-900"
-              title="La campaña: el sector Ceniza-Austral, sus rutas de comercio y tu ascenso"
+              title="La Gran Cruzada: una galaxia entera por conquistar"
             >
               🌌 Cruzada
             </button>

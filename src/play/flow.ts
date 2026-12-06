@@ -2465,7 +2465,6 @@ function* endOfTurn(g: Game, side: Side): Flow {
 
 function* startOfRound(g: Game): Flow {
   g.ms.roundKills = { P: 0, E: 0 };
-  if (g.cfg.laststand && g.round === g.cfg.laststand.orks) yield* orkHorde(g);
   if (g.ms.primary === 'supply' && (g.round === 4 || g.round === 5)) {
     const id = g.round === 4 ? g.ms.supply.alpha : g.ms.supply.omega;
     if (id && g.objs.some((o) => o.id === id)) {
@@ -2707,9 +2706,6 @@ export function surrenderNow(g: Game, side: Side) {
 }
 
 export function* finale(g: Game): Flow {
-  if (!g.over && g.cfg.laststand && squads(g, 'P').length) {
-    g.over = { winner: 'P', reason: `¡HABÉIS RESISTIDO! Rodeados, superados en número, y aún en pie al final de la ronda ${ROUNDS} (marcador ${g.vp.P}-${g.vp.E}). La Cruzada Imperial se retira.` };
-  }
   if (!g.over) {
     const { P, E } = g.vp;
     g.over =
@@ -2879,29 +2875,4 @@ function stratName(k: string): string {
       } as Record<string, string>
     )[k] ?? k
   );
-}
-
-/** La Última Resistencia: la horda orka de la Liga Secreta cae sobre la retaguardia imperial. */
-function* orkHorde(g: Game): Flow {
-  yield {
-    title: '¡WAAAGH!',
-    say: 'Un rugido sacude el planeta. Por el horizonte asoma una marea verde: el Kaudillo ha mandado a TODO su grueso. Después de tantas traiciones, los orkos de la Liga Secreta caen sobre la retaguardia imperial. ¡Aguantad!',
-    radio: '¡WAAAAAAGH! ¡Nadie pega a loz anarkiztaz máz ke Grakkuz! ¡A por laz latas!',
-    sound: 'scream',
-    mood: 'emocionado',
-    intensity: 1,
-  };
-  for (const id of squads(g, 'E')) {
-    if (g.units[id]?.alive <= 0) continue;
-    const n = Math.ceil(rollD6() / 2) + 2; // D3+2 mortales: los chikoz llegan por la espalda
-    const o = applyMortals(g, id, n);
-    yield {
-      title: '¡WAAAGH!',
-      say: `Los orkos arrollan a ${unitName(id)}: ${n} heridas mortales.${o.destroyed ? ' ¡No queda nadie!' : ''}`,
-      focus: [id],
-      boom: o.destroyed ? id : undefined,
-      mood: 'emocionado',
-    };
-    if (checkWipe(g)) return;
-  }
 }

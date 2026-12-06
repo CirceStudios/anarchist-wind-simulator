@@ -46,7 +46,6 @@ export interface BattleConfig {
   film?: boolean; // modo película: Circe (DeepSeek) dirige al Caos y el Cogitador (DeepSeek) al Imperio
   duo?: string[]; // 2 contra 2: estas unidades tuyas las dirige Circe (DeepSeek) y el resto tú
   allies?: { scenario: number; foes: string[] }; // una segunda facción enemiga en la misma batalla (p. ej. Varn y Brandt juntos)
-  laststand?: { orks: number }; // La Última Resistencia: aguantar con vida hasta el final; la horda orka llega en esa ronda
   orders?: string; // Cruzada: el plan de la misión, que Circe recibe como órdenes si dirige ella (solo texto, no toca los dados)
   surrender?: boolean; // el rival (y en la película, cualquiera de las dos) puede rendirse si la partida está perdida
   secFill?: boolean; // secundarias tácticas: robar HASTA tener 2 (partidas antiguas: 2 nuevas cada turno)

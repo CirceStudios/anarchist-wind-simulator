@@ -9,7 +9,7 @@ import { SIEGE_NAMES } from '../data/siegeLegion';
 export const RANKS = ['Iniciado', 'Ensangrentado', 'Veterano de la Disformidad', 'Campeón', 'Ascensión'];
 export const RANK_XP = [0, 6, 16, 31, 51];
 export const UNIT_IDS = Object.keys(DEFAULT_NAMES);
-/** Tus unidades con historia: las iniciales y las compradas en el comercio de la Cruzada. */
+/** Tus unidades con historia: las iniciales y las que se unen a la legión. */
 export const legionIds = () => [...UNIT_IDS, ...Object.keys(legion()).filter((id) => !UNIT_IDS.includes(id))];
 
 export const rankOf = (xp: number) => RANK_XP.filter((t) => xp >= t).length - 1;

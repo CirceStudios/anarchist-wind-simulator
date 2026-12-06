@@ -58,7 +58,7 @@ export const FX: Record<string, Fx> = {
   q_locura: { name: 'Locura disforme', text: '−1 al Liderazgo', stats: (s) => ({ ...s, leadership: Math.min(10, s.leadership + 1) }) },
   q_miembro: { name: 'Miembro marchito', text: '−1" de Movimiento', stats: (s) => ({ ...s, movement: Math.max(1, s.movement - 1) }) },
   q_ecos: { name: 'Ecos del más allá', text: '−1 OC', stats: (s) => ({ ...s, oc: Math.max(0, s.oc - 1) }) },
-  // equipo comprado en el comercio de la Cruzada (se pierde si la unidad cae)
+  // equipo de la legión (se pierde si la unidad cae)
   e_ceramita: { name: 'Blindaje de ceramita', text: '+1 a la salvación', stats: (s) => ({ ...s, save: Math.max(2, s.save - 1) }) },
   e_adamant: { name: 'Placas de adamantium', text: '+1 Resistencia', stats: (s) => ({ ...s, toughness: s.toughness + 1 }) },
   e_municion: { name: 'Munición perforante', text: '+1 FP a distancia', weapon: ranged((w) => ({ ...w, ap: w.ap - 1 })) },

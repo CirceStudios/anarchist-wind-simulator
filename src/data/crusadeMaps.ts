@@ -193,10 +193,9 @@ export const CRUSADE_MAPS: Record<CrusadeMapName, CrusadeMap> = {
     inZone: (x, _y, s) => (s === 'P' ? x <= 14 : x >= 44),
     zoneText: { P: 'campamento de asedio: x ≤ 14', E: 'tras la muralla: x ≥ 44' },
   },
-  // El final: La Última Resistencia. Estás en el centro, en las ruinas de tu primer mundo libre, y la Cruzada Imperial
-  // te rodea por todos los lados. No hay retaguardia: solo aguantar.
+  // Defensa rodeada: estás en el centro, en unas ruinas, y el enemigo te rodea por todos los lados. No hay retaguardia.
   'El Último Bastión': {
-    blurb: 'Las ruinas de la asamblea de tu primer mundo libre. La Cruzada Imperial te rodea por los cuatro costados: no hay retirada posible. Aguanta hasta el final… y quizá no estés solo.',
+    blurb: 'Las ruinas de la asamblea de un mundo libre. El enemigo te rodea por los cuatro costados: no hay retirada posible.',
     terrain: [
       ruin('asamblea', 'Salón de la asamblea', 27, 19.5, 6, 5, 'U_SHAPE'),
       ruin('b_no', 'Bastión noroeste', 19, 11, 6, 5, 'L_TOP_LEFT'),

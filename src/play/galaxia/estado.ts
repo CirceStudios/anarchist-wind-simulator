@@ -1,6 +1,5 @@
 // 🌌 ESTADO DE LA GRAN CRUZADA (v2). La galaxia sale de la semilla; aquí solo se guarda lo que cambia: dueños,
-// guarniciones, lo explorado, las sondas activas, recursos, Amenaza y turno. Vive en temple().crusade con v = 2
-// (las cruzadas antiguas de 25 planetas siguen funcionando como «clásicas»).
+// guarniciones, lo explorado, las sondas activas, recursos, Amenaza y turno. Vive en temple().crusade con v = 2.
 import { saveTemple, temple } from '../templo';
 import { generateGalaxy, other, type Fac, type Galaxy, type Lane, type LaneKind, type Sys } from './gen';
 
@@ -55,7 +54,7 @@ export const PROBE_COST: Partial<Record<GRes, number>> = { materia: 2, oro: 5 };
 export const PROBE_TURNS = 5;
 
 const ext = () => temple() as ReturnType<typeof temple> & { crusade?: unknown };
-/** La Gran Cruzada activa (null si no hay, o si es una cruzada clásica). */
+/** La Gran Cruzada activa (null si no hay). */
 export function gstate(): GState | null {
   const c = ext().crusade as GState | undefined;
   return c && c.v === 2 ? c : null;

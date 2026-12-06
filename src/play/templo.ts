@@ -65,7 +65,7 @@ export interface VetUnit {
   mark?: God;
   ups: string[]; // mejoras del árbol (k1…s4)
   seq: string[]; // secuelas de la resurrección
-  gear?: string[]; // equipo comprado en el comercio (se pierde al caer)
+  gear?: string[]; // equipo de la unidad (se pierde al caer)
   fallen: boolean;
   deaths: number;
   battles: number;
