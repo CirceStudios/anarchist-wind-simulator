@@ -13,26 +13,40 @@ export interface PollyEnv {
   engine?: string; // 'standard' (el más barato), 'neural' o 'generative' (la más natural; no en todas las regiones)
 }
 
-type Role = 'cogitador' | 'circe' | 'rival';
+type Role = 'cogitador' | 'circe' | 'rival' | 'khorne' | 'tzeentch' | 'nurgle' | 'slaanesh';
+const ROLES: Role[] = ['cogitador', 'circe', 'rival', 'khorne', 'tzeentch', 'nurgle', 'slaanesh'];
 
-// Voces: el Cogitador habla con Enrique (es-ES), Circe con Conchita y el comandante rival con Miguel (es-US)
+// Voces: el Cogitador habla con Enrique (es-ES), Circe con Lucía (aguda, de chica), el comandante rival con Miguel (es-US) y los dioses con voces deformadas
 type Engine = 'standard' | 'neural' | 'generative';
 const VOICES: Record<Engine, Record<Role, { id: string; pitch?: string; rate?: string }>> = {
   standard: {
     cogitador: { id: 'Enrique', pitch: '-4%', rate: '104%' },
-    circe: { id: 'Conchita', pitch: '+14%', rate: '112%' },
+    circe: { id: 'Lucia', pitch: '+22%', rate: '110%' }, // una chica: voz joven y aguda
     rival: { id: 'Miguel', pitch: '-6%', rate: '102%' },
+    // los cuatro dioses del Templo
+    khorne: { id: 'Enrique', pitch: '-30%', rate: '84%' },
+    tzeentch: { id: 'Penelope', pitch: '-12%', rate: '112%' },
+    nurgle: { id: 'Miguel', pitch: '-22%', rate: '88%' },
+    slaanesh: { id: 'Mia', pitch: '+4%', rate: '92%' },
   },
   neural: {
     cogitador: { id: 'Sergio', rate: '104%' },
-    circe: { id: 'Lupe', rate: '112%' },
+    circe: { id: 'Lucia', rate: '112%' },
     rival: { id: 'Pedro', rate: '102%' },
+    khorne: { id: 'Sergio', rate: '84%' },
+    tzeentch: { id: 'Andres', rate: '112%' },
+    nurgle: { id: 'Pedro', rate: '88%' },
+    slaanesh: { id: 'Mia', rate: '92%' },
   },
   // generativas: texto plano (sin SSML de tono ni velocidad)
   generative: {
     cogitador: { id: 'Sergio' },
-    circe: { id: 'Lupe' },
+    circe: { id: 'Lucia' },
     rival: { id: 'Pedro' },
+    khorne: { id: 'Sergio' },
+    tzeentch: { id: 'Andres' },
+    nurgle: { id: 'Pedro' },
+    slaanesh: { id: 'Mia' },
   },
 };
 
@@ -94,7 +108,7 @@ export function vozProxy(env: PollyEnv): Plugin {
     if (!ready) return sendJson(res, 503, { error: 'Faltan AWS_ACCESS_KEY_ID y AWS_SECRET_ACCESS_KEY en .env.local' });
     try {
       const { text, role } = JSON.parse(await readBody(req)) as { text?: string; role?: string };
-      const r = (['cogitador', 'circe', 'rival'] as Role[]).find((x) => x === role);
+      const r = ROLES.find((x) => x === role);
       const clean = typeof text === 'string' ? text.replace(/\s+/g, ' ').trim().slice(0, MAX_CHARS) : '';
       if (!r || !clean) return sendJson(res, 400, { error: 'petición inválida' });
       const v = VOICES[engine][r];
