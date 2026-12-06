@@ -8,10 +8,11 @@
 //  · Las facciones enemigas también avanzan: su nivel tecnológico endurece patrullas y defensas.
 // Todo lo que llega de DeepSeek se valida y se recorta; si no contesta, hay respaldos escritos a mano.
 import { PHENOMENA, type Phenomenon } from './gen';
+import { ECO, x100 } from './escala';
 import { tzeentchResearch } from './obras';
 import { galaxy, GRES, GRES_INFO, log, ownerOf, save, type GRes, type GState, gstate } from './estado';
 import { fl, shipCount, type ShipCls } from './flotas';
-import { instOf } from './economia';
+import { network, instOf } from './economia';
 
 type Bag = Partial<Record<GRes, number>>;
 export type Branch = 'logistica' | 'economia' | 'guerra' | 'empireo';
@@ -159,9 +160,21 @@ const PHEN_K: Record<Phenomenon, number> = { grieta: 3, veta: 2, ruina: 2.5, neb
 export function researchSources(g: GState): { labs: number; ships: number; total: number } {
   const gal = galaxy(g);
   let labs = 0;
+  const net = network(g);
+  const goldOk = (g.res.oro ?? 0) > 0;
+  const goodsOk = (g.res.bienes ?? 0) > 0;
   for (const s of gal.systems) {
     if (ownerOf(g, s.id) !== 'anarquia') continue;
-    for (const b of s.bodies) for (const i of instOf(g, s.id, b.id)) if (i.k === 'laboratorio') labs += i.lvl * 2 * (b.phenomenon ? PHEN_K[b.phenomenon] : 1);
+    let sys = 0;
+    let libs = 0;
+    for (const b of s.bodies)
+      for (const i of instOf(g, s.id, b.id)) {
+        if (i.k === 'laboratorio') sys += i.lvl * 2 * (b.phenomenon ? PHEN_K[b.phenomenon] : 1);
+        // el centro rinde según lo que le llega: fuera de la red, o sin oro o sin bienes, mucho menos
+        if (i.k === 'centro') sys += i.lvl * 4 * (net.has(s.id) ? 1 : 0.4) * (goldOk ? 1 : 0.5) * (goodsOk ? 1 : 0.6);
+        if (i.k === 'biblioteca') ((sys += i.lvl * 2), (libs += i.lvl));
+      }
+    labs += sys * (1 + Math.min(0.75, 0.25 * libs));
   }
   let ships = 0;
   for (const f of fl(g).fleets) {
@@ -324,16 +337,16 @@ function fallbackMission(f: Finding, god?: MinorGod): Finding['mission'] {
         title: `La voz en la ${where}`,
         text: `${god.name}, señor de ${god.domain}, se asoma desde la ${where}. Ofrece un don a cambio de ${god.wants}. Los tripulantes ya sueñan con su voz.`,
         options: [
-          { label: 'Aceptar el trato', res: { materia: 10, oro: -15 }, research: 25, favor: 2, threat: 1, text: 'El dios sonríe con demasiados dientes.' },
-          { label: 'Rechazarlo y sellar la grieta', research: 10, favor: -2, labor: -2, text: 'Algunos tripulantes no despiertan del sueño.' },
+          { label: 'Aceptar el trato', res: x100({ materia: 10, oro: -15 }), research: 25, favor: 2, threat: 1, text: 'El dios sonríe con demasiados dientes.' },
+          { label: 'Rechazarlo y sellar la grieta', research: 10, favor: -2, labor: -2 * ECO, text: 'Algunos tripulantes no despiertan del sueño.' },
         ],
       }
     : {
         title: `Ecos en la ${where}`,
         text: `Los sensores captan una estructura imposible dentro de la ${where}. Estudiarla a fondo exige tiempo, gente y riesgo; venderla, solo discreción.`,
         options: [
-          { label: 'Estudiarla a fondo', research: 30, labor: -3, text: 'Tres técnicos no vuelven a ser los mismos.' },
-          { label: 'Vender los datos a contrabandistas', res: { oro: 25 }, threat: 2, text: 'El oro llega; los rumores, también.' },
+          { label: 'Estudiarla a fondo', research: 30, labor: -3 * ECO, text: 'Tres técnicos no vuelven a ser los mismos.' },
+          { label: 'Vender los datos a contrabandistas', res: x100({ oro: 25 }), threat: 2, text: 'El oro llega; los rumores, también.' },
         ],
       };
 }
@@ -363,7 +376,7 @@ export async function investigate(id: string, snapshot: unknown): Promise<string
       options: opts.map((o) => {
         const res: Bag = {};
         const rr = (o.recursos ?? {}) as Record<string, unknown>;
-        for (const k of GRES) if (rr[k] !== undefined) res[k] = num(rr[k], -30, 40);
+        for (const k of GRES) if (rr[k] !== undefined) res[k] = num(rr[k], -30, 40) * ECO;
         const ship = ['corbeta', 'destructor', 'cientifica'].includes(String(o.nave)) ? (String(o.nave) as ShipCls) : undefined;
         return {
           label: clip(o.etiqueta, 80) || 'Elegir',
@@ -371,7 +384,7 @@ export async function investigate(id: string, snapshot: unknown): Promise<string
           res,
           research: num(o.conocimiento, -20, 40),
           threat: num(o.amenaza, -5, 8),
-          labor: num(o.mano_de_obra, -5, 8),
+          labor: num(o.mano_de_obra, -5, 8) * ECO,
           favor: god ? num(o.favor, -3, 3) : 0,
           ship,
         };

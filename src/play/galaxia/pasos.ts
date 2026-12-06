@@ -1,6 +1,7 @@
 // 📜 PRIMEROS PASOS (fase H): el tutorial jugable de la Gran Cruzada. Diez metas que enseñan cada sistema del juego,
 // cada una con su recompensa. Se comprueban mirando el estado (no hay que «activarlas»).
 import { galaxy, log, ownerOf, save, type GRes, type GState } from './estado';
+import { ECO, x100 } from './escala';
 import { eco } from './economia';
 import { fl, shipCount } from './flotas';
 import { emp } from './empireo';
@@ -21,29 +22,32 @@ export const PASOS: Paso[] = [
   {
     id: 'mina',
     title: 'Haz crecer Roca Negra',
-    how: 'Pulsa un planeta o asteroide de Roca Negra y construye o mejora una instalación (mina, granja, extractor…).',
-    done: (g) =>
-      Object.values(eco(g).inst)
-        .flat()
-        .reduce((a, i) => a + i.lvl, 0) > 4,
-    reward: { ceramita: 15 },
+    how: 'Pulsa un planeta de Roca Negra, pulsa un hueco libre (＋) y encarga un edificio; tu nave de construcción lo levanta en unos turnos.',
+    done: (g) => g.log.some((l) => l.text.startsWith('⚒ ') && l.text.includes(' terminada en ')),
+    reward: x100({ ceramita: 15 }),
   },
-  { id: 'sonda', title: 'Mira más allá de la niebla', how: 'Pulsa un sistema explorado y lanza una sonda.', done: (g) => g.log.some((l) => l.kind === 'sonda'), reward: { oro: 8 } },
-  { id: 'colonia', title: 'Libera un segundo mundo', how: 'Coloniza un sistema libre vecino (ficha del sistema → Colonizar).', done: (g) => mine(g).length >= 2, reward: { alimentos: 12, agua: 12 } },
+  { id: 'sonda', title: 'Mira más allá de la niebla', how: 'Pulsa un sistema explorado y lanza una sonda.', done: (g) => g.log.some((l) => l.kind === 'sonda'), reward: x100({ oro: 8 }) },
+  {
+    id: 'colonia',
+    title: 'Libera un segundo mundo',
+    how: 'Coloniza un sistema libre vecino (ficha del sistema → Colonizar).',
+    done: (g) => mine(g).length >= 2,
+    reward: x100({ alimentos: 12, agua: 12 }),
+  },
   {
     id: 'nave',
     title: 'Bota una nave',
     how: 'En el astillero de Roca Negra, pon una nave en grada y pasa turnos.',
-    done: (g) => fl(g).fleets.reduce((a, f) => a + shipCount(f), 0) >= 3,
-    reward: { armas: 12 },
+    done: (g) => fl(g).fleets.reduce((a, f) => a + shipCount(f), 0) >= 4,
+    reward: x100({ armas: 12 }),
   },
-  { id: 'convoy', title: 'Monta un convoy', how: 'Con una flota con cargueros: «Convoy» y elige el sistema aislado.', done: (g) => fl(g).fleets.some((f) => !!f.convoy), reward: { oro: 12 } },
+  { id: 'convoy', title: 'Monta un convoy', how: 'Con una flota con cargueros: «Convoy» y elige el sistema aislado.', done: (g) => fl(g).fleets.some((f) => !!f.convoy), reward: x100({ oro: 12 }) },
   {
     id: 'ciencia',
     title: 'Estudia la disformidad',
     how: 'Laboratorio sobre una anomalía o nave científica en un fenómeno; luego investiga en 🔮 Empíreo.',
     done: (g) => emp(g).techs.length >= 1,
-    reward: {},
+    reward: x100({}),
     research: 15,
   },
   {
@@ -51,28 +55,28 @@ export const PASOS: Paso[] = [
     title: 'Habla con un enemigo',
     how: 'Cuando un líder te llame (📡 Comunicador), acepta, rechaza o negocia.',
     done: (g) => dip(g).calls.some((c) => c.state !== 'pendiente' && c.state !== 'expirada'),
-    reward: { oro: 10 },
+    reward: x100({ oro: 10 }),
   },
   {
     id: 'naval',
     title: 'Gana una batalla naval',
     how: 'Lleva una flota de combate a donde haya una patrulla y acaba el turno allí.',
     done: (g) => (fl(g).naval ?? []).some((r) => r.result?.winner === 'P'),
-    reward: { explosivos: 12 },
+    reward: x100({ explosivos: 12 }),
   },
   {
     id: 'asalto',
     title: 'Toma un mundo por la fuerza',
     how: 'Flota con escuadras en un sistema con guarnición: «Asaltar» y gana la batalla.',
     done: (g) => g.log.some((l) => l.text.startsWith('⚑ Asalto victorioso')),
-    reward: { diamantes: 6 },
+    reward: x100({ diamantes: 6 }),
   },
   {
     id: 'monumento',
     title: 'Alza un monumento',
     how: 'En la ficha de un sistema tuyo, en Obras, alza un monumento a uno de los dioses.',
     done: (g) => Object.values(obras(g).sys).some((o) => !!o.monumento),
-    reward: { materia: 6 },
+    reward: x100({ materia: 6 }),
   },
 ];
 const claimed = (g: GState) => ((g as GState & { pasos?: string[] }).pasos ??= []);

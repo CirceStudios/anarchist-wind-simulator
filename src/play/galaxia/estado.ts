@@ -2,6 +2,8 @@
 // guarniciones, lo explorado, las sondas activas, recursos, Amenaza y turno. Vive en temple().crusade con v = 2.
 import { saveTemple, temple } from '../templo';
 import { obrasTurn } from './obras';
+import { ECO, fmt, x100 } from './escala';
+import { llamaSnapshot, llamaSystems, llamaTurn, seedLlama } from './llama';
 import { asesorTurn } from './asesor';
 import { agentsTurn, intelSnapshot } from './agentes';
 import { allyEyes, dipSnapshot, dipTurn } from './diplomacia';
@@ -10,12 +12,13 @@ import { fleetEyes, fleetsSnapshot, fleetsTurn, seedFleets } from './flotas';
 import { empireoTurn, empSnapshot, probeCostMult, probeTurns } from './empireo';
 import { generateGalaxy, other, type Fac, type Galaxy, type Lane, type LaneKind, type Sys } from './gen';
 
-export type GRes = 'ceramita' | 'alimentos' | 'armas' | 'explosivos' | 'oro' | 'diamantes' | 'adamantium' | 'materia' | 'agua';
-export const GRES: GRes[] = ['ceramita', 'alimentos', 'agua', 'armas', 'explosivos', 'oro', 'diamantes', 'adamantium', 'materia'];
+export type GRes = 'ceramita' | 'alimentos' | 'armas' | 'explosivos' | 'oro' | 'diamantes' | 'adamantium' | 'materia' | 'agua' | 'bienes';
+export const GRES: GRes[] = ['ceramita', 'alimentos', 'agua', 'bienes', 'armas', 'explosivos', 'oro', 'diamantes', 'adamantium', 'materia'];
 export const GRES_INFO: Record<GRes, { name: string; sign: string; color: string }> = {
   ceramita: { name: 'Ceramita', sign: '⛊', color: '#cbd5e1' },
   alimentos: { name: 'Alimentos', sign: '🌾', color: '#a3e635' },
   agua: { name: 'Agua', sign: '💧', color: '#38bdf8' },
+  bienes: { name: 'Bienes de consumo', sign: '📦', color: '#fdba74' },
   armas: { name: 'Armas', sign: '🔫', color: '#fca5a5' },
   explosivos: { name: 'Explosivos', sign: '💥', color: '#fb923c' },
   oro: { name: 'Oro', sign: '🪙', color: '#facc15' },
@@ -43,8 +46,8 @@ export interface GState {
   log: GLog[];
 }
 
-export const FAC_COLOR: Record<Fac, string> = { anarquia: '#ef4444', imperio: '#E2B865', tau: '#38bdf8', orkos: '#65a30d', libre: '#64748b' };
-export const FAC_NAME: Record<Fac, string> = { anarquia: 'The Anarchist Wind', imperio: 'Imperio', tau: "Imperio T'au", orkos: 'Orkos', libre: 'Sin dueño' };
+export const FAC_COLOR: Record<Fac, string> = { anarquia: '#ef4444', imperio: '#E2B865', tau: '#38bdf8', orkos: '#65a30d', libre: '#64748b', llama: '#f97316' };
+export const FAC_NAME: Record<Fac, string> = { anarquia: 'The Anarchist Wind', imperio: 'Imperio', tau: "Imperio T'au", orkos: 'Orkos', libre: 'Sin dueño', llama: 'Llama Negra' };
 export const LANE_STYLE: Record<LaneKind, { name: string; color: string; dash?: string; text: string }> = {
   imperial: { name: 'Vía imperial', color: '#E2B865', text: 'Patrullada y vigilada por la Armada. Usarla hace saltar todas las alarmas.' },
   esfera: { name: 'Red de la Esfera', color: '#38bdf8', text: "Corredor t'au con balizas: los sensores lo registran todo." },
@@ -57,7 +60,7 @@ export const LANE_STYLE: Record<LaneKind, { name: string; color: string; dash?: 
 };
 export const ALARM_NAME = ['silenciosa', 'discreta', 'vigilada', 'alarma total'];
 
-const PROBE_BASE: Partial<Record<GRes, number>> = { materia: 2, oro: 5 };
+const PROBE_BASE: Partial<Record<GRes, number>> = x100({ oro: 6 }); // las sondas se pagan en oro
 /** Coste y duración de una sonda (las sondas disformes duran el doble y cuestan la mitad). */
 export const probeCost = (): Partial<Record<GRes, number>> => Object.fromEntries(Object.entries(PROBE_BASE).map(([k, v]) => [k, Math.ceil((v ?? 0) * probeCostMult())]));
 export const probeLife = () => probeTurns();
@@ -65,15 +68,26 @@ export const probeLife = () => probeTurns();
 const ext = () => temple() as ReturnType<typeof temple> & { crusade?: unknown };
 /** La Gran Cruzada activa (null si no hay). */
 export function gstate(): GState | null {
-  const c = ext().crusade as GState | undefined;
-  return c && c.v === 2 ? c : null;
+  const c = ext().crusade as (GState & { eco100?: boolean }) | undefined;
+  if (!c || c.v !== 2) return null;
+  // partidas de antes de la escala ×100: se multiplican una vez
+  if (!c.eco100) {
+    c.eco100 = true;
+    if (Object.values(c.res).reduce((a, v) => a + (v ?? 0), 0) < 3000) {
+      for (const k of Object.keys(c.res) as GRes[]) c.res[k] = (c.res[k] ?? 0) * ECO;
+      const e = (c as unknown as { eco?: { labor: number } }).eco;
+      if (e) e.labor *= ECO;
+    }
+  }
+  return c;
 }
 export const galaxy = (g: GState): Galaxy => generateGalaxy(g.seed);
 export const save = () => saveTemple(true);
 
 export function startGalaxy(seed = Math.floor(Math.random() * 2 ** 31)): GState {
   const gal = generateGalaxy(seed);
-  const g: GState = {
+  const g: GState & { eco100?: boolean } = {
+    eco100: true,
     v: 2,
     seed,
     turn: 1,
@@ -82,13 +96,15 @@ export function startGalaxy(seed = Math.floor(Math.random() * 2 ** 31)): GState 
     explored: [],
     known: {},
     probes: [],
-    res: { ceramita: 25, alimentos: 20, agua: 15, armas: 15, explosivos: 8, oro: 15, diamantes: 0, adamantium: 0, materia: 6 },
+    // ×100; da para una nave colonia en el primer turno… o para volcarlo todo en infraestructura
+    res: x100({ ceramita: 70, alimentos: 45, agua: 40, bienes: 15, armas: 20, explosivos: 10, oro: 40, diamantes: 2, adamantium: 0, materia: 4 }),
     threat: 0,
     log: [],
   };
   ext().crusade = g;
   seedEconomy(g);
   seedFleets(g);
+  seedLlama(g);
   refreshFog(g);
   log(g, 'sistema', `Roca Negra. Un asteroide hueco en un sector perdido, rodeado por la zona muerta. Más allá, el Imperio, los T'au y los orkos. Galaxia ${seed}: ${gal.systems.length} sistemas.`);
   save();
@@ -116,6 +132,7 @@ export function visibleSet(g: GState): Set<string> {
   for (const p of g.probes) if (p.until > g.turn) around(p.sys);
   for (const id of fleetEyes(g)) around(id);
   for (const id of allyEyes(g)) v.add(id); // visión compartida de los aliados
+  for (const s of llamaSystems(g)) v.add(s.id); // y la de la Llama Negra
   return v;
 }
 /** Lo visible pasa a explorado y se apunta su dueño actual. */
@@ -132,14 +149,14 @@ export const isExplored = (g: GState, id: string) => g.explored.includes(id);
 export const laneKnown = (g: GState, l: Lane, ex: Set<string>) => ex.has(l.a) && ex.has(l.b);
 
 export function canPay(g: GState, cost: Partial<Record<GRes, number>>) {
-  return Object.entries(cost).every(([k, v]) => g.res[k as GRes] >= (v ?? 0));
+  return Object.entries(cost).every(([k, v]) => (g.res[k as GRes] ?? 0) >= (v ?? 0));
 }
 export function pay(g: GState, cost: Partial<Record<GRes, number>>) {
-  for (const [k, v] of Object.entries(cost)) g.res[k as GRes] -= v ?? 0;
+  for (const [k, v] of Object.entries(cost)) g.res[k as GRes] = (g.res[k as GRes] ?? 0) - (v ?? 0);
 }
 export const bagText = (b: Partial<Record<GRes, number>>) =>
   Object.entries(b)
-    .map(([k, v]) => `${v} ${GRES_INFO[k as GRes].name.toLowerCase()}`)
+    .map(([k, v]) => `${fmt(v ?? 0)} ${GRES_INFO[k as GRes].name.toLowerCase()}`)
     .join(', ');
 
 /** Sonda de largo alcance: lanzada desde Roca Negra, vigila un sistema y sus vecinos durante unos turnos. */
@@ -171,6 +188,7 @@ export function endTurn(): string[] {
   notes.push(...empireoTurn(g));
   notes.push(...dipTurn(g));
   notes.push(...agentsTurn(g));
+  notes.push(...llamaTurn(g));
   notes.push(...obrasTurn(g));
   asesorTurn(g);
   g.turn += 1;
@@ -218,6 +236,7 @@ export function galaxySnapshot() {
     empireo: empSnapshot(g),
     diplomacia: dipSnapshot(g),
     inteligencia: intelSnapshot(g),
+    aliado_caos: llamaSnapshot(g),
     sucesos_recientes: g.log.slice(-6).map((l) => l.text),
   };
 }

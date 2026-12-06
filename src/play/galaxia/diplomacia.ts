@@ -10,6 +10,7 @@
 //  · Árboles de las facciones: cada vez que una facción sube de nivel tecnológico, DeepSeek elige su doctrina
 //    (de una lista cerrada) según cómo luches tú.
 import { galaxy, GRES, GRES_INFO, log, ownerOf, save, gstate, type GRes, type GState } from './estado';
+import { ECO, x100 } from './escala';
 import { personaBias, personaContext } from './agentes';
 import { emp } from './empireo';
 
@@ -188,7 +189,7 @@ const pay = (g: GState, b: Bag, k = -1) => {
   for (const [r, v] of Object.entries(b)) g.res[r as GRes] = Math.max(0, g.res[r as GRes] + k * (v ?? 0));
 };
 const bagValue = (b: Bag) => Object.entries(b).reduce((a, [k, v]) => a + (v ?? 0) * (k === 'diamantes' || k === 'adamantium' || k === 'materia' ? 3 : k === 'oro' ? 1.5 : 1), 0);
-export const TRADE: Record<Rival, Bag> = { imperio: { oro: 2 }, tau: { oro: 3, diamantes: 1 }, orkos: { armas: 2, explosivos: 2 } };
+export const TRADE: Record<Rival, Bag> = { imperio: x100({ oro: 2 }), tau: x100({ oro: 3, diamantes: 1 }), orkos: x100({ armas: 2, explosivos: 2 }) };
 
 // ───────── turno ─────────
 /** Fin de turno de la diplomacia: contacto, actitudes, comercio, llamadas, intriga y doctrinas. Determinista. */
@@ -243,10 +244,10 @@ export function dipTurn(g: GState): string[] {
 function newCall(g: GState, f: Rival): Call {
   const r = dip(g).rel[f];
   const h = hash(g.seed, g.turn, f, 'call');
-  const rich = GRES.filter((k) => g.res[k] >= 30);
+  const rich = GRES.filter((k) => (g.res[k] ?? 0) >= 30 * ECO);
   const want = (n: number): Bag => {
     const k = rich.length ? rich[h % rich.length] : 'oro';
-    return { [k]: Math.max(5, Math.min(40, Math.round(g.res[k] * 0.25 * n))) };
+    return { [k]: Math.max(5 * ECO, Math.min(40 * ECO, Math.round((g.res[k] ?? 0) * 0.25 * n))) };
   };
   let p: Proposal;
   const next = TREATIES[lvl(r.treaty) + 1] as Treaty | undefined;
@@ -254,9 +255,9 @@ function newCall(g: GState, f: Rival): Call {
   if (f === 'imperio' && g.threat >= 18 && r.treaty === 'guerra') p = { kind: 'ultimatum', give: {}, take: want(1.4) };
   else if (r.att <= -45 && r.treaty !== 'guerra') p = { kind: 'tributo', give: {}, take: want(1) };
   else if (canUp && r.att >= (next === 'tregua' ? -50 : next === 'comercio' ? -15 : 20)) p = { kind: next as PKind, give: {}, take: next === 'tregua' ? want(0.6) : {} };
-  else if (h % 3 === 0) p = { kind: 'informacion', give: {}, take: { oro: 10 + (h % 15) } };
+  else if (h % 3 === 0) p = { kind: 'informacion', give: {}, take: { oro: (10 + (h % 15)) * ECO } };
   else {
-    const offer = f === 'orkos' ? { armas: 10 + (h % 10) } : f === 'tau' ? { diamantes: 3 + (h % 4) } : { ceramita: 15 + (h % 10) };
+    const offer = x100(f === 'orkos' ? { armas: 10 + (h % 10) } : f === 'tau' ? { diamantes: 3 + (h % 4) } : { ceramita: 15 + (h % 10) });
     p = { kind: 'intercambio', give: offer, take: want(0.8) };
   }
   return { id: `c${g.turn}-${f}`, fac: f, turn: g.turn, p, msgs: [], state: 'pendiente', replies: 0 };
@@ -468,7 +469,7 @@ export function myOptions(g: GState, f: Rival): PKind[] {
 /** Cuánto le gusta una propuesta tuya (lo que DeepSeek no puede saltarse). */
 export function inclination(g: GState, f: Rival, p: Proposal): number {
   const r = dip(g).rel[f];
-  const offer = bagValue(p.give) - bagValue(p.take) * 1.2; // give = lo que ofreces TÚ aquí
+  const offer = (bagValue(p.give) - bagValue(p.take) * 1.2) / ECO; // give = lo que ofreces TÚ aquí
   const need: Record<PKind, number> = { tregua: -45, comercio: -10, alianza: 25, intercambio: -60, tributo: 0, ultimatum: 0, informacion: 0, romper: -999 };
   return Math.round(r.att - need[p.kind] + offer / 2 + (f === 'orkos' ? 10 : 0) - (f === 'imperio' ? g.threat : 0) + personaBias(g, f, p.kind));
 }

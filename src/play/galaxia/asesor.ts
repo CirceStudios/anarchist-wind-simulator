@@ -6,6 +6,8 @@
 //   pocos turnos, y en una o dos frases.
 // - PREGUNTAS: chat directo con ella, contestado por DeepSeek y narrado por Polly.
 import { galaxy, galaxySnapshot, gstate, mineSys, ownerOf, save, visibleSet, type GState } from './estado';
+import { ECO, fmt } from './escala';
+import { buildersAt, queueOf } from './economia';
 import { economy } from './economia';
 import { fl, type Patrol } from './flotas';
 import { emp, pendingRevelations, researchNow, researchOptions, researchSources } from './empireo';
@@ -164,8 +166,23 @@ export function alerts(g: GState): Alert[] {
       });
   }
   // economía
-  if (econ.laborFree >= 6)
-    out.push({ id: 'mano', sev: 'aviso', icon: '👥', text: `Tienes ${econ.laborFree} de mano de obra libre. Úsala: mejora instalaciones, coloniza o recluta.`, go: { kind: 'sys', id: gal.home } });
+  for (const sys of [...new Set(queueOf(g).map((j) => j.sys))])
+    if (!buildersAt(g, sys))
+      out.push({
+        id: `obra-${sys}`,
+        sev: 'urgente',
+        icon: '🏗',
+        text: `Las obras de ${name(sys)} están paradas: no hay ninguna nave de construcción allí. Mándale una o bota otra en el astillero.`,
+        go: { kind: 'sys', id: sys },
+      });
+  if (econ.laborFree >= 6 * ECO)
+    out.push({
+      id: 'mano',
+      sev: 'aviso',
+      icon: '👥',
+      text: `Tienes ${fmt(econ.laborFree)} de mano de obra libre. Úsala: mejora instalaciones, coloniza o recluta.`,
+      go: { kind: 'sys', id: gal.home },
+    });
   const str = Object.entries(econ.stranded).filter(([, v]) => (v ?? 0) > 0);
   if (str.length)
     out.push({ id: 'varado', sev: 'aviso', icon: '📦', text: 'Hay sistemas tuyos fuera de la red que producen sin que llegue nada: monta un convoy con cargueros (botón Convoy de la flota).' });

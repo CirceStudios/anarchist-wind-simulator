@@ -9,6 +9,7 @@
 //    Carísima y de final de partida. Al detonarla sobre un sistema enemigo, su guarnición y sus defensas
 //    desaparecen y el sistema queda libre y en ruinas. La galaxia entera lo sabe.
 import { canPay, galaxy, log, ownerOf, pay, save, gstate, bagText, type GRes, type GState } from './estado';
+import { ECO, x100 } from './escala';
 import { other } from './gen';
 import { eco } from './economia';
 import { emp } from './empireo';
@@ -36,15 +37,16 @@ export const OBRAS: Record<Obra, { name: string; sign: string; text: string; cos
     max: 3,
   },
 };
+for (const o of Object.values(OBRAS)) ((o.cost = x100(o.cost)), (o.labor *= ECO));
 export const MONUMENT: Record<God, { name: string; text: string; color: string }> = {
   khorne: { name: 'Trono de Cráneos', text: '+10 % en las batallas cuyo objetivo esté a 2 saltos', color: '#dc2626' },
   tzeentch: { name: 'Torre de los Mil Ojos', text: '+2 🔮 por cada sistema tuyo a 2 saltos', color: '#3b82f6' },
   nurgle: { name: 'Jardín Pútrido', text: '+25 % de alimentos y agua a 2 saltos', color: '#65a30d' },
   slaanesh: { name: 'Palacio de los Placeres', text: '+25 % de oro a 2 saltos y +1 de actitud por turno con todos los líderes', color: '#d946ef' },
 };
-export const MONUMENT_COST: Bag = { ceramita: 40, oro: 20, diamantes: 8, materia: 10 };
-export const MONUMENT_LABOR = 4;
-export const BOMB_COST: Bag = { materia: 60, adamantium: 40, diamantes: 30, explosivos: 60 };
+export const MONUMENT_COST: Bag = x100({ ceramita: 40, oro: 20, diamantes: 8, materia: 10 });
+export const MONUMENT_LABOR = 4 * ECO;
+export const BOMB_COST: Bag = x100({ materia: 60, adamantium: 40, diamantes: 30, explosivos: 60 });
 export const BOMB_RESEARCH = 540; // conocimiento acumulado (cuarta revelación)… o el turno 150
 export const BOMB_TURN = 150;
 

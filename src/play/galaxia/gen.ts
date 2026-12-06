@@ -8,7 +8,7 @@
 
 import { MASK, MASK_H, MASK_W } from './mascara';
 
-export type Fac = 'anarquia' | 'imperio' | 'tau' | 'orkos' | 'libre';
+export type Fac = 'anarquia' | 'imperio' | 'tau' | 'orkos' | 'libre' | 'llama';
 export type Region = 'anarquia' | 'imperio' | 'tau' | 'orkos' | 'muerta';
 export type BodyKind = 'planeta' | 'gigante' | 'asteroides' | 'estacion' | 'anomalia';
 export type PlanetType = 'colmena' | 'forja' | 'agricola' | 'minero' | 'oceanico' | 'helado' | 'desertico' | 'volcanico' | 'toxico' | 'jardin' | 'muerto' | 'tumba' | 'gaseoso';

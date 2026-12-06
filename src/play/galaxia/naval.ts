@@ -36,6 +36,8 @@ export const HULLS: Record<ShipCls, HullDef> = {
   crucero: { name: 'Crucero de asalto', hp: 120, shield: 30, energy: 5, speed: 32, size: 13, weapons: [K(4), M(6)], str: 3 },
   corbeta: { name: 'Corbeta', hp: 42, shield: 10, energy: 4, speed: 62, size: 7, weapons: [K(3, 150, 0.8), M(5)], str: 2 },
   destructor: { name: 'Destructor', hp: 105, shield: 25, energy: 6, speed: 46, size: 10, weapons: [K(4), M(7, 320, 3), M(7, 320, 3.4)], str: 4 },
+  constructora: { name: 'Nave de construcción', hp: 40, shield: 4, energy: 2, speed: 40, size: 8, weapons: [], civil: true, str: 0 },
+  colonia: { name: 'Nave colonia', hp: 50, shield: 6, energy: 2, speed: 34, size: 9, weapons: [], civil: true, str: 0 },
   cientifica: { name: 'Nave científica', hp: 35, shield: 18, energy: 4, speed: 50, size: 7, weapons: [], civil: true, str: 0 },
   fortaleza: { name: 'Fortaleza móvil', hp: 420, shield: 140, energy: 16, speed: 26, size: 20, weapons: [K(6, 200), K(6, 200), K(6, 200), M(10, 360), M(10, 360, 3.6)], hangar: 6, str: 14 },
   fragata: { name: 'Fragata', hp: 165, shield: 50, energy: 9, speed: 38, size: 14, weapons: [K(5, 190), K(5, 190), M(8, 340)], hangar: 4, str: 7 },

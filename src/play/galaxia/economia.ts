@@ -6,10 +6,30 @@
 import { other, PLANET_TYPES, type Body, type Sys } from './gen';
 import { sysProdMult } from './obras';
 import { prodMult, safeLane, workersFlat, workersMult } from './empireo';
+import { ECO, fmt, x100 } from './escala';
 import { bagText, canPay, galaxy, GRES, GRES_INFO, log, ownerOf, pay, refreshFog, save, type GRes, type GState, gstate, garrisonOf } from './estado';
 
 type Bag = Partial<Record<GRes, number>>;
-export type InstKind = 'colonia' | 'granja' | 'agua' | 'mina' | 'oro' | 'diamantes' | 'gas' | 'fundicion' | 'estacion' | 'laboratorio';
+export type InstKind =
+  | 'colonia'
+  | 'granja'
+  | 'procesado'
+  | 'agua'
+  | 'mina'
+  | 'oro'
+  | 'diamantes'
+  | 'gas'
+  | 'fundicion'
+  | 'fabrica'
+  | 'estacion'
+  | 'laboratorio'
+  | 'centro'
+  | 'biblioteca'
+  | 'carreteras'
+  | 'admin'
+  | 'ocio'
+  | 'altar'
+  | 'coliseo';
 export interface Inst {
   k: InstKind;
   lvl: number;
@@ -24,6 +44,11 @@ export interface InstDef {
   out: (b: Body, lvl: number) => Bag; // producción por turno
   eats?: (lvl: number) => Bag; // consumo por turno
   workers?: (b: Body, lvl: number) => number; // voluntarios que aporta por turno (colonias)
+  max?: number; // nivel máximo (3 por defecto)
+  urban?: boolean; // necesita una colonia en el mismo cuerpo
+  cat: 'extraccion' | 'industria' | 'ciencia' | 'logistica' | 'moral' | 'poblacion';
+  moral?: number; // moral que da por nivel al sistema
+  research?: number; // conocimiento por nivel
 }
 
 const habitable = (b: Body) => b.kind === 'planeta' && b.habit >= 35;
@@ -31,6 +56,7 @@ const r = (x: number) => Math.max(0, Math.round(x));
 
 export const INST: Record<InstKind, InstDef> = {
   colonia: {
+    cat: 'poblacion',
     name: 'Colonia',
     sign: '🏘',
     text: 'Asentamiento anarquista: da mano de obra cada turno. Come alimentos y bebe agua.',
@@ -42,6 +68,7 @@ export const INST: Record<InstKind, InstDef> = {
     workers: (b, l) => Math.max(1, Math.round((b.habit / 30) * l)),
   },
   granja: {
+    cat: 'extraccion',
     name: 'Granjas hidropónicas',
     sign: '🌾',
     text: 'Alimentos según la habitabilidad y el agua del mundo.',
@@ -51,6 +78,7 @@ export const INST: Record<InstKind, InstDef> = {
     out: (b, l) => ({ alimentos: r(l * (1 + (b.habit / 100) * 3 + (b.water / 100) * 1.5)) }),
   },
   agua: {
+    cat: 'extraccion',
     name: 'Extractor de agua',
     sign: '💧',
     text: 'Bombea océanos, funde hielo o exprime asteroides.',
@@ -60,6 +88,7 @@ export const INST: Record<InstKind, InstDef> = {
     out: (b, l) => ({ agua: r(l * (1 + (b.water / 100) * 4)) }),
   },
   mina: {
+    cat: 'extraccion',
     name: 'Mina',
     sign: '⛏',
     text: 'Ceramita del mineral; si la veta es rica (70 %+), también adamantium.',
@@ -69,6 +98,7 @@ export const INST: Record<InstKind, InstDef> = {
     out: (b, l) => ({ ceramita: r(l * (1 + (b.minerals / 100) * 3)), ...(b.minerals >= 70 ? { adamantium: l } : {}) }),
   },
   oro: {
+    cat: 'extraccion',
     name: 'Mina de oro',
     sign: '🪙',
     text: 'Oro para el mercado negro, los sobornos y los astilleros.',
@@ -78,6 +108,7 @@ export const INST: Record<InstKind, InstDef> = {
     out: (b, l) => ({ oro: r(l * (1 + (b.gold / 100) * 3)) }),
   },
   diamantes: {
+    cat: 'extraccion',
     name: 'Mina de diamantes',
     sign: '💎',
     text: 'Diamantes industriales: blindajes, armas de energía y lujo.',
@@ -87,6 +118,7 @@ export const INST: Record<InstKind, InstDef> = {
     out: (b, l) => ({ diamantes: r(l * (0.5 + (b.diamonds / 100) * 2.5)) }),
   },
   gas: {
+    cat: 'extraccion',
     name: 'Cosechadora de gas',
     sign: '🌀',
     text: 'Gases exóticos: materia oscura y promethium para explosivos.',
@@ -96,6 +128,7 @@ export const INST: Record<InstKind, InstDef> = {
     out: (_b, l) => ({ materia: l, explosivos: l }),
   },
   fundicion: {
+    cat: 'industria',
     name: 'Fundición',
     sign: '🔥',
     text: 'Forja armas y explosivos con el mineral del planeta; en mundos volcánicos o forja, el doble.',
@@ -108,6 +141,7 @@ export const INST: Record<InstKind, InstDef> = {
     },
   },
   estacion: {
+    cat: 'industria',
     name: 'Estación reactivada',
     sign: '🛰',
     text: 'Comercio clandestino con los que pasan: oro.',
@@ -117,6 +151,7 @@ export const INST: Record<InstKind, InstDef> = {
     out: (_b, l) => ({ oro: 2 * l }),
   },
   laboratorio: {
+    cat: 'ciencia',
     name: 'Laboratorio del Empíreo',
     sign: '🔮',
     text: 'Estudia la anomalía: conocimiento cada turno (más en grietas y ruinas). Algunos investigadores no vuelven a dormir.',
@@ -124,17 +159,151 @@ export const INST: Record<InstKind, InstDef> = {
     labor: 2,
     can: (b) => (b.kind === 'anomalia' ? null : 'Solo sobre anomalías.'),
     out: () => ({}),
+    research: 2,
+  },
+  procesado: {
+    cat: 'industria',
+    name: 'Planta de procesado de alimentos',
+    sign: '🏭',
+    text: 'Enlata, liofiliza y fermenta: +30 % de alimentos por nivel de las granjas de este mundo.',
+    cost: { ceramita: 8, agua: 4 },
+    labor: 2,
+    urban: true,
+    can: (b) => (b.kind === 'planeta' ? null : 'Solo en planetas.'),
+    out: () => ({}),
+  },
+  fabrica: {
+    cat: 'industria',
+    name: 'Fábrica de bienes de consumo',
+    sign: '📦',
+    text: 'Convierte ceramita en bienes de consumo para tu gente (ropa, herramientas, pequeños lujos heréticos).',
+    cost: { ceramita: 10, oro: 3 },
+    labor: 3,
+    urban: true,
+    can: (b) => (b.kind === 'planeta' || b.kind === 'estacion' ? null : 'Solo en planetas o estaciones.'),
+    out: (_b, l) => ({ bienes: 3 * l }),
+    eats: (l) => ({ ceramita: l }),
+  },
+  centro: {
+    cat: 'ciencia',
+    name: 'Centro de investigación',
+    sign: '🔬',
+    text: 'Conocimiento cada turno. Rinde según lo que le llega: necesita oro y bienes de consumo; sin ellos, o fuera de tu red, rinde mucho menos.',
+    cost: { ceramita: 12, oro: 8, diamantes: 1 },
+    labor: 3,
+    urban: true,
+    can: (b) => (b.kind === 'planeta' || b.kind === 'estacion' ? null : 'Solo en planetas o estaciones.'),
+    out: () => ({}),
+    eats: (l) => ({ oro: l, bienes: l }),
+    research: 4,
+  },
+  biblioteca: {
+    cat: 'ciencia',
+    name: 'Biblioteca de la disformidad',
+    sign: '📚',
+    text: 'Grimorios encadenados y archivos prohibidos: conocimiento y +25 % por nivel a los centros y laboratorios del sistema.',
+    cost: { ceramita: 8, oro: 6, materia: 2 },
+    labor: 2,
+    urban: true,
+    can: (b) => (b.kind === 'planeta' || b.kind === 'estacion' ? null : 'Solo en planetas o estaciones.'),
+    out: () => ({}),
+    research: 2,
+  },
+  carreteras: {
+    cat: 'logistica',
+    name: 'Complejo de carreteras',
+    sign: '🛣',
+    text: 'Infraestructura planetaria en 5 niveles: +5 % de producción de todo el sistema por nivel y las obras van más rápido.',
+    cost: { ceramita: 6, explosivos: 1 },
+    labor: 1,
+    max: 5,
+    can: (b) => (b.kind === 'planeta' || b.kind === 'asteroides' ? null : 'Solo en planetas o asteroides.'),
+    out: () => ({}),
+  },
+  admin: {
+    cat: 'moral',
+    name: 'Edificio administrativo',
+    sign: '🏛',
+    text: 'La asamblea local se reúne aquí (y guillotina a quien haga falta): +1 de moral por nivel.',
+    cost: { ceramita: 8, oro: 4 },
+    labor: 1,
+    urban: true,
+    can: (b) => (b.kind === 'planeta' || b.kind === 'estacion' ? null : 'Solo en planetas o estaciones.'),
+    out: () => ({}),
+    moral: 1,
+  },
+  ocio: {
+    cat: 'moral',
+    name: 'Centro de entretenimiento',
+    sign: '🎭',
+    text: 'Tabernas, teatros heréticos y música de guerra: +1 de moral por nivel. Consume bienes de consumo.',
+    cost: { ceramita: 6, oro: 4 },
+    labor: 1,
+    urban: true,
+    can: (b) => (b.kind === 'planeta' || b.kind === 'estacion' ? null : 'Solo en planetas o estaciones.'),
+    out: () => ({}),
+    eats: (l) => ({ bienes: l }),
+    moral: 1,
+  },
+  altar: {
+    cat: 'moral',
+    name: 'Altar de sacrificios',
+    sign: '🩸',
+    text: 'Aquí se ejecuta a los presos de guerra en nombre de los Dioses: +2 de moral por nivel. A los dioses les gusta.',
+    cost: { ceramita: 6, materia: 2 },
+    labor: 1,
+    urban: true,
+    can: (b) => (b.kind === 'planeta' ? null : 'Solo en planetas.'),
+    out: () => ({}),
+    moral: 2,
+  },
+  coliseo: {
+    cat: 'moral',
+    name: 'Coliseo',
+    sign: '⚔',
+    text: 'Luchas de gladiadores con esclavos y prisioneros: +2 de moral por nivel. Come alimentos (el público también).',
+    cost: { ceramita: 12, oro: 6 },
+    labor: 2,
+    urban: true,
+    can: (b) => (b.kind === 'planeta' ? null : 'Solo en planetas.'),
+    out: () => ({}),
+    eats: (l) => ({ alimentos: l }),
+    moral: 2,
   },
 };
-export const MAX_LVL = 3;
+export const CAT_NAME: Record<InstDef['cat'], string> = { poblacion: 'Población', extraccion: 'Extracción', industria: 'Industria', ciencia: 'Ciencia', logistica: 'Logística', moral: 'Moral' };
+// todo a escala ×100 (recursos, producción, consumo, mano de obra)
+for (const d of Object.values(INST)) {
+  d.cost = x100(d.cost);
+  d.labor *= ECO;
+  const o = d.out;
+  d.out = (b, l) => x100(o(b, l));
+  const e = d.eats;
+  if (e) d.eats = (l) => x100(e(l));
+  const w = d.workers;
+  if (w) d.workers = (b, l) => w(b, l) * ECO;
+}
+export const maxLvl = (k: InstKind) => INST[k].max ?? 3;
+/** Huecos de construcción de un cuerpo según su tamaño. */
+export function slotsOf(b: Body): number {
+  if (b.kind === 'anomalia') return 2;
+  if (b.kind === 'estacion') return 4;
+  if (b.kind !== 'planeta') return 6; // asteroides y gigantes
+  // 6 en un mundo inhóspito; hasta 20 en un mundo grande y habitable
+  const size = Math.max(0, Math.min(1, (b.size - 3) / 5));
+  return Math.max(6, Math.min(20, 6 + Math.round(14 * size * Math.min(1, b.habit / 80))));
+}
+/** Turnos de obra de un nivel (las carreteras del sistema acortan). */
+export const buildTurns = (g: GState, sys: string, lvl: number) => Math.max(1, 1 + lvl - Math.floor(roadsOf(g, sys) / 2));
+export const MAX_LVL = 3; // (lo usaba la interfaz antigua)
 export const SAFE_LANE = 3; // Amenaza máxima de una ruta para que la red interna funcione sin convoyes
-const COLONIZE_BASE: Bag = { alimentos: 12, agua: 12, ceramita: 10 };
+const COLONIZE_BASE: Bag = x100({ alimentos: 5, agua: 5, ceramita: 5 });
 /** Cada sistema más cuesta más: un imperio grande es difícil de sostener. */
 export const colonizeCost = (g: GState): Bag => {
   const k = 1 + mineCount(g) * 0.35;
   return Object.fromEntries(Object.entries(COLONIZE_BASE).map(([r_, v]) => [r_, Math.round((v ?? 0) * k)])) as Bag;
 };
-export const colonizeLabor = (g: GState) => 3 + Math.floor(mineCount(g) / 2);
+export const colonizeLabor = (g: GState) => (2 + Math.floor(mineCount(g) / 3)) * ECO;
 const mineCount = (g: GState) => galaxy(g).systems.filter((s) => ownerOf(g, s.id) === 'anarquia').length;
 
 // ───────── estado de la economía (dentro de GState) ─────────
@@ -143,6 +312,18 @@ interface Eco {
   stock: Record<string, Bag>; // almacén de cada sistema sin conexión
   labor: number; // mano de obra libre
   income?: Bag; // lo que llegó a la reserva el último turno
+  queue?: Job[]; // obras en marcha
+  next?: number;
+}
+export interface Job {
+  id: string;
+  sys: string;
+  body: string;
+  k: InstKind;
+  lvl: number;
+  left: number;
+  total: number;
+  slot?: number; // mejora del edificio de ese hueco (sin hueco: edificio nuevo)
 }
 export function eco(g: GState): Eco {
   const e = g as GState & { eco?: Eco };
@@ -152,6 +333,25 @@ export function eco(g: GState): Eco {
 const key = (sys: string, body: string) => `${sys}:${body}`;
 export const instOf = (g: GState, sys: string, body: string) => eco(g).inst[key(sys, body)] ?? [];
 export const levelCost = (d: InstDef, lvl: number): Bag => Object.fromEntries(Object.entries(d.cost).map(([k, v]) => [k, (v ?? 0) * lvl])) as Bag;
+export const queueOf = (g: GState) => (eco(g).queue ??= []);
+export const jobsAt = (g: GState, sys: string, body?: string) => queueOf(g).filter((j) => j.sys === sys && (!body || j.body === body));
+/** Naves de construcción paradas en un sistema (cada una lleva una obra a la vez). */
+export const buildersAt = (g: GState, sys: string) =>
+  ((g as GState & { fl?: { fleets: { at: string; prog: number; ships: Record<string, number | undefined> }[] } }).fl?.fleets ?? [])
+    .filter((f) => f.at === sys && !f.prog)
+    .reduce((a, f) => a + (f.ships.constructora ?? 0), 0);
+/** Nivel de carreteras del sistema (el más alto de sus cuerpos). */
+export function roadsOf(g: GState, sys: string): number {
+  let m = 0;
+  for (const [k, list] of Object.entries(eco(g).inst)) if (k.startsWith(`${sys}:`)) for (const i of list) if (i.k === 'carreteras') m = Math.max(m, i.lvl);
+  return m;
+}
+/** Moral del sistema: edificios administrativos, de ocio, altares y coliseos. */
+export function moralOf(g: GState, sys: string): number {
+  let m = 0;
+  for (const [k, list] of Object.entries(eco(g).inst)) if (k.startsWith(`${sys}:`)) for (const i of list) m += (INST[i.k].moral ?? 0) * i.lvl;
+  return m;
+}
 export function laborUsed(g: GState): number {
   let n = 0;
   for (const list of Object.values(eco(g).inst)) for (const i of list) n += INST[i.k].labor * i.lvl;
@@ -167,52 +367,95 @@ export function seedEconomy(g: GState) {
     { k: 'colonia', lvl: 1 },
     { k: 'granja', lvl: 1 },
     { k: 'agua', lvl: 1 },
+    { k: 'centro', lvl: 1 }, // centro de investigación de base en la capital
   ];
-  e.labor = 6;
+  e.labor = 10 * ECO;
 }
 
-export function buildBlock(g: GState, sys: string, b: Body, k: InstKind): string | null {
+/** ¿Se puede construir (slot undefined) o mejorar (slot = índice del hueco) aquí? */
+export function buildBlock(g: GState, sys: string, b: Body, k: InstKind, slot?: number): string | null {
   if (ownerOf(g, sys) !== 'anarquia') return 'El sistema no es tuyo.';
   const d = INST[k];
   const why = d.can(b);
   if (why) return why;
-  const cur = instOf(g, sys, b.id).find((i) => i.k === k);
-  const lvl = (cur?.lvl ?? 0) + 1;
-  if (lvl > MAX_LVL) return 'Ya está al máximo.';
-  if (!cur && instOf(g, sys, b.id).length >= 3) return 'Máximo 3 instalaciones por cuerpo.';
-  if (eco(g).labor < d.labor) return `Necesitas ${d.labor} de mano de obra libre.`;
+  const have = instOf(g, sys, b.id);
+  const jobs = jobsAt(g, sys, b.id);
+  if (d.urban && !have.some((i) => i.k === 'colonia') && !jobs.some((j) => j.k === 'colonia')) return 'Necesita una colonia en este mundo.';
+  if (k === 'colonia' && slot === undefined && (have.some((i) => i.k === 'colonia') || jobs.some((j) => j.k === 'colonia'))) return 'Ya hay una colonia: amplíala.';
+  if (k === 'carreteras' && slot === undefined && (have.some((i) => i.k === 'carreteras') || jobs.some((j) => j.k === 'carreteras'))) return 'Ya hay un complejo de carreteras: amplíalo.';
+  let lvl = 1;
+  if (slot !== undefined) {
+    const cur = have[slot];
+    if (!cur || cur.k !== k) return 'Ese hueco ha cambiado.';
+    if (jobs.some((j) => j.slot === slot)) return 'Ya está en obras.';
+    lvl = cur.lvl + 1;
+    if (lvl > maxLvl(k)) return 'Ya está al máximo.';
+  } else if (have.length + jobs.filter((j) => j.slot === undefined).length >= slotsOf(b)) return `No quedan huecos (${slotsOf(b)} en este cuerpo).`;
+  if (eco(g).labor < d.labor) return `Necesitas ${fmt(d.labor)} de mano de obra libre.`;
   const cost = levelCost(d, lvl);
   if (!canPay(g, cost)) return `Necesitas ${bagText(cost)}.`;
   return null;
 }
-export function build(sys: string, bodyId: string, k: InstKind): string | null {
+/** Encarga una obra: se paga ya y la levantan las naves de construcción del sistema, turno a turno. */
+export function build(sys: string, bodyId: string, k: InstKind, slot?: number): string | null {
   const g = gstate();
   if (!g) return 'No hay cruzada.';
   const b = galaxy(g).byId[sys].bodies.find((x) => x.id === bodyId)!;
-  const why = buildBlock(g, sys, b, k);
+  const why = buildBlock(g, sys, b, k, slot);
   if (why) return why;
   const e = eco(g);
-  const list = (e.inst[key(sys, bodyId)] ??= []);
-  const cur = list.find((i) => i.k === k);
-  const lvl = (cur?.lvl ?? 0) + 1;
+  const lvl = slot !== undefined ? instOf(g, sys, bodyId)[slot].lvl + 1 : 1;
   pay(g, levelCost(INST[k], lvl));
   e.labor -= INST[k].labor;
-  if (cur) cur.lvl = lvl;
-  else list.push({ k, lvl: 1 });
-  log(g, 'sistema', `${INST[k].sign} ${INST[k].name}${lvl > 1 ? ` (nivel ${lvl})` : ''} en ${b.name}.`);
+  const t = buildTurns(g, sys, lvl);
+  queueOf(g).push({ id: `j${(e.next = (e.next ?? 0) + 1)}`, sys, body: bodyId, k, lvl, left: t, total: t, ...(slot !== undefined ? { slot } : {}) });
+  log(g, 'sistema', `⚒ Encargado: ${INST[k].name}${lvl > 1 ? ` (nivel ${lvl})` : ''} en ${b.name}.`);
   save();
-  return null;
+  return buildersAt(g, sys) ? null : `Encargado, pero no hay ninguna nave de construcción en ${galaxy(g).byId[sys].name}: la obra no avanzará hasta que llegue una.`;
 }
-/** Desmantelar: los trabajadores vuelven, los materiales no. */
-export function demolish(sys: string, bodyId: string, k: InstKind) {
+/** Cancela una obra: se devuelve la mitad de lo pagado y los trabajadores. */
+export function cancelJob(id: string) {
+  const g = gstate();
+  if (!g) return;
+  const j = queueOf(g).find((x) => x.id === id);
+  if (!j) return;
+  for (const [k, v] of Object.entries(levelCost(INST[j.k], j.lvl))) g.res[k as GRes] += Math.floor((v ?? 0) / 2);
+  eco(g).labor += INST[j.k].labor;
+  eco(g).queue = queueOf(g).filter((x) => x !== j);
+  save();
+}
+/** Avanza las obras: cada nave de construcción del sistema trabaja en una. */
+function advanceJobs(g: GState, notes: string[]) {
+  const gal = galaxy(g);
+  const bySys: Record<string, Job[]> = {};
+  for (const j of queueOf(g)) (bySys[j.sys] ??= []).push(j);
+  const done: Job[] = [];
+  for (const [sys, jobs] of Object.entries(bySys)) {
+    if (ownerOf(g, sys) !== 'anarquia') continue;
+    const n = buildersAt(g, sys);
+    for (const j of jobs.slice(0, n)) if (--j.left <= 0) done.push(j);
+  }
+  for (const j of done) {
+    const list = (eco(g).inst[key(j.sys, j.body)] ??= []);
+    const cur = j.slot !== undefined ? list[j.slot] : undefined;
+    if (cur && cur.k === j.k) cur.lvl = j.lvl;
+    else list.push({ k: j.k, lvl: 1 });
+    const b = gal.byId[j.sys].bodies.find((x) => x.id === j.body);
+    notes.push(`⚒ Terminada: ${INST[j.k].sign} ${INST[j.k].name}${j.lvl > 1 ? ` nivel ${j.lvl}` : ''} en ${b?.name ?? gal.byId[j.sys].name}.`);
+    log(g, 'sistema', `⚒ ${INST[j.k].name}${j.lvl > 1 ? ` (nivel ${j.lvl})` : ''} terminada en ${b?.name}.`);
+  }
+  eco(g).queue = queueOf(g).filter((j) => !done.includes(j));
+}
+/** Desmantelar el edificio de un hueco: los trabajadores vuelven, los materiales no. */
+export function demolish(sys: string, bodyId: string, slot: number) {
   const g = gstate();
   if (!g) return;
   const e = eco(g);
   const list = e.inst[key(sys, bodyId)] ?? [];
-  const cur = list.find((i) => i.k === k);
-  if (!cur) return;
-  e.labor += INST[k].labor * cur.lvl;
-  e.inst[key(sys, bodyId)] = list.filter((i) => i !== cur);
+  const cur = list[slot];
+  if (!cur || jobsAt(g, sys, bodyId).some((j) => j.slot !== undefined)) return;
+  e.labor += INST[cur.k].labor * cur.lvl;
+  e.inst[key(sys, bodyId)] = list.filter((_, i) => i !== slot);
   save();
 }
 
@@ -246,14 +489,21 @@ export function sysOutput(g: GState, s: Sys): { out: Bag; eats: Bag; workers: nu
   const out: Bag = {};
   const eats: Bag = {};
   let workers = 0;
-  for (const b of s.bodies)
-    for (const i of instOf(g, s.id, b.id)) {
+  for (const b of s.bodies) {
+    const list = instOf(g, s.id, b.id);
+    const proc = list.filter((i) => i.k === 'procesado').reduce((a, i) => a + i.lvl, 0);
+    for (const i of list) {
       const d = INST[i.k];
-      add(out, d.out(b, i.lvl));
+      const o = d.out(b, i.lvl);
+      if (i.k === 'granja' && proc && o.alimentos) o.alimentos = Math.round(o.alimentos * (1 + 0.3 * proc));
+      add(out, o);
       if (d.eats) add(eats, d.eats(i.lvl));
       if (d.workers) workers += d.workers(b, i.lvl);
     }
-  for (const k of Object.keys(out) as GRes[]) out[k] = Math.round((out[k] ?? 0) * prodMult(k, g) * sysProdMult(g, s.id, k));
+  }
+  // carreteras (+5 %/nivel) y moral (+3 %/punto, hasta +30 %)
+  const k_ = 1 + 0.05 * roadsOf(g, s.id) + Math.min(0.3, 0.03 * moralOf(g, s.id));
+  for (const k of Object.keys(out) as GRes[]) out[k] = Math.round((out[k] ?? 0) * prodMult(k, g) * sysProdMult(g, s.id, k) * k_);
   return { out, eats, workers };
 }
 
@@ -285,6 +535,7 @@ export function economy(g: GState) {
 export function economyTurn(g: GState): string[] {
   const notes: string[] = [];
   const e = eco(g);
+  advanceJobs(g, notes);
   const gal = galaxy(g);
   const net = network(g);
   const got: Bag = {};
@@ -326,12 +577,16 @@ export function economyTurn(g: GState): string[] {
 }
 
 // ───────── expansión ─────────
+/** Una flota parada en el sistema con al menos una nave colonia. */
+export const colonyShipAt = (g: GState, sys: string) =>
+  (g as GState & { fl?: { fleets: { at: string; prog: number; ships: Record<string, number | undefined> }[] } }).fl?.fleets.find((f) => f.at === sys && !f.prog && (f.ships.colonia ?? 0) > 0);
 export function colonizeBlock(g: GState, sys: string): string | null {
   const gal = galaxy(g);
   if (ownerOf(g, sys) !== 'libre') return 'Solo sistemas sin dueño.';
   if (!gal.adj[sys].some((l) => l.kind !== 'salto' && ownerOf(g, other(l, sys)) === 'anarquia')) return 'Tiene que estar a un salto de un sistema tuyo.';
   if (garrisonOf(g, sys) > 0) return 'Hay piratas en el sistema: habrá que limpiarlo por las armas (fase E).';
-  if (eco(g).labor < colonizeLabor(g)) return `Necesitas ${colonizeLabor(g)} de mano de obra libre.`;
+  if (!colonyShipAt(g, sys)) return 'Necesitas una nave colonia parada en este sistema (se construye en el astillero).';
+  if (eco(g).labor < colonizeLabor(g)) return `Necesitas ${fmt(colonizeLabor(g))} de mano de obra libre.`;
   if (!canPay(g, colonizeCost(g))) return `Necesitas ${bagText(colonizeCost(g))}.`;
   return null;
 }
@@ -342,6 +597,9 @@ export function colonize(sys: string): string | null {
   if (why) return why;
   const lab = colonizeLabor(g);
   pay(g, colonizeCost(g));
+  const ship = colonyShipAt(g, sys)!;
+  ship.ships.colonia = (ship.ships.colonia ?? 0) - 1;
+  if (!ship.ships.colonia) delete ship.ships.colonia;
   eco(g).labor -= lab;
   g.owner[sys] = 'anarquia';
   refreshFog(g);

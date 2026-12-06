@@ -26,7 +26,7 @@ interface Step {
 const levels = (g: GState) =>
   Object.values(eco(g).inst)
     .flat()
-    .reduce((a, i) => a + i.lvl, 0);
+    .reduce((a, i) => a + i.lvl, 0) + (eco(g).queue?.length ?? 0);
 const queued = (g: GState) => Object.values(fl(g).yards).reduce((a, y) => a + y.queue.length, 0) + fl(g).fleets.length * 100;
 
 const STEPS: Step[] = [
@@ -39,13 +39,28 @@ const STEPS: Step[] = [
     target: 'map',
     text: 'Esto es tu galaxia. Arrastra para moverte y usa la rueda para acercarte. Los sistemas nacen sobre los brazos de estrellas, y la galaxia está partida en sectores: entre un sector y otro solo hay uno o dos pasos, marcados con un rombo dorado. Quien controla los pasos, controla la guerra.',
   },
+  {
+    title: 'La barra perpetua',
+    target: 'recursos',
+    text: 'Arriba, siempre a la vista, tienes tus recursos: agua, alimentos, bienes de consumo, metales, oro, diamantes, adamantium y esencia de la disformidad. El número pequeño es lo que entra o sale cada turno: si está en rojo, algo se muere de hambre. El ancla amarilla avisa de mercancía varada sin convoy. Y a la derecha, tu mano de obra libre y la Amenaza.',
+  },
+  {
+    title: 'La Llama Negra',
+    target: 'map',
+    text: 'Esos sistemas naranjas son de la Legión de la Llama Negra, tu aliada del Caos desde el primer día. Comparte contigo lo que ve, te manda tributo de guerra cada cinco turnos y crece a costa de los mundos libres. No la traiciones. Todavía.',
+  },
   { title: 'Tu cuna', target: 'map', text: 'Pulsa Roca Negra, el punto rojo en el centro de la vista: un asteroide hueco y lleno de herejes. Tu hogar.', check: (g, ui) => ui.sys === galaxy(g).home },
   {
     title: 'Haz crecer la roca',
     target: 'orbital',
-    text: 'Este es el mapa orbital. Pulsa un planeta o el asteroide y construye o mejora una instalación: minas, granjas, extractores. Cada una gasta mano de obra y recursos, y produce cada turno.',
+    text: 'Este es el mapa orbital. Pulsa un planeta o el asteroide: verás sus huecos de construcción, seis en un mundo inhóspito y hasta veinte en uno grande y habitable. Pulsa un hueco vacío con el más y elige qué levantar: minas, granjas, plantas de procesado, carreteras, centros de investigación, altares, coliseos… En tu capital ya tienes un centro de investigación de base. Nada se levanta solo: lo construye tu nave de construcción, el Martillo del Pueblo, que está aparcada aquí.',
     base: levels,
     check: (g, _ui, b) => levels(g) > b,
+  },
+  {
+    title: 'La cola de obras',
+    target: 'cola',
+    text: 'Arriba a la derecha, el botón de Obras despliega todo lo que has encargado, con los turnos que le faltan: edificios y naves de los astilleros. Si una obra pone sin nave, es que no hay ninguna nave de construcción en su sistema. Ábrelo.',
   },
   { title: 'El Empíreo', target: 'empireo', text: 'Ahora abre el Empíreo, arriba. Ahí se investiga… y ahí te miran cosas que no deberían existir.', check: (_g, ui) => ui.empireo },
   {
@@ -57,7 +72,7 @@ const STEPS: Step[] = [
   {
     title: 'El astillero',
     target: 'yard',
-    text: 'Cierra el Empíreo, vuelve a Roca Negra y busca el astillero. Encarga una nave: corbetas para pelear, cargueros para mover recursos, naves científicas para estudiar la disformidad.',
+    text: 'Cierra el Empíreo, vuelve a Roca Negra y busca el astillero. Encarga una nave: una nave colonia para fundar tu segundo mundo, naves de construcción para levantar edificios, corbetas para pelear, cargueros para mover recursos, naves científicas para estudiar la disformidad. Debajo verás cómo embarcar tropas: recluta escuadras, ten aquí una lanzadera de asalto y pulsa Embarcar.',
     base: queued,
     check: (g, _ui, b) => queued(g) > b,
   },
@@ -160,7 +175,7 @@ export default function TurboTutorial({ ui, onClose }: { ui: TurboUI; onClose: (
         />
       )}
       <div
-        className={`fixed z-[301] w-[min(430px,calc(100vw-80px))] ${ui.empireo || ui.comms ? 'bottom-4 left-[100px]' : 'left-[60px] top-[56px]'} rounded-2xl border border-red-600/70 bg-[#120607]/95 p-3 text-slate-100 shadow-2xl`}
+        className={`fixed z-[301] w-[min(430px,calc(100vw-80px))] ${ui.empireo || ui.comms ? 'bottom-4 left-[100px]' : 'left-[60px] top-[90px]'} rounded-2xl border border-red-600/70 bg-[#120607]/95 p-3 text-slate-100 shadow-2xl`}
       >
         <div className="mb-1 flex items-center gap-2">
           <span className="font-mono text-[11px] text-red-400/70">

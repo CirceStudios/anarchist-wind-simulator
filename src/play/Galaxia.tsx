@@ -125,7 +125,33 @@ import {
 } from './galaxia/batallas';
 import { SCENARIOS, type BattleConfig } from './battle';
 import { unitName, legion, rankOf, RANKS } from './veteranos';
-import { build, buildBlock, colonize, colonizeBlock, colonizeCost, colonizeLabor, demolish, economy, eco, INST, instOf, instOptions, levelCost, MAX_LVL, resText, sysOutput } from './galaxia/economia';
+import {
+  cancelJob,
+  queueOf as jobsQueue,
+  build,
+  buildBlock,
+  buildersAt,
+  buildTurns,
+  CAT_NAME,
+  colonize,
+  colonizeBlock,
+  colonizeCost,
+  colonizeLabor,
+  demolish,
+  economy,
+  eco,
+  INST,
+  instOf,
+  instOptions,
+  jobsAt,
+  levelCost,
+  maxLvl,
+  resText,
+  slotsOf,
+  sysOutput,
+  type InstKind,
+} from './galaxia/economia';
+import { fmt } from './galaxia/escala';
 import { speak } from './voice';
 
 const TOUR_KEY = 'aw-gal-tour';
@@ -456,9 +482,13 @@ function GalaxyMap({
       {fleets.map((f) => {
         const q = fleetPos(g, f);
         const m = Math.max(0.6, k);
-        const off = f.prog ? 0 : 12 * m;
-        const x = q.x + off;
-        const y = q.y - off;
+        // las flotas aparcadas en el mismo sistema se reparten alrededor de la estrella
+        const parked = f.prog ? [] : fleets.filter((o) => !o.prog && o.at === f.at);
+        const idx = parked.indexOf(f);
+        const a_ = ((-45 + idx * 50) * Math.PI) / 180;
+        const x = f.prog ? q.x : q.x + Math.cos(a_) * 17 * m;
+        const y = f.prog ? q.y : q.y + Math.sin(a_) * 17 * m;
+        const crowd = parked.length > 1;
         const next = f.path[0] ? gal.byId[f.path[0]] : null;
         const ang = next ? (Math.atan2(next.y - q.y, next.x - q.x) * 180) / Math.PI : -90;
         const z = 7 * m;
@@ -473,10 +503,10 @@ function GalaxyMap({
                 strokeWidth={(isSel ? 2 : 1) * k}
               />
             </g>
-            {(labels || isSel) && (
+            {(isSel || (labels && !crowd) || (labels && idx === 0)) && (
               <text y={-z - 3 * m} fontSize={9 * Math.max(0.55, k)} textAnchor="middle" fill="#fde68a" style={{ pointerEvents: 'none' }}>
-                {f.name}
-                {shipCount(f) > 1 ? ` ×${shipCount(f)}` : ''}
+                {crowd && !isSel ? `${parked.length} flotas` : f.name}
+                {(!crowd || isSel) && shipCount(f) > 1 ? ` ×${shipCount(f)}` : ''}
               </text>
             )}
             {f.wait && (
@@ -600,46 +630,246 @@ function BodyCard({ g, s, b }: { g: GState; s: Sys; b: Body }) {
           {b.pop > 0 && <div>👥 {b.pop >= 1000 ? `${(b.pop / 1000).toFixed(1)} mil millones` : `${b.pop} millones`}</div>}
         </div>
       )}
-      {mine && (b.kind !== 'anomalia' || have.length > 0 || instOptions(b).length > 0) && (
-        <div className="space-y-1 border-t border-white/10 pt-1">
-          {have.map((i) => (
-            <div key={i.k} className="flex items-center gap-1">
-              <span className="flex-1">
-                {INST[i.k].sign} {INST[i.k].name} <span className="text-slate-500">nv {i.lvl}</span>{' '}
-                <span className="text-emerald-300">{i.k === 'laboratorio' ? 'conocimiento 🔮' : resText(INST[i.k].out(b, i.lvl))}</span>
-                {INST[i.k].workers && <span className="text-emerald-300"> +{INST[i.k].workers!(b, i.lvl)} 👥</span>}
-              </span>
+      {mine && <SlotGrid g={g} s={s} b={b} have={have} setMsg={setMsg} />}
+      {msg && <div className="text-[11px] text-emerald-200">{msg}</div>}
+    </div>
+  );
+}
+
+/** Los huecos del cuerpo: edificios con su nivel, obras en marcha y huecos vacíos donde elegir qué levantar. */
+function SlotGrid({ g, s, b, have, setMsg }: { g: GState; s: Sys; b: Body; have: { k: InstKind; lvl: number }[]; setMsg: (m: string) => void }) {
+  const [pick, setPick] = useState(false);
+  const slots = slotsOf(b);
+  const jobs = jobsAt(g, s.id, b.id);
+  const fresh = jobs.filter((j) => j.slot === undefined);
+  const free = Math.max(0, slots - have.length - fresh.length);
+  const builders = buildersAt(g, s.id);
+  const opts = instOptions(b);
+  const order = (k: InstKind, slot?: number) => {
+    const r = build(s.id, b.id, k, slot);
+    const ok = !r || r.startsWith('Encargado');
+    sfx.click(ok ? 'build' : 'deny');
+    setMsg(r ?? `⚒ Encargado: ${INST[k].name}. Mira la cola de obras arriba (⚒).`);
+    if (ok) setPick(false);
+  };
+  return (
+    <div className="space-y-1 border-t border-white/10 pt-1">
+      <div className="flex items-center text-[11px] text-slate-400">
+        Huecos {have.length + fresh.length}/{slots}
+        <span className={`ml-auto ${builders ? 'text-emerald-300' : 'text-amber-300'}`}>
+          🏗 {builders ? `${builders} nave${builders > 1 ? 's' : ''} de construcción aquí` : 'sin nave de construcción: las obras no avanzan'}
+        </span>
+      </div>
+      <div className="grid grid-cols-4 gap-1">
+        {have.map((i, idx) => {
+          const job = jobs.find((j) => j.slot === idx);
+          const why = buildBlock(g, s.id, b, i.k, idx);
+          const d = INST[i.k];
+          const prod = i.k === 'laboratorio' || d.research ? `+${(d.research ?? 2) * i.lvl} 🔮` : d.moral ? `+${d.moral * i.lvl} moral` : resText(d.out(b, i.lvl));
+          return (
+            <div key={idx} className="group relative rounded border border-emerald-700/50 bg-emerald-950/40 p-1 text-center" title={`${d.name} · nivel ${i.lvl}/${maxLvl(i.k)}\n${d.text}\n${prod}`}>
+              <div className="text-[16px] leading-none">{d.sign}</div>
+              <div className="truncate text-[9px] text-emerald-100">{d.name}</div>
+              <div className="text-[9px] text-slate-400">nv {i.lvl}</div>
+              {job ? (
+                <div className="text-[9px] text-amber-300">⏳ {job.left}t</div>
+              ) : i.lvl < maxLvl(i.k) ? (
+                <button
+                  disabled={!!why}
+                  title={why ?? `Mejorar a nivel ${i.lvl + 1}: ${bagText(levelCost(d, i.lvl + 1))}`}
+                  onClick={() => order(i.k, idx)}
+                  className="mt-0.5 w-full rounded bg-emerald-800/60 text-[9px] hover:bg-emerald-700 disabled:opacity-30"
+                >
+                  ⬆ {i.lvl + 1}
+                </button>
+              ) : (
+                <div className="text-[9px] text-emerald-400">máx</div>
+              )}
               <button
-                onClick={() => (demolish(s.id, b.id, i.k), setMsg('Desmantelada: los trabajadores vuelven.'))}
+                onClick={() => (demolish(s.id, b.id, idx), setMsg('Desmantelado: los trabajadores vuelven.'))}
                 title="Desmantelar (recuperas los trabajadores)"
-                className="text-[10px] text-slate-500 hover:text-red-300"
+                className="absolute right-0.5 top-0 hidden text-[9px] text-slate-500 hover:text-red-300 group-hover:block"
               >
                 ✕
               </button>
             </div>
-          ))}
-          <div className="flex flex-wrap gap-1">
-            {instOptions(b).map((k) => {
-              const cur = have.find((i) => i.k === k);
-              if (cur && cur.lvl >= MAX_LVL) return null;
-              const why = buildBlock(g, s.id, b, k);
-              const lvl = (cur?.lvl ?? 0) + 1;
-              return (
-                <button
-                  key={k}
-                  disabled={!!why}
-                  onClick={() => setMsg(build(s.id, b.id, k) ?? `${INST[k].name} lista.`)}
-                  title={`${INST[k].text}\nCoste: ${bagText(levelCost(INST[k], lvl))} · ${INST[k].labor} 👥\nProduce: ${resText(INST[k].out(b, 1)) || '—'} por nivel${why ? `\n✗ ${why}` : ''}`}
-                  className="rounded border border-emerald-600/40 bg-emerald-950/40 px-1.5 py-0.5 text-[11px] text-emerald-100 hover:bg-emerald-900/60 disabled:opacity-35"
-                >
-                  {cur ? '⬆' : '＋'} {INST[k].sign} {INST[k].name}
-                  {cur ? ` ${lvl}` : ''}
-                </button>
-              );
-            })}
+          );
+        })}
+        {fresh.map((j) => (
+          <div key={j.id} className="rounded border border-amber-600/50 bg-amber-950/30 p-1 text-center" title={`${INST[j.k].name}: en obras`}>
+            <div className="text-[16px] leading-none opacity-60">{INST[j.k].sign}</div>
+            <div className="truncate text-[9px] text-amber-100">{INST[j.k].name}</div>
+            <div className="text-[9px] text-amber-300">
+              ⏳ {j.left}/{j.total}t
+            </div>
           </div>
-          {msg && <div className="text-[11px] text-emerald-200">{msg}</div>}
+        ))}
+        {Array.from({ length: free }, (_, i) => (
+          <button
+            key={`f${i}`}
+            data-tour={i === 0 ? 'hueco' : undefined}
+            onClick={() => setPick(!pick)}
+            className={`flex min-h-[54px] items-center justify-center rounded border border-dashed text-[18px] ${pick ? 'border-red-400 bg-red-950/40 text-red-200' : 'border-white/20 text-slate-500 hover:border-red-400/60 hover:text-red-200'}`}
+            title="Hueco libre: pulsa para elegir qué construir"
+          >
+            ＋
+          </button>
+        ))}
+      </div>
+      {pick && (
+        <div className="max-h-64 space-y-1 overflow-y-auto rounded border border-red-800/50 bg-black/60 p-1.5">
+          <div className="text-[10px] uppercase tracking-wider text-red-300">¿Qué levantas en este hueco?</div>
+          {(Object.keys(CAT_NAME) as (keyof typeof CAT_NAME)[]).map((cat) => {
+            const ks = opts.filter((k) => INST[k].cat === cat);
+            if (!ks.length) return null;
+            return (
+              <div key={cat}>
+                <div className="text-[10px] text-slate-500">{CAT_NAME[cat]}</div>
+                <div className="flex flex-wrap gap-1">
+                  {ks.map((k) => {
+                    const why = buildBlock(g, s.id, b, k);
+                    const d = INST[k];
+                    return (
+                      <button
+                        key={k}
+                        disabled={!!why}
+                        onClick={() => order(k)}
+                        title={`${d.text}\nCoste: ${bagText(levelCost(d, 1))} · ${fmt(d.labor)} 👥 · ${buildTurns(g, s.id, 1)} turnos${why ? `\n✗ ${why}` : ''}`}
+                        className="rounded border border-emerald-600/40 bg-emerald-950/40 px-1.5 py-0.5 text-[11px] text-emerald-100 hover:bg-emerald-900/60 disabled:opacity-35"
+                      >
+                        {d.sign} {d.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
         </div>
+      )}
+    </div>
+  );
+}
+
+/** La barra perpetua: todos los recursos, lo que entra o falta cada turno, mano de obra, conocimiento, Amenaza y la cola de obras. */
+function ResourceBar({ g, onSys }: { g: GState; onSys: (id: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const econ = economy(g);
+  const gal = galaxy(g);
+  const q = jobsQueue(g);
+  const yards = Object.entries(fl(g).yards).flatMap(([sys, y]) => (ownerOf(g, sys) === 'anarquia' ? y.queue.map((b, i) => ({ sys, cls: b.cls, left: b.left, i })) : []));
+  const pop = mineSys(g).reduce((a, s_) => a + s_.bodies.reduce((x, b) => x + (b.pop || 0), 0), 0);
+  return (
+    <div className="relative z-[30] flex h-8 shrink-0 items-center gap-3 overflow-x-auto border-b border-red-900/40 bg-black/70 px-2 text-[12px]" data-tour="recursos">
+      {GRES.map((k) => {
+        const net = econ.net[k] ?? 0;
+        const stuck = econ.stranded[k] ?? 0;
+        return (
+          <span
+            key={k}
+            className="flex shrink-0 items-center gap-1 whitespace-nowrap"
+            title={`${GRES_INFO[k].name}: ${fmt(g.res[k] ?? 0)}\nPor turno: ${net >= 0 ? '+' : ''}${fmt(net)}${stuck ? `\nVarado sin convoy: ${fmt(stuck)}` : ''}`}
+          >
+            <span>{GRES_INFO[k].sign}</span>
+            <b className="font-mono" style={{ color: GRES_INFO[k].color }}>
+              {fmt(g.res[k] ?? 0)}
+            </b>
+            {net !== 0 && <span className={`font-mono text-[10px] ${net > 0 ? 'text-emerald-400' : 'text-red-400'}`}>{net > 0 ? `+${fmt(net)}` : fmt(net)}</span>}
+            {stuck > 0 && <span className="text-[10px] text-amber-400">⚓</span>}
+          </span>
+        );
+      })}
+      <span
+        className="shrink-0 whitespace-nowrap"
+        title={`Mano de obra libre ${fmt(econ.laborFree)} · trabajando ${fmt(econ.laborUsed)} · +${fmt(econ.workers)} por turno\nPoblación de tus mundos: ${pop} millones`}
+      >
+        👥 <b className="font-mono text-slate-100">{fmt(econ.laborFree)}</b> <span className="text-[10px] text-emerald-400">+{fmt(econ.workers)}</span>
+      </span>
+      <span className="shrink-0 whitespace-nowrap" title="Amenaza: cuánto te busca el Imperio">
+        🚨 <b className="font-mono text-red-300">{g.threat}</b>
+      </span>
+      <button
+        onClick={() => setOpen(!open)}
+        data-tour="cola"
+        className={`ml-auto shrink-0 whitespace-nowrap rounded px-2 py-0.5 font-bold ${q.length + yards.length ? 'text-amber-200 hover:bg-amber-950/50' : 'text-slate-500 hover:bg-white/5'}`}
+      >
+        ⚒ Obras {q.length + yards.length} ▾
+      </button>
+      {open && (
+        <div className="fixed right-2 top-[84px] z-[140] max-h-[60vh] w-[min(420px,95vw)] overflow-y-auto rounded-lg border border-amber-700/50 bg-[#0D0607]/95 p-2 shadow-2xl">
+          <div className="mb-1 font-display text-[13px] font-bold uppercase tracking-wider text-amber-300">⚒ Cola de construcción</div>
+          {!q.length && !yards.length && <div className="text-[12px] text-slate-400">Nada en obras. Pulsa un hueco libre de un planeta tuyo, o encarga una nave en un astillero.</div>}
+          {q.map((j) => {
+            const b = gal.byId[j.sys].bodies.find((x) => x.id === j.body);
+            const n = buildersAt(g, j.sys);
+            return (
+              <div key={j.id} className="mb-1 flex items-center gap-2 rounded border border-white/10 bg-white/[0.03] px-2 py-1 text-[12px]">
+                <span className="text-[15px]">{INST[j.k].sign}</span>
+                <button onClick={() => (onSys(j.sys), setOpen(false))} className="flex-1 text-left hover:underline">
+                  {INST[j.k].name}
+                  {j.lvl > 1 ? ` nv ${j.lvl}` : ''} <span className="text-slate-400">· {b?.name}</span>
+                  <div className="h-1 overflow-hidden rounded bg-black/60">
+                    <div className="h-full bg-amber-500" style={{ width: `${(100 * (j.total - j.left)) / j.total}%` }} />
+                  </div>
+                </button>
+                <span className={`whitespace-nowrap font-mono text-[11px] ${n ? 'text-amber-200' : 'text-red-300'}`}>{n ? `${j.left} turno${j.left > 1 ? 's' : ''}` : '⏸ sin nave'}</span>
+                <button onClick={() => cancelJob(j.id)} title="Cancelar (recuperas la mitad)" className="text-[11px] text-slate-500 hover:text-red-300">
+                  ✕
+                </button>
+              </div>
+            );
+          })}
+          {yards.map((y) => (
+            <div key={`${y.sys}${y.i}`} className="mb-1 flex items-center gap-2 rounded border border-white/10 bg-white/[0.03] px-2 py-1 text-[12px]">
+              <span className="text-[15px]">⚓</span>
+              <span className="flex-1">
+                {SHIPS[y.cls].name} <span className="text-slate-400">· astillero de {gal.byId[y.sys].name}</span>
+              </span>
+              <span className="font-mono text-[11px] text-amber-200">
+                {y.left} turno{y.left > 1 ? 's' : ''}
+              </span>
+            </div>
+          ))}
+          <div className="mt-1 text-[11px] text-slate-500">
+            Las obras planetarias solo avanzan con una nave de construcción parada en su sistema (una obra por nave). Las naves se botan en el astillero.
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Cómo embarcar, paso a paso, en la ficha de Roca Negra. */
+function EmbarkGuide({ g, sys, onFleet, setMsg }: { g: GState; sys: string; onFleet: (id: string) => void; setMsg: (m: string) => void }) {
+  const here = fl(g).fleets.filter((f) => f.at === sys && !f.prog && troopCap(f) > 0);
+  const troops = fl(g).troops;
+  return (
+    <div className="rounded border border-sky-700/40 bg-sky-950/20 p-1.5 text-[11px]" data-tour="embarque">
+      <div className="font-bold text-sky-200">🪖 Embarcar tropas</div>
+      <ol className="ml-4 list-decimal text-slate-300">
+        <li className={troops ? 'text-emerald-300' : ''}>Recluta escuadras aquí ({troops} esperando).</li>
+        <li className={here.length ? 'text-emerald-300' : ''}>Ten aquí una flota con bodega de tropas: lanzadera de asalto (astillero nv 1) o barcaza (nv 2).</li>
+        <li>Pulsa «Embarcar» y envía la flota a un sistema enemigo; limpia su órbita y lanza el asalto.</li>
+      </ol>
+      {here.length ? (
+        <div className="mt-1 flex flex-wrap gap-1">
+          {here.map((f) => (
+            <button
+              key={f.id}
+              disabled={!troops || f.troops >= troopCap(f)}
+              onClick={() => {
+                const r = embark(f.id, true);
+                setMsg(r ?? `🪖 Escuadras a bordo de ${f.name}.`);
+                if (!r) onFleet(f.id);
+              }}
+              className="rounded border border-sky-500/60 bg-sky-900/40 px-2 py-0.5 font-bold text-sky-100 hover:bg-sky-800/60 disabled:opacity-35"
+            >
+              Embarcar en {f.name} ({f.troops}/{troopCap(f)})
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div className="mt-1 text-amber-300">No hay ninguna flota de transporte aquí. Encarga una lanzadera de asalto en el astillero.</div>
       )}
     </div>
   );
@@ -680,11 +910,12 @@ function SystemPanel({ g, s, body, setBody, onLane, onFleet }: { g: GState; s: S
             <div>🌀 Corrupción{bar(s.corruption, '#a855f7')}</div>
           </div>
           {own === 'anarquia' && <SysEconomy g={g} s={s} />}
+          {b && <BodyCard g={g} s={s} b={b} />}
           {live && <FleetsHere g={g} s={s} onFleet={onFleet} />}
-          {own === 'anarquia' && <Yard g={g} s={s} />}
+          {own === 'anarquia' && <Yard g={g} s={s} onFleet={onFleet} />}
           {own === 'anarquia' && <ObrasPanel g={g} s={s} />}
           {live && own !== 'anarquia' && <div className="text-[12px]">Guarnición: {'▮'.repeat(garrisonOf(g, s.id)) || 'ninguna'}</div>}
-          {b ? <BodyCard g={g} s={s} b={b} /> : <div className="text-[11px] text-slate-500">Pulsa un planeta, cinturón o anomalía en el mapa orbital.</div>}
+          {!b && <div className="text-[11px] text-slate-500">Pulsa un planeta, cinturón o anomalía en el mapa orbital para ver sus huecos de construcción.</div>}
           <div className="text-[11px] uppercase tracking-wider text-slate-400">Rutas</div>
           <div className="space-y-0.5">
             {gal.adj[s.id]
@@ -708,7 +939,7 @@ function SystemPanel({ g, s, body, setBody, onLane, onFleet }: { g: GState; s: S
           onClick={() => setMsg(colonize(s.id) ?? 'La expedición colonial planta la bandera negra.')}
           className="w-full rounded-lg border border-red-500/50 bg-red-950/40 px-3 py-1.5 text-[12px] font-bold text-red-200 hover:bg-red-900/60 disabled:opacity-40"
         >
-          ⚑ Expedición colonial ({bagText(colonizeCost(g))}, {colonizeLabor(g)} 👥)
+          ⚑ Expedición colonial ({bagText(colonizeCost(g))}, {fmt(colonizeLabor(g))} 👥)
           {colonizeBlock(g, s.id) && <div className="text-[10px] font-normal text-slate-400">{colonizeBlock(g, s.id)}</div>}
         </button>
       )}
@@ -735,7 +966,7 @@ function SysEconomy({ g, s }: { g: GState; s: Sys }) {
     <div className="rounded-lg border border-emerald-700/30 bg-emerald-950/20 p-1.5 text-[11px]">
       <div>
         🏭 Produce: <span className="text-emerald-300">{resText(o.out) || 'nada aún'}</span>
-        {o.workers > 0 && <span className="text-emerald-300"> · +{o.workers} 👥</span>}
+        {o.workers > 0 && <span className="text-emerald-300"> · +{fmt(o.workers)} 👥</span>}
       </div>
       {resText(o.eats) && (
         <div>
@@ -798,7 +1029,7 @@ function ObrasPanel({ g, s }: { g: GState; s: Sys }) {
             {lvl < OBRAS[k].max && (
               <button
                 disabled={!!why}
-                title={`${OBRAS[k].text}\nCoste: ${bagText(obraCost(g, s.id, k))} · ${OBRAS[k].labor} 👥${why ? `\n✗ ${why}` : ''}`}
+                title={`${OBRAS[k].text}\nCoste: ${bagText(obraCost(g, s.id, k))} · ${fmt(OBRAS[k].labor)} 👥${why ? `\n✗ ${why}` : ''}`}
                 onClick={() => setMsg(buildObra(s.id, k) ?? `${OBRAS[k].name} nv ${lvl + 1}.`)}
                 className="rounded border border-red-500/40 px-1.5 text-[11px] text-red-100 hover:bg-red-900/40 disabled:opacity-35"
               >
@@ -816,7 +1047,7 @@ function ObrasPanel({ g, s }: { g: GState; s: Sys }) {
         <div>
           <button
             disabled={!!mb}
-            title={`Un monumento a la disformidad: bonus en tu territorio a 2 saltos y +10 de favor de su dios.\nCoste: ${bagText(MONUMENT_COST)} · ${MONUMENT_LABOR} 👥${mb ? `\n✗ ${mb}` : ''}`}
+            title={`Un monumento a la disformidad: bonus en tu territorio a 2 saltos y +10 de favor de su dios.\nCoste: ${bagText(MONUMENT_COST)} · ${fmt(MONUMENT_LABOR)} 👥${mb ? `\n✗ ${mb}` : ''}`}
             onClick={() => setPick(!pick)}
             className="rounded border border-fuchsia-500/40 px-1.5 text-[11px] text-fuchsia-200 hover:bg-fuchsia-900/30 disabled:opacity-35"
           >
@@ -897,7 +1128,7 @@ function PrimerosPasos({ g, onNotes }: { g: GState; onNotes: (n: string[]) => vo
   if (!left) return null;
   const ready = st.filter((x) => x.done && !x.claimed).length;
   return (
-    <div data-tour="pasos" className="fixed right-3 top-[52px] z-[125] w-72 rounded-lg border border-red-800/50 bg-black/85 text-[12px] shadow-xl">
+    <div data-tour="pasos" className="fixed right-3 top-[86px] z-[125] w-72 rounded-lg border border-red-800/50 bg-black/85 text-[12px] shadow-xl">
       <button onClick={() => setOpen(!open)} className="flex w-full items-center gap-2 px-2 py-1 text-left">
         <span className="font-display font-bold uppercase tracking-wider text-red-300">📜 Primeros pasos</span>
         <span className="text-slate-400">
@@ -935,7 +1166,7 @@ function PrimerosPasos({ g, onNotes }: { g: GState; onNotes: (n: string[]) => vo
   );
 }
 
-function Yard({ g, s }: { g: GState; s: Sys }) {
+function Yard({ g, s, onFleet }: { g: GState; s: Sys; onFleet: (id: string) => void }) {
   const [msg, setMsg] = useState('');
   useEffect(() => setMsg(''), [s.id]);
   const lvl = yardLvl(g, s.id);
@@ -959,7 +1190,7 @@ function Yard({ g, s }: { g: GState; s: Sys }) {
                 onClick={() => setMsg(buildYard(s.id) ?? (lvl ? 'Astillero ampliado.' : 'Astillero construido.'))}
                 className="ml-auto rounded border border-sky-500/40 px-1.5 text-[11px] text-sky-100 hover:bg-sky-900/50 disabled:opacity-35"
               >
-                {lvl ? '⬆ ampliar' : '＋ construir'} ({bagText(YARD_COST[lvl + 1])}, {YARD_LABOR[lvl + 1]} 👥)
+                {lvl ? '⬆ ampliar' : '＋ construir'} ({bagText(YARD_COST[lvl + 1])}, {fmt(YARD_LABOR[lvl + 1])} 👥)
               </button>
             )}
           </div>
@@ -975,7 +1206,7 @@ function Yard({ g, s }: { g: GState; s: Sys }) {
                     key={c}
                     disabled={!!why}
                     onClick={() => setMsg(orderShip(s.id, c) ?? `${d.name} en grada: ${d.turns} turnos.`)}
-                    title={`${d.text}\nCoste: ${bagText(shipCost(c))} · ${d.labor} 👥 de tripulación · ${d.turns} turnos\n${d.cargo ? `Bodega ${d.cargo} · ` : ''}${d.troops ? `${d.troops} escuadras · ` : ''}Armada ${d.armada} · velocidad ${d.speed}${why ? `\n✗ ${why}` : ''}`}
+                    title={`${d.text}\nCoste: ${bagText(shipCost(c))} · ${fmt(d.labor)} 👥 de tripulación · ${d.turns} turnos\n${d.cargo ? `Bodega ${fmt(d.cargo)} · ` : ''}${d.troops ? `${d.troops} escuadras · ` : ''}Armada ${d.armada} · velocidad ${d.speed}${why ? `\n✗ ${why}` : ''}`}
                     className="rounded border px-1.5 py-0.5 text-[11px] hover:bg-white/10 disabled:opacity-35"
                     style={{ borderColor: KIND_INFO[d.kind].color + '66', color: KIND_INFO[d.kind].color }}
                   >
@@ -1001,10 +1232,11 @@ function Yard({ g, s }: { g: GState; s: Sys }) {
             onClick={() => setMsg(recruit() ?? 'Una escuadra más jura la causa.')}
             className="ml-auto rounded border border-red-500/40 px-1.5 text-[11px] text-red-100 hover:bg-red-900/50 disabled:opacity-35"
           >
-            ＋ reclutar ({bagText(troopCost())}, {TROOP_LABOR} 👥)
+            ＋ reclutar ({bagText(troopCost())}, {fmt(TROOP_LABOR)} 👥)
           </button>
         </div>
       )}
+      {home && <EmbarkGuide g={g} sys={s.id} onFleet={onFleet} setMsg={setMsg} />}
       {msg && <div className="text-[11px] text-sky-200">{msg}</div>}
     </div>
   );
@@ -1130,6 +1362,16 @@ function FleetPanel({
         Discreto evita las rutas con alarma (sube menos la Amenaza); rápido va por el camino más corto. Los cargueros no zarpan por una ruta cuya Amenaza supere su Armada: dales escolta uniéndoles
         naves de combate. El resto de naves sí van, pero arriesgan perder alguna.
       </div>
+      {troopCap(f) > 0 && (
+        <div className="rounded border border-sky-700/40 bg-sky-950/20 p-1.5 text-[11px]">
+          🪖 Bodega de tropas: <b>{f.troops}</b>/{troopCap(f)} escuadras
+          {atHome ? (
+            <span className="text-slate-400"> · en Roca Negra hay {fl(g).troops} esperando</span>
+          ) : (
+            <span className="text-slate-400"> · para embarcar, vuelve a Roca Negra; con tropas a bordo, en un sistema enemigo con la órbita limpia, usa «⚔ Asalto planetario».</span>
+          )}
+        </div>
+      )}
       {troopCap(f) > 0 && atHome && (
         <div className="flex gap-1">
           <button className={`${btn} border-sky-500/50 text-sky-200`} onClick={() => setMsg(embark(f.id, true) ?? 'Escuadras a bordo.')}>
@@ -1792,6 +2034,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
           </div>
         </div>
 
+        <ResourceBar g={g} onSys={(id) => (setFleet(null), setSys(id))} />
         <div className="relative min-h-0 flex-1">
           <div className="absolute inset-0">
             {s ? (

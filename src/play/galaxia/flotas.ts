@@ -3,6 +3,7 @@
 // rutas. Cada ruta usada sube la Amenaza según su alarma. Los convoyes civiles solo zarpan si su Armada (escolta)
 // iguala el Nivel de Amenaza de la ruta. En la niebla vagan patrullas imperiales, t'au, orkas y piratas: solo las
 // ves con tus sistemas, tus flotas o tus sondas. Si te cazan, batalla naval simulada (naval.ts), que luego puedes ver.
+import { ECO, x100 } from './escala';
 import { other, rng, type Fac, type Lane } from './gen';
 import { batteryHp, troopCostMult } from './obras';
 import { atPeace, docsOf, fortBonus, laneEase, swarmMult } from './diplomacia';
@@ -13,7 +14,7 @@ import { enemyFleet, epithet, MOD_MAX, MODS, navalRank, NAVAL_RANKS, simulate, t
 
 type Bag = Partial<Record<GRes, number>>;
 export type ShipKind = 'civil' | 'transporte' | 'combate';
-export type ShipCls = 'carguero' | 'granCarguero' | 'lanzadera' | 'barcaza' | 'crucero' | 'corbeta' | 'destructor' | 'fragata' | 'cientifica' | 'fortaleza';
+export type ShipCls = 'carguero' | 'granCarguero' | 'lanzadera' | 'barcaza' | 'crucero' | 'corbeta' | 'destructor' | 'fragata' | 'cientifica' | 'fortaleza' | 'constructora' | 'colonia';
 export interface ShipDef {
   name: string;
   kind: ShipKind;
@@ -158,22 +159,54 @@ export const SHIPS: Record<ShipCls, ShipDef> = {
     speed: 110,
     text: 'Una ciudad blindada que cruza el vacío. Buque insignia: puede cargar una Bomba de Vacío Caótico.',
   },
+  constructora: {
+    name: 'Nave de construcción',
+    kind: 'civil',
+    yard: 1,
+    cost: { ceramita: 15, oro: 6 },
+    labor: 2,
+    turns: 2,
+    cargo: 5,
+    troops: 0,
+    armada: 0,
+    speed: 160,
+    text: 'Grúas, drones y cuadrillas sindicadas. Sin ella no se levanta nada: cada una construye una obra a la vez en el sistema donde esté parada.',
+  },
+  colonia: {
+    name: 'Nave colonia',
+    kind: 'civil',
+    yard: 1,
+    cost: { ceramita: 30, alimentos: 20, agua: 20, oro: 10 },
+    labor: 3,
+    turns: 2,
+    cargo: 5,
+    troops: 0,
+    armada: 0,
+    speed: 140,
+    text: 'Colonos, semillas y una asamblea en una lata. Llévala a un sistema libre vecino y pulsa Colonizar: se convierte en el nuevo mundo.',
+  },
 };
+// todo a escala ×100 (costes, tripulación, bodegas)
+for (const d of Object.values(SHIPS)) {
+  d.cost = x100(d.cost);
+  d.labor *= ECO;
+  d.cargo *= ECO;
+}
 /** Artículo: un destructor, una corbeta. */
 export const una = (c: ShipCls) => (c === 'destructor' || c === 'crucero' || c === 'carguero' || c === 'granCarguero' ? 'un' : 'una');
-export const SHIP_ORDER: ShipCls[] = ['carguero', 'granCarguero', 'cientifica', 'lanzadera', 'barcaza', 'crucero', 'corbeta', 'destructor', 'fragata', 'fortaleza'];
+export const SHIP_ORDER: ShipCls[] = ['constructora', 'colonia', 'carguero', 'granCarguero', 'cientifica', 'lanzadera', 'barcaza', 'crucero', 'corbeta', 'destructor', 'fragata', 'fortaleza'];
 export const KIND_INFO: Record<ShipKind, { name: string; color: string; sign: string }> = {
   civil: { name: 'Civil', color: '#facc15', sign: '📦' },
   transporte: { name: 'Transporte', color: '#38bdf8', sign: '🛸' },
   combate: { name: 'Combate', color: '#f87171', sign: '⚔' },
 };
 
-export const YARD_COST: Bag[] = [{}, { ceramita: 20, armas: 5 }, { ceramita: 40, adamantium: 10 }, { ceramita: 70, adamantium: 25, diamantes: 5 }];
-export const YARD_LABOR = [0, 4, 4, 6];
-export const TROOP_COST: Bag = { armas: 6, alimentos: 6 };
+export const YARD_COST: Bag[] = [{}, { ceramita: 20, armas: 5 }, { ceramita: 40, adamantium: 10 }, { ceramita: 70, adamantium: 25, diamantes: 5 }].map((b) => x100(b));
+export const YARD_LABOR = [0, 4, 4, 6].map((n) => n * ECO);
+export const TROOP_COST: Bag = x100({ armas: 6, alimentos: 6 });
 /** Coste de una escuadra (los cuarteles lo abaratan). */
 export const troopCost = (): Bag => Object.fromEntries(Object.entries(TROOP_COST).map(([k, v]) => [k, Math.max(1, Math.round((v ?? 0) * troopCostMult()))])) as Bag;
-export const TROOP_LABOR = 2;
+export const TROOP_LABOR = 2 * ECO;
 
 export interface Fleet {
   id: string;
@@ -237,6 +270,8 @@ const PLURAL: Record<ShipCls, string> = {
   fragata: 'fragatas',
   cientifica: 'naves científicas',
   fortaleza: 'fortalezas móviles',
+  constructora: 'naves de construcción',
+  colonia: 'naves colonia',
 };
 export const fleetText = (f: Fleet) =>
   each(f)
@@ -400,6 +435,7 @@ export function seedFleets(g: GState) {
   s.yards[home] = { lvl: 1, queue: [] };
   newFleet(g, home, { corbeta: 1 }, 'Viento Negro');
   newFleet(g, home, { carguero: 1 }, 'Pan y Pólvora');
+  newFleet(g, home, { constructora: 1 }, 'Martillo del Pueblo');
   s.troops = 2;
   seedPatrols(g);
 }
@@ -534,7 +570,7 @@ function hash(s: string) {
   return h >>> 0;
 }
 const turnRng = (g: GState, salt: string) => rng((g.seed ^ Math.imul(g.turn, 7919) ^ hash(salt)) >>> 0);
-const PATROL_STR: Record<Patrol['fac'], [number, number]> = { imperio: [3, 6], tau: [3, 5], orkos: [2, 7], piratas: [1, 4], anarquia: [0, 0], libre: [1, 4] };
+const PATROL_STR: Record<Patrol['fac'], [number, number]> = { imperio: [3, 6], tau: [3, 5], orkos: [2, 7], piratas: [1, 4], anarquia: [0, 0], libre: [1, 4], llama: [0, 0] };
 export const PATROL_NAME: Record<Patrol['fac'], string> = {
   imperio: 'Patrulla de la Armada',
   tau: 'Escuadrilla de la Flota Aérea',
@@ -542,8 +578,9 @@ export const PATROL_NAME: Record<Patrol['fac'], string> = {
   piratas: 'Piratas',
   anarquia: '',
   libre: 'Piratas',
+  llama: 'Hueste de la Llama Negra',
 };
-export const PATROL_COLOR: Record<Patrol['fac'], string> = { imperio: '#E2B865', tau: '#38bdf8', orkos: '#84cc16', piratas: '#c084fc', anarquia: '#ef4444', libre: '#c084fc' };
+export const PATROL_COLOR: Record<Patrol['fac'], string> = { imperio: '#E2B865', tau: '#38bdf8', orkos: '#84cc16', piratas: '#c084fc', anarquia: '#ef4444', libre: '#c084fc', llama: '#f97316' };
 const homeTurf = (g: GState, p: Patrol, sys: string) => (p.fac === 'piratas' ? galaxy(g).byId[sys].region === 'muerta' && ownerOf(g, sys) === 'libre' : ownerOf(g, sys) === p.fac);
 
 function seedPatrols(g: GState) {
@@ -800,7 +837,7 @@ export const fleetTitle = (f: Fleet) => (navalRank(f.xp) === 4 ? `${f.name}, ${e
 // ───────── módulos ─────────
 export const energyCap = (f: Fleet) => each(f).reduce((a, [c, n]) => a + (HULLS[c].energy + 3 * (f.mods?.reactor ?? 0)) * n, 0);
 export const energyUse = (f: Fleet, mods = f.mods ?? {}) => Object.entries(mods).reduce((a, [k, lvl]) => a + MODS[k as ModKind].energy * (lvl ?? 0) * shipCount(f), 0);
-export const modCost = (f: Fleet, k: ModKind): Bag => Object.fromEntries(Object.entries(MODS[k].cost).map(([r_, v]) => [r_, (v ?? 0) * shipCount(f) * ((f.mods?.[k] ?? 0) + 1)])) as Bag;
+export const modCost = (f: Fleet, k: ModKind): Bag => Object.fromEntries(Object.entries(MODS[k].cost).map(([r_, v]) => [r_, (v ?? 0) * ECO * shipCount(f) * ((f.mods?.[k] ?? 0) + 1)])) as Bag;
 export function modBlock(g: GState, f: Fleet, k: ModKind): string | null {
   if (f.prog || !fl(g).yards[f.at] || ownerOf(g, f.at) !== 'anarquia') return 'Solo en un astillero tuyo.';
   const lvl = (f.mods?.[k] ?? 0) + 1;

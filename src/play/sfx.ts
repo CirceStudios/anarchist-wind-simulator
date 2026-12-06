@@ -320,3 +320,58 @@ function fanfare(notes: number[], type: OscillatorType) {
 
 export const victory = () => fanfare([196, 247, 294, 392], 'sawtooth');
 export const defeat = () => fanfare([220, 207.7, 196, 146.8], 'triangle');
+
+// ───────────── clics: cada elemento interactivo suena distinto ─────────────
+export type Click = 'tap' | 'tab' | 'select' | 'build' | 'deny' | 'toggle';
+/** Un clic corto y metálico; cada tipo con su timbre. */
+export function click(kind: Click = 'tap') {
+  const c = ac();
+  if (!c || !sfxOn || !master) return;
+  const t = c.currentTime;
+  const tone = (freq: number, to: number, type: OscillatorType, peak: number, dur: number, at = 0) => {
+    const o = c.createOscillator();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t + at);
+    o.frequency.exponentialRampToValueAtTime(to, t + at + dur);
+    const g = c.createGain();
+    env(c, g, t + at, peak, 0.002, dur);
+    o.connect(g).connect(master!);
+    o.start(t + at);
+    o.stop(t + at + dur + 0.02);
+  };
+  if (kind === 'tap') tone(1400, 700, 'square', 0.06, 0.05);
+  else if (kind === 'tab') (tone(900, 900, 'triangle', 0.08, 0.04), tone(1350, 1350, 'triangle', 0.07, 0.05, 0.045));
+  else if (kind === 'select') tone(520, 1040, 'sine', 0.12, 0.09);
+  else if (kind === 'toggle') tone(700, 1100, 'square', 0.05, 0.04);
+  else if (kind === 'build') {
+    tone(180, 90, 'sawtooth', 0.12, 0.12);
+    const n = noise(c, 0.08);
+    const f = c.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.value = 1800;
+    const g = c.createGain();
+    env(c, g, t + 0.02, 0.25, 0.002, 0.07);
+    n.connect(f).connect(g).connect(master);
+    n.start(t + 0.02);
+  } else tone(220, 140, 'sawtooth', 0.09, 0.14);
+}
+let clicksOn = false;
+/** Instala los sonidos de clic en toda la aplicación (botones, pestañas, casillas, selectores). */
+export function installClickSounds() {
+  if (clicksOn || typeof document === 'undefined') return;
+  clicksOn = true;
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      const el = (e.target as Element | null)?.closest?.('button, [role="tab"], input[type="checkbox"], input[type="radio"], select, a, [data-sfx]') as HTMLElement | null;
+      if (!el) return;
+      const want = el.dataset.sfx as Click | undefined;
+      if (want) return click(want);
+      if ((el as HTMLButtonElement).disabled) return click('deny');
+      if (el.matches('input[type="checkbox"], input[type="radio"]')) return click('toggle');
+      if (el.getAttribute('role') === 'tab' || el.className.includes('rounded-t')) return click('tab');
+      click('tap');
+    },
+    true,
+  );
+}
