@@ -2,8 +2,11 @@
 // galaxia, así que solo se guarda la semilla y lo que cambia (dueños, exploración…).
 // Cada punto del mapa es un SISTEMA SOLAR único: su estrella, sus planetas, cinturones de asteroides, estaciones y
 // anomalías, con riqueza mineral, agua, estabilidad gravitatoria y corrupción disforme propias.
-// Regiones: el Imperio al oeste, los T'au al nordeste, los orkos al sudeste, tu sector aislado en el centro y, entre
+// Sectores: la galaxia sigue la imagen de fondo y se parte en 13 sectores unidos por pocos pasos (cuellos de botella).
+// Regiones: el Imperio (3 sectores), los T'au y los orkos (2 cada uno), tu sector y, entre
 // todos, la ZONA MUERTA: sistemas sin dueño, piratas y tormentas de la disformidad.
+
+import { MASK, MASK_H, MASK_W } from './mascara';
 
 export type Fac = 'anarquia' | 'imperio' | 'tau' | 'orkos' | 'libre';
 export type Region = 'anarquia' | 'imperio' | 'tau' | 'orkos' | 'muerta';
@@ -49,6 +52,7 @@ export interface Sys {
   water: number;
   stability: number; // estabilidad gravitatoria
   corruption: number; // índice de corrupción disforme
+  sector?: number; // sector estelar (entre sectores solo hay unos pocos pasos)
 }
 export interface Lane {
   id: string;
@@ -58,6 +62,14 @@ export interface Lane {
   alarm: number; // 0–3: cuánto hace saltar las alarmas de los imperios usarla (Amenaza)
   danger: number; // 0–10: Nivel de Amenaza de la ruta (piratas, patrullas, tormentas)
   len: number;
+  choke?: boolean; // paso entre sectores: un cuello de botella
+}
+export interface Sector {
+  id: number;
+  name: string;
+  x: number;
+  y: number;
+  region: Region;
 }
 export interface Galaxy {
   seed: number;
@@ -68,11 +80,12 @@ export interface Galaxy {
   byId: Record<string, Sys>;
   adj: Record<string, Lane[]>;
   home: string;
-  shape?: Shape;
+  sectors?: Sector[];
 }
 
-export const GW = 2000;
-export const GH = 1200;
+/** El mapa tiene las proporciones de la imagen de fondo (3168×1344). */
+export const GW = 2600;
+export const GH = 1103;
 
 // ───────── azar con semilla ─────────
 export function rng(seed: number) {
@@ -299,52 +312,28 @@ function makeBodies(r: R, sysName_: string, region: Region, starKind: string): B
   return bodies;
 }
 
-// ───────── regiones y forma espiral ─────────
-/** La forma de la galaxia: una espiral de 3 o 4 brazos con su giro y rotación propios de cada semilla. */
-export interface Shape {
-  cx: number;
-  cy: number;
-  sx: number;
-  sy: number;
-  arms: number;
-  twist: number; // radianes que gira un brazo del núcleo al borde
-  rot: number;
-}
-const armAngle = (sh: Shape, j: number, rho: number) => sh.rot + (j * 2 * Math.PI) / sh.arms + sh.twist * rho;
-export function armPoint(sh: Shape, j: number, rho: number) {
-  const a = armAngle(sh, j, rho);
-  return { x: sh.cx + Math.cos(a) * rho * sh.sx, y: sh.cy + Math.sin(a) * rho * sh.sy };
-}
-/** ¿Cae este punto en un brazo (o en el núcleo)? Entre brazos quedan solo estrellas sueltas. */
-function onSpiral(sh: Shape, x: number, y: number, roll: number): boolean {
-  const u = (x - sh.cx) / sh.sx;
-  const v = (y - sh.cy) / sh.sy;
-  const rho = Math.hypot(u, v);
-  if (rho > 1) return false;
-  if (rho < 0.13) return roll < 0.85;
-  const th = Math.atan2(v, u);
-  let best = 9;
-  for (let j = 0; j < sh.arms; j++) {
-    let d = (th - armAngle(sh, j, rho)) % (2 * Math.PI);
-    if (d > Math.PI) d -= 2 * Math.PI;
-    if (d < -Math.PI) d += 2 * Math.PI;
-    best = Math.min(best, Math.abs(d));
-  }
-  const arc = best * rho;
-  const w = (0.075 + 0.1 * rho) * (sh.arms === 3 ? 1.25 : 1);
-  if (arc < w) return true;
-  if (arc < w * 1.6) return roll < 0.35;
-  return roll < 0.05;
-}
-function regionsFor(sh: Shape): { id: Exclude<Region, 'muerta'>; x: number; y: number; r: number }[] {
-  const at = (j: number, rho: number) => armPoint(sh, j % sh.arms, rho);
-  return [
-    { id: 'imperio', ...at(0, 0.66), r: 380 },
-    { id: 'tau', ...at(1, 0.74), r: 320 },
-    { id: 'orkos', ...at(2, 0.66), r: 320 },
-    { id: 'anarquia', ...at(sh.arms === 4 ? 3 : 1, sh.arms === 4 ? 0.42 : 0.3), r: 150 },
-  ];
-}
+// ───────── sectores ─────────
+const SECTOR_NAMES = [
+  'Erebo',
+  'Ceniza',
+  'Vigilia',
+  'Hierro Negro',
+  'Lamento',
+  'Brasa',
+  'Umbra',
+  'Ofrenda',
+  'Herrumbre',
+  'Sudario',
+  'Ocaso',
+  'Abismo',
+  'Espina',
+  'Grieta',
+  'Calavera',
+  'Letanía',
+  'Mortaja',
+  'Escoria',
+];
+const sectorRad = (x: number, y: number) => Math.hypot((x - GW / 2) / (GW / 2), (y - GH / 2) / (GH / 2));
 export const REGION_OWNER: Record<Region, Fac> = { anarquia: 'libre', imperio: 'imperio', tau: 'tau', orkos: 'orkos', muerta: 'libre' };
 
 /** Poisson disc (Bridson): puntos repartidos sin amontonarse. */
@@ -410,28 +399,109 @@ export function generateGalaxy(seed: number): Galaxy {
   const hit = cache.get(seed);
   if (hit) return hit;
   const r = rng(seed);
-  const shape: Shape = { cx: GW / 2, cy: GH / 2, sx: GW / 2 - 50, sy: GH / 2 - 45, arms: r() < 0.5 ? 3 : 4, twist: 3.6 + r() * 1.8, rot: r() * Math.PI * 2 };
-  const REGIONS = regionsFor(shape);
-  // la forma de cada región es irregular: ruido en el radio según el ángulo
-  const wob = REGIONS.map(() => [r() * 6.28, r() * 6.28, r() * 6.28]);
-  const regionOf = (x: number, y: number): Region => {
-    let best: Region = 'muerta';
-    let bs = 1;
-    REGIONS.forEach((g, i) => {
-      const a = Math.atan2(y - g.y, x - g.x);
-      const k = 1 + 0.16 * Math.sin(2 * a + wob[i][0]) + 0.1 * Math.sin(3 * a + wob[i][1]) + 0.07 * Math.sin(5 * a + wob[i][2]);
-      const s = Math.hypot(x - g.x, y - g.y) / (g.r * k);
-      if (s < bs) {
-        bs = s;
-        best = g.id;
-      }
-    });
-    return best;
+  // los sistemas nacen donde la imagen de fondo tiene galaxia (brazos, núcleo, nebulosas)
+  const dens = (x: number, y: number) => {
+    const cx = Math.min(MASK_W - 1, Math.max(0, Math.floor((x / GW) * MASK_W)));
+    const cy = Math.min(MASK_H - 1, Math.max(0, Math.floor((y / GH) * MASK_H)));
+    return +MASK[cy][cx] / 9;
   };
-  const pts = poisson(r, GW, GH, 39).filter((p) => onSpiral(shape, p.x, p.y, r()));
+  const pts = poisson(r, GW, GH, 50).filter((p) => r() < Math.min(1, dens(p.x, p.y) * 1.5));
+  const n = pts.length;
+  // rutas candidatas: grafo de Gabriel (vecinos naturales)
+  const cand: [number, number, number][] = [];
+  for (let i = 0; i < n; i++)
+    for (let j = i + 1; j < n; j++) {
+      const a = pts[i];
+      const b = pts[j];
+      const d2 = (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
+      if (d2 > 175 * 175) continue;
+      const mx = (a.x + b.x) / 2;
+      const my = (a.y + b.y) / 2;
+      let gab = true;
+      for (let k = 0; k < n && gab; k++) if (k !== i && k !== j && (pts[k].x - mx) ** 2 + (pts[k].y - my) ** 2 < d2 / 4) gab = false;
+      if (gab) cand.push([i, j, Math.sqrt(d2)]);
+    }
+  cand.sort((a, b) => a[2] - b[2]);
+  // sectores: k-medias sobre los sistemas (semillas lo más separadas posible)
+  const K = 13;
+  const cen: { x: number; y: number }[] = [{ ...pts[Math.floor(r() * n)] }];
+  while (cen.length < K) {
+    let bi = 0;
+    let bd = -1;
+    pts.forEach((p, i) => {
+      const d = Math.min(...cen.map((c) => (c.x - p.x) ** 2 + (c.y - p.y) ** 2));
+      if (d > bd) ((bd = d), (bi = i));
+    });
+    cen.push({ ...pts[bi] });
+  }
+  const sec: number[] = new Array(n).fill(0);
+  for (let it = 0; it < 12; it++) {
+    pts.forEach((p, i) => {
+      let b = 0;
+      cen.forEach((c, k) => {
+        if ((c.x - p.x) ** 2 + (c.y - p.y) ** 2 < (cen[b].x - p.x) ** 2 + (cen[b].y - p.y) ** 2) b = k;
+      });
+      sec[i] = b;
+    });
+    cen.forEach((c, k) => {
+      const m = pts.filter((_, i) => sec[i] === k);
+      if (m.length) ((c.x = m.reduce((a, q) => a + q.x, 0) / m.length), (c.y = m.reduce((a, q) => a + q.y, 0) / m.length));
+    });
+  }
+  const size = cen.map((_, k) => sec.filter((x) => x === k).length);
+  const sAdj: Set<number>[] = cen.map(() => new Set<number>());
+  for (const [i, j] of cand) if (sec[i] !== sec[j]) (sAdj[sec[i]].add(sec[j]), sAdj[sec[j]].add(sec[i]));
+  const hops = (from: number) => {
+    const d = cen.map(() => 99);
+    d[from] = 0;
+    const q = [from];
+    while (q.length) {
+      const x = q.shift()!;
+      for (const y of sAdj[x]) if (d[y] > d[x] + 1) ((d[y] = d[x] + 1), q.push(y));
+    }
+    return d;
+  };
+  // a quién pertenece cada sector: tu cuna a media distancia del núcleo, las tres potencias lejos de ti y entre sí
+  const secRegion: Region[] = cen.map(() => 'muerta');
+  const core = cen.reduce((b, c, k) => (sectorRad(c.x, c.y) < sectorRad(cen[b].x, cen[b].y) ? k : b), 0);
+  const homeOpts = cen.map((c, k) => k).filter((k) => k !== core && size[k] >= 8 && sectorRad(cen[k].x, cen[k].y) > 0.28 && sectorRad(cen[k].x, cen[k].y) < 0.72);
+  const hs = homeOpts.length ? homeOpts[Math.floor(r() * homeOpts.length)] : cen.map((_, k) => k).find((k) => k !== core)!;
+  secRegion[hs] = 'anarquia';
+  const taken = new Set([core, hs]);
+  const dists = [hops(hs)];
+  const seeds: Partial<Record<Region, number>> = {};
+  for (const f of ['imperio', 'tau', 'orkos'] as const) {
+    const opts = cen.map((_, k) => k).filter((k) => !taken.has(k) && size[k] >= 6);
+    const score = (k: number) => Math.min(...dists.map((d) => Math.min(d[k], 6))) * 10 + size[k] / 10 + r();
+    const k = opts.sort((a, b) => score(b) - score(a))[0];
+    if (k === undefined) continue;
+    seeds[f] = k;
+    secRegion[k] = f;
+    taken.add(k);
+    dists.push(hops(k));
+  }
+  const nearHome = sAdj[hs];
+  for (const [f, extra] of [
+    ['imperio', 2],
+    ['tau', 1],
+    ['orkos', 1],
+  ] as const)
+    for (let e = 0; e < extra; e++) {
+      const mine = cen.map((_, k) => k).filter((k) => secRegion[k] === f);
+      const opts = [...new Set(mine.flatMap((k) => [...sAdj[k]]))].filter((k) => !taken.has(k));
+      const best = opts.sort((a, b) => Number(nearHome.has(a)) - Number(nearHome.has(b)) || size[b] - size[a])[0];
+      if (best === undefined) break;
+      secRegion[best] = f;
+      taken.add(best);
+    }
+  const REGIONS = (['imperio', 'tau', 'orkos', 'anarquia'] as const)
+    .filter((f) => f === 'anarquia' || seeds[f] !== undefined)
+    .map((f) => ({ id: f, ...cen[f === 'anarquia' ? hs : seeds[f]!], r: f === 'anarquia' ? 150 : 300 }));
+  const names = [...SECTOR_NAMES].sort(() => r() - 0.5);
+  const sectors: Sector[] = cen.map((c, k) => ({ id: k, name: k === core ? 'Núcleo' : names[k % names.length], x: Math.round(c.x), y: Math.round(c.y), region: secRegion[k] }));
   const used = new Set<string>();
   const systems: Sys[] = pts.map((p, i) => {
-    const region = regionOf(p.x, p.y);
+    const region = secRegion[sec[i]];
     const starKind = weighted(
       r,
       Object.fromEntries(Object.entries(STARS).map(([k, v]) => [k, region === 'muerta' && (k === 'agujero negro' || k === 'estrella moribunda' || k === 'púlsar') ? v.w * 3 : v.w])) as Record<
@@ -459,6 +529,7 @@ export function generateGalaxy(seed: number): Galaxy {
       water: avg((b) => b.water),
       stability: starKind === 'agujero negro' || starKind === 'púlsar' ? int(r, 5, 40) : int(r, 40, 100),
       corruption: Math.min(100, (region === 'muerta' ? int(r, 25, 70) : int(r, 0, 35)) + (bodies.some((b) => b.kind === 'anomalia') ? 25 : 0)),
+      sector: sec[i],
     };
   });
   const byId = Object.fromEntries(systems.map((s) => [s.id, s]));
@@ -505,22 +576,26 @@ export function generateGalaxy(seed: number): Galaxy {
     ...home.bodies.slice(0, 3).map((b, i) => ({ ...b, id: `h${i}`, orbit: 118 + i * 34, name: b.kind === 'planeta' || b.kind === 'gigante' ? `Roca Negra ${ROMAN[i + 2]}` : b.name })),
   ];
 
-  // rutas: grafo de Gabriel (vecinos naturales) + árbol mínimo para que todo esté conectado
-  const n = systems.length;
-  const cand: [number, number, number][] = [];
-  for (let i = 0; i < n; i++)
-    for (let j = i + 1; j < n; j++) {
-      const a = systems[i];
-      const b = systems[j];
-      const d2 = (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
-      if (d2 > 175 * 175) continue;
-      const mx = (a.x + b.x) / 2;
-      const my = (a.y + b.y) / 2;
-      let gab = true;
-      for (let k = 0; k < n && gab; k++) if (k !== i && k !== j && (systems[k].x - mx) ** 2 + (systems[k].y - my) ** 2 < d2 / 4) gab = false;
-      if (gab) cand.push([i, j, Math.sqrt(d2)]);
+  // rutas: dentro de un sector, todos los vecinos naturales; ENTRE sectores, solo uno o dos pasos (cuellos de botella)
+  const pairs = new Map<number, number[]>();
+  cand.forEach(([i, j], k) => {
+    if (sec[i] === sec[j]) return;
+    const key = Math.min(sec[i], sec[j]) * 100 + Math.max(sec[i], sec[j]);
+    pairs.set(key, [...(pairs.get(key) ?? []), k]);
+  });
+  const allowed = new Set(cand.map((c, k) => k).filter((k) => sec[cand[k][0]] === sec[cand[k][1]]));
+  const mid = (k: number) => ({ x: (pts[cand[k][0]].x + pts[cand[k][1]].x) / 2, y: (pts[cand[k][0]].y + pts[cand[k][1]].y) / 2 });
+  for (const ks of pairs.values()) {
+    allowed.add(ks[0]);
+    if (ks.length >= 6 && r() < 0.5) {
+      const m0 = mid(ks[0]);
+      const second = ks.find((k) => Math.hypot(mid(k).x - m0.x, mid(k).y - m0.y) > 250);
+      if (second !== undefined) allowed.add(second);
     }
-  cand.sort((a, b) => a[2] - b[2]);
+  }
+  const kept = cand.filter((_, k) => allowed.has(k));
+  cand.length = 0;
+  cand.push(...kept);
   const parent = systems.map((_, i) => i);
   const find = (x: number): number => (parent[x] === x ? x : (parent[x] = find(parent[x])));
   const keep = new Set<number>();
@@ -559,15 +634,16 @@ export function generateGalaxy(seed: number): Galaxy {
     const a = systems[i];
     const b = systems[j];
     let kind = kindOf(a, b);
+    const choke = a.sector !== b.sector;
     // la zona muerta es dispersa: se pierden rutas que no hacen falta para llegar a todo
-    if (!keep.has(k) && kind === 'muerta' && r() < 0.4) return;
+    if (!keep.has(k) && !choke && kind === 'muerta' && r() < 0.4) return;
     if (!keep.has(k) && (kind === 'imperial' || kind === 'esfera' || kind === 'frontera') && r() < 0.14) kind = 'contrabando';
     const li = LANE_INFO[kind];
-    lanes.push({ id: `l${lanes.length}`, a: a.id, b: b.id, kind, alarm: li.alarm[0], danger: int(r, li.danger[0], li.danger[1]), len: Math.round(len) });
+    lanes.push({ id: `l${lanes.length}`, a: a.id, b: b.id, kind, alarm: li.alarm[0], danger: int(r, li.danger[0], li.danger[1]), len: Math.round(len), ...(choke ? { choke: true } : {}) });
   });
   // saltos disformes: atajos largos y peligrosos entre sistemas corruptos de la zona muerta
   const dead = systems.filter((s) => s.region === 'muerta' && s.corruption > 45);
-  for (let k = 0; k < 7 && dead.length > 3; k++) {
+  for (let k = 0; k < 4 && dead.length > 3; k++) {
     const a = pick(r, dead);
     const b = pick(r, dead);
     const len = Math.hypot(a.x - b.x, a.y - b.y);
@@ -579,7 +655,7 @@ export function generateGalaxy(seed: number): Galaxy {
     adj[l.a].push(l);
     adj[l.b].push(l);
   }
-  const g: Galaxy = { seed, w: GW, h: GH, systems, lanes, byId, adj, home: home.id, shape };
+  const g: Galaxy = { seed, w: GW, h: GH, systems, lanes, byId, adj, home: home.id, sectors };
   cache.set(seed, g);
   return g;
 }
