@@ -4,6 +4,7 @@
 // iguala el Nivel de Amenaza de la ruta. En la niebla vagan patrullas imperiales, t'au, orkas y piratas: solo las
 // ves con tus sistemas, tus flotas o tus sondas. Si te cazan, batalla naval simulada (naval.ts), que luego puedes ver.
 import { other, rng, type Fac, type Lane } from './gen';
+import { batteryHp, troopCostMult } from './obras';
 import { atPeace, docsOf, fortBonus, laneEase, swarmMult } from './diplomacia';
 import { alarmCut, cargoMult, foeLevel, navalBonus, shipCostMult, speedMult, threatDecay } from './empireo';
 import { bagText, canPay, galaxy, log, ownerOf, pay, save, type GRes, type GState, gstate, GRES_INFO } from './estado';
@@ -12,7 +13,7 @@ import { enemyFleet, epithet, MOD_MAX, MODS, navalRank, NAVAL_RANKS, simulate, t
 
 type Bag = Partial<Record<GRes, number>>;
 export type ShipKind = 'civil' | 'transporte' | 'combate';
-export type ShipCls = 'carguero' | 'granCarguero' | 'lanzadera' | 'barcaza' | 'crucero' | 'corbeta' | 'destructor' | 'fragata' | 'cientifica';
+export type ShipCls = 'carguero' | 'granCarguero' | 'lanzadera' | 'barcaza' | 'crucero' | 'corbeta' | 'destructor' | 'fragata' | 'cientifica' | 'fortaleza';
 export interface ShipDef {
   name: string;
   kind: ShipKind;
@@ -144,10 +145,23 @@ export const SHIPS: Record<ShipCls, ShipDef> = {
     speed: 170,
     text: 'Lleva cazas en su hangar. Se nota cuando llega.',
   },
+  fortaleza: {
+    name: 'Fortaleza móvil',
+    kind: 'combate',
+    yard: 3,
+    cost: { ceramita: 120, adamantium: 40, armas: 50, explosivos: 25, diamantes: 15, materia: 12 },
+    labor: 15,
+    turns: 10,
+    cargo: 0,
+    troops: 0,
+    armada: 14,
+    speed: 110,
+    text: 'Una ciudad blindada que cruza el vacío. Buque insignia: puede cargar una Bomba de Vacío Caótico.',
+  },
 };
 /** Artículo: un destructor, una corbeta. */
 export const una = (c: ShipCls) => (c === 'destructor' || c === 'crucero' || c === 'carguero' || c === 'granCarguero' ? 'un' : 'una');
-export const SHIP_ORDER: ShipCls[] = ['carguero', 'granCarguero', 'cientifica', 'lanzadera', 'barcaza', 'crucero', 'corbeta', 'destructor', 'fragata'];
+export const SHIP_ORDER: ShipCls[] = ['carguero', 'granCarguero', 'cientifica', 'lanzadera', 'barcaza', 'crucero', 'corbeta', 'destructor', 'fragata', 'fortaleza'];
 export const KIND_INFO: Record<ShipKind, { name: string; color: string; sign: string }> = {
   civil: { name: 'Civil', color: '#facc15', sign: '📦' },
   transporte: { name: 'Transporte', color: '#38bdf8', sign: '🛸' },
@@ -157,6 +171,8 @@ export const KIND_INFO: Record<ShipKind, { name: string; color: string; sign: st
 export const YARD_COST: Bag[] = [{}, { ceramita: 20, armas: 5 }, { ceramita: 40, adamantium: 10 }, { ceramita: 70, adamantium: 25, diamantes: 5 }];
 export const YARD_LABOR = [0, 4, 4, 6];
 export const TROOP_COST: Bag = { armas: 6, alimentos: 6 };
+/** Coste de una escuadra (los cuarteles lo abaratan). */
+export const troopCost = (): Bag => Object.fromEntries(Object.entries(TROOP_COST).map(([k, v]) => [k, Math.max(1, Math.round((v ?? 0) * troopCostMult()))])) as Bag;
 export const TROOP_LABOR = 2;
 
 export interface Fleet {
@@ -218,6 +234,7 @@ const PLURAL: Record<ShipCls, string> = {
   destructor: 'destructores',
   fragata: 'fragatas',
   cientifica: 'naves científicas',
+  fortaleza: 'fortalezas móviles',
 };
 export const fleetText = (f: Fleet) =>
   each(f)
@@ -474,7 +491,7 @@ export function splitFleet(id: string, cls: ShipCls): string | null {
 }
 export function recruitBlock(g: GState): string | null {
   if (eco(g).labor < TROOP_LABOR) return `Necesitas ${TROOP_LABOR} de mano de obra.`;
-  if (!canPay(g, TROOP_COST)) return `Necesitas ${bagText(TROOP_COST)}.`;
+  if (!canPay(g, troopCost())) return `Necesitas ${bagText(troopCost())}.`;
   return null;
 }
 export function recruit(): string | null {
@@ -482,7 +499,7 @@ export function recruit(): string | null {
   if (!g) return 'No hay cruzada.';
   const why = recruitBlock(g);
   if (why) return why;
-  pay(g, TROOP_COST);
+  pay(g, troopCost());
   eco(g).labor -= TROOP_LABOR;
   fl(g).troops += 1;
   save();
@@ -744,7 +761,7 @@ function navalBattle(g: GState, f: Fleet, name: string, fac: EnemyFac, str: numb
     turn: g.turn,
     where: gal.byId[f.at].name,
     seed: (g.seed ^ Math.imul(g.turn, 104729) ^ hash(f.id + name)) >>> 0,
-    ours: { name: f.name, ships: { ...f.ships }, mods: { ...(f.mods ?? {}) }, rank: navalRank(f.xp), tech: navalBonus(g) },
+    ours: { name: f.name, ships: { ...f.ships }, mods: { ...(f.mods ?? {}) }, rank: navalRank(f.xp), tech: { ...navalBonus(g), hp: navalBonus(g).hp + batteryHp(g, f.at) } },
     theirs: { name, fac, hulls: enemyFleet(fac, Math.round(str * swarmMult(fac, g))), lvl: foeLevel(fac, g), doc: docsOf(fac, g) },
   };
   const { result } = simulate(rec);

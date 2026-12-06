@@ -4,6 +4,7 @@
 // Lo producido se guarda en el almacén del sistema; solo llega a tu reserva central si el sistema está unido a
 // Roca Negra por sistemas tuyos (red interna). Lo demás tendrá que viajar en convoyes (fase D).
 import { other, PLANET_TYPES, type Body, type Sys } from './gen';
+import { sysProdMult } from './obras';
 import { prodMult, safeLane, workersFlat, workersMult } from './empireo';
 import { bagText, canPay, galaxy, GRES, GRES_INFO, log, ownerOf, pay, refreshFog, save, type GRes, type GState, gstate, garrisonOf } from './estado';
 
@@ -252,7 +253,7 @@ export function sysOutput(g: GState, s: Sys): { out: Bag; eats: Bag; workers: nu
       if (d.eats) add(eats, d.eats(i.lvl));
       if (d.workers) workers += d.workers(b, i.lvl);
     }
-  for (const k of Object.keys(out) as GRes[]) out[k] = Math.round((out[k] ?? 0) * prodMult(k, g));
+  for (const k of Object.keys(out) as GRes[]) out[k] = Math.round((out[k] ?? 0) * prodMult(k, g) * sysProdMult(g, s.id, k));
   return { out, eats, workers };
 }
 

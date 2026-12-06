@@ -8,6 +8,7 @@
 //  · Las facciones enemigas también avanzan: su nivel tecnológico endurece patrullas y defensas.
 // Todo lo que llega de DeepSeek se valida y se recorta; si no contesta, hay respaldos escritos a mano.
 import { PHENOMENA, type Phenomenon } from './gen';
+import { tzeentchResearch } from './obras';
 import { galaxy, GRES, GRES_INFO, log, ownerOf, save, type GRes, type GState, gstate } from './estado';
 import { fl, shipCount, type ShipCls } from './flotas';
 import { instOf } from './economia';
@@ -168,7 +169,8 @@ export function researchSources(g: GState): { labs: number; ships: number; total
     ships += n * (an?.phenomenon ? 1.5 * PHEN_K[an.phenomenon] : 1);
   }
   const mult = 1 + (has('lectura', g) ? 0.4 : 0) + uniq('conocimiento', g) / 100;
-  return { labs: Math.round(labs), ships: Math.round(ships), total: Math.round((labs + ships) * mult) };
+  const tz = tzeentchResearch(g);
+  return { labs: Math.round(labs + tz), ships: Math.round(ships), total: Math.round((labs + tz + ships) * mult) };
 }
 
 export function researchBlock(g: GState, id: string): string | null {

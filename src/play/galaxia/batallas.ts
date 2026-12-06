@@ -5,9 +5,12 @@
 // La batalla se juega en el tablero con el modo que elijas (tú, 2 contra 2 con Circe, película o al instante) y su
 // resultado vuelve a la galaxia (BattleConfig.crusade lleva la etiqueta de la batalla pendiente).
 import type { Game } from '../game';
+import { barracksBonus, khorneBonus } from './obras';
 import { treatyBlock } from './diplomacia';
 import { armyBonus, groundBonus } from './empireo';
 import type { BattleConfig } from '../battle';
+import { DEFAULT_MISSION, type PrimKey } from '../missions';
+import { docsOf } from './diplomacia';
 import { SCENARIOS } from '../battle';
 import { CRUSADE_MAPS, isCrusadeMap } from '../../data/crusadeMaps';
 import { SIEGE_IDS } from '../../data/siegeLegion';
@@ -29,6 +32,36 @@ export interface Pending {
   map: string;
   army: string[];
   mode: BMode;
+  tier?: Tier; // fase H: escala de la batalla
+  formation?: Formation;
+  allies?: { scenario: number; foes: string[] };
+  primary?: PrimKey;
+}
+/** Escala de una batalla terrestre según el objetivo (fase H). */
+export type Tier = 'escaramuza' | 'guarnicion' | 'fortaleza' | 'capital';
+export const TIER_INFO: Record<Tier, { name: string; text: string; primary: PrimKey }> = {
+  escaramuza: { name: 'Escaramuza', text: 'Una guarnición pequeña: rápido y sucio.', primary: 'purge' },
+  guarnicion: { name: 'Guarnición', text: 'Un sistema defendido: hay que tomar y aguantar.', primary: 'takehold' },
+  fortaleza: { name: 'Fortaleza', text: 'Murallas, bastiones y lo mejor de su ejército.', primary: 'scorched' },
+  capital: { name: 'Capital', text: 'El corazón de su poder: dos ejércitos y el objetivo clave.', primary: 'linchpin' },
+};
+/** Cómo forma el enemigo: qué unidades saca de su lista. */
+export type Formation = 'linea' | 'horda' | 'elite' | 'blindada' | 'cazadores';
+export const FORMATION_INFO: Record<Formation, { name: string; text: string }> = {
+  linea: { name: 'Línea de batalla', text: 'Equilibrada: tropas de línea y apoyo.' },
+  horda: { name: 'Horda', text: 'Muchas unidades baratas: te ahogan por número.' },
+  elite: { name: 'Élite', text: 'Pocas unidades, las más caras y duras.' },
+  blindada: { name: 'Puño blindado', text: 'Vehículos y monstruos por delante.' },
+  cazadores: { name: 'Cazadores', text: 'Unidades rápidas, que vuelan o caen del cielo.' },
+};
+export interface Force {
+  faction: string;
+  foes: string[];
+  map: string;
+  tier?: Tier;
+  formation?: Formation;
+  allies?: { scenario: number; foes: string[] };
+  primary?: PrimKey;
 }
 const ext = (g: GState) => g as GState & { pending?: Pending };
 export const pendingBattle = (g: GState) => ext(g).pending;
@@ -50,16 +83,49 @@ export const isFallen = (id: string) => !!legion()[id]?.fallen;
 export const maxArmy = (f: Fleet) => Math.max(1, Math.min(8 + armyBonus(), f.troops + armyBonus()));
 
 // ───────── qué se puede hacer y contra qué ─────────
-export function assaultForce(g: GState, sys: string): { faction: string; foes: string[]; map: string } {
+function hashStr(...xs: (string | number)[]) {
+  let h = 2166136261;
+  for (const x of xs) for (const ch of String(x)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+  return h;
+}
+/** Elige las unidades enemigas según la formación. */
+export function formUp(faction: string, n: number, form: Formation): string[] {
+  const all = [...SCENARIOS[FAC_SCENARIO[faction]].enemies].sort((a, b) => a.points - b.points);
+  const has = (e: (typeof all)[number], ks: string[]) => e.keywords.some((k) => ks.includes(k));
+  let pick: typeof all;
+  if (form === 'horda') pick = all.slice(0, n + 2);
+  else if (form === 'elite') pick = all.slice(-Math.max(2, n - 1));
+  else if (form === 'blindada' || form === 'cazadores') {
+    const ks = form === 'blindada' ? ['VEHICLE', 'MONSTER'] : ['FLY', 'DEEP_STRIKE', 'MOUNTED'];
+    const first = all.filter((e) => has(e, ks));
+    pick = [...first, ...all.filter((e) => !first.includes(e))].slice(0, n);
+  } else pick = all.slice(0, n);
+  return pick.slice(0, Math.min(8, all.length)).map((e) => e.id);
+}
+function formationFor(g: GState, key: string, faction: string, tier: Tier): Formation {
+  const fac = faction === 'Orks' ? 'orkos' : faction === "T'au Empire" ? 'tau' : 'imperio';
+  const docs = docsOf(fac, g);
+  if (docs.includes('enjambre')) return 'horda';
+  if (docs.includes('blindaje') && tier !== 'escaramuza') return 'blindada';
+  const pool: Formation[] = tier === 'escaramuza' ? ['linea', 'horda', 'cazadores'] : tier === 'guarnicion' ? ['linea', 'horda', 'blindada', 'cazadores'] : ['elite', 'blindada', 'linea'];
+  return pool[hashStr(g.seed, key) % pool.length];
+}
+export function assaultForce(g: GState, sys: string): Force {
   const s = galaxy(g).byId[sys];
   const own = ownerOf(g, sys);
   const gar = garrisonOf(g, sys);
+  const fort = gar >= 5 || docsOf(own, g).includes('fortificacion');
+  const tier: Tier = s.capital ? 'capital' : fort ? 'fortaleza' : gar >= 3 ? 'guarnicion' : 'escaramuza';
   const heavy = s.capital || gar >= 4;
   const faction = own === 'tau' ? "T'au Empire" : own === 'orkos' || own === 'libre' ? 'Orks' : heavy ? 'Space Marines' : 'Astra Militarum';
-  const n = Math.min(6, Math.max(2, gar + 1 + (s.capital ? 2 : 0)));
-  return { faction, foes: weakest(faction, n), map: gar >= 3 || s.capital ? 'Muralla de la Colmena' : 'Distrito del Diezmo' };
+  const n = { escaramuza: 2 + Math.min(1, gar - 1), guarnicion: 4, fortaleza: 5 + (gar >= 7 ? 1 : 0), capital: 6 }[tier];
+  const formation = formationFor(g, sys, faction, tier);
+  // las capitales imperiales las defienden marines Y guardia imperial
+  const allies = tier === 'capital' && faction === 'Space Marines' ? { scenario: FAC_SCENARIO['Astra Militarum'], foes: formUp('Astra Militarum', 3, 'linea') } : undefined;
+  const map = tier === 'escaramuza' ? 'Distrito del Diezmo' : 'Muralla de la Colmena';
+  return { faction, foes: formUp(faction, Math.max(1, n), formation), map, tier, formation, allies, primary: TIER_INFO[tier].primary };
 }
-export function boardingForce(p: Patrol): { faction: string; foes: string[]; map: string } {
+export function boardingForce(p: Patrol): Force {
   const faction = p.fac === 'tau' ? "T'au Empire" : p.fac === 'orkos' ? 'Orks' : p.fac === 'imperio' && p.str >= 5 ? 'Space Marines' : 'Astra Militarum';
   return { faction, foes: weakest(faction, Math.min(5, 1 + Math.ceil(p.str / 1.5))), map: p.str <= 2 ? 'Carguero Clase Gélida' : p.str <= 4 ? 'Crucero de Escolta' : 'Muelle Orbital' };
 }
@@ -99,7 +165,22 @@ export function prepareBattle(kind: BKind, fleetId: string, army: string[], mode
   if (pact) return { error: pact };
   const force = kind === 'asalto' ? assaultForce(g, f.at) : boardingForce(p!);
   const tag = `gc${g.turn}-${f.id}-${Date.now().toString(36)}${tagN++}`;
-  const pend: Pending = { tag, kind, sys: f.at, fleet: f.id, patrol: p?.id, faction: force.faction, foes: force.foes, map: force.map, army, mode };
+  const pend: Pending = {
+    tag,
+    kind,
+    sys: f.at,
+    fleet: f.id,
+    patrol: p?.id,
+    faction: force.faction,
+    foes: force.foes,
+    map: force.map,
+    army,
+    mode,
+    tier: force.tier,
+    formation: force.formation,
+    allies: force.allies,
+    primary: force.primary,
+  };
   ext(g).pending = pend;
   save();
   if (mode === 'instante') return { notes: resolveInstant() };
@@ -112,6 +193,8 @@ function cfgOf(g: GState, pend: Pending): Partial<BattleConfig> {
       ? `Asalto planetario a ${galaxy(g).byId[pend.sys].name}: aniquilad la guarnición o dominad los objetivos. Si ganamos, el sistema es nuestro.`
       : `Abordaje a ${p ? PATROL_NAME[p.fac].toLowerCase() : 'la nave'}: tomad el puente. Si ganamos, la nave es nuestra.`;
   const cfg: Partial<BattleConfig> = { scenario: FAC_SCENARIO[pend.faction], map: pend.map as BattleConfig['map'], army: pend.army, foes: pend.foes, crusade: pend.tag, orders };
+  if (pend.allies) cfg.allies = pend.allies;
+  if (pend.primary) cfg.mission = { ...DEFAULT_MISSION, primary: pend.primary };
   if (pend.mode === 'pelicula') cfg.film = true;
   if (pend.mode === 'duo') cfg.duo = pend.army.filter((_, i) => i % 2 === 1);
   return cfg;
@@ -179,11 +262,11 @@ export function resolveInstant(): string[] {
   if (!g || !pend) return [];
   const L = legion();
   const ours = pend.army.reduce((a, id) => a + (L[id]?.fallen ? 100 : 150 + 40 * rankOf(L[id]?.xp ?? 0)), 0);
-  const theirs = foesPoints(pend.faction, pend.foes);
+  const theirs = foesPoints(pend.faction, pend.foes) + (pend.allies ? foesPoints('Astra Militarum', pend.allies.foes) : 0);
   let h = 0;
   for (const ch of pend.tag) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   const roll = (h % 1000) / 1000;
-  const p = Math.min(0.95, ours / (ours + theirs * 0.9) + groundBonus());
+  const p = Math.min(0.95, ours / (ours + theirs * 0.9) + groundBonus() + barracksBonus(g) + khorneBonus(g, pend.sys));
   const won = roll < p;
   const notes = [`🎲 Resolución al instante: ${Math.round(p * 100)} % de probabilidad.`];
   // bajas: más si pierdes
@@ -218,7 +301,7 @@ export function briefing(map: string): string | null {
   const p = pend.patrol ? fl(g).patrols.find((x) => x.id === pend.patrol) : undefined;
   const intro =
     pend.kind === 'asalto'
-      ? `Turno ${g.turn} de la Gran Cruzada. Asalto planetario a ${where} contra ${FAC_LABEL[pend.faction] ?? pend.faction}. Si cae, será un mundo libre.`
+      ? `Turno ${g.turn} de la Gran Cruzada. Asalto planetario a ${where} contra ${FAC_LABEL[pend.faction] ?? pend.faction}${pend.allies ? ' y la Guardia Imperial' : ''}${pend.tier ? ` (${TIER_INFO[pend.tier].name.toLowerCase()}${pend.formation ? `, formación ${FORMATION_INFO[pend.formation].name.toLowerCase()}` : ''})` : ''}. Si cae, será un mundo libre.`
       : `Turno ${g.turn} de la Gran Cruzada. Las cápsulas de abordaje se clavan en ${p ? PATROL_NAME[p.fac].toLowerCase() : 'la nave enemiga'} en ${where}. Tomad el puente y la nave será vuestra.`;
   return `${intro}${isCrusadeMap(map) ? ` ${CRUSADE_MAPS[map].blurb}` : ''}`;
 }

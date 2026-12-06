@@ -1,6 +1,7 @@
 // 🌌 ESTADO DE LA GRAN CRUZADA (v2). La galaxia sale de la semilla; aquí solo se guarda lo que cambia: dueños,
 // guarniciones, lo explorado, las sondas activas, recursos, Amenaza y turno. Vive en temple().crusade con v = 2.
 import { saveTemple, temple } from '../templo';
+import { obrasTurn } from './obras';
 import { allyEyes, dipSnapshot, dipTurn } from './diplomacia';
 import { economy, economyTurn, seedEconomy } from './economia';
 import { fleetEyes, fleetsSnapshot, fleetsTurn, seedFleets } from './flotas';
@@ -167,6 +168,7 @@ export function endTurn(): string[] {
   notes.push(...fleetsTurn(g));
   notes.push(...empireoTurn(g));
   notes.push(...dipTurn(g));
+  notes.push(...obrasTurn(g));
   g.turn += 1;
   const gone = g.probes.filter((p) => p.until <= g.turn);
   g.probes = g.probes.filter((p) => p.until > g.turn);

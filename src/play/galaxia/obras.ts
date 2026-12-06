@@ -1,0 +1,215 @@
+// 🏰 OBRAS MILITARES, MONUMENTOS Y BOMBAS DE VACÍO (fase H).
+//  · Cuartel (por sistema, nv 1–2): escuadras más baratas y más fuerza en las batallas al instante.
+//  · Batería orbital (nv 1–3): tus flotas que luchan en ese sistema tienen +20 % de casco por nivel.
+//  · Monumento a la disformidad (uno por sistema, a uno de los cuatro dioses): bonus en tu territorio a 2 saltos
+//    y favor de su dios en el Templo.
+//      Khorne: +10 % en batallas cuyo objetivo esté en su radio · Tzeentch: +2 🔮 por sistema tuyo en su radio
+//      Nurgle: +25 % de alimentos y agua en su radio · Slaanesh: +25 % de oro en su radio y +1 de actitud por turno con todos.
+//  · Fortaleza móvil (nave nueva, astillero 3) y Bomba de Vacío Caótico: cada fortaleza puede llevar una bomba.
+//    Carísima y de final de partida. Al detonarla sobre un sistema enemigo, su guarnición y sus defensas
+//    desaparecen y el sistema queda libre y en ruinas. La galaxia entera lo sabe.
+import { canPay, galaxy, log, ownerOf, pay, save, gstate, bagText, type GRes, type GState } from './estado';
+import { other } from './gen';
+import { eco } from './economia';
+import { emp } from './empireo';
+import { atPeace, dip, LEADER, RIVALS } from './diplomacia';
+import { saveTemple, temple, type God } from '../templo';
+
+type Bag = Partial<Record<GRes, number>>;
+export type Obra = 'cuartel' | 'bateria';
+export const OBRAS: Record<Obra, { name: string; sign: string; text: string; cost: Bag; labor: number; max: number }> = {
+  cuartel: {
+    name: 'Cuartel',
+    sign: '⛺',
+    text: 'Escuadras un 15 % más baratas por nivel y +4 % en las batallas al instante (máximo, entre todos: −45 % y +12 %).',
+    cost: { ceramita: 20, armas: 10, alimentos: 10 },
+    labor: 3,
+    max: 2,
+  },
+  bateria: {
+    name: 'Batería orbital',
+    sign: '🛡',
+    text: 'Tus flotas que luchan en este sistema tienen +20 % de casco por nivel.',
+    cost: { ceramita: 25, adamantium: 6, armas: 12, explosivos: 6 },
+    labor: 3,
+    max: 3,
+  },
+};
+export const MONUMENT: Record<God, { name: string; text: string; color: string }> = {
+  khorne: { name: 'Trono de Cráneos', text: '+10 % en las batallas cuyo objetivo esté a 2 saltos', color: '#dc2626' },
+  tzeentch: { name: 'Torre de los Mil Ojos', text: '+2 🔮 por cada sistema tuyo a 2 saltos', color: '#3b82f6' },
+  nurgle: { name: 'Jardín Pútrido', text: '+25 % de alimentos y agua a 2 saltos', color: '#65a30d' },
+  slaanesh: { name: 'Palacio de los Placeres', text: '+25 % de oro a 2 saltos y +1 de actitud por turno con todos los líderes', color: '#d946ef' },
+};
+export const MONUMENT_COST: Bag = { ceramita: 40, oro: 20, diamantes: 8, materia: 10 };
+export const MONUMENT_LABOR = 4;
+export const BOMB_COST: Bag = { materia: 60, adamantium: 40, diamantes: 30, explosivos: 60 };
+export const BOMB_RESEARCH = 540; // conocimiento acumulado (cuarta revelación)… o el turno 150
+export const BOMB_TURN = 150;
+
+export interface ObrasState {
+  sys: Record<string, { cuartel?: number; bateria?: number; monumento?: God }>;
+  bombs: Record<string, number>; // bombas armadas por flota
+  ruins: Record<string, number>; // sistemas arrasados (turno)
+}
+export function obras(g: GState): ObrasState {
+  const x = g as GState & { obras?: ObrasState };
+  x.obras ??= { sys: {}, bombs: {}, ruins: {} };
+  return x.obras;
+}
+const total = (g: GState, k: Obra) => Object.values(obras(g).sys).reduce((a, o) => a + (o[k] ?? 0), 0);
+
+/** Sistemas a dos saltos (sin saltos disformes). */
+export function within2(g: GState, sys: string): Set<string> {
+  const gal = galaxy(g);
+  const out = new Set([sys]);
+  let front = [sys];
+  for (let d = 0; d < 2; d++) {
+    const next: string[] = [];
+    for (const id of front)
+      for (const l of gal.adj[id])
+        if (l.kind !== 'salto') {
+          const o = other(l, id);
+          if (!out.has(o)) (out.add(o), next.push(o));
+        }
+    front = next;
+  }
+  return out;
+}
+/** Monumentos que cubren un sistema. */
+export function monumentsAt(g: GState, sys: string, god?: God): number {
+  let n = 0;
+  for (const [id, o] of Object.entries(obras(g).sys)) if (o.monumento && (!god || o.monumento === god) && ownerOf(g, id) === 'anarquia' && within2(g, id).has(sys)) n++;
+  return n;
+}
+
+// ───────── efectos en otros módulos ─────────
+export const troopCostMult = (g: GState | null = gstate()) => (g ? Math.max(0.55, 1 - 0.15 * total(g, 'cuartel')) : 1);
+export const barracksBonus = (g: GState | null = gstate()) => (g ? Math.min(0.12, 0.04 * total(g, 'cuartel')) : 0);
+export const batteryHp = (g: GState, sys: string) => (ownerOf(g, sys) === 'anarquia' ? 20 * (obras(g).sys[sys]?.bateria ?? 0) : 0);
+/** Multiplicador de producción de un recurso en un sistema por monumentos. */
+export function sysProdMult(g: GState, sys: string, k: GRes): number {
+  if (k === 'alimentos' || k === 'agua') return 1 + 0.25 * Math.min(2, monumentsAt(g, sys, 'nurgle'));
+  if (k === 'oro') return 1 + 0.25 * Math.min(2, monumentsAt(g, sys, 'slaanesh'));
+  return 1;
+}
+export const khorneBonus = (g: GState, sys: string) => Math.min(0.2, 0.1 * monumentsAt(g, sys, 'khorne'));
+export function tzeentchResearch(g: GState): number {
+  let n = 0;
+  for (const [id, o] of Object.entries(obras(g).sys)) if (o.monumento === 'tzeentch' && ownerOf(g, id) === 'anarquia') for (const s of within2(g, id)) if (ownerOf(g, s) === 'anarquia') n += 2;
+  return n;
+}
+
+// ───────── construir ─────────
+const levelCost = (b: Bag, lvl: number): Bag => Object.fromEntries(Object.entries(b).map(([k, v]) => [k, Math.ceil((v ?? 0) * (1 + 0.6 * (lvl - 1)))]));
+export function obraBlock(g: GState, sys: string, k: Obra): string | null {
+  if (ownerOf(g, sys) !== 'anarquia') return 'Solo en tus sistemas.';
+  const lvl = (obras(g).sys[sys]?.[k] ?? 0) + 1;
+  if (lvl > OBRAS[k].max) return 'Ya está al máximo.';
+  if (eco(g).labor < OBRAS[k].labor) return `Necesitas ${OBRAS[k].labor} de mano de obra.`;
+  const c = levelCost(OBRAS[k].cost, lvl);
+  if (!canPay(g, c)) return `Necesitas ${bagText(c)}.`;
+  return null;
+}
+export const obraCost = (g: GState, sys: string, k: Obra) => levelCost(OBRAS[k].cost, (obras(g).sys[sys]?.[k] ?? 0) + 1);
+export function buildObra(sys: string, k: Obra): string | null {
+  const g = gstate();
+  if (!g) return 'No hay cruzada.';
+  const why = obraBlock(g, sys, k);
+  if (why) return why;
+  pay(g, obraCost(g, sys, k));
+  eco(g).labor -= OBRAS[k].labor;
+  const o = (obras(g).sys[sys] ??= {});
+  o[k] = (o[k] ?? 0) + 1;
+  log(g, 'sistema', `${OBRAS[k].sign} ${OBRAS[k].name} nv ${o[k]} en ${galaxy(g).byId[sys].name}.`);
+  save();
+  return null;
+}
+export function monumentBlock(g: GState, sys: string): string | null {
+  if (ownerOf(g, sys) !== 'anarquia') return 'Solo en tus sistemas.';
+  if (obras(g).sys[sys]?.monumento) return 'Este sistema ya tiene su monumento.';
+  if (eco(g).labor < MONUMENT_LABOR) return `Necesitas ${MONUMENT_LABOR} de mano de obra.`;
+  if (!canPay(g, MONUMENT_COST)) return `Necesitas ${bagText(MONUMENT_COST)}.`;
+  return null;
+}
+export function buildMonument(sys: string, god: God): string | null {
+  const g = gstate();
+  if (!g) return 'No hay cruzada.';
+  const why = monumentBlock(g, sys);
+  if (why) return why;
+  pay(g, MONUMENT_COST);
+  eco(g).labor -= MONUMENT_LABOR;
+  (obras(g).sys[sys] ??= {}).monumento = god;
+  const t = temple();
+  t.favor[god] = Math.min(100, t.favor[god] + 10);
+  saveTemple(true);
+  log(g, 'sistema', `🗿 ${MONUMENT[god].name} se alza en ${galaxy(g).byId[sys].name}. ${god[0].toUpperCase() + god.slice(1)} lo ve (+10 de favor).`);
+  save();
+  return null;
+}
+
+// ───────── Bomba de Vacío Caótico ─────────
+type FleetLike = { id: string; at: string; prog: number; ships: Partial<Record<string, number>> };
+const fleetsOf = (g: GState) => (g as GState & { fl?: { fleets: FleetLike[]; orbit?: Record<string, number>; patrols: { at: string }[] } }).fl ?? { fleets: [], patrols: [] };
+export const bombsOf = (g: GState, fleetId: string) => obras(g).bombs[fleetId] ?? 0;
+export function bombBlock(g: GState, f: FleetLike): string | null {
+  const forts = f.ships.fortaleza ?? 0;
+  if (!forts) return 'Solo una fortaleza móvil puede llevar una Bomba de Vacío.';
+  if (bombsOf(g, f.id) >= forts) return 'Cada fortaleza lleva una sola bomba.';
+  if (emp(g).total < BOMB_RESEARCH && g.turn < BOMB_TURN) return `Aún no sabéis forjarla: ${BOMB_RESEARCH} de conocimiento acumulado o el turno ${BOMB_TURN}.`;
+  if (!canPay(g, BOMB_COST)) return `Necesitas ${bagText(BOMB_COST)}.`;
+  return null;
+}
+export function armBomb(fleetId: string): string | null {
+  const g = gstate();
+  const f = g && fleetsOf(g).fleets.find((x) => x.id === fleetId);
+  if (!g || !f) return 'Esa flota ya no existe.';
+  const why = bombBlock(g, f);
+  if (why) return why;
+  pay(g, BOMB_COST);
+  obras(g).bombs[f.id] = bombsOf(g, f.id) + 1;
+  log(g, 'flota', '☢ Una Bomba de Vacío Caótico se carga en las entrañas de la fortaleza.');
+  save();
+  return null;
+}
+export function detonateBlock(g: GState, f: FleetLike): string | null {
+  if (!bombsOf(g, f.id)) return 'Esta flota no lleva ninguna bomba.';
+  if (f.prog) return 'La flota está en ruta.';
+  const own = ownerOf(g, f.at);
+  if (own === 'anarquia' || own === 'libre') return 'Solo sobre un sistema enemigo.';
+  if (atPeace(own, g)) return 'Tienes un tratado con su dueño.';
+  return null;
+}
+export function detonate(fleetId: string): string[] {
+  const g = gstate();
+  const f = g && fleetsOf(g).fleets.find((x) => x.id === fleetId);
+  if (!g || !f) return [];
+  const why = detonateBlock(g, f);
+  if (why) return [why];
+  const gal = galaxy(g);
+  const s = gal.byId[f.at];
+  const before = ownerOf(g, f.at);
+  obras(g).bombs[f.id] -= 1;
+  g.owner[f.at] = 'libre';
+  g.garrison[f.at] = 0;
+  obras(g).ruins[f.at] = g.turn;
+  const F = fleetsOf(g);
+  F.patrols = F.patrols.filter((p) => p.at !== f.at);
+  (g as GState & { fl?: { patrols: unknown[] } }).fl!.patrols = F.patrols;
+  g.threat += s.capital ? 40 : 25;
+  for (const r of RIVALS) dip(g).rel[r].att = Math.max(-100, dip(g).rel[r].att - 25);
+  const notes = [
+    `☢ La Bomba de Vacío Caótico cae sobre ${s.name}. Durante un instante, el sistema deja de existir en la realidad. Cuando vuelve, no queda guarnición, ni defensas, ni ${before === 'imperio' ? 'águilas' : 'banderas'}: solo ruinas libres.`,
+    `🌌 Toda la galaxia lo ha visto: +${s.capital ? 40 : 25} Amenaza y −25 de actitud con todos los líderes (${RIVALS.map((r) => LEADER[r].name.split(' ').pop()).join(', ')}).`,
+  ];
+  log(g, 'sistema', `☢ Bomba de Vacío sobre ${s.name}.`);
+  save();
+  return notes;
+}
+
+/** Fin de turno de las obras: Slaanesh endulza a los líderes. */
+export function obrasTurn(g: GState): string[] {
+  const sl = Object.entries(obras(g).sys).filter(([id, o]) => o.monumento === 'slaanesh' && ownerOf(g, id) === 'anarquia').length;
+  if (sl) for (const r of RIVALS) if (dip(g).rel[r].contact) dip(g).rel[r].att = Math.min(100, dip(g).rel[r].att + Math.min(2, sl));
+  return [];
+}
