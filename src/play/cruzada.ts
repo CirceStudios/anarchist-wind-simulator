@@ -197,7 +197,8 @@ const RAND = () => Math.random();
 const pick = <T>(a: T[]) => a[Math.floor(RAND() * a.length)];
 
 export function crusade(): CState | null {
-  return (temple().crusade as CState | undefined) ?? null;
+  const c = temple().crusade as (CState & { v?: number }) | undefined;
+  return c && c.v !== 2 ? c : null; // la Gran Cruzada (v2) vive en galaxia/estado.ts
 }
 
 export function startCrusade(): CState {

@@ -1,0 +1,807 @@
+// 🌌 La Gran Cruzada: el mapa galáctico (zoom y desplazamiento, niebla de guerra, rutas con su nivel de alarma) y,
+// al pulsar un sistema, su mapa táctico orbital con la estrella, planetas, cinturones, estaciones y anomalías.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import * as sfx from './sfx';
+import { setVoiceEnabled, useVoice } from './voice';
+import Tour, { type TourStep } from './Tour';
+import Templo from './Templo';
+import { onTemple, restartCrusade, temple } from './templo';
+import { GH, GW, other, PHENOMENA, PLANET_TYPES, type Body, type Lane, type Sys } from './galaxia/gen';
+import {
+  ALARM_NAME,
+  bagText,
+  endTurn,
+  FAC_COLOR,
+  FAC_NAME,
+  galaxy,
+  garrisonOf,
+  GRES,
+  GRES_INFO,
+  gstate,
+  isExplored,
+  LANE_STYLE,
+  launchProbe,
+  mineSys,
+  ownerOf,
+  PROBE_COST,
+  PROBE_TURNS,
+  probeBlock,
+  type GState,
+  visibleSet,
+} from './galaxia/estado';
+import { circeTalk, consejo } from './consejo';
+import { speak } from './voice';
+
+const TOUR_KEY = 'aw-gal-tour';
+type View = { x: number; y: number; w: number };
+const ASPECT = GH / GW;
+
+function useTick() {
+  const [, set] = useState(0);
+  useEffect(() => onTemple(() => set((n) => n + 1)), []);
+}
+
+// ───────── mapa galáctico ─────────
+function GalaxyMap({ g, view, setView, sel, onPick }: { g: GState; view: View; setView: (v: View) => void; sel: string | null; onPick: (id: string) => void }) {
+  const gal = galaxy(g);
+  const ex = useMemo(() => new Set(g.explored), [g.explored.length, g.turn]);
+  const vis = useMemo(() => visibleSet(g), [g.turn, g.probes.length, g.explored.length]);
+  const svg = useRef<SVGSVGElement>(null);
+  const drag = useRef<{ x: number; y: number; vx: number; vy: number; moved: boolean } | null>(null);
+  const h = view.w * ASPECT;
+  const zoom = GW / view.w; // 1 = todo el mapa
+  const toWorld = (cx: number, cy: number) => {
+    const r = svg.current!.getBoundingClientRect();
+    // el SVG mantiene la proporción (meet): calcula la escala real
+    const s = Math.min(r.width / view.w, r.height / h);
+    const ox = (r.width - view.w * s) / 2;
+    const oy = (r.height - h * s) / 2;
+    return { x: view.x + (cx - r.left - ox) / s, y: view.y + (cy - r.top - oy) / s, s };
+  };
+  const clamp = (v: View): View => {
+    const w = Math.max(260, Math.min(GW * 1.1, v.w));
+    const hh = w * ASPECT;
+    return { w, x: Math.max(-GW * 0.05, Math.min(GW * 1.05 - w, v.x)), y: Math.max(-GH * 0.05, Math.min(GH * 1.05 - hh, v.y)) };
+  };
+  useEffect(() => {
+    const el = svg.current;
+    if (!el) return;
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const p = toWorld(e.clientX, e.clientY);
+      const k = e.deltaY > 0 ? 1.18 : 1 / 1.18;
+      const w = view.w * k;
+      setView(clamp({ w, x: p.x - (p.x - view.x) * k, y: p.y - (p.y - view.y) * k }));
+    };
+    el.addEventListener('wheel', wheel, { passive: false });
+    return () => el.removeEventListener('wheel', wheel);
+  });
+  const lanes = gal.lanes.filter((l) => ex.has(l.a) && ex.has(l.b));
+  const labels = zoom > 1.6;
+  const k = view.w / GW; // grosor de trazos constante en pantalla
+  return (
+    <svg
+      ref={svg}
+      data-tour="map"
+      viewBox={`${view.x} ${view.y} ${view.w} ${h}`}
+      preserveAspectRatio="xMidYMid meet"
+      className="h-full w-full cursor-grab select-none active:cursor-grabbing"
+      onPointerDown={(e) => {
+        drag.current = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false };
+        (e.target as Element).setPointerCapture?.(e.pointerId);
+      }}
+      onPointerMove={(e) => {
+        const d = drag.current;
+        if (!d) return;
+        const s = toWorld(e.clientX, e.clientY).s;
+        if (Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 4) d.moved = true;
+        if (d.moved) setView(clamp({ w: view.w, x: d.vx - (e.clientX - d.x) / s, y: d.vy - (e.clientY - d.y) / s }));
+      }}
+      onPointerUp={(e) => {
+        const d = drag.current;
+        drag.current = null;
+        if (d && !d.moved) {
+          // clic: el sistema más cercano al puntero
+          const p = toWorld(e.clientX, e.clientY);
+          let best: Sys | null = null;
+          let bd = (22 / p.s) ** 2 + 18 ** 2;
+          for (const s of gal.systems) {
+            const dd = (s.x - p.x) ** 2 + (s.y - p.y) ** 2;
+            if (dd < bd) {
+              bd = dd;
+              best = s;
+            }
+          }
+          if (best) onPick(best.id);
+        }
+      }}
+    >
+      <defs>
+        <radialGradient id="gx-glow">
+          <stop offset="0%" stopColor="#dc2626" stopOpacity="0.5" />
+          <stop offset="100%" stopColor="#dc2626" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id="gx-neb">
+          <stop offset="0%" stopColor="#7c3aed" stopOpacity="0.1" />
+          <stop offset="100%" stopColor="#7c3aed" stopOpacity="0" />
+        </radialGradient>
+        <pattern id="gx-grid" width="100" height="100" patternUnits="userSpaceOnUse">
+          <path d="M100 0H0V100" fill="none" stroke="rgba(148,163,184,0.05)" strokeWidth={1.2 * k} />
+        </pattern>
+      </defs>
+      <rect x={-GW} y={-GH} width={GW * 3} height={GH * 3} fill="#070a0f" />
+      <rect x={0} y={0} width={GW} height={GH} fill="url(#gx-grid)" />
+      {/* bruma de la zona muerta */}
+      <circle cx={GW / 2} cy={GH * 0.42} r={520} fill="url(#gx-neb)" />
+      {/* rutas */}
+      {lanes.map((l) => {
+        const a = gal.byId[l.a];
+        const b = gal.byId[l.b];
+        const st = LANE_STYLE[l.kind];
+        const live = vis.has(l.a) || vis.has(l.b);
+        return (
+          <line
+            key={l.id}
+            x1={a.x}
+            y1={a.y}
+            x2={b.x}
+            y2={b.y}
+            stroke={st.color}
+            strokeOpacity={live ? 0.55 : 0.2}
+            strokeWidth={(l.kind === 'imperial' || l.kind === 'esfera' ? 2.2 : 1.4) * Math.max(0.5, k)}
+            strokeDasharray={
+              st.dash
+                ? st.dash
+                    .split(' ')
+                    .map((n) => Number(n) * Math.max(0.6, k))
+                    .join(' ')
+                : undefined
+            }
+          />
+        );
+      })}
+      {/* sistemas */}
+      {gal.systems.map((s) => {
+        const known = ex.has(s.id);
+        const live = vis.has(s.id);
+        const own = known ? (live ? ownerOf(g, s.id) : (g.known[s.id] ?? 'libre')) : 'libre';
+        const col = FAC_COLOR[own];
+        const r = (s.capital ? 9 : 6) * Math.max(0.55, k);
+        const isSel = sel === s.id;
+        if (!known) return <circle key={s.id} cx={s.x} cy={s.y} r={2.2 * Math.max(0.6, k)} fill="#94a3b8" opacity={0.18} />;
+        return (
+          <g key={s.id}>
+            {own === 'anarquia' && <circle cx={s.x} cy={s.y} r={r * 4} fill="url(#gx-glow)" />}
+            {s.bodies.some((b) => b.kind === 'anomalia') && (
+              <circle cx={s.x} cy={s.y} r={r * 1.9} fill="none" stroke="#a855f7" strokeWidth={1.2 * k} strokeDasharray={`${3 * k} ${2 * k}`} opacity={0.8} />
+            )}
+            <circle
+              cx={s.x}
+              cy={s.y}
+              r={r}
+              fill={col}
+              fillOpacity={own === 'libre' ? 0.45 : live ? 0.95 : 0.55}
+              stroke={isSel ? '#fff' : '#05070a'}
+              strokeWidth={(isSel ? 2.5 : 1.2) * Math.max(0.6, k)}
+            />
+            {s.capital && own !== 'anarquia' && <circle cx={s.x} cy={s.y} r={r + 3.5 * Math.max(0.6, k)} fill="none" stroke={col} strokeWidth={1.2 * k} />}
+            {g.probes.some((p) => p.sys === s.id && p.until > g.turn) && (
+              <text x={s.x + r + 2} y={s.y - r} fontSize={11 * Math.max(0.6, k)}>
+                📡
+              </text>
+            )}
+            {(labels || own === 'anarquia' || s.capital) && (
+              <text
+                x={s.x}
+                y={s.y - r - 4 * Math.max(0.6, k)}
+                fontSize={11 * Math.max(0.55, k)}
+                textAnchor="middle"
+                fill={own === 'anarquia' ? '#fca5a5' : live ? '#cbd5e1' : '#64748b'}
+                style={{ pointerEvents: 'none' }}
+              >
+                {s.name}
+              </text>
+            )}
+            {labels && live && own !== 'anarquia' && garrisonOf(g, s.id) > 0 && (
+              <text x={s.x} y={s.y + r + 11 * Math.max(0.55, k)} fontSize={9 * Math.max(0.55, k)} textAnchor="middle" fill="rgba(203,213,225,0.55)" style={{ pointerEvents: 'none' }}>
+                {'▮'.repeat(Math.min(6, garrisonOf(g, s.id)))}
+              </text>
+            )}
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+// ───────── mapa táctico orbital ─────────
+function OrbitalMap({ s, body, setBody }: { s: Sys; body: string | null; setBody: (id: string) => void }) {
+  const maxR = Math.max(...s.bodies.map((b) => b.orbit), 120) + 30;
+  const black = s.star.kind === 'agujero negro';
+  return (
+    <svg
+      data-tour="orbital"
+      viewBox={`${-maxR * 1.45} ${-maxR * 0.85} ${maxR * 2.9} ${maxR * 1.7}`}
+      preserveAspectRatio="xMidYMid meet"
+      className="h-full w-full select-none"
+      style={{ background: 'radial-gradient(ellipse at center, #0f1520 0%, #05070a 75%)' }}
+    >
+      <defs>
+        <radialGradient id="or-star">
+          <stop offset="0%" stopColor={black ? '#000' : '#fff'} />
+          <stop offset="35%" stopColor={s.star.color} />
+          <stop offset="100%" stopColor={s.star.color} stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      {/* estrella */}
+      <circle r={s.star.size * 4.5} fill="url(#or-star)" opacity={0.85} />
+      <circle r={s.star.size * 1.6} fill={black ? '#000' : s.star.color} stroke={black ? '#7c3aed' : 'none'} strokeWidth={1.5} />
+      {s.bodies.map((b) => {
+        const sel = body === b.id;
+        if (b.kind === 'asteroides') {
+          // cinturón: anillo de puntos
+          const n = 70;
+          return (
+            <g key={b.id} onClick={() => setBody(b.id)} className="cursor-pointer">
+              <circle r={b.orbit} fill="none" stroke={sel ? '#fbbf24' : 'rgba(168,162,158,0.25)'} strokeWidth={sel ? 5 : 7} strokeOpacity={sel ? 0.35 : 1} />
+              {Array.from({ length: n }, (_, i) => {
+                const a = (i / n) * Math.PI * 2 + ((i * 7919) % 13) * 0.02;
+                const rr = b.orbit + (((i * 104729) % 9) - 4) * 0.9;
+                return <circle key={i} cx={Math.cos(a) * rr} cy={Math.sin(a) * rr * 0.62} r={0.9 + ((i * 31) % 3) * 0.4} fill="#a8a29e" opacity={0.75} />;
+              })}
+            </g>
+          );
+        }
+        const a = (b.angle * Math.PI) / 180;
+        const x = Math.cos(a) * b.orbit;
+        const y = Math.sin(a) * b.orbit * 0.62;
+        const col = b.kind === 'anomalia' ? PHENOMENA[b.phenomenon!].color : b.kind === 'estacion' ? '#94a3b8' : PLANET_TYPES[b.type!].color;
+        return (
+          <g key={b.id} onClick={() => setBody(b.id)} className="cursor-pointer">
+            <ellipse rx={b.orbit} ry={b.orbit * 0.62} fill="none" stroke="rgba(148,163,184,0.14)" strokeWidth={0.8} />
+            {b.kind === 'anomalia' ? (
+              <g>
+                <circle cx={x} cy={y} r={b.size * 2.4} fill={col} opacity={0.18}>
+                  <animate attributeName="r" values={`${b.size * 1.8};${b.size * 2.8};${b.size * 1.8}`} dur="3s" repeatCount="indefinite" />
+                </circle>
+                <circle cx={x} cy={y} r={b.size * 0.8} fill={col} />
+              </g>
+            ) : b.kind === 'estacion' ? (
+              <rect x={x - 3} y={y - 3} width={6} height={6} fill={col} transform={`rotate(45 ${x} ${y})`} />
+            ) : (
+              <>
+                <circle cx={x} cy={y} r={b.size} fill={col} />
+                {b.kind === 'gigante' && <ellipse cx={x} cy={y} rx={b.size * 1.7} ry={b.size * 0.45} fill="none" stroke={col} strokeOpacity={0.6} strokeWidth={1.2} />}
+                {Array.from({ length: Math.min(4, b.moons) }, (_, i) => (
+                  <circle key={i} cx={x + Math.cos(i * 1.7) * (b.size + 4)} cy={y + Math.sin(i * 1.7) * (b.size + 4)} r={1} fill="#cbd5e1" />
+                ))}
+              </>
+            )}
+            {sel && <circle cx={x} cy={y} r={b.size + 6} fill="none" stroke="#fbbf24" strokeWidth={1.2} />}
+            <text x={x} y={y + b.size + 10} fontSize={Math.max(6, maxR / 34)} textAnchor="middle" fill={sel ? '#fde68a' : '#94a3b8'} style={{ pointerEvents: 'none' }}>
+              {b.name}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+const bar = (v: number, col: string) => (
+  <span className="ml-1 inline-block h-1.5 w-16 overflow-hidden rounded-full bg-white/10 align-middle">
+    <span className="block h-full rounded-full" style={{ width: `${v}%`, background: col }} />
+  </span>
+);
+
+function BodyCard({ b }: { b: Body }) {
+  return (
+    <div className="space-y-1 rounded-lg border border-white/10 bg-black/30 p-2 text-[12px]">
+      <div className="font-bold text-amber-200">{b.name}</div>
+      <div className="text-slate-400">
+        {b.kind === 'anomalia'
+          ? 'Fenómeno de la disformidad'
+          : b.kind === 'asteroides'
+            ? 'Cinturón de asteroides'
+            : b.kind === 'estacion'
+              ? 'Estación abandonada'
+              : `${PLANET_TYPES[b.type!].name}${b.moons ? ` · ${b.moons} luna${b.moons > 1 ? 's' : ''}` : ''}`}
+      </div>
+      {b.kind === 'anomalia' ? (
+        <div className="text-fuchsia-200">{PHENOMENA[b.phenomenon!].text}</div>
+      ) : (
+        <div className="grid grid-cols-2 gap-x-3">
+          <div>⛏ Minerales{bar(b.minerals, '#a8a29e')}</div>
+          <div>💧 Agua{bar(b.water, '#38bdf8')}</div>
+          <div>🪙 Oro{bar(b.gold, '#facc15')}</div>
+          <div>💎 Diamantes{bar(b.diamonds, '#67e8f9')}</div>
+          {b.kind === 'planeta' && <div>🌱 Habitable{bar(b.habit, '#84cc16')}</div>}
+          {b.pop > 0 && <div>👥 {b.pop >= 1000 ? `${(b.pop / 1000).toFixed(1)} mil millones` : `${b.pop} millones`}</div>}
+        </div>
+      )}
+      <div className="text-[10px] text-slate-500">Extracción, agua e instalaciones: fase C.</div>
+    </div>
+  );
+}
+
+function SystemPanel({ g, s, body, setBody, onLane }: { g: GState; s: Sys; body: string | null; setBody: (id: string) => void; onLane: (l: Lane) => void }) {
+  const gal = galaxy(g);
+  const vis = visibleSet(g);
+  const known = isExplored(g, s.id);
+  const live = vis.has(s.id);
+  const own = live ? ownerOf(g, s.id) : (g.known[s.id] ?? 'libre');
+  const [msg, setMsg] = useState('');
+  useEffect(() => setMsg(''), [s.id]);
+  const pb = probeBlock(g, s.id);
+  const b = s.bodies.find((x) => x.id === body);
+  return (
+    <div className="space-y-2">
+      <div>
+        <div className="font-display text-lg font-bold uppercase" style={{ color: known ? FAC_COLOR[own] : '#94a3b8' }}>
+          {known ? s.name : 'Sistema sin explorar'}
+        </div>
+        {known && (
+          <div className="text-[12px] text-slate-400">
+            {s.star.kind} · {FAC_NAME[own]}
+            {s.capital ? ' · capital' : ''}
+            {!live ? ' · (último dato conocido)' : ''}
+          </div>
+        )}
+      </div>
+      {!known ? (
+        <div className="text-[12px] text-slate-400">Una estrella lejana. Nadie sabe qué orbita a su alrededor ni quién manda allí.</div>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-x-3 text-[12px]">
+            <div>⛏ Riqueza{bar(s.wealth, '#a8a29e')}</div>
+            <div>💧 Agua{bar(s.water, '#38bdf8')}</div>
+            <div>🪐 Estabilidad{bar(s.stability, '#e2e8f0')}</div>
+            <div>🌀 Corrupción{bar(s.corruption, '#a855f7')}</div>
+          </div>
+          {live && own !== 'anarquia' && <div className="text-[12px]">Guarnición: {'▮'.repeat(garrisonOf(g, s.id)) || 'ninguna'}</div>}
+          {b ? <BodyCard b={b} /> : <div className="text-[11px] text-slate-500">Pulsa un planeta, cinturón o anomalía en el mapa orbital.</div>}
+          <div className="text-[11px] uppercase tracking-wider text-slate-400">Rutas</div>
+          <div className="space-y-0.5">
+            {gal.adj[s.id]
+              .filter((l) => isExplored(g, other(l, s.id)))
+              .map((l) => (
+                <button key={l.id} onClick={() => onLane(l)} className="flex w-full items-center gap-2 rounded px-1 text-left text-[12px] hover:bg-white/5">
+                  <span className="inline-block h-0.5 w-5" style={{ background: LANE_STYLE[l.kind].color }} />
+                  <span className="flex-1">{gal.byId[other(l, s.id)].name}</span>
+                  <span className="text-[10px] text-slate-400">
+                    alarma {l.alarm} · amenaza {l.danger}
+                  </span>
+                </button>
+              ))}
+          </div>
+        </>
+      )}
+      {own !== 'anarquia' && (
+        <button
+          disabled={!!pb}
+          title={pb ?? ''}
+          onClick={() => setMsg(launchProbe(s.id) ?? `Sonda en órbita durante ${PROBE_TURNS} turnos.`)}
+          className="w-full rounded-lg border border-sky-500/50 bg-sky-950/40 px-3 py-1.5 text-[12px] font-bold text-sky-200 hover:bg-sky-900/60 disabled:opacity-40"
+        >
+          📡 Lanzar sonda ({bagText(PROBE_COST)})
+        </button>
+      )}
+      {msg && <div className="text-[12px] text-sky-200">{msg}</div>}
+    </div>
+  );
+}
+
+function LanePanel({ g, l }: { g: GState; l: Lane }) {
+  const gal = galaxy(g);
+  const st = LANE_STYLE[l.kind];
+  return (
+    <div className="space-y-1.5 text-[12px]">
+      <div className="font-display text-lg font-bold uppercase" style={{ color: st.color }}>
+        {st.name}
+      </div>
+      <div className="text-slate-400">
+        {gal.byId[l.a].name} ⇄ {gal.byId[l.b].name} · {Math.round(l.len / 10)} parsecs
+      </div>
+      <div>{st.text}</div>
+      <div>
+        🚨 Alarma: <b>{ALARM_NAME[l.alarm]}</b> ({l.alarm}/3) <span className="text-slate-500">— cuánto sube la Amenaza imperial si la usas</span>
+      </div>
+      <div>
+        ☠ Nivel de Amenaza de la ruta: <b>{l.danger}/10</b> <span className="text-slate-500">— los convoyes civiles solo zarpan si tu Armada lo supera (fase D)</span>
+      </div>
+    </div>
+  );
+}
+
+// ───────── Circe ─────────
+function CirceChat() {
+  const [txt, setTxt] = useState('');
+  const [busy, setBusy] = useState(false);
+  const g = gstate()!;
+  const chat = consejo(g as never);
+  const end = useRef<HTMLDivElement>(null);
+  useEffect(() => end.current?.scrollIntoView({ block: 'end' }), [chat.length, busy]);
+  const send = async (q?: string) => {
+    const t = (q ?? txt).trim();
+    if (!t || busy) return;
+    setTxt('');
+    setBusy(true);
+    const r = await circeTalk(t).finally(() => setBusy(false));
+    speak(r, 'circe');
+  };
+  return (
+    <div className="flex h-full flex-col">
+      <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto">
+        {chat.length === 0 && <div className="text-[12px] text-slate-400">Pregúntale por dónde explorar, qué sondear, qué rutas evitar…</div>}
+        {chat.map((m, i) => (
+          <div key={i} className={`text-[13px] ${m.who === 'rey' ? 'text-right text-red-200' : 'text-fuchsia-100'}`}>
+            {m.text}
+          </div>
+        ))}
+        {busy && <div className="animate-pulse text-[12px] text-fuchsia-300/70">Circe piensa…</div>}
+        <div ref={end} />
+      </div>
+      <div className="mt-2 flex flex-wrap gap-1">
+        {['¿Por dónde exploro?', '¿Qué sondeo?', '¿Qué rutas evito?'].map((q) => (
+          <button
+            key={q}
+            disabled={busy}
+            onClick={() => void send(q)}
+            className="rounded-full border border-fuchsia-400/40 px-2 py-0.5 text-[11px] text-fuchsia-200 hover:bg-fuchsia-900/40 disabled:opacity-40"
+          >
+            {q}
+          </button>
+        ))}
+      </div>
+      <div className="mt-1 flex gap-1">
+        <input
+          value={txt}
+          onChange={(e) => setTxt(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && void send()}
+          placeholder="Habla con Circe…"
+          className="flex-1 rounded border border-white/15 bg-black/60 px-2 py-1 text-[12px]"
+        />
+        <button onClick={() => void send()} disabled={busy || !txt.trim()} className="rounded bg-fuchsia-800 px-3 text-[12px] font-bold disabled:opacity-40">
+          ➤
+        </button>
+      </div>
+    </div>
+  );
+}
+
+type Menu = 'estado' | 'recursos' | 'leyenda' | 'parte';
+const MENUS: { id: Menu; label: string; w: number }[] = [
+  { id: 'estado', label: '⚑ Estado', w: 340 },
+  { id: 'recursos', label: '⛁ Recursos', w: 320 },
+  { id: 'leyenda', label: '🗺 Leyenda', w: 460 },
+  { id: 'parte', label: '📜 Parte', w: 540 },
+];
+
+export default function Galaxia({ onClose }: { onClose: () => void }) {
+  useTick();
+  const g = gstate()!;
+  const gal = galaxy(g);
+  const home = gal.byId[gal.home];
+  const [view, setView] = useState<View>(() => ({ w: 760, x: home.x - 380, y: home.y - 380 * ASPECT }));
+  const [sys, setSys] = useState<string | null>(null); // sistema abierto (mapa orbital)
+  const [body, setBody] = useState<string | null>(null);
+  const [lane, setLane] = useState<Lane | null>(null);
+  const [side, setSide] = useState<'circe' | null>(null);
+  const [menu, setMenu] = useState<Menu | null>(null);
+  const [menuX, setMenuX] = useState(0);
+  const [templo, setTemplo] = useState(false);
+  const [tour, setTour] = useState(false);
+  const [notes, setNotes] = useState<string[]>([]);
+  const [music, setMusicOn] = useState(sfx.isMusicOn());
+  const [voiceOk, voiceOn] = useVoice();
+  const btns = useRef<Record<string, HTMLButtonElement | null>>({});
+  const s = sys ? gal.byId[sys] : null;
+  const ex = new Set(g.explored);
+  const openMenu = (m: Menu | null) => {
+    setMenu(m);
+    if (!m) return;
+    const b = btns.current[m]?.getBoundingClientRect();
+    const w = Math.min(MENUS.find((x) => x.id === m)!.w, window.innerWidth - 16);
+    setMenuX(Math.max(8, Math.min(window.innerWidth - w - 8, b ? b.left : 8)));
+  };
+  useEffect(() => {
+    if (localStorage.getItem(TOUR_KEY)) return;
+    localStorage.setItem(TOUR_KEY, '1');
+    setTour(true);
+  }, []);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || tour) return;
+      if (menu) setMenu(null);
+      else if (sys) setSys(null);
+      else if (lane || side) (setLane(null), setSide(null));
+    };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [menu, sys, lane, side, tour]);
+  const pick = (id: string) => {
+    setSys(id);
+    setBody(null);
+    setLane(null);
+    setMenu(null);
+  };
+  const zoomBy = (k: number) => setView((v) => ({ w: Math.max(260, Math.min(GW * 1.1, v.w * k)), x: v.x + (v.w - v.w * k) / 2, y: v.y + ((v.w - v.w * k) * ASPECT) / 2 }));
+  const homeView = () => setView({ w: 760, x: home.x - 380, y: home.y - 380 * ASPECT });
+
+  const steps: TourStep[] = [
+    {
+      target: 'map',
+      title: 'La galaxia',
+      text: 'Esto ya no es un sector: es una galaxia entera, distinta en cada cruzada. Cada punto es un sistema solar con su estrella, sus planetas, asteroides y anomalías. Rueda del ratón para acercarte, arrastra para moverte.',
+      before: () => (setSys(null), homeView()),
+    },
+    {
+      target: 'map',
+      title: 'Tu sector aislado',
+      text: 'Empiezas en Roca Negra, en el centro, rodeado por la zona muerta: sistemas sin dueño, piratas y tormentas. Al oeste, el Imperio; al nordeste, los Tau; al sudeste, los orkos.',
+      before: () => setView({ w: GW, x: 0, y: 0 }),
+    },
+    {
+      target: 'map',
+      title: 'Niebla de guerra',
+      text: 'Solo ves tus sistemas y los vecinos a un salto. Lo que exploraste antes se recuerda en gris, con el último dato que tuviste. Las estrellas tenues son sistemas que nadie ha visto aún.',
+      before: homeView,
+    },
+    {
+      target: ['m-leyenda', 'panel'],
+      title: 'Las rutas y sus alarmas',
+      text: 'Cada ruta tiene un nivel de alarma: las vías imperiales y la red tau hacen saltar todas las alarmas y suben la Amenaza; las de contrabando y las rutas muertas pasan desapercibidas, pero tienen más peligro. El salto disforme es un atajo carísimo en riesgo.',
+      before: () => openMenu('leyenda'),
+    },
+    {
+      target: 'orbital',
+      title: 'El mapa orbital',
+      text: 'Al pulsar un sistema se abre su mapa táctico: la estrella, las órbitas, cada planeta con su tipo, los cinturones de asteroides, estaciones abandonadas y fenómenos de la disformidad. Pulsa un cuerpo para ver sus minerales, agua, oro y diamantes.',
+      before: () => (openMenu(null), pick(gal.home)),
+    },
+    {
+      target: 'side',
+      title: 'Ficha del sistema',
+      text: 'Aquí ves la riqueza, el agua, la estabilidad y la corrupción del sistema, su guarnición y sus rutas. Desde aquí lanzas sondas para ver lo que la niebla esconde durante unos turnos.',
+    },
+    { target: ['m-estado', 'panel'], title: 'Estado', text: 'Turno, sistemas, exploración y Amenaza. Desde aquí puedes reiniciar esta cruzada.', before: () => (setSys(null), openMenu('estado')) },
+    {
+      target: ['m-recursos', 'panel'],
+      title: 'Recursos',
+      text: 'Tus almacenes, ahora también con agua. La extracción, la mano de obra y las flotas civiles llegan en las próximas fases.',
+      before: () => openMenu('recursos'),
+    },
+    { target: 'fin', title: 'Fin de turno', text: 'Cuando hayas dado tus órdenes, pulsa Fin de turno: pasa el tiempo, las sondas se gastan y la galaxia se mueve.', before: () => openMenu(null) },
+    { target: 'circe', title: 'Circe', text: 'Pulsa mi insignia y hablamos de por dónde explorar. Y el Templo sigue arriba: los dioses lo ven todo.' },
+    { target: ['zoom', 'ayuda'], title: 'Controles', text: 'Acerca, aleja y vuelve a casa con estos botones. La interrogación repite este tutorial. A explorar, mi Rey.' },
+  ];
+
+  const iconBtn = 'rounded-md px-2 py-1 text-[15px] text-slate-300 hover:bg-white/10';
+  return (
+    <>
+      {templo && (
+        <div className="relative z-[150]">
+          <Templo onClose={() => setTemplo(false)} />
+        </div>
+      )}
+      {tour && (
+        <Tour
+          steps={steps}
+          voice="circe"
+          onClose={() => {
+            setTour(false);
+            setMenu(null);
+            setSys(null);
+          }}
+        />
+      )}
+      <div className="fixed inset-0 z-[120] flex flex-col bg-[#070a0f] text-slate-100">
+        <div className="flex h-11 shrink-0 items-center gap-1 border-b border-white/10 bg-[#0E1318] px-2">
+          <div className="mr-2 max-w-[220px] truncate font-display text-sm font-bold uppercase tracking-widest text-red-400" title={temple().name ?? ''}>
+            🌌 {temple().name ?? 'Cruzada'} <span className="ml-1 text-slate-400">T{g.turn}</span>
+          </div>
+          {MENUS.map((m) => (
+            <button
+              key={m.id}
+              ref={(el) => {
+                btns.current[m.id] = el;
+              }}
+              data-tour={`m-${m.id}`}
+              onClick={() => openMenu(menu === m.id ? null : m.id)}
+              className={`whitespace-nowrap rounded-md px-2 py-1 text-[12px] font-bold uppercase tracking-wider ${menu === m.id ? 'bg-amber-900/40 text-amber-200' : 'text-slate-400 hover:bg-white/5 hover:text-slate-200'}`}
+            >
+              {m.label} <span className="text-[9px] opacity-60">▾</span>
+            </button>
+          ))}
+          <button
+            onClick={() => (setMenu(null), setTemplo(true))}
+            className="whitespace-nowrap rounded-md px-2 py-1 text-[12px] font-bold uppercase tracking-wider text-fuchsia-300 hover:bg-fuchsia-950/50"
+          >
+            🜏 Templo
+          </button>
+          <div className="ml-auto flex items-center gap-1">
+            <button data-tour="fin" onClick={() => setNotes(endTurn())} className="mr-2 rounded-lg bg-red-700 px-3 py-1 font-display text-[12px] font-bold uppercase tracking-wider hover:bg-red-600">
+              Fin de turno ▸
+            </button>
+            <button
+              onClick={() => {
+                sfx.setMusic(!music);
+                if (!music) sfx.sceneMusic('entropy');
+                setMusicOn(!music);
+              }}
+              className={`${iconBtn} ${music ? '' : 'opacity-40'}`}
+              title="Música"
+            >
+              🎵
+            </button>
+            <button onClick={() => setVoiceEnabled(!voiceOn)} disabled={!voiceOk} className={`${iconBtn} ${voiceOn && voiceOk ? '' : 'opacity-40'}`} title="Voces">
+              {voiceOn ? '🔊' : '🔇'}
+            </button>
+            <button data-tour="ayuda" onClick={() => (setMenu(null), setTour(true))} className={iconBtn} title="Tutorial narrado">
+              ❓
+            </button>
+            <button onClick={onClose} className={iconBtn} title="Volver al menú">
+              ✕
+            </button>
+          </div>
+        </div>
+
+        <div className="relative min-h-0 flex-1">
+          <div className="absolute inset-0">
+            {s ? (
+              isExplored(g, s.id) ? (
+                <OrbitalMap s={s} body={body} setBody={setBody} />
+              ) : (
+                <div data-tour="orbital" className="flex h-full items-center justify-center text-slate-500">
+                  Sin datos de {`este sistema`}: lanza una sonda.
+                </div>
+              )
+            ) : (
+              <GalaxyMap g={g} view={view} setView={setView} sel={lane ? null : sys} onPick={pick} />
+            )}
+          </div>
+
+          {s && (
+            <button onClick={() => setSys(null)} className="absolute left-2 top-2 z-[6] rounded-lg border border-white/15 bg-black/70 px-3 py-1 text-[12px] hover:bg-white/10">
+              ← Galaxia
+            </button>
+          )}
+          {!s && (
+            <div data-tour="zoom" className="absolute left-2 top-2 z-[6] flex flex-col gap-1">
+              {[
+                ['＋', () => zoomBy(1 / 1.4)],
+                ['－', () => zoomBy(1.4)],
+                ['⌂', homeView],
+                ['▣', () => setView({ w: GW, x: 0, y: 0 })],
+              ].map(([t, f]) => (
+                <button
+                  key={t as string}
+                  onClick={f as () => void}
+                  className="h-8 w-8 rounded-lg border border-white/15 bg-black/70 text-[14px] hover:bg-white/10"
+                  title={{ '＋': 'Acercar', '－': 'Alejar', '⌂': 'Volver a Roca Negra', '▣': 'Ver toda la galaxia' }[t as string]}
+                >
+                  {t as string}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {menu && (
+            <>
+              <div className="absolute inset-0 z-10" onClick={() => setMenu(null)} />
+              <div
+                data-tour="panel"
+                className="absolute top-1 z-20 max-h-[calc(100%-1rem)] overflow-y-auto rounded-xl border border-amber-700/40 bg-[#0E1318] p-3 text-[13px] shadow-2xl"
+                style={{ left: menuX, width: Math.min(MENUS.find((x) => x.id === menu)!.w, window.innerWidth - 16) }}
+              >
+                {menu === 'estado' && (
+                  <div className="space-y-1.5">
+                    <div>
+                      Turno <b>{g.turn}</b> · Sistemas tuyos <b>{mineSys(g).length}</b>/{gal.systems.length}
+                    </div>
+                    <div>
+                      Explorados <b>{ex.size}</b> ({Math.round((ex.size / gal.systems.length) * 100)} %)
+                    </div>
+                    <div>
+                      Amenaza imperial <b>{g.threat}</b>
+                    </div>
+                    <div className="text-[11px] text-slate-500">Galaxia nº {g.seed}</div>
+                    <button
+                      onClick={() => confirm('¿Reiniciar esta cruzada desde cero? Se pierden la galaxia, la legión y el Templo de esta cruzada.') && (restartCrusade(), setMenu(null))}
+                      className="text-[11px] text-slate-500 hover:text-red-300"
+                    >
+                      ↺ reiniciar esta cruzada
+                    </button>
+                  </div>
+                )}
+                {menu === 'recursos' &&
+                  GRES.map((k) => (
+                    <div key={k} className="flex items-center gap-2">
+                      <span style={{ color: GRES_INFO[k].color }}>{GRES_INFO[k].sign}</span>
+                      <span className="flex-1">{GRES_INFO[k].name}</span>
+                      <b className="font-mono">{g.res[k]}</b>
+                    </div>
+                  ))}
+                {menu === 'leyenda' && (
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-2 gap-1">
+                      {(['anarquia', 'imperio', 'tau', 'orkos', 'libre'] as const).map((f) => (
+                        <div key={f} className="flex items-center gap-2 text-[12px]">
+                          <span className="inline-block h-3 w-3 rounded-full" style={{ background: FAC_COLOR[f] }} />
+                          {FAC_NAME[f]}
+                        </div>
+                      ))}
+                      <div className="flex items-center gap-2 text-[12px]">
+                        <span className="inline-block h-3 w-3 rounded-full border border-dashed border-fuchsia-500" /> Fenómeno de la disformidad
+                      </div>
+                    </div>
+                    <div className="space-y-1">
+                      {Object.entries(LANE_STYLE).map(([k, st]) => (
+                        <div key={k} className="flex items-start gap-2 text-[12px]">
+                          <svg width="28" height="10" className="mt-1 shrink-0">
+                            <line x1="0" y1="5" x2="28" y2="5" stroke={st.color} strokeWidth="2" strokeDasharray={st.dash} />
+                          </svg>
+                          <span>
+                            <b>{st.name}</b> <span className="text-slate-400">— {st.text}</span>
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {menu === 'parte' && (
+                  <div className="space-y-1">
+                    {[...g.log].reverse().map((l, i) => (
+                      <div key={i} className="text-[13px]">
+                        <span className="mr-2 font-mono text-[11px] text-slate-500">T{l.turn}</span>
+                        {l.text}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+
+          {(s || lane || side) && (
+            <div
+              data-tour="side"
+              className="absolute bottom-2 right-2 top-2 z-[5] flex w-[min(380px,calc(100%-1rem))] flex-col rounded-xl border border-white/10 bg-[#0E1318]/95 shadow-2xl backdrop-blur"
+            >
+              <div className="flex items-center gap-2 border-b border-white/10 px-3 py-1.5">
+                <span className="font-display text-xs font-bold uppercase tracking-widest text-slate-400">{side === 'circe' ? '🜏 Circe' : lane ? 'Ruta' : 'Sistema'}</span>
+                <button onClick={() => (side ? setSide(null) : lane ? setLane(null) : setSys(null))} className="ml-auto text-slate-400 hover:text-white">
+                  ✕
+                </button>
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto p-3">
+                {side === 'circe' ? <CirceChat /> : lane ? <LanePanel g={g} l={lane} /> : s ? <SystemPanel g={g} s={s} body={body} setBody={setBody} onLane={(l) => setLane(l)} /> : null}
+              </div>
+            </div>
+          )}
+
+          {notes.length > 0 && (
+            <div className="pointer-events-none absolute bottom-2 left-2 z-[4] flex max-w-[min(520px,60%)] flex-col items-start gap-1.5">
+              {notes.map((n, i) => (
+                <button key={i} onClick={() => setNotes([])} className="pointer-events-auto rounded-lg border border-sky-500/50 bg-sky-950/80 px-3 py-1.5 text-left text-[12px] text-sky-100 shadow-lg">
+                  {n}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className={`absolute bottom-2 z-[6] ${s || lane || side ? 'right-[min(396px,calc(100%-1rem))]' : 'right-2'}`}>
+            <button
+              data-tour="circe"
+              onClick={() => setSide(side === 'circe' ? null : 'circe')}
+              className={`flex h-12 w-12 items-center justify-center rounded-full border-2 bg-fuchsia-950/80 text-2xl shadow-lg hover:scale-105 ${side === 'circe' ? 'border-fuchsia-300' : 'border-fuchsia-500/60'}`}
+              title="Habla con Circe"
+            >
+              🜏
+            </button>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}

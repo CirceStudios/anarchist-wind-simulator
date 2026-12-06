@@ -8,6 +8,8 @@ import { betrayalChance, dealBlock, dealTargets, DEALS, LD, lastReports, leaderN
 import { setVoiceEnabled, speak, useVoice } from './voice';
 import Tour, { type TourStep } from './Tour';
 import Templo from './Templo';
+import Galaxia from './Galaxia';
+import { startGalaxy } from './galaxia/estado';
 import { buyProbe, finalForce, finaleNow, finalSite, forceFor, isProbed, legionOf, odds, orkRound, planBlock, PROBE_COST, quickResolve, useProbe } from './cruzada';
 import type { BattleConfig } from './battle';
 import {
@@ -1145,11 +1147,41 @@ const MENUS: { id: Menu; label: string; w: number }[] = [
 type Side = 'sel' | 'circe' | 'grakkuz' | null;
 const TOUR_KEY = 'aw-cruz-tour';
 
+/** Entrada de la Cruzada: sin campaña, la pantalla para empezar la Gran Cruzada (galaxia v2); con una cruzada antigua
+ * de 25 planetas, la pantalla clásica. */
 export default function Cruzada({ onClose, onLaunch }: { onClose: () => void; onLaunch: (over: Partial<BattleConfig>) => void }) {
   useEffect(() => {
     sfx.sceneMusic('entropy');
     return () => sfx.leaveScene('entropy');
   }, []);
+  useTick();
+  const [ready, setReady] = useState(false);
+  useEffect(() => void loadTemple().then(() => setReady(true)), []);
+  const raw = temple().crusade as { v?: number } | undefined;
+  if (!ready) return <div className="fixed inset-0 z-[120] flex items-center justify-center bg-[#070a0f] text-slate-400">Abriendo los mapas estelares…</div>;
+  if (raw && raw.v !== 2) return <CruzadaClasica onClose={onClose} onLaunch={onLaunch} />;
+  if (raw) return <Galaxia onClose={onClose} />;
+  return (
+    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-[#070a0f] p-4 text-slate-100">
+      <button onClick={onClose} className="absolute right-3 top-2 rounded-md px-2 py-1 text-slate-400 hover:bg-white/10" title="Volver al menú">
+        ✕
+      </button>
+      <div className="max-w-2xl space-y-4 text-center">
+        <div className="font-display text-sm font-bold uppercase tracking-[0.35em] text-slate-400">{temple().name ?? 'Nueva cruzada'}</div>
+        <div className="text-lg text-slate-200">Roca Negra. Un asteroide hueco, dos legiones y ningún amo.</div>
+        <div className="text-sm text-slate-400">
+          Una galaxia entera, distinta cada vez: cientos de sistemas solares, el Imperio, los T'au y los orkos en sus fronteras y, entre ellos, la zona muerta. Tú empiezas en un sector aislado, en el
+          centro, sin ver más allá de tus vecinos. El final es conquistarlo todo… o perecer en el intento.
+        </div>
+        <button onClick={() => startGalaxy()} className="rounded-lg bg-red-700 px-6 py-3 font-display text-lg font-bold uppercase tracking-wider hover:bg-red-600">
+          Empezar la Cruzada
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function CruzadaClasica({ onClose, onLaunch }: { onClose: () => void; onLaunch: (over: Partial<BattleConfig>) => void }) {
   useTick();
   const [ready, setReady] = useState(false);
   const [sel, setSelRaw] = useState<Sel>(null);

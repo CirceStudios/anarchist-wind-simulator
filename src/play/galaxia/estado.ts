@@ -1,0 +1,188 @@
+// 🌌 ESTADO DE LA GRAN CRUZADA (v2). La galaxia sale de la semilla; aquí solo se guarda lo que cambia: dueños,
+// guarniciones, lo explorado, las sondas activas, recursos, Amenaza y turno. Vive en temple().crusade con v = 2
+// (las cruzadas antiguas de 25 planetas siguen funcionando como «clásicas»).
+import { saveTemple, temple } from '../templo';
+import { generateGalaxy, other, type Fac, type Galaxy, type Lane, type LaneKind, type Sys } from './gen';
+
+export type GRes = 'ceramita' | 'alimentos' | 'armas' | 'explosivos' | 'oro' | 'diamantes' | 'adamantium' | 'materia' | 'agua';
+export const GRES: GRes[] = ['ceramita', 'alimentos', 'agua', 'armas', 'explosivos', 'oro', 'diamantes', 'adamantium', 'materia'];
+export const GRES_INFO: Record<GRes, { name: string; sign: string; color: string }> = {
+  ceramita: { name: 'Ceramita', sign: '⛊', color: '#cbd5e1' },
+  alimentos: { name: 'Alimentos', sign: '🌾', color: '#a3e635' },
+  agua: { name: 'Agua', sign: '💧', color: '#38bdf8' },
+  armas: { name: 'Armas', sign: '🔫', color: '#fca5a5' },
+  explosivos: { name: 'Explosivos', sign: '💥', color: '#fb923c' },
+  oro: { name: 'Oro', sign: '🪙', color: '#facc15' },
+  diamantes: { name: 'Diamantes', sign: '💎', color: '#67e8f9' },
+  adamantium: { name: 'Adamantium', sign: '⬢', color: '#94a3b8' },
+  materia: { name: 'Materia oscura', sign: '🌑', color: '#a78bfa' },
+};
+
+export interface GLog {
+  turn: number;
+  kind: 'sistema' | 'sonda' | 'turno' | 'imperio';
+  text: string;
+}
+export interface GState {
+  v: 2;
+  seed: number;
+  turn: number;
+  owner: Record<string, Fac>; // solo los que cambian respecto al inicio
+  garrison: Record<string, number>; // ídem
+  explored: string[]; // sistemas vistos alguna vez (se recuerda lo último que se supo)
+  known: Record<string, Fac>; // último dueño conocido de cada sistema explorado
+  probes: { sys: string; until: number }[]; // sondas en órbita: ven el sistema y sus vecinos
+  res: Record<GRes, number>;
+  threat: number;
+  log: GLog[];
+}
+
+export const FAC_COLOR: Record<Fac, string> = { anarquia: '#ef4444', imperio: '#E2B865', tau: '#38bdf8', orkos: '#65a30d', libre: '#64748b' };
+export const FAC_NAME: Record<Fac, string> = { anarquia: 'The Anarchist Wind', imperio: 'Imperio', tau: "Imperio T'au", orkos: 'Orkos', libre: 'Sin dueño' };
+export const LANE_STYLE: Record<LaneKind, { name: string; color: string; dash?: string; text: string }> = {
+  imperial: { name: 'Vía imperial', color: '#E2B865', text: 'Patrullada y vigilada por la Armada. Usarla hace saltar todas las alarmas.' },
+  esfera: { name: 'Red de la Esfera', color: '#38bdf8', text: "Corredor t'au con balizas: los sensores lo registran todo." },
+  senda: { name: 'Senda orka', color: '#65a30d', dash: '4 3', text: 'A los orkos les da igual quién pase… pero las piratean ellos.' },
+  anarquista: { name: 'Rumbo anarquista', color: '#ef4444', text: 'Tus rutas: nadie las vigila.' },
+  frontera: { name: 'Ruta fronteriza', color: '#f59e0b', dash: '8 4', text: 'Entra en territorio de una facción: puestos de control a medio vigilar.' },
+  muerta: { name: 'Ruta muerta', color: '#475569', dash: '2 4', text: 'Nadie la vigila, pero hay piratas, restos y tormentas.' },
+  contrabando: { name: 'Ruta de contrabando', color: '#c084fc', dash: '1 3', text: 'Pasa por debajo de los sensores: apenas levanta sospechas.' },
+  salto: { name: 'Salto disforme', color: '#a855f7', dash: '10 6', text: 'Un atajo a través de la disformidad: rapidísimo y muy peligroso.' },
+};
+export const ALARM_NAME = ['silenciosa', 'discreta', 'vigilada', 'alarma total'];
+
+export const PROBE_COST: Partial<Record<GRes, number>> = { materia: 2, oro: 5 };
+export const PROBE_TURNS = 5;
+
+const ext = () => temple() as ReturnType<typeof temple> & { crusade?: unknown };
+/** La Gran Cruzada activa (null si no hay, o si es una cruzada clásica). */
+export function gstate(): GState | null {
+  const c = ext().crusade as GState | undefined;
+  return c && c.v === 2 ? c : null;
+}
+export const galaxy = (g: GState): Galaxy => generateGalaxy(g.seed);
+export const save = () => saveTemple(true);
+
+export function startGalaxy(seed = Math.floor(Math.random() * 2 ** 31)): GState {
+  const gal = generateGalaxy(seed);
+  const g: GState = {
+    v: 2,
+    seed,
+    turn: 1,
+    owner: {},
+    garrison: {},
+    explored: [],
+    known: {},
+    probes: [],
+    res: { ceramita: 10, alimentos: 20, agua: 15, armas: 10, explosivos: 5, oro: 15, diamantes: 0, adamantium: 0, materia: 6 },
+    threat: 0,
+    log: [],
+  };
+  ext().crusade = g;
+  refreshFog(g);
+  log(g, 'sistema', `Roca Negra. Un asteroide hueco en un sector perdido, rodeado por la zona muerta. Más allá, el Imperio, los T'au y los orkos. Galaxia ${seed}: ${gal.systems.length} sistemas.`);
+  save();
+  return g;
+}
+
+export const ownerOf = (g: GState, id: string): Fac => g.owner[id] ?? galaxy(g).byId[id].owner;
+export const garrisonOf = (g: GState, id: string): number => g.garrison[id] ?? galaxy(g).byId[id].garrison;
+export const mineSys = (g: GState): Sys[] => galaxy(g).systems.filter((s) => ownerOf(g, s.id) === 'anarquia');
+
+export function log(g: GState, kind: GLog['kind'], text: string) {
+  g.log = [...g.log, { turn: g.turn, kind, text }].slice(-300);
+}
+
+// ───────── niebla de guerra ─────────
+/** Lo que ves AHORA: tus sistemas, los vecinos a un salto (sensores) y lo que vigilan tus sondas. */
+export function visibleSet(g: GState): Set<string> {
+  const gal = galaxy(g);
+  const v = new Set<string>();
+  const around = (id: string) => {
+    v.add(id);
+    for (const l of gal.adj[id]) if (l.kind !== 'salto') v.add(other(l, id));
+  };
+  for (const s of mineSys(g)) around(s.id);
+  for (const p of g.probes) if (p.until > g.turn) around(p.sys);
+  return v;
+}
+/** Lo visible pasa a explorado y se apunta su dueño actual. */
+export function refreshFog(g: GState) {
+  const ex = new Set(g.explored);
+  for (const id of visibleSet(g)) {
+    ex.add(id);
+    g.known[id] = ownerOf(g, id);
+  }
+  g.explored = [...ex];
+}
+export const isExplored = (g: GState, id: string) => g.explored.includes(id);
+/** Una ruta se conoce si se han explorado sus dos extremos. */
+export const laneKnown = (g: GState, l: Lane, ex: Set<string>) => ex.has(l.a) && ex.has(l.b);
+
+export function canPay(g: GState, cost: Partial<Record<GRes, number>>) {
+  return Object.entries(cost).every(([k, v]) => g.res[k as GRes] >= (v ?? 0));
+}
+export function pay(g: GState, cost: Partial<Record<GRes, number>>) {
+  for (const [k, v] of Object.entries(cost)) g.res[k as GRes] -= v ?? 0;
+}
+export const bagText = (b: Partial<Record<GRes, number>>) =>
+  Object.entries(b)
+    .map(([k, v]) => `${v} ${GRES_INFO[k as GRes].name.toLowerCase()}`)
+    .join(', ');
+
+/** Sonda de largo alcance: lanzada desde Roca Negra, vigila un sistema y sus vecinos durante unos turnos. */
+export function probeBlock(g: GState, id: string): string | null {
+  if (g.probes.some((p) => p.sys === id && p.until > g.turn)) return 'Ya hay una sonda en ese sistema.';
+  if (!canPay(g, PROBE_COST)) return `Necesitas ${bagText(PROBE_COST)}.`;
+  return null;
+}
+export function launchProbe(id: string): string | null {
+  const g = gstate();
+  if (!g) return 'No hay cruzada.';
+  const b = probeBlock(g, id);
+  if (b) return b;
+  pay(g, PROBE_COST);
+  g.probes = [...g.probes.filter((p) => p.until > g.turn), { sys: id, until: g.turn + PROBE_TURNS }];
+  refreshFog(g);
+  log(g, 'sonda', `Sonda en órbita de ${galaxy(g).byId[id].name}: vigila el sistema y sus vecinos hasta el turno ${g.turn + PROBE_TURNS}.`);
+  save();
+  return null;
+}
+
+/** Fin de turno (fase B: el tiempo pasa y las sondas se apagan; producción y flotas llegan en las fases C y D). */
+export function endTurn(): string[] {
+  const g = gstate();
+  if (!g) return [];
+  const notes: string[] = [];
+  g.turn += 1;
+  const gone = g.probes.filter((p) => p.until <= g.turn);
+  g.probes = g.probes.filter((p) => p.until > g.turn);
+  for (const p of gone) notes.push(`📡 La sonda de ${galaxy(g).byId[p.sys].name} se ha quedado sin energía.`);
+  refreshFog(g);
+  log(g, 'turno', `Turno ${g.turn}.`);
+  save();
+  return notes;
+}
+
+/** Lo que Circe y los dioses ven de la Gran Cruzada. */
+export function galaxySnapshot() {
+  const g = gstate();
+  if (!g) return null;
+  const gal = galaxy(g);
+  const ex = new Set(g.explored);
+  const count = (f: Fac) => [...ex].filter((id) => g.known[id] === f).length;
+  return {
+    turno: g.turn,
+    galaxia: `${gal.systems.length} sistemas; explorados ${ex.size}`,
+    tus_sistemas: mineSys(g).map((s) => s.name),
+    conocidos: { imperio: count('imperio'), tau: count('tau'), orkos: count('orkos'), sin_dueño: count('libre') },
+    recursos: Object.fromEntries(GRES.map((k) => [GRES_INFO[k].name, g.res[k]])),
+    amenaza: g.threat,
+    anomalias_conocidas: [...ex]
+      .map((id) => gal.byId[id])
+      .filter((s) => s.bodies.some((b) => b.kind === 'anomalia'))
+      .map((s) => `${s.name}: ${s.bodies.find((b) => b.kind === 'anomalia')!.name}`)
+      .slice(0, 8),
+    sucesos_recientes: g.log.slice(-6).map((l) => l.text),
+  };
+}

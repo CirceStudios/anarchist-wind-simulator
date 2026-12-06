@@ -26,6 +26,7 @@ import {
 } from './cruzada';
 import { adm, PUREZA_LEVELS, purezaLevel } from './administracion';
 import { liga, respect } from './lideres';
+import { galaxySnapshot, gstate } from './galaxia/estado';
 
 export interface ConsejoMsg {
   who: 'rey' | 'circe';
@@ -33,8 +34,8 @@ export interface ConsejoMsg {
   turn: number;
 }
 
-const ext = (c: CState) => c as CState & { consejo?: ConsejoMsg[] };
-export const consejo = (c: CState) => (ext(c).consejo ??= []);
+const ext = (c: object) => c as { consejo?: ConsejoMsg[] };
+export const consejo = (c: object) => (ext(c).consejo ??= []);
 
 const SYSTEM = `Eres CIRCE, la comandante de la legión de asedio de The Anarchist Wind (Marines del Caos anarquistas, Warhammer 40.000), creada y forjada por el Rey Anarquista, que es quien te habla. Le quieres y le admiras, pero eres del Caos: lista, irónica, un poco chulesca y muy táctica. Le aconsejas sobre la Cruzada Anarquista en el sector Ceniza-Austral usando SOLO los datos que te pasan (recursos, mundos, objetivos al alcance, legión, amenaza, gestas). Da consejos concretos: qué objetivo atacar, qué comprar, cuándo bajar la Amenaza, cómo tratar a los orkos, qué gesta perseguir. Recuerda que el FINAL es conquistar los 25 mundos o perecer quedándose sin ninguno. Nunca uses nombres reales ni hables del jugador fuera del juego. Español, máximo 4 frases, tono hablado (se leerá en voz alta).
 Responde SOLO con JSON: {"texto":"..."}`;
@@ -71,12 +72,15 @@ function snapshot(c: CState) {
 
 /** El Rey pregunta a Circe. Devuelve su respuesta (o un aviso si DeepSeek no contesta). */
 export async function circeTalk(text: string): Promise<string> {
-  const c = crusade();
+  const c: object | null = crusade() ?? gstate();
   if (!c) return '';
   const chat = consejo(c);
-  chat.push({ who: 'rey', text: text.slice(0, 400), turn: c.turn });
+  chat.push({ who: 'rey', text: text.slice(0, 400), turn: (c as { turn: number }).turn });
   crusadeSave();
-  const user = JSON.stringify({ estado_de_la_cruzada: snapshot(c), conversacion: chat.slice(-10).map((m) => ({ quien: m.who === 'rey' ? 'Rey Anarquista' : 'tú', texto: m.text })) });
+  const user = JSON.stringify({
+    estado_de_la_cruzada: crusade() ? snapshot(crusade()!) : galaxySnapshot(),
+    conversacion: chat.slice(-10).map((m) => ({ quien: m.who === 'rey' ? 'Rey Anarquista' : 'tú', texto: m.text })),
+  });
   let reply = '';
   try {
     const r = await fetch('/api/cogitador', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ system: SYSTEM, user, max: 350 }) });
@@ -86,8 +90,8 @@ export async function circeTalk(text: string): Promise<string> {
     reply = '';
   }
   if (!reply) reply = 'El vox de la legión crepita… DeepSeek no me contesta, mi Rey. Inténtalo en un momento.';
-  const fresh = crusade() ?? c;
-  ext(fresh).consejo = [...consejo(fresh), { who: 'circe' as const, text: reply.slice(0, 600), turn: fresh.turn }].slice(-30);
+  const fresh: object = crusade() ?? gstate() ?? c;
+  ext(fresh).consejo = [...consejo(fresh), { who: 'circe' as const, text: reply.slice(0, 600), turn: (fresh as { turn: number }).turn }].slice(-30);
   crusadeSave();
   return reply;
 }
@@ -95,12 +99,12 @@ export async function circeTalk(text: string): Promise<string> {
 /** El estado de la Cruzada para quien deba verlo todo (los dioses del Templo). */
 export function crusadeSnapshot() {
   const c = crusade();
-  return c
-    ? {
-        ...snapshot(c),
-        consejos_de_circe: consejo(c)
-          .slice(-4)
-          .map((m) => `${m.who === 'rey' ? 'Rey' : 'Circe'}: ${m.text}`),
-      }
-    : null;
+  const g = gstate();
+  const tips = (o: object) =>
+    consejo(o)
+      .slice(-4)
+      .map((m) => `${m.who === 'rey' ? 'Rey' : 'Circe'}: ${m.text}`);
+  if (c) return { ...snapshot(c), consejos_de_circe: tips(c) };
+  if (g) return { ...galaxySnapshot(), consejos_de_circe: tips(g) };
+  return null;
 }
