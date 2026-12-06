@@ -63,7 +63,8 @@ import {
 } from './cruzada';
 import { loadTemple, onTemple, temple } from './templo';
 import { adm, canAgitate, planetProd, PUREZA_LEVELS, purezaLevel, radioReaches, SD, slotsOf, STRUCTS, WORK_TYPES } from './administracion';
-import { broadcast, buildStruct, buildStructBlock, setWorldPolicy } from './cruzada';
+import { broadcast, buildStruct, buildStructBlock, buyGear, buyUnit, circeUnits, gearBlock, setWorldPolicy, trade, tradeBlock, unitShopBlock } from './cruzada';
+import { buyPrice, GEAR, gearName, gearText, LOT, market, sellPrice, SIEGE_SHOP, siegeName, TRADED, trend } from './comercio';
 import { legion, reviveCost, unitName, warp } from './veteranos';
 import { SCENARIOS } from './battle';
 
@@ -207,7 +208,7 @@ function ForcePicker({ max, onGo, label }: { max?: number; onGo: (army: string[]
       {LEGIONS.map((l) => (
         <div key={l.id}>
           <div className={`text-[10px] font-bold uppercase tracking-wider ${l.id === 'rey' ? 'text-red-300' : 'text-fuchsia-300'}`}>{l.name}</div>
-          {l.units.map((id) => {
+          {(l.id === 'rey' ? l.units : circeUnits(crusade())).map((id) => {
             const ok = av.includes(id);
             return (
               <label key={id} className={`flex items-center gap-2 text-[12px] ${ok ? '' : 'opacity-40'}`}>
@@ -573,6 +574,129 @@ function Admin({ c }: { c: CState }) {
   );
 }
 
+function Commerce({ c }: { c: CState }) {
+  const L = legion();
+  const [msg, setMsg] = useState('');
+  const [who, setWho] = useState<string>('');
+  const alive = available();
+  const unit = alive.includes(who) ? who : alive[0];
+  const m = market(c);
+  const btn = 'rounded border px-2 py-0.5 text-[11px] disabled:opacity-40';
+  return (
+    <div className="space-y-3">
+      {msg && <div className="rounded-lg border border-emerald-400/40 bg-emerald-950/30 px-3 py-1.5 text-[12px] text-emerald-200">{msg}</div>}
+      <div className="rounded-xl border border-fuchsia-500/40 bg-fuchsia-950/15 p-3">
+        <div className="font-display text-sm font-bold uppercase tracking-wider text-fuchsia-300">🎯 La Legión de Asedio de Circe crece</div>
+        <div className="mb-2 text-[11px] text-slate-400">Las unidades compradas luchan como cualquier otra: ganan experiencia, reciben Marcas y, si caen, se resucitan o se reclutan de nuevo.</div>
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+          {SIEGE_SHOP.map((u) => {
+            const owned = m.owned.includes(u.id);
+            const b = unitShopBlock(u.id);
+            return (
+              <div key={u.id} className={`rounded-lg border p-2 text-[12px] ${owned ? 'border-emerald-400/40 bg-emerald-950/20' : 'border-white/10 bg-black/30'}`}>
+                <div className="flex items-baseline gap-2">
+                  <b className="text-fuchsia-100">{siegeName(u.id)}</b>
+                  <span className="text-[10px] text-slate-500">{SCEN_UNIT[u.id]}</span>
+                </div>
+                <div className="text-[11px] text-slate-400">{u.text}</div>
+                {owned ? (
+                  <div className="mt-1 text-emerald-300">{L[u.id]?.fallen ? '☠ caída' : '✔ en la legión'}</div>
+                ) : (
+                  <div className="mt-1 flex items-center gap-2">
+                    <span className="text-[11px] text-slate-300">
+                      {bagText(u.cost)}
+                      {u.warp ? ` · ${u.warp} 🌀` : ''}
+                    </span>
+                    <button
+                      disabled={!!b}
+                      title={b ?? ''}
+                      onClick={() => buyUnit(u.id) && setMsg(`${siegeName(u.id)} se une a la legión de Circe.`)}
+                      className={`${btn} ml-auto border-fuchsia-400/50 text-fuchsia-200 hover:bg-fuchsia-900/40`}
+                    >
+                      comprar
+                    </button>
+                  </div>
+                )}
+                {!owned && b && b !== 'Faltan recursos.' && <div className="text-[10px] text-amber-300/80">{b}</div>}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      <div className="rounded-xl border border-sky-500/30 bg-sky-950/10 p-3">
+        <div className="font-display text-sm font-bold uppercase tracking-wider text-sky-300">⚙ Equipo para tus unidades</div>
+        <div className="mb-2 text-[11px] text-slate-400">Hasta 2 piezas por unidad. Si la unidad cae, el equipo se pierde con ella.</div>
+        {alive.length ? (
+          <>
+            <select value={unit} onChange={(e) => setWho(e.target.value)} className="mb-2 rounded border border-white/15 bg-black/60 px-2 py-1 text-[12px]">
+              {alive.map((id) => (
+                <option key={id} value={id}>
+                  {unitName(id)}
+                  {(L[id]?.gear ?? []).length ? ` (${(L[id].gear ?? []).map(gearName).join(', ')})` : ''}
+                </option>
+              ))}
+            </select>
+            <div className="grid grid-cols-1 gap-1 md:grid-cols-2">
+              {GEAR.map((g) => {
+                const b = gearBlock(unit, g.id);
+                return (
+                  <button
+                    key={g.id}
+                    disabled={!!b}
+                    title={b ?? ''}
+                    onClick={() => buyGear(unit, g.id) && setMsg(`${unitName(unit)} recibe ${gearName(g.id)}.`)}
+                    className="rounded border border-sky-400/30 px-2 py-1 text-left text-[12px] hover:bg-sky-900/30 disabled:opacity-40"
+                  >
+                    <div className="flex gap-2">
+                      <b>{gearName(g.id)}</b>
+                      <span className="ml-auto text-[10px] text-slate-400">{bagText(g.cost)}</span>
+                    </div>
+                    <div className="text-[10px] text-slate-400">{gearText(g.id)}</div>
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        ) : (
+          <div className="text-[12px] text-slate-500">No te queda ninguna unidad en pie.</div>
+        )}
+      </div>
+      <div className="rounded-xl border border-amber-500/30 bg-amber-950/10 p-3">
+        <div className="font-display text-sm font-bold uppercase tracking-wider text-amber-300">🪙 El mercado de Ulla Varr, mercader renegada</div>
+        <div className="mb-2 text-[11px] text-slate-400">
+          Compra y vende en lotes de {LOT}, pagando en oro. Los precios cambian cada turno. Tienes {c.res.oro} de oro.
+        </div>
+        <div className="grid grid-cols-1 gap-1 md:grid-cols-2">
+          {TRADED.map((r) => (
+            <div key={r} className="flex items-center gap-2 rounded border border-white/10 bg-black/30 px-2 py-1 text-[12px]">
+              <span>{RES_INFO[r].sign}</span>
+              <span>{RES_INFO[r].name}</span>
+              <span className="text-[10px] text-slate-500">{trend(c, r)}</span>
+              <button
+                disabled={!!tradeBlock(r, 'buy')}
+                title={tradeBlock(r, 'buy') ?? ''}
+                onClick={() => trade(r, 'buy') && setMsg(`Compras ${LOT} de ${RES_INFO[r].name}.`)}
+                className={`${btn} ml-auto border-amber-400/40 text-amber-200 hover:bg-amber-900/30`}
+              >
+                comprar {LOT} · {buyPrice(c, r)} oro
+              </button>
+              <button
+                disabled={!!tradeBlock(r, 'sell')}
+                title={tradeBlock(r, 'sell') ?? ''}
+                onClick={() => trade(r, 'sell') && setMsg(`Vendes ${LOT} de ${RES_INFO[r].name}.`)}
+                className={`${btn} border-white/20 hover:bg-white/10`}
+              >
+                vender {LOT} · {sellPrice(c, r)} oro
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+const SCEN_UNIT: Record<string, string> = { warpsmith: 'Warpsmith', cultists: 'Chaos Cultists ×20', forgefiend: 'Forgefiend', defiler: 'Defiler', predator: 'Chaos Predator' };
+
 function Armies({ c }: { c: CState }) {
   const L = legion();
   const [msg, setMsg] = useState('');
@@ -582,7 +706,7 @@ function Armies({ c }: { c: CState }) {
         <div key={l.id} className={`rounded-xl border p-3 ${l.id === 'rey' ? 'border-red-500/40 bg-red-950/15' : 'border-fuchsia-500/40 bg-fuchsia-950/15'}`}>
           <div className={`font-display text-sm font-bold uppercase tracking-wider ${l.id === 'rey' ? 'text-red-300' : 'text-fuchsia-300'}`}>{l.name}</div>
           <div className="mb-2 text-[11px] text-slate-400">{l.role}</div>
-          {l.units.map((id) => {
+          {(l.id === 'rey' ? l.units : circeUnits(c)).map((id) => {
             const v = L[id];
             return (
               <div key={id} className="flex items-center gap-2 border-b border-white/5 py-1 text-[12px]">
@@ -603,7 +727,15 @@ function Armies({ c }: { c: CState }) {
               </div>
             );
           })}
-          {l.coming.length > 0 && <div className="mt-2 text-[11px] text-slate-500">Llegarán con el comercio: {l.coming.join(', ')}.</div>}
+          {l.id === 'circe' && SIEGE_SHOP.some((u) => !market(c).owned.includes(u.id)) && (
+            <div className="mt-2 text-[11px] text-slate-500">
+              Se compran en el Comercio:{' '}
+              {SIEGE_SHOP.filter((u) => !market(c).owned.includes(u.id))
+                .map((u) => siegeName(u.id))
+                .join(', ')}
+              .
+            </div>
+          )}
         </div>
       ))}
       {msg && <div className="text-[12px] text-emerald-300 md:col-span-2">{msg}</div>}
@@ -668,7 +800,7 @@ export default function Cruzada({ onClose, onLaunch }: { onClose: () => void; on
   useTick();
   const [ready, setReady] = useState(false);
   const [sel, setSel] = useState<Sel>(null);
-  const [tab, setTab] = useState<'misiones' | 'admin' | 'ejercitos' | 'victorias' | 'parte'>('misiones');
+  const [tab, setTab] = useState<'misiones' | 'admin' | 'comercio' | 'ejercitos' | 'victorias' | 'parte'>('misiones');
   useEffect(() => void loadTemple().then(() => setReady(true)), []);
   void temple();
   const c = crusade();
@@ -780,6 +912,7 @@ export default function Cruzada({ onClose, onLaunch }: { onClose: () => void; on
                   ['misiones', '🎯 Misiones'],
                   ['parte', '📜 Parte de guerra'],
                   ['admin', '🏛 Administración'],
+                  ['comercio', '🪙 Comercio'],
                   ['ejercitos', '⚔ Las dos legiones'],
                   ['victorias', '🏆 Caminos a la victoria'],
                 ] as const
@@ -812,6 +945,7 @@ export default function Cruzada({ onClose, onLaunch }: { onClose: () => void; on
               )}
               {tab === 'misiones' && <Missions c={c} launch={onLaunch} />}
               {tab === 'admin' && <Admin c={c} />}
+              {tab === 'comercio' && <Commerce c={c} />}
               {tab === 'ejercitos' && <Armies c={c} />}
               {tab === 'victorias' && <Victories c={c} />}
             </div>

@@ -4,10 +4,13 @@ import { DEFAULT_NAMES, loadChronicle } from './chronicle';
 import type { Game } from './game';
 import { GOD_INFO, God, RIVAL, saveTemple, temple, VetUnit } from './templo';
 import { FX, SEQ_BAD, SEQ_GOOD, TREE } from './vetFx';
+import { SIEGE_NAMES } from '../data/siegeLegion';
 
 export const RANKS = ['Iniciado', 'Ensangrentado', 'Veterano de la Disformidad', 'Campeón', 'Ascensión'];
 export const RANK_XP = [0, 6, 16, 31, 51];
 export const UNIT_IDS = Object.keys(DEFAULT_NAMES);
+/** Tus unidades con historia: las iniciales y las compradas en el comercio de la Cruzada. */
+export const legionIds = () => [...UNIT_IDS, ...Object.keys(legion()).filter((id) => !UNIT_IDS.includes(id))];
 
 export const rankOf = (xp: number) => RANK_XP.filter((t) => xp >= t).length - 1;
 export const nextXp = (xp: number) => RANK_XP[rankOf(xp) + 1] ?? null;
@@ -15,7 +18,7 @@ export const reviveCost = (u: VetUnit) => 6 + 6 * rankOf(u.xp);
 export const MARK_FAVOR = 5;
 
 export function unitName(id: string): string {
-  return loadChronicle().units[id]?.name ?? DEFAULT_NAMES[id] ?? id;
+  return loadChronicle().units[id]?.name ?? DEFAULT_NAMES[id] ?? SIEGE_NAMES[id] ?? id;
 }
 
 export function legion(): Record<string, VetUnit> {
@@ -31,7 +34,7 @@ export function vetsForBattle(): Record<string, string[]> | undefined {
   const out: Record<string, string[]> = {};
   for (const [id, u] of Object.entries(legion())) {
     if (u.fallen) continue;
-    const keys = [...u.ups, ...u.seq];
+    const keys = [...u.ups, ...u.seq, ...(u.gear ?? [])];
     if (keys.length) out[id] = keys;
   }
   return Object.keys(out).length ? out : undefined;
@@ -115,6 +118,8 @@ export function recordVeterans(g: Game, mvp?: string): string[] {
     if (u.alive === 0) {
       v.fallen = true;
       v.deaths += 1;
+      if (v.gear?.length) notes.push(`${unitName(u.id)} pierde su equipo (${v.gear.map((k) => FX[k]?.name ?? k).join(', ')})`);
+      v.gear = [];
       notes.push(`☠ ${unitName(u.id)} cae (${RANKS[after]}). Resucitarla costará ${reviveCost(v)} de disformidad.`);
     }
   }

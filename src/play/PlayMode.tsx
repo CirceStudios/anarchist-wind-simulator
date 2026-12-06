@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { officialObjectives, officialTerrain } from '../data/officialMaps';
 import { DeploymentMapType } from '../types/warhammer';
 import { BOARD_UNITS, Placement, Pos, Ring } from '../tutorial/scenes';
+import { SIEGE_BOARD } from '../data/siegeLegion';
 import TutorialBoard, { MINI_PHOTOS, unitRadius } from '../tutorial/TutorialBoard';
 import CogitatorPanel from './CogitatorPanel';
 import FilmPanel from './FilmPanel';
@@ -52,7 +53,7 @@ interface Props {
   onAdvanced?: () => void; // al simulador completo
 }
 
-const FRIENDLY_INFO = Object.fromEntries(BOARD_UNITS.map((u) => [u.id, u]));
+const FRIENDLY_INFO = Object.fromEntries([...BOARD_UNITS, ...SIEGE_BOARD].map((u) => [u.id, u]));
 const REVEAL_MS = 1700;
 const CONFIG_KEY = 'aw-config-v1';
 

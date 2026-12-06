@@ -2,7 +2,27 @@
 import { useEffect, useState } from 'react';
 import { GOD_INFO, GODS, onTemple, RIVAL } from './templo';
 import { FX, TREE } from './vetFx';
-import { canMark, freePoints, fxName, legion, MARK_FAVOR, markLabel, nextXp, rankOf, RANK_XP, RANKS, revive, reviveCost, setMark, takeUp, unitName, UNIT_IDS, upState, warp } from './veteranos';
+import {
+  canMark,
+  freePoints,
+  fxName,
+  legion,
+  MARK_FAVOR,
+  markLabel,
+  nextXp,
+  rankOf,
+  RANK_XP,
+  RANKS,
+  revive,
+  reviveCost,
+  setMark,
+  takeUp,
+  unitName,
+  UNIT_IDS,
+  upState,
+  warp,
+  legionIds,
+} from './veteranos';
 
 function useTick() {
   const [, set] = useState(0);
@@ -83,7 +103,7 @@ export default function Legion() {
         <div className="text-[12px] text-slate-400">Se gana en cada batalla (más si vences o pactas). Resucita a tus Caídos; en la Cruzada, levantará estructuras.</div>
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {UNIT_IDS.map((id) => {
+        {legionIds().map((id) => {
           const v = L[id];
           const rk = rankOf(v.xp);
           const n = nextXp(v.xp);
@@ -137,7 +157,7 @@ export default function Legion() {
           </div>
         )}
         {msg && <div className="mb-2 rounded-lg border border-violet-400/40 bg-violet-950/40 px-3 py-1.5 text-sm text-violet-100">{msg}</div>}
-        {(u.ups.length > 0 || u.seq.length > 0) && (
+        {(u.ups.length > 0 || u.seq.length > 0 || (u.gear?.length ?? 0) > 0) && (
           <div className="mb-2 flex flex-wrap gap-1.5 text-[11px]">
             {u.ups.map((k) => (
               <span key={k} className="rounded border border-amber-400/40 px-1.5 py-0.5 text-amber-200" title={FX[k].text}>
@@ -151,6 +171,11 @@ export default function Legion() {
                 title={FX[k].text}
               >
                 🌀 {fxName(k)}: {FX[k].text}
+              </span>
+            ))}
+            {(u.gear ?? []).map((k) => (
+              <span key={k} className="rounded border border-sky-400/40 px-1.5 py-0.5 text-sky-200" title={FX[k].text}>
+                ⚙ {fxName(k)}: {FX[k].text}
               </span>
             ))}
           </div>

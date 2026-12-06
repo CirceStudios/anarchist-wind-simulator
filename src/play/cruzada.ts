@@ -8,6 +8,7 @@ import { CRUSADE_MAPS, isCrusadeMap, type CrusadeMapName } from '../data/crusade
 import type { BattleConfig } from './battle';
 import { MAPS, SCENARIOS } from './battle';
 import type { Game } from './game';
+import { buyPrice, GEAR, GEAR_MAX, market, rollPrices, sellPrice, SHOP, siegeName } from './comercio';
 import { adm, administer, build, buildBlock, pirateBroadcast, planetProd, structureBoons } from './administracion';
 import { saveTemple, temple } from './templo';
 import { legion, rankOf, unitName } from './veteranos';
@@ -138,7 +139,9 @@ export const LEGIONS: { id: 'rey' | 'circe'; name: string; role: string; units: 
     coming: ['Warpsmith', 'Chaos Cultists ×20', 'Forgefiend', 'Defiler', 'Chaos Predator'],
   },
 ];
-export const legionOf = (id: string) => (LEGIONS[1].units.includes(id) ? 'circe' : 'rey');
+export const legionOf = (id: string) => (LEGIONS[1].units.includes(id) || SHOP[id] ? 'circe' : 'rey');
+/** La legión de Circe: las unidades iniciales y las compradas. */
+export const circeUnits = (c: CState | null) => [...LEGIONS[1].units, ...(c ? market(c).owned : [])];
 
 // ───────── estado ─────────
 export interface LogLine {
@@ -478,7 +481,7 @@ export function mapFor(c: CState, kind: Kind, target: string): string {
 /** Unidades de las dos legiones que pueden luchar (las caídas no, hasta resucitarlas o reclutarlas de nuevo). */
 export function available(): string[] {
   const L = legion();
-  return [...LEGIONS[0].units, ...LEGIONS[1].units].filter((id) => !L[id]?.fallen);
+  return [...LEGIONS[0].units, ...circeUnits(crusade())].filter((id) => !L[id]?.fallen);
 }
 
 export const ASSAULT_COST: Bag = { armas: 10, explosivos: 10 };
@@ -706,6 +709,8 @@ function endTurn(c: CState): string[] {
     gain(c, prod);
     notes.push(`Producción de tus mundos: ${bagText(prod)}`);
   }
+  // el mercado de Ulla Varr se mueve
+  rollPrices(c, RAND);
   // administración: estructuras, Pureza, agitación, corrupción
   notes.push(...administer(c, P, PLANETS, (k, t) => say(c, k, t), RAND));
   // rutas temporales que caducan
@@ -802,7 +807,7 @@ export function bombard(id: string): string | null {
   if (!c) return null;
   const free = !!c.noAir?.includes(id);
   if (c.bombarded === c.turn && !free) return 'Circe ya ha bombardeado este turno.';
-  if (!LEGIONS[1].units.some((u) => available().includes(u))) return 'La legión de asedio de Circe está caída.';
+  if (!circeUnits(c).some((u) => available().includes(u))) return 'La legión de asedio de Circe está caída.';
   if (!planetInReach(c, id) || c.owner[id] === 'libre' || (c.garrison[id] ?? 0) <= 0) return 'No hay nada que bombardear ahí.';
   if (!free && !canPay(c, BOMBARD_COST)) return `Faltan ${bagText(BOMBARD_COST)}.`;
   if (!free) pay(c, BOMBARD_COST);
@@ -998,4 +1003,72 @@ export function broadcast(pid: string): string | null {
     save();
   }
   return r;
+}
+
+// ───────── comercio ─────────
+const hasForge = (c: CState) => mine(c).some((p) => p.type === 'forja');
+export function unitShopBlock(id: string): string | null {
+  const c = crusade();
+  if (!c) return 'Sin campaña.';
+  const u = SHOP[id];
+  const m = market(c);
+  if (m.owned.includes(id)) return 'Ya forma parte de la legión de Circe.';
+  const need = u.need(c, m.owned, hasForge(c));
+  if (need) return need;
+  if (!canPay(c, u.cost)) return 'Faltan recursos.';
+  if ((u.warp ?? 0) > (temple().warp ?? 0)) return `Faltan ${u.warp} de disformidad para atar al demonio.`;
+  return null;
+}
+export function buyUnit(id: string): boolean {
+  const c = crusade();
+  if (!c || unitShopBlock(id)) return false;
+  const u = SHOP[id];
+  pay(c, u.cost);
+  if (u.warp) temple().warp = (temple().warp ?? 0) - u.warp;
+  market(c).owned.push(id);
+  const L = legion();
+  L[id] = { xp: 0, ups: [], seq: [], fallen: false, deaths: 0, battles: 0 };
+  say(c, 'tuyo', `${siegeName(id)} se une a la Legión de Asedio de Circe.`);
+  save();
+  return true;
+}
+export function gearBlock(unit: string, gid: string): string | null {
+  const c = crusade();
+  const v = legion()[unit];
+  if (!c || !v) return 'Sin campaña.';
+  if (v.fallen) return 'La unidad está caída.';
+  if (v.gear?.includes(gid)) return 'Ya lo lleva.';
+  if ((v.gear?.length ?? 0) >= GEAR_MAX) return `Como mucho ${GEAR_MAX} piezas de equipo por unidad.`;
+  const g = GEAR.find((x) => x.id === gid)!;
+  return canPay(c, g.cost) ? null : 'Faltan recursos.';
+}
+export function buyGear(unit: string, gid: string): boolean {
+  const c = crusade();
+  if (!c || gearBlock(unit, gid)) return false;
+  pay(c, GEAR.find((x) => x.id === gid)!.cost);
+  const v = legion()[unit];
+  v.gear = [...(v.gear ?? []), gid];
+  save();
+  return true;
+}
+/** Comprar o vender un lote en el mercado de Ulla Varr (se paga en oro). */
+export function tradeBlock(r: Res, side: 'buy' | 'sell'): string | null {
+  const c = crusade();
+  if (!c) return 'Sin campaña.';
+  if (!c.conquests) return 'Ulla Varr solo comercia con quien tiene un puerto: conquista tu primer mundo.';
+  if (side === 'buy') return c.res.oro >= buyPrice(c, r) ? null : 'Falta oro.';
+  return c.res[r] >= 5 ? null : 'No tienes un lote que vender.';
+}
+export function trade(r: Res, side: 'buy' | 'sell'): boolean {
+  const c = crusade();
+  if (!c || tradeBlock(r, side)) return false;
+  if (side === 'buy') {
+    c.res.oro -= buyPrice(c, r);
+    c.res[r] += 5;
+  } else {
+    c.res.oro += sellPrice(c, r);
+    c.res[r] -= 5;
+  }
+  save();
+  return true;
 }

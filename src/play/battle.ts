@@ -1,6 +1,7 @@
 // Configuración de la batalla: qué ejército rival, en qué mapa oficial y con qué equipo.
 // Todo el motor de la partida libre lee de aquí el terreno, los objetivos y las unidades.
 import { ANARCHIST_WIND_UNITS } from '../data/anarchistWindArmy';
+import { SIEGE_BOARD, SIEGE_IDS, SIEGE_UNITS } from '../data/siegeLegion';
 import { officialObjectives, officialTerrain } from '../data/officialMaps';
 import { TRAINING_SCENARIOS } from '../data/scenarios';
 import { DeploymentMapType, EnemyUnitInScenario, ObjectiveMarker, TerrainZone, TrainingScenario } from '../types/warhammer';
@@ -331,7 +332,8 @@ export function setBattle(raw: BattleConfig): Battle {
   // Cruzada: fuerzas parciales (sin cambiar nada en las partidas que no lo piden)
   const scenario = cfg.foes?.length ? { ...base, enemies: base.enemies.filter((e) => cfg.foes!.includes(e.id)) } : base;
   const tutorialLabels = Object.fromEntries(BOARD_UNITS.map((u) => [u.id, u.label]));
-  const friendly = BOARD_UNITS.filter((u) => u.side === 'FRIENDLY' && (!cfg.army?.length || cfg.army.includes(u.id))).map((u) =>
+  // la legión de asedio de Circe solo entra cuando la Cruzada la lleva en cfg.army
+  const friendly = [...BOARD_UNITS.filter((u) => u.side === 'FRIENDLY'), ...SIEGE_BOARD].filter((u) => (cfg.army?.length ? cfg.army.includes(u.id) : !SIEGE_IDS.includes(u.id))).map((u) =>
     u.attachedTo && cfg.army?.length && !cfg.army.includes(u.attachedTo) ? { ...u, attachedTo: undefined } : u,
   );
   const enemies: BoardUnitInfo[] = scenario.enemies.map((e) => ({
@@ -362,4 +364,4 @@ export function battle(): Battle {
   return current ?? setBattle(DEFAULT_CONFIG);
 }
 
-export const FRIENDLY_TEMPLATES = Object.fromEntries(ANARCHIST_WIND_UNITS.map((u) => [u.id, u]));
+export const FRIENDLY_TEMPLATES = Object.fromEntries([...ANARCHIST_WIND_UNITS, ...SIEGE_UNITS].map((u) => [u.id, u]));
