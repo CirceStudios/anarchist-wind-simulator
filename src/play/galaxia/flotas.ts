@@ -3,13 +3,14 @@
 // rutas. Cada ruta usada sube la Amenaza según su alarma. Los convoyes civiles solo zarpan si su Armada (escolta)
 // iguala el Nivel de Amenaza de la ruta. En la niebla vagan patrullas imperiales, t'au, orkas y piratas: solo las
 // ves con tus sistemas, tus flotas o tus sondas. Si te cazan, batalla naval simulada (naval.ts), que luego puedes ver.
+import { isSite, lg, pirateToll, supplyWant } from './logistica';
 import { ECO, x100 } from './escala';
 import { other, rng, type Fac, type Lane } from './gen';
 import { batteryHp, troopCostMult } from './obras';
 import { atPeace, docsOf, fortBonus, laneEase, swarmMult } from './diplomacia';
 import { alarmCut, cargoMult, foeLevel, navalBonus, shipCostMult, speedMult, threatDecay } from './empireo';
 import { bagText, canPay, galaxy, log, ownerOf, pay, save, type GRes, type GState, gstate, GRES_INFO } from './estado';
-import { eco, network } from './economia';
+import { eco, isolatedEats, network } from './economia';
 import { enemyFleet, epithet, MOD_MAX, MODS, navalRank, NAVAL_RANKS, simulate, type EnemyFac, type ModKind, type NavalRecord, HULLS } from './naval';
 
 type Bag = Partial<Record<GRes, number>>;
@@ -218,6 +219,7 @@ export interface Fleet {
   mode: 'rapido' | 'discreto';
   convoy?: { a: string; b: string };
   cargo: Bag;
+  sup?: Bag; // suministros que lleva al mundo aislado (vuelta del convoy)
   troops: number;
   wait?: string; // por qué está parada
   xp?: number; // experiencia de las tripulaciones: rango y legendariedad
@@ -462,7 +464,7 @@ export function setConvoy(id: string, a: string): string | null {
   const f = fleetById(g, id);
   if (!f) return 'Esa flota ya no existe.';
   if (!cargoCap(f)) return 'Hace falta al menos un carguero.';
-  if (ownerOf(g, a) !== 'anarquia') return 'El origen del convoy tiene que ser un sistema tuyo.';
+  if (ownerOf(g, a) !== 'anarquia' && !isSite(g, a)) return 'El otro extremo del convoy tiene que ser un sistema tuyo, una atalaya o un puesto avanzado.';
   const b = galaxy(g).home;
   if (a === b) return 'Elige un sistema distinto de Roca Negra.';
   f.convoy = { a, b };
@@ -670,6 +672,13 @@ export function fleetsTurn(g: GState): string[] {
       if (!f.convoy || f.path.length) return;
       const { a, b } = f.convoy;
       if (f.at === a) {
+        // descarga los suministros que traía de tu red
+        if (f.sup && Object.values(f.sup).some((v) => v)) {
+          const st = (lg(g).store[a] ??= {});
+          for (const [k, v] of Object.entries(f.sup)) st[k as GRes] = (st[k as GRes] ?? 0) + (v ?? 0);
+          notes.push(`📦 El convoy ${f.name} entrega suministros en ${gal.byId[a].name}: ${bagText(f.sup)}.`);
+          f.sup = {};
+        }
         // carga un poco de todo, en proporción a lo que hay acumulado
         const st = eco(g).stock[a] ?? {};
         const room = cargoCap(f) - cargoOf(f);
@@ -689,6 +698,18 @@ export function fleetsTurn(g: GState): string[] {
         for (const [k, v] of Object.entries(f.cargo)) g.res[k as GRes] += v ?? 0;
         f.cargo = {};
         if (Object.values(got).some((v) => v)) notes.push(`📦 El convoy ${f.name} descarga ${bagText(got)} en ${gal.byId[f.at].name}.`);
+        // vuelta: carga lo que el mundo aislado necesita (comida, agua, bienes, armas para la guarnición)
+        const want = supplyWant(g, a, isolatedEats(g, a));
+        let room = cargoCap(f);
+        const sup: Bag = {};
+        for (const [k, v] of Object.entries(want)) {
+          const n = Math.min(room, v ?? 0, Math.floor((g.res[k as GRes] ?? 0) / 2));
+          if (n <= 0) continue;
+          sup[k as GRes] = n;
+          g.res[k as GRes] -= n;
+          room -= n;
+        }
+        f.sup = sup;
         f.path = pathFor(g, f, a) ?? [];
       } else f.path = pathFor(g, f, a) ?? [];
     };
@@ -714,6 +735,8 @@ export function fleetsTurn(g: GState): string[] {
       budget -= rest;
       f.prog = 0;
       f.at = f.path.shift()!;
+      const toll = pirateToll(g, f, f.at);
+      if (toll) notes.push(toll);
       alarm += Math.max(0, l.alarm - alarmCut() - laneEase(l.kind, g)) * Math.ceil(shipCount(f) / 3);
       // peligros de la ruta: piratas, restos, tormentas
       const risk = Math.max(0, l.danger - armada(f)) * 0.04;

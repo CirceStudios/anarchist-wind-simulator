@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import * as sfx from './sfx';
 import { setVoiceEnabled, useVoice } from './voice';
 import Tour, { type TourStep } from './Tour';
+import LogisticaPanel from './LogisticaPanel';
+import { fleetSupp, knownSite, lg, piracy, SUPP } from './galaxia/logistica';
 import Templo from './Templo';
 import { onTemple, restartCrusade, temple } from './templo';
 import { GH, GW, other, PHENOMENA, PLANET_TYPES, type Body, type Lane, type Sys } from './galaxia/gen';
@@ -433,6 +435,16 @@ function GalaxyMap({
                 📡
               </text>
             )}
+            {(() => {
+              const site = knownSite(g, s.id);
+              const L = lg(g);
+              const icons = `${site ? (site.kind === 'ruinas' ? '🏺' : '🌀') : ''}${L.posts[s.id] ? '🛰' : ''}${L.watch[s.id] ? '🗼' : ''}${live && (own === 'anarquia' || L.posts[s.id] || L.watch[s.id]) && piracy(g, s.id) > 0 ? '☠' : ''}`;
+              return icons ? (
+                <text x={s.x - r - 2} y={s.y + r + 9 * Math.max(0.6, k)} fontSize={10 * Math.max(0.6, k)} textAnchor="end" style={{ pointerEvents: 'none' }}>
+                  {icons}
+                </text>
+              ) : null;
+            })()}
             {(labels || own === 'anarquia' || s.capital) && (
               <text
                 x={s.x}
@@ -522,7 +534,7 @@ function GalaxyMap({
 }
 
 // ───────── mapa táctico orbital ─────────
-function OrbitalMap({ s, body, setBody }: { s: Sys; body: string | null; setBody: (id: string) => void }) {
+function OrbitalMap({ g, s, body, setBody, onFleet }: { g: GState; s: Sys; body: string | null; setBody: (id: string) => void; onFleet: (id: string) => void }) {
   const maxR = Math.max(...s.bodies.map((b) => b.orbit), 120) + 30;
   const black = s.star.kind === 'agujero negro';
   return (
@@ -587,6 +599,33 @@ function OrbitalMap({ s, body, setBody }: { s: Sys; body: string | null; setBody
             {sel && <circle cx={x} cy={y} r={b.size + 6} fill="none" stroke="#fbbf24" strokeWidth={1.2} />}
             <text x={x} y={y + b.size + 10} fontSize={Math.max(6, maxR / 34)} textAnchor="middle" fill={sel ? '#fde68a' : '#94a3b8'} style={{ pointerEvents: 'none' }}>
               {b.name}
+            </text>
+          </g>
+        );
+      })}
+      {/* flotas en órbita: las tuyas (pulsables) y las patrullas visibles */}
+      {[
+        ...fl(g)
+          .fleets.filter((f) => f.at === s.id && !f.prog)
+          .map((f) => ({ id: f.id, name: `${f.name} ×${shipCount(f)}`, col: KIND_INFO[fleetKind(f)].color, mine: true })),
+        ...(visibleSet(g).has(s.id)
+          ? fl(g)
+              .patrols.filter((p) => p.at === s.id)
+              .map((p) => ({ id: p.id, name: `${PATROL_NAME[p.fac]} · ${p.str}`, col: PATROL_COLOR[p.fac], mine: false }))
+          : []),
+      ].map((f, i) => {
+        const fs = Math.max(6, maxR / 34);
+        const x = -maxR * 1.38;
+        const y = -maxR * 0.72 + i * fs * 2.4;
+        return (
+          <g key={f.id} onClick={() => f.mine && onFleet(f.id)} className={f.mine ? 'cursor-pointer' : ''}>
+            {f.mine ? (
+              <path d={`M${x} ${y - fs * 0.7} L${x + fs * 0.6} ${y + fs * 0.5} L${x - fs * 0.6} ${y + fs * 0.5} Z`} fill={f.col} />
+            ) : (
+              <path d={`M${x} ${y - fs * 0.7} L${x + fs * 0.7} ${y} L${x} ${y + fs * 0.7} L${x - fs * 0.7} ${y} Z`} fill={f.col} />
+            )}
+            <text x={x + fs * 1.1} y={y + fs * 0.4} fontSize={fs} fill={f.mine ? '#fde68a' : f.col}>
+              {f.name}
             </text>
           </g>
         );
@@ -914,6 +953,7 @@ function SystemPanel({ g, s, body, setBody, onLane, onFleet }: { g: GState; s: S
           {live && <FleetsHere g={g} s={s} onFleet={onFleet} />}
           {own === 'anarquia' && <Yard g={g} s={s} onFleet={onFleet} />}
           {own === 'anarquia' && <ObrasPanel g={g} s={s} />}
+          {live && <LogisticaPanel g={g} s={s} />}
           {live && own !== 'anarquia' && <div className="text-[12px]">Guarnición: {'▮'.repeat(garrisonOf(g, s.id)) || 'ninguna'}</div>}
           {!b && <div className="text-[11px] text-slate-500">Pulsa un planeta, cinturón o anomalía en el mapa orbital para ver sus huecos de construcción.</div>}
           <div className="text-[11px] uppercase tracking-wider text-slate-400">Rutas</div>
@@ -1206,7 +1246,7 @@ function Yard({ g, s, onFleet }: { g: GState; s: Sys; onFleet: (id: string) => v
                     key={c}
                     disabled={!!why}
                     onClick={() => setMsg(orderShip(s.id, c) ?? `${d.name} en grada: ${d.turns} turnos.`)}
-                    title={`${d.text}\nCoste: ${bagText(shipCost(c))} · ${fmt(d.labor)} 👥 de tripulación · ${d.turns} turnos\n${d.cargo ? `Bodega ${fmt(d.cargo)} · ` : ''}${d.troops ? `${d.troops} escuadras · ` : ''}Armada ${d.armada} · velocidad ${d.speed}${why ? `\n✗ ${why}` : ''}`}
+                    title={`${d.text}\nCoste: ${bagText(shipCost(c))} · ${fmt(d.labor)} 👥 de tripulación · ${d.turns} turnos\n${d.cargo ? `Bodega ${fmt(d.cargo)} · ` : ''}${d.troops ? `${d.troops} escuadras · ` : ''}Armada ${d.armada} · supresión pirata ${SUPP[c] ?? 0} · velocidad ${d.speed}${why ? `\n✗ ${why}` : ''}`}
                     className="rounded border px-1.5 py-0.5 text-[11px] hover:bg-white/10 disabled:opacity-35"
                     style={{ borderColor: KIND_INFO[d.kind].color + '66', color: KIND_INFO[d.kind].color }}
                   >
@@ -1304,10 +1344,12 @@ function FleetPanel({
       </div>
       <div className="grid grid-cols-2 gap-x-3 text-[11px] text-slate-300">
         <div>⚔ Armada {armada(f)}</div>
+        <div title="Índice de supresión de piratería: suma el de cada nave de batalla. Protege el sistema donde está y, a medias, a sus vecinos.">☠ Supresión {fleetSupp(f)}</div>
         <div>➤ Velocidad {speedOf(f)}</div>
         {cargoCap(f) > 0 && (
           <div className="col-span-2">
-            📦 Bodega {cargoOf(f)}/{cargoCap(f)} {cargoOf(f) ? `(${resText(f.cargo)})` : ''}
+            📦 Bodega {fmt(cargoOf(f))}/{fmt(cargoCap(f))} {cargoOf(f) ? `(${resText(f.cargo)})` : ''}
+            {f.sup && Object.values(f.sup).some((v) => v) ? ` · suministros: ${resText(f.sup)}` : ''}
           </div>
         )}
         {troopCap(f) > 0 && (
@@ -2039,7 +2081,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
           <div className="absolute inset-0">
             {s ? (
               isExplored(g, s.id) ? (
-                <OrbitalMap s={s} body={body} setBody={setBody} />
+                <OrbitalMap g={g} s={s} body={body} setBody={setBody} onFleet={(id) => (setSys(null), setFleet(id))} />
               ) : (
                 <div data-tour="orbital" className="flex h-full items-center justify-center text-slate-500">
                   Sin datos de {`este sistema`}: lanza una sonda.

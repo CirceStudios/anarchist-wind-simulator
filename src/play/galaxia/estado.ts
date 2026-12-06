@@ -3,6 +3,7 @@
 import { saveTemple, temple } from '../templo';
 import { obrasTurn } from './obras';
 import { ECO, fmt, x100 } from './escala';
+import { logisticsSnapshot, logisticsTurn, watchEyes } from './logistica';
 import { llamaSnapshot, llamaSystems, llamaTurn, seedLlama } from './llama';
 import { asesorTurn } from './asesor';
 import { agentsTurn, intelSnapshot } from './agentes';
@@ -97,7 +98,7 @@ export function startGalaxy(seed = Math.floor(Math.random() * 2 ** 31)): GState 
     known: {},
     probes: [],
     // ×100; da para una nave colonia en el primer turno… o para volcarlo todo en infraestructura
-    res: x100({ ceramita: 70, alimentos: 45, agua: 40, bienes: 15, armas: 20, explosivos: 10, oro: 40, diamantes: 2, adamantium: 0, materia: 4 }),
+    res: x100({ ceramita: 70, alimentos: 45, agua: 40, bienes: 30, armas: 20, explosivos: 10, oro: 40, diamantes: 2, adamantium: 0, materia: 4 }),
     threat: 0,
     log: [],
   };
@@ -133,6 +134,7 @@ export function visibleSet(g: GState): Set<string> {
   for (const id of fleetEyes(g)) around(id);
   for (const id of allyEyes(g)) v.add(id); // visión compartida de los aliados
   for (const s of llamaSystems(g)) v.add(s.id); // y la de la Llama Negra
+  for (const id of watchEyes(g)) v.add(id); // atalayas y puestos avanzados
   return v;
 }
 /** Lo visible pasa a explorado y se apunta su dueño actual. */
@@ -185,6 +187,7 @@ export function endTurn(): string[] {
   const notes: string[] = [];
   notes.push(...economyTurn(g));
   notes.push(...fleetsTurn(g));
+  notes.push(...logisticsTurn(g));
   notes.push(...empireoTurn(g));
   notes.push(...dipTurn(g));
   notes.push(...agentsTurn(g));
@@ -237,6 +240,7 @@ export function galaxySnapshot() {
     diplomacia: dipSnapshot(g),
     inteligencia: intelSnapshot(g),
     aliado_caos: llamaSnapshot(g),
+    logistica: logisticsSnapshot(g),
     sucesos_recientes: g.log.slice(-6).map((l) => l.text),
   };
 }

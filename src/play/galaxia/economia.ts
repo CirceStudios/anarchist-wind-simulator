@@ -3,6 +3,7 @@
 // asignados), que sale de las colonias y de los voluntarios a la causa anarquista. Las colonias comen y beben.
 // Lo producido se guarda en el almacén del sistema; solo llega a tu reserva central si el sistema está unido a
 // Roca Negra por sistemas tuyos (red interna). Lo demás tendrá que viajar en convoyes (fase D).
+import { civilTurn, drawLocal } from './logistica';
 import { other, PLANET_TYPES, type Body, type Sys } from './gen';
 import { sysProdMult } from './obras';
 import { prodMult, safeLane, workersFlat, workersMult } from './empireo';
@@ -59,12 +60,12 @@ export const INST: Record<InstKind, InstDef> = {
     cat: 'poblacion',
     name: 'Colonia',
     sign: '🏘',
-    text: 'Asentamiento anarquista: da mano de obra cada turno. Come alimentos y bebe agua.',
+    text: 'Asentamiento anarquista: da mano de obra cada turno. Come alimentos, bebe agua y gasta bienes de consumo; si le faltan, la gente protesta y acaba emigrando.',
     cost: { alimentos: 10, agua: 10, ceramita: 8 },
     labor: 0,
     can: (b) => (habitable(b) ? null : 'Solo en planetas habitables (35 % o más).'),
     out: () => ({}),
-    eats: (l) => ({ alimentos: l, agua: l }),
+    eats: (l) => ({ alimentos: l, agua: l, bienes: l / 2 }),
     workers: (b, l) => Math.max(1, Math.round((b.habit / 30) * l)),
   },
   granja: {
@@ -507,6 +508,12 @@ export function sysOutput(g: GState, s: Sys): { out: Bag; eats: Bag; workers: nu
   return { out, eats, workers };
 }
 
+const hasColony = (g: GState, sys: string) => Object.entries(eco(g).inst).some(([k, l]) => k.startsWith(`${sys}:`) && l.some((i) => i.k === 'colonia'));
+/** Lo que consume un sistema por turno (para cargar los convoyes de vuelta). */
+export function isolatedEats(g: GState, sys: string): Bag {
+  if (ownerOf(g, sys) !== 'anarquia') return {};
+  return sysOutput(g, galaxy(g).byId[sys]).eats;
+}
 /** Resumen de la economía para la interfaz y para Circe. */
 export function economy(g: GState) {
   const net = network(g);
@@ -514,12 +521,12 @@ export function economy(g: GState) {
   const income: Bag = {};
   const stranded: Bag = {};
   const eats: Bag = {};
-  let workers = 1; // los voluntarios que llegan a Roca Negra cada turno
+  let workers = ECO; // los voluntarios que llegan a Roca Negra cada turno
   for (const s of gal.systems) {
     if (ownerOf(g, s.id) !== 'anarquia') continue;
     const o = sysOutput(g, s);
     add(net.has(s.id) ? income : stranded, o.out);
-    add(eats, o.eats);
+    if (net.has(s.id)) add(eats, o.eats);
     workers += o.workers;
   }
   const net_: Bag = {};
@@ -539,13 +546,15 @@ export function economyTurn(g: GState): string[] {
   const gal = galaxy(g);
   const net = network(g);
   const got: Bag = {};
-  let workers = 1;
+  let workers = ECO;
   const eats: Bag = {};
+  const local: [string, Bag, number][] = []; // mundos aislados: comen de lo suyo
   for (const s of gal.systems) {
     if (ownerOf(g, s.id) !== 'anarquia') continue;
     const o = sysOutput(g, s);
-    add(eats, o.eats);
-    workers += o.workers;
+    if (net.has(s.id)) add(eats, o.eats);
+    else local.push([s.id, o.eats, o.workers]);
+    if (net.has(s.id)) workers += o.workers;
     if (net.has(s.id)) {
       add(got, o.out);
       // lo que estaba varado en un sistema que ahora se ha unido a la red, llega también
@@ -557,17 +566,26 @@ export function economyTurn(g: GState): string[] {
   }
   add(g.res, got);
   workers = Math.round(workers * workersMult(g)) + workersFlat(g);
-  // las colonias comen y beben; si falta, llegan menos voluntarios
-  let hungry = false;
+  // tu red come de la reserva; si falta algo, llegan menos voluntarios y las asambleas protestan
+  const missing: GRes[] = [];
   for (const [k, v] of Object.entries(eats)) {
     const need = v ?? 0;
-    const have = g.res[k as GRes];
-    if (have < need) hungry = true;
+    const have = g.res[k as GRes] ?? 0;
+    if (have < need) missing.push(k as GRes);
     g.res[k as GRes] = Math.max(0, have - need);
   }
-  if (hungry) {
+  const civilNet = missing.filter((k) => k === 'alimentos' || k === 'agua' || k === 'bienes');
+  if (civilNet.length) {
     workers = Math.floor(workers / 2);
-    notes.push('⚠ Faltan alimentos o agua: tus colonias pasan hambre y llegan la mitad de voluntarios.');
+    notes.push(`⚠ Falta ${civilNet.join(', ')} en tu red: tus colonias lo pasan mal y llegan la mitad de voluntarios.`);
+  }
+  for (const s of gal.systems) if (net.has(s.id) && ownerOf(g, s.id) === 'anarquia' && hasColony(g, s.id)) civilTurn(g, s.id, missing, notes);
+  // los mundos aislados solo tienen lo que producen y lo que les traen los convoyes
+  for (const [id, need, w] of local) {
+    const miss: GRes[] = [];
+    for (const [k, v] of Object.entries(need)) if (drawLocal(g, id, k as GRes, v ?? 0) > 0) miss.push(k as GRes);
+    workers += miss.some((k) => k === 'alimentos' || k === 'agua') ? Math.floor(w / 2) : w;
+    if (hasColony(g, id)) civilTurn(g, id, miss, notes);
   }
   e.labor += workers;
   e.income = got;

@@ -90,6 +90,11 @@ const STEPS: Step[] = [
     check: (g) => g.probes.length > 0,
   },
   {
+    title: 'Logística y piratas',
+    target: 'map',
+    text: 'Las sondas y las naves científicas destapan ruinas, que se excavan, y puntos de disformidad, donde puedes levantar un puesto de investigación avanzado; fortifícalo o los piratas lo arrasan. Desde el turno cuatro, los piratas saquean tus mundos: los frenan tus naves de batalla aparcadas, cada clase con su índice de supresión. Un mundo fuera de tu red solo come lo que produce y lo que le llevan tus convoyes, que van y vuelven: traen lo producido y le llevan comida, agua y bienes. Si le falta, su gente emigra. Y con una nave de construcción puedes alzar atalayas en sistemas libres para ver a dos saltos, siempre que alimentes a su guarnición.',
+  },
+  {
     title: 'El Comunicador',
     target: 'comms',
     text: 'Abre el Comunicador. Cuando contactes con el Imperio, los t’au o los orkos, sus líderes te llamarán. Cada partida tienen otro carácter: uno es paranoico, otro codicioso, otro traicionero. Recuerdan lo que les haces. Y conspiran.',

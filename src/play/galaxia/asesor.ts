@@ -8,6 +8,7 @@
 import { galaxy, galaxySnapshot, gstate, mineSys, ownerOf, save, visibleSet, type GState } from './estado';
 import { ECO, fmt } from './escala';
 import { buildersAt, queueOf } from './economia';
+import { lg, piracy } from './logistica';
 import { economy } from './economia';
 import { fl, type Patrol } from './flotas';
 import { emp, pendingRevelations, researchNow, researchOptions, researchSources } from './empireo';
@@ -166,6 +167,40 @@ export function alerts(g: GState): Alert[] {
       });
   }
   // economía
+  // logística y piratería
+  const L = lg(g);
+  for (const [sys, v] of Object.entries(L.unrest))
+    if (v >= 2 && ownerOf(g, sys) === 'anarquia')
+      out.push({
+        id: `descontento-${sys}`,
+        sev: 'urgente',
+        icon: '😠',
+        text: `${name(sys)} está a punto de emigrar: le falta ${(L.short[sys] ?? []).join(', ') || 'de todo'}. Llévaselo con un convoy o fabrícalo.`,
+        go: { kind: 'sys', id: sys },
+      });
+  for (const [sys, w] of Object.entries(L.watch))
+    if (w.hungry >= 1) out.push({ id: `atalaya-${sys}`, sev: 'urgente', icon: '🗼', text: `La atalaya de ${name(sys)} no recibe suministros (${w.hungry}/4 turnos).`, go: { kind: 'sys', id: sys } });
+  for (const [sys, p] of Object.entries(L.posts))
+    if (p.def === 0 && piracy(g, sys) > 0)
+      out.push({ id: `puesto-${sys}`, sev: 'aviso', icon: '🛰', text: `El puesto avanzado de ${name(sys)} no tiene defensas y hay piratería: fortifícalo.`, go: { kind: 'sys', id: sys } });
+  const pirate = g.turn >= 4 ? galaxy(g).systems.filter((x) => ownerOf(g, x.id) === 'anarquia' && piracy(g, x.id) >= 3) : [];
+  if (pirate.length)
+    out.push({
+      id: 'pirateria',
+      sev: 'aviso',
+      icon: '☠',
+      text: `Piratería alta en ${pirate.map((x) => x.name).join(', ')}: aparca naves de batalla allí o en un vecino.`,
+      go: { kind: 'sys', id: pirate[0].id },
+    });
+  const sites = L.found.filter((id) => !L.sites[id]?.done && !L.tasks.some((t) => t.sys === id));
+  if (sites.length)
+    out.push({
+      id: 'sitios',
+      sev: 'idea',
+      icon: '🏺',
+      text: `Hay ${sites.length} sitio${sites.length > 1 ? 's' : ''} descubierto${sites.length > 1 ? 's' : ''} sin explorar (${sites.map(name).slice(0, 3).join(', ')}): manda una nave científica.`,
+      go: { kind: 'sys', id: sites[0] },
+    });
   for (const sys of [...new Set(queueOf(g).map((j) => j.sys))])
     if (!buildersAt(g, sys))
       out.push({
