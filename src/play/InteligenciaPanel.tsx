@@ -129,6 +129,14 @@ export default function InteligenciaPanel({ g, onClose, onSys }: { g: GState; on
                       {ri.fleets.filter((x) => x.civil === 'colonia').length} naves colonia · 📦 {ri.fleets.filter((x) => x.civil === 'convoy').length} convoyes
                       {!ri.spied && <span className="text-slate-500"> (las que ves)</span>}
                     </div>
+                    <div className="text-slate-300">
+                      {ri.gov.lawSign} Ley: «{ri.gov.law}» <span className="text-slate-500">({ri.gov.lawText})</span>
+                    </div>
+                    <div className="text-slate-300">
+                      🏛 Lealtad media {ri.gov.avg ?? '?'} · {ri.gov.shaky} gobernadores díscolos
+                      {ri.gov.rebels.length > 0 && <span className="text-red-300"> · 🔥 {ri.gov.rebels.map((r) => `${galaxy(g).byId[r.id].name} (${r.left} t)`).join(', ')}</span>}
+                      {!ri.spied && <span className="text-slate-500"> (lo que ves)</span>}
+                    </div>
                     {ri.dia && (
                       <div className="italic text-amber-100/80">
                         «{ri.dia}» <span className="not-italic text-slate-500">({ri.ia ? 'DeepSeek' : 'IA local'})</span>

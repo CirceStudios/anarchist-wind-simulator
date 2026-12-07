@@ -151,9 +151,10 @@ import {
   type Obra,
 } from './galaxia/obras';
 import type { God } from './templo';
-import { leadersSpeak, pendingCalls, resolveDoctrines, unreadTalk, unwritten, writeCall } from './galaxia/diplomacia';
+import { LEADER, leadersSpeak, pendingCalls, resolveDoctrines, unreadTalk, unwritten, writeCall } from './galaxia/diplomacia';
 import { commandAgents, pendingAgents } from './galaxia/agentes';
 import { councilTurn, fleetDesc, pendingCouncils } from './galaxia/rivales';
+import { LAW_NAME, loyaltyPush, REBEL_MAX as RIVAL_REBEL_MAX, rgov, rivalGov, rivalRebel } from './galaxia/rivgob';
 import { DecisionModals, type Delib } from './TurnoModals';
 import { adviseTurn, turboDone, wantsAdvice } from './galaxia/asesor';
 import TurboTutorial from './TurboTutorial';
@@ -578,6 +579,14 @@ function GalaxyMap({
                 <title>{`☠ Piratas atrincherados en ${s.name}: guarnición ${garrisonOf(g, s.id)}. Asáltalo con escuadras para limpiarlo.`}</title>
                 <text x={s.x + r + 2} y={s.y + r + 9 * Math.max(0.6, k)} fontSize={9 * Math.max(0.6, k)} fill="#e9d5ff">
                   ☠{garrisonOf(g, s.id)}
+                </text>
+              </g>
+            )}
+            {live && rivalRebel(g, s.id) && (
+              <g>
+                <title>{`🔥 ${s.name} está sublevado contra su señor: no le paga nada y, si nadie lo aplaca, se independizará. Si linda con tus mundos, los rebeldes te abrirán las puertas.`}</title>
+                <text x={s.x - r - 4} y={s.y - r + 2} fontSize={13 * Math.max(0.6, k)} textAnchor="end">
+                  🔥
                 </text>
               </g>
             )}
@@ -1432,6 +1441,25 @@ function EmbarkGuide({ g, sys, onFleet, setMsg }: { g: GState; sys: string; onFl
   );
 }
 
+/** Gobernador rival de un sistema que ves (fase D3). */
+function RivalGovBox({ g, s }: { g: GState; s: Sys }) {
+  const gv = rivalGov(g, s.id);
+  if (!gv) return null;
+  const push = loyaltyPush(g, gv.fac, s.id);
+  const loy = Math.round(gv.loyalty);
+  return (
+    <div className="space-y-0.5 rounded border border-white/10 p-1.5 text-[12px]">
+      <div>
+        🏛 Gobernador: <b>{gv.name}</b> · lealtad a {LEADER[gv.fac].name}: <b className={loy < 20 ? 'text-red-400' : loy < 35 ? 'text-amber-300' : 'text-slate-200'}>{loy}</b>
+      </div>
+      {gv.rebel !== undefined && <div className="text-red-300">🔥 Sublevado: se independizará en {Math.max(0, RIVAL_REBEL_MAX - (g.turn - gv.rebel))} turnos si nadie lo aplaca.</div>}
+      <div className="text-[11px] text-slate-400">
+        Ley: «{LAW_NAME[gv.fac][rgov(g)[gv.fac].law]}» · {push.why.join(' · ') || 'sin presiones'}
+      </div>
+    </div>
+  );
+}
+
 function SystemPanel({
   g,
   s,
@@ -1493,6 +1521,7 @@ function SystemPanel({
           {own === 'anarquia' && <GuarnicionBox g={g} s={s} onWar={() => window.dispatchEvent(new Event('aw-guerra'))} />}
           {live && <LogisticaPanel g={g} s={s} />}
           {live && own !== 'anarquia' && <div className="text-[12px]">Guarnición: {'▮'.repeat(garrisonOf(g, s.id)) || 'ninguna'}</div>}
+          {live && <RivalGovBox g={g} s={s} />}
           {!b && <div className="text-[11px] text-slate-500">Pulsa un planeta, cinturón o anomalía en el mapa orbital para ver sus huecos de construcción.</div>}
           <div className="text-[11px] uppercase tracking-wider text-slate-400">Rutas</div>
           <div className="space-y-0.5">
