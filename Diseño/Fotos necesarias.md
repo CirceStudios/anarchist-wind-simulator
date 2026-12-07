@@ -1,6 +1,6 @@
 # 📷 Fotos necesarias
 
-Lista de las fotos que el juego busca. Quedan 82 (las marcadas [x] ya están; actualizada el 2026-12-07).
+Lista de las fotos que el juego busca. Quedan 74 (las marcadas [x] ya están; actualizada el 2026-12-07).
 
 **Dónde van:** `public/<carpeta>/<clave>.jpg` (también vale `.png` o `.webp`). El nombre del archivo es la clave exacta, en minúsculas tal cual aparece aquí.
 **Cómo comprobarlo:** en la Cruzada, **Guerra › 📷 Galería** muestra todas las claves y marca las que faltan. Mientras falta una foto, el juego enseña un hueco con su emoji y «📷».
@@ -44,8 +44,8 @@ Se recortan en círculo: deja aire alrededor de la cara.
 
 - [x] `rey` — El Rey Anarquista
 - [x] `circe` — Circe
-- [ ] `tau` — Comandante Fuego Austral
-- [ ] `orkos` — Kaudillo Grakkuz
+- [x] `tau` — Comandante Fuego Austral
+- [x] `orkos` — Kaudillo Grakkuz
 - [ ] `llama` — Vhorska, la Llama Negra
 - [ ] `morvax` — Morvax Corona-de-Óxido, el Dios Pirata
 - [ ] `varn` — Varn (gobernador)
@@ -66,8 +66,8 @@ Se ven en los huecos de cada planeta, en las obras y en la guarnición.
 - [x] `colonia` — Colonia
 - [ ] `silo` — Silos de almacenaje
 - [ ] `prospeccion` — Prospección y perforación
-- [ ] `granja` — Granjas hidropónicas
-- [ ] `agua` — Extractor de agua
+- [x] `granja` — Granjas hidropónicas
+- [x] `agua` — Extractor de agua
 - [x] `mina` — Mina
 - [ ] `oro` — Mina de oro
 - [ ] `diamantes` — Mina de diamantes
@@ -104,7 +104,7 @@ Se ven en los huecos de cada planeta, en las obras y en la guarnición.
 
 Las cuatro primeras salen como cartas en la guarnición de cada mundo.
 
-- [ ] `bunker` — Búnkeres
+- [x] `bunker` — Búnkeres
 - [ ] `antiaerea` — Misiles antiaéreos
 - [ ] `escudo` — Escudo planetario
 - [ ] `minas` — Campos de minas
@@ -120,15 +120,15 @@ Las cuatro primeras salen como cartas en la guarnición de cada mundo.
 - [ ] `forja` — Mundo forja
 - [ ] `agricola` — Mundo agrícola
 - [x] `minero` — Mundo minero
-- [ ] `oceanico` — Mundo oceánico
+- [x] `oceanico` — Mundo oceánico
 - [ ] `helado` — Mundo helado
 - [x] `desertico` — Mundo desértico
 - [x] `volcanico` — Mundo volcánico
-- [ ] `toxico` — Mundo tóxico
+- [x] `toxico` — Mundo tóxico
 - [ ] `jardin` — Mundo jardín
 - [ ] `muerto` — Mundo muerto
 - [ ] `tumba` — Mundo tumba
-- [ ] `gaseoso` — Gigante gaseoso
+- [x] `gaseoso` — Gigante gaseoso
 - [x] `asteroides` — Cinturón de asteroides
 - [ ] `estacion_cuerpo` — Estación (cuerpo celeste)
 - [ ] `anomalia` — Anomalía

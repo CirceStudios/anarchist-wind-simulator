@@ -9,6 +9,16 @@ Nombre: `<tipo>_<qué es>_<estilo>`. Estilos: **oleo** (el estilo de referencia)
 | `retrato_circe_oleo` | Circe | `retratos/circe` |
 | `retrato_bombast_acuarela` | Lord Gobernador Augustus Bombast | `retratos/imperio` |
 | `retrato_cogitadora_terminal-calavera_render` | La Cogitadora (terminal con calavera y tentáculos) | `retratos/cogitadora` |
+| `retrato_fuego-austral_oleo` | Comandante Fuego Austral (T'au) | `retratos/tau` |
+| `retrato_grakkuz_oleo` | Kaudillo Grakkuz (orkos) | `retratos/orkos` |
+| `planeta_toxico_oleo` | Mundo tóxico | `planetas/toxico` |
+| `planeta_gaseoso_oleo` | Gigante gaseoso | `planetas/gaseoso` |
+| `planeta_oceanico_oleo` | Mundo oceánico | `planetas/oceanico` |
+| `edificio_granja-hidroponica_oleo` | Granjas hidropónicas | `edificios/granja` |
+| `edificio_extractor-de-agua_oleo` | Extractor de agua | `edificios/agua` |
+| `defensa_bunker_oleo` | Búnker anarquista | `defensas/bunker` |
+| `unidad_master-of-executions_oleo` | Master of Executions | `unidades/master_of_executions` |
+| `unidad_master-of-possession_oleo` | Master of Possession | `unidades/master_of_possession` |
 | `planeta_asteroides_oleo` | Cinturón de asteroides | `planetas/asteroides` |
 | `planeta_minero_oleo` | Mundo minero | `planetas/minero` |
 | `planeta_desertico_oleo` | Mundo desértico | `planetas/desertico` |
@@ -72,4 +82,4 @@ Nombre: `<tipo>_<qué es>_<estilo>`. Estilos: **oleo** (el estilo de referencia)
 | `Video Intro/intro_idolos` | Intro: ídolos caídos | `intro/idolos` |
 | `Video Intro/intro_flota-del-caos_sin-usar` | Flota del Caos en batalla | sin usar |
 
-Las cartas y la batalla usan `unidades/` antes que `minis/`: tus fotos reales solo se ven ya en Master of Executions y Master of Possession, que no tienen ilustración (ni original en assets/).
+Las cartas y la batalla usan `unidades/` antes que `minis/`: todas tus unidades de batalla tienen ya ilustración, así que las fotos reales de `minis/` quedan solo de respaldo.

@@ -26,7 +26,7 @@ import {
 import { availablePolicies, efText, policiesAt, policyActive, policySlots, POLICY_DELAY, usoById } from './galaxia/tecnologia';
 import { assignPolicy } from './galaxia/empireo';
 import { createPortal } from 'react-dom';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import * as sfx from './sfx';
 import { setVoiceEnabled, useVoice } from './voice';
 import Tour, { type TourStep } from './Tour';
@@ -37,7 +37,7 @@ import { barr, barrBlock, barrQueueMax, gu, legionArmy, legionById, SQUAD_TURNS,
 import GuerraPanel from './GuerraPanel';
 import InteligenciaPanel from './InteligenciaPanel';
 import { esp, targetFac } from './galaxia/espionaje';
-import Foto, { ShipBadge } from './Foto';
+import Foto, { ShipBadge, useFoto } from './Foto';
 import InformeSituacion from './InformeSituacion';
 import { FleetWar, GuarnicionBox, SquadCards, TroopTray, YardTemplates } from './GuerraBits';
 import { ROLE_SIGN, UnitCard, UnitTray } from './UnitCards';
@@ -839,6 +839,57 @@ function GalaxyMap({
 }
 
 // ───────── mapa táctico orbital ─────────
+/** Planeta del mapa orbital con su foto recortada en círculo, sombreado hacia el lado contrario a la estrella. Sin foto, `fallback`. */
+/** Mientras un tipo no tenga su foto, se pinta con la del más parecido recoloreada con el color de su tipo. */
+const PLANET_STAND_IN: Record<string, string> = {
+  helado: 'oceanico',
+  agricola: 'oceanico',
+  jardin: 'oceanico',
+  muerto: 'desertico',
+  tumba: 'desertico',
+  colmena: 'minero',
+  forja: 'volcanico',
+};
+function PlanetPhoto({ k, x, y, r, id, col, fallback }: { k: string; x: number; y: number; r: number; id: string; col: string; fallback: ReactNode }) {
+  const own = useFoto('planetas', k);
+  const alt = useFoto('planetas', PLANET_STAND_IN[k] ?? k);
+  const stand = !own && !!PLANET_STAND_IN[k] && !!alt;
+  const url = own || (stand ? alt : null);
+  if (!url) return <>{fallback}</>;
+  const cid = `pl-${id}`;
+  const d = Math.hypot(x, y) || 1;
+  // la luz viene de la estrella (centro del mapa): la sombra cae al otro lado
+  const lx = 50 - (x / d) * 22;
+  const ly = 50 - (y / d) * 22;
+  return (
+    <g>
+      <defs>
+        <clipPath id={cid}>
+          <circle cx={x} cy={y} r={r} />
+        </clipPath>
+        <radialGradient id={`${cid}-s`} cx={`${lx}%`} cy={`${ly}%`} r="80%">
+          <stop offset="45%" stopColor="#000" stopOpacity="0" />
+          <stop offset="100%" stopColor="#000" stopOpacity="0.8" />
+        </radialGradient>
+      </defs>
+      <circle cx={x} cy={y} r={r * 1.18} fill={col} opacity={0.18} />
+      <image
+        href={url}
+        x={x - r * 1.35}
+        y={y - r * 1.35}
+        width={r * 2.7}
+        height={r * 2.7}
+        preserveAspectRatio="xMidYMid slice"
+        clipPath={`url(#${cid})`}
+        style={stand ? { filter: 'grayscale(1) contrast(1.15)' } : undefined}
+      />
+      {stand && <circle cx={x} cy={y} r={r} fill={col} opacity={0.85} style={{ mixBlendMode: 'color' }} />}
+      <circle cx={x} cy={y} r={r} fill={`url(#${cid}-s)`} />
+      <circle cx={x} cy={y} r={r} fill="none" stroke={col} strokeOpacity={0.55} strokeWidth={0.6} />
+    </g>
+  );
+}
+
 function OrbitalMap({ g, s, body, setBody, onFleet }: { g: GState; s: Sys; body: string | null; setBody: (id: string) => void; onFleet: (id: string, add?: boolean) => void }) {
   const maxR = Math.max(...s.bodies.map((b) => b.orbit), 120) + 30;
   const black = s.star.kind === 'agujero negro';
@@ -873,6 +924,20 @@ function OrbitalMap({ g, s, body, setBody, onFleet }: { g: GState; s: Sys; body:
                 const rr = b.orbit + (((i * 104729) % 9) - 4) * 0.9;
                 return <circle key={i} cx={Math.cos(a) * rr} cy={Math.sin(a) * rr * 0.62} r={0.9 + ((i * 31) % 3) * 0.4} fill="#a8a29e" opacity={0.75} />;
               })}
+              {(() => {
+                // el trozo del cinturón que se explota (o Roca Negra): con su foto
+                const aa = (b.angle * Math.PI) / 180;
+                const ax = Math.cos(aa) * b.orbit;
+                const ay = Math.sin(aa) * b.orbit * 0.62;
+                return (
+                  <>
+                    <PlanetPhoto k="asteroides" id={b.id} x={ax} y={ay} r={9} col="#a8a29e" fallback={null} />
+                    <text x={ax} y={ay + 19} fontSize={Math.max(6, maxR / 34)} textAnchor="middle" fill={sel ? '#fde68a' : '#94a3b8'} style={{ pointerEvents: 'none' }}>
+                      {b.name}
+                    </text>
+                  </>
+                );
+              })()}
             </g>
           );
         }
@@ -880,6 +945,8 @@ function OrbitalMap({ g, s, body, setBody, onFleet }: { g: GState; s: Sys; body:
         const x = Math.cos(a) * b.orbit;
         const y = Math.sin(a) * b.orbit * 0.62;
         const col = b.kind === 'anomalia' ? PHENOMENA[b.phenomenon!].color : b.kind === 'estacion' ? '#94a3b8' : PLANET_TYPES[b.type!].color;
+        // con foto, los planetas se dibujan algo más grandes para que se vean (los gigantes, menos: ya lo son)
+        const vr = b.kind === 'planeta' || b.kind === 'gigante' ? b.size * (b.kind === 'gigante' ? 1.3 : 1.7) : b.size;
         return (
           <g key={b.id} onClick={() => setBody(b.id)} className="cursor-pointer">
             <ellipse rx={b.orbit} ry={b.orbit * 0.62} fill="none" stroke="rgba(173,139,139,0.14)" strokeWidth={0.8} />
@@ -894,15 +961,15 @@ function OrbitalMap({ g, s, body, setBody, onFleet }: { g: GState; s: Sys; body:
               <rect x={x - 3} y={y - 3} width={6} height={6} fill={col} transform={`rotate(45 ${x} ${y})`} />
             ) : (
               <>
-                <circle cx={x} cy={y} r={b.size} fill={col} />
-                {b.kind === 'gigante' && <ellipse cx={x} cy={y} rx={b.size * 1.7} ry={b.size * 0.45} fill="none" stroke={col} strokeOpacity={0.6} strokeWidth={1.2} />}
+                <PlanetPhoto k={b.type ?? 'gaseoso'} id={b.id} x={x} y={y} r={vr} col={col} fallback={<circle cx={x} cy={y} r={vr} fill={col} />} />
+                {b.kind === 'gigante' && <ellipse cx={x} cy={y} rx={vr * 1.7} ry={vr * 0.45} fill="none" stroke={col} strokeOpacity={0.6} strokeWidth={1.2} />}
                 {Array.from({ length: Math.min(4, b.moons) }, (_, i) => (
-                  <circle key={i} cx={x + Math.cos(i * 1.7) * (b.size + 4)} cy={y + Math.sin(i * 1.7) * (b.size + 4)} r={1} fill="#cbd5e1" />
+                  <circle key={i} cx={x + Math.cos(i * 1.7) * (vr + 4)} cy={y + Math.sin(i * 1.7) * (vr + 4)} r={1} fill="#cbd5e1" />
                 ))}
               </>
             )}
-            {sel && <circle cx={x} cy={y} r={b.size + 6} fill="none" stroke="#fbbf24" strokeWidth={1.2} />}
-            <text x={x} y={y + b.size + 10} fontSize={Math.max(6, maxR / 34)} textAnchor="middle" fill={sel ? '#fde68a' : '#94a3b8'} style={{ pointerEvents: 'none' }}>
+            {sel && <circle cx={x} cy={y} r={vr + 5} fill="none" stroke="#fbbf24" strokeWidth={1.2} />}
+            <text x={x} y={y + vr + 10} fontSize={Math.max(6, maxR / 34)} textAnchor="middle" fill={sel ? '#fde68a' : '#94a3b8'} style={{ pointerEvents: 'none' }}>
               {b.name}
             </text>
           </g>
