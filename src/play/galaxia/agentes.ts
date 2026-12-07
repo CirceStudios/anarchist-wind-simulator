@@ -14,6 +14,7 @@ import { atPeace, dip, LEADER, RIVALS, type Rival } from './diplomacia';
 import { fl, armada, shipCount, type Patrol } from './flotas';
 import { foeLevel } from './empireo';
 import { batteryHp } from './obras';
+import { launchColony } from './rivales';
 
 // ───────── personalidad ─────────
 export type Trait = 'agresion' | 'codicia' | 'paranoia' | 'honor' | 'ambicion';
@@ -387,7 +388,7 @@ function startPlan(g: GState, f: Rival, c: Cand, notes: string[], vis: Set<strin
   }
   if (c.orden === 'caza' && c.target) {
     const hunters = fl(g)
-      .patrols.filter((p) => p.fac === f && !(p as Patrol & { goal?: string }).goal)
+      .patrols.filter((p) => p.fac === f && !p.goal && !p.civil)
       .slice(0, 2);
     for (const h of hunters) (h as Patrol & { goal?: string }).goal = c.target;
   }
@@ -409,11 +410,10 @@ function finishPlan(g: GState, f: Rival, plan: Plan, notes: string[], vis: Set<s
   const t = plan.target;
   const seen = t ? vis.has(t) : false;
   const name = t ? gal.byId[t].name : '';
+  // expandirse: sale una nave colonia (fase D2) que viaja hasta allí; se puede interceptar
   if (plan.orden === 'expandir' && t && ownerOf(g, t) === 'libre' && !fl(g).fleets.some((x) => x.at === t && armada(x) > 0)) {
-    g.owner[t] = f;
-    g.garrison[t] = 1 + Math.floor(personaOf(g, f).t.paranoia / 40);
-    if (seen) notes.push(`🚩 ${facName(f)[0].toUpperCase() + facName(f).slice(1)} ocupan ${name}.`);
-    log(g, 'imperio', `${LEADER[f].name} ocupa ${name}.`);
+    const p = launchColony(g, f, t);
+    if (p && seen) notes.push(`🚩 ${facName(f)[0].toUpperCase() + facName(f).slice(1)} envían una nave colonia hacia ${name}.`);
   }
   if (plan.orden === 'rearme') {
     const cap = gal.systems.find((s) => s.capital && ownerOf(g, s.id) === f) ?? gal.systems.find((s) => ownerOf(g, s.id) === f);
@@ -512,7 +512,7 @@ export function agentsTurn(g: GState): string[] {
     const now = gal.systems.filter((s) => ownerOf(g, s.id) === f).map((s) => s.id);
     const lost = a.prev[f].filter((id) => ownerOf(g, id) === 'anarquia');
     if (lost.length) remember(g, f, `el Rey nos arrebató ${lost.map((id) => gal.byId[id].name).join(', ')}`, 12 * lost.length);
-    const pats = fl(g).patrols.filter((p) => p.fac === f).length;
+    const pats = fl(g).patrols.filter((p) => p.fac === f && !p.civil).length;
     if (pats < a.pcount[f] - 0) remember(g, f, `perdimos ${a.pcount[f] - pats} patrulla(s) ante los anarquistas o en la guerra`, 3);
     a.prev[f] = now;
     a.pcount[f] = pats;

@@ -153,7 +153,7 @@ import {
 import type { God } from './templo';
 import { leadersSpeak, pendingCalls, resolveDoctrines, unreadTalk, unwritten, writeCall } from './galaxia/diplomacia';
 import { commandAgents, pendingAgents } from './galaxia/agentes';
-import { councilTurn, pendingCouncils } from './galaxia/rivales';
+import { councilTurn, fleetDesc, pendingCouncils } from './galaxia/rivales';
 import { DecisionModals, type Delib } from './TurnoModals';
 import { adviseTurn, turboDone, wantsAdvice } from './galaxia/asesor';
 import TurboTutorial from './TurboTutorial';
@@ -678,11 +678,30 @@ function GalaxyMap({
             </g>
           );
         }
+        // flotas rivales (fase D2): varias en un sistema se ponen en fila; las civiles van en círculo con su icono
+        const here = patrols.filter((q) => q.at === p.at && q.fac !== 'piratas' && q.fac !== 'libre');
+        const ox = x - here.indexOf(p) * 14 * Math.max(0.6, k);
+        const tip = `${PATROL_NAME[p.fac]} · ${fleetDesc(p)}${p.civil ? '' : ` · fuerza ${p.str}`}${p.dest ? ` → ${gal.byId[p.dest].name}` : ''}${
+          p.civil
+            ? `\nSi va sola y desprotegida, abórdala (en guerra, con naves de guerra o escuadras; acaba el turno en su sistema): ${p.civil === 'colonia' ? 'la nave colonia pasa a la causa' : 'el carguero pasa a la causa y saqueas su carga'}. Con escolta, vence antes a la escolta.`
+            : ''
+        }`;
+        if (p.civil)
+          return (
+            <g key={p.id}>
+              <title>{tip}</title>
+              <circle cx={ox} cy={y} r={z * 0.9} fill="#0b0b0b" stroke={PATROL_COLOR[p.fac]} strokeWidth={1.3 * k} />
+              <text x={ox} y={y + z * 0.45} fontSize={z * 1.2} textAnchor="middle" style={{ pointerEvents: 'none' }}>
+                {p.civil === 'colonia' ? '🚩' : '📦'}
+              </text>
+            </g>
+          );
         return (
-          <g key={p.id} style={{ pointerEvents: 'none' }}>
-            <path d={`M${x} ${y - z} L${x + z} ${y} L${x} ${y + z} L${x - z} ${y} Z`} fill={PATROL_COLOR[p.fac]} stroke="#070304" strokeWidth={1 * k} />
+          <g key={p.id}>
+            <title>{tip}</title>
+            <path d={`M${ox} ${y - z} L${ox + z} ${y} L${ox} ${y + z} L${ox - z} ${y} Z`} fill={PATROL_COLOR[p.fac]} stroke="#070304" strokeWidth={1 * k} />
             {labels && (
-              <text x={x} y={y + z + 9 * Math.max(0.55, k)} fontSize={8 * Math.max(0.55, k)} textAnchor="middle" fill={PATROL_COLOR[p.fac]}>
+              <text x={ox} y={y + z + 9 * Math.max(0.55, k)} fontSize={8 * Math.max(0.55, k)} textAnchor="middle" fill={PATROL_COLOR[p.fac]} style={{ pointerEvents: 'none' }}>
                 {PATROL_NAME[p.fac]} · {p.str}
               </text>
             )}
@@ -2502,7 +2521,7 @@ function FleetPirate({ g, f }: { g: GState; f: Fleet }) {
 function FleetBattles({ g, f, onBattle }: { g: GState; f: Fleet; onBattle: (kind: BKind, patrol?: string) => void }) {
   if (f.prog) return null;
   const own = ownerOf(g, f.at);
-  const foes = fl(g).patrols.filter((p) => p.at === f.at);
+  const foes = fl(g).patrols.filter((p) => p.at === f.at && !p.civil);
   const canAssault = own !== 'anarquia' && garrisonOf(g, f.at) > 0;
   if (!canAssault && !foes.length) return null;
   const ab = canAssault ? assaultBlock(g, f) : null;

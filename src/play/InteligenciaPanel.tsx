@@ -124,6 +124,11 @@ export default function InteligenciaPanel({ g, onClose, onSys }: { g: GState; on
                         ? `${bagText(Object.fromEntries(Object.entries(ri.res).map(([k, v]) => [k, Math.round(v ?? 0)])))} (${Math.round(tot).toLocaleString('es-ES')})`
                         : 'desconocido (manda una nave espía)'}
                     </div>
+                    <div className="text-slate-300">
+                      ⚓ {ri.fleets.filter((x) => !x.civil).length} flotas de guerra (fuerza {ri.fleets.filter((x) => !x.civil).reduce((a, x) => a + x.str, 0)}) · 🚩{' '}
+                      {ri.fleets.filter((x) => x.civil === 'colonia').length} naves colonia · 📦 {ri.fleets.filter((x) => x.civil === 'convoy').length} convoyes
+                      {!ri.spied && <span className="text-slate-500"> (las que ves)</span>}
+                    </div>
                     {ri.dia && (
                       <div className="italic text-amber-100/80">
                         «{ri.dia}» <span className="not-italic text-slate-500">({ri.ia ? 'DeepSeek' : 'IA local'})</span>

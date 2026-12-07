@@ -13,7 +13,7 @@ import { batteryHp, troopCostMult } from './obras';
 import { atPeace, docsOf, fortBonus, laneEase, swarmMult } from './diplomacia';
 import { emp, alarmCut, alarmMult, cargoMult, foeLevel, navalBonus, shipCostMult, speedMult, threatDecay } from './empireo';
 import { lessMult } from './tecnologia';
-import { bagText, canPay, canPayAt, galaxy, GRES, lackAt, payAt, stockOf, log, ownerOf, pay, save, type GRes, type GState, gstate, GRES_INFO } from './estado';
+import { bagText, canPay, canPayAt, FAC_NAME, galaxy, GRES, lackAt, payAt, stockOf, log, ownerOf, pay, save, type GRes, type GState, gstate, GRES_INFO } from './estado';
 import { eco, hasColony, network, putAt, spareOf, wantOf } from './economia';
 /** Amenaza máxima de una ruta por la que un convoy zarpa sin escolta. */
 export const SAFE_DANGER = 3;
@@ -240,6 +240,18 @@ export interface Fleet {
   merc?: number; // flota mercenaria: turno en que acaba su contrato
 }
 export type PirMod = 'baliza' | 'chatarra' | 'canones' | 'garfios';
+/** Lo que saqueas de un convoy rival (en lo que produce su facción). */
+export const CIVIL_MIX: Record<string, Partial<Record<GRes, number>>> = {
+  imperio: { ceramita: 0.4, armas: 0.3, oro: 0.2, alimentos: 0.1 },
+  tau: { ceramita: 0.3, materia: 0.25, oro: 0.3, diamantes: 0.15 },
+  orkos: { armas: 0.4, explosivos: 0.3, ceramita: 0.2, oro: 0.1 },
+};
+export const civilLoot = (p: Patrol): Partial<Record<GRes, number>> =>
+  Object.fromEntries(
+    Object.entries(CIVIL_MIX[p.fac] ?? { oro: 1 })
+      .map(([k, w]) => [k, Math.round(((p.cargo ?? 0) * (w ?? 0)) / 10) * 10])
+      .filter(([, v]) => (v as number) > 0),
+  );
 /** El enclave pirata (enclave.ts) sin importarlo (evita el ciclo): ¿los piratas ya son del Rey? */
 export const piratesAllied = (g: GState) => (g as GState & { enclave?: { anarchist?: number } }).enclave?.anarchist !== undefined;
 /** Los piratas no atacan a esta flota (baliza de salvoconducto o piratas a tu servicio). */
@@ -252,6 +264,12 @@ export interface Patrol {
   goal?: string; // objetivo de un agente (incursión, caza…): lo mueve agentes.ts
   stay?: number;
   nest?: string; // guarida de una banda pirata de frontera: merodea a 1 salto de ella
+  // ── flotas rivales reales (fase D2, rivales.ts) ──
+  hulls?: number[]; // sus naves: índices en ENEMY_HULLS[fac] (la fuerza es la suma)
+  civil?: 'colonia' | 'convoy'; // nave civil: no combate (la interceptas)
+  dest?: string; // rumbo que le ha dado su consejo de mando
+  home?: string; // convoy: sistema del que recoge
+  cargo?: number; // convoy: unidades a bordo
 }
 interface Build {
   cls: ShipCls;
@@ -812,7 +830,7 @@ function movePatrols(g: GState) {
   const mine = gal.systems.filter((s) => ownerOf(g, s.id) === 'anarquia');
   const nearMine = (id: string) => Math.min(...mine.map((m) => Math.hypot(m.x - gal.byId[id].x, m.y - gal.byId[id].y)));
   for (const p of fl(g).patrols) {
-    if (p.goal) continue;
+    if (p.goal || p.civil || p.dest) continue; // las que mueve su consejo (rivales.ts) no vagan
     const r = turnRng(g, p.id);
     if (r() > 0.6) continue;
     const opts = gal.adj[p.at].map((l) => other(l, p.at)).filter((x) => !gal.byId[x].capital || ownerOf(g, x) === p.fac);
@@ -961,15 +979,49 @@ export function fleetsTurn(g: GState): string[] {
   for (const f of s.fleets) {
     if (f.prog || !shipCount(f)) continue;
     const pirOk = pirateSafe(g, f);
-    for (const p of s.patrols.filter((p) => p.at === f.at && !atPeace(p.fac, g) && !(pirOk && (p.fac === 'piratas' || p.fac === 'libre')))) {
+    // primero las naves de guerra (la escolta); las civiles, al final
+    const here = s.patrols.filter((p) => p.at === f.at && !atPeace(p.fac, g) && !(pirOk && (p.fac === 'piratas' || p.fac === 'libre'))).sort((a, b) => +!!a.civil - +!!b.civil);
+    for (const p of here) {
       if (!shipCount(f)) break;
+      if (!s.patrols.includes(p)) continue;
+      // naves civiles rivales: si van solas y desprotegidas, se abordan y pasan a la causa
+      // (nave colonia → tuya; convoy → un carguero tuyo y su carga saqueada). Con escolta, hay que vencerla antes.
+      if (p.civil) {
+        const escort = s.patrols.some((q) => q.fac === p.fac && q.at === p.at && !q.civil);
+        if (escort || (!armada(f) && !f.troops)) continue;
+        s.patrols = s.patrols.filter((x) => x !== p);
+        g.threat += 1;
+        const who = FAC_NAME[p.fac as keyof typeof FAC_NAME] ?? PATROL_NAME[p.fac];
+        if (p.civil === 'colonia') {
+          f.ships.colonia = (f.ships.colonia ?? 0) + 1;
+          notes.push(`🚩 La flota ${f.name} aborda una nave colonia (${who}) sin escolta en ${gal.byId[f.at].name}: los colonos se rinden y la nave pasa a la causa.`);
+        } else {
+          const loot = civilLoot(p);
+          for (const [k, v] of Object.entries(loot)) g.res[k as GRes] = (g.res[k as GRes] ?? 0) + (v ?? 0);
+          f.ships.carguero = (f.ships.carguero ?? 0) + 1;
+          notes.push(`📦 La flota ${f.name} aborda un convoy (${who}) sin escolta en ${gal.byId[f.at].name}: el carguero pasa a la causa y saqueas ${bagText(loot) || 'sus bodegas vacías'}.`);
+        }
+        log(g, 'flota', `${p.civil === 'colonia' ? '🚩 Nave colonia' : '📦 Convoy'} rival abordado en ${gal.byId[f.at].name}.`);
+        continue;
+      }
       notes.push(
-        ...navalBattle(g, f, PATROL_NAME[p.fac], p.fac === 'libre' || p.fac === 'anarquia' ? 'piratas' : (p.fac as EnemyFac), p.str, (res) => {
-          if (res.winner === 'P') {
-            s.patrols = s.patrols.filter((x) => x !== p);
-            if (p.fac !== 'piratas') g.threat += 3;
-          } else p.str = Math.max(1, p.str - res.killedE);
-        }),
+        ...navalBattle(
+          g,
+          f,
+          PATROL_NAME[p.fac],
+          p.fac === 'libre' || p.fac === 'anarquia' ? 'piratas' : (p.fac as EnemyFac),
+          p.str,
+          (res) => {
+            if (res.winner === 'P') {
+              s.patrols = s.patrols.filter((x) => x !== p);
+              if (p.fac !== 'piratas') g.threat += 3;
+            } else {
+              p.str = Math.max(1, p.str - res.killedE);
+              if (p.hulls) p.hulls = enemyFleet(p.fac as EnemyFac, p.str);
+            }
+          },
+          p.hulls,
+        ),
       );
     }
     // defensas orbitales de un sistema enemigo con guarnición
@@ -1017,7 +1069,7 @@ export const orbitalDefense = (g: GState, sys: string) => {
 /** Órbita dominada (este turno o el anterior): se puede desembarcar. */
 export const orbitHeld = (g: GState, sys: string) => orbitalDefense(g, sys) === 0 || (fl(g).orbit?.[sys] ?? -9) >= g.turn - 1;
 
-function navalBattle(g: GState, f: Fleet, name: string, fac: EnemyFac, str: number, apply: (r: NonNullable<NavalRecord['result']>) => void): string[] {
+function navalBattle(g: GState, f: Fleet, name: string, fac: EnemyFac, str: number, apply: (r: NonNullable<NavalRecord['result']>) => void, hulls?: number[]): string[] {
   const s = fl(g);
   const gal = galaxy(g);
   const rec: NavalRecord = {
@@ -1035,7 +1087,7 @@ function navalBattle(g: GState, f: Fleet, name: string, fac: EnemyFac, str: numb
       ...((f.hull ?? 100) < 100 ? { hull: f.hull } : {}),
       ...(xenoEdge(g, fac) * (f.pir?.includes('canones') ? 1.15 : 1) > 1 ? { edge: xenoEdge(g, fac) * (f.pir?.includes('canones') ? 1.15 : 1) } : {}),
     },
-    theirs: { name, fac, hulls: enemyFleet(fac, Math.round(str * swarmMult(fac, g))), lvl: foeLevel(fac, g), doc: docsOf(fac, g) },
+    theirs: { name, fac, hulls: hulls?.length ? [...hulls] : enemyFleet(fac, Math.round(str * swarmMult(fac, g))), lvl: foeLevel(fac, g), doc: docsOf(fac, g) },
   };
   const { result, ents } = simulate(rec);
   rec.result = result;

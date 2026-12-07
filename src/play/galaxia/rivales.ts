@@ -3,44 +3,54 @@
 // caudillo) elige qué hacer de un menú de acciones legales con su coste: reclutar guarniciones, botar y reforzar
 // flotas, levantar astilleros, investigar, colonizar o ahorrar. Lo que decide tras el turno N se ejecuta al cerrar
 // el N+1 (determinista y repetible). Sin DeepSeek decide una IA local según la personalidad del caudillo.
-import { galaxy, gstate, log, ownerOf, save, type GRes, type GState, garrisonOf } from './estado';
+// Fase D2 · FLOTAS REALES: cada flota rival lleva sus naves (escoltas, fragatas, cruceros de su facción), el consejo
+// bota clases concretas y mueve sus flotas a las fronteras; colonizar exige una nave colonia que viaja salto a salto,
+// y lo que producen los sistemas alejados de sus astilleros se acumula allí hasta que un convoy lo recoge.
+// Sus naves civiles se pueden interceptar (flotas.ts): la colonia te la quedas, el convoy lo saqueas.
+import { galaxy, gstate, log, ownerOf, save, visibleSet, type GRes, type GState, garrisonOf } from './estado';
 import { ECO } from './escala';
 import { other, type Fac } from './gen';
-import { armada, fl, type Patrol } from './flotas';
+import { armada, CIVIL_MIX, fl, type Patrol } from './flotas';
+import { ENEMY_HULLS, enemyFleet } from './naval';
+import { hopsFrom } from './enclave';
 import { atPeace, LEADER, RIVALS, type Rival } from './diplomacia';
 import { ag, personaContext, personaOf } from './agentes';
 import { emp } from './empireo';
 import { esp } from './espionaje';
 
 type Bag = Partial<Record<GRes, number>>;
-export type ActKind = 'guarnicion' | 'flota' | 'reforzar' | 'astillero' | 'investigar' | 'colonizar' | 'ahorrar';
+export type ActKind = 'guarnicion' | 'flota' | 'reforzar' | 'astillero' | 'investigar' | 'colonizar' | 'convoy' | 'mover' | 'ahorrar';
 export const ACT: Record<ActKind, { name: string; sign: string; units: number }> = {
   guarnicion: { name: 'Reclutar guarnición', sign: '🛡', units: 12 * ECO },
   flota: { name: 'Botar una flota', sign: '⚓', units: 26 * ECO },
   reforzar: { name: 'Reforzar una flota', sign: '🔧', units: 8 * ECO },
   astillero: { name: 'Levantar o ampliar astillero', sign: '🏗', units: 35 * ECO },
   investigar: { name: 'Investigar', sign: '🔬', units: 25 * ECO },
-  colonizar: { name: 'Colonizar', sign: '🚩', units: 20 * ECO },
+  colonizar: { name: 'Enviar una nave colonia', sign: '🚩', units: 20 * ECO },
+  convoy: { name: 'Botar un convoy', sign: '📦', units: 10 * ECO },
+  mover: { name: 'Mover una flota', sign: '➜', units: 0 },
   ahorrar: { name: 'Ahorrar', sign: '💰', units: 0 },
 };
 /** De qué vive cada facción (y en qué paga). */
-export const MIX: Record<Rival, Bag> = {
-  imperio: { ceramita: 0.4, armas: 0.3, oro: 0.2, alimentos: 0.1 },
-  tau: { ceramita: 0.3, materia: 0.25, oro: 0.3, diamantes: 0.15 },
-  orkos: { armas: 0.4, explosivos: 0.3, ceramita: 0.2, oro: 0.1 },
-};
 export const MAX_ACTS = 3;
 const UPKEEP_STR = 45; // por punto de fuerza de flota y turno
 const UPKEEP_GAR = 10; // por punto de guarnición por encima de 2
 const TECH_STEPS = 4; // investigaciones para subir un nivel
 const TECH_CAP = 6;
-const PATROL_MAX = 9;
+const PATROL_MAX = 12;
+const HULL_U = 9 * ECO; // coste por punto de fuerza de una nave nueva
+const UPKEEP_CIVIL = 20; // por nave civil y turno
+const REMOTE = 3; // a más saltos de un astillero, la mitad de la producción espera a un convoy
+export const CONVOY_CAP = 25 * ECO;
+const COLONY_MAX = 2; // naves colonia en vuelo a la vez
 const COL_GAP = 3; // turnos entre colonias
 
 export interface Act {
   id: string;
   kind: ActKind;
   target?: string; // sistema o patrulla
+  cls?: number; // clase de nave (botar / añadir)
+  fleet?: string; // flota que se mueve
   cost: Bag;
   text: string;
   score: number;
@@ -52,11 +62,13 @@ export interface RState {
   yards: Record<string, number>; // astilleros: sistema → nivel
   tech: number; // investigaciones hacia el siguiente nivel
   lastCol?: number; // turno de la última colonia
+  stock?: Record<string, number>; // producción esperando convoy en sistemas alejados
   orders?: { turn: number; ids: string[]; dia?: string; ia: boolean };
   log: { turn: number; text: string; vis: boolean }[];
 }
 const units = (b: Bag) => Object.values(b).reduce((a: number, v) => a + (v ?? 0), 0);
-export const costIn = (f: Rival, u: number): Bag => Object.fromEntries(Object.entries(MIX[f]).map(([k, w]) => [k, Math.round((u * (w ?? 0)) / 10) * 10]));
+// (se lee al usarla: flotas.ts y este módulo se importan en ciclo)
+export const costIn = (f: Rival, u: number): Bag => Object.fromEntries(Object.entries(CIVIL_MIX[f]).map(([k, w]) => [k, Math.round((u * (w ?? 0)) / 10) * 10]));
 const canAfford = (s: RState, c: Bag) => Object.entries(c).every(([k, v]) => (s.res[k as GRes] ?? 0) >= (v ?? 0));
 const spend = (s: RState, c: Bag) => Object.entries(c).forEach(([k, v]) => (s.res[k as GRes] = (s.res[k as GRes] ?? 0) - (v ?? 0)));
 const gain = (s: RState, c: Bag) => Object.entries(c).forEach(([k, v]) => (s.res[k as GRes] = (s.res[k as GRes] ?? 0) + (v ?? 0)));
@@ -84,11 +96,71 @@ export function rv(g: GState): Record<Rival, RState> {
   }
   return x.rv;
 }
-export const incomeOf = (g: GState, f: Rival) => Math.round(ownSys(g, f).reduce((a, s) => a + (0.35 + s.wealth / 180) * ECO, 0));
+const sysIncome = (s: { wealth: number }) => (0.35 + s.wealth / 180) * ECO;
+export const incomeOf = (g: GState, f: Rival) => Math.round(ownSys(g, f).reduce((a, s) => a + sysIncome(s), 0));
 export const upkeepOf = (g: GState, f: Rival) =>
   fl(g)
     .patrols.filter((p) => p.fac === f)
-    .reduce((a, p) => a + p.str * UPKEEP_STR, 0) + ownSys(g, f).reduce((a, s) => a + Math.max(0, garrisonOf(g, s.id) - 2) * UPKEEP_GAR, 0);
+    .reduce((a, p) => a + (p.civil ? UPKEEP_CIVIL : p.str * UPKEEP_STR), 0) + ownSys(g, f).reduce((a, s) => a + Math.max(0, garrisonOf(g, s.id) - 2) * UPKEEP_GAR, 0);
+/** Saltos desde el astillero propio más cercano. */
+export function yardHops(g: GState, f: Rival): Map<string, number> {
+  const gal = galaxy(g);
+  const starts = Object.keys(rv(g)[f].yards).filter((id) => ownerOf(g, id) === f);
+  const d = new Map<string, number>(starts.map((id) => [id, 0]));
+  let front = starts;
+  while (front.length) {
+    const next: string[] = [];
+    for (const a of front)
+      for (const l of gal.adj[a]) {
+        const b = other(l, a);
+        if (d.has(b)) continue;
+        d.set(b, d.get(a)! + 1);
+        next.push(b);
+      }
+    front = next;
+  }
+  return d;
+}
+/** Astillero propio más cercano a un sistema. */
+function nearestYard(g: GState, f: Rival, to: string): string | null {
+  const d = hopsFrom(g, to);
+  return (
+    Object.keys(rv(g)[f].yards)
+      .filter((id) => ownerOf(g, id) === f && d.has(id))
+      .sort((a, b) => d.get(a)! - d.get(b)! || a.localeCompare(b))[0] ?? null
+  );
+}
+/** Zona de recogida de un convoy: su sistema y los propios a 2 saltos. */
+function reach(g: GState, home: string): string[] {
+  const own = ownerOf(g, home);
+  return [...hopsFrom(g, home)].filter(([id, d]) => d <= 2 && ownerOf(g, id) === own).map(([id]) => id);
+}
+/** Un paso por la ruta más corta (todas las rutas). */
+function step(g: GState, from: string, to: string): string {
+  if (from === to) return to;
+  const d = hopsFrom(g, to);
+  const opts = nbrs(g, from).filter((n) => d.has(n));
+  return opts.sort((a, b) => d.get(a)! - d.get(b)! || a.localeCompare(b))[0] ?? from;
+}
+export const hullName = (f: Rival, i: number) => ENEMY_HULLS[f][i]?.name ?? 'nave';
+export const fleetDesc = (p: Patrol) => {
+  if (p.civil) return p.civil === 'colonia' ? 'nave colonia' : `convoy (${Math.round(p.cargo ?? 0)} a bordo)`;
+  const c: Record<number, number> = {};
+  for (const h of p.hulls ?? []) c[h] = (c[h] ?? 0) + 1;
+  return Object.entries(c)
+    .sort((a, b) => +b[0] - +a[0])
+    .map(([h, n]) => `${n}× ${hullName(p.fac as Rival, +h)}`)
+    .join(', ');
+};
+const strOf = (f: Rival, hulls: number[]) => hulls.reduce((a, h) => a + (ENEMY_HULLS[f][h]?.str ?? 1), 0);
+/** Lanza una nave colonia hacia un sistema libre (desde el astillero más cercano). La usa también agentes.ts. */
+export function launchColony(g: GState, f: Rival, target: string): Patrol | null {
+  const from = nearestYard(g, f, target) ?? ownSys(g, f).sort((a, b) => (hopsFrom(g, target).get(a.id) ?? 99) - (hopsFrom(g, target).get(b.id) ?? 99))[0]?.id;
+  if (!from) return null;
+  const p: Patrol = { id: `pc${f[0]}${g.turn}${fl(g).next++}`, fac: f, at: from, str: 0, civil: 'colonia', dest: target };
+  fl(g).patrols.push(p);
+  return p;
+}
 const nbrs = (g: GState, id: string) => galaxy(g).adj[id].map((l) => other(l, id));
 
 // ───────── el menú de acciones legales ─────────
@@ -114,24 +186,27 @@ export function rivalMenu(g: GState, f: Rival): Act[] {
     .forEach(({ x, v }) =>
       add({ id: `guarnicion:${x.id}`, kind: 'guarnicion', target: x.id, text: `+1 de guarnición en ${x.name} (tiene ${garrisonOf(g, x.id)})`, score: 1 + v + t.paranoia / 25 + t.honor / 60 }),
     );
-  // flotas nuevas desde un astillero
-  const pats = fl(g).patrols.filter((p) => p.fac === f);
+  // flotas nuevas desde un astillero: dos naves de la clase que elija (los cruceros piden astillero de nivel 2)
+  const pats = fl(g).patrols.filter((p) => p.fac === f && !p.civil);
   const yards = Object.entries(s.yards).filter(([id]) => ownerOf(g, id) === f);
+  const topLvl = Math.max(0, ...yards.map(([, l]) => l));
   const fleetCap = 3 + yards.reduce((a, [, l]) => a + 2 * l, 0);
-  if (pats.length < fleetCap)
-    yards
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 2)
-      .forEach(([id, lvl]) =>
-        add({
-          id: `flota:${id}`,
-          kind: 'flota',
-          target: id,
-          text: `botar una flota de fuerza ${2 + lvl} en el astillero de ${gal.byId[id].name}`,
-          score: 1.5 + t.agresion / 20 + t.ambicion / 40 + (war ? 1.5 : 0) - pats.length / 6,
-        }),
-      );
-  // reforzar las flotas más flojas que estén en casa
+  const best = yards.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
+  if (best && pats.length < fleetCap)
+    for (let h = 0; h <= Math.min(2, best[1]); h++) {
+      const hs = ENEMY_HULLS[f][h];
+      add({
+        id: `flota:${best[0]}:${h}`,
+        kind: 'flota',
+        target: best[0],
+        cls: h,
+        u: 4 * ECO + 2 * hs.str * HULL_U,
+        text: `botar 2× ${hs.name} (fuerza ${2 * hs.str}) en el astillero de ${gal.byId[best[0]].name}`,
+        score: 1.5 + t.agresion / 20 + t.ambicion / 40 + (war ? 1.5 : 0) - pats.length / 6 + h * (t.ambicion / 100 - 0.2),
+      });
+    }
+  // añadir una nave a una flota que esté en casa
+  const addH = Math.min(2, topLvl);
   pats
     .filter((p) => !p.goal && p.str < PATROL_MAX && ownerOf(g, p.at) === f)
     .sort((a, b) => a.str - b.str || a.id.localeCompare(b.id))
@@ -141,10 +216,32 @@ export function rivalMenu(g: GState, f: Rival): Act[] {
         id: `reforzar:${p.id}`,
         kind: 'reforzar',
         target: p.id,
-        text: `+1 de fuerza a la flota de ${gal.byId[p.at].name} (fuerza ${p.str})`,
+        cls: addH,
+        u: ENEMY_HULLS[f][addH].str * HULL_U,
+        text: `añadir 1× ${hullName(f, addH)} a la flota de ${gal.byId[p.at].name} (${fleetDesc(p)})`,
         score: 1 + t.agresion / 30 + (p.str < 3 ? 1 : 0) - p.str / 5,
       }),
     );
+  // mover flotas ociosas a las fronteras más calientes que no tengan ninguna
+  const hot = own
+    .filter((x) => nbrs(g, x.id).some((n) => (ownerOf(g, n) === 'anarquia' && war) || (ownerOf(g, n) !== f && RIVALS.includes(ownerOf(g, n) as Rival))))
+    .filter((x) => !pats.some((p) => p.at === x.id || p.dest === x.id))
+    .sort((a, b) => +nbrs(g, b.id).some((n) => ownerOf(g, n) === 'anarquia') - +nbrs(g, a.id).some((n) => ownerOf(g, n) === 'anarquia') || a.id.localeCompare(b.id))
+    .slice(0, 2);
+  const idle = pats.filter((p) => !p.goal && !p.dest && ownerOf(g, p.at) === f);
+  for (const x of hot) {
+    const d = hopsFrom(g, x.id);
+    const p = idle.filter((q) => d.has(q.at) && !out.some((a) => a.id.startsWith(`mover:${q.id}:`))).sort((a, b) => d.get(a.at)! - d.get(b.at)! || a.id.localeCompare(b.id))[0];
+    if (p)
+      add({
+        id: `mover:${p.id}:${x.id}`,
+        kind: 'mover',
+        target: x.id,
+        fleet: p.id,
+        text: `mover la flota de ${gal.byId[p.at].name} (${fleetDesc(p)}) a la frontera de ${x.name} (${d.get(p.at)} saltos)`,
+        score: 1 + t.paranoia / 30 + (war ? 1 : 0),
+      });
+  }
   // astilleros
   const yardSite = own
     .filter((x) => (s.yards[x.id] ?? 0) < 3)
@@ -173,9 +270,10 @@ export function rivalMenu(g: GState, f: Rival): Act[] {
   for (const x of own) for (const n of nbrs(g, x.id)) if (ownerOf(g, n) === 'libre' && !gal.byId[n].capital && (g.turn >= 40 || gal.byId[n].region !== 'anarquia')) free.add(n);
   // cada colonia cuesta más cuanto mayor es el imperio, y entre colonia y colonia hay un respiro
   const colU = Math.round(ACT.colonizar.units * (1 + own.length / 30));
-  if (g.turn - (s.lastCol ?? -9) >= COL_GAP)
+  const flying = fl(g).patrols.filter((p) => p.fac === f && p.civil === 'colonia');
+  if (g.turn - (s.lastCol ?? -9) >= COL_GAP && flying.length < COLONY_MAX)
     [...free]
-      .filter((id) => !fl(g).fleets.some((x) => x.at === id && armada(x) > 0) && !garrisonOf(g, id))
+      .filter((id) => !fl(g).fleets.some((x) => x.at === id && armada(x) > 0) && !garrisonOf(g, id) && !flying.some((p) => p.dest === id))
       .sort((a, b) => gal.byId[b].wealth - gal.byId[a].wealth || a.localeCompare(b))
       .slice(0, 2)
       .forEach((id) =>
@@ -184,8 +282,26 @@ export function rivalMenu(g: GState, f: Rival): Act[] {
           kind: 'colonizar',
           target: id,
           u: colU,
-          text: `colonizar ${gal.byId[id].name} (riqueza ${gal.byId[id].wealth})`,
+          text: `enviar una nave colonia a ${gal.byId[id].name} (riqueza ${gal.byId[id].wealth})`,
           score: 1 + t.ambicion / 20 + t.codicia / 40 + gal.byId[id].wealth / 50,
+        }),
+      );
+  // convoyes: recogen lo que se acumula en los sistemas alejados de sus astilleros (su sistema y los de alrededor)
+  const convoys = fl(g).patrols.filter((p) => p.fac === f && p.civil === 'convoy');
+  if (convoys.length < 2 + 2 * yards.length)
+    Object.keys(s.stock ?? {})
+      .filter((id) => ownerOf(g, id) === f && !convoys.some((p) => p.home && reach(g, p.home).includes(id)))
+      .map((id) => ({ id, v: reach(g, id).reduce((a, x) => a + (s.stock?.[x] ?? 0), 0) }))
+      .filter((x) => x.v >= 5 * ECO)
+      .sort((a, b) => b.v - a.v || a.id.localeCompare(b.id))
+      .slice(0, 2)
+      .forEach(({ id, v }) =>
+        add({
+          id: `convoy:${id}`,
+          kind: 'convoy',
+          target: id,
+          text: `botar un convoy para ${gal.byId[id].name}: hay ${Math.round(v)} sin recoger en la zona`,
+          score: 2 + v / (5 * ECO) + t.codicia / 30,
         }),
       );
   add({ id: 'ahorrar', kind: 'ahorrar', text: 'ahorrar: no gastar este turno', score: 0.5 + t.codicia / 40 });
@@ -203,16 +319,29 @@ function apply(g: GState, f: Rival, a: Act, vis: Set<string>): string | null {
       g.garrison[a.target!] = Math.min(8, garrisonOf(g, a.target!) + 1);
       return `${L} refuerza la guarnición de ${gal.byId[a.target!].name}.`;
     case 'flota': {
-      const lvl = s.yards[a.target!] ?? 1;
-      const p: Patrol = { id: `pr${f[0]}${g.turn}${fl(g).next++}`, fac: f, at: a.target!, str: 2 + lvl };
+      const hulls = [a.cls ?? 0, a.cls ?? 0];
+      const p: Patrol = { id: `pr${f[0]}${g.turn}${fl(g).next++}`, fac: f, at: a.target!, str: strOf(f, hulls), hulls };
       fl(g).patrols.push(p);
-      return `${L} bota una flota de fuerza ${p.str} en ${gal.byId[a.target!].name}.`;
+      return `⚓ ${L} bota 2× ${hullName(f, a.cls ?? 0)} en ${gal.byId[a.target!].name}.`;
     }
     case 'reforzar': {
       const p = fl(g).patrols.find((x) => x.id === a.target);
       if (!p) return null;
-      p.str = Math.min(PATROL_MAX, p.str + 1);
-      return `${L} refuerza su flota de ${gal.byId[p.at].name} (fuerza ${p.str}).`;
+      p.hulls = [...(p.hulls ?? enemyFleet(f, p.str)), a.cls ?? 0];
+      p.str = strOf(f, p.hulls);
+      return `🔧 ${L} añade 1× ${hullName(f, a.cls ?? 0)} a su flota de ${gal.byId[p.at].name} (fuerza ${p.str}).`;
+    }
+    case 'mover': {
+      const p = fl(g).patrols.find((x) => x.id === a.fleet);
+      if (!p || p.goal) return null;
+      p.dest = a.target;
+      return `➜ ${L} manda su flota de ${gal.byId[p.at].name} a la frontera de ${gal.byId[a.target!].name}.`;
+    }
+    case 'convoy': {
+      const from = nearestYard(g, f, a.target!);
+      if (!from) return null;
+      fl(g).patrols.push({ id: `pv${f[0]}${g.turn}${fl(g).next++}`, fac: f, at: from, str: 0, civil: 'convoy', home: a.target, dest: a.target, cargo: 0 });
+      return `📦 ${L} bota un convoy para recoger la producción de ${gal.byId[a.target!].name}.`;
     }
     case 'astillero':
       s.yards[a.target!] = (s.yards[a.target!] ?? 0) + 1;
@@ -224,13 +353,13 @@ function apply(g: GState, f: Rival, a: Act, vis: Set<string>): string | null {
       emp(g).foe[f] = (emp(g).foe[f] ?? 0) + 1;
       return `⚙ ${L} alcanza el nivel tecnológico ${emp(g).foe[f]}: sus naves son más duras.`;
     }
-    case 'colonizar':
+    case 'colonizar': {
       if (ownerOf(g, a.target!) !== 'libre') return null;
-      g.owner[a.target!] = f as Fac;
-      g.garrison[a.target!] = 1;
+      const p = launchColony(g, f, a.target!);
+      if (!p) return null;
       s.lastCol = g.turn;
-      if (g.explored.includes(a.target!) && seen) g.known[a.target!] = f as Fac;
-      return `🚩 ${L} coloniza ${gal.byId[a.target!].name}.`;
+      return `🚩 ${L} envía una nave colonia desde ${gal.byId[p.at].name} hacia ${gal.byId[a.target!].name}.`;
+    }
     case 'ahorrar':
       return null;
   }
@@ -265,17 +394,35 @@ export function rivalsTurn(g: GState, vis: Set<string>): string[] {
   for (const f of RIVALS) {
     const s = all[f];
     if (!ownSys(g, f).length) continue;
-    s.inc = incomeOf(g, f);
+    // las flotas de antes (solo «fuerza») pasan a tener naves de verdad
+    for (const p of fl(g).patrols) if (p.fac === f && !p.civil && !p.hulls) p.hulls = enemyFleet(f, p.str);
+    // producción: lo cercano a un astillero entra al tesoro; en lo alejado, la mitad espera a un convoy
+    const yh = yardHops(g, f);
+    const stock = (s.stock ??= {});
+    let direct = 0;
+    for (const x of ownSys(g, f)) {
+      const v = sysIncome(x);
+      if ((yh.get(x.id) ?? 99) > REMOTE) {
+        direct += v / 2;
+        stock[x.id] = Math.min(12 * v, (stock[x.id] ?? 0) + v / 2);
+      } else direct += v;
+    }
+    for (const id of Object.keys(stock)) if (ownerOf(g, id) !== f) delete stock[id];
+    s.inc = Math.round(direct);
     s.upkeep = upkeepOf(g, f);
     gain(s, costIn(f, s.inc));
     spend(s, costIn(f, s.upkeep));
+    notes.push(...moveFleets(g, f, vis));
     // en números rojos: desmantelan naves
     if (units(s.res) < 0 || Object.values(s.res).some((v) => (v ?? 0) < -10 * ECO)) {
       const p = fl(g)
-        .patrols.filter((x) => x.fac === f && !x.goal)
+        .patrols.filter((x) => x.fac === f && !x.goal && !x.civil)
         .sort((a, b) => b.str - a.str)[0];
       if (p) {
-        p.str -= 1;
+        if (p.hulls?.length) {
+          p.hulls = [...p.hulls].sort((a, b) => a - b).slice(1);
+          p.str = strOf(f, p.hulls);
+        } else p.str -= 1;
         if (p.str <= 0) fl(g).patrols = fl(g).patrols.filter((x) => x !== p);
         s.log = [...s.log, { turn: g.turn, text: `Sin fondos: ${LEADER[f].name} desmantela naves.`, vis: false }].slice(-30);
       }
@@ -295,6 +442,93 @@ export function rivalsTurn(g: GState, vis: Set<string>): string[] {
       s.log = [...s.log, { turn: g.turn, text, vis: seen }].slice(-30);
       if (seen && (a.kind === 'colonizar' || a.kind === 'astillero' || text.startsWith('⚙'))) notes.push(`🏛 ${text}`);
       if (a.kind === 'colonizar') log(g, 'imperio', text);
+    }
+  }
+  return notes;
+}
+
+/** Colonias, convoyes y flotas con rumbo: un salto por turno. */
+function moveFleets(g: GState, f: Rival, vis: Set<string>): string[] {
+  const gal = galaxy(g);
+  const s = rv(g)[f];
+  const notes: string[] = [];
+  const L = LEADER[f].name;
+  const note = (text: string, seen: boolean) => {
+    s.log = [...s.log, { turn: g.turn, text, vis: seen }].slice(-30);
+    if (seen) notes.push(`🏛 ${text}`);
+  };
+  for (const p of [...fl(g).patrols]) {
+    if (p.fac !== f || p.goal) continue;
+    if (p.civil === 'colonia') {
+      const t = p.dest!;
+      if (p.at !== t) {
+        p.at = step(g, p.at, t);
+        if (p.at !== t) continue;
+      }
+      const ok = (id: string) => ownerOf(g, id) === 'libre' && !garrisonOf(g, id) && !gal.byId[id].capital && !fl(g).fleets.some((x) => x.at === id && armada(x) > 0);
+      if (!ok(t)) {
+        // ocupado: busca otro sistema libre cerca; si no hay, se pierde
+        const alt = [...hopsFrom(g, t)].filter(([id, d]) => d <= 2 && ok(id)).sort((x, y) => x[1] - y[1] || x[0].localeCompare(y[0]))[0];
+        if (alt) {
+          p.dest = alt[0];
+          continue;
+        }
+      }
+      fl(g).patrols = fl(g).patrols.filter((x) => x !== p);
+      if (ok(t)) {
+        g.owner[t] = f as Fac;
+        g.garrison[t] = 1;
+        if (vis.has(t)) g.known[t] = f as Fac;
+        note(`🚩 La nave colonia de ${L} llega a ${gal.byId[t].name} y lo coloniza.`, vis.has(t));
+        log(g, 'imperio', `${L} coloniza ${gal.byId[t].name}.`);
+      } else note(`La nave colonia de ${L} encuentra ${gal.byId[t].name} ocupado y se pierde en el vacío.`, false);
+      continue;
+    }
+    if (p.civil === 'convoy') {
+      const stock = (s.stock ??= {});
+      if (!p.home || ownerOf(g, p.home) !== f) {
+        // su sistema ya no es suyo: busca otro que espere convoy, o se desguaza
+        const next = Object.entries(stock)
+          .filter(([id]) => !fl(g).patrols.some((q) => q !== p && q.civil === 'convoy' && q.home === id))
+          .sort((a, b) => b[1] - a[1])[0];
+        if (!next) {
+          fl(g).patrols = fl(g).patrols.filter((x) => x !== p);
+          continue;
+        }
+        p.home = next[0];
+        p.dest = p.home;
+      }
+      if (p.at === p.dest) {
+        if (p.at === p.home && !(p.cargo ?? 0)) {
+          // carga lo de su zona (su sistema y lo que haya a 2 saltos)
+          let room = CONVOY_CAP;
+          for (const id of reach(g, p.home)) {
+            const take = Math.min(room, stock[id] ?? 0);
+            stock[id] = (stock[id] ?? 0) - take;
+            room -= take;
+          }
+          p.cargo = CONVOY_CAP - room;
+          p.dest = nearestYard(g, f, p.home) ?? p.home;
+        } else {
+          gain(s, costIn(f, p.cargo ?? 0));
+          p.cargo = 0;
+          p.dest = p.home;
+        }
+        continue;
+      }
+      p.at = step(g, p.at, p.dest!);
+      continue;
+    }
+    if (p.dest) {
+      if (ownerOf(g, p.dest) !== f) {
+        p.dest = undefined;
+        continue;
+      }
+      p.at = step(g, p.at, p.dest);
+      if (p.at === p.dest) {
+        p.dest = undefined;
+        note(`⚓ La flota de ${L} (${fleetDesc(p)}) toma posición en ${gal.byId[p.at].name}.`, vis.has(p.at));
+      }
     }
   }
   return notes;
@@ -328,7 +562,12 @@ export function empireSnapshot(g: GState, f: Rival) {
     astilleros: Object.entries(s.yards).map(([id, l]) => `${gal.byId[id].name} (nivel ${l})`),
     flotas: fl(g)
       .patrols.filter((p) => p.fac === f)
-      .map((p) => `fuerza ${p.str} en ${gal.byId[p.at].name}${p.goal ? ' (en misión)' : ''}`),
+      .map((p) => `${fleetDesc(p)}${p.civil ? '' : ` (fuerza ${p.str})`} en ${gal.byId[p.at].name}${p.goal ? ' (en misión)' : ''}${p.dest ? ` → ${gal.byId[p.dest].name}` : ''}`),
+    produccion_esperando_convoy: Object.fromEntries(
+      Object.entries(s.stock ?? {})
+        .filter(([, v]) => v >= ECO)
+        .map(([id, v]) => [gal.byId[id].name, Math.round(v)]),
+    ),
     guarnicion_total: own.reduce((a, x) => a + garrisonOf(g, x.id), 0),
     nivel_tecnologico: emp(g).foe[f] ?? 0,
     en_guerra_con_los_anarquistas: !atPeace(f, g),
@@ -349,7 +588,7 @@ export async function councilTurn(onDone?: (f: Rival) => void): Promise<void> {
     const menu = rivalMenu(g1, f);
     const r = await ask(
       `Estás en Warhammer 40.000, en la Gran Cruzada de The Anarchist Wind. Eres el CONSEJO DE MANDO de ${LEADER[f].name} (${LEADER[f].title}). Carácter: ${LEADER[f].persona}
-Gobiernas tu imperio entero: tesoro, guarniciones, flotas, astilleros, investigación y colonias. Decide como lo haría tu personaje, según tus rasgos, tu agenda, tu rencor y tu plan estratégico. Cuida el tesoro: cada punto de fuerza de flota cuesta ${UPKEEP_STR} por turno de mantenimiento y si te quedas sin fondos desmantelas naves. Elige de 0 a ${MAX_ACTS} acciones de la lista (por su id, en el orden en que quieres pagarlas; solo se hacen las que puedas pagar) y da tu orden del día: 1 o 2 frases, en tu estilo, en español, sin nombres de personas reales.
+Gobiernas tu imperio entero: tesoro, guarniciones, flotas (qué clases de nave botas y adónde las mandas), astilleros, investigación, naves colonia y convoyes (la mitad de lo que producen los sistemas alejados de tus astilleros espera a que un convoy lo recoja; tus naves civiles pueden ser interceptadas). Decide como lo haría tu personaje, según tus rasgos, tu agenda, tu rencor y tu plan estratégico. Cuida el tesoro: cada punto de fuerza de flota cuesta ${UPKEEP_STR} por turno de mantenimiento y si te quedas sin fondos desmantelas naves. Elige de 0 a ${MAX_ACTS} acciones de la lista (por su id, en el orden en que quieres pagarlas; solo se hacen las que puedas pagar) y da tu orden del día: 1 o 2 frases, en tu estilo, en español, sin nombres de personas reales.
 Responde SOLO con JSON: {"acciones":["id", ...],"orden_del_dia":"..."}`,
       { tu_personalidad: personaContext(g1, f), tu_imperio: empireSnapshot(g1, f), acciones_legales: menu.map((a) => ({ id: a.id, accion: ACT[a.kind].name, detalle: a.text, coste: a.cost })) },
     );
@@ -368,6 +607,7 @@ Responde SOLO con JSON: {"acciones":["id", ...],"orden_del_dia":"..."}`,
 export function rivalIntel(g: GState, f: Rival) {
   const s = rv(g)[f];
   const spied = esp(g).spies.some((x) => ownerOf(g, x.at) === f);
+  const vis = visibleSet(g);
   return {
     spied,
     res: s.res,
@@ -378,5 +618,6 @@ export function rivalIntel(g: GState, f: Rival) {
     ia: s.orders?.ia,
     log: spied ? s.log.slice(-8) : s.log.filter((l) => l.vis).slice(-5),
     tech: emp(g).foe[f] ?? 0,
+    fleets: fl(g).patrols.filter((p) => p.fac === f && (spied || vis.has(p.at))),
   };
 }
