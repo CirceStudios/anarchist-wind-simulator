@@ -432,11 +432,20 @@ export const deleteLegion = (id: string) =>
     if (l.fleet) return 'Desembárcala antes.';
     gu(g).legions = gu(g).legions.filter((x) => x !== l);
   });
+/** ¿Lleva vehículos, ingenios o monstruos (artillería y apoyo pesado)? */
+export const needsHeavy = (l: Legion) =>
+  l.entries.some((e) => {
+    const k = SHEETS().find((x) => x.key === e.key)?.keywords ?? [];
+    return k.includes('VEHICLE') || (k.includes('MONSTER') && !k.includes('CHARACTER'));
+  });
+/** ¿Hay una fábrica de armamento pesado en Roca Negra? */
+export const heavyFactory = (g: GState) => Object.entries(eco(g).inst).some(([k, list]) => k.startsWith(`${galaxy(g).home}:`) && list.some((i) => i.k === 'pesada'));
 export function recruitBlock(g: GState, l: Legion): string | null {
   if (l.recruited) return 'Ya está reclutada.';
   const err = legionErrors(l);
   if (err.length) return err[0];
   if (ownerOf(g, galaxy(g).home) !== 'anarquia') return 'Sin Roca Negra no hay dónde reclutar.';
+  if (needsHeavy(l) && !heavyFactory(g)) return 'Vehículos, monstruos y artillería necesitan una Fábrica de armamento pesado en Roca Negra.';
   if (eco(g).labor < legionLabor(l)) return `Necesitas ${legionLabor(l).toLocaleString('es-ES')} de mano de obra libre.`;
   return canPay(g, legionCost(l)) ? null : `Necesitas ${bagText(legionCost(l))}.`;
 }

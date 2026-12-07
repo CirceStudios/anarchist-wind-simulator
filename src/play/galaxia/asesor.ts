@@ -345,13 +345,13 @@ export async function adviseTurn(notes: string[]): Promise<string> {
   const text = await ask(
     {
       modo: full
-        ? 'EXHAUSTIVO: es el comienzo de la campaña. Explica con detalle (4 a 6 frases) qué hacer este turno y por qué, repasando los asuntos más importantes uno a uno, y enseña de paso cómo funciona lo que menciones.'
-        : 'BREVE: el Rey ya sabe jugar. Una o dos frases, solo lo más urgente o lo más rentable ahora mismo.',
+        ? 'PRINCIPIO DE CAMPAÑA: máximo 3 frases cortas y 50 palabras en total. Lo más importante que hacer este turno y por qué, concreto y con números. Nada de repasar todo: el Rey deja de escuchar al minuto.'
+        : 'BREVE: una sola frase de máximo 25 palabras con lo más urgente o lo más rentable ahora mismo.',
       asuntos: alertLines(g0).slice(0, full ? 10 : 4),
       lo_que_acaba_de_pasar: notes.slice(0, 12),
       estado_de_la_cruzada: galaxySnapshot(),
     },
-    full ? 600 : 220,
+    full ? 220 : 120,
   );
   const g = gstate();
   if (!g) return '';

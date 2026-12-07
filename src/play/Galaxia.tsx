@@ -110,7 +110,8 @@ import {
 } from './galaxia/obras';
 import type { God } from './templo';
 import { pendingCalls, resolveDoctrines, unwritten, writeCall } from './galaxia/diplomacia';
-import { commandAgents } from './galaxia/agentes';
+import { commandAgents, pendingAgents } from './galaxia/agentes';
+import { DecisionModals, type Delib } from './TurnoModals';
 import { adviseTurn, turboDone, wantsAdvice } from './galaxia/asesor';
 import TurboTutorial from './TurboTutorial';
 import CogitadorGalaxia from './CogitadorGalaxia';
@@ -1962,6 +1963,8 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
   };
   // cruzada nueva → turbotutorial (siempre, en cada cruzada nueva); cruzada empezada → informe de situación de la Cogitadora
   const [informe, setInforme] = useState(false);
+  const [delib, setDelib] = useState<Delib | null>(null);
+  const [won, setWon] = useState<ReturnType<typeof pol>['missions']>([]);
   useEffect(() => {
     const g0 = gstate() as (GState & { tuto?: boolean }) | null;
     if (!g0) return;
@@ -2121,6 +2124,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
       {viewNaval && <NavalViewer rec={viewNaval} onClose={() => setViewNaval(null)} />}
       {!tour && !sys && !fleet && !lane && <PrimerosPasos g={g} onNotes={(n) => setNotes(n)} />}
       {informe && !turbo && <InformeSituacion g={g} onClose={() => setInforme(false)} />}
+      <DecisionModals g={g} delib={delib} won={won} onWon={() => setWon([])} quiet={turbo || informe || empireo} onEmpireo={() => setEmpireo(true)} />
       {turbo && (
         <TurboTutorial
           ui={{ sys, fleet, empireo, comms, cog: cogOpen, gob: gobierno, war: guerra }}
@@ -2246,7 +2250,14 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
           <div className="ml-auto flex items-center gap-1">
             <button
               data-tour="fin"
+              disabled={!!delib}
               onClick={() => {
+                if (delib) return;
+                const activeBefore = new Set(
+                  pol(g)
+                    .missions.filter((m) => m.state === 'activa')
+                    .map((m) => m.id),
+                );
                 const before = fl(g).naval?.length ?? 0;
                 const last = fl(g).naval?.[before - 1]?.id;
                 const n = endTurn();
@@ -2254,6 +2265,8 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                 const from = last ? all.findIndex((r) => r.id === last) + 1 : 0;
                 setFreshNaval(all.slice(from));
                 setNotes(n);
+                const won = pol(g).missions.filter((m) => m.state === 'cumplida' && activeBefore.has(m.id));
+                if (won.length) setWon(won);
                 // la Cogitadora aconseja (exhaustiva al principio, breve después) y lo dice en voz alta
                 if (wantsAdvice(g))
                   void adviseTurn(n).then((t) => {
@@ -2262,18 +2275,31 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                     speak(t, 'cogitador');
                   });
                 // tras el turno, DeepSeek escribe las llamadas entrantes y decide las doctrinas enemigas
+                // y el turno no termina hasta que los imperios han deliberado (se ve en la ventana de deliberación)
+                const pend = pendingAgents(g);
+                const st: Delib = { calls: unwritten(g).length ? 'run' : 'ok', docs: 'run', facs: Object.fromEntries(pend.map((f) => [f, 'run' as const])) };
+                setDelib({ ...st });
+                const upd = (f: (d: Delib) => void) => setDelib((d) => (d ? (f(d), { ...d, facs: { ...d.facs } }) : d));
                 void (async () => {
-                  for (const c of unwritten(g)) await writeCall(c.id);
-                  const d = await resolveDoctrines();
-                  if (d.length) setNotes((x) => [...x, ...d]);
-                  const a = await commandAgents();
-                  if (a.length) setNotes((x) => [...x, ...a]);
-                  if (await writeAssembly()) setGobierno(true);
+                  const t0 = Date.now();
+                  try {
+                    for (const c of unwritten(g)) await writeCall(c.id);
+                    upd((d) => (d.calls = 'ok'));
+                    const d = await resolveDoctrines();
+                    upd((x) => (x.docs = 'ok'));
+                    if (d.length) setNotes((x) => [...x, ...d]);
+                    const a = await commandAgents((f) => upd((x) => (x.facs[f] = 'ok')));
+                    if (a.length) setNotes((x) => [...x, ...a]);
+                    if (await writeAssembly()) setGobierno(true);
+                  } finally {
+                    await new Promise((r) => setTimeout(r, Math.max(0, 1500 - (Date.now() - t0))));
+                    setDelib(null);
+                  }
                 })();
               }}
-              className="mr-2 rounded-lg bg-red-700 px-3 py-1 font-display text-[12px] font-bold uppercase tracking-wider hover:bg-red-600"
+              className="mr-2 rounded-lg bg-red-700 px-3 py-1 font-display text-[12px] font-bold uppercase tracking-wider hover:bg-red-600 disabled:cursor-wait disabled:opacity-50"
             >
-              Fin de turno ▸
+              {delib ? 'Los imperios deliberan…' : 'Fin de turno ▸'}
             </button>
             <button
               onClick={() => {

@@ -575,6 +575,12 @@ export function generateGalaxy(seed: number): Galaxy {
     },
     ...home.bodies.slice(0, 3).map((b, i) => ({ ...b, id: `h${i}`, orbit: 118 + i * 34, name: b.kind === 'planeta' || b.kind === 'gigante' ? `Roca Negra ${ROMAN[i + 2]}` : b.name })),
   ];
+  // el sector principal siempre tiene una veta rica en oro (si no, la bancarrota llega sola)
+  {
+    const rich = home.bodies.find((b) => b.id.startsWith('h') && (b.kind === 'asteroides' || (b.kind === 'planeta' && b.habit < 35)));
+    if (rich) rich.gold = Math.max(rich.gold, 72);
+    else home.bodies[0].gold = Math.max(home.bodies[0].gold, 65);
+  }
 
   // rutas: dentro de un sector, todos los vecinos naturales; ENTRE sectores, solo uno o dos pasos (cuellos de botella)
   const pairs = new Map<number, number[]>();

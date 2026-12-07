@@ -585,7 +585,9 @@ function situation(g: GState, f: Rival) {
   };
 }
 /** Tras el turno: cada mando con plan nuevo lo revisa con DeepSeek (elige entre las opciones legales y da su orden del día). */
-export async function commandAgents(): Promise<string[]> {
+/** Facciones cuyo mando estratégico (DeepSeek) aún tiene que decidir este turno. */
+export const pendingAgents = (g: GState) => [...ag(g).pend];
+export async function commandAgents(onDone?: (f: string) => void): Promise<string[]> {
   const g0 = gstate();
   if (!g0 || !ag(g0).pend.length) return [];
   const notes: string[] = [];
@@ -597,6 +599,7 @@ export async function commandAgents(): Promise<string[]> {
     const plan = a1.plan[f];
     if (!plan || !cs.length) {
       a1.pend = a1.pend.filter((x) => x !== f);
+      onDone?.(f);
       continue;
     }
     const r = await ask(
@@ -631,6 +634,7 @@ Responde SOLO con JSON: {"opcion":"id","orden_del_dia":"...","razon":"una frase"
     fin.ia = !!r;
     if (dia) fin.dia = dia;
     save();
+    onDone?.(f);
   }
   return notes;
 }

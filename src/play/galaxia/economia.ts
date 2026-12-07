@@ -24,6 +24,9 @@ export type InstKind =
   | 'gas'
   | 'fundicion'
   | 'fabrica'
+  | 'polvorin'
+  | 'armeria'
+  | 'pesada'
   | 'estacion'
   | 'laboratorio'
   | 'centro'
@@ -201,6 +204,42 @@ export const INST: Record<InstKind, InstDef> = {
     can: (b) => (b.kind === 'planeta' || b.kind === 'estacion' ? null : 'Solo en planetas o estaciones.'),
     out: (_b, l) => ({ bienes: 3 * l }),
     eats: (l) => ({ ceramita: l }),
+  },
+  polvorin: {
+    cat: 'industria',
+    name: 'Fábrica de explosivos',
+    sign: '💥',
+    text: 'Promethium, cargas de demolición y munición pesada: explosivos para prospecciones, minas de oro y diamantes, y para la guerra. Consume ceramita.',
+    cost: { ceramita: 8, oro: 2 },
+    labor: 2,
+    urban: true,
+    can: (b) => (b.kind === 'planeta' ? null : 'Solo en planetas.'),
+    out: (_b, l) => ({ explosivos: 3 * l }),
+    eats: (l) => ({ ceramita: l }),
+  },
+  armeria: {
+    cat: 'industria',
+    name: 'Fábrica de armamento ligero',
+    sign: '🔫',
+    text: 'Bólteres, pistolas, espadas sierra y munición para la infantería: armas cada turno. Consume ceramita.',
+    cost: { ceramita: 10, oro: 3 },
+    labor: 3,
+    urban: true,
+    can: (b) => (b.kind === 'planeta' || b.kind === 'estacion' ? null : 'Solo en planetas o estaciones.'),
+    out: (_b, l) => ({ armas: 4 * l }),
+    eats: (l) => ({ ceramita: l }),
+  },
+  pesada: {
+    cat: 'industria',
+    name: 'Fábrica de armamento pesado',
+    sign: '🛡',
+    text: 'Cadenas de montaje de blindados, ingenios demoníacos y artillería. Sin ella en Roca Negra no se pueden reclutar vehículos, monstruos ni armas pesadas de apoyo. Produce algo de armamento y consume ceramita y adamantium.',
+    cost: { ceramita: 16, oro: 6, adamantium: 2 },
+    labor: 4,
+    urban: true,
+    can: (b) => (b.kind === 'planeta' ? null : 'Solo en planetas.'),
+    out: (_b, l) => ({ armas: 2 * l, explosivos: l }),
+    eats: (l) => ({ ceramita: 2 * l, adamantium: l / 2 }),
   },
   centro: {
     cat: 'ciencia',
