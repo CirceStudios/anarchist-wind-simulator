@@ -9,15 +9,25 @@ import { dip, LEADER, RIVALS, type Rival } from './diplomacia';
 import { ag } from './agentes';
 import { emp } from './empireo';
 import { statPct } from './tecnologia';
+import { addClue, traceBlock } from './enclave';
 
 type Bag = Partial<Record<GRes, number>>;
 const hasTech = (g: GState, id: string) => emp(g).techs.includes(id);
 
-export type MisKind = 'tecnologia' | 'fondos' | 'sublevar' | 'planes';
+export type MisKind = 'tecnologia' | 'fondos' | 'sublevar' | 'planes' | 'rastro';
 export const MISSION: Record<MisKind, { name: string; sign: string; text: string; turns: number; base: number; minLvl: number; xp: number }> = {
   planes: { name: 'Leer los planes', sign: '📜', text: 'Se cuela en el mando del caudillo y copia su plan en curso.', turns: 1, base: 0.7, minLvl: 0, xp: 1 },
   fondos: { name: 'Robar fondos', sign: '💰', text: 'Vacía las arcas del gobernador: oro para tu tesoro.', turns: 2, base: 0.6, minLvl: 0, xp: 2 },
   tecnologia: { name: 'Robar tecnología', sign: '🔬', text: 'Roba planos y datos: conocimiento para tu investigación en curso.', turns: 3, base: 0.5, minLvl: 1, xp: 2 },
+  rastro: {
+    name: 'Seguir el rastro pirata',
+    sign: '☠',
+    text: 'Soborna a contrabandistas y sigue el rastro del enclave pirata secreto: cada sistema rastreado da una pista (en cualquier sistema que no sea tuyo).',
+    turns: 2,
+    base: 0.65,
+    minLvl: 0,
+    xp: 1,
+  },
   sublevar: { name: 'Sublevar el sector', sign: '🔥', text: 'Arma a los descontentos: si sale bien, el sistema se rebela y deja de ser suyo.', turns: 4, base: 0.35, minLvl: 2, xp: 3 },
 };
 export const MIS_ORDER = Object.keys(MISSION) as MisKind[];
@@ -118,6 +128,7 @@ export function missionBlock(g: GState, s: Spy, k: MisKind): string | null {
   const fac = targetFac(g, s.at);
   if (s.mission) return 'Ya está en una misión.';
   if (s.path.length) return 'Aún está de viaje.';
+  if (k === 'rastro') return ownerOf(g, s.at) === 'anarquia' ? 'En tus mundos no hay contrabandistas que sobornar: ve a otro sistema.' : traceBlock(g, s.at);
   if (!fac) return 'Solo en sistemas del Imperio, los t’au o los orkos.';
   if (rankOf(s.xp) < MISSION[k].minLvl) return `Necesita rango ${RANKS[MISSION[k].minLvl]}.`;
   if (k === 'planes' && (!ag(g).plan[fac] || ag(g).plan[fac]!.done || ag(g).plan[fac]!.read)) return 'No hay ningún plan nuevo que leer.';
@@ -157,6 +168,20 @@ export function espTurn(g: GState): string[] {
     const k = s.mission.kind;
     const fac = targetFac(g, s.at);
     s.mission = undefined;
+    if (k === 'rastro') {
+      const r0 = rng((g.seed ^ Math.imul(g.turn, 6151) ^ hash(s.id + k)) >>> 0);
+      if (r0() < chance(g, s, k)) {
+        s.xp += MISSION[k].xp;
+        for (const n of addClue(g, 'espia', s.at, s.name)) note(n, true);
+      } else if (r0() < 0.25) {
+        e.spies = e.spies.filter((x) => x.id !== s.id);
+        note(`⛓ Los piratas descubren a «${s.name}» en ${gal.byId[s.at].name} y desguazan su nave.`, false);
+      } else {
+        s.xp += 1;
+        note(`🕵 «${s.name}» no saca nada en claro de los contrabandistas de ${gal.byId[s.at].name}. Puede volver a intentarlo.`, false);
+      }
+      continue;
+    }
     if (!fac) {
       note(`🕵 «${s.name}» aborta la misión: ${gal.byId[s.at].name} ya no es de ningún rival.`);
       continue;

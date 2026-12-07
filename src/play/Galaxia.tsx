@@ -127,6 +127,7 @@ import IntroCruzada from './IntroCruzada';
 import EmpireoPanel from './EmpireoPanel';
 import ComunicadorPanel from './ComunicadorPanel';
 import { BOARD_EDGE, FORMATION_INFO, TIER_INFO } from './galaxia/batallas';
+import { CLUES_NEED, en, enAnarchist, ENCLAVE, enFound, PIR_MODS, PIRATE_GOD, scanBlock, scanTrail } from './galaxia/enclave';
 import { claim, pasosState } from './galaxia/pasos';
 import { PRIMARIES } from './missions';
 import {
@@ -625,6 +626,25 @@ function GalaxyMap({
             </g>
           );
         })}
+      {/* ☠ el enclave pirata secreto, solo cuando lo has encontrado */}
+      {enFound(g) &&
+        (() => {
+          const sy = gal.byId[en(g).sys];
+          const m = Math.max(0.8, k);
+          const ax = enAnarchist(g);
+          return (
+            <g>
+              <title>{`☠ ${ENCLAVE} · ${PIRATE_GOD}, el Dios Pirata${ax ? '\n🏴 Enclave anarquista: es tuyo.' : '\nNegocia con él en el Comunicador.'}`}</title>
+              <circle cx={sy.x} cy={sy.y} r={16 * m} fill="none" stroke={ax ? '#ef4444' : '#facc15'} strokeWidth={2 * k} strokeDasharray={`${4 * k} ${3 * k}`} />
+              <text x={sy.x} y={sy.y - 18 * m} fontSize={15 * m} textAnchor="middle" style={{ pointerEvents: 'none' }}>
+                🏴‍☠️
+              </text>
+              <text x={sy.x} y={sy.y + 27 * m} fontSize={9 * m} fontWeight="bold" textAnchor="middle" fill={ax ? '#fca5a5' : '#fde68a'} style={{ pointerEvents: 'none' }}>
+                {ENCLAVE}
+              </text>
+            </g>
+          );
+        })()}
       {/* patrullas enemigas a la vista */}
       {patrols.map((p) => {
         const sy = gal.byId[p.at];
@@ -633,19 +653,24 @@ function GalaxyMap({
         const y = sy.y + 10 * Math.max(0.6, k);
         if (p.fac === 'piratas' || p.fac === 'libre') {
           const m = Math.max(0.7, k);
+          const ally = enAnarchist(g);
           // varias bandas en el mismo sistema: en fila, sin taparse
           const same = patrols.filter((q) => q.at === p.at && (q.fac === 'piratas' || q.fac === 'libre'));
           const cx = x + (same.indexOf(p) - (same.length - 1) / 2) * 20 * m;
           const cy = y - 20 * m;
           return (
             <g key={p.id}>
-              <title>{`☠ ${PATROL_NAME[p.fac]} en ${sy.name} · amenaza ${p.str}\nPara abordarlos: escuadras a bordo y al menos ${BOARD_EDGE * p.str} de Armada (superioridad).`}</title>
-              <line x1={x} y1={y} x2={cx} y2={cy} stroke="#c084fc" strokeOpacity={0.5} strokeWidth={1 * k} />
-              <circle cx={cx} cy={cy} r={9 * m} fill="#14051f" stroke="#c084fc" strokeWidth={1.6 * k} />
+              <title>
+                {ally
+                  ? `🏴 ${PATROL_NAME[p.fac]} en ${sy.name} · fuerza ${p.str}\nNavegan para ti desde que ${ENCLAVE} es anarquista.`
+                  : `☠ ${PATROL_NAME[p.fac]} en ${sy.name} · amenaza ${p.str}\nPara abordarlos: escuadras a bordo y al menos ${BOARD_EDGE * p.str} de Armada (superioridad).`}
+              </title>
+              <line x1={x} y1={y} x2={cx} y2={cy} stroke={ally ? '#ef4444' : '#c084fc'} strokeOpacity={0.5} strokeWidth={1 * k} />
+              <circle cx={cx} cy={cy} r={9 * m} fill={ally ? '#1a0505' : '#14051f'} stroke={ally ? '#ef4444' : '#c084fc'} strokeWidth={1.6 * k} />
               <text x={cx} y={cy + 4.2 * m} fontSize={12 * m} textAnchor="middle" fill="#f3e8ff" style={{ pointerEvents: 'none' }}>
                 ☠
               </text>
-              <circle cx={cx + 8 * m} cy={cy - 7 * m} r={5 * m} fill="#7e22ce" stroke="#070304" strokeWidth={0.8 * k} />
+              <circle cx={cx + 8 * m} cy={cy - 7 * m} r={5 * m} fill={ally ? '#b91c1c' : '#7e22ce'} stroke="#070304" strokeWidth={0.8 * k} />
               <text x={cx + 8 * m} y={cy - 4.6 * m} fontSize={7 * m} fontWeight="bold" textAnchor="middle" fill="#fff" style={{ pointerEvents: 'none' }}>
                 {p.str}
               </text>
@@ -2400,6 +2425,7 @@ function FleetPanel({
       )}
       <FleetWar g={g} f={f} onAssault={() => onBattle('asalto')} onWar={() => window.dispatchEvent(new Event('aw-guerra'))} />
       <FleetBattles g={g} f={f} onBattle={onBattle} />
+      <FleetPirate g={g} f={f} />
       <FleetMods g={g} f={f} />
       <FleetBomb g={g} f={f} />
       {mates.length > 0 && (
@@ -2426,6 +2452,48 @@ function FleetPanel({
         </div>
       )}
       {msg && <div className="text-sky-200">{msg}</div>}
+    </div>
+  );
+}
+
+/** ☠ Rastro del enclave pirata (naves científicas), mejoras piratas instaladas y contrato de los mercenarios. */
+function FleetPirate({ g, f }: { g: GState; f: Fleet }) {
+  const [msg, setMsg] = useState('');
+  const e = en(g);
+  const sci = (f.ships.cientifica ?? 0) > 0 && e.rumor && !enFound(g);
+  if (!sci && !f.pir?.length && f.merc === undefined) return null;
+  const why = sci ? scanBlock(g, f) : null;
+  return (
+    <div className="space-y-1 rounded-lg border border-purple-700/40 bg-purple-950/20 p-1.5 text-[12px]">
+      {f.merc !== undefined && (
+        <div className="text-purple-200">
+          ☠ Mercenarios de {PIRATE_GOD}: contrato hasta el turno {f.merc} ({Math.max(0, f.merc - g.turn)} turnos).
+        </div>
+      )}
+      {!!f.pir?.length && (
+        <div className="flex flex-wrap gap-1">
+          {f.pir.map((k) => (
+            <span key={k} title={PIR_MODS[k].text} className="rounded border border-purple-500/40 px-1 text-[11px] text-purple-100">
+              {PIR_MODS[k].sign} {PIR_MODS[k].name}
+            </span>
+          ))}
+        </div>
+      )}
+      {sci && (
+        <button
+          disabled={!!why}
+          title={why ?? `Pistas: ${e.clues.length}/${CLUES_NEED}`}
+          onClick={() => {
+            const r = scanTrail(f.id);
+            setMsg(r.err ?? (r.notes ?? []).join(' '));
+          }}
+          className="w-full rounded border border-purple-500/50 px-2 py-1 text-left font-bold text-purple-100 hover:bg-purple-900/40 disabled:opacity-40"
+        >
+          📡 Rastrear firmas de salto piratas ({e.clues.length}/{CLUES_NEED} pistas)
+          {why && <div className="text-[10px] font-normal text-slate-400">{why}</div>}
+        </button>
+      )}
+      {msg && <div className="text-purple-200">{msg}</div>}
     </div>
   );
 }

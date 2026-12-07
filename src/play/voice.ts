@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { setVoicing } from './sfx';
 
-export type VoiceRole = 'cogitador' | 'circe' | 'rival' | 'khorne' | 'tzeentch' | 'nurgle' | 'slaanesh' | 'varn' | 'brandt' | 'austral' | 'grakkuz' | 'vhorska';
+export type VoiceRole = 'cogitador' | 'circe' | 'rival' | 'khorne' | 'tzeentch' | 'nurgle' | 'slaanesh' | 'varn' | 'brandt' | 'austral' | 'grakkuz' | 'vhorska' | 'morvax';
 
 const KEY = 'aw-voz';
 let enabled = typeof localStorage !== 'undefined' ? localStorage.getItem(KEY) !== '0' : false;

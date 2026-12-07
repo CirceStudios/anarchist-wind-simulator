@@ -1,6 +1,8 @@
 // 📡 El Comunicador: canales con los líderes rivales (DeepSeek + Polly), intercepciones entre IAs y doctrinas enemigas.
 import Foto from './Foto';
 import AliadoCanal from './AliadoCanal';
+import EnclaveCanal from './EnclaveCanal';
+import { en, enFound, PIRATE_GOD } from './galaxia/enclave';
 import { LLAMA_LEADER, st as llamaSt } from './galaxia/llama';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -68,6 +70,7 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
   const [fac, setFac] = useState<Rival>(firstPending ?? RIVALS.find((f) => d.rel[f].contact) ?? 'imperio');
   const [tab, setTab] = useState<Tab>('canales');
   const [ally, setAlly] = useState(!firstPending && !RIVALS.some((f) => d.rel[f].contact)); // sin otros contactos, abre con la aliada
+  const [pirate, setPirate] = useState(false); // canal del Dios Pirata (enclave encontrado)
   const [busy, setBusy] = useState(false);
   const [text, setText] = useState('');
   const [kind, setKind] = useState<PKind | ''>('');
@@ -192,8 +195,8 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
             <div className="w-64 shrink-0 space-y-2 overflow-y-auto border-r border-white/10 p-2">
               <button
                 data-tour="aliado"
-                onClick={() => setAlly(true)}
-                className={`block w-full rounded-lg border p-2 text-left ${ally ? 'border-orange-500/70 bg-orange-950/30' : 'border-orange-800/40 hover:bg-white/5'}`}
+                onClick={() => (setAlly(true), setPirate(false))}
+                className={`block w-full rounded-lg border p-2 text-left ${ally && !pirate ? 'border-orange-500/70 bg-orange-950/30' : 'border-orange-800/40 hover:bg-white/5'}`}
               >
                 <div className="flex items-center gap-1 font-bold text-orange-300">
                   <Foto dir="retratos" k="llama" sign={<span className="text-lg">🔥</span>} name={LLAMA_LEADER} className="h-9 w-9" round /> {LLAMA_LEADER}
@@ -204,6 +207,22 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
                   <span className="font-mono text-slate-400">favor {llamaSt(g).favor}</span>
                 </div>
               </button>
+              {enFound(g) && (
+                <button
+                  data-tour="pirata"
+                  onClick={() => setPirate(true)}
+                  className={`block w-full rounded-lg border p-2 text-left ${pirate ? 'border-purple-500/70 bg-purple-950/30' : 'border-purple-800/40 hover:bg-white/5'}`}
+                >
+                  <div className="flex items-center gap-1 font-bold text-purple-300">
+                    <Foto dir="retratos" k="morvax" sign={<span className="text-lg">🏴‍☠️</span>} name={PIRATE_GOD} className="h-9 w-9" round /> {PIRATE_GOD}
+                  </div>
+                  <div className="text-[10px] text-slate-500">El Dios Pirata · enclave secreto</div>
+                  <div className="mt-1 flex items-center justify-between text-[11px]">
+                    <span className={en(g).anarchist !== undefined ? 'text-red-300' : 'text-purple-300'}>{en(g).anarchist !== undefined ? '🏴 Anarquista' : 'Mercado negro'}</span>
+                    <span className="font-mono text-slate-400">respeto {en(g).rel}</span>
+                  </div>
+                </button>
+              )}
               {RIVALS.map((f) => {
                 const r = d.rel[f];
                 const p = d.calls.some((c) => c.fac === f && c.state === 'pendiente' && !c.mine);
@@ -211,8 +230,8 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
                   <button
                     key={f}
                     disabled={!r.contact}
-                    onClick={() => (setFac(f), setAlly(false))}
-                    className={`block w-full rounded-lg border p-2 text-left disabled:opacity-40 ${fac === f && !ally ? 'border-red-500/60 bg-red-950/30' : 'border-white/10 hover:bg-white/5'}`}
+                    onClick={() => (setFac(f), setAlly(false), setPirate(false))}
+                    className={`block w-full rounded-lg border p-2 text-left disabled:opacity-40 ${fac === f && !ally && !pirate ? 'border-red-500/60 bg-red-950/30' : 'border-white/10 hover:bg-white/5'}`}
                   >
                     <div className="flex items-center gap-1 font-bold" style={{ color: LEADER[f].color }}>
                       <Foto dir="retratos" k={f} sign={<span className="text-lg">{LEADER[f].sign}</span>} name={LEADER[f].name} className="h-9 w-9" round /> {LEADER[f].name}
@@ -238,7 +257,9 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
                 );
               })}
             </div>
-            {ally ? (
+            {pirate && enFound(g) ? (
+              <EnclaveCanal g={g} onNotes={onNotes} />
+            ) : ally ? (
               <AliadoCanal g={g} onNotes={onNotes} />
             ) : (
               <div className="flex min-w-0 flex-1 flex-col">

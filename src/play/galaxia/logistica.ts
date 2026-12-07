@@ -14,7 +14,7 @@ import { bagText, canPay, galaxy, gstate, log, ownerOf, pay, probeScanTurns, ref
 import { other } from './gen';
 import { ECO, x100 } from './escala';
 import { buildersAt, eco, isSurveyed, network, survey } from './economia';
-import { fl, type Fleet, type ShipCls, SHIPS } from './flotas';
+import { fl, piratesAllied, type Fleet, type ShipCls, SHIPS } from './flotas';
 import { emp } from './empireo';
 import { obras } from './obras';
 
@@ -159,7 +159,8 @@ export function suppression(g: GState, sys: string): number {
   if (lg(g).posts[sys]) s += lg(g).posts[sys].def;
   return Math.floor(s);
 }
-export const piracy = (g: GState, sys: string) => Math.max(0, piracyPressure(g, sys) - suppression(g, sys));
+// con los piratas a tu servicio (enclave anarquista) no hay piratería en tus mundos
+export const piracy = (g: GState, sys: string) => (piratesAllied(g) ? 0 : Math.max(0, piracyPressure(g, sys) - suppression(g, sys)));
 
 /** Peaje pirata a un convoy que llega a un sistema: pierde parte de la carga si su Armada no basta. */
 export function pirateToll(g: GState, f: Fleet, sys: string): string | null {

@@ -236,7 +236,14 @@ export interface Fleet {
   wait?: string; // por qué está parada
   xp?: number; // experiencia de las tripulaciones: rango y legendariedad
   mods?: Partial<Record<ModKind, number>>; // módulos instalados (para toda la flota)
+  pir?: PirMod[]; // mejoras compradas en el enclave pirata (enclave.ts)
+  merc?: number; // flota mercenaria: turno en que acaba su contrato
 }
+export type PirMod = 'baliza' | 'chatarra' | 'canones' | 'garfios';
+/** El enclave pirata (enclave.ts) sin importarlo (evita el ciclo): ¿los piratas ya son del Rey? */
+export const piratesAllied = (g: GState) => (g as GState & { enclave?: { anarchist?: number } }).enclave?.anarchist !== undefined;
+/** Los piratas no atacan a esta flota (baliza de salvoconducto o piratas a tu servicio). */
+export const pirateSafe = (g: GState, f: Fleet) => piratesAllied(g) || !!f.pir?.includes('baliza');
 export interface Patrol {
   id: string;
   fac: Fac | 'piratas';
@@ -445,7 +452,7 @@ export function grantShip(g: GState, at: string, cls: ShipCls) {
   if (f) f.ships[cls] = (f.ships[cls] ?? 0) + 1;
   else newFleet(g, at, { [cls]: 1 });
 }
-function newFleet(g: GState, at: string, ships: Fleet['ships'], name?: string): Fleet {
+export function newFleet(g: GState, at: string, ships: Fleet['ships'], name?: string): Fleet {
   const s = fl(g);
   const f: Fleet = {
     id: `f${s.next++}`,
@@ -571,6 +578,7 @@ export function mergeFleets(into: string, from: string): string | null {
   if (!a || !b || a.at !== b.at || a.prog || b.prog) return 'Tienen que estar en el mismo sistema.';
   if (a === b) return 'Es la misma flota.';
   if (a.legion && b.legion) return 'Las dos llevan una legión: desembarca una antes de unirlas.';
+  if ((a.merc ?? 0) !== (b.merc ?? 0)) return 'Los mercenarios piratas navegan aparte: no se mezclan con tus tripulaciones.';
   for (const [c] of each(b))
     if ((a.ships[c] ?? 0) > 0 && (a.tpl?.[c] ?? '') !== (b.tpl?.[c] ?? '')) return `Sus ${SHIPS[c].name.toLowerCase()} llevan plantillas distintas: reacondiciónalas igual en un astillero antes.`;
   const [na, nb] = [shipCount(a), shipCount(b)];
@@ -592,6 +600,10 @@ export function mergeFleets(into: string, from: string): string | null {
       .map(([k, v]) => [k, Math.min(v ?? 0, b.mods?.[k as ModKind] ?? 0)])
       .filter(([, v]) => v),
   ) as Fleet['mods'];
+  // las mejoras piratas, igual: solo las que llevan las dos
+  const pir = (a.pir ?? []).filter((k) => b.pir?.includes(k));
+  if (pir.length) a.pir = pir;
+  else delete a.pir;
   fl(g).fleets = fl(g).fleets.filter((f) => f !== b);
   save();
   return null;
@@ -649,6 +661,8 @@ export function splitShips(id: string, pick: Partial<Record<ShipCls, number>>): 
     }
   if (f.hull !== undefined) nf.hull = f.hull;
   nf.xp = f.xp;
+  if (f.pir) nf.pir = [...f.pir];
+  if (f.merc) nf.merc = f.merc;
   if (troopCap(nf) > 0) {
     const keep = f.legion ? legionReserve(g, f) : 0; // la legión se queda en la flota original
     nf.troops = Math.max(0, Math.min(f.troops - keep, troopCap(nf)));
@@ -922,7 +936,7 @@ export function fleetsTurn(g: GState): string[] {
       if (toll) notes.push(toll);
       alarm += Math.max(0, l.alarm - alarmCut() - laneEase(l.kind, g)) * Math.ceil(shipCount(f) / 3);
       // peligros de la ruta: piratas, restos, tormentas
-      const risk = Math.max(0, l.danger - armada(f)) * 0.04;
+      const risk = Math.max(0, (pirateSafe(g, f) ? l.danger / 2 : l.danger) - armada(f)) * 0.04;
       if (risk && r() < risk) {
         const lost = loseShips(f, 1, r);
         notes.push(`☠ La flota ${f.name} sufre la ruta a ${gal.byId[f.at].name}: pierde ${lost.join(', ') || 'parte de la carga'}.`);
@@ -946,7 +960,8 @@ export function fleetsTurn(g: GState): string[] {
   movePatrols(g);
   for (const f of s.fleets) {
     if (f.prog || !shipCount(f)) continue;
-    for (const p of s.patrols.filter((p) => p.at === f.at && !atPeace(p.fac, g))) {
+    const pirOk = pirateSafe(g, f);
+    for (const p of s.patrols.filter((p) => p.at === f.at && !atPeace(p.fac, g) && !(pirOk && (p.fac === 'piratas' || p.fac === 'libre')))) {
       if (!shipCount(f)) break;
       notes.push(
         ...navalBattle(g, f, PATROL_NAME[p.fac], p.fac === 'libre' || p.fac === 'anarquia' ? 'piratas' : (p.fac as EnemyFac), p.str, (res) => {
@@ -1015,10 +1030,10 @@ function navalBattle(g: GState, f: Fleet, name: string, fac: EnemyFac, str: numb
       ships: { ...f.ships },
       mods: { ...(f.mods ?? {}) },
       rank: navalRank(f.xp),
-      tech: { ...navalBonus(g), hp: navalBonus(g).hp + batteryHp(g, f.at) },
+      tech: { ...navalBonus(g), hp: navalBonus(g).hp + batteryHp(g, f.at) + (f.pir?.includes('chatarra') ? 15 : 0) },
       ...(fleetTpl(g, f) ? { tpl: fleetTpl(g, f) } : {}),
       ...((f.hull ?? 100) < 100 ? { hull: f.hull } : {}),
-      ...(xenoEdge(g, fac) > 1 ? { edge: xenoEdge(g, fac) } : {}),
+      ...(xenoEdge(g, fac) * (f.pir?.includes('canones') ? 1.15 : 1) > 1 ? { edge: xenoEdge(g, fac) * (f.pir?.includes('canones') ? 1.15 : 1) } : {}),
     },
     theirs: { name, fac, hulls: enemyFleet(fac, Math.round(str * swarmMult(fac, g))), lvl: foeLevel(fac, g), doc: docsOf(fac, g) },
   };

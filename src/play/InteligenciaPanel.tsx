@@ -3,6 +3,7 @@ import { useState } from 'react';
 import * as sfx from './sfx';
 import { bagText, galaxy, ownerOf, FAC_NAME, type GState } from './galaxia/estado';
 import { emp } from './galaxia/empireo';
+import { CLUES_NEED, en, ENCLAVE, PIRATE_GOD } from './galaxia/enclave';
 import {
   buildCenter,
   CENTER_MAX,
@@ -37,8 +38,11 @@ export default function InteligenciaPanel({ g, onClose, onSys }: { g: GState; on
     bump((x) => x + 1);
   };
   const unlocked = emp(g).techs.includes('centro_inteligencia');
-  // destinos: sistemas explorados de los rivales (lo último que se supo)
-  const targets = g.explored.filter((id) => ['imperio', 'tau', 'orkos'].includes(ownerOf(g, id))).sort((a, b) => gal.byId[a].name.localeCompare(gal.byId[b].name));
+  // destinos: sistemas explorados que no son tuyos (rivales primero; los libres sirven para seguir el rastro pirata)
+  const targets = g.explored
+    .filter((id) => ownerOf(g, id) !== 'anarquia')
+    .sort((a, b) => +!['imperio', 'tau', 'orkos'].includes(ownerOf(g, a)) - +!['imperio', 'tau', 'orkos'].includes(ownerOf(g, b)) || gal.byId[a].name.localeCompare(gal.byId[b].name));
+  const pe = en(g);
   const cb = centerBlock(g);
   const sb = spyBlock(g);
   return (
@@ -89,6 +93,24 @@ export default function InteligenciaPanel({ g, onClose, onSys }: { g: GState; on
               )}
             </div>
           )}
+          {pe.rumor && (
+            <div className="rounded-lg border border-purple-700/50 bg-purple-950/20 p-2">
+              <div className="mb-1 font-bold text-purple-200">
+                ☠ {pe.found === undefined ? `Rastro del enclave pirata secreto: ${pe.clues.length}/${CLUES_NEED} pistas` : `${ENCLAVE}: encontrada en ${gal.byId[pe.sys].name}`}
+              </div>
+              {pe.found === undefined && (
+                <div className="mb-1 text-[11px] text-slate-400">
+                  Dicen que {PIRATE_GOD} gobierna un enclave que no sale en ningún mapa. Cada sistema rastreado (espías: «Seguir el rastro pirata»; naves científicas: «Rastrear firmas de salto») da la
+                  distancia hasta él. Con {CLUES_NEED} pistas, al menos una de cada tipo, se triangula; una nave científica a 1 salto lo encuentra antes.
+                </div>
+              )}
+              {pe.clues.map((c, i) => (
+                <div key={i} className="text-purple-100">
+                  <span className="text-slate-500">T{c.turn}</span> {c.text}
+                </div>
+              ))}
+            </div>
+          )}
           {e.spies.map((s) => {
             const fac = targetFac(g, s.at);
             const d = dest[s.id] ?? '';
@@ -132,9 +154,8 @@ export default function InteligenciaPanel({ g, onClose, onSys }: { g: GState; on
                     >
                       Fijar rumbo
                     </button>
-                    {fac &&
-                      !s.path.length &&
-                      MIS_ORDER.map((k) => {
+                    {!s.path.length &&
+                      MIS_ORDER.filter((k) => (k === 'rastro' ? pe.rumor && pe.found === undefined && ownerOf(g, s.at) !== 'anarquia' : !!fac)).map((k) => {
                         const why = missionBlock(g, s, k);
                         return (
                           <button
