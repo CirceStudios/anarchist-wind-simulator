@@ -91,6 +91,26 @@ const GENERIC: Record<string, string[]> = {
 };
 
 const COMMANDERS: Record<string, Commander> = {
+  'Piratas del Vacío': {
+    name: 'Capitana Brea Saltagarfios',
+    mark: 'Botín marcado',
+    markLine: '¡Ese de ahí, {u}! ¡Doble ración al que me traiga su cabeza!',
+    defense: '¡A las escotillas!',
+    lines: {
+      start: ['¡Abordaje! ¡Que no quede nadie para contarlo!', 'Mirad qué bonitas armaduras… las venderemos a peso.'],
+      furious: ['¡Todos a por ellos, ratas de sentina! ¡El que se esconda, por la esclusa!'],
+      ahead: ['¡Ja! Los grandes guerreros del Caos… resbalando en nuestra cubierta.'],
+      behind: ['¡Aguantad, perros! ¡Nadie cobra si perdemos la nave!'],
+      kill: ['¡Uno menos para repartir el botín!', '¡Al vacío con él!'],
+      lost: ['¡Han matado a Tuerto! ¡Bah, era feo!', '¡Cerrad los mamparos!'],
+      vehicle: ['¡Mi moto! ¡Esa moto era robada, pero era MÍA!'],
+      leader: ['(Contramaestre) ¡La Capitana ha caído! ¡Sálvese quien pueda!'],
+      obdurate: ['¿Por qué no se mueren? ¡Apuntad a las juntas de la armadura!'],
+      failCharge: ['¡Resbalé en el aceite! ¡Otra vez!'],
+      win: ['¡La nave sigue siendo nuestra! ¡Desvalijad a los muertos!'],
+      lose: ['¡Me rindo! ¡No, espera… al vacío no!'],
+    },
+  },
   'Space Marines': {
     name: 'Capitán Severus Varn',
     mark: 'Oath of Moment',

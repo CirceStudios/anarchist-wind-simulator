@@ -126,7 +126,7 @@ import NavalViewer from './NavalViewer';
 import IntroCruzada from './IntroCruzada';
 import EmpireoPanel from './EmpireoPanel';
 import ComunicadorPanel from './ComunicadorPanel';
-import { FORMATION_INFO, TIER_INFO } from './galaxia/batallas';
+import { BOARD_EDGE, FORMATION_INFO, TIER_INFO } from './galaxia/batallas';
 import { claim, pasosState } from './galaxia/pasos';
 import { PRIMARIES } from './missions';
 import {
@@ -268,7 +268,8 @@ function GalaxyMap({
   const ex = useMemo(() => new Set(g.explored), [g.explored.length, g.turn]);
   const vis = visibleSet(g);
   const fleets = fl(g).fleets;
-  const patrols = fl(g).patrols.filter((p) => vis.has(p.at));
+  // a la vista, y las bandas piratas de frontera siempre (los rumores de los muelles dicen dónde merodean)
+  const patrols = fl(g).patrols.filter((p) => vis.has(p.at) || !!p.nest);
   const svg = useRef<SVGSVGElement>(null);
   const drag = useRef<{ x: number; y: number; vx: number; vy: number; moved: boolean } | null>(null);
   const h = view.w * ASPECT;
@@ -570,7 +571,15 @@ function GalaxyMap({
                 {s.name}
               </text>
             )}
-            {labels && live && own !== 'anarquia' && garrisonOf(g, s.id) > 0 && (
+            {own === 'libre' && garrisonOf(g, s.id) > 0 && (
+              <g>
+                <title>{`☠ Piratas atrincherados en ${s.name}: guarnición ${garrisonOf(g, s.id)}. Asáltalo con escuadras para limpiarlo.`}</title>
+                <text x={s.x + r + 2} y={s.y + r + 9 * Math.max(0.6, k)} fontSize={9 * Math.max(0.6, k)} fill="#e9d5ff">
+                  ☠{garrisonOf(g, s.id)}
+                </text>
+              </g>
+            )}
+            {labels && live && own !== 'anarquia' && own !== 'libre' && garrisonOf(g, s.id) > 0 && (
               <text x={s.x} y={s.y + r + 11 * Math.max(0.55, k)} fontSize={9 * Math.max(0.55, k)} textAnchor="middle" fill="rgba(211,184,184,0.55)" style={{ pointerEvents: 'none' }}>
                 {'▮'.repeat(Math.min(6, garrisonOf(g, s.id)))}
               </text>
@@ -622,6 +631,27 @@ function GalaxyMap({
         const z = 6 * Math.max(0.6, k);
         const x = sy.x - 12 * Math.max(0.6, k);
         const y = sy.y + 10 * Math.max(0.6, k);
+        if (p.fac === 'piratas' || p.fac === 'libre') {
+          const m = Math.max(0.7, k);
+          // varias bandas en el mismo sistema: en fila, sin taparse
+          const same = patrols.filter((q) => q.at === p.at && (q.fac === 'piratas' || q.fac === 'libre'));
+          const cx = x + (same.indexOf(p) - (same.length - 1) / 2) * 20 * m;
+          const cy = y - 20 * m;
+          return (
+            <g key={p.id}>
+              <title>{`☠ ${PATROL_NAME[p.fac]} en ${sy.name} · amenaza ${p.str}\nPara abordarlos: escuadras a bordo y al menos ${BOARD_EDGE * p.str} de Armada (superioridad).`}</title>
+              <line x1={x} y1={y} x2={cx} y2={cy} stroke="#c084fc" strokeOpacity={0.5} strokeWidth={1 * k} />
+              <circle cx={cx} cy={cy} r={9 * m} fill="#14051f" stroke="#c084fc" strokeWidth={1.6 * k} />
+              <text x={cx} y={cy + 4.2 * m} fontSize={12 * m} textAnchor="middle" fill="#f3e8ff" style={{ pointerEvents: 'none' }}>
+                ☠
+              </text>
+              <circle cx={cx + 8 * m} cy={cy - 7 * m} r={5 * m} fill="#7e22ce" stroke="#070304" strokeWidth={0.8 * k} />
+              <text x={cx + 8 * m} y={cy - 4.6 * m} fontSize={7 * m} fontWeight="bold" textAnchor="middle" fill="#fff" style={{ pointerEvents: 'none' }}>
+                {p.str}
+              </text>
+            </g>
+          );
+        }
         return (
           <g key={p.id} style={{ pointerEvents: 'none' }}>
             <path d={`M${x} ${y - z} L${x + z} ${y} L${x} ${y + z} L${x - z} ${y} Z`} fill={PATROL_COLOR[p.fac]} stroke="#070304" strokeWidth={1 * k} />
@@ -2431,6 +2461,7 @@ function FleetBattles({ g, f, onBattle }: { g: GState; f: Fleet; onBattle: (kind
           >
             <Foto dir="naves" k={`nave_${p.fac}`} sign="🪝" name={PATROL_NAME[p.fac]} className="mr-1 inline-flex h-7 w-10 align-middle" label={false} /> Abordar {PATROL_NAME[p.fac].toLowerCase()}{' '}
             (fuerza {p.str}) · premio: {SHIPS[prizeOf(p)].name.toLowerCase()}
+            <div className="text-[10px] font-normal text-amber-200/70">Aniquila a su tripulación y la nave es tuya.</div>
             {b && <div className="text-[10px] font-normal text-slate-400">{b}</div>}
           </button>
         );

@@ -19,7 +19,7 @@ import { SIEGE_IDS } from '../../data/siegeLegion';
 import { legion, rankOf, UNIT_IDS, unitName } from '../veteranos';
 import { saveTemple } from '../templo';
 import { galaxy, garrisonOf, gstate, log, ownerOf, refreshFog, save, type GState } from './estado';
-import { fl, fleetById, orbitHeld, PATROL_NAME, SHIPS, shipCount, troopCap, una, type Fleet, type Patrol, type ShipCls } from './flotas';
+import { armada, fl, fleetById, orbitHeld, PATROL_NAME, SHIPS, shipCount, troopCap, una, type Fleet, type Patrol, type ShipCls } from './flotas';
 
 export type BKind = 'asalto' | 'abordaje';
 export type BMode = 'jugar' | 'duo' | 'pelicula' | 'instante';
@@ -68,8 +68,17 @@ export interface Force {
 const ext = (g: GState) => g as GState & { pending?: Pending };
 export const pendingBattle = (g: GState) => ext(g).pending;
 
-const FAC_SCENARIO: Record<string, number> = { 'Space Marines': 0, Orks: 1, 'Astra Militarum': 3, "T'au Empire": 8 };
-export const FAC_LABEL: Record<string, string> = { 'Space Marines': 'Marines Espaciales', Orks: 'Orkos', 'Astra Militarum': 'Astra Militarum', "T'au Empire": "Imperio T'au" };
+const FAC_SCENARIO: Record<string, number> = { 'Space Marines': 0, Orks: 1, 'Astra Militarum': 3, "T'au Empire": 8, 'Piratas del Vacío': 10 };
+export const PIRATES = 'Piratas del Vacío';
+/** Superioridad naval para abordar: el grueso de la flota se encarga del contingente mientras las escuadras asaltan una nave. */
+export const BOARD_EDGE = 2;
+export const FAC_LABEL: Record<string, string> = {
+  'Space Marines': 'Marines Espaciales',
+  Orks: 'Orkos',
+  'Astra Militarum': 'Astra Militarum',
+  "T'au Empire": "Imperio T'au",
+  'Piratas del Vacío': 'Piratas del Vacío',
+};
 function weakest(faction: string, n: number): string[] {
   const sc = SCENARIOS[FAC_SCENARIO[faction]];
   return [...sc.enemies]
@@ -105,6 +114,7 @@ export function formUp(faction: string, n: number, form: Formation): string[] {
   return pick.slice(0, Math.min(8, all.length)).map((e) => e.id);
 }
 function formationFor(g: GState, key: string, faction: string, tier: Tier): Formation {
+  if (faction === PIRATES) return hashStr(g.seed, key) % 2 ? 'horda' : 'linea';
   const fac = faction === 'Orks' ? 'orkos' : faction === "T'au Empire" ? 'tau' : 'imperio';
   const docs = docsOf(fac, g);
   if (docs.includes('enjambre')) return 'horda';
@@ -119,7 +129,8 @@ export function assaultForce(g: GState, sys: string): Force {
   const fort = gar >= 5 || docsOf(own, g).includes('fortificacion');
   const tier: Tier = s.capital ? 'capital' : fort ? 'fortaleza' : gar >= 3 ? 'guarnicion' : 'escaramuza';
   const heavy = s.capital || gar >= 4;
-  const faction = own === 'tau' ? "T'au Empire" : own === 'orkos' || own === 'libre' ? 'Orks' : heavy ? 'Space Marines' : 'Astra Militarum';
+  // en los sistemas libres, quienes se atrincheran son piratas
+  const faction = own === 'tau' ? "T'au Empire" : own === 'libre' ? PIRATES : own === 'orkos' ? 'Orks' : heavy ? 'Space Marines' : 'Astra Militarum';
   const n = { escaramuza: 2 + Math.min(1, gar - 1), guarnicion: 4, fortaleza: 5 + (gar >= 7 ? 1 : 0), capital: 6 }[tier];
   const formation = formationFor(g, sys, faction, tier);
   // las capitales imperiales las defienden marines Y guardia imperial
@@ -128,7 +139,8 @@ export function assaultForce(g: GState, sys: string): Force {
   return { faction, foes: formUp(faction, Math.max(1, n), formation), map, tier, formation, allies, primary: TIER_INFO[tier].primary };
 }
 export function boardingForce(p: Patrol): Force {
-  const faction = p.fac === 'tau' ? "T'au Empire" : p.fac === 'orkos' ? 'Orks' : p.fac === 'imperio' && p.str >= 5 ? 'Space Marines' : 'Astra Militarum';
+  const faction =
+    p.fac === 'piratas' || p.fac === 'libre' ? PIRATES : p.fac === 'tau' ? "T'au Empire" : p.fac === 'orkos' ? 'Orks' : p.fac === 'imperio' && p.str >= 5 ? 'Space Marines' : 'Astra Militarum';
   return { faction, foes: weakest(faction, Math.min(5, 1 + Math.ceil(p.str / 1.5))), map: p.str <= 2 ? 'Carguero Clase Gélida' : p.str <= 4 ? 'Crucero de Escolta' : 'Muelle Orbital' };
 }
 /** La nave que te quedas al ganar un abordaje. */
@@ -147,6 +159,8 @@ export function assaultBlock(g: GState, f: Fleet): string | null {
 export function boardingBlock(g: GState, f: Fleet, p: Patrol): string | null {
   if (f.prog || p.at !== f.at) return 'Tienen que estar en el mismo sistema.';
   if (!f.troops) return 'Necesitas escuadras a bordo.';
+  if (armada(f) < BOARD_EDGE * p.str)
+    return `Sin superioridad no hay abordaje: necesitas al menos ${BOARD_EDGE * p.str} de Armada (tienes ${armada(f)}) para que el grueso de la flota contenga al resto mientras tus escuadras asaltan una nave.`;
   if (pendingBattle(g)) return 'Ya hay una batalla preparada.';
   return null;
 }

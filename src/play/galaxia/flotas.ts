@@ -244,6 +244,7 @@ export interface Patrol {
   str: number;
   goal?: string; // objetivo de un agente (incursión, caza…): lo mueve agentes.ts
   stay?: number;
+  nest?: string; // guarida de una banda pirata de frontera: merodea a 1 salto de ella
 }
 interface Build {
   cls: ShipCls;
@@ -760,7 +761,39 @@ function seedPatrols(g: GState) {
 }
 
 /** Las patrullas se mueven. Con Amenaza alta, las imperiales van hacia tus fronteras. */
+/** Bandas piratas de frontera: siempre hay unas cuantas merodeando a 2–3 saltos de tus sectores (débiles: para probar
+ * tus naves, los abordajes y las primeras batallas). Cada 3 turnos repone las que falten. */
+export const RAIDERS = 4;
+function frontierPirates(g: GState) {
+  const gal = galaxy(g);
+  const s = fl(g);
+  const own = gal.systems.filter((x) => ownerOf(g, x.id) === 'anarquia').map((x) => x.id);
+  if (!own.length) return;
+  // distancia en saltos desde tus sectores
+  const dist = new Map<string, number>(own.map((id) => [id, 0]));
+  let front = own;
+  for (let d = 1; d <= 3; d++) {
+    const next: string[] = [];
+    for (const a of front)
+      for (const l of gal.adj[a]) {
+        const b = other(l, a);
+        if (l.kind === 'salto' || dist.has(b)) continue;
+        dist.set(b, d);
+        next.push(b);
+      }
+    front = next;
+  }
+  const near = s.patrols.filter((p) => p.fac === 'piratas' && (dist.get(p.at) ?? 9) <= 3).length;
+  if (near >= RAIDERS || (near > 0 && g.turn % 3 !== 0)) return;
+  const spots = [...dist].filter(([id, d]) => d >= 2 && ownerOf(g, id) === 'libre' && !gal.byId[id].capital && !s.patrols.some((p) => p.at === id)).map(([id]) => id);
+  const r = rng(((g.seed ^ Math.imul(g.turn + 1, 7907)) >>> 0) ^ 0x9124);
+  for (let i = near; i < RAIDERS && spots.length; i++) {
+    const at = spots.splice(Math.floor(r() * spots.length), 1)[0];
+    s.patrols.push({ id: `px${g.turn}_${i}`, fac: 'piratas', at, str: 1 + Math.floor(r() * 3), nest: at });
+  }
+}
 function movePatrols(g: GState) {
+  frontierPirates(g);
   const gal = galaxy(g);
   const mine = gal.systems.filter((s) => ownerOf(g, s.id) === 'anarquia');
   const nearMine = (id: string) => Math.min(...mine.map((m) => Math.hypot(m.x - gal.byId[id].x, m.y - gal.byId[id].y)));
@@ -771,7 +804,10 @@ function movePatrols(g: GState) {
     const opts = gal.adj[p.at].map((l) => other(l, p.at)).filter((x) => !gal.byId[x].capital || ownerOf(g, x) === p.fac);
     if (!opts.length) continue;
     const hunt = p.fac === 'imperio' && r() < g.threat / 30 && !atPeace('imperio', g);
-    const free = opts.filter((x) => homeTurf(g, p, x) || (hunt && ownerOf(g, x) !== 'anarquia'));
+    // las bandas de frontera merodean en torno a su guarida, por sistemas sin dueño
+    const free = p.nest
+      ? opts.filter((x) => ownerOf(g, x) === 'libre' && (x === p.nest || gal.adj[p.nest!].some((l) => other(l, p.nest!) === x)))
+      : opts.filter((x) => homeTurf(g, p, x) || (hunt && ownerOf(g, x) !== 'anarquia'));
     const pool = free.length ? free : [];
     if (!pool.length) continue;
     p.at = hunt ? pool.sort((a, b) => nearMine(a) - nearMine(b))[0] : pool[Math.floor(r() * pool.length)];

@@ -212,6 +212,7 @@ export function getEnemyUnitWeapons(enemy: EnemyUnitInScenario): {
   ranged: WeaponProfile[];
   melee: WeaponProfile[];
 } {
+  if (enemy.weapons) return enemy.weapons;
   const n = enemy.name.toLowerCase();
   const isVehicleOrMonster =
     enemy.keywords.includes('VEHICLE') || enemy.keywords.includes('MONSTER');

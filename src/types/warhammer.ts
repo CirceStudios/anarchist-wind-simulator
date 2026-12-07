@@ -252,6 +252,8 @@ export interface EnemyUnitInScenario {
   keywords: UnitKeyword[];
   leaderProfile?: { name: string; points: number; baseMm: number; stats: UnitStats; keywords: UnitKeyword[]; grantAbility: string };
   specialAbility?: string;
+  /** Armas explícitas (datasheets inventados, como los piratas): si están, mandan sobre las deducidas por el nombre. */
+  weapons?: { ranged: WeaponProfile[]; melee: WeaponProfile[] };
 }
 
 export type RuinWallStyle = 'L_TOP_LEFT' | 'L_TOP_RIGHT' | 'L_BOTTOM_LEFT' | 'L_BOTTOM_RIGHT' | 'U_SHAPE' | 'BAR_H' | 'BAR_V' | 'OPEN' | 'CONTAINER';
