@@ -2839,6 +2839,13 @@ function CirceChat() {
   return (
     <div className="flex h-full flex-col">
       <div className="mb-2 rounded-lg border border-fuchsia-700/40 bg-fuchsia-950/20 p-2 text-[11px]" data-tour="circe-moral">
+        <div className="mb-1.5 flex items-center gap-3">
+          <Foto dir="retratos" k="circe" sign={<span className="text-3xl">🜏</span>} name="Circe" className="h-20 w-20 shadow-[0_0_18px_rgba(217,70,239,0.45)]" round />
+          <div>
+            <div className="font-display text-lg font-bold uppercase tracking-wider text-fuchsia-200">Circe</div>
+            <div className="text-slate-400">Forjada con magia oscura y código binario</div>
+          </div>
+        </div>
         <div className="flex items-center justify-between">
           <span className="font-bold text-fuchsia-200">Tu hija y lugarteniente</span>
           <span className="text-slate-400" title="Cuanto más habláis, más pesa cada conversación">
@@ -2873,7 +2880,18 @@ function CirceChat() {
             className={`text-[13px] ${m.who === 'rey' ? 'text-right text-red-200' : 'text-fuchsia-100'} ${m.audiencia ? 'rounded border border-fuchsia-500/50 bg-fuchsia-950/40 p-1.5' : ''}`}
           >
             {m.audiencia && <div className="text-[10px] font-bold uppercase tracking-wider text-fuchsia-300">🜏 Te pide audiencia · turno {m.turn}</div>}
-            {m.text}
+            <div className={`flex items-start gap-1.5 ${m.who === 'rey' ? 'flex-row-reverse' : ''}`}>
+              <Foto
+                dir="retratos"
+                k={m.who === 'rey' ? 'rey' : 'circe'}
+                sign={<span className="text-[13px]">{m.who === 'rey' ? '👑' : '🜏'}</span>}
+                name={m.who === 'rey' ? 'El Rey Anarquista' : 'Circe'}
+                className="mt-0.5 h-7 w-7"
+                round
+                label={false}
+              />
+              <span className="min-w-0 flex-1">{m.text}</span>
+            </div>
           </div>
         ))}
         {mood.mision && (
@@ -3760,10 +3778,10 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                   if (last) speak(last.text, 'circe');
                 }
               }}
-              className={`relative flex h-12 w-12 items-center justify-center rounded-full border-2 bg-fuchsia-950/80 text-2xl shadow-lg hover:scale-105 ${side === 'circe' ? 'border-fuchsia-300' : 'border-fuchsia-500/60'}`}
+              className={`relative flex h-16 w-16 items-center justify-center rounded-full border-2 bg-fuchsia-950/80 text-2xl shadow-[0_0_16px_rgba(217,70,239,0.5)] transition hover:scale-105 ${side === 'circe' ? 'border-fuchsia-300' : 'border-fuchsia-500/60'}`}
               title={`Habla con Circe, tu hija y lugarteniente · moral ${circeMood(g).moral} (${moraleLabel(circeMood(g).moral)})`}
             >
-              🜏
+              <Foto dir="retratos" k="circe" sign={<span>🜏</span>} name="Circe" className="h-full w-full !border-0" round label={false} />
               {circeMood(g).unread && <span className="absolute -right-1 -top-1 animate-pulse rounded-full bg-fuchsia-500 px-1.5 text-[11px] font-bold text-white">!</span>}
             </button>
           </div>

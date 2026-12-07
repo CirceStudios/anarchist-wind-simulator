@@ -1,6 +1,6 @@
 # 📷 Fotos necesarias
 
-Lista de las fotos que el juego busca y aún no existen (101 a fecha de 2026-12-07).
+Lista de las fotos que el juego busca. Quedan 82 (las marcadas [x] ya están; actualizada el 2026-12-07).
 
 **Dónde van:** `public/<carpeta>/<clave>.jpg` (también vale `.png` o `.webp`). El nombre del archivo es la clave exacta, en minúsculas tal cual aparece aquí.
 **Cómo comprobarlo:** en la Cruzada, **Guerra › 📷 Galería** muestra todas las claves y marca las que faltan. Mientras falta una foto, el juego enseña un hueco con su emoji y «📷».
@@ -14,11 +14,11 @@ Se ven en las cartas estilo Total War (guarnición, bodegas, legiones), recortad
 - [ ] `warpsmith` — Warpsmith
 - [ ] `cultists` — Chaos Cultists
 - [ ] `forgefiend` — Forgefiend
-- [ ] `defiler` — Defiler
-- [ ] `predator` — Chaos Predator
-- [ ] `helbrute` — Helbrute
-- [ ] `venomcrawler` — Venomcrawler
-- [ ] `rhino` — Chaos Rhino
+- [x] `defiler` — Defiler
+- [x] `predator` — Chaos Predator
+- [x] `helbrute` — Helbrute
+- [x] `venomcrawler` — Venomcrawler
+- [x] `rhino` — Chaos Rhino
 
 Ya están (en `unidades/` o en `minis/`): accursed_cultists, chaos_lord, chaos_spawn, chosen, cultist_mob, daemon_prince, dark_apostle, land_raider, legionaries_band, raptors, warp_talons, chaos_terminators, havocs, legionaries, lord_discordant, master_of_executions, master_of_possession, obliterators, possessed.
 
@@ -26,14 +26,14 @@ Ya están (en `unidades/` o en `minis/`): accursed_cultists, chaos_lord, chaos_s
 
 Se ven en las fichas de flota, el astillero y como insignia redonda en el mapa (el centro de la imagen es lo que queda en el círculo).
 
-- [ ] `lanzadera` — Lanzadera de asalto
-- [ ] `destructor` — Destructor
+- [x] `lanzadera` — Lanzadera de asalto
+- [x] `destructor` — Destructor
 - [ ] `fragata` — Fragata
-- [ ] `cientifica` — Nave científica
-- [ ] `nave_imperio` — Patrulla de la Armada imperial
+- [x] `cientifica` — Nave científica
+- [x] `nave_imperio` — Patrulla de la Armada imperial
 - [ ] `nave_tau` — Escuadrilla t'au
-- [ ] `nave_orkos` — Chatarreroz orkoz
-- [ ] `nave_piratas` — Piratas
+- [x] `nave_orkos` — Chatarreroz orkoz
+- [x] `nave_piratas` — Piratas
 - [ ] `nave_llama` — Hueste de la Llama Negra
 
 Ya están: barcaza, carguero, colonia, constructora, corbeta, crucero, fortaleza, granCarguero.
@@ -42,8 +42,8 @@ Ya están: barcaza, carguero, colonia, constructora, corbeta, crucero, fortaleza
 
 Se recortan en círculo: deja aire alrededor de la cara.
 
-- [ ] `rey` — El Rey Anarquista
-- [ ] `circe` — Circe
+- [x] `rey` — El Rey Anarquista
+- [x] `circe` — Circe
 - [ ] `tau` — Comandante Fuego Austral
 - [ ] `orkos` — Kaudillo Grakkuz
 - [ ] `llama` — Vhorska, la Llama Negra
@@ -56,19 +56,19 @@ Se recortan en círculo: deja aire alrededor de la cara.
 - [ ] `nurgle_dios` — Nurgle
 - [ ] `slaanesh_dios` — Slaanesh
 
-Ya están: cogitadora, imperio. ⚠ `imperio.jpg` debe ser **Lord Gobernador Augustus Bombast** (peluquín y bigote pintado): revisar que no sea el líder anterior.
+Ya están: cogitadora, imperio (Lord Gobernador Augustus Bombast, retrato al óleo de la tanda del 2026-12-07; la caricatura anterior queda en el historial de git).
 
 ## Edificios — `public/edificios/` (cuadrados)
 
 Se ven en los huecos de cada planeta, en las obras y en la guarnición.
 
 **Producción**
-- [ ] `colonia` — Colonia
+- [x] `colonia` — Colonia
 - [ ] `silo` — Silos de almacenaje
 - [ ] `prospeccion` — Prospección y perforación
 - [ ] `granja` — Granjas hidropónicas
 - [ ] `agua` — Extractor de agua
-- [ ] `mina` — Mina
+- [x] `mina` — Mina
 - [ ] `oro` — Mina de oro
 - [ ] `diamantes` — Mina de diamantes
 - [ ] `gas` — Cosechadora de gas
@@ -119,17 +119,17 @@ Las cuatro primeras salen como cartas en la guarnición de cada mundo.
 - [ ] `colmena` — Mundo colmena
 - [ ] `forja` — Mundo forja
 - [ ] `agricola` — Mundo agrícola
-- [ ] `minero` — Mundo minero
+- [x] `minero` — Mundo minero
 - [ ] `oceanico` — Mundo oceánico
 - [ ] `helado` — Mundo helado
-- [ ] `desertico` — Mundo desértico
-- [ ] `volcanico` — Mundo volcánico
+- [x] `desertico` — Mundo desértico
+- [x] `volcanico` — Mundo volcánico
 - [ ] `toxico` — Mundo tóxico
 - [ ] `jardin` — Mundo jardín
 - [ ] `muerto` — Mundo muerto
 - [ ] `tumba` — Mundo tumba
 - [ ] `gaseoso` — Gigante gaseoso
-- [ ] `asteroides` — Cinturón de asteroides
+- [x] `asteroides` — Cinturón de asteroides
 - [ ] `estacion_cuerpo` — Estación (cuerpo celeste)
 - [ ] `anomalia` — Anomalía
 

@@ -71,7 +71,7 @@ const rect = (x: number, y: number, w: number, h: number): Pick<Piece, 'c' | 'w'
   h,
 });
 
-// ─────────── Hammer and Anvil (assets/Mapa 2.jpeg) ───────────
+// ─────────── Hammer and Anvil (assets/mapa_hammer-and-anvil.jpeg) ───────────
 const HA_HOME: Piece = { id: 'r_home_red', name: 'Ruina base roja 12"×6"', ...rect(13, 10.4, 12, 6.6), style: 'L_BOTTOM_LEFT', size: '12x6', los: true };
 const HA_DIAMOND: Piece = { id: 'r_obj_a', name: 'Ruina objetivo 12"×6"', ...rect(32, 19.2, 12, 6.6), style: 'L_BOTTOM_LEFT', size: '12x6', los: true };
 const HA_SMALL: Piece = { id: 'r_small_a', name: 'Ruina pequeña 6"×4"', ...rect(0, 19.6, 6.4, 4.4), style: 'L_TOP_LEFT', size: '6x4' };
@@ -110,7 +110,7 @@ const HAMMER_AND_ANVIL: PortraitMap = {
   ],
 };
 
-// ─────────── Search and Destroy (assets/mapa1.jpeg) ───────────
+// ─────────── Search and Destroy (assets/mapa_search-and-destroy.jpeg) ───────────
 const SD_HOME: Piece = { id: 'r_home_red', name: 'Ruina base roja 12"×6"', ...rect(5, 5, 7, 11.5), style: 'L_BOTTOM_RIGHT', size: '12x6', los: true };
 const SD_DIAMOND: Piece = { id: 'r_obj_a', name: 'Ruina objetivo 12"×6"', ...rect(28, 7, 12, 6.8), style: 'L_BOTTOM_LEFT', size: '12x6', los: true };
 const SD_CONT: Piece = { id: 'c_a', name: 'Contenedores', ...rect(16, 15.1, 6.2, 3.9), style: 'CONTAINER', size: '6x4', los: true };
@@ -149,7 +149,7 @@ const SEARCH_AND_DESTROY: PortraitMap = {
   ],
 };
 
-// ─────────── Dawn of War (assets/mapa3.jpeg) ───────────
+// ─────────── Dawn of War (assets/mapa_dawn-of-war.jpeg) ───────────
 const DW_HOME: Piece = { id: 'r_home_red', name: 'Ruina base roja 12"×6"', ...rect(3, 16, 7, 11.5), style: 'L_BOTTOM_RIGHT', size: '12x6', los: true };
 const DW_DIAMOND: Piece = { id: 'r_obj_a', name: 'Ruina objetivo 12"×6"', ...rect(23, 4, 7, 11.5), style: 'L_TOP_LEFT', size: '12x6', los: true };
 const DW_CENTER: Piece = {
@@ -208,7 +208,7 @@ const DAWN_OF_WAR: PortraitMap = {
   ],
 };
 
-// ─────────── Crucible of Battle (assets/mapa 4.jpeg) ───────────
+// ─────────── Crucible of Battle (assets/mapa_crucible-of-battle.jpeg) ───────────
 const CB_HOME: Piece = { id: 'r_home_red', name: 'Ruina base roja 12"×6"', ...rect(5, 5, 12, 7), style: 'L_BOTTOM_RIGHT', size: '12x6', los: true };
 const CB_DIAMOND: Piece = { id: 'r_obj_a', name: 'Ruina objetivo 12"×6"', c: [34.1, 15.1], w: 11.5, h: 6.8, a: -34, style: 'L_TOP_RIGHT', size: '12x6', los: true };
 const CB_CENTER: Piece = {
