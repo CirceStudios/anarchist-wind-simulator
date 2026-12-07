@@ -196,7 +196,10 @@ function elect(g: GState, sys: string, notes: string[], n = 0) {
   const agendas = Object.keys(AGENDA) as Agenda[];
   const gv: Gov = { name: govName(g, sys, n + g.turn), agenda: pick(agendas, hashN(g.seed, `ag${sys}${g.turn}${n}`)), loyalty: 55, since: g.turn };
   pol(g).gov[sys] = gv;
-  if (g.turn > 1) notes.push(`🗳 La asamblea de ${galaxy(g).byId[sys].name} elige gobernador a ${gv.name}: «${AGENDA[gv.agenda].name}».`);
+  if (g.turn > 1)
+    notes.push(
+      `🗳 La asamblea de ${galaxy(g).byId[sys].name} elige gobernador a ${gv.name}. Su agenda: ${AGENDA[gv.agenda].sign} «${AGENDA[gv.agenda].name}» — ${AGENDA[gv.agenda].text} Si la cumples, su lealtad sube cada turno (la ves en 📜 Misiones).`,
+    );
 }
 
 /** ¿Cumple el mundo la agenda de su gobernador? */
@@ -482,10 +485,20 @@ export function politicsTurn(g: GState, turnNotes: string[]): string[] {
   }
   let met = 0;
   for (const [sys, gv] of Object.entries(p.gov)) {
+    const was = gv.ok;
     gv.ok = agendaMet(g, sys, gv.agenda);
     if (gv.ok) met++;
     const cut = (p.budget.poblacion < 70 ? 1 : 0) + (p.budget.moral < 70 ? 1 : 0);
     gv.loyalty = Math.max(0, Math.min(100, gv.loyalty + (gv.ok ? 2 : -2) + (p.respect >= 60 ? 1 : p.respect < 30 ? -1 : 0) - (broke ? 3 : 0) - cut));
+    // avisar solo cuando cambia (y no en el primer turno del gobernador)
+    if (was !== undefined && was !== gv.ok) {
+      const A = AGENDA[gv.agenda];
+      notes.push(
+        gv.ok
+          ? `🏛 ${galaxy(g).byId[sys].name}: el gobernador ${gv.name} ve cumplida su agenda ${A.sign} «${A.name}». Su lealtad sube cada turno (${gv.loyalty}).`
+          : `🏛 ${galaxy(g).byId[sys].name}: la agenda de ${gv.name}, ${A.sign} «${A.name}», ha dejado de cumplirse y su lealtad baja cada turno (${gv.loyalty}). Necesita: ${A.text}`,
+      );
+    }
   }
   const govs = Object.values(p.gov);
   if (govs.length && g.turn % 5 === 0) p.respect = Math.max(0, Math.min(100, p.respect + (met / govs.length >= 0.6 ? 1 : met / govs.length < 0.3 ? -1 : 0)));

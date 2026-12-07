@@ -32,7 +32,7 @@ import { setVoiceEnabled, useVoice } from './voice';
 import Tour, { type TourStep } from './Tour';
 import LogisticaPanel from './LogisticaPanel';
 import GobiernoPanel from './GobiernoPanel';
-import { pol, writeAssembly } from './galaxia/politica';
+import { AGENDA, pol, writeAssembly } from './galaxia/politica';
 import { barr, barrBlock, barrQueueMax, gu, legionArmy, SQUAD_TURNS, moveBarr, trainSquad } from './galaxia/guerra';
 import GuerraPanel from './GuerraPanel';
 import InteligenciaPanel from './InteligenciaPanel';
@@ -975,6 +975,8 @@ function ResourceBar({ g, onSys }: { g: GState; onSys: (id: string) => void }) {
     .missions.filter((m) => m.state === 'activa')
     .sort((a, b) => a.until - b.until);
   const dem = [...pol(g).synd].sort((a, b) => a.until - b.until);
+  const govs = Object.entries(pol(g).gov).sort((a, b) => Number(a[1].ok) - Number(b[1].ok) || a[1].loyalty - b[1].loyalty);
+  const govPend = govs.filter(([, v]) => !v.ok).length; // las agendas pendientes cuentan como misiones abiertas
   const urgent = [...mis, ...dem].some((m) => m.until - g.turn <= 3);
   const left = (until: number) => {
     const n = until - g.turn;
@@ -1028,10 +1030,10 @@ function ResourceBar({ g, onSys }: { g: GState; onSys: (id: string) => void }) {
       <button
         onClick={() => (setOpenM(!openM), setOpen(false))}
         data-tour="misiones-bar"
-        title="Misiones del gremio y exigencias de los sindicatos, con los turnos que les quedan"
+        title="Misiones del gremio, agendas de los gobernadores (lealtad de cada sector) y exigencias de los sindicatos"
         className={`ml-auto shrink-0 whitespace-nowrap rounded px-2 py-0.5 font-bold ${urgent ? 'text-red-300 hover:bg-red-950/50' : mis.length + dem.length ? 'text-amber-200 hover:bg-amber-950/50' : 'text-slate-500 hover:bg-white/5'}`}
       >
-        📜 Misiones {mis.length + dem.length} ▾
+        📜 Misiones {mis.length + dem.length + govPend} ▾
       </button>
       {openM &&
         createPortal(
@@ -1057,6 +1059,29 @@ function ResourceBar({ g, onSys }: { g: GState; onSys: (id: string) => void }) {
                 <div className="text-[11px] text-slate-400">{m.text}</div>
                 <div className="text-[11px] text-slate-500">
                   {m.guild} · recompensa: <span className="text-emerald-300">{bagText(m.reward)}</span>
+                </div>
+              </div>
+            ))}
+            {govs.length > 0 && (
+              <div className="mb-1 mt-2 font-display text-[12px] font-bold uppercase tracking-wider text-sky-300">
+                🏛 Agendas de los gobernadores{' '}
+                <span className="normal-case text-slate-500">
+                  ({govs.filter(([, v]) => v.ok).length}/{govs.length} cumplidas)
+                </span>
+              </div>
+            )}
+            {govs.map(([sys, gv]) => (
+              <div key={sys} className={`mb-1 rounded border px-2 py-1 text-[12px] ${gv.ok ? 'border-emerald-800/50 bg-emerald-950/20' : 'border-amber-800/50 bg-amber-950/20'}`}>
+                <div className="flex items-center gap-2">
+                  <button onClick={() => (onSys(sys), setOpenM(false))} className="flex-1 text-left font-bold text-sky-100 hover:underline">
+                    {AGENDA[gv.agenda].sign} {AGENDA[gv.agenda].name} <span className="font-normal text-slate-400">· {galaxy(g).byId[sys].name}</span>
+                  </button>
+                  <span className={`whitespace-nowrap font-mono text-[11px] ${gv.ok ? 'text-emerald-300' : 'text-amber-300'}`}>{gv.ok ? '✓ cumplida' : '✗ pendiente'}</span>
+                </div>
+                <div className="text-[11px] text-slate-400">{AGENDA[gv.agenda].text}</div>
+                <div className="text-[11px] text-slate-500">
+                  {gv.name} · lealtad <b className={gv.loyalty >= 55 ? 'text-emerald-300' : gv.loyalty < 20 ? 'text-red-400' : 'text-amber-200'}>{gv.loyalty}</b>{' '}
+                  {gv.ok ? '▲ sube cada turno' : '▼ baja cada turno'}
                 </div>
               </div>
             ))}
@@ -1265,6 +1290,7 @@ function SystemPanel({
             <div>🪐 Estabilidad{bar(s.stability, '#e2e8f0')}</div>
             <div>🌀 Corrupción{bar(s.corruption, '#a855f7')}</div>
           </div>
+          {pol(g).gov[s.id] && <GovBox g={g} sys={s.id} />}
           {worksHere(g, s.id) && <SysEconomy g={g} s={s} />}
           {own === 'anarquia' && <SectorPolicies g={g} s={s} />}
           {own === 'anarquia' && <MegaPanel g={g} s={s} />}
@@ -1643,6 +1669,31 @@ function MultiBar({ g, ids, onDone, onClear }: { g: GState; ids: string[]; onDon
         ✕
       </button>
       {msg ? <span className="w-full text-[11px] text-amber-300">{msg}</span> : <span className="w-full text-[10px] text-slate-500">Ctrl + clic en más flotas para añadirlas o quitarlas.</span>}
+    </div>
+  );
+}
+
+/** El gobernador del sector: su agenda (la misión que sube su lealtad) y cómo va. */
+function GovBox({ g, sys }: { g: GState; sys: string }) {
+  const gv = pol(g).gov[sys];
+  const A = AGENDA[gv.agenda];
+  return (
+    <div data-tour="gobernador" className={`rounded-lg border p-1.5 text-[12px] ${gv.ok ? 'border-emerald-700/40 bg-emerald-950/20' : 'border-amber-700/40 bg-amber-950/20'}`}>
+      <div className="flex items-center gap-2">
+        <span>🏛</span>
+        <b className="text-sky-100">Gobernador {gv.name}</b>
+        <span className="ml-auto text-[11px]">
+          lealtad <b className={gv.loyalty >= 55 ? 'text-emerald-300' : gv.loyalty < 20 ? 'text-red-400' : 'text-amber-200'}>{gv.loyalty}</b>
+        </span>
+      </div>
+      <div className="mt-0.5 h-1 overflow-hidden rounded bg-black/60">
+        <div className="h-full" style={{ width: `${gv.loyalty}%`, background: gv.loyalty >= 55 ? '#34d399' : gv.loyalty < 20 ? '#f87171' : '#fbbf24' }} />
+      </div>
+      <div className="mt-0.5">
+        Agenda: {A.sign} <b>{A.name}</b> —{' '}
+        <span className={gv.ok ? 'text-emerald-300' : 'text-amber-300'}>{gv.ok ? '✓ cumplida: la lealtad sube cada turno' : '✗ pendiente: la lealtad baja cada turno'}</span>
+      </div>
+      {!gv.ok && <div className="text-[11px] text-slate-400">Necesita: {A.text}</div>}
     </div>
   );
 }
