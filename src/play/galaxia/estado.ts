@@ -44,7 +44,7 @@ export interface GState {
   garrison: Record<string, number>; // ídem
   explored: string[]; // sistemas vistos alguna vez (se recuerda lo último que se supo)
   known: Record<string, Fac>; // último dueño conocido de cada sistema explorado
-  probes: { sys: string; until: number }[]; // sondas en órbita: ven el sistema y sus vecinos
+  probes: Probe[]; // sondas: viajan hasta su objetivo, ven el sistema y sus vecinos y lo sondean
   res: Record<GRes, number>;
   threat: number;
   log: GLog[];
@@ -68,6 +68,47 @@ const PROBE_BASE: Partial<Record<GRes, number>> = x100({ oro: 6 }); // las sonda
 /** Coste y duración de una sonda (las sondas disformes duran el doble y cuestan la mitad). */
 export const probeCost = (): Partial<Record<GRes, number>> => Object.fromEntries(Object.entries(PROBE_BASE).map(([k, v]) => [k, Math.ceil((v ?? 0) * probeCostMult())]));
 export const probeLife = () => probeTurns();
+/** Una sonda: sale de un sistema tuyo o de una nave científica, viaja (arrive) y al llegar sondea el sistema. */
+export interface Probe {
+  sys: string;
+  until: number; // se apaga al empezar este turno
+  from?: string; // desde dónde se lanzó
+  arrive?: number; // turno en que llega (sin dato: ya estaba allí)
+  scanned?: boolean; // ya ha sondeado el sistema
+}
+export const PROBE_RANGE = 8; // saltos
+export const probeSpeed = () => (probeTurns() > 5 ? 3 : 2); // saltos por turno (las sondas disformes, 3)
+export const probeScanTurns = () => (probeTurns() > 5 ? 1 : 2); // turnos de sondeo al llegar
+/** ¿Está la sonda ya en su sistema? */
+export const probeHere = (g: GState, p: Probe) => (p.arrive ?? 0) <= g.turn && p.until > g.turn;
+/** Puntos de lanzamiento: tus sistemas y los sistemas donde hay una nave científica parada. */
+function launchPoints(g: GState): string[] {
+  const pts = new Set(mineSys(g).map((s) => s.id));
+  const fleets = (g as GState & { fl?: { fleets: { at: string; prog: number; ships: Record<string, number | undefined> }[] } }).fl?.fleets ?? [];
+  for (const f of fleets) if (!f.prog && (f.ships.cientifica ?? 0) > 0) pts.add(f.at);
+  return [...pts];
+}
+/** El punto de lanzamiento más cercano a un sistema (en saltos) y la distancia. */
+export function probeOrigin(g: GState, target: string): { from: string; jumps: number } | null {
+  const gal = galaxy(g);
+  const starts = new Set(launchPoints(g));
+  if (!starts.size) return null;
+  const dist = new Map<string, number>([[target, 0]]);
+  const q = [target];
+  while (q.length) {
+    const id = q.shift()!;
+    const d = dist.get(id)!;
+    if (starts.has(id)) return { from: id, jumps: d };
+    if (d >= PROBE_RANGE) continue;
+    for (const l of gal.adj[id]) {
+      const o = other(l, id);
+      if (!dist.has(o)) (dist.set(o, d + 1), q.push(o));
+    }
+  }
+  return null;
+}
+/** Turnos de viaje de una sonda hasta ese sistema. */
+export const probeTravel = (jumps: number) => Math.ceil(jumps / probeSpeed());
 
 const ext = () => temple() as ReturnType<typeof temple> & { crusade?: unknown };
 /** La Gran Cruzada activa (null si no hay). */
@@ -139,7 +180,7 @@ export function visibleSet(g: GState): Set<string> {
     for (const l of gal.adj[id]) if (l.kind !== 'salto') v.add(other(l, id));
   };
   for (const s of mineSys(g)) around(s.id);
-  for (const p of g.probes) if (p.until > g.turn) around(p.sys);
+  for (const p of g.probes) if (probeHere(g, p)) around(p.sys);
   for (const id of fleetEyes(g)) around(id);
   for (const id of allyEyes(g)) v.add(id); // visión compartida de los aliados
   for (const s of llamaSystems(g)) v.add(s.id); // y la de la Llama Negra
@@ -170,9 +211,10 @@ export const bagText = (b: Partial<Record<GRes, number>>) =>
     .map(([k, v]) => `${fmt(v ?? 0)} ${GRES_INFO[k as GRes].name.toLowerCase()}`)
     .join(', ');
 
-/** Sonda de largo alcance: lanzada desde Roca Negra, vigila un sistema y sus vecinos durante unos turnos. */
+/** Sonda de largo alcance: sale del sistema tuyo o de la nave científica más cercana, viaja y vigila y sondea el objetivo. */
 export function probeBlock(g: GState, id: string): string | null {
-  if (g.probes.some((p) => p.sys === id && p.until > g.turn)) return 'Ya hay una sonda en ese sistema.';
+  if (g.probes.some((p) => p.sys === id && p.until > g.turn)) return 'Ya hay una sonda en ese sistema o de camino.';
+  if (!probeOrigin(g, id)) return `Fuera de alcance: las sondas llegan a ${PROBE_RANGE} saltos de un sistema tuyo o de una nave científica.`;
   if (!canPay(g, probeCost())) return `Necesitas ${bagText(probeCost())}.`;
   return null;
 }
@@ -182,9 +224,17 @@ export function launchProbe(id: string): string | null {
   const b = probeBlock(g, id);
   if (b) return b;
   pay(g, probeCost());
-  g.probes = [...g.probes.filter((p) => p.until > g.turn), { sys: id, until: g.turn + probeLife() }];
+  const o = probeOrigin(g, id)!;
+  const arrive = g.turn + probeTravel(o.jumps);
+  g.probes = [...g.probes.filter((p) => p.until > g.turn), { sys: id, from: o.from, arrive, until: arrive + probeLife() }];
   refreshFog(g);
-  log(g, 'sonda', `Sonda en órbita de ${galaxy(g).byId[id].name}: vigila el sistema y sus vecinos hasta el turno ${g.turn + probeLife()}.`);
+  log(
+    g,
+    'sonda',
+    arrive > g.turn
+      ? `Sonda lanzada desde ${galaxy(g).byId[o.from].name} hacia ${galaxy(g).byId[id].name}: llega en ${arrive - g.turn} turno${arrive - g.turn > 1 ? 's' : ''} y tarda ${probeScanTurns()} en sondearlo.`
+      : `Sonda en órbita de ${galaxy(g).byId[id].name}: lo sondea en ${probeScanTurns()} turnos.`,
+  );
   save();
   return null;
 }
@@ -210,6 +260,8 @@ export function endTurn(): string[] {
   const gone = g.probes.filter((p) => p.until <= g.turn);
   g.probes = g.probes.filter((p) => p.until > g.turn);
   for (const p of gone) notes.push(`📡 La sonda de ${galaxy(g).byId[p.sys].name} se ha quedado sin energía.`);
+  for (const p of g.probes)
+    if (p.arrive === g.turn) notes.push(`📡 La sonda llega a ${galaxy(g).byId[p.sys].name}: lo vigila y empieza a sondearlo (${probeScanTurns()} turno${probeScanTurns() > 1 ? 's' : ''}).`);
   refreshFog(g);
   log(g, 'turno', `Turno ${g.turn}.`);
   save();

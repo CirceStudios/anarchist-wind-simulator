@@ -9,10 +9,10 @@
 // · Atalayas: puestos de vigilancia en sistemas libres; dan visión a 2 saltos y su guarnición hay que abastecerla.
 // Azar propio (semilla + turno + sal): no toca el de las batallas.
 import { militaryMult } from './politica';
-import { bagText, canPay, galaxy, gstate, log, ownerOf, pay, save, type GRes, type GState } from './estado';
+import { bagText, canPay, galaxy, gstate, log, ownerOf, pay, probeScanTurns, save, type GRes, type GState } from './estado';
 import { other } from './gen';
 import { ECO, x100 } from './escala';
-import { buildersAt, eco, network, survey } from './economia';
+import { buildersAt, eco, isSurveyed, network, survey } from './economia';
 import { fl, type Fleet, type ShipCls, SHIPS } from './flotas';
 import { emp } from './empireo';
 import { obras } from './obras';
@@ -36,6 +36,8 @@ export const WATCH_SUPPLY: Bag = { alimentos: 30, armas: 10 }; // por turno (ya 
 const DIG_TURNS = 4;
 const STUDY_TURNS = 3;
 const WORK_TURNS = 3;
+/** Turnos que tarda una nave científica parada en sondear un sistema (dos naves, la mitad). */
+export const SCI_SCAN = 3;
 
 interface Site {
   kind: SiteKind;
@@ -69,6 +71,7 @@ export interface LgState {
   unrest: Record<string, number>;
   short: Record<string, GRes[]>; // lo que le faltó el último turno
   xeno: number; // tecnologías xenos interceptadas (+conocimiento por turno)
+  scan?: Record<string, number>; // sondeo en curso de las naves científicas (turnos·nave acumulados)
 }
 export function lg(g: GState): LgState {
   const e = g as GState & { lg?: LgState };
@@ -332,18 +335,32 @@ export function logisticsTurn(g: GState): string[] {
   const gal = galaxy(g);
   const net = network(g);
   const name = (id: string) => gal.byId[id].name;
-  // descubrimientos: sondas (su sistema y vecinos) y naves científicas (donde estén)
+  // prospección: las sondas sondean su sistema unos turnos después de llegar; las naves científicas paradas, en SCI_SCAN
   for (const p of g.probes) {
-    if (p.until <= g.turn) continue;
+    if (p.until <= g.turn || p.scanned || (p.arrive ?? 0) > g.turn) continue;
+    if (g.turn < (p.arrive ?? 0) + probeScanTurns() - 1) continue;
+    p.scanned = true;
     reveal(g, p.sys, 'Una sonda', notes);
+    if (!isSurveyed(g, p.sys)) notes.push(`📡 Sondeo terminado en ${name(p.sys)}: ya sabes qué recursos tiene y qué se puede construir.`);
     survey(g, p.sys, 'Una sonda', notes);
-    for (const l of gal.adj[p.sys]) reveal(g, other(l, p.sys), 'Una sonda', notes);
   }
+  const sciHere: Record<string, { n: number; who: string }> = {};
   for (const f of fl(g).fleets)
     if ((f.ships.cientifica ?? 0) > 0 && !f.prog) {
-      reveal(g, f.at, `La nave científica de ${f.name}`, notes);
-      survey(g, f.at, `La nave científica de ${f.name}`, notes);
+      const x = (sciHere[f.at] ??= { n: 0, who: `La nave científica de ${f.name}` });
+      x.n += f.ships.cientifica ?? 0;
     }
+  s.scan ??= {};
+  for (const sys of Object.keys(s.scan)) if (!sciHere[sys]) delete s.scan[sys]; // si se va, el sondeo se pierde
+  for (const [sys, x] of Object.entries(sciHere)) {
+    if (isSurveyed(g, sys) && (lg(g).found.includes(sys) || !siteOf(g, sys))) continue;
+    s.scan[sys] = (s.scan[sys] ?? 0) + x.n;
+    if (s.scan[sys] < SCI_SCAN) continue;
+    delete s.scan[sys];
+    reveal(g, sys, x.who, notes);
+    if (!isSurveyed(g, sys)) notes.push(`🔬 ${x.who} termina de sondear ${name(sys)}.`);
+    survey(g, sys, x.who, notes);
+  }
   // expediciones científicas
   for (const t of [...s.tasks]) {
     const f = fl(g).fleets.find((x) => x.id === t.fleet);

@@ -45,7 +45,7 @@ export const TECHS: Tech[] = [
   { id: 'punteria', branch: 'guerra', tier: 2, name: 'Cogitadores de puntería', text: '+8 % de precisión en combate naval.', cost: 45 },
   { id: 'capsulas', branch: 'guerra', tier: 3, name: 'Cápsulas de asalto', text: 'Una unidad más en cada asalto o abordaje.', cost: 90 },
   { id: 'guerrilla', branch: 'guerra', tier: 4, name: 'Doctrina guerrillera', text: '+12 % en las batallas resueltas al instante.', cost: 160 },
-  { id: 'sondas_disformes', branch: 'empireo', tier: 1, name: 'Sondas disformes', text: 'Las sondas duran 10 turnos y cuestan la mitad.', cost: 20 },
+  { id: 'sondas_disformes', branch: 'empireo', tier: 1, name: 'Sondas disformes', text: 'Las sondas duran 10 turnos, cuestan la mitad, viajan 3 saltos por turno y sondean en 1 turno.', cost: 20 },
   { id: 'lectura', branch: 'empireo', tier: 2, name: 'Lectura del Empíreo', text: '+40 % de conocimiento.', cost: 45 },
   { id: 'pactos', branch: 'empireo', tier: 3, name: 'Pactos menores', text: 'Los Dioses Menores te tratan mejor: +1 de favor en cada trato.', cost: 90 },
   { id: 'velo', branch: 'empireo', tier: 4, name: 'El Velo', text: 'La Amenaza baja 1 punto más cada turno.', cost: 160 },

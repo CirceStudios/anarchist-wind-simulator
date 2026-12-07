@@ -13,7 +13,7 @@ import GuerraPanel from './GuerraPanel';
 import Foto, { ShipBadge } from './Foto';
 import InformeSituacion from './InformeSituacion';
 import { FleetWar, GuarnicionBox, YardTemplates } from './GuerraBits';
-import { fleetSupp, knownSite, lg, piracy, SUPP } from './galaxia/logistica';
+import { fleetSupp, knownSite, lg, piracy, SCI_SCAN, SUPP } from './galaxia/logistica';
 import Templo from './Templo';
 import { onTemple, restartCrusade, temple } from './templo';
 import { GH, GW, other, PHENOMENA, PLANET_TYPES, type Body, type Lane, type Sys } from './galaxia/gen';
@@ -36,6 +36,10 @@ import {
   probeCost,
   probeLife,
   probeBlock,
+  probeHere,
+  probeOrigin,
+  probeScanTurns,
+  probeTravel,
   save as saveG,
   type GState,
   visibleSet,
@@ -448,11 +452,15 @@ function GalaxyMap({
               strokeWidth={(isSel ? 2.5 : 1.2) * Math.max(0.6, k)}
             />
             {s.capital && own !== 'anarquia' && <circle cx={s.x} cy={s.y} r={r + 3.5 * Math.max(0.6, k)} fill="none" stroke={col} strokeWidth={1.2 * k} />}
-            {g.probes.some((p) => p.sys === s.id && p.until > g.turn) && (
-              <text x={s.x + r + 2} y={s.y - r} fontSize={11 * Math.max(0.6, k)}>
-                📡
-              </text>
-            )}
+            {(() => {
+              const p = g.probes.find((x) => x.sys === s.id && x.until > g.turn);
+              return p ? (
+                <text x={s.x + r + 2} y={s.y - r} fontSize={11 * Math.max(0.6, k)} opacity={probeHere(g, p) ? 1 : 0.45}>
+                  {probeHere(g, p) ? '📡' : '⏳'}
+                  <title>{probeHere(g, p) ? (p.scanned ? 'Sonda vigilando (sistema sondeado)' : 'Sonda sondeando el sistema') : `Sonda en camino: llega en ${(p.arrive ?? 0) - g.turn} turnos`}</title>
+                </text>
+              ) : null;
+            })()}
             {(() => {
               const site = knownSite(g, s.id);
               const L = lg(g);
@@ -1125,14 +1133,47 @@ function SystemPanel({ g, s, body, setBody, onLane, onFleet }: { g: GState; s: S
           {colonizeBlock(g, s.id) && <div className="text-[10px] font-normal text-slate-400">{colonizeBlock(g, s.id)}</div>}
         </button>
       )}
+      {(() => {
+        const p = g.probes.find((x) => x.sys === s.id && x.until > g.turn);
+        const sc = lg(g).scan?.[s.id];
+        return (
+          <>
+            {p && (
+              <div className="rounded border border-sky-700/40 bg-sky-950/30 px-2 py-1 text-[12px] text-sky-200">
+                {!probeHere(g, p)
+                  ? `⏳ Sonda en camino desde ${gal.byId[p.from ?? s.id]?.name}: llega en ${(p.arrive ?? 0) - g.turn} turno${(p.arrive ?? 0) - g.turn > 1 ? 's' : ''}.`
+                  : p.scanned
+                    ? `📡 Sonda vigilando el sistema y sus vecinos hasta el turno ${p.until}. Sistema sondeado.`
+                    : `📡 Sonda sondeando el sistema: termina en ${Math.max(1, (p.arrive ?? 0) + probeScanTurns() - g.turn)} turno(s).`}
+              </div>
+            )}
+            {sc !== undefined && (
+              <div className="rounded border border-violet-700/40 bg-violet-950/30 px-2 py-1 text-[12px] text-violet-200">
+                🔬 Nave científica sondeando: {sc}/{SCI_SCAN}
+              </div>
+            )}
+          </>
+        );
+      })()}
       {own !== 'anarquia' && (
         <button
           disabled={!!pb}
           title={pb ?? ''}
-          onClick={() => setMsg(launchProbe(s.id) ?? `Sonda en órbita durante ${probeLife()} turnos.`)}
+          onClick={() => setMsg(launchProbe(s.id) ?? 'Sonda lanzada.')}
           className="w-full rounded-lg border border-sky-500/50 bg-sky-950/40 px-3 py-1.5 text-[12px] font-bold text-sky-200 hover:bg-sky-900/60 disabled:opacity-40"
         >
           📡 Lanzar sonda ({bagText(probeCost())})
+          {(() => {
+            const o = probeOrigin(g, s.id);
+            return o && !pb ? (
+              <div className="text-[10px] font-normal text-sky-300/80">
+                desde {gal.byId[o.from].name} · {probeTravel(o.jumps) ? `${probeTravel(o.jumps)} turno${probeTravel(o.jumps) > 1 ? 's' : ''} de viaje` : 'ya está allí'} + {probeScanTurns()} de sondeo
+                · vigila {probeLife()} turnos
+              </div>
+            ) : pb ? (
+              <div className="text-[10px] font-normal text-slate-400">{pb}</div>
+            ) : null;
+          })()}
         </button>
       )}
       {msg && <div className="text-[12px] text-sky-200">{msg}</div>}

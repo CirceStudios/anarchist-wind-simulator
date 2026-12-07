@@ -102,7 +102,7 @@ const STEPS: Step[] = [
   {
     title: 'Una sonda',
     target: 'map',
-    text: 'Pulsa cualquier sistema explorado y lanza una Sonda: ve ese sistema y sus vecinos durante unos turnos y, al pasar el turno, prospecta su sistema: qué recursos tiene cada mundo, si hay anomalías disformes y qué se puede construir. Sin prospectar no se construye ni se coloniza. Lo que no ves, te mata.',
+    text: 'Pulsa cualquier sistema explorado y lanza una Sonda: sale de tu sistema o de tu nave científica más cercana, tarda unos turnos en llegar y, al llegar, vigila el sistema y sus vecinos y tarda otros dos turnos en sondearlo: qué recursos tiene cada mundo, si hay anomalías disformes y qué se puede construir. Sin prospectar no se construye ni se coloniza. Lo que no ves, te mata.',
     check: (g) => g.probes.length > 0,
   },
   {
