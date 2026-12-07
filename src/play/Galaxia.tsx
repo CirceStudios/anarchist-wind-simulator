@@ -387,7 +387,8 @@ function GalaxyMap({
         ))}
       {/* territorios: la unión de las áreas de influencia de cada facción (sistemas, corredores por sus rutas y los
           triángulos entre vecinos), con su frontera en color pleno */}
-      {(['imperio', 'tau', 'orkos', 'anarquia'] as const).map((f) => {
+      {/* todas las facciones con mundos (la Llama Negra incluida); la tuya, encima */}
+      {(['imperio', 'tau', 'orkos', 'llama', 'anarquia'] as const).map((f) => {
         const ownerSeen = (id: string) => (ex.has(id) ? (vis.has(id) ? ownerOf(g, id) : g.known[id]) : undefined);
         const mine = gal.systems.filter((s) => ownerSeen(s.id) === f);
         if (!mine.length) return null;
@@ -2995,7 +2996,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                 {menu === 'leyenda' && (
                   <div className="space-y-2">
                     <div className="grid grid-cols-2 gap-1">
-                      {(['anarquia', 'imperio', 'tau', 'orkos', 'libre'] as const).map((f) => (
+                      {(['anarquia', 'llama', 'imperio', 'tau', 'orkos', 'libre'] as const).map((f) => (
                         <div key={f} className="flex items-center gap-2 text-[12px]">
                           <span className="inline-block h-3 w-3 rounded-full" style={{ background: FAC_COLOR[f] }} />
                           {FAC_NAME[f]}
