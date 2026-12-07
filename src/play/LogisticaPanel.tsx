@@ -70,7 +70,7 @@ export default function LogisticaPanel({ g, s }: { g: GState; s: Sys }) {
       )}
       {(L.unrest[s.id] ?? 0) > 0 && (
         <div className="text-[11px] text-red-300">
-          😠 Descontento {L.unrest[s.id]}/4{L.short[s.id]?.length ? ` · falta ${L.short[s.id].join(', ')}` : ''}: al llegar a 4, la gente emigra.
+          😠 Descontento {Math.round((L.unrest[s.id] ?? 0) * 10) / 10}/4{L.short[s.id]?.length ? ` · falta ${L.short[s.id].join(', ')}` : ''}: al llegar a 4, la gente emigra.
         </div>
       )}
       {site && (

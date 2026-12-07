@@ -5,6 +5,7 @@
 // Roca Negra por sistemas tuyos (red interna). Lo demás tendrá que viajar en convoyes (fase D).
 import { budgetMult, govMult, upkeepOf } from './politica';
 import { civilTurn, lg, WATCH_SUPPLY } from './logistica';
+import { statMult } from './tecnologia';
 import { other, PLANET_TYPES, type Body, type Sys } from './gen';
 import { sysProdMult } from './obras';
 import { prodMult, safeLane, workersFlat, workersMult } from './empireo';
@@ -394,6 +395,7 @@ export interface Job {
   left: number;
   total: number;
   slot?: number; // mejora del edificio de ese hueco (sin hueco: edificio nuevo)
+  acc?: number; // avance extra acumulado por la tecnología de construcción
 }
 export function eco(g: GState): Eco {
   const e = g as GState & { eco?: Eco };
@@ -624,9 +626,19 @@ function advanceJobs(g: GState, notes: string[]) {
     if (ownerOf(g, sys) !== 'anarquia') continue;
     // un solo edificio a la vez por planeta; los mundos con colonia construyen solos y el resto, una obra por nave de construcción
     const active = jobs.filter((x) => !jobWaiting(g, x));
-    for (const j of active.filter((x) => !needsShip(g, x))) if (--j.left <= 0) done.push(j);
+    // la tecnología de construcción (y las políticas del sector) acumulan avance extra: cada punto entero es un turno ganado
+    const extra = statMult(g, 'construccion', { sys }) - 1;
+    const step = (j: Job) => {
+      j.acc = (j.acc ?? 0) + Math.max(-0.5, extra);
+      let d = 1;
+      if (j.acc >= 1) ((j.acc -= 1), (d = 2));
+      else if (j.acc <= -1) ((j.acc += 1), (d = 0));
+      j.left -= d;
+      if (j.left <= 0) done.push(j);
+    };
+    for (const j of active.filter((x) => !needsShip(g, x))) step(j);
     const n = buildersAt(g, sys);
-    for (const j of active.filter((x) => needsShip(g, x)).slice(0, n)) if (--j.left <= 0) done.push(j);
+    for (const j of active.filter((x) => needsShip(g, x)).slice(0, n)) step(j);
   }
   for (const j of done) {
     const list = (eco(g).inst[key(j.sys, j.body)] ??= []);
@@ -700,7 +712,7 @@ export function sysOutput(g: GState, s: Sys): { out: Bag; eats: Bag; workers: nu
   }
   // carreteras (+5 %/nivel) y moral (+3 %/punto, hasta +30 %)
   const k_ = (1 + 0.05 * roadsOf(g, s.id) + Math.min(0.3, 0.03 * moralOf(g, s.id))) * govMult(g, s.id);
-  for (const k of Object.keys(out) as GRes[]) out[k] = Math.round((out[k] ?? 0) * prodMult(k, g) * sysProdMult(g, s.id, k) * k_);
+  for (const k of Object.keys(out) as GRes[]) out[k] = Math.round((out[k] ?? 0) * prodMult(k, g, s.id) * sysProdMult(g, s.id, k) * k_);
   return { out, eats, workers };
 }
 

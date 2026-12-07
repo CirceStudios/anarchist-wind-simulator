@@ -8,6 +8,7 @@
 //   puesto de investigación avanzado, que hay que fortificar contra los piratas).
 // · Atalayas: puestos de vigilancia en sistemas libres; dan visión a 2 saltos y su guarnición hay que abastecerla.
 // Azar propio (semilla + turno + sal): no toca el de las batallas.
+import { statMult } from './tecnologia';
 import { militaryMult } from './politica';
 import { bagText, canPay, galaxy, gstate, log, ownerOf, pay, probeScanTurns, refreshFog, save, type GRes, type GState } from './estado';
 import { other } from './gen';
@@ -203,14 +204,17 @@ export function civilTurn(g: GState, sys: string, missing: GRes[], notes: string
   const s = lg(g);
   s.short[sys] = missing;
   const civil = missing.filter((k) => k === 'alimentos' || k === 'agua' || k === 'bienes');
+  // la estabilidad (tecnología y políticas del sector) amortigua el malestar y acelera la recuperación
+  const st = statMult(g, 'estabilidad', { sys });
   if (!civil.length) {
-    s.unrest[sys] = Math.max(0, (s.unrest[sys] ?? 0) - 1);
+    s.unrest[sys] = Math.max(0, (s.unrest[sys] ?? 0) - Math.max(0.5, st));
     return;
   }
-  s.unrest[sys] = (s.unrest[sys] ?? 0) + civil.length;
+  const gain = civil.length * Math.min(1.5, Math.max(0.3, 2 - st));
+  s.unrest[sys] = Math.round(((s.unrest[sys] ?? 0) + gain) * 10) / 10;
   const name = galaxy(g).byId[sys].name;
   if (s.unrest[sys] < 4) {
-    if (s.unrest[sys] - civil.length < 2 && s.unrest[sys] >= 2) notes.push(`😠 En ${name} falta ${civil.join(', ')}: la asamblea protesta. Si sigue así, la gente se irá.`);
+    if (s.unrest[sys] - gain < 2 && s.unrest[sys] >= 2) notes.push(`😠 En ${name} falta ${civil.join(', ')}: la asamblea protesta. Si sigue así, la gente se irá.`);
     return;
   }
   // emigran: la colonia más grande pierde un nivel (en la capital no baja de 1: solo se va gente)

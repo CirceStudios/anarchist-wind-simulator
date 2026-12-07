@@ -12,45 +12,40 @@ import { postsResearch } from './logistica';
 import { PHENOMENA, type Phenomenon } from './gen';
 import { ECO, x100 } from './escala';
 import { tzeentchResearch } from './obras';
-import { galaxy, GRES, GRES_INFO, log, ownerOf, save, type GRes, type GState, gstate } from './estado';
+import { bagText, canPay, galaxy, GRES, GRES_INFO, log, ownerOf, pay, save, type GRes, type GState, gstate } from './estado';
+import {
+  allTechs,
+  BASE_TECHS,
+  equipable,
+  FORGE_SYSTEM,
+  forgeCost,
+  forgeRequest,
+  isEquipped,
+  lessMult,
+  localForge,
+  RAMAS,
+  setPolicy,
+  statMult,
+  statOfRes,
+  statPct,
+  tec,
+  techDef,
+  usoById,
+  USO_TIPOS,
+  validateTech,
+  type Rama,
+  type TechDef,
+} from './tecnologia';
 import { fl, shipCount, type ShipCls } from './flotas';
 import { network, instOf } from './economia';
 
 type Bag = Partial<Record<GRes, number>>;
-export type Branch = 'logistica' | 'economia' | 'guerra' | 'empireo';
-export const BRANCHES: Record<Branch, { name: string; sign: string; color: string }> = {
-  logistica: { name: 'Logística', sign: '🛰', color: '#38bdf8' },
-  economia: { name: 'Economía', sign: '⚙', color: '#a3e635' },
-  guerra: { name: 'Guerra', sign: '⚔', color: '#f87171' },
-  empireo: { name: 'Empíreo', sign: '🔮', color: '#c084fc' },
-};
-export interface Tech {
-  id: string;
-  branch: Branch;
-  tier: number; // 1..4: en cada rama se investiga en orden
-  name: string;
-  text: string;
-  cost: number;
-}
-export const TECHS: Tech[] = [
-  { id: 'rutas_ocultas', branch: 'logistica', tier: 1, name: 'Rutas ocultas', text: 'Tus flotas levantan 1 punto menos de alarma por ruta.', cost: 20 },
-  { id: 'bodegas', branch: 'logistica', tier: 2, name: 'Bodegas comunales', text: '+30 % de bodega en todos los cargueros.', cost: 45 },
-  { id: 'red_segura', branch: 'logistica', tier: 3, name: 'Red de enlaces seguros', text: 'La red interna acepta rutas con Amenaza hasta 5 (en vez de 3).', cost: 90 },
-  { id: 'motores', branch: 'logistica', tier: 4, name: 'Motores de deriva disforme', text: '+15 % de velocidad para todas las flotas.', cost: 160 },
-  { id: 'hidroponia', branch: 'economia', tier: 1, name: 'Hidroponía de la colmena', text: '+25 % de alimentos y agua.', cost: 20 },
-  { id: 'mineria', branch: 'economia', tier: 2, name: 'Minería profunda', text: '+25 % de ceramita, adamantium, oro y diamantes.', cost: 45 },
-  { id: 'comunas', branch: 'economia', tier: 3, name: 'Comunas libres', text: '+30 % de voluntarios cada turno.', cost: 90 },
-  { id: 'astilleros_libres', branch: 'economia', tier: 4, name: 'Astilleros autogestionados', text: 'Las naves cuestan un 20 % menos.', cost: 160 },
-  { id: 'blindaje', branch: 'guerra', tier: 1, name: 'Blindaje ablativo', text: '+15 % de casco en combate naval.', cost: 20 },
-  { id: 'punteria', branch: 'guerra', tier: 2, name: 'Cogitadores de puntería', text: '+8 % de precisión en combate naval.', cost: 45 },
-  { id: 'capsulas', branch: 'guerra', tier: 3, name: 'Cápsulas de asalto', text: 'Una unidad más en cada asalto o abordaje.', cost: 90 },
-  { id: 'guerrilla', branch: 'guerra', tier: 4, name: 'Doctrina guerrillera', text: '+12 % en las batallas resueltas al instante.', cost: 160 },
-  { id: 'sondas_disformes', branch: 'empireo', tier: 1, name: 'Sondas disformes', text: 'Las sondas duran 10 turnos, cuestan la mitad, viajan 3 saltos por turno y sondean en 1 turno.', cost: 20 },
-  { id: 'lectura', branch: 'empireo', tier: 2, name: 'Lectura del Empíreo', text: '+40 % de conocimiento.', cost: 45 },
-  { id: 'pactos', branch: 'empireo', tier: 3, name: 'Pactos menores', text: 'Los Dioses Menores te tratan mejor: +1 de favor en cada trato.', cost: 90 },
-  { id: 'velo', branch: 'empireo', tier: 4, name: 'El Velo', text: 'La Amenaza baja 1 punto más cada turno.', cost: 160 },
-];
-export const techById = Object.fromEntries(TECHS.map((t) => [t.id, t])) as Record<string, Tech>;
+export type Branch = Rama;
+export type Tech = TechDef;
+// (reexportaciones vivas: tecnologia.ts puede no estar inicializado aún por el ciclo de importaciones)
+export { RAMAS as BRANCHES, BASE_TECHS as TECHS } from './tecnologia';
+/** Busca una tecnología (base o forjada) de la partida en curso. */
+export const techById = new Proxy({} as Record<string, Tech>, { get: (_, id: string) => techDef(id) });
 
 /** Efectos posibles de las tecnologías únicas y de los dilemas (lista cerrada: lo que DeepSeek no puede inventar). */
 export type UEffect = 'produccion' | 'casco' | 'velo' | 'voluntarios' | 'velocidad' | 'conocimiento' | 'tierra' | 'bodega';
@@ -118,6 +113,7 @@ export interface EmpState {
   income?: number;
   goal?: string; // investigación en curso
   prog?: number; // puntos acumulados en ella
+  since?: number; // turno en que empezó (turnos mínimos de la plantilla)
 }
 export function emp(g: GState): EmpState {
   const e = g as GState & { emp?: EmpState };
@@ -135,22 +131,21 @@ export const REVELATIONS = [60, 160, 320, 540, 820];
 export const MAX_UNIQUE = 5;
 
 // ───────── multiplicadores que usan los demás módulos ─────────
-export function prodMult(k: GRes, g: GState | null = gstate()): number {
-  let m = 1 + uniq('produccion', g) / 100;
-  if ((k === 'alimentos' || k === 'agua') && has('hidroponia', g)) m += 0.25;
-  if ((k === 'ceramita' || k === 'adamantium' || k === 'oro' || k === 'diamantes') && has('mineria', g)) m += 0.25;
-  return m;
+export function prodMult(k: GRes, g: GState | null = gstate(), sys?: string): number {
+  return (1 + uniq('produccion', g) / 100) * statMult(g, statOfRes(k), { sys });
 }
-export const workersMult = (g: GState | null = gstate()) => 1 + (has('comunas', g) ? 0.3 : 0);
+export const workersMult = (g: GState | null = gstate()) => statMult(g, 'voluntarios');
 export const workersFlat = (g: GState | null = gstate()) => uniq('voluntarios', g);
-export const cargoMult = (g: GState | null = gstate()) => 1 + (has('bodegas', g) ? 0.3 : 0) + uniq('bodega', g) / 100;
-export const speedMult = (g: GState | null = gstate()) => 1 + (has('motores', g) ? 0.15 : 0) + uniq('velocidad', g) / 100;
-export const shipCostMult = (g: GState | null = gstate()) => (has('astilleros_libres', g) ? 0.8 : 1);
+/** Bodega: en convoyes con ruta activa se suman las sinergias de ruta (extracción e industria encadenadas al transporte). */
+export const cargoMult = (g: GState | null = gstate(), ruta = false) => statMult(g, 'carga', { ruta }) + uniq('bodega', g) / 100;
+export const speedMult = (g: GState | null = gstate()) => statMult(g, 'velocidad') + uniq('velocidad', g) / 100;
+export const shipCostMult = (g: GState | null = gstate()) => lessMult(g, 'coste_naves');
 export const safeLane = (g: GState | null = gstate()) => (has('red_segura', g) ? 5 : 3);
 export const alarmCut = (g: GState | null = gstate()) => (has('rutas_ocultas', g) ? 1 : 0);
+export const alarmMult = (g: GState | null = gstate()) => lessMult(g, 'sigilo');
 export const threatDecay = (g: GState | null = gstate()) => 1 + (has('velo', g) ? 1 : 0) + uniq('velo', g);
-export const navalBonus = (g: GState | null = gstate()) => ({ hp: (has('blindaje', g) ? 15 : 0) + uniq('casco', g), hit: has('punteria', g) ? 8 : 0 });
-export const groundBonus = (g: GState | null = gstate()) => (has('guerrilla', g) ? 0.12 : 0) + uniq('tierra', g) / 100;
+export const navalBonus = (g: GState | null = gstate()) => ({ hp: Math.round(statPct(g, 'casco')) + uniq('casco', g), hit: Math.round(statPct(g, 'punteria')) });
+export const groundBonus = (g: GState | null = gstate()) => statPct(g, 'asalto') / 100 + uniq('tierra', g) / 100;
 export const armyBonus = (g: GState | null = gstate()) => (has('capsulas', g) ? 1 : 0);
 export const probeTurns = (g: GState | null = gstate()) => (has('sondas_disformes', g) ? 10 : 5);
 export const probeCostMult = (g: GState | null = gstate()) => (has('sondas_disformes', g) ? 0.5 : 1);
@@ -186,48 +181,54 @@ export function researchSources(g: GState): { labs: number; ships: number; total
     const an = gal.byId[f.at].bodies.find((b) => b.kind === 'anomalia');
     ships += n * (an?.phenomenon ? 1.5 * PHEN_K[an.phenomenon] : 1);
   }
-  const mult = 1 + (has('lectura', g) ? 0.4 : 0) + uniq('conocimiento', g) / 100;
+  const mult = statMult(g, 'conocimiento') + uniq('conocimiento', g) / 100;
   const tz = tzeentchResearch(g);
   return { labs: Math.round(labs + tz), ships: Math.round(ships), total: Math.round((labs + tz + ships) * mult) };
 }
 
 /** Puntos que cuesta una investigación: crece con cada tecnología que ya tienes. */
-export const techCost = (t: Tech, g: GState | null = gstate()) => Math.round(t.cost * 1.2 * (1 + 0.3 * (g ? emp(g).techs.length : 0)));
+export const techCost = (t: Tech, g: GState | null = gstate()) => Math.round(t.cost * 1.2 * (1 + 0.15 * (g ? emp(g).techs.length : 0)));
 export function researchBlock(g: GState, id: string): string | null {
-  const t = techById[id];
+  const t = techDef(id, g);
   const e = emp(g);
+  if (!t) return 'No existe.';
   if (e.techs.includes(id)) return 'Ya la tienes.';
   if (e.goal === id) return 'Ya está en curso.';
-  const prev = TECHS.find((x) => x.branch === t.branch && x.tier === t.tier - 1);
-  if (prev && !e.techs.includes(prev.id)) return `Primero: ${prev.name}.`;
+  const miss = t.prereq.filter((p) => !e.techs.includes(p));
+  if (miss.length) return `Primero: ${miss.map((p) => techDef(p, g)?.name ?? p).join(', ')}.`;
+  if (!canPay(g, t.coste.recursos)) return `Para empezarla hacen falta ${bagText(t.coste.recursos)} en Roca Negra.`;
   return null;
 }
-/** Elige la investigación en curso. Si cambias a mitad, conservas la mitad de los puntos. */
+/** Elige la investigación en curso (paga sus recursos al empezar). Si cambias a mitad, conservas la mitad de los puntos y pierdes lo pagado. */
 export function research(id: string): string | null {
   const g = gstate();
   if (!g) return 'No hay cruzada.';
   const why = researchBlock(g, id);
   if (why) return why;
   const e = emp(g);
+  const t = techDef(id, g)!;
   if (e.goal && e.prog) e.prog = Math.floor(e.prog / 2);
+  pay(g, t.coste.recursos);
   e.goal = id;
   e.prog ??= 0;
-  log(g, 'sistema', `🔮 Investigación en curso: ${techById[id].name}.`);
+  e.since = g.turn;
+  log(g, 'sistema', `🔮 Investigación en curso: ${t.name}.`);
   save();
   return null;
 }
 /** La investigación en curso: puntos, coste y turnos que faltan al ritmo actual. */
 export function researchNow(g: GState) {
   const e = emp(g);
-  const t = e.goal ? techById[e.goal] : null;
+  const t = e.goal ? techDef(e.goal, g) : null;
   if (!t) return null;
   const cost = techCost(t, g);
   const inc = researchSources(g).total;
   const prog = e.prog ?? 0;
-  return { tech: t, prog, cost, inc, eta: inc ? Math.max(1, Math.ceil((cost - prog) / inc)) : null };
+  const minLeft = Math.max(0, (e.since ?? g.turn) + t.coste.turnos - g.turn);
+  return { tech: t, prog, cost, inc, minLeft, eta: inc ? Math.max(1, minLeft, Math.ceil((cost - prog) / inc)) : null };
 }
 /** ¿Hay alguna investigación disponible para elegir? */
-export const researchOptions = (g: GState) => TECHS.filter((t) => !researchBlock(g, t.id));
+export const researchOptions = (g: GState) => allTechs(g).filter((t) => !researchBlock(g, t.id));
 
 /** Fin de turno del Empíreo: conocimiento, hallazgos, revelaciones y avance enemigo. */
 export function empireoTurn(g: GState): string[] {
@@ -238,16 +239,20 @@ export function empireoTurn(g: GState): string[] {
   e.income = inc;
   e.total += inc;
   // el conocimiento llena la investigación en curso; sin ninguna elegida, solo va a la reserva (descifrar, misiones)
-  const goal = e.goal ? techById[e.goal] : null;
+  const goal = e.goal ? techDef(e.goal, g) : null;
   if (goal && !e.techs.includes(goal.id)) {
     e.prog = (e.prog ?? 0) + inc;
     const cost = techCost(goal, g);
-    if (e.prog >= cost) {
+    // la plantilla fija unos turnos mínimos de desarrollo
+    if (e.prog >= cost && g.turn + 1 >= (e.since ?? 0) + goal.coste.turnos) {
       e.research += e.prog - cost;
       e.techs.push(goal.id);
       e.goal = undefined;
       e.prog = 0;
-      notes.push(`🔮 Investigación completada: ${goal.name}. ${goal.text} Elige la siguiente en el Empíreo.`);
+      const use = goal.usos.filter((u) => u.tipo !== 'regla');
+      notes.push(
+        `🔮 Investigación completada: ${goal.name}. ${goal.text}${use.length ? ` Ya puedes usarla: ${use.map((u) => `${USO_TIPOS[u.tipo]} «${u.nombre}»`).join(', ')}.` : ''} Elige la siguiente en el Empíreo.`,
+      );
       log(g, 'sistema', `🔮 Investigada: ${goal.name}.`);
     }
   } else {
@@ -450,7 +455,7 @@ export function empSnapshot(g: GState) {
   return {
     conocimiento: e.research,
     conocimiento_por_turno: e.income ?? 0,
-    tecnologias: e.techs.map((id) => techById[id].name),
+    tecnologias: e.techs.map((id) => techDef(id, g)?.name ?? id),
     tecnologias_unicas: e.unique.map((u) => `${u.name}: ${UEFFECT[u.effect].text(u.value)}`),
     hallazgos_sin_resolver: e.findings.filter((f) => !f.done).length,
     dioses_menores: Object.entries(e.gods).map(([id, v]) => `${MINOR_GODS.find((x) => x.id === id)?.name}: favor ${v}`),
@@ -458,3 +463,70 @@ export function empSnapshot(g: GState) {
   };
 }
 export const shipsWithScience = (g: GState) => fl(g).fleets.filter((f) => (f.ships.cientifica ?? 0) > 0 && shipCount(f));
+
+// ───────── usar lo investigado: equipar, legislar, forjar ─────────
+/** Equipa una mejora de vehículos, una herramienta de trabajo o un arma nueva en todo el imperio (se paga una vez en Roca Negra). */
+export function equipBlock(g: GState, id: string): string | null {
+  const u = equipable(g).find((x) => x.id === id);
+  if (!u) return 'Aún no está desbloqueada.';
+  if (isEquipped(g, id)) return 'Ya está equipada.';
+  return canPay(g, u.coste ?? {}) ? null : `Necesitas ${bagText(u.coste ?? {})} en Roca Negra.`;
+}
+export function equip(id: string): string | null {
+  const g = gstate();
+  if (!g) return 'No hay cruzada.';
+  const why = equipBlock(g, id);
+  if (why) return why;
+  const u = equipable(g).find((x) => x.id === id)!;
+  pay(g, u.coste ?? {});
+  tec(g).equipped.push(id);
+  log(g, 'sistema', `🔧 Equipado en todo el imperio: ${u.nombre}.`);
+  save();
+  return null;
+}
+/** Asigna (o retira) una política en un sector: surte efecto tras unos turnos de asamblea. */
+export function assignPolicy(sys: string, id: string, on: boolean): string | null {
+  const g = gstate();
+  if (!g) return 'No hay cruzada.';
+  const r = setPolicy(g, sys, id, on);
+  if (r) return r;
+  const u = usoById(g, id);
+  log(g, 'sistema', `⚖ ${on ? 'Política aprobada' : 'Política derogada'} en ${galaxy(g).byId[sys].name}: ${u?.nombre ?? id}.`);
+  save();
+  return null;
+}
+export function forgeBlock(g: GState, tier: number): string | null {
+  if (tec(g).forged === g.turn) return 'La fragua ya ha trabajado este turno.';
+  if (tier > 1 && !allTechs(g).some((t) => t.tier === tier - 1 && emp(g).techs.includes(t.id))) return `Para forjar una de tier ${tier} necesitas haber investigado alguna de tier ${tier - 1}.`;
+  return canPay(g, forgeCost(tier)) ? null : `Encender la fragua cuesta ${bagText(forgeCost(tier))}.`;
+}
+export interface ForgeResult {
+  def: TechDef;
+  fixes: string[];
+  local: boolean;
+}
+/** Forja una tecnología nueva: DeepSeek rellena la plantilla, el validador la acota y entra en el árbol. Sin DeepSeek, la fragua local. */
+export async function forge(rama: Rama, tier: number, intent: string): Promise<ForgeResult | string> {
+  const g = gstate();
+  if (!g) return 'No hay cruzada.';
+  const why = forgeBlock(g, tier);
+  if (why) return why;
+  pay(g, forgeCost(tier));
+  tec(g).forged = g.turn;
+  save();
+  const raw = await ask(FORGE_SYSTEM, forgeRequest(g, rama, tier, intent), 1200);
+  let v = raw ? validateTech({ ...raw, rama, tier }, g) : null;
+  let local = false;
+  if (!v?.ok) {
+    local = true;
+    const fixes = v ? [`DeepSeek no pasó la validación (${v.errors.join(' ')}): forja local.`] : ['DeepSeek no responde: forja local.'];
+    v = validateTech(localForge(g, rama, tier), g);
+    v.fixes = [...fixes, ...v.fixes];
+    if (v.def) v.def.origen = 'forja';
+  }
+  if (!v.ok || !v.def) return `La fragua se apaga sin resultado: ${v.errors.join(' ')}`;
+  tec(g).custom.push(v.def);
+  log(g, 'sistema', `⚒ Forjada una tecnología nueva: ${v.def.name} (${RAMAS[rama].name}, tier ${tier}).`);
+  save();
+  return { def: v.def, fixes: v.fixes, local };
+}

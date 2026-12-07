@@ -9,6 +9,7 @@
 import { bagText, canPay, canPayAt, galaxy, lackAt, payAt, gstate, log, ownerOf, pay, save, type GRes, type GState } from './estado';
 import { ECO, x100 } from './escala';
 import { eco } from './economia';
+import { lessMult } from './tecnologia';
 import { fl, fleetById, moveFleet, recruitBlock as recruitBlockSquad, troopCap, troopCost, TROOP_LABOR, type Fleet } from './flotas';
 import { obras } from './obras';
 import { ANARCHIST_WIND_UNITS } from '../../data/anarchistWindArmy';
@@ -361,7 +362,8 @@ export const legionPts = (l: Legion) => l.entries.reduce((a, e) => a + entryPts(
 export const legionSquads = (l: Legion) => Math.max(1, Math.ceil(legionPts(l) / 500));
 export const legionCost = (l: Legion): Bag => {
   const p = legionPts(l);
-  return { armas: p * 2, alimentos: p, oro: Math.round(p / 2) };
+  const k = lessMult(gstate(), 'reclutamiento');
+  return { armas: Math.round(p * 2 * k), alimentos: Math.round(p * k), oro: Math.round((p / 2) * k) };
 };
 export const legionLabor = (l: Legion) => Math.round(legionPts(l) / 2);
 /** Las reglas de construcción: puntos, regla de tres, un Señor de la Guerra, una sola copia de cada miniatura tuya. */

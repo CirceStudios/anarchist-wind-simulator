@@ -10,6 +10,7 @@
 // · Pactos ruinosos: sacrificar población (burócratas y CEOs primero) a cambio de infraestructura o conocimiento.
 // · Gran Asamblea de gobernadores cada 25 turnos: el resultado se decide aquí (determinista); DeepSeek pone las palabras.
 // Azar propio (semilla + turno + sal).
+import { lessMult } from './tecnologia';
 import { bagText, canPay, galaxy, gstate, log, mineSys, ownerOf, pay, save, type GRes, type GState } from './estado';
 import { ECO, x100 } from './escala';
 import { eco, INST, moralOf, network, type InstDef } from './economia';
@@ -249,7 +250,8 @@ export function upkeepOf(g: GState) {
   military *= p.budget.flota_militar / 100;
   const tr_ = troops * UPKEEP_TROOP * (p.budget.tropas / 100);
   const r = (n: number) => Math.round(n);
-  return { wages: r(wages), civil: r(civil), military: r(military), troops: r(tr_), total: r(wages + civil + military + tr_) };
+  const k = lessMult(g, 'mantenimiento'); // tecnologías y políticas de gobierno abaratan la administración
+  return { wages: r(wages * k), civil: r(civil * k), military: r(military * k), troops: r(tr_ * k), total: r((wages + civil + military + tr_) * k) };
 }
 export function pactBlock(g: GState, id: PactId): string | null {
   const last = pol(g).pacts[id];

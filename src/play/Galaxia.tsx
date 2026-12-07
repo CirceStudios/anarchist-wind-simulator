@@ -1,5 +1,7 @@
 // 🌌 La Gran Cruzada: el mapa galáctico (zoom y desplazamiento, niebla de guerra, rutas con su nivel de alarma) y,
 // al pulsar un sistema, su mapa táctico orbital con la estrella, planetas, cinturones, estaciones y anomalías.
+import { availablePolicies, efText, policiesAt, policyActive, policySlots, POLICY_DELAY, usoById } from './galaxia/tecnologia';
+import { assignPolicy } from './galaxia/empireo';
 import { createPortal } from 'react-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as sfx from './sfx';
@@ -1149,6 +1151,8 @@ function SystemPanel({ g, s, body, setBody, onLane, onFleet }: { g: GState; s: S
             <div>🌀 Corrupción{bar(s.corruption, '#a855f7')}</div>
           </div>
           {own === 'anarquia' && <SysEconomy g={g} s={s} />}
+          {own === 'anarquia' && <SectorPolicies g={g} s={s} />}
+          {own === 'anarquia' && <SectorPolicies g={g} s={s} />}
           {b && <BodyCard g={g} s={s} b={b} />}
           {live && <FleetsHere g={g} s={s} onFleet={onFleet} />}
           {own === 'anarquia' && <Yard g={g} s={s} onFleet={onFleet} />}
@@ -1296,6 +1300,68 @@ function SysEconomy({ g, s }: { g: GState; s: Sys }) {
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+/** Políticas del sector (rama de Gobierno): ranuras, asamblea y derogación. */
+function SectorPolicies({ g, s }: { g: GState; s: Sys }) {
+  const [msg, setMsg] = useState('');
+  const slots = policySlots(g, s.id);
+  const cur = policiesAt(g, s.id);
+  const avail = availablePolicies(g).filter((u) => !cur.some((p) => p.id === u.id));
+  if (!slots && !cur.length) return null;
+  if (!availablePolicies(g).length)
+    return (
+      <div className="text-[11px] text-slate-500">
+        ⚖ Políticas del sector: {slots} ranura{slots > 1 ? 's' : ''} (investiga la rama de Gobierno en el Empíreo).
+      </div>
+    );
+  return (
+    <div className="rounded-lg border border-amber-700/30 bg-amber-950/10 p-1.5 text-[11px]" data-tour="politicas-sector">
+      <div className="font-bold text-amber-200">
+        ⚖ Políticas del sector ({cur.length}/{slots})
+      </div>
+      {cur.map((p) => {
+        const u = usoById(g, p.id);
+        const on = policyActive(g, p);
+        return (
+          <div key={p.id} className="flex items-center gap-1">
+            <span className={on ? 'text-emerald-300' : 'text-amber-300'}>{on ? '●' : '◌'}</span>
+            <span className="flex-1" title={u?.texto}>
+              <b>{u?.nombre ?? p.id}</b> <span className="text-slate-400">{u?.efectos.map(efText).join(', ')}</span>
+              {!on && (
+                <span className="text-amber-300">
+                  {' '}
+                  · en asamblea {p.since + POLICY_DELAY - g.turn} turno{p.since + POLICY_DELAY - g.turn > 1 ? 's' : ''}
+                </span>
+              )}
+            </span>
+            <button onClick={() => setMsg(assignPolicy(s.id, p.id, false) ?? 'Derogada.')} className="text-slate-500 hover:text-red-300" title="Derogar">
+              ✕
+            </button>
+          </div>
+        );
+      })}
+      {cur.length < slots && avail.length > 0 && (
+        <select
+          value=""
+          onChange={(e) => {
+            const r = assignPolicy(s.id, e.target.value, true);
+            sfx.click(r ? 'deny' : 'build');
+            setMsg(r ?? `⚖ Aprobada: surte efecto en ${POLICY_DELAY} turnos de asamblea.`);
+          }}
+          className="mt-0.5 w-full rounded border border-white/20 bg-black/60 px-1 py-0.5"
+        >
+          <option value="">＋ Aprobar una política…</option>
+          {avail.map((u) => (
+            <option key={u.id} value={u.id}>
+              {u.nombre} ({u.efectos.map(efText).join(', ')})
+            </option>
+          ))}
+        </select>
+      )}
+      {msg && <div className="text-sky-200">{msg}</div>}
     </div>
   );
 }

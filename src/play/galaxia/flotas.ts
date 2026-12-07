@@ -11,7 +11,8 @@ import { ECO, fmt, x100 } from './escala';
 import { other, rng, type Fac, type Lane } from './gen';
 import { batteryHp, troopCostMult } from './obras';
 import { atPeace, docsOf, fortBonus, laneEase, swarmMult } from './diplomacia';
-import { alarmCut, cargoMult, foeLevel, navalBonus, shipCostMult, speedMult, threatDecay } from './empireo';
+import { alarmCut, alarmMult, cargoMult, foeLevel, navalBonus, shipCostMult, speedMult, threatDecay } from './empireo';
+import { lessMult } from './tecnologia';
 import { bagText, canPay, canPayAt, galaxy, GRES, lackAt, payAt, stockOf, log, ownerOf, pay, save, type GRes, type GState, gstate, GRES_INFO } from './estado';
 import { eco, hasColony, network, putAt, spareOf, wantOf } from './economia';
 /** Amenaza máxima de una ruta por la que un convoy zarpa sin escolta. */
@@ -211,7 +212,8 @@ export const YARD_COST: Bag[] = [{}, { ceramita: 20, armas: 5 }, { ceramita: 40,
 export const YARD_LABOR = [0, 4, 4, 6].map((n) => n * ECO);
 export const TROOP_COST: Bag = x100({ armas: 6, alimentos: 6 });
 /** Coste de una escuadra (los cuarteles lo abaratan). */
-export const troopCost = (): Bag => Object.fromEntries(Object.entries(TROOP_COST).map(([k, v]) => [k, Math.max(1, Math.round((v ?? 0) * troopCostMult()))])) as Bag;
+export const troopCost = (): Bag =>
+  Object.fromEntries(Object.entries(TROOP_COST).map(([k, v]) => [k, Math.max(1, Math.round((v ?? 0) * troopCostMult() * lessMult(gstate(), 'reclutamiento')))])) as Bag;
 export const TROOP_LABOR = 2 * ECO;
 /** Naves en cola que admite un astillero (en grada trabaja una por nivel). */
 export const yardQueueMax = (lvl: number) => lvl * 3;
@@ -269,7 +271,7 @@ export const shipCount = (f: Fleet) => each(f).reduce((a, [, n]) => a + n, 0);
 export const armada = (f: Fleet) => each(f).reduce((a, [c, n]) => a + SHIPS[c].armada * n, 0);
 export const cargoCap = (f: Fleet) => {
   const g = gstate();
-  return Math.floor(each(f).reduce((a, [c, n]) => a + SHIPS[c].cargo * n, 0) * cargoMult() * (g ? civilMult(g) : 1));
+  return Math.floor(each(f).reduce((a, [c, n]) => a + SHIPS[c].cargo * n, 0) * cargoMult(g, !!f.convoy) * (g ? civilMult(g) : 1));
 };
 export const troopCap = (f: Fleet) => {
   const g = gstate();
@@ -811,6 +813,7 @@ export function fleetsTurn(g: GState): string[] {
     if (lone.length) notes.push(`📦 ${lone.map(([id]) => gal.byId[id].name).join(', ')} acumula${lone.length > 1 ? 'n' : ''} recursos sin convoy que los traiga.`);
   }
   // Amenaza: sube con lo que se mueve a la vista, baja sola poco a poco
+  alarm = Math.round(alarm * alarmMult(g));
   g.threat = Math.max(0, g.threat + alarm - threatDecay());
   if (alarm >= 4) notes.push(`🚨 Tus movimientos por rutas vigiladas suben la Amenaza en ${alarm}.`);
   // patrullas y encuentros: batalla naval simulada
