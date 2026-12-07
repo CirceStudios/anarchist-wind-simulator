@@ -153,6 +153,7 @@ import {
 import type { God } from './templo';
 import { leadersSpeak, pendingCalls, resolveDoctrines, unreadTalk, unwritten, writeCall } from './galaxia/diplomacia';
 import { commandAgents, pendingAgents } from './galaxia/agentes';
+import { councilTurn, pendingCouncils } from './galaxia/rivales';
 import { DecisionModals, type Delib } from './TurnoModals';
 import { adviseTurn, turboDone, wantsAdvice } from './galaxia/asesor';
 import TurboTutorial from './TurboTutorial';
@@ -3270,7 +3271,13 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                 // tras el turno, DeepSeek escribe las llamadas entrantes y decide las doctrinas enemigas
                 // y el turno no termina hasta que los imperios han deliberado (se ve en la ventana de deliberación)
                 const pend = pendingAgents(g);
-                const st: Delib = { calls: unwritten(g).length ? 'run' : 'ok', docs: 'run', voices: 'run', facs: Object.fromEntries(pend.map((f) => [f, 'run' as const])) };
+                const st: Delib = {
+                  calls: unwritten(g).length ? 'run' : 'ok',
+                  docs: 'run',
+                  voices: 'run',
+                  facs: Object.fromEntries(pend.map((f) => [f, 'run' as const])),
+                  council: Object.fromEntries(pendingCouncils(g).map((f) => [f, 'run' as const])),
+                };
                 setDelib({ ...st });
                 const upd = (f: (d: Delib) => void) => setDelib((d) => (d ? (f(d), { ...d, facs: { ...d.facs } }) : d));
                 void (async () => {
@@ -3283,6 +3290,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                     if (d.length) setNotes((x) => [...x, ...d]);
                     const a = await commandAgents((f) => upd((x) => (x.facs[f] = 'ok')));
                     if (a.length) setNotes((x) => [...x, ...a]);
+                    await councilTurn((f) => upd((x) => (x.council = { ...(x.council ?? {}), [f]: 'ok' })));
                     // los caudillos pueden abrirte el intercom por su cuenta y Circe pedirte audiencia
                     const v = await leadersSpeak();
                     const cm = circeMissionTurn();

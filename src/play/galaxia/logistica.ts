@@ -10,7 +10,7 @@
 // Azar propio (semilla + turno + sal): no toca el de las batallas.
 import { statMult } from './tecnologia';
 import { militaryMult } from './politica';
-import { bagText, canPay, galaxy, gstate, log, ownerOf, pay, probeScanTurns, refreshFog, save, type GRes, type GState } from './estado';
+import { bagText, canPay, galaxy, gstate, log, ownerOf, pay, probeScanTurns, refreshFog, save, type GRes, type GState, garrisonOf } from './estado';
 import { other } from './gen';
 import { ECO, x100 } from './escala';
 import { buildersAt, eco, isSurveyed, network, survey } from './economia';
@@ -269,12 +269,12 @@ export function workBlock(g: GState, sys: string, kind: Work['kind']): string | 
     if (own !== 'libre') return 'Solo en sistemas sin dueño.';
     if (!isSurveyed(g, sys)) return 'Sin prospectar: manda antes una sonda o una nave científica.';
     if (!galaxy(g).adj[sys].some((l) => l.kind !== 'salto' && ownerOf(g, l.a === sys ? l.b : l.a) === 'anarquia')) return 'Tiene que estar a un salto de un sector tuyo.';
-    if ((g.garrison[sys] ?? 0) > 0) return 'Hay piratas atrincherados: límpialo antes.';
+    if (garrisonOf(g, sys) > 0) return 'Hay piratas atrincherados: límpialo antes.';
     if (!canPay(g, OUTPOST_COST)) return `Necesitas ${bagText(OUTPOST_COST)} en Roca Negra.`;
   } else {
     if (own !== 'libre') return 'Solo en sistemas libres (en los tuyos ya ves).';
     if (s.watch[sys]) return 'Ya hay una atalaya.';
-    if ((g.garrison[sys] ?? 0) > 0) return 'Hay piratas atrincherados: límpialo antes.';
+    if (garrisonOf(g, sys) > 0) return 'Hay piratas atrincherados: límpialo antes.';
     if (!canPay(g, WATCH_COST)) return `Necesitas ${bagText(WATCH_COST)}.`;
   }
   return null;

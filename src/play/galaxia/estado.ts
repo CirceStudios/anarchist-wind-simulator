@@ -13,6 +13,7 @@ import { logisticsSnapshot, logisticsTurn, watchEyes } from './logistica';
 import { llamaSnapshot, llamaSystems, llamaTurn, seedLlama } from './llama';
 import { asesorTurn } from './asesor';
 import { agentsTurn, intelSnapshot } from './agentes';
+import { rivalsTurn } from './rivales';
 import { allyEyes, dipSnapshot, dipTurn } from './diplomacia';
 import { economy, economyTurn, seedEconomy } from './economia';
 import { fleetEyes, fleetsSnapshot, fleetsTurn, seedFleets } from './flotas';
@@ -307,6 +308,7 @@ export function endTurn(): string[] {
   notes.push(...empireoTurn(g));
   notes.push(...dipTurn(g));
   notes.push(...agentsTurn(g));
+  notes.push(...rivalsTurn(g, visibleSet(g)));
   notes.push(...llamaTurn(g));
   notes.push(...obrasTurn(g));
   notes.push(...politicsTurn(g, notes));

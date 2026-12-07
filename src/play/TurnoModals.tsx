@@ -14,6 +14,7 @@ export interface Delib {
   calls: St;
   docs: St;
   facs: Record<string, St>;
+  council?: Record<string, St>; // consejos de mando de los imperios rivales (tesoro, flotas, guarniciones…)
   voices?: St; // caudillos al intercom y audiencias de Circe
 }
 const FAC_LABEL: Record<string, string> = { llama: 'La Llama Negra' };
@@ -52,6 +53,12 @@ export function DecisionModals({ g, delib, won, onWon, quiet, onEmpireo }: { g: 
             {Object.entries(delib.facs).map(([f, s]) => (
               <div key={f} className="flex justify-between">
                 <span>{facName(f)} decide su plan</span>
+                {mark(s)}
+              </div>
+            ))}
+            {Object.entries(delib.council ?? {}).map(([f, s]) => (
+              <div key={`c-${f}`} className="flex justify-between">
+                <span>🏛 Consejo de {facName(f)}: gobierna su imperio</span>
                 {mark(s)}
               </div>
             ))}

@@ -4,6 +4,8 @@ import * as sfx from './sfx';
 import { bagText, galaxy, ownerOf, FAC_NAME, type GState } from './galaxia/estado';
 import { emp } from './galaxia/empireo';
 import { CLUES_NEED, en, ENCLAVE, PIRATE_GOD } from './galaxia/enclave';
+import { rivalIntel } from './galaxia/rivales';
+import { LEADER, RIVALS } from './galaxia/diplomacia';
 import {
   buildCenter,
   CENTER_MAX,
@@ -93,6 +95,50 @@ export default function InteligenciaPanel({ g, onClose, onSys }: { g: GState; on
               )}
             </div>
           )}
+          <div className="rounded-lg border border-red-900/50 bg-black/40 p-2">
+            <div className="mb-1 font-bold text-red-200">🏛 Mando de los imperios rivales</div>
+            <div className="mb-1 text-[11px] text-slate-400">
+              Cada caudillo gobierna su imperio con su Consejo de mando (DeepSeek): tesoro, guarniciones, flotas, astilleros, investigación y colonias. Con una nave espía en su territorio ves su
+              tesoro exacto y todas sus decisiones; sin ella, solo lo que se ve desde tus sistemas.
+            </div>
+            <div className="grid gap-2 md:grid-cols-3">
+              {RIVALS.map((f) => {
+                const ri = rivalIntel(g, f);
+                const n = gal.systems.filter((x) => ownerOf(g, x.id) === f).length;
+                if (!n) return null;
+                const tot = Object.values(ri.res).reduce((a, v) => a + (v ?? 0), 0);
+                return (
+                  <div key={f} className="space-y-0.5 rounded border border-white/10 p-1.5">
+                    <div className="font-bold" style={{ color: LEADER[f].color }}>
+                      {LEADER[f].sign} {LEADER[f].name}
+                    </div>
+                    <div className="text-slate-300">
+                      {n} sistemas · nivel tecnológico {ri.tech} · {Object.keys(ri.yards).length} astilleros
+                    </div>
+                    <div className="text-slate-300">
+                      Ingresos ≈ {(Math.round(ri.inc / 500) * 500).toLocaleString('es-ES')} · mantenimiento ≈ {(Math.round(ri.upkeep / 500) * 500).toLocaleString('es-ES')} por turno
+                    </div>
+                    <div className={ri.spied ? 'text-emerald-200' : 'text-slate-500'}>
+                      Tesoro:{' '}
+                      {ri.spied
+                        ? `${bagText(Object.fromEntries(Object.entries(ri.res).map(([k, v]) => [k, Math.round(v ?? 0)])))} (${Math.round(tot).toLocaleString('es-ES')})`
+                        : 'desconocido (manda una nave espía)'}
+                    </div>
+                    {ri.dia && (
+                      <div className="italic text-amber-100/80">
+                        «{ri.dia}» <span className="not-italic text-slate-500">({ri.ia ? 'DeepSeek' : 'IA local'})</span>
+                      </div>
+                    )}
+                    {ri.log.map((l, i) => (
+                      <div key={i} className="text-[11px] text-slate-300">
+                        <span className="text-slate-500">T{l.turn}</span> {l.text}
+                      </div>
+                    ))}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
           {pe.rumor && (
             <div className="rounded-lg border border-purple-700/50 bg-purple-950/20 p-2">
               <div className="mb-1 font-bold text-purple-200">

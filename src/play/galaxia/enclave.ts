@@ -4,7 +4,7 @@
 // sistema y un turno concretos, mejoras piratas para sus naves y mercenarios. Con respeto y muchos tratos turbios,
 // la Bahía se declara anarquista: pasa a ser tuya y los piratas de todo el mapa se ponen a tu servicio.
 // Azar propio (semilla + turno): no toca el de las batallas ni las flotas.
-import { canPay, galaxy, gstate, log, ownerOf, pay, save, type GRes, type GState } from './estado';
+import { canPay, galaxy, gstate, log, ownerOf, pay, save, type GRes, type GState, garrisonOf } from './estado';
 import { ECO, x100 } from './escala';
 import { other, rng } from './gen';
 import { fl, newFleet, shipCount, type Fleet, type PirMod } from './flotas';
@@ -398,7 +398,7 @@ export function enclaveTurn(g: GState): string[] {
       g.known[e.sys] = 'anarquia';
     }
     // los atrincherados de los sistemas libres abren sus puertas
-    for (const s of gal.systems) if (ownerOf(g, s.id) === 'libre' && (g.garrison[s.id] ?? 0) > 0) g.garrison[s.id] = 0;
+    for (const s of gal.systems) if (ownerOf(g, s.id) === 'libre' && garrisonOf(g, s.id) > 0) g.garrison[s.id] = 0;
     e.chat.push({
       who: 'el',
       text: '«Tantos tratos, tanto oro sucio… Al final eres de los nuestros, Rey. Desde hoy la Bahía ondea la bandera negra de la Anarquía, y cada pirata de este vacío navega para ti.»',

@@ -1,6 +1,6 @@
 // 🜏 Misiones de Circe: el juego calcula qué misiones son realistas AHORA (cercanas, medibles y con plazo) y Circe
 // elige una del menú y la cuenta con su voz. Cada turno se comprueba si se ha cumplido.
-import { galaxy, GRES_INFO, mineSys, ownerOf, type GRes, type GState } from './estado';
+import { galaxy, GRES_INFO, mineSys, ownerOf, type GRes, type GState, garrisonOf } from './estado';
 import { fl } from './flotas';
 import { lg } from './logistica';
 import { pol } from './politica';
@@ -46,7 +46,7 @@ export function missionMenu(g: GState): CMision[] {
   const name = (id: string) => gal.byId[id].name;
   for (const [id, d] of near) {
     if (ownerOf(g, id) !== 'libre') continue;
-    const gar = g.garrison[id] ?? 0;
+    const gar = garrisonOf(g, id);
     if (gar > 0) out.push({ id: `limpiar:${id}`, kind: 'limpiar', target: id, text: `Limpiar los piratas atrincherados en ${name(id)} (${d} salto${d > 1 ? 's' : ''}, guarnición ${gar})`, plazo: 8 });
     else if (d === 1) out.push({ id: `tomar:${id}`, kind: 'tomar', target: id, text: `Hacer tuyo ${name(id)} (a 1 salto, sin defensas): colonia o puesto de avanzada`, plazo: 10 });
     if (d === 1 && gar === 0 && !lg(g).watch[id]) out.push({ id: `atalaya:${id}`, kind: 'atalaya', target: id, text: `Levantar una atalaya en ${name(id)} para vigilar la frontera`, plazo: 8 });
@@ -79,7 +79,7 @@ export function missionDone(g: GState, m: CMision): boolean {
     case 'tomar':
       return ownerOf(g, t) === 'anarquia';
     case 'limpiar':
-      return (g.garrison[t] ?? 0) === 0;
+      return garrisonOf(g, t) === 0;
     case 'atalaya':
       return !!lg(g).watch[t] || ownerOf(g, t) === 'anarquia';
     case 'convoy':
