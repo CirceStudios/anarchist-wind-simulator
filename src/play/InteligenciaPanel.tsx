@@ -6,6 +6,7 @@ import { emp } from './galaxia/empireo';
 import { CLUES_NEED, en, ENCLAVE, PIRATE_GOD } from './galaxia/enclave';
 import { rivalIntel } from './galaxia/rivales';
 import { LEADER, RIVALS } from './galaxia/diplomacia';
+import { RT_INFO } from './galaxia/rivdip';
 import {
   buildCenter,
   CENTER_MAX,
@@ -136,6 +137,37 @@ export default function InteligenciaPanel({ g, onClose, onSys }: { g: GState; on
                       🏛 Lealtad media {ri.gov.avg ?? '?'} · {ri.gov.shaky} gobernadores díscolos
                       {ri.gov.rebels.length > 0 && <span className="text-red-300"> · 🔥 {ri.gov.rebels.map((r) => `${galaxy(g).byId[r.id].name} (${r.left} t)`).join(', ')}</span>}
                       {!ri.spied && <span className="text-slate-500"> (lo que ves)</span>}
+                    </div>
+                    <div className="text-slate-300">
+                      🔬 {ri.tec.done.length ? ri.tec.done.map((t) => `${t.sign} ${t.name}`).join(' · ') : 'sin proyectos terminados'}
+                      {ri.tec.prog && (
+                        <span className="text-slate-400">
+                          {' '}
+                          · investigando «{ri.tec.prog.name}» ({ri.tec.prog.left} t)
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-slate-300">
+                      🗡 {ri.spy.spies ? `${ri.spy.spies.length} agentes (${ri.spy.spies.filter((x) => x.busy).length} en misión)` : 'agentes: desconocido'} · capturados por ti: {ri.spy.caught}
+                    </div>
+                    {ri.spy.ops.map((o, i) => (
+                      <div key={`op${i}`} className="text-[11px] text-red-300/90">
+                        <span className="text-slate-500">T{o.turn}</span> {o.text}
+                      </div>
+                    ))}
+                    <div className="text-slate-300">
+                      {ri.dipAI.map((d) => (
+                        <span key={d.o} className="mr-2">
+                          {LEADER[d.o].sign}{' '}
+                          {d.rt ? (
+                            <span style={{ color: RT_INFO[d.rt].color }}>
+                              {RT_INFO[d.rt].sign} {RT_INFO[d.rt].name}
+                            </span>
+                          ) : (
+                            <span className="text-slate-500">¿?</span>
+                          )}
+                        </span>
+                      ))}
                     </div>
                     {ri.dia && (
                       <div className="italic text-amber-100/80">

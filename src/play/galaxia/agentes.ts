@@ -12,6 +12,7 @@ import { galaxy, gstate, log, ownerOf, garrisonOf, save, visibleSet, type GRes, 
 import { other, rng, type Fac } from './gen';
 import { atPeace, dip, LEADER, RIVALS, type Rival } from './diplomacia';
 import { fl, armada, shipCount, type Patrol } from './flotas';
+import { friendsAI, warAI } from './rivdip';
 import { foeLevel } from './empireo';
 import { batteryHp } from './obras';
 import { launchColony } from './rivales';
@@ -220,6 +221,9 @@ function hopsFrom(g: GState, starts: string[], max = 3): Record<string, number> 
   return d;
 }
 const facName = (f: Fac) => (f === 'anarquia' ? 'los anarquistas' : f === 'imperio' ? 'el Imperio' : f === 'tau' ? "los t'au" : f === 'orkos' ? 'los orkos' : 'nadie');
+/** «de el Imperio» → «del Imperio», «a el Imperio» → «al Imperio». */
+const deFac = (f: Fac) => (f === 'imperio' ? 'del Imperio' : `de ${facName(f)}`);
+const aFac = (f: Fac) => (f === 'imperio' ? 'al Imperio' : `a ${facName(f)}`);
 
 // ───────── opciones ─────────
 function candidates(g: GState, f: Rival): Cand[] {
@@ -254,17 +258,15 @@ function candidates(g: GState, f: Rival): Cand[] {
     );
   // fortificar un paso o una frontera caliente
   const hot = own.filter((s) => isChoke(g, s.id) || nbrs(g, s.id).some((n) => ownerOf(g, n) === 'anarquia')).sort((x, y) => garrisonOf(g, x.id) - garrisonOf(g, y.id));
-  hot
-    .slice(0, 2)
-    .forEach((s) =>
-      add({
-        orden: 'fortificar',
-        target: s.id,
-        text: `fortificar ${s.name}${isChoke(g, s.id) ? ', que guarda un paso' : ''}`,
-        score: 2 + p.paranoia / 12 + (agenda === 'atrincherarse' || agenda === 'tecnocracia' ? 3 : 0) + (garrisonOf(g, s.id) < 3 ? 1 : -1),
-        dur: 3,
-      }),
-    );
+  hot.slice(0, 2).forEach((s) =>
+    add({
+      orden: 'fortificar',
+      target: s.id,
+      text: `fortificar ${s.name}${isChoke(g, s.id) ? ', que guarda un paso' : ''}`,
+      score: 2 + p.paranoia / 12 + (agenda === 'atrincherarse' || agenda === 'tecnocracia' ? 3 : 0) + (garrisonOf(g, s.id) < 3 ? 1 : -1),
+      dur: 3,
+    }),
+  );
   // contra los anarquistas
   const mine = Object.keys(near).filter((id) => ownerOf(g, id) === 'anarquia');
   // un Rey sin respeto huele a sangre: sus enemigos se envalentonan
@@ -309,7 +311,7 @@ function candidates(g: GState, f: Rival): Cand[] {
   for (const o of RIVALS.filter((x) => x !== f)) {
     const key = [f, o].sort((x, y) => RIVALS.indexOf(x) - RIVALS.indexOf(y)).join('_') as keyof ReturnType<typeof dip>['ai'];
     const rel = dip(g).ai[key];
-    if (rel > -20) continue;
+    if ((rel > -20 && !warAI(g, f, o)) || friendsAI(g, f, o)) continue; // los pactos se respetan; la guerra declarada empuja
     const theirs = Object.keys(near).filter((id) => near[id] === 1 && ownerOf(g, id) === o && !gal.byId[id].capital);
     if (!theirs.length) continue;
     const t = theirs.sort((x, y) => garrisonOf(g, x) - garrisonOf(g, y))[0];
@@ -317,8 +319,8 @@ function candidates(g: GState, f: Rival): Cand[] {
       orden: 'conquista',
       target: t,
       foe: o,
-      text: `atacar ${name(t)}, de ${facName(o)}`,
-      score: 1 + p.agresion / 14 + p.ambicion / 14 - rel / 25 + (agenda === 'oportunista' || agenda === 'pelea' || agenda === 'reconquista' ? 3 : 0),
+      text: `atacar ${name(t)}, ${deFac(o)}`,
+      score: 1 + p.agresion / 14 + p.ambicion / 14 - rel / 25 + (warAI(g, f, o) ? 2 : 0) + (agenda === 'oportunista' || agenda === 'pelea' || agenda === 'reconquista' ? 3 : 0),
       dur: 5,
     });
   }
@@ -429,9 +431,9 @@ function finishPlan(g: GState, f: Rival, plan: Plan, notes: string[], vis: Set<s
     if (atk > def) {
       g.owner[t] = f;
       g.garrison[t] = 2;
-      if (seen) notes.push(`⚔ ${facName(f)[0].toUpperCase() + facName(f).slice(1)} arrebatan ${name} a ${facName(plan.foe)}.`);
+      if (seen) notes.push(`⚔ ${facName(f)[0].toUpperCase() + facName(f).slice(1)} arrebatan ${name} ${aFac(plan.foe)}.`);
       log(g, 'imperio', `${LEADER[f].name} conquista ${name}.`);
-    } else if (seen) notes.push(`⚔ ${facName(plan.foe)[0].toUpperCase() + facName(plan.foe).slice(1)} rechazan un asalto de ${facName(f)} en ${name}.`);
+    } else if (seen) notes.push(`⚔ ${facName(plan.foe)[0].toUpperCase() + facName(plan.foe).slice(1)} rechazan un asalto ${deFac(f)} en ${name}.`);
   }
   plan.done = true;
 }

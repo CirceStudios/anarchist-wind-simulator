@@ -92,7 +92,7 @@ export interface Intercept {
   turn: number;
   a: Rival;
   b: Rival;
-  kind: 'coalicion' | 'guerra' | 'comercio' | 'rumor';
+  kind: 'coalicion' | 'guerra' | 'comercio' | 'rumor' | 'pacto' | 'paz';
   text?: string;
 }
 export type DocKind = 'blindaje' | 'escudos' | 'artilleria' | 'enjambre' | 'sigilo' | 'fortificacion';
@@ -144,7 +144,7 @@ export function dip(g: GState): DipState {
   };
   return x.dip;
 }
-const pairKey = (a: Rival, b: Rival) => [a, b].sort((x, y) => RIVALS.indexOf(x) - RIVALS.indexOf(y)).join('_') as keyof DipState['ai'];
+export const pairKey = (a: Rival, b: Rival) => [a, b].sort((x, y) => RIVALS.indexOf(x) - RIVALS.indexOf(y)).join('_') as keyof DipState['ai'];
 export const treatyOf = (fac: string, g: GState | null = gstate()): Treaty => (g && (RIVALS as string[]).includes(fac) ? dip(g).rel[fac as Rival].treaty : 'guerra');
 export const atPeace = (fac: string, g: GState | null = gstate()) => treatyOf(fac, g) !== 'guerra';
 const lvl = (t: Treaty) => TREATIES.indexOf(t);
@@ -248,7 +248,16 @@ export function dipTurn(g: GState): string[] {
   return notes;
 }
 
-function newCall(g: GState, f: Rival): Call {
+/** Embajada que manda el Consejo de un imperio (fase D4): llamada con la propuesta que él elige. */
+export function embassyCall(g: GState, f: Rival, kind: PKind): Call | null {
+  const d = dip(g);
+  if (!d.rel[f].contact || d.calls.some((c) => c.fac === f && c.state === 'pendiente')) return null;
+  const c = newCall(g, f, kind);
+  d.calls.push(c);
+  d.rel[f].lastCall = g.turn;
+  return c;
+}
+function newCall(g: GState, f: Rival, force?: PKind): Call {
   const r = dip(g).rel[f];
   const h = hash(g.seed, g.turn, f, 'call');
   const rich = GRES.filter((k) => (g.res[k] ?? 0) >= 30 * ECO);
@@ -259,7 +268,10 @@ function newCall(g: GState, f: Rival): Call {
   let p: Proposal;
   const next = TREATIES[lvl(r.treaty) + 1] as Treaty | undefined;
   const canUp = next && lvl(next) <= lvl(MAX_TREATY[f]);
-  if (f === 'imperio' && g.threat >= 18 && r.treaty === 'guerra') p = { kind: 'ultimatum', give: {}, take: want(1.4) };
+  if (force === 'ultimatum') p = { kind: 'ultimatum', give: {}, take: want(1.4) };
+  else if (force === 'tributo') p = { kind: 'tributo', give: {}, take: want(1) };
+  else if (force && force !== 'intercambio' && force !== 'informacion' && force !== 'romper') p = { kind: force, give: {}, take: force === 'tregua' ? want(0.6) : {} };
+  else if (f === 'imperio' && g.threat >= 18 && r.treaty === 'guerra') p = { kind: 'ultimatum', give: {}, take: want(1.4) };
   else if (r.att <= -45 && r.treaty !== 'guerra') p = { kind: 'tributo', give: {}, take: want(1) };
   else if (canUp && r.att >= (next === 'tregua' ? -50 : next === 'comercio' ? -15 : 20)) p = { kind: next as PKind, give: {}, take: next === 'tregua' ? want(0.6) : {} };
   else if (h % 3 === 0) p = { kind: 'informacion', give: {}, take: { oro: (10 + (h % 15)) * ECO } };
@@ -643,6 +655,8 @@ export async function writeIntercept(idx: number, pay_ = false): Promise<string 
     guerra: 'se acusan y se amenazan por un choque en su frontera',
     comercio: 'negocian un acuerdo frío y pragmático',
     rumor: 'intercambian rumores sobre los anarquistas y se tantean',
+    pacto: 'sellan un pacto de no agresión entre ellos, sin fiarse del todo',
+    paz: 'firman la paz tras una guerra entre ellos, con rencor y condiciones',
   };
   const r = await ask(
     `${CORE}\nEscribe una transmisión INTERCEPTADA entre ${LEADER[i0.a].name} y ${LEADER[i0.b].name}: ${what[i0.kind]}. Formato de diálogo de 2 a 4 líneas, cada una con el nombre del que habla, cada uno en su estilo (${LEADER[i0.a].persona} / ${LEADER[i0.b].persona}). Que se note que no saben que les escuchan.\nResponde SOLO con JSON: {"transmision":"..."}`,

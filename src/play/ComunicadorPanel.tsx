@@ -64,6 +64,15 @@ function BagPick({ value, onChange, label }: { value: Bag; onChange: (b: Bag) =>
   );
 }
 
+const INTER_KIND: Record<string, string> = {
+  coalicion: 'coalición contra ti',
+  guerra: 'choque fronterizo',
+  comercio: 'acuerdo',
+  pacto: 'pacto de no agresión',
+  paz: 'tratado de paz',
+  rumor: 'rumores',
+};
+
 export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; onClose: () => void; onNotes: (n: string[]) => void }) {
   const d = dip(g);
   const firstPending = d.calls.find((c) => c.state === 'pendiente' && !c.mine)?.fac ?? RIVALS.find((f) => (d.rel[f].talk ?? []).some((m) => m.new));
@@ -413,7 +422,7 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
                 <div key={idx} className="rounded-lg border border-white/10 p-2">
                   <div className="text-[11px] text-slate-400">
                     turno {i.turn} · <span style={{ color: LEADER[i.a].color }}>{LEADER[i.a].name}</span> ↔ <span style={{ color: LEADER[i.b].color }}>{LEADER[i.b].name}</span>
-                    {ok && <> · {i.kind === 'coalicion' ? 'coalición contra ti' : i.kind === 'guerra' ? 'choque fronterizo' : i.kind === 'comercio' ? 'acuerdo' : 'rumores'}</>}
+                    {ok && <> · {INTER_KIND[i.kind]}</>}
                   </div>
                   {i.text ? (
                     <div className="mt-1 whitespace-pre-line font-mono text-[11px] text-red-100">{i.text}</div>

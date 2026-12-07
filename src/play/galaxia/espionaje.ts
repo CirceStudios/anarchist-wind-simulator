@@ -10,6 +10,7 @@ import { ag } from './agentes';
 import { emp } from './empireo';
 import { statPct } from './tecnologia';
 import { addClue, traceBlock } from './enclave';
+import { hasTec } from './rivtec';
 
 type Bag = Partial<Record<GRes, number>>;
 const hasTech = (g: GState, id: string) => emp(g).techs.includes(id);
@@ -121,7 +122,8 @@ export const targetFac = (g: GState, sys: string): Rival | null => ((RIVALS as s
 export function chance(g: GState, s: Spy, k: MisKind): number {
   const fac = targetFac(g, s.at);
   const def = fac ? Math.min(0.2, (g.garrison[s.at] ?? galaxy(g).byId[s.at].garrison ?? 0) * 0.02) : 0;
-  const p = MISSION[k].base + 0.08 * rankOf(s.xp) + 0.05 * esp(g).center + statPct(g, 'sigilo') / 200 - def;
+  const counter = fac && hasTec(g, fac, 'contraespionaje') ? 0.15 : 0; // contraespionaje propio del rival (fase D4)
+  const p = MISSION[k].base + 0.08 * rankOf(s.xp) + 0.05 * esp(g).center + statPct(g, 'sigilo') / 200 - def - counter;
   return Math.max(0.05, Math.min(0.92, Math.round(p * 100) / 100));
 }
 export function missionBlock(g: GState, s: Spy, k: MisKind): string | null {
@@ -222,7 +224,7 @@ export function espTurn(g: GState): string[] {
       continue;
     }
     // fracaso: puede escapar (aprende algo) o caer (el caudillo se entera)
-    const caught = r() < 0.55 - 0.1 * before;
+    const caught = r() < 0.55 - 0.1 * before + (hasTec(g, fac, 'contraespionaje') ? 0.15 : 0);
     const rel = dip(g).rel[fac];
     if (caught) {
       e.spies = e.spies.filter((x) => x.id !== s.id);

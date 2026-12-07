@@ -10,6 +10,7 @@ import { fl } from './flotas';
 import { atPeace, LEADER, RIVALS, type Rival } from './diplomacia';
 import { personaOf } from './agentes';
 import { pol } from './politica';
+import { hasTec } from './rivtec';
 
 export type LawId = 'tributo' | 'mano_dura' | 'pan' | 'propaganda';
 export const LAW_INFO: Record<LawId, { sign: string; text: string; inc: number; loy: number }> = {
@@ -135,6 +136,7 @@ export function loyaltyPush(g: GState, f: Rival, sys: string, capH = capitalHops
   if (anarchy && !immune) add(-(1 + (pol(g).respect >= 60 ? 1 : 0) + (anarchy >= 2 ? 0.5 : 0)), 'ideas anarquistas');
   // los orkos son leales mientras haya pelea
   if (f === 'orkos') add(!atPeace(f, g) ? 1 : 0, 'pelea');
+  if (hasTec(g, f, 'administracion')) add(0.5, 'administración');
   const t = personaOf(g, f).t;
   add(Math.round((t.honor - 50) / 50) / 2, 'carácter del caudillo');
   return { total: v, why };
