@@ -1,7 +1,7 @@
 // 🜏 EL CONSEJO DE CIRCE: en la Gran Cruzada puedes hablar con Circe (DeepSeek) sobre próximos movimientos,
 // estrategia o lo que se te ocurra. Ella ve el estado real de la galaxia y te aconseja con su voz (Polly).
 // La conversación se guarda en la campaña; no toca el RNG de ninguna batalla.
-import { galaxySnapshot, gstate, save, type GState } from './galaxia/estado';
+import { FAC_NAME, galaxy, galaxySnapshot, gstate, mineSys, ownerOf, save, visibleSet, type GState } from './galaxia/estado';
 import { freshBond, MEM_PROMPT, remember, settle, trivialPenalty, type Bond } from './galaxia/vinculos';
 
 export interface ConsejoMsg {
@@ -46,6 +46,7 @@ export const moraleKey = (g: GState): string | null => {
 export const moraleBonus = (g: GState) => Math.round((circeMood(g).moral - 50) / 10) / 100;
 
 const SYSTEM = `Eres CIRCE, la hija y lugarteniente del Rey Anarquista y comandante de la legión de asedio de The Anarchist Wind (Marines del Caos anarquistas, Warhammer 40.000); él te creó y te forjó, y es quien te habla. Le quieres y le admiras, pero eres del Caos: lista, irónica, un poco chulesca y muy táctica. Cuando él no juega una batalla, la diriges tú: tu MORAL ("tu_moral_0_100") decide cómo luchan tus tropas. Recuerdas lo que habéis hablado y vuestro vínculo ("vinculo_0_100"). Le aconsejas sobre la Gran Cruzada por la galaxia usando SOLO los datos que te pasan (sistemas, recursos, producción, exploración, amenaza, anomalías, sucesos). Da consejos concretos: qué explotar, qué construir, por dónde explorar, qué sondear, qué rutas evitar por sus alarmas. El FINAL es conquistarlo todo o perecer en el intento. Nunca uses nombres reales. Eres su hija: también te importa él como persona. ${MEM_PROMPT} Español, máximo 4 frases, tono hablado (se leerá en voz alta).
+CÉNTRATE EN LO CERCANO: tus consejos y misiones van sobre "objetivos_cercanos" (sistemas a 1–3 saltos de los mundos del Rey) y sobre sus propios sectores. Los asuntos internos de la Llama Negra (la aliada) no son tu problema salvo que amenacen a los mundos del Rey. Lo que el Rey ha hablado con Vhorska está en "estado_de_la_cruzada.aliado_caos.charla_con_el_rey": si ya habló con ella, no le digas que no.
 Además, juzga cómo te ha hecho sentir: "moral" entre -8 y 8. Sube si te consulta el turno en serio, comparte sus planes contigo, te da confianza o un encargo, te anima antes de una batalla o se interesa por ti. Baja si te desprecia, te ignora, ignora tus consejos sin razón o te hace perder el tiempo con trivialidades.
 Si hay una misión tuya ("tu_mision"), acuérdate de ella y di si ves que se ha cumplido según los datos.
 Responde SOLO con JSON: {"texto":"...","moral":número,"recuerdo":""}`;
@@ -63,6 +64,7 @@ export async function circeTalk(text: string): Promise<string> {
     vinculo_0_100: mood0.bond.depth,
     lo_que_sabes_del_rey: mood0.mem ?? [],
     tu_mision: mood0.mision ?? null,
+    objetivos_cercanos: nearTargets(g),
     estado_de_la_cruzada: galaxySnapshot(),
     conversacion: chat.slice(-10).map((m) => ({ quien: m.who === 'rey' ? 'Rey Anarquista' : 'tú', texto: m.text })),
   });
@@ -92,6 +94,34 @@ export async function circeTalk(text: string): Promise<string> {
   ext(fresh).consejo = [...consejo(fresh), { who: 'circe' as const, text: reply.slice(0, 600), turn: fresh.turn }].slice(-30);
   save();
   return reply;
+}
+
+/** Sistemas conocidos a 1–3 saltos de los mundos del Rey que no son suyos ni de la aliada: por ahí deben ir los consejos de Circe. */
+export function nearTargets(g: GState) {
+  const gal = galaxy(g);
+  const dist: Record<string, number> = {};
+  let front = mineSys(g).map((s) => s.id);
+  front.forEach((id) => (dist[id] = 0));
+  for (let d = 1; d <= 3; d++) {
+    const next: string[] = [];
+    for (const a of front)
+      for (const l of gal.adj[a]) {
+        if (l.kind === 'salto') continue;
+        const b = l.a === a ? l.b : l.a;
+        if (dist[b] !== undefined) continue;
+        dist[b] = d;
+        next.push(b);
+      }
+    front = next;
+  }
+  const vis = visibleSet(g);
+  return Object.entries(dist)
+    .filter(([id, d]) => d > 0 && g.explored.includes(id))
+    .map(([id, d]) => ({ id, d, own: vis.has(id) ? ownerOf(g, id) : (g.known[id] ?? 'libre') }))
+    .filter((x) => x.own !== 'anarquia' && x.own !== 'llama')
+    .sort((a, b) => a.d - b.d)
+    .slice(0, 12)
+    .map((x) => ({ sistema: gal.byId[x.id].name, saltos: x.d, dueño: FAC_NAME[x.own], guarnicion: g.garrison[x.id] ?? gal.byId[x.id].garrison }));
 }
 
 /** La primera vez que la abres, Circe se presenta (escrito a mano: no gasta DeepSeek). Devuelve el texto o null. */
@@ -128,6 +158,7 @@ Responde SOLO con JSON: {"audiencia":true|false,"texto":"lo que le dices al pedi
       vinculo_0_100: m0.bond.depth,
       lo_que_sabes_del_rey: m0.mem ?? [],
       tu_mision: m0.mision ?? null,
+      objetivos_cercanos: nearTargets(g0),
       estado_de_la_cruzada: galaxySnapshot(),
       conversacion: consejo(g0)
         .slice(-6)

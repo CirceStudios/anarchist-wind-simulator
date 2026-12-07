@@ -1,7 +1,7 @@
 // 🔥 LA LEGIÓN DE LA LLAMA NEGRA: imperio del Caos aliado desde el primer turno. Ocupa un puñado de sistemas cerca
 // de Roca Negra, comparte visión contigo, te manda tributo de guerra y crece despacio a costa de los sistemas libres.
 // Su azar es propio (semilla + turno): no toca el de las batallas.
-import { freshBond, MEM_PROMPT, remember, settle, trivialPenalty, type Bond } from './vinculos';
+import { CLOSE_PROMPT, freshBond, MEM_PROMPT, remember, settle, trivialPenalty, type Bond } from './vinculos';
 import { galaxy, gstate, log, ownerOf, save, type GState, type GRes } from './estado';
 import { other } from './gen';
 import { ECO } from './escala';
@@ -20,6 +20,7 @@ interface LlamaState {
   chat?: LlamaMsg[];
   bond?: Bond;
   mem?: string[];
+  closed?: number; // turno en que cortó la charla
   aid?: number; // último turno en que pediste ayuda
   fleets?: AllyFleet[]; // sus flotas en el mapa (comparte visión contigo)
 }
@@ -165,15 +166,23 @@ function moveAllyFleets(g: GState) {
   });
 }
 export const allyFleetsAt = (g: GState, sys: string) => allyFleets(g).filter((f) => f.at === sys);
-export const llamaSnapshot = (g: GState) => ({
-  nombre: LLAMA_NAME,
-  lider: LLAMA_LEADER,
-  relacion: 'alianza eterna',
-  sistemas: llamaSystems(g).length,
-  tributos: st(g).gifts,
-  favor: st(g).favor,
-  flotas: allyFleets(g).map((f) => `${ALLY_KIND[f.kind].name} en ${galaxy(g).byId[f.at].name}`),
-});
+export const llamaSnapshot = (g: GState) => {
+  const chat = st(g).chat ?? [];
+  const mine = chat.filter((m) => m.who === 'tu');
+  return {
+    nombre: LLAMA_NAME,
+    lider: LLAMA_LEADER,
+    relacion: 'alianza eterna',
+    sistemas: llamaSystems(g).length,
+    tributos: st(g).gifts,
+    favor: st(g).favor,
+    // lo que el Rey ha hablado con Vhorska (para que nadie le diga que no lo ha hecho)
+    charla_con_el_rey: mine.length
+      ? { mensajes_del_rey: mine.length, ultima_vez_turno: mine[mine.length - 1].turn, ultimos: chat.slice(-4).map((m) => `${m.who === 'tu' ? 'Rey' : 'Vhorska'}: ${m.text.slice(0, 140)}`) }
+      : 'aún no han hablado',
+    flotas: allyFleets(g).map((f) => `${ALLY_KIND[f.kind].name} en ${galaxy(g).byId[f.at].name}`),
+  };
+};
 
 // ───────── el canal del Comunicador ─────────
 export const GIFT_GOLD = 10 * ECO;
@@ -241,10 +250,11 @@ export async function talkLlama(text: string, context: unknown): Promise<string 
   const g0 = gstate();
   if (!g0) return null;
   const s0 = st(g0);
+  if (s0.closed === g0.turn) return `«${LLAMA_LEADER} ha cerrado el canal. Hablaremos el próximo turno, Rey.»`;
   s0.chat!.push({ who: 'tu', text: text.slice(0, 400), turn: g0.turn });
   save();
   const j = await ask(
-    `${PERSONA} Responde SOLO con JSON: {"texto": "tu respuesta (máximo 70 palabras)", "favor": número entre -5 y 5 según te haya agradado o molestado (las trivialidades y la insistencia te aburren), "recuerdo": ""}. ${MEM_PROMPT}`,
+    `${PERSONA} Responde SOLO con JSON: {"texto": "tu respuesta (máximo 70 palabras)", "favor": número entre -5 y 5 según te haya agradado o molestado (las trivialidades y la insistencia te aburren), "recuerdo": "", "cerrar": false}. ${MEM_PROMPT} ${CLOSE_PROMPT}`,
     { vinculo_0_100: s0.bond?.depth ?? 0, lo_que_sabes_del_rey: s0.mem ?? [], historial: s0.chat!.slice(-8), tu_favor_hacia_el_rey: s0.favor, tus_mundos: llamaSystems(g0).length, situacion: context },
   );
   const g = gstate();
@@ -254,6 +264,7 @@ export async function talkLlama(text: string, context: unknown): Promise<string 
   const pen = trivialPenalty((s.bond ??= freshBond()), text, g.turn);
   s.favor = Math.max(0, Math.min(100, (s.favor ?? 50) + settle(s.bond, (Number(j?.favor) || 0) + pen.pen, 5)));
   s.mem = remember(s.mem, j?.recuerdo);
+  if (j?.cerrar === true) s.closed = g.turn;
   s.chat!.push({ who: 'ella', text: out, turn: g.turn });
   if (s.chat!.length > 40) s.chat = s.chat!.slice(-40);
   save();

@@ -9,7 +9,7 @@
 //  · Intriga entre IAs: las facciones también se relacionan entre ellas; a veces se coaligan contra ti o se desangran.
 //  · Árboles de las facciones: cada vez que una facción sube de nivel tecnológico, DeepSeek elige su doctrina
 //    (de una lista cerrada) según cómo luches tú.
-import { freshBond, MEM_PROMPT, remember, settle, trivialPenalty, type Bond } from './vinculos';
+import { CLOSE_PROMPT, freshBond, MEM_PROMPT, remember, settle, trivialPenalty, type Bond } from './vinculos';
 import { galaxy, GRES, GRES_INFO, log, ownerOf, save, gstate, type GRes, type GState } from './estado';
 import { ECO, x100 } from './escala';
 import { personaBias, personaContext } from './agentes';
@@ -121,6 +121,7 @@ export interface Rel {
   talk?: Msg[]; // charla libre, sin propuesta
   mem?: string[]; // lo que el Rey le ha contado de sí mismo
   lastTalk?: number; // turno de su última iniciativa al intercom
+  closed?: number; // turno en que cortó la charla (no contesta hasta el siguiente)
 }
 export interface DipState {
   rel: Record<Rival, Rel>;
@@ -416,14 +417,15 @@ export async function reply(id: string, text: string): Promise<string | null> {
 }
 
 /** Charla libre con un caudillo, sin propuesta: te juzga y la relación se ahonda (para bien o para mal). */
-export async function talkLeader(f: Rival, text: string): Promise<{ text: string; delta: number; why?: string } | null> {
+export async function talkLeader(f: Rival, text: string): Promise<{ text: string; delta: number; why?: string; closed?: boolean } | null> {
   const g0 = gstate();
   if (!g0 || !dip(g0).rel[f].contact) return null;
+  if (dip(g0).rel[f].closed === g0.turn) return { text: `${LEADER[f].name} ha cortado el intercom. Volverá a escucharte el próximo turno.`, delta: 0, closed: true };
   const r0 = dip(g0).rel[f];
   (r0.talk ??= []).push({ who: 'tu', text: clip(text, 500), turn: g0.turn });
   save();
   const r = await ask(
-    `${CORE}\nTú eres ${LEADER[f].name}. El Rey Anarquista te habla por el comunicador sin proponerte ningún trato. Contesta en tu estilo, recordando lo que habéis hablado ("charla_reciente"). ${MEM_PROMPT} Juzga sus palabras según TU carácter: si te interesan, te respetan, te intrigan o te dan información útil, tu actitud mejora; si te hace perder el tiempo con trivialidades, te insulta sin fuerza o te amenaza en vano, empeora. Cuanto más hondo el vínculo ("vinculo_0_100"), más personal es tu respuesta (amistad o enemistad).\nResponde SOLO con JSON: {"mensaje":"...","actitud":número entre -10 y 10,"motivo":"(breve)","recuerdo":""}`,
+    `${CORE}\nTú eres ${LEADER[f].name}. El Rey Anarquista te habla por el comunicador sin proponerte ningún trato. Contesta en tu estilo, recordando lo que habéis hablado ("charla_reciente"). ${MEM_PROMPT} Juzga sus palabras según TU carácter: si te interesan, te respetan, te intrigan o te dan información útil, tu actitud mejora; si te hace perder el tiempo con trivialidades, te insulta sin fuerza o te amenaza en vano, empeora. Cuanto más hondo el vínculo ("vinculo_0_100"), más personal es tu respuesta (amistad o enemistad).\n${CLOSE_PROMPT}\nResponde SOLO con JSON: {"mensaje":"...","actitud":número entre -10 y 10,"motivo":"(breve)","recuerdo":"","cerrar":false}`,
     {
       ...context(g0, f),
       lo_que_sabes_del_rey: r0.mem ?? [],
@@ -441,8 +443,10 @@ export async function talkLeader(f: Rival, text: string): Promise<{ text: string
   rel.mem = remember(rel.mem, r?.recuerdo);
   const t = clip(r?.mensaje, 700) || '…estática. «No tengo tiempo para esto.»';
   rel.talk = [...(rel.talk ?? []), { who: 'ellos' as const, text: t, turn: g.turn }].slice(-30);
+  const closed = r?.cerrar === true;
+  if (closed) rel.closed = g.turn;
   save();
-  return { text: t, delta, why: pen.why ?? (typeof r?.motivo === 'string' ? clip(r.motivo, 140) : undefined) };
+  return { text: t, delta, closed, why: pen.why ?? (typeof r?.motivo === 'string' ? clip(r.motivo, 140) : undefined) };
 }
 
 /** Cada pocos turnos, cada caudillo con contacto puede abrirte el intercom por su cuenta (si a DeepSeek le apetece). */

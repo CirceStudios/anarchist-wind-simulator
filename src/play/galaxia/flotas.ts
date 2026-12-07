@@ -397,6 +397,15 @@ export function shipBlock(g: GState, sys: string, cls: ShipCls): string | null {
 }
 /** Coste de una nave (con los astilleros autogestionados, un 20 % menos). */
 export const shipCost = (cls: ShipCls): Bag => Object.fromEntries(Object.entries(SHIPS[cls].cost).map(([k, v]) => [k, Math.ceil((v ?? 0) * shipCostMult())])) as Bag;
+/** Cambia el orden de la cola del astillero (las primeras ocupan las gradas). */
+export function moveYard(sys: string, i: number, dir: -1 | 1): void {
+  const g = gstate();
+  const q = g && fl(g).yards[sys]?.queue;
+  const k = i + dir;
+  if (!g || !q || k < 0 || k >= q.length) return;
+  [q[i], q[k]] = [q[k], q[i]];
+  save();
+}
 export function orderShip(sys: string, cls: ShipCls, tplId?: string): string | null {
   const g = gstate();
   if (!g) return 'No hay cruzada.';

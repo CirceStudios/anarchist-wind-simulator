@@ -499,6 +499,15 @@ export function barrBlock(g: GState): string | null {
   return b.queue.length >= barrQueueMax(b.lvl) ? `La cola de los cuarteles está llena (${barrQueueMax(b.lvl)}): levanta o amplía un Cuartel (obras militares de cualquier sector).` : null;
 }
 /** Encarga una escuadra a los cuarteles (se paga ya; sale al terminar la instrucción). */
+/** Cambia el orden de la cola de los cuarteles. */
+export function moveBarr(i: number, dir: -1 | 1): void {
+  const g = gstate();
+  const q = g && barr(g).queue;
+  const k = i + dir;
+  if (!g || !q || k < 0 || k >= q.length) return;
+  [q[i], q[k]] = [q[k], q[i]];
+  save();
+}
 export function trainSquad(): string | null {
   const g = gstate();
   if (!g) return 'No hay cruzada.';

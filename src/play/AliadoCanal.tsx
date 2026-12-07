@@ -105,7 +105,8 @@ export default function AliadoCanal({ g, onNotes }: { g: GState; onNotes: (n: st
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && void send()}
-            placeholder="Habla con Vhorska: pide consejo, planea un ataque, presume de tus victorias…"
+            placeholder={st(g).closed === g.turn ? '📴 Vhorska ha cerrado el canal: hablad el próximo turno' : 'Habla con Vhorska: pide consejo, planea un ataque, presume de tus victorias…'}
+            disabled={st(g).closed === g.turn}
             maxLength={400}
             className="flex-1 rounded border border-white/15 bg-black/60 px-2 py-1 text-[13px]"
           />

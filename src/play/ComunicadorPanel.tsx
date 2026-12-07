@@ -127,7 +127,11 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
     setBusy(false);
     if (r) {
       speak(r.text, L.voice);
-      setMsg(`${r.delta > 0 ? '▲' : r.delta < 0 ? '▼' : '='} actitud ${r.delta > 0 ? '+' : ''}${r.delta}${r.why ? ` · ${r.why}` : ''}`);
+      setMsg(
+        r.closed
+          ? `📴 ${L.name} da la conversación por terminada y corta el intercom hasta el próximo turno.`
+          : `${r.delta > 0 ? '▲' : r.delta < 0 ? '▼' : '='} actitud ${r.delta > 0 ? '+' : ''}${r.delta}${r.why ? ` · ${r.why}` : ''}`,
+      );
     }
     refresh();
   };
@@ -347,8 +351,16 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
                         value={text}
                         onChange={(e) => setText(e.target.value)}
                         onKeyDown={(e) => e.key === 'Enter' && !busy && (pend ? doReply(pend) : kind ? doPropose() : doTalk())}
-                        placeholder={pend ? `Contesta a ${L.name}…` : kind ? `Tus palabras para ${L.name} (opcional)…` : `Habla con ${L.name} (sin proponer nada): te juzgará…`}
-                        disabled={busy || (pend && pend.replies >= 3)}
+                        placeholder={
+                          pend
+                            ? `Contesta a ${L.name}…`
+                            : kind
+                              ? `Tus palabras para ${L.name} (opcional)…`
+                              : rel.closed === g.turn
+                                ? `📴 ${L.name} cortó el intercom: vuelve el próximo turno`
+                                : `Habla con ${L.name} (sin proponer nada): te juzgará…`
+                        }
+                        disabled={busy || (pend && pend.replies >= 3) || (!pend && !kind && rel.closed === g.turn)}
                         className="flex-1 rounded bg-black/60 px-2 py-1 text-[12px] disabled:opacity-40"
                         maxLength={500}
                       />

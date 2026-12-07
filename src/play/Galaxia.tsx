@@ -33,7 +33,7 @@ import Tour, { type TourStep } from './Tour';
 import LogisticaPanel from './LogisticaPanel';
 import GobiernoPanel from './GobiernoPanel';
 import { pol, writeAssembly } from './galaxia/politica';
-import { barr, barrBlock, barrQueueMax, gu, legionArmy, SQUAD_TURNS, trainSquad } from './galaxia/guerra';
+import { barr, barrBlock, barrQueueMax, gu, legionArmy, SQUAD_TURNS, moveBarr, trainSquad } from './galaxia/guerra';
 import GuerraPanel from './GuerraPanel';
 import InteligenciaPanel from './InteligenciaPanel';
 import { esp, targetFac } from './galaxia/espionaje';
@@ -90,6 +90,7 @@ import {
   flagship,
   moveFleet,
   orderShip,
+  moveYard,
   PATROL_COLOR,
   PATROL_NAME,
   yardQueueMax,
@@ -173,6 +174,8 @@ import { SCENARIOS, type BattleConfig } from './battle';
 import { unitName, legion, rankOf, RANKS } from './veteranos';
 import {
   cancelJob,
+  moveJob,
+  jobHelpers,
   queueOf as jobsQueue,
   build,
   buildBlock,
@@ -197,6 +200,8 @@ import {
   INST,
   instOf,
   instOptions,
+  worksHere,
+  WATCH_KINDS,
   jobsAt,
   levelCost,
   maxLvl,
@@ -763,7 +768,7 @@ const bar = (v: number, col: string) => (
 function BodyCard({ g, s, b }: { g: GState; s: Sys; b: Body }) {
   const [msg, setMsg] = useState('');
   useEffect(() => setMsg(''), [b.id]);
-  const mine = ownerOf(g, s.id) === 'anarquia';
+  const mine = worksHere(g, s.id); // tus sectores y los sistemas libres con atalaya
   const have = instOf(g, s.id, b.id);
   return (
     <div className="space-y-1 rounded-lg border border-white/10 bg-black/30 p-2 text-[12px]">
@@ -822,7 +827,7 @@ function SlotGrid({ g, s, b, have, setMsg }: { g: GState; s: Sys; b: Body; have:
   const fresh = jobs.filter((j) => j.slot === undefined);
   const free = Math.max(0, slots - have.length - fresh.length);
   const builders = buildersAt(g, s.id);
-  const opts = instOptions(g, s.id, b);
+  const opts = instOptions(g, s.id, b).filter((k) => ownerOf(g, s.id) === 'anarquia' || WATCH_KINDS.includes(k));
   const own = hasOwnInfra(g, s.id, b.id);
   const order = (k: InstKind, slot?: number) => {
     const r = build(s.id, b.id, k, slot);
@@ -940,7 +945,22 @@ function SlotGrid({ g, s, b, have, setMsg }: { g: GState; s: Sys; b: Body; have:
 }
 
 /** La barra perpetua: todos los recursos, lo que entra o falta cada turno, mano de obra, conocimiento, Amenaza y la cola de obras. */
+/** Flechas para cambiar la prioridad en una cola. */
+function Arrows({ onUp, onDown }: { onUp: () => void; onDown: () => void }) {
+  return (
+    <span className="flex flex-col text-[9px] leading-none text-slate-400">
+      <button onClick={onUp} title="Subir prioridad" className="hover:text-amber-200">
+        ▲
+      </button>
+      <button onClick={onDown} title="Bajar prioridad" className="hover:text-amber-200">
+        ▼
+      </button>
+    </span>
+  );
+}
+
 function ResourceBar({ g, onSys }: { g: GState; onSys: (id: string) => void }) {
+  const [, bump] = useState(0);
   const [open, setOpen] = useState(false);
   const [openM, setOpenM] = useState(false);
   const mis = pol(g)
@@ -1074,6 +1094,12 @@ function ResourceBar({ g, onSys }: { g: GState; onSys: (id: string) => void }) {
                   <span className={`whitespace-nowrap font-mono text-[11px] ${n ? 'text-amber-200' : 'text-red-300'}`}>
                     {w ? `🕒 en cola #${jobPlace(g, j)}` : n ? `${j.left} turno${j.left > 1 ? 's' : ''}` : '⏸ sin nave'}
                   </span>
+                  {(jobHelpers(g, j.sys).get(j) ?? 0) > 0 && (
+                    <span className="text-[11px] text-emerald-300" title="Naves de construcción sobrantes que ayudan: +50 % de avance cada una">
+                      🔧+{jobHelpers(g, j.sys).get(j)}
+                    </span>
+                  )}
+                  <Arrows onUp={() => (moveJob(j.id, -1), bump((x) => x + 1))} onDown={() => (moveJob(j.id, 1), bump((x) => x + 1))} />
                   <button onClick={() => cancelJob(j.id)} title="Cancelar (recuperas la mitad)" className="text-[11px] text-slate-500 hover:text-red-300">
                     ✕
                   </button>
@@ -1087,6 +1113,7 @@ function ResourceBar({ g, onSys }: { g: GState; onSys: (id: string) => void }) {
                   {SHIPS[y.cls].name} <span className="text-slate-400">· astillero de {gal.byId[y.sys].name}</span>
                 </span>
                 <span className="font-mono text-[11px] text-amber-200">{y.wait ? '🕒 esperando grada' : `${y.left} turno${y.left > 1 ? 's' : ''}`}</span>
+                <Arrows onUp={() => (moveYard(y.sys, y.i, -1), bump((x) => x + 1))} onDown={() => (moveYard(y.sys, y.i, 1), bump((x) => x + 1))} />
               </div>
             ))}
             {bq.map((x) => (
@@ -1096,11 +1123,12 @@ function ResourceBar({ g, onSys }: { g: GState; onSys: (id: string) => void }) {
                   {x.kind === 'escuadra' ? 'Escuadra' : (gu(g).legions.find((l) => l.id === x.id)?.name ?? 'Legión')} <span className="text-slate-400">· cuarteles de Roca Negra</span>
                 </span>
                 <span className="font-mono text-[11px] text-amber-200">{x.wait ? '🕒 en cola' : `${x.left} turno${x.left > 1 ? 's' : ''}`}</span>
+                <Arrows onUp={() => (moveBarr(x.i, -1), bump((n) => n + 1))} onDown={() => (moveBarr(x.i, 1), bump((n) => n + 1))} />
               </div>
             ))}
             <div className="mt-1 text-[11px] text-slate-500">
-              Cada planeta levanta un edificio a la vez (el resto espera en cola). Sin colonia, hace falta una nave de construcción en órbita (una obra por nave). Cada astillero bota una nave por
-              nivel a la vez, y los cuarteles forman una unidad por nivel.
+              Cada planeta levanta un edificio a la vez (el resto espera en cola). Sin colonia, hace falta una nave de construcción en órbita (una obra por nave); las naves que sobren ayudan en las
+              obras del sistema (+50 % cada una, hasta 2 por obra). Con ▲▼ cambias las prioridades. Cada astillero bota una nave por nivel a la vez, y los cuarteles forman una unidad por nivel.
             </div>
           </div>,
           document.body,
@@ -1213,7 +1241,7 @@ function SystemPanel({ g, s, body, setBody, onLane, onFleet }: { g: GState; s: S
             <div>🪐 Estabilidad{bar(s.stability, '#e2e8f0')}</div>
             <div>🌀 Corrupción{bar(s.corruption, '#a855f7')}</div>
           </div>
-          {own === 'anarquia' && <SysEconomy g={g} s={s} />}
+          {worksHere(g, s.id) && <SysEconomy g={g} s={s} />}
           {own === 'anarquia' && <SectorPolicies g={g} s={s} />}
           {own === 'anarquia' && <MegaPanel g={g} s={s} />}
           {b && <BodyCard g={g} s={s} b={b} />}
