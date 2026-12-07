@@ -1800,6 +1800,7 @@ function PrimerosPasos({ g, onNotes }: { g: GState; onNotes: (n: string[]) => vo
 
 function Yard({ g, s, onFleet }: { g: GState; s: Sys; onFleet: (id: string) => void }) {
   const [msg, setMsg] = useState('');
+  const [, bump] = useState(0);
   useEffect(() => setMsg(''), [s.id]);
   const lvl = yardLvl(g, s.id);
   const site = yardSite(g, s.id);
@@ -1827,26 +1828,18 @@ function Yard({ g, s, onFleet }: { g: GState; s: Sys; onFleet: (id: string) => v
             )}
           </div>
           {y?.queue.length ? (
-            <div className="text-[11px] text-slate-300">
-              Gradas {Math.min(y.lvl, y.queue.length)}/{y.lvl}:{' '}
-              {y.queue
-                .slice(0, y.lvl)
-                .map((b) => `${SHIPS[b.cls].name} (${b.left} t)`)
-                .join(' · ')}
-              {y.queue.length > y.lvl && (
-                <span className="text-amber-300">
-                  {' '}
-                  · en cola:{' '}
-                  {y.queue
-                    .slice(y.lvl)
-                    .map((b) => SHIPS[b.cls].name)
-                    .join(', ')}
-                </span>
-              )}
-              <span className="text-slate-500">
-                {' '}
-                (cola {y.queue.length}/{yardQueueMax(y.lvl)})
-              </span>
+            <div className="space-y-0.5 text-[11px] text-slate-300">
+              <div className="text-slate-400">
+                Gradas {Math.min(y.lvl, y.queue.length)}/{y.lvl} · cola {y.queue.length}/{yardQueueMax(y.lvl)} · ▲▼ para cambiar prioridades (las primeras ocupan las gradas)
+              </div>
+              {y.queue.map((b, i) => (
+                <div key={i} className="flex items-center gap-2 rounded border border-white/10 bg-black/30 px-1.5 py-0.5">
+                  <span className="w-4 text-center text-slate-500">{i + 1}</span>
+                  <span className="flex-1">⚓ {SHIPS[b.cls].name}</span>
+                  <span className={i < y.lvl ? 'font-mono text-sky-200' : 'text-amber-300'}>{i < y.lvl ? `${b.left} t` : '🕒 esperando grada'}</span>
+                  <Arrows onUp={() => (moveYard(s.id, i, -1), bump((x) => x + 1))} onDown={() => (moveYard(s.id, i, 1), bump((x) => x + 1))} />
+                </div>
+              ))}
             </div>
           ) : null}
           {lvl > 0 && (
