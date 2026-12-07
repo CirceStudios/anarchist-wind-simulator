@@ -4,6 +4,7 @@
 //  · Abordaje: una flota con escuadras en el mismo sistema que una patrulla la aborda. Si ganas, capturas una nave.
 // La batalla se juega en el tablero con el modo que elijas (tú, 2 contra 2 con Circe, película o al instante) y su
 // resultado vuelve a la galaxia (BattleConfig.crusade lleva la etiqueta de la batalla pendiente).
+import { tacticalKeys } from './tecnologia';
 import type { Game } from '../game';
 import { barracksBonus, khorneBonus } from './obras';
 import { treatyBlock } from './diplomacia';
@@ -193,6 +194,9 @@ function cfgOf(g: GState, pend: Pending): Partial<BattleConfig> {
       ? `Asalto planetario a ${galaxy(g).byId[pend.sys].name}: aniquilad la guarnición o dominad los objetivos. Si ganamos, el sistema es nuestro.`
       : `Abordaje a ${p ? PATROL_NAME[p.fac].toLowerCase() : 'la nave'}: tomad el puente. Si ganamos, la nave es nuestra.`;
   const cfg: Partial<BattleConfig> = { scenario: FAC_SCENARIO[pend.faction], map: pend.map as BattleConfig['map'], army: pend.army, foes: pend.foes, crusade: pend.tag, orders };
+  // armas nuevas del árbol tecnológico equipadas en el Arsenal: cada unidad tuya las lleva al tablero
+  const tk = tacticalKeys(g);
+  if (tk.length) cfg.vets = Object.fromEntries((pend.army ?? []).map((id) => [id, tk]));
   if (pend.allies) cfg.allies = pend.allies;
   if (pend.primary) cfg.mission = { ...DEFAULT_MISSION, primary: pend.primary };
   if (pend.mode === 'pelicula') cfg.film = true;

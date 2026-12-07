@@ -15,7 +15,7 @@ import { tzeentchResearch } from './obras';
 import { bagText, canPay, galaxy, GRES, GRES_INFO, log, ownerOf, pay, save, type GRes, type GState, gstate } from './estado';
 import {
   allTechs,
-  BASE_TECHS,
+  LEGACY,
   equipable,
   FORGE_SYSTEM,
   forgeCost,
@@ -116,8 +116,14 @@ export interface EmpState {
   since?: number; // turno en que empezó (turnos mínimos de la plantilla)
 }
 export function emp(g: GState): EmpState {
-  const e = g as GState & { emp?: EmpState };
-  e.emp ??= { research: 0, total: 0, techs: [], unique: [], revelations: 0, findings: [], studied: [], gods: {}, foe: { imperio: 0, tau: 0, orkos: 0 } };
+  const e = g as GState & { emp?: EmpState & { tree?: number } };
+  e.emp ??= { research: 0, total: 0, techs: [], unique: [], revelations: 0, findings: [], studied: [], gods: {}, foe: { imperio: 0, tau: 0, orkos: 0 }, tree: 2 };
+  // partidas antiguas: cada tecnología del árbol viejo pasa a su heredera del árbol del Tratado
+  if (e.emp.tree !== 2) {
+    e.emp.techs = [...new Set(e.emp.techs.map((id) => LEGACY[id] ?? id))];
+    if (e.emp.goal && LEGACY[e.emp.goal]) e.emp.goal = LEGACY[e.emp.goal];
+    e.emp.tree = 2;
+  }
   return e.emp;
 }
 export const has = (id: string, g: GState | null = gstate()) => !!g && emp(g).techs.includes(id);
@@ -140,15 +146,15 @@ export const workersFlat = (g: GState | null = gstate()) => uniq('voluntarios', 
 export const cargoMult = (g: GState | null = gstate(), ruta = false) => statMult(g, 'carga', { ruta }) + uniq('bodega', g) / 100;
 export const speedMult = (g: GState | null = gstate()) => statMult(g, 'velocidad') + uniq('velocidad', g) / 100;
 export const shipCostMult = (g: GState | null = gstate()) => lessMult(g, 'coste_naves');
-export const safeLane = (g: GState | null = gstate()) => (has('red_segura', g) ? 5 : 3);
-export const alarmCut = (g: GState | null = gstate()) => (has('rutas_ocultas', g) ? 1 : 0);
+export const safeLane = (g: GState | null = gstate()) => (has('enlaces_blindados', g) ? 5 : 3);
+export const alarmCut = (g: GState | null = gstate()) => (has('balizas_silenciosas', g) ? 1 : 0);
 export const alarmMult = (g: GState | null = gstate()) => lessMult(g, 'sigilo');
-export const threatDecay = (g: GState | null = gstate()) => 1 + (has('velo', g) ? 1 : 0) + uniq('velo', g);
+export const threatDecay = (g: GState | null = gstate()) => 1 + (has('velo_del_rey', g) ? 1 : 0) + uniq('velo', g);
 export const navalBonus = (g: GState | null = gstate()) => ({ hp: Math.round(statPct(g, 'casco')) + uniq('casco', g), hit: Math.round(statPct(g, 'punteria')) });
 export const groundBonus = (g: GState | null = gstate()) => statPct(g, 'asalto') / 100 + uniq('tierra', g) / 100;
-export const armyBonus = (g: GState | null = gstate()) => (has('capsulas', g) ? 1 : 0);
-export const probeTurns = (g: GState | null = gstate()) => (has('sondas_disformes', g) ? 10 : 5);
-export const probeCostMult = (g: GState | null = gstate()) => (has('sondas_disformes', g) ? 0.5 : 1);
+export const armyBonus = (g: GState | null = gstate()) => (has('capsulas_desembarco', g) ? 1 : 0);
+export const probeTurns = (g: GState | null = gstate()) => (has('sondas_del_vacio', g) ? 10 : 5);
+export const probeCostMult = (g: GState | null = gstate()) => (has('sondas_del_vacio', g) ? 0.5 : 1);
 export const foeLevel = (fac: string, g: GState | null = gstate()) => (g && (fac === 'imperio' || fac === 'tau' || fac === 'orkos') ? emp(g).foe[fac] : 0);
 
 // ───────── conocimiento ─────────
@@ -194,6 +200,7 @@ export function researchBlock(g: GState, id: string): string | null {
   if (!t) return 'No existe.';
   if (e.techs.includes(id)) return 'Ya la tienes.';
   if (e.goal === id) return 'Ya está en curso.';
+  if (t.minTurn && g.turn < t.minTurn) return `No antes del turno ${t.minTurn}.`;
   const miss = t.prereq.filter((p) => !e.techs.includes(p));
   if (miss.length) return `Primero: ${miss.map((p) => techDef(p, g)?.name ?? p).join(', ')}.`;
   if (!canPay(g, t.coste.recursos)) return `Para empezarla hacen falta ${bagText(t.coste.recursos)} en Roca Negra.`;
@@ -416,7 +423,7 @@ export function choose(id: string, idx: number, addShip: (sys: string, cls: Ship
   if (o.threat) g.threat = Math.max(0, g.threat + o.threat);
   const ex = g as GState & { eco?: { labor: number } };
   if (o.labor && ex.eco) ex.eco.labor = Math.max(0, ex.eco.labor + o.labor);
-  if (f.god && o.favor) e.gods[f.god] = (e.gods[f.god] ?? 0) + o.favor + (o.favor > 0 && has('pactos', g) ? 1 : 0);
+  if (f.god && o.favor) e.gods[f.god] = (e.gods[f.god] ?? 0) + o.favor + (o.favor > 0 && has('pacto_menor', g) ? 1 : 0);
   if (o.ship) addShip(f.sys, o.ship);
   const parts = [
     ...Object.entries(o.res ?? {})

@@ -1,5 +1,27 @@
 // 🌌 La Gran Cruzada: el mapa galáctico (zoom y desplazamiento, niebla de guerra, rutas con su nivel de alarma) y,
 // al pulsar un sistema, su mapa táctico orbital con la estrella, planetas, cinturones, estaciones y anomalías.
+import {
+  autoOk,
+  buildRelay,
+  DYSON_STAGES,
+  dysonBlock,
+  dysonFx,
+  JUMP_COST,
+  jumpBlock,
+  mega,
+  readyRelays,
+  RELAY_COST,
+  RELAY_TURNS,
+  relayBlock,
+  relayJump,
+  relayReady,
+  startDyson,
+  startTerra,
+  TERRA,
+  TERRA_ORDER,
+  terraBlock,
+  toggleAuto,
+} from './galaxia/megaproyectos';
 import { availablePolicies, efText, policiesAt, policyActive, policySlots, POLICY_DELAY, usoById } from './galaxia/tecnologia';
 import { assignPolicy } from './galaxia/empireo';
 import { createPortal } from 'react-dom';
@@ -10,7 +32,7 @@ import Tour, { type TourStep } from './Tour';
 import LogisticaPanel from './LogisticaPanel';
 import GobiernoPanel from './GobiernoPanel';
 import { pol, writeAssembly } from './galaxia/politica';
-import { barr, barrBlock, barrQueueMax, barrUpBlock, BARR_COST, BARR_LABOR, BARR_MAX, gu, legionArmy, SQUAD_TURNS, trainSquad, upgradeBarracks } from './galaxia/guerra';
+import { barr, barrBlock, barrQueueMax, gu, legionArmy, SQUAD_TURNS, trainSquad } from './galaxia/guerra';
 import GuerraPanel from './GuerraPanel';
 import Foto, { ShipBadge } from './Foto';
 import InformeSituacion from './InformeSituacion';
@@ -1047,14 +1069,15 @@ function ResourceBar({ g, onSys }: { g: GState; onSys: (id: string) => void }) {
   );
 }
 
-/** Cuarteles de Roca Negra: nivel, cola y ampliación. */
-function BarracksRow({ g, setMsg }: { g: GState; setMsg: (m: string) => void }) {
+/** Cuarteles de Roca Negra: plazas (1 + obras Cuartel), cola y ampliación con la obra Cuartel. */
+function BarracksRow({ g, s, setMsg }: { g: GState; s: Sys; setMsg: (m: string) => void }) {
   const b = barr(g);
-  const up = barrUpBlock(g);
+  const up = obraBlock(g, s.id, 'cuartel');
+  const lvl = obras(g).sys[s.id]?.cuartel ?? 0;
   return (
     <div className="flex flex-wrap items-center gap-2 text-[11px]" data-tour="cuarteles">
-      <span>
-        🏰 Cuarteles nv <b>{b.lvl}</b>: forman {b.lvl} a la vez · cola {b.queue.length}/{barrQueueMax(b.lvl)}
+      <span title="Cada nivel de la obra Cuartel, en cualquier sector tuyo, da una plaza más de instrucción">
+        🏰 Cuarteles: {b.lvl} plaza{b.lvl > 1 ? 's' : ''} de instrucción · cola {b.queue.length}/{barrQueueMax(b.lvl)}
         {b.queue.length > 0 && (
           <span className="text-amber-200">
             {' '}
@@ -1066,14 +1089,14 @@ function BarracksRow({ g, setMsg }: { g: GState; setMsg: (m: string) => void }) 
           </span>
         )}
       </span>
-      {b.lvl < BARR_MAX && (
+      {lvl < OBRAS.cuartel.max && (
         <button
           disabled={!!up}
-          title={up ?? ''}
-          onClick={() => (sfx.click('build'), setMsg(upgradeBarracks() ?? `🏰 Cuarteles ampliados a nivel ${b.lvl}.`))}
+          title={up ?? OBRAS.cuartel.text}
+          onClick={() => (sfx.click('build'), setMsg(buildObra(s.id, 'cuartel') ?? '⛺ Cuartel ampliado: una plaza más de instrucción.'))}
           className="ml-auto rounded border border-red-500/40 px-1.5 text-red-100 hover:bg-red-900/50 disabled:opacity-35"
         >
-          ⬆ ampliar ({bagText(BARR_COST[b.lvl + 1])}, {fmt(BARR_LABOR[b.lvl + 1])} 👥)
+          ⛺ {lvl ? 'ampliar' : 'levantar'} Cuartel ({bagText(obraCost(g, s.id, 'cuartel'))})
         </button>
       )}
     </div>
@@ -1152,7 +1175,7 @@ function SystemPanel({ g, s, body, setBody, onLane, onFleet }: { g: GState; s: S
           </div>
           {own === 'anarquia' && <SysEconomy g={g} s={s} />}
           {own === 'anarquia' && <SectorPolicies g={g} s={s} />}
-          {own === 'anarquia' && <SectorPolicies g={g} s={s} />}
+          {own === 'anarquia' && <MegaPanel g={g} s={s} />}
           {b && <BodyCard g={g} s={s} b={b} />}
           {live && <FleetsHere g={g} s={s} onFleet={onFleet} />}
           {own === 'anarquia' && <Yard g={g} s={s} onFleet={onFleet} />}
@@ -1361,6 +1384,139 @@ function SectorPolicies({ g, s }: { g: GState; s: Sys }) {
           ))}
         </select>
       )}
+      {msg && <div className="text-sky-200">{msg}</div>}
+    </div>
+  );
+}
+
+/** Relés y sondeo automático en la ficha de una flota (fase 6). */
+function FleetMega({ g, f }: { g: GState; f: Fleet }) {
+  const [msg, setMsg] = useState('');
+  const m = mega(g);
+  const relays = relayReady(g, f.at) ? readyRelays(g).filter((x) => x !== f.at) : [];
+  const sci = (f.ships.cientifica ?? 0) > 0 && autoOk(g);
+  if (!relays.length && !sci && !m.jumps[f.id]) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-1 text-[11px]">
+      {m.jumps[f.id] && <span className="text-cyan-300">⚡ Saltará a {galaxy(g).byId[m.jumps[f.id]].name} al acabar el turno.</span>}
+      {!m.jumps[f.id] &&
+        relays.map((r) => (
+          <button
+            key={r}
+            disabled={!!jumpBlock(g, f, r)}
+            title={jumpBlock(g, f, r) ?? `Salta en un turno (quema ${bagText(JUMP_COST)} de este sector)`}
+            onClick={() => (sfx.click('build'), setMsg(relayJump(f.id, r) ?? `⚡ Salto a ${galaxy(g).byId[r].name} preparado.`))}
+            className="rounded border border-cyan-500/50 px-1.5 py-0.5 text-cyan-100 hover:bg-cyan-900/40 disabled:opacity-35"
+          >
+            ⚡ Relé → {galaxy(g).byId[r].name}
+          </button>
+        ))}
+      {sci && (
+        <button
+          onClick={() => setMsg(toggleAuto(f.id) ?? (mega(g).auto.includes(f.id) ? '🛰 Sondeo automático activado.' : 'Sondeo automático desactivado.'))}
+          className={`rounded border px-1.5 py-0.5 ${m.auto.includes(f.id) ? 'border-emerald-500/60 bg-emerald-900/40 text-emerald-100' : 'border-slate-500/50 text-slate-300'}`}
+          title="La nave científica va sola al sistema sin prospectar más cercano, lo sondea y sigue"
+        >
+          🛰 Sondeo automático {m.auto.includes(f.id) ? 'ON' : 'OFF'}
+        </button>
+      )}
+      {msg && <span className="text-sky-200">{msg}</span>}
+    </div>
+  );
+}
+
+/** Megaproyectos y terraformación en un sector tuyo (fase 6). */
+function MegaPanel({ g, s }: { g: GState; s: Sys }) {
+  const [msg, setMsg] = useState('');
+  const m = mega(g);
+  const d = m.dyson;
+  const hasT = (id: string) => emp(g).techs.includes(id);
+  const r = m.relays[s.id];
+  const terraTech = TERRA_ORDER.some((k) => hasT(TERRA[k].tech));
+  const showD = hasT('proyecto_dyson_oscura') && (!d || d.sys === s.id);
+  const showR = hasT('reles_transporte');
+  const running = Object.entries(m.terra).filter(([k]) => k.startsWith(`${s.id}:`));
+  if (!showD && !showR && !terraTech && !running.length) return null;
+  const act = (res: string | null, ok: string) => (sfx.click(res ? 'deny' : 'build'), setMsg(res ?? ok));
+  const btn = 'rounded border px-1.5 py-0.5 text-[11px] disabled:opacity-35';
+  const perTurn = (b: Record<string, number | undefined>, n: number) => bagText(Object.fromEntries(Object.entries(b).map(([k, v]) => [k, Math.ceil((v ?? 0) / n)])));
+  return (
+    <div className="space-y-1 rounded-lg border border-orange-700/40 bg-orange-950/15 p-1.5 text-[11px]" data-tour="megaproyectos">
+      <div className="font-bold text-orange-200">🏗 Megaproyectos y terraformación</div>
+      {showD &&
+        (d ? (
+          <div>
+            ☀ <b>Esfera de Dyson Oscura</b>: etapa {d.stage}/{DYSON_STAGES.length}
+            {d.stage < DYSON_STAGES.length && (
+              <>
+                {' '}
+                · {DYSON_STAGES[d.stage].name} {d.prog}/{DYSON_STAGES[d.stage].turns} t · consume {perTurn(DYSON_STAGES[d.stage].cost, DYSON_STAGES[d.stage].turns)} por turno
+                {d.stalled && <span className="text-red-300"> · ⏸ parada: {d.stalled}</span>}
+              </>
+            )}
+            <div className="text-slate-400">
+              Da ahora: +{dysonFx(d.stage).sector.industria} % industria y +{dysonFx(d.stage).sector.extraccion} % extracción aquí; +{dysonFx(d.stage).global.conocimiento} % conocimiento y +
+              {dysonFx(d.stage).global.casco} % blindaje en todo el imperio.
+            </div>
+          </div>
+        ) : (
+          <button
+            disabled={!!dysonBlock(g, s.id)}
+            title={dysonBlock(g, s.id) ?? 'Cuatro etapas que consumen el almacén de este sector turno a turno, con una nave de construcción en órbita'}
+            onClick={() => act(startDyson(s.id), '☀ La esfera empieza a cerrarse sobre la estrella.')}
+            className={`${btn} border-orange-500/60 text-orange-100`}
+          >
+            ☀ Iniciar la Esfera de Dyson Oscura aquí ({DYSON_STAGES.length} etapas · {DYSON_STAGES.reduce((a, x) => a + x.turns, 0)} turnos)
+          </button>
+        ))}
+      {showR &&
+        (r ? (
+          <div>
+            ⚡ Relé de transporte {r.left ? `en obras: ${r.left} turno${r.left > 1 ? 's' : ''} (con nave de construcción en órbita)` : 'listo: las flotas paradas aquí pueden saltar a otro relé'}
+          </div>
+        ) : (
+          <button
+            disabled={!!relayBlock(g, s.id)}
+            title={relayBlock(g, s.id) ?? 'Se paga turno a turno con el almacén del sector y una nave de construcción en órbita'}
+            onClick={() => act(buildRelay(s.id), '⚡ Obras del relé en marcha.')}
+            className={`${btn} border-cyan-500/60 text-cyan-100`}
+          >
+            ⚡ Levantar relé ({bagText(RELAY_COST)} · {RELAY_TURNS} turnos)
+          </button>
+        ))}
+      {(terraTech || running.length > 0) &&
+        s.bodies
+          .filter((b) => b.kind === 'planeta')
+          .map((b) => {
+            const cur = m.terra[`${s.id}:${b.id}`];
+            const done = m.done[`${s.id}:${b.id}`] ?? [];
+            const opts = TERRA_ORDER.filter((k) => hasT(TERRA[k].tech) && !done.includes(k));
+            return (
+              <div key={b.id} className="flex flex-wrap items-center gap-1">
+                <span className="text-slate-300">
+                  🌍 {b.name} <span className="text-slate-500">(hab. {b.habit})</span>
+                  {done.length > 0 && <span className="text-emerald-300"> · {done.map((k) => TERRA[k].sign).join('')}</span>}
+                </span>
+                {cur ? (
+                  <span className="text-emerald-200">
+                    {TERRA[cur.kind].sign} {TERRA[cur.kind].name} {cur.prog}/{TERRA[cur.kind].turns} t{cur.stalled && <span className="text-red-300"> · ⏸ faltan {cur.stalled}</span>}
+                  </span>
+                ) : (
+                  opts.map((k) => (
+                    <button
+                      key={k}
+                      disabled={!!terraBlock(g, s.id, b, k)}
+                      title={`${TERRA[k].text}\nConsume ${bagText(TERRA[k].cost)} en ${TERRA[k].turns} turnos (del almacén del sector).${terraBlock(g, s.id, b, k) ? `\n${terraBlock(g, s.id, b, k)}` : ''}`}
+                      onClick={() => act(startTerra(s.id, b.id, k), `${TERRA[k].sign} ${TERRA[k].name} en marcha.`)}
+                      className={`${btn} border-emerald-500/50 text-emerald-100`}
+                    >
+                      {TERRA[k].sign} {TERRA[k].name}
+                    </button>
+                  ))
+                )}
+              </div>
+            );
+          })}
       {msg && <div className="text-sky-200">{msg}</div>}
     </div>
   );
@@ -1658,7 +1814,7 @@ function Yard({ g, s, onFleet }: { g: GState; s: Sys; onFleet: (id: string) => v
           </button>
         </div>
       )}
-      {home && <BarracksRow g={g} setMsg={setMsg} />}
+      {home && <BarracksRow g={g} s={s} setMsg={setMsg} />}
       {home && <EmbarkGuide g={g} sys={s.id} onFleet={onFleet} setMsg={setMsg} />}
       {msg && <div className="text-[11px] text-sky-200">{msg}</div>}
     </div>
@@ -1780,6 +1936,7 @@ function FleetPanel({
           ◎ Sistema
         </button>
       </div>
+      <FleetMega g={g} f={f} />
       <div className="flex items-center gap-2 text-[11px]">
         <span className="text-slate-400">Rumbo:</span>
         {(['discreto', 'rapido'] as const).map((m) => (

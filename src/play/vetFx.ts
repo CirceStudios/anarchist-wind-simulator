@@ -65,6 +65,11 @@ export const FX: Record<string, Fx> = {
   e_filos: { name: 'Filos de energía', text: '+1 FP en cuerpo a cuerpo', weapon: melee((w) => ({ ...w, ap: w.ap - 1 })) },
   e_runas: { name: 'Runas de protección disforme', text: 'salvación invulnerable 5+ (o 1 mejor si ya la tenía)', stats: (s) => ({ ...s, invuln: better(s.invuln, 5) }) },
   e_auspex: { name: 'Auspex de puntería', text: '+1 a impactar a distancia', weapon: ranged(hit) },
+  // armas nuevas de la Gran Cruzada (árbol tecnológico, equipadas en el Arsenal): todas tus unidades las llevan
+  x_filo: { name: 'Filos monomoleculares', text: '+1 Fuerza en cuerpo a cuerpo', weapon: melee((w) => ({ ...w, strength: w.strength + 1 })) },
+  x_sierra: { name: 'Hachas de choque térmico', text: '+1 FP en cuerpo a cuerpo', weapon: melee((w) => ({ ...w, ap: w.ap - 1 })) },
+  x_canon: { name: 'Cañones de asalto', text: '+1 Fuerza a distancia', weapon: ranged((w) => ({ ...w, strength: w.strength + 1 })) },
+  x_perfora: { name: 'Proyectiles de fractura', text: '+1 FP a distancia en armas de Fuerza 7 o más', weapon: ranged((w) => (w.strength >= 7 ? { ...w, ap: w.ap - 1 } : w)) },
 };
 export const SEQ_GOOD = ['q_ojos', 'q_piel', 'q_hambre', 'q_alas'];
 export const SEQ_BAD = ['q_carne', 'q_locura', 'q_miembro', 'q_ecos'];

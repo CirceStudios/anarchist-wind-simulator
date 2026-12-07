@@ -23,7 +23,7 @@ export const OBRAS: Record<Obra, { name: string; sign: string; text: string; cos
   cuartel: {
     name: 'Cuartel',
     sign: '⛺',
-    text: 'Escuadras un 15 % más baratas por nivel y +4 % en las batallas al instante (máximo, entre todos: −45 % y +12 %).',
+    text: 'Cada nivel da una plaza más de instrucción en los cuarteles de Roca Negra (escuadras y legiones a la vez), abarata las escuadras un 15 % y suma +4 % en las batallas al instante (máximo, entre todos: −45 % y +12 %).',
     cost: { ceramita: 20, armas: 10, alimentos: 10 },
     labor: 3,
     max: 2,

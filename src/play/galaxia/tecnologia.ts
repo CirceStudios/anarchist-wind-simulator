@@ -2,18 +2,21 @@
 // motor, sinergias multiplicativas acotadas, desbloqueos utilizables (políticas por sector, mejoras de vehículos y
 // herramientas, armas), validador de balance y forja de tecnologías nuevas con DeepSeek.
 import { galaxy, GRES, gstate, ownerOf, type GRes, type GState } from './estado';
-import { ECO } from './escala';
+import { ECO, x100 } from './escala';
+import { EFFECT_SOURCES } from './efectos';
 
 type Bag = Partial<Record<GRes, number>>;
 
 // ───────── ramas ─────────
-export type Rama = 'gobierno' | 'logistica' | 'economia' | 'armamento' | 'empireo';
+export type Rama = 'gobierno' | 'logistica' | 'economia' | 'armamento' | 'empireo' | 'megaproyectos' | 'terraformacion';
 export const RAMAS: Record<Rama, { name: string; sign: string; color: string; text: string }> = {
   gobierno: { name: 'Gobierno', sign: '⚖', color: '#fbbf24', text: 'Leyes vivas: políticas que se asignan a cada sector.' },
   logistica: { name: 'Logística', sign: '🛰', color: '#38bdf8', text: 'Vehículos de transporte, rutas y herramientas de muelle.' },
   economia: { name: 'Minería e industria', sign: '⚙', color: '#a3e635', text: 'Extracción, cosechas, forjas y herramientas de trabajo.' },
   armamento: { name: 'Armamento', sign: '⚔', color: '#f87171', text: 'Penetración, cadencia, blindaje y armas nuevas.' },
   empireo: { name: 'Empíreo', sign: '🔮', color: '#c084fc', text: 'Conocimiento, sigilo y pactos con la disformidad.' },
+  megaproyectos: { name: 'Megaproyectos', sign: '🏗', color: '#fb923c', text: 'Cadenas que culminan en la Esfera de Dyson Oscura y los Relés.' },
+  terraformacion: { name: 'Terraformación', sign: '🌱', color: '#34d399', text: 'Transformar mundos a cambio de recursos y turnos.' },
 };
 
 // ───────── estadísticas reales (lista cerrada: cada una mueve un cálculo del juego) ─────────
@@ -73,13 +76,15 @@ export interface Sinergia {
   factor: number;
   condicion: Condicion;
 }
-export type UsoTipo = 'politica' | 'mejora' | 'herramienta' | 'arma' | 'regla';
+export type UsoTipo = 'politica' | 'mejora' | 'herramienta' | 'arma' | 'regla' | 'proyecto' | 'terraformacion';
 export const USO_TIPOS: Record<UsoTipo, string> = {
   politica: '⚖ Política de sector',
   mejora: '🚚 Mejora de vehículos',
   herramienta: '🔧 Herramienta de trabajo',
   arma: '🗡 Arma nueva',
   regla: '📜 Regla',
+  proyecto: '🏗 Megaproyecto',
+  terraformacion: '🌱 Terraformación',
 };
 export interface Uso {
   tipo: UsoTipo;
@@ -88,6 +93,7 @@ export interface Uso {
   texto: string;
   efectos: Efecto[]; // política: sobre el sector (salvo estadísticas de imperio); mejora/arma: sobre todo el imperio al equiparla
   coste?: Bag; // coste de equiparla (mejora, herramienta, arma)
+  tactico?: string; // arma: efecto en las batallas tácticas (clave de vetFx)
 }
 /** Ficha canónica de una tecnología (plantilla del Tratado). */
 export interface TechDef {
@@ -101,7 +107,8 @@ export interface TechDef {
   usos: Uso[];
   coste: { conocimiento: number; recursos: Bag; turnos: number };
   narr: { titulo: string; lema: string; descripcion: string };
-  pilar?: boolean; // tronco original del árbol (anterior al Tratado)
+  pilar?: boolean; // (ya no se usa: el árbol entero sigue la escala del Tratado)
+  minTurn?: number; // no se puede investigar antes de este turno
   origen?: 'base' | 'deepseek' | 'forja';
   // lo que usa la interfaz antigua
   branch: Rama;
@@ -129,32 +136,29 @@ function describe(t: Omit<TechDef, 'branch' | 'name' | 'text' | 'cost'>): string
   const parts = [...t.efectos.map(efText), ...t.sinergias.map(synText), ...t.usos.map((u) => `${USO_TIPOS[u.tipo]}: ${u.nombre}`)];
   return parts.join(' · ');
 }
-function mk(t: Omit<TechDef, 'branch' | 'name' | 'text' | 'cost' | 'sinergias' | 'usos' | 'unica' | 'coste'> & Partial<Pick<TechDef, 'sinergias' | 'usos' | 'coste'>> & { text?: string }): TechDef {
+function mk(
+  t: Omit<TechDef, 'branch' | 'name' | 'text' | 'cost' | 'sinergias' | 'usos' | 'unica' | 'coste'> & Partial<Pick<TechDef, 'sinergias' | 'usos' | 'coste' | 'unica'>> & { text?: string },
+): TechDef {
   const base = { unica: false, sinergias: [], usos: [], coste: { conocimiento: TIER_KNOW[t.tier], recursos: {}, turnos: 1 }, origen: 'base' as const, ...t };
   return { ...base, branch: base.rama, name: base.narr.titulo, text: t.text ?? describe(base), cost: base.coste.conocimiento };
 }
 const N = (titulo: string, lema: string, descripcion: string) => ({ titulo, lema, descripcion });
 
-// ───────── árbol base ─────────
+// ───────── árbol base (escala del Tratado: +2–6 % por nodo; los saltos grandes, en los megaproyectos) ─────────
+const pol = (id: string, nombre: string, texto: string, efectos: Efecto[]): Uso => ({ tipo: 'politica', id, nombre, texto, efectos });
+const eqp = (tipo: 'mejora' | 'herramienta' | 'arma', id: string, nombre: string, texto: string, efectos: Efecto[], coste: Bag, tactico?: string): Uso => ({
+  tipo,
+  id,
+  nombre,
+  texto,
+  efectos,
+  coste,
+  ...(tactico ? { tactico } : {}),
+});
+const rule = (id: string, nombre: string, texto: string): Uso => ({ tipo: 'regla', id, nombre, texto, efectos: [] });
+const C = (conocimiento: number, recursos: Bag = {}, turnos = 1) => ({ conocimiento, recursos: x100(recursos), turnos });
 export const BASE_TECHS: TechDef[] = [
-  // Gobierno (nuevo: leyes vivas por sector)
-  mk({
-    id: 'consejos_forja',
-    rama: 'gobierno',
-    tier: 1,
-    prereq: [],
-    efectos: [fx('construccion', 4), fx('industria', 2)],
-    usos: [
-      {
-        tipo: 'politica',
-        id: 'fragua_continua',
-        nombre: 'Turnos de Fragua Continua',
-        texto: 'El sector prioriza edificios industriales y extractores: obras más rápidas y forjas encendidas, a costa del desgaste de quien trabaja.',
-        efectos: [fx('construccion', 15), fx('industria', 6), fx('estabilidad', -8)],
-      },
-    ],
-    narr: N('Consejos de Forja y Gremio', 'El yunque decide.', 'Los talleres eligen delegados entre chispas: nadie manda, pero nadie descansa.'),
-  }),
+  // ⚖ Gobierno
   mk({
     id: 'asamblea_barrio',
     rama: 'gobierno',
@@ -162,15 +166,27 @@ export const BASE_TECHS: TechDef[] = [
     prereq: [],
     efectos: [fx('estabilidad', 5), fx('mantenimiento', 3)],
     usos: [
-      {
-        tipo: 'politica',
-        id: 'autogestion_distrito',
-        nombre: 'Autogestión de Distrito',
-        texto: 'Asambleas en cada muelle: el malestar se disuelve y las crisis se superan antes, aunque las decisiones tardan (las obras van más lentas).',
-        efectos: [fx('estabilidad', 25), fx('construccion', -5)],
-      },
+      pol('autogestion_distrito', 'Autogestión de Distrito', 'Asambleas en cada muelle: el malestar se disuelve y las crisis se superan antes, aunque las decisiones tardan (obras más lentas).', [
+        fx('estabilidad', 12),
+        fx('construccion', -5),
+      ]),
     ],
     narr: N('Asamblea de Barrio y Muelles', 'Nadie habla por nosotros.', 'En las dársenas oxidadas se vota a mano alzada; el que no escucha, descarga.'),
+  }),
+  mk({
+    id: 'consejos_forja',
+    rama: 'gobierno',
+    tier: 1,
+    prereq: [],
+    efectos: [fx('construccion', 4), fx('industria', 2)],
+    usos: [
+      pol('fragua_continua', 'Turnos de Fragua Continua', 'El sector prioriza edificios industriales y extractores: obras más rápidas y forjas encendidas, a costa del desgaste de quien trabaja.', [
+        fx('construccion', 12),
+        fx('industria', 6),
+        fx('estabilidad', -8),
+      ]),
+    ],
+    narr: N('Consejos de Forja y Gremio', 'El yunque decide.', 'Los talleres eligen delegados entre chispas: nadie manda, pero nadie descansa.'),
   }),
   mk({
     id: 'ley_marcial',
@@ -179,13 +195,12 @@ export const BASE_TECHS: TechDef[] = [
     prereq: ['asamblea_barrio'],
     efectos: [fx('asalto', 3), fx('reclutamiento', 3)],
     usos: [
-      {
-        tipo: 'politica',
-        id: 'toque_queda',
-        nombre: 'Toque de Queda y Cuartel',
-        texto: 'El sector se convierte en bastión: tropas más baratas y asaltos más firmes, pero la producción civil se resiente.',
-        efectos: [fx('reclutamiento', 8), fx('asalto', 4), fx('agro', -5), fx('industria', -5)],
-      },
+      pol('toque_queda', 'Toque de Queda y Cuartel', 'El sector se convierte en bastión: tropas más baratas y asaltos más firmes, pero la producción civil se resiente.', [
+        fx('reclutamiento', 10),
+        fx('asalto', 6),
+        fx('agro', -5),
+        fx('industria', -5),
+      ]),
     ],
     narr: N('Ley Marcial de Frontera', 'Hasta que el último corsario arda.', 'Sirenas al anochecer, fusiles en cada esquina: la libertad también se defiende.'),
   }),
@@ -194,151 +209,201 @@ export const BASE_TECHS: TechDef[] = [
     rama: 'gobierno',
     tier: 2,
     prereq: ['consejos_forja'],
-    efectos: [fx('estabilidad', 3), fx('mantenimiento', 3)],
+    efectos: [fx('estabilidad', 3), fx('mantenimiento', 4)],
     usos: [
-      {
-        tipo: 'politica',
-        id: 'pacto_independencia',
-        nombre: 'Pacto de Independencia Local',
-        texto: 'El consejo del sector decide sin esperar órdenes lentas de la capital: extrae y cosecha más, pero obedece menos (malestar).',
-        efectos: [fx('extraccion', 6), fx('agro', 6), fx('estabilidad', -4)],
-      },
+      pol('pacto_independencia', 'Pacto de Independencia Local', 'El consejo del sector decide sin esperar órdenes lentas de la capital: extrae y cosecha más, pero obedece menos.', [
+        fx('extraccion', 8),
+        fx('agro', 8),
+        fx('estabilidad', -4),
+      ]),
     ],
     narr: N('Carta de Autonomía Sectorial', 'Lejos del trono, cerca del fuego.', 'Cada mundo firma su propia carta con tinta de óxido; la capital solo la archiva.'),
   }),
-  // Logística (tronco original + ejemplo del Tratado)
   mk({
-    id: 'rutas_ocultas',
+    id: 'tribunales_obreros',
+    rama: 'gobierno',
+    tier: 3,
+    prereq: ['ley_marcial'],
+    efectos: [fx('estabilidad', 5), fx('mantenimiento', 5), fx('voluntarios', 3)],
+    narr: N('Tribunales Obreros', 'Juzga quien trabaja.', 'Jurados de soldadores y estibadores: las sentencias son cortas y los capataces, escasos.'),
+  }),
+  mk({
+    id: 'federacion_comunas',
+    rama: 'gobierno',
+    tier: 4,
+    prereq: ['tribunales_obreros', 'carta_autonomia'],
+    efectos: [fx('voluntarios', 6), fx('estabilidad', 5), fx('mantenimiento', 5)],
+    usos: [
+      pol('comuna_federada', 'Comuna Federada', 'El sector se federa con sus vecinos: obras compartidas y calma social, pero menos brazos en las minas.', [
+        fx('construccion', 10),
+        fx('estabilidad', 10),
+        fx('extraccion', -5),
+      ]),
+    ],
+    coste: C(TIER_KNOW[4], { bienes: 20 }, 3),
+    narr: N('Federación de Comunas', 'Mil mundos, ningún amo.', 'Delegados que viajan en bodegas de carga para votar en asambleas que duran semanas.'),
+  }),
+  mk({
+    id: 'anarquia_galactica',
+    rama: 'gobierno',
+    tier: 5,
+    prereq: ['federacion_comunas'],
+    efectos: [fx('voluntarios', 8), fx('estabilidad', 6), fx('mantenimiento', 6)],
+    coste: C(TIER_KNOW[5], { bienes: 40, oro: 20 }, 4),
+    narr: N('Anarquía Galáctica', 'El vacío tampoco tiene dueño.', 'Ya no hay capital, solo nodos. Cada mundo es un corazón que late por su cuenta y al compás de todos.'),
+  }),
+  // 🛰 Logística
+  mk({
+    id: 'balizas_silenciosas',
     rama: 'logistica',
     tier: 1,
     prereq: [],
-    efectos: [],
-    pilar: true,
-    usos: [{ tipo: 'regla', id: 'r_alarma', nombre: '−1 alarma por ruta', texto: 'Tus flotas levantan 1 punto menos de alarma por ruta.', efectos: [] }],
-    narr: N('Rutas ocultas', '', ''),
-    text: 'Tus flotas levantan 1 punto menos de alarma por ruta.',
+    efectos: [fx('sigilo', 5), fx('carga', 3)],
+    usos: [rule('r_alarma', '−1 alarma por ruta', 'Tus flotas levantan 1 punto menos de alarma por ruta.')],
+    narr: N('Balizas Silenciosas', 'Que nadie oiga nuestros motores.', 'Faros apagados que solo leen los nuestros: rutas que el Imperio no sabe que existen.'),
   }),
-  mk({ id: 'bodegas', rama: 'logistica', tier: 2, prereq: ['rutas_ocultas'], efectos: [fx('carga', 30)], pilar: true, narr: N('Bodegas comunales', '', '') }),
-  mk({
-    id: 'red_segura',
-    rama: 'logistica',
-    tier: 3,
-    prereq: ['bodegas'],
-    efectos: [],
-    pilar: true,
-    usos: [{ tipo: 'regla', id: 'r_red', nombre: 'Red con Amenaza 5', texto: 'La red interna acepta rutas con Amenaza hasta 5 (en vez de 3).', efectos: [] }],
-    narr: N('Red de enlaces seguros', '', ''),
-    text: 'La red interna acepta rutas con Amenaza hasta 5 (en vez de 3).',
-  }),
-  mk({ id: 'motores', rama: 'logistica', tier: 4, prereq: ['red_segura'], efectos: [fx('velocidad', 15)], pilar: true, narr: N('Motores de deriva disforme', '', '') }),
   mk({
     id: 'logistica_corredores_sincronizados',
     rama: 'logistica',
     tier: 2,
-    prereq: ['rutas_ocultas'],
+    prereq: ['balizas_silenciosas'],
     efectos: [fx('carga', 4)],
     sinergias: [{ fuente: 'extraccion', objetivo: 'carga', factor: 0.02, condicion: 'ruta_activa' }],
     narr: N('Corredores Sincronizados', 'Cada veta empuja a su carguero.', 'Balizas que laten al ritmo de las minas: cuanto más se arranca, más se carga en cada ruta viva.'),
+  }),
+  mk({
+    id: 'motores_deriva',
+    rama: 'logistica',
+    tier: 2,
+    prereq: ['balizas_silenciosas'],
+    efectos: [fx('velocidad', 6), fx('carga', 2)],
+    narr: N('Motores de Deriva', 'Navegar la corriente, no el mapa.', 'Motores que se dejan arrastrar por las mareas del vacío y llegan antes que los que luchan contra ellas.'),
   }),
   mk({
     id: 'bodegas_reforzadas',
     rama: 'logistica',
     tier: 3,
     prereq: ['logistica_corredores_sincronizados'],
-    efectos: [fx('carga', 3)],
+    efectos: [fx('carga', 5)],
     usos: [
-      {
-        tipo: 'mejora',
-        id: 'compartimentos_modulares',
-        nombre: 'Bodegas Reforzadas y Compartimentos Modulares',
-        texto: 'Se equipa en toda la flota civil: +8 % de carga en cargueros, grandes cargueros y barcazas.',
-        efectos: [fx('carga', 8)],
-        coste: { ceramita: 30 * ECO, adamantium: 5 * ECO },
-      },
+      eqp(
+        'mejora',
+        'compartimentos_modulares',
+        'Bodegas Reforzadas y Compartimentos Modulares',
+        'Se equipa en toda la flota civil: más carga en cargueros, grandes cargueros y barcazas.',
+        [fx('carga', 8)],
+        { ceramita: 30 * ECO, adamantium: 5 * ECO },
+      ),
     ],
-    coste: { conocimiento: TIER_KNOW[3], recursos: { ceramita: 20 * ECO }, turnos: 2 },
+    coste: C(TIER_KNOW[3], { ceramita: 20 }, 2),
     narr: N('Bodegas de Carga Reforzada', 'Remaches calientes, vientres hondos.', 'Cuadernas dobles y mamparos que se pliegan: donde cabía un convoy caben dos.'),
   }),
   mk({
     id: 'toberas_vectoriales',
     rama: 'logistica',
     tier: 3,
-    prereq: ['logistica_corredores_sincronizados'],
-    efectos: [fx('velocidad', 3)],
+    prereq: ['motores_deriva'],
+    efectos: [fx('velocidad', 5)],
     usos: [
-      {
-        tipo: 'mejora',
-        id: 'nucleos_impulso',
-        nombre: 'Toberas Vectoriales y Núcleos de Impulso',
-        texto: 'Se equipa en todas las flotas: +6 % de velocidad entre sistemas.',
-        efectos: [fx('velocidad', 6)],
-        coste: { ceramita: 25 * ECO, materia: 4 * ECO },
-      },
+      eqp('mejora', 'nucleos_impulso', 'Toberas Vectoriales y Núcleos de Impulso', 'Se equipa en todas las flotas: más velocidad entre sistemas.', [fx('velocidad', 8)], {
+        ceramita: 25 * ECO,
+        materia: 4 * ECO,
+      }),
     ],
-    coste: { conocimiento: TIER_KNOW[3], recursos: { ceramita: 15 * ECO }, turnos: 2 },
+    coste: C(TIER_KNOW[3], { ceramita: 15 }, 2),
     narr: N('Toberas de Salto', 'Llegar antes que el miedo.', 'Toberas que escupen fuego azul en ángulos imposibles: los refuerzos llegan humeando.'),
+  }),
+  mk({
+    id: 'enlaces_blindados',
+    rama: 'logistica',
+    tier: 3,
+    prereq: ['logistica_corredores_sincronizados'],
+    efectos: [fx('carga', 3), fx('sigilo', 3)],
+    usos: [rule('r_red', 'Red con Amenaza 5', 'La red interna acepta rutas con Amenaza hasta 5 (en vez de 3).')],
+    narr: N('Enlaces Blindados', 'La ruta es nuestra aunque arda.', 'Repetidores acorazados en cada salto: los convoyes cruzan donde otros no se atreven.'),
   }),
   mk({
     id: 'gruas_magneticas',
     rama: 'logistica',
     tier: 4,
     prereq: ['bodegas_reforzadas'],
-    efectos: [fx('carga', 4)],
+    efectos: [fx('carga', 6)],
     sinergias: [{ fuente: 'industria', objetivo: 'carga', factor: 0.015, condicion: 'ruta_activa' }],
     usos: [
-      {
-        tipo: 'herramienta',
-        id: 'exoherramientas_muelle',
-        nombre: 'Exoherramientas y Grúas Magnéticas de Muelle',
-        texto: 'Se equipa en todos los puertos: carga y descarga más rápidas (+7 % de carga) y obras algo más ágiles.',
-        efectos: [fx('carga', 7), fx('construccion', 3)],
-        coste: { ceramita: 30 * ECO, armas: 5 * ECO },
-      },
+      eqp(
+        'herramienta',
+        'exoherramientas_muelle',
+        'Exoherramientas y Grúas Magnéticas de Muelle',
+        'Se equipa en todos los puertos: carga y descarga más rápidas y obras algo más ágiles.',
+        [fx('carga', 8), fx('construccion', 4)],
+        { ceramita: 30 * ECO, armas: 5 * ECO },
+      ),
     ],
-    coste: { conocimiento: TIER_KNOW[4], recursos: { ceramita: 30 * ECO, adamantium: 10 * ECO }, turnos: 3 },
+    coste: C(TIER_KNOW[4], { ceramita: 30, adamantium: 10 }, 3),
     narr: N('Grúas Magnéticas de Muelle', 'Que el metal vuele solo.', 'Brazos de hierro que chirrían en la órbita: los muelles industriales tragan y escupen carga sin pausa.'),
   }),
-  // Minería e industria
-  mk({ id: 'hidroponia', rama: 'economia', tier: 1, prereq: [], efectos: [fx('agro', 25)], pilar: true, narr: N('Hidroponía de la colmena', '', '') }),
-  mk({ id: 'mineria', rama: 'economia', tier: 2, prereq: ['hidroponia'], efectos: [fx('extraccion', 25)], pilar: true, narr: N('Minería profunda', '', '') }),
-  mk({ id: 'comunas', rama: 'economia', tier: 3, prereq: ['mineria'], efectos: [fx('voluntarios', 30)], pilar: true, narr: N('Comunas libres', '', '') }),
-  mk({ id: 'astilleros_libres', rama: 'economia', tier: 4, prereq: ['comunas'], efectos: [fx('coste_naves', 20)], pilar: true, narr: N('Astilleros autogestionados', '', '') }),
+  mk({
+    id: 'flota_mercante_libre',
+    rama: 'logistica',
+    tier: 5,
+    prereq: ['gruas_magneticas', 'toberas_vectoriales'],
+    efectos: [fx('carga', 8), fx('velocidad', 6), fx('coste_naves', 6)],
+    coste: C(TIER_KNOW[5], { ceramita: 50, adamantium: 20 }, 4),
+    narr: N('Flota Mercante Libre', 'Ningún puerto nos cierra.', 'Miles de cascos remendados que comercian, contrabandean y votan: la sangre del imperio corre por ellos.'),
+  }),
+  // ⚙ Minería e industria
+  mk({
+    id: 'hidroponia_colmena',
+    rama: 'economia',
+    tier: 1,
+    prereq: [],
+    efectos: [fx('agro', 6), fx('voluntarios', 2)],
+    narr: N('Hidroponía de la Colmena', 'Brotar en la oscuridad.', 'Tanques de fango verde en cada sótano: nadie pasa hambre donde nadie manda.'),
+  }),
+  mk({
+    id: 'pozos_hondos',
+    rama: 'economia',
+    tier: 1,
+    prereq: [],
+    efectos: [fx('extraccion', 5), fx('construccion', 2)],
+    narr: N('Pozos Hondos', 'Más abajo está lo bueno.', 'Ascensores que bajan tres días; arriba vuelven el mineral y las canciones.'),
+  }),
   mk({
     id: 'mineria_fractura_termica',
     rama: 'economia',
     tier: 2,
-    prereq: ['hidroponia'],
-    efectos: [fx('extraccion', 3)],
+    prereq: ['pozos_hondos'],
+    efectos: [fx('extraccion', 4)],
     usos: [
-      {
-        tipo: 'herramienta',
-        id: 'cinceles_choque_termico',
-        nombre: 'Cinceles de Choque Térmico',
-        texto: 'Se reparten a las cuadrillas mineras: +5 % de extracción en todo el imperio.',
-        efectos: [fx('extraccion', 5)],
-        coste: { ceramita: 20 * ECO, explosivos: 5 * ECO },
-      },
+      eqp('herramienta', 'cinceles_choque_termico', 'Cinceles de Choque Térmico', 'Se reparten a las cuadrillas mineras de todo el imperio.', [fx('extraccion', 6)], {
+        ceramita: 20 * ECO,
+        explosivos: 5 * ECO,
+      }),
     ],
     narr: N('Fractura Térmica', 'La roca también tiene miedo.', 'Calor y frío alternos hasta que la veta grita y se abre.'),
+  }),
+  mk({
+    id: 'granjas_niebla',
+    rama: 'economia',
+    tier: 2,
+    prereq: ['hidroponia_colmena'],
+    efectos: [fx('agro', 6), fx('estabilidad', 2)],
+    narr: N('Granjas de Niebla', 'Beber el aire.', 'Redes que peinan la niebla tóxica y la convierten en agua y musgo comestible.'),
   }),
   mk({
     id: 'taladros_microfisura',
     rama: 'economia',
     tier: 3,
     prereq: ['mineria_fractura_termica'],
-    efectos: [fx('extraccion', 4), fx('construccion', 2)],
+    efectos: [fx('extraccion', 5), fx('construccion', 3)],
     sinergias: [{ fuente: 'construccion', objetivo: 'extraccion', factor: 0.01, condicion: 'sector_con_politica' }],
     usos: [
-      {
-        tipo: 'herramienta',
-        id: 'taladros_taller',
-        nombre: 'Taladros de Microfisura de Taller',
-        texto: 'Herramientas para extraer y ensamblar: +3 % de extracción y +4 % de construcción.',
-        efectos: [fx('extraccion', 3), fx('construccion', 4)],
-        coste: { ceramita: 25 * ECO, adamantium: 5 * ECO },
-      },
+      eqp('herramienta', 'taladros_taller', 'Taladros de Microfisura de Taller', 'Herramientas para extraer y ensamblar.', [fx('extraccion', 4), fx('construccion', 5)], {
+        ceramita: 25 * ECO,
+        adamantium: 5 * ECO,
+      }),
     ],
-    coste: { conocimiento: TIER_KNOW[3], recursos: { ceramita: 20 * ECO }, turnos: 2 },
+    coste: C(TIER_KNOW[3], { ceramita: 20 }, 2),
     narr: N('Taladros de Microfisura', 'Una grieta basta.', 'Puntas finas como un rumor: abren la roca sin derrumbar el túnel.'),
   }),
   mk({
@@ -346,31 +411,60 @@ export const BASE_TECHS: TechDef[] = [
     rama: 'economia',
     tier: 3,
     prereq: ['mineria_fractura_termica'],
-    efectos: [fx('industria', 6)],
+    efectos: [fx('industria', 7)],
     sinergias: [{ fuente: 'extraccion', objetivo: 'industria', factor: 0.01, condicion: 'colonia' }],
-    coste: { conocimiento: TIER_KNOW[3], recursos: { ceramita: 20 * ECO }, turnos: 2 },
+    coste: C(TIER_KNOW[3], { ceramita: 20 }, 2),
     narr: N('Forjas Comunales', 'Lo que sale de la tierra vuelve como arma.', 'Altos hornos que comparten turno con las minas: el mineral entra rojo y sale fusil.'),
   }),
-  // Armamento
-  mk({ id: 'blindaje', rama: 'armamento', tier: 1, prereq: [], efectos: [fx('casco', 15)], pilar: true, narr: N('Blindaje ablativo', '', '') }),
-  mk({ id: 'punteria', rama: 'armamento', tier: 2, prereq: ['blindaje'], efectos: [fx('punteria', 8)], pilar: true, narr: N('Cogitadores de puntería', '', '') }),
   mk({
-    id: 'capsulas',
-    rama: 'armamento',
-    tier: 3,
-    prereq: ['punteria'],
-    efectos: [],
-    pilar: true,
-    usos: [{ tipo: 'regla', id: 'r_capsulas', nombre: 'Una unidad más por asalto', texto: 'Una unidad más en cada asalto o abordaje.', efectos: [] }],
-    narr: N('Cápsulas de asalto', '', ''),
-    text: 'Una unidad más en cada asalto o abordaje.',
+    id: 'astilleros_autogestionados',
+    rama: 'economia',
+    tier: 4,
+    prereq: ['forjas_comunales'],
+    efectos: [fx('coste_naves', 8), fx('industria', 5)],
+    coste: C(TIER_KNOW[4], { ceramita: 30 }, 3),
+    narr: N('Astilleros Autogestionados', 'El casco es de quien lo suelda.', 'Gradas sin capataz donde cada remache se discute y ninguno se olvida.'),
   }),
-  mk({ id: 'guerrilla', rama: 'armamento', tier: 4, prereq: ['capsulas'], efectos: [fx('asalto', 12)], pilar: true, narr: N('Doctrina guerrillera', '', '') }),
+  mk({
+    id: 'extraccion_alta_densidad',
+    rama: 'economia',
+    tier: 4,
+    prereq: ['taladros_microfisura'],
+    efectos: [fx('extraccion', 8), fx('industria', 4)],
+    coste: C(TIER_KNOW[4], { ceramita: 30, explosivos: 10 }, 3),
+    narr: N('Extracción de Alta Densidad', 'Exprimir el corazón del mundo.', 'Prensas que comprimen montañas en lingotes; los planetas adelgazan y nosotros engordamos.'),
+  }),
+  mk({
+    id: 'colmenas_sin_amo',
+    rama: 'economia',
+    tier: 5,
+    prereq: ['astilleros_autogestionados', 'extraccion_alta_densidad'],
+    efectos: [fx('agro', 7), fx('industria', 7), fx('extraccion', 6)],
+    coste: C(TIER_KNOW[5], { ceramita: 50, bienes: 20 }, 4),
+    narr: N('Colmenas sin Amo', 'Producir sin obedecer.', 'Ciudades-fábrica que se organizan solas como un enjambre: nadie da órdenes y todo funciona.'),
+  }),
+  // ⚔ Armamento
+  mk({
+    id: 'blindaje_ablativo',
+    rama: 'armamento',
+    tier: 1,
+    prereq: [],
+    efectos: [fx('casco', 5), fx('asalto', 2)],
+    narr: N('Blindaje Ablativo', 'Que se lleve la capa, no la piel.', 'Placas que se desprenden ardiendo a cada impacto: el casco sigue entero.'),
+  }),
+  mk({
+    id: 'cogitadores_punteria',
+    rama: 'armamento',
+    tier: 1,
+    prereq: [],
+    efectos: [fx('punteria', 5), fx('casco', 2)],
+    narr: N('Cogitadores de Puntería', 'El metal piensa por nosotros.', 'Cerebros de latón que calculan trayectorias mientras sus artilleros cantan.'),
+  }),
   mk({
     id: 'canones_estriados',
     rama: 'armamento',
     tier: 2,
-    prereq: ['blindaje'],
+    prereq: ['cogitadores_punteria'],
     efectos: [fx('punteria', 4), fx('casco', 2)],
     narr: N('Cañones Estriados de Alta Presión', 'El ánima canta antes del impacto.', 'Estrías talladas a mano en cañones que aún humean: el proyectil sale girando y entra sin pedir permiso.'),
   }),
@@ -378,84 +472,377 @@ export const BASE_TECHS: TechDef[] = [
     id: 'refrigeracion_disipacion',
     rama: 'armamento',
     tier: 2,
-    prereq: ['blindaje'],
-    efectos: [fx('punteria', 3), fx('asalto', 2)],
+    prereq: ['blindaje_ablativo'],
+    efectos: [fx('punteria', 3), fx('asalto', 3)],
     narr: N('Refrigeración por Disipación', 'Fuego sostenido, manos frías.', 'Aletas de cobre que lloran vapor: las ráfagas no se cortan nunca.'),
+  }),
+  mk({
+    id: 'capsulas_desembarco',
+    rama: 'armamento',
+    tier: 3,
+    prereq: ['refrigeracion_disipacion'],
+    efectos: [fx('asalto', 4)],
+    usos: [rule('r_capsulas', 'Una unidad más por asalto', 'Una unidad más en cada asalto o abordaje.')],
+    narr: N('Cápsulas de Desembarco', 'Caer como una maldición.', 'Ataúdes de hierro que se estrellan en mitad de la plaza y se abren llenos de rabia.'),
   }),
   mk({
     id: 'cuchillas_plasma',
     rama: 'armamento',
     tier: 3,
     prereq: ['refrigeracion_disipacion'],
-    efectos: [fx('asalto', 3)],
+    efectos: [fx('asalto', 4)],
     usos: [
-      {
-        tipo: 'arma',
-        id: 'hachas_choque_termico',
-        nombre: 'Espadas y Hachas de Choque Térmico',
-        texto: 'Armas de asalto y abordaje: +6 % en las batallas terrestres al instante.',
-        efectos: [fx('asalto', 6)],
-        coste: { armas: 20 * ECO, adamantium: 5 * ECO },
-      },
+      eqp(
+        'arma',
+        'hachas_choque_termico',
+        'Espadas y Hachas de Choque Térmico',
+        'Armas de asalto y abordaje: en las batallas tácticas, +1 FP en cuerpo a cuerpo.',
+        [fx('asalto', 7)],
+        { armas: 20 * ECO, adamantium: 5 * ECO },
+        'x_sierra',
+      ),
     ],
-    coste: { conocimiento: TIER_KNOW[3], recursos: { armas: 15 * ECO }, turnos: 2 },
+    coste: C(TIER_KNOW[3], { armas: 15 }, 2),
     narr: N('Forja de Cuchillas de Plasma', 'Que corten hasta la duda.', 'Filos que brillan como estrellas moribundas; el blindaje se abre como papel mojado.'),
+  }),
+  mk({
+    id: 'canones_asalto',
+    rama: 'armamento',
+    tier: 3,
+    prereq: ['canones_estriados'],
+    efectos: [fx('punteria', 4)],
+    usos: [
+      eqp(
+        'arma',
+        'canon_asalto',
+        'Cañones de Asalto Rotativos',
+        'Volumen de fuego contra infantería: en las batallas tácticas, +1 Fuerza a distancia.',
+        [fx('punteria', 6), fx('casco', 2)],
+        { armas: 20 * ECO, ceramita: 10 * ECO },
+        'x_canon',
+      ),
+    ],
+    coste: C(TIER_KNOW[3], { armas: 15 }, 2),
+    narr: N('Cañones de Asalto', 'Que llueva plomo.', 'Seis cañones que giran aullando; detrás de ellos ya no queda nadie de pie.'),
   }),
   mk({
     id: 'lanzadores_sismicos',
     rama: 'armamento',
     tier: 4,
     prereq: ['canones_estriados'],
-    efectos: [fx('punteria', 3), fx('asalto', 3)],
+    efectos: [fx('punteria', 4), fx('asalto', 4)],
     usos: [
-      {
-        tipo: 'arma',
-        id: 'morteros_fractura',
-        nombre: 'Morteros y Cañones de Fractura',
-        texto: 'Rompen trincheras y cascos: +5 % de asalto y +5 % de blindaje efectivo en combate naval.',
-        efectos: [fx('asalto', 5), fx('casco', 5)],
-        coste: { explosivos: 20 * ECO, armas: 10 * ECO },
-      },
+      eqp(
+        'arma',
+        'morteros_fractura',
+        'Morteros y Cañones de Fractura',
+        'Rompen trincheras y cascos: en las batallas tácticas, +1 FP en armas a distancia de Fuerza 7 o más.',
+        [fx('asalto', 6), fx('casco', 6)],
+        { explosivos: 20 * ECO, armas: 10 * ECO },
+        'x_perfora',
+      ),
     ],
-    coste: { conocimiento: TIER_KNOW[4], recursos: { explosivos: 20 * ECO, armas: 10 * ECO }, turnos: 3 },
+    coste: C(TIER_KNOW[4], { explosivos: 20, armas: 10 }, 3),
     narr: N('Lanzadores de Carga Sísmica', 'La tierra también lucha.', 'Proyectiles que no explotan: hacen temblar el suelo hasta que las murallas se arrodillan.'),
   }),
-  // Empíreo
   mk({
-    id: 'sondas_disformes',
+    id: 'filos_monomolecular',
+    rama: 'armamento',
+    tier: 4,
+    prereq: ['cuchillas_plasma'],
+    efectos: [fx('asalto', 6), fx('casco', 3)],
+    usos: [
+      eqp(
+        'arma',
+        'garras_monomolecular',
+        'Garras y Filos Monomoleculares',
+        'Cortan entre átomos: en las batallas tácticas, +1 Fuerza en cuerpo a cuerpo.',
+        [fx('asalto', 8)],
+        { adamantium: 10 * ECO, armas: 15 * ECO },
+        'x_filo',
+      ),
+    ],
+    coste: C(TIER_KNOW[4], { adamantium: 10 }, 3),
+    narr: N('Filos Monomoleculares', 'Más fino que un secreto.', 'Hojas tan delgadas que no se ven: solo se oye el blindaje caer en dos mitades.'),
+  }),
+  mk({
+    id: 'doctrina_guerrillera',
+    rama: 'armamento',
+    tier: 5,
+    prereq: ['capsulas_desembarco', 'lanzadores_sismicos'],
+    efectos: [fx('asalto', 10), fx('punteria', 4), fx('sigilo', 4)],
+    coste: C(TIER_KNOW[5], { armas: 30, explosivos: 20 }, 4),
+    narr: N('Doctrina Guerrillera', 'Golpear y no estar.', 'Cada callejón es una trampa y cada vecino, un soldado. El invasor nunca sabe de dónde le llega el fuego.'),
+  }),
+  // 🔮 Empíreo
+  mk({
+    id: 'sondas_del_vacio',
     rama: 'empireo',
     tier: 1,
     prereq: [],
-    efectos: [],
-    pilar: true,
-    usos: [{ tipo: 'regla', id: 'r_sondas', nombre: 'Sondas disformes', texto: 'Las sondas duran 10 turnos, cuestan la mitad, viajan 3 saltos por turno y sondean en 1 turno.', efectos: [] }],
-    narr: N('Sondas disformes', '', ''),
-    text: 'Las sondas duran 10 turnos, cuestan la mitad, viajan 3 saltos por turno y sondean en 1 turno.',
+    efectos: [fx('conocimiento', 4)],
+    usos: [rule('r_sondas', 'Sondas disformes', 'Las sondas duran 10 turnos, cuestan la mitad, viajan 3 saltos por turno y sondean en 1 turno.')],
+    narr: N('Sondas del Vacío', 'Ojos que no parpadean.', 'Cráneos de servidor rellenos de cristal disforme: ven lo que hay y lo que habrá.'),
   }),
-  mk({ id: 'lectura', rama: 'empireo', tier: 2, prereq: ['sondas_disformes'], efectos: [fx('conocimiento', 40)], pilar: true, narr: N('Lectura del Empíreo', '', '') }),
   mk({
-    id: 'pactos',
+    id: 'lectura_empireo',
+    rama: 'empireo',
+    tier: 2,
+    prereq: ['sondas_del_vacio'],
+    efectos: [fx('conocimiento', 7)],
+    narr: N('Lectura del Empíreo', 'Leer las mareas del otro lado.', 'Videntes encadenados a cogitadores: cada pesadilla es una ecuación resuelta.'),
+  }),
+  mk({
+    id: 'pacto_menor',
     rama: 'empireo',
     tier: 3,
-    prereq: ['lectura'],
-    efectos: [],
-    pilar: true,
-    usos: [{ tipo: 'regla', id: 'r_pactos', nombre: '+1 favor', texto: 'Los Dioses Menores te tratan mejor: +1 de favor en cada trato.', efectos: [] }],
-    narr: N('Pactos menores', '', ''),
-    text: 'Los Dioses Menores te tratan mejor: +1 de favor en cada trato.',
+    prereq: ['lectura_empireo'],
+    efectos: [fx('conocimiento', 5)],
+    usos: [rule('r_pactos', '+1 favor', 'Los Dioses Menores te tratan mejor: +1 de favor en cada trato.')],
+    narr: N('Pactos Menores', 'Con los pequeños se negocia.', 'No adoramos a nadie, pero tratamos con todos: los dioses pequeños tienen hambre y buen precio.'),
   }),
   mk({
-    id: 'velo',
+    id: 'cartografia_disforme',
+    rama: 'empireo',
+    tier: 3,
+    prereq: ['lectura_empireo'],
+    efectos: [fx('conocimiento', 4), fx('sigilo', 4)],
+    narr: N('Cartografía Disforme', 'El mapa sueña.', 'Cartas que cambian solas cada noche; quien sabe leerlas encuentra lo que nadie ha visto.'),
+  }),
+  mk({
+    id: 'velo_del_rey',
     rama: 'empireo',
     tier: 4,
-    prereq: ['pactos'],
-    efectos: [fx('sigilo', 10)],
-    pilar: true,
-    usos: [{ tipo: 'regla', id: 'r_velo', nombre: 'Amenaza −1/turno', texto: 'La Amenaza baja 1 punto más cada turno.', efectos: [] }],
-    narr: N('El Velo', '', ''),
-    text: 'La Amenaza baja 1 punto más cada turno y tus flotas levantan un 10 % menos de alarma.',
+    prereq: ['pacto_menor'],
+    efectos: [fx('sigilo', 8)],
+    usos: [rule('r_velo', 'Amenaza −1/turno', 'La Amenaza baja 1 punto más cada turno.')],
+    coste: C(TIER_KNOW[4], { materia: 10 }, 3),
+    narr: N('El Velo del Rey', 'Que nos busquen en sus sueños.', 'Una niebla de la disformidad cubre los mundos libres; los inquisidores se pierden en ella.'),
+  }),
+  mk({
+    id: 'sondeo_automatico',
+    rama: 'empireo',
+    tier: 4,
+    prereq: ['cartografia_disforme'],
+    minTurn: 30,
+    efectos: [fx('conocimiento', 4)],
+    usos: [rule('r_autosondeo', 'Sondeo automático', 'Las naves científicas pueden explorar y sondear solas el sistema sin prospectar más cercano (desde el turno 30).')],
+    coste: C(TIER_KNOW[4], { materia: 5 }, 3),
+    narr: N('Espíritus Cartógrafos', 'Que la nave elija.', 'Un susurro en el cogitador de navegación decide el rumbo; nunca se equivoca, y nunca explica por qué.'),
+  }),
+  mk({
+    id: 'coro_empireo',
+    rama: 'empireo',
+    tier: 5,
+    prereq: ['velo_del_rey'],
+    efectos: [fx('conocimiento', 12), fx('sigilo', 6)],
+    coste: C(TIER_KNOW[5], { materia: 20 }, 4),
+    narr: N('Coro del Empíreo', 'Mil voces, una respuesta.', 'Videntes de todos los mundos cantan a la vez; la disformidad, por una vez, escucha.'),
+  }),
+  // 🏗 Megaproyectos
+  mk({
+    id: 'contencion_flujo_estelar',
+    rama: 'megaproyectos',
+    tier: 3,
+    prereq: ['lectura_empireo'],
+    efectos: [fx('conocimiento', 3), fx('industria', 3)],
+    coste: C(TIER_KNOW[3], { adamantium: 10 }, 2),
+    narr: N('Contención de Flujo Estelar', 'Embotellar el sol.', 'Campos magnéticos que lamen la corona de la estrella y le roban unas gotas de fuego.'),
+  }),
+  mk({
+    id: 'anillos_orbitales',
+    rama: 'megaproyectos',
+    tier: 4,
+    prereq: ['contencion_flujo_estelar'],
+    efectos: [fx('construccion', 5), fx('industria', 4)],
+    coste: C(TIER_KNOW[4], { ceramita: 30, adamantium: 10 }, 3),
+    narr: N('Estabilización de Anillos Orbitales', 'Un cinturón para la estrella.', 'Arcos de metal que giran sin caer: los primeros eslabones de una cadena que rodeará un sol.'),
+  }),
+  mk({
+    id: 'control_termico_nucleo',
+    rama: 'megaproyectos',
+    tier: 4,
+    prereq: ['contencion_flujo_estelar'],
+    efectos: [fx('industria', 5), fx('casco', 3)],
+    coste: C(TIER_KNOW[4], { diamantes: 5, adamantium: 10 }, 3),
+    narr: N('Control Térmico de Núcleo', 'Domar el corazón ardiente.', 'Disipadores del tamaño de lunas que respiran el calor de la estrella sin derretirse.'),
+  }),
+  mk({
+    id: 'proyecto_dyson_oscura',
+    rama: 'megaproyectos',
+    tier: 5,
+    unica: true,
+    prereq: ['anillos_orbitales', 'control_termico_nucleo', 'extraccion_alta_densidad'],
+    efectos: [],
+    usos: [
+      {
+        tipo: 'proyecto',
+        id: 'dyson',
+        nombre: 'Esfera de Dyson Oscura',
+        texto:
+          'Se inicia alrededor de la estrella de un sector tuyo: cuatro etapas que tragan recursos del almacén del sector durante muchos turnos. Cada etapa alimenta sus forjas, el conocimiento y los escudos.',
+        efectos: [],
+      },
+    ],
+    coste: C(TIER_KNOW[5] + 100, { adamantium: 40, diamantes: 15, materia: 15 }, 5),
+    narr: N(
+      'Proyecto de la Esfera de Dyson Oscura',
+      'Encerrar una estrella y beber su luz.',
+      'Colectores negros que se cierran como un puño alrededor del sol. Cuando la esfera esté completa, la noche será nuestra fábrica.',
+    ),
+  }),
+  mk({
+    id: 'cartografia_corredores',
+    rama: 'megaproyectos',
+    tier: 3,
+    prereq: ['motores_deriva'],
+    efectos: [fx('velocidad', 4), fx('sigilo', 2)],
+    narr: N('Cartografía de Corredores Estelares', 'El vacío tiene atajos.', 'Mapas de las costuras del espacio: donde la realidad está más fina, se puede coser un camino.'),
+  }),
+  mk({
+    id: 'salto_calibrado',
+    rama: 'megaproyectos',
+    tier: 4,
+    prereq: ['cartografia_corredores'],
+    efectos: [fx('velocidad', 6)],
+    coste: C(TIER_KNOW[4], { materia: 10 }, 3),
+    narr: N('Navegación de Salto Calibrada', 'Saltar sin caer.', 'Cálculos que tardan días para un salto que dura un parpadeo; quien se equivoca, no vuelve.'),
+  }),
+  mk({
+    id: 'balizas_transito',
+    rama: 'megaproyectos',
+    tier: 4,
+    prereq: ['cartografia_corredores', 'enlaces_blindados'],
+    efectos: [fx('carga', 4), fx('velocidad', 3)],
+    coste: C(TIER_KNOW[4], { ceramita: 30 }, 3),
+    narr: N('Balizas de Tránsito', 'Faros para los nuestros.', 'Agujas que vibran en la frecuencia de la flota: guían el salto como un hilo en el laberinto.'),
+  }),
+  mk({
+    id: 'reles_transporte',
+    rama: 'megaproyectos',
+    tier: 5,
+    unica: true,
+    prereq: ['salto_calibrado', 'balizas_transito'],
+    efectos: [],
+    usos: [
+      {
+        tipo: 'proyecto',
+        id: 'reles',
+        nombre: 'Relés de Transporte Interplanetarios',
+        texto: 'Permite levantar relés en tus sectores: una flota parada en un relé salta en un turno a cualquier otro relé tuyo.',
+        efectos: [],
+      },
+    ],
+    coste: C(TIER_KNOW[5] + 60, { adamantium: 30, materia: 20 }, 5),
+    narr: N('Relés de Transporte Interplanetarios', 'Ningún frente está lejos.', 'Anillos que doblan el espacio entre mundos libres: los refuerzos llegan frescos, rearmados y furiosos.'),
+  }),
+  // 🌱 Terraformación
+  mk({
+    id: 'analisis_atmosferico',
+    rama: 'terraformacion',
+    tier: 2,
+    prereq: ['hidroponia_colmena'],
+    efectos: [fx('agro', 3), fx('conocimiento', 2)],
+    narr: N('Análisis Atmosférico', 'Conocer el veneno.', 'Sondas que tragan el aire de mundos muertos y escupen recetas para resucitarlos.'),
+  }),
+  mk({
+    id: 'sismologia_orbital',
+    rama: 'terraformacion',
+    tier: 3,
+    prereq: ['analisis_atmosferico'],
+    efectos: [fx('construccion', 4), fx('extraccion', 3)],
+    narr: N('Sismología Orbital', 'Escuchar a la roca.', 'Estetoscopios orbitales sobre la corteza: sabemos dónde va a romperse antes que ella.'),
+  }),
+  mk({
+    id: 'biorremediacion',
+    rama: 'terraformacion',
+    tier: 3,
+    prereq: ['analisis_atmosferico'],
+    efectos: [fx('agro', 5), fx('estabilidad', 3)],
+    narr: N('Biorremediación', 'Que lo podrido alimente.', 'Hongos que devoran la escoria tóxica y dejan detrás un suelo negro y fértil.'),
+  }),
+  mk({
+    id: 'respirabilidad_basica',
+    rama: 'terraformacion',
+    tier: 3,
+    unica: true,
+    prereq: ['analisis_atmosferico'],
+    efectos: [],
+    usos: [
+      { tipo: 'terraformacion', id: 'respirabilidad', nombre: 'Respirabilidad Atmosférica Básica', texto: 'Filtra y sella la atmósfera de un mundo inhóspito hasta hacerlo habitable.', efectos: [] },
+    ],
+    coste: C(TIER_KNOW[3] + 30, { agua: 20, ceramita: 20 }, 3),
+    narr: N('Respirabilidad Atmosférica Básica', 'Darle aliento a la piedra.', 'Cúpulas, filtros y fábricas de gas: el mundo tose durante años hasta que aprende a respirar.'),
+  }),
+  mk({
+    id: 'estabilizacion_tectonica',
+    rama: 'terraformacion',
+    tier: 4,
+    unica: true,
+    prereq: ['sismologia_orbital', 'pozos_hondos'],
+    efectos: [],
+    usos: [{ tipo: 'terraformacion', id: 'tectonica', nombre: 'Estabilización Tectónica y Térmica', texto: 'Calma la corteza: más mineral accesible y obras más seguras en el sector.', efectos: [] }],
+    coste: C(TIER_KNOW[4] + 40, { ceramita: 30, explosivos: 15 }, 4),
+    narr: N('Estabilización Tectónica', 'Clavar el mundo en su sitio.', 'Agujas de adamantium hasta el manto: los terremotos se callan y las minas bajan sin miedo.'),
+  }),
+  mk({
+    id: 'siembra_biologica',
+    rama: 'terraformacion',
+    tier: 4,
+    unica: true,
+    prereq: ['biorremediacion', 'granjas_niebla'],
+    efectos: [],
+    usos: [
+      {
+        tipo: 'terraformacion',
+        id: 'siembra',
+        nombre: 'Siembra Biológica y Suelo Fértil',
+        texto: 'Ciclos de agua y biomasa en un mundo habitable: más agua, más cosecha y menos importaciones.',
+        efectos: [],
+      },
+    ],
+    coste: C(TIER_KNOW[4] + 40, { alimentos: 30, agua: 30 }, 4),
+    narr: N('Siembra Biológica', 'Sembrar un planeta entero.', 'Lluvia de esporas desde la órbita; al año siguiente, el desierto es un pantano lleno de vida.'),
+  }),
+  mk({
+    id: 'bastion_fronterizo',
+    rama: 'terraformacion',
+    tier: 5,
+    unica: true,
+    prereq: ['estabilizacion_tectonica', 'ley_marcial'],
+    efectos: [],
+    usos: [
+      {
+        tipo: 'terraformacion',
+        id: 'bastion',
+        nombre: 'Acondicionamiento de Mundo Bastión',
+        texto: 'Convierte un mundo disputado en una fortaleza autosuficiente: estabilidad y búnkeres.',
+        efectos: [],
+      },
+    ],
+    coste: C(TIER_KNOW[5], { ceramita: 40, armas: 20 }, 4),
+    narr: N('Mundo Bastión', 'Este mundo no se rinde.', 'Ciudades enterradas, búnkeres bajo los campos y graneros blindados: el asedio puede durar un siglo.'),
   }),
 ];
+/** Partidas antiguas: tecnología del árbol viejo → su heredera en el árbol del Tratado. */
+export const LEGACY: Record<string, string> = {
+  rutas_ocultas: 'balizas_silenciosas',
+  bodegas: 'logistica_corredores_sincronizados',
+  red_segura: 'enlaces_blindados',
+  motores: 'motores_deriva',
+  hidroponia: 'hidroponia_colmena',
+  mineria: 'pozos_hondos',
+  comunas: 'asamblea_barrio',
+  astilleros_libres: 'astilleros_autogestionados',
+  blindaje: 'blindaje_ablativo',
+  punteria: 'cogitadores_punteria',
+  capsulas: 'capsulas_desembarco',
+  guerrilla: 'refrigeracion_disipacion',
+  sondas_disformes: 'sondas_del_vacio',
+  lectura: 'lectura_empireo',
+  pactos: 'pacto_menor',
+  velo: 'velo_del_rey',
+};
 
 // ───────── estado ─────────
 export interface PolSlot {
@@ -526,6 +913,7 @@ export interface Ctx {
 }
 function effectsFor(g: GState, stat: Stat, ctx: Ctx): Efecto[] {
   const out: Efecto[] = [];
+  for (const src of EFFECT_SOURCES) out.push(...src(g, stat, ctx));
   for (const t of ownedTechs(g)) for (const e of t.efectos) if (e.stat === stat) out.push(e);
   const eq = tec(g).equipped;
   for (const u of equipable(g)) if (eq.includes(u.id)) for (const e of u.efectos) if (e.stat === stat) out.push(e);
@@ -603,9 +991,9 @@ export function validateTech(raw: unknown, g: GState | null = gstate()): Validat
   const known = allTechs(g);
   // rama y tier
   let rama = String(r.rama ?? '') as Rama;
+  if ((r.rama as string) === 'ingenieria_megaproyectos') rama = 'megaproyectos';
   if (!RAMA_IDS.includes(rama)) {
-    if (r.rama === 'ingenieria_megaproyectos' || r.rama === 'terraformacion') errors.push('Los megaproyectos y la terraformación llegan en la fase 6.');
-    else errors.push(`Rama desconocida: ${String(r.rama)}.`);
+    errors.push(`Rama desconocida: ${String(r.rama)}.`);
     rama = 'economia';
   }
   let tier = Math.round(num(r.tier));
@@ -613,7 +1001,7 @@ export function validateTech(raw: unknown, g: GState | null = gstate()): Validat
     fixes.push(`tier ${String(r.tier)} → 3`);
     tier = 3;
   }
-  if (r.es_unica === true) fixes.push('es_unica → false (las tecnologías únicas de megaproyecto llegan en la fase 6)');
+  if (r.es_unica === true) fixes.push('es_unica → false (las obras únicas son las del Tratado: Esfera de Dyson, Relés y Terraformación; la fragua forja eslabones)');
   // id
   const nar = (r.semilla_narrativa ?? {}) as Record<string, unknown>;
   const titulo = clip(nar.titulo, 60) || clip(r.id_tec, 60);
@@ -724,6 +1112,12 @@ export function validateTech(raw: unknown, g: GState | null = gstate()): Validat
         if (GRES.includes(k as GRes) && k !== 'oro') coste[k as GRes] = Math.max(1, Math.min(40, Math.round(num(v)))) * ECO;
       if (!Object.keys(coste).length) coste.ceramita = (10 + tier * 5) * ECO;
     }
+    // un arma nueva se traduce a la escala táctica según lo que más mejora
+    let tactico: string | undefined;
+    if (tipo === 'arma') {
+      const top = [...ue].sort((a, b) => b.valor - a.valor)[0].stat;
+      tactico = top === 'asalto' ? 'x_filo' : top === 'casco' ? 'x_perfora' : 'x_canon';
+    }
     usos.push({
       tipo,
       id: `${id}__${snake(String(o.id_objeto ?? o.nombre ?? tipo)) || tipo}`,
@@ -731,6 +1125,7 @@ export function validateTech(raw: unknown, g: GState | null = gstate()): Validat
       texto: clip(o.descripcion, 220),
       efectos: ue,
       coste: tipo === 'politica' ? undefined : coste,
+      ...(tactico ? { tactico } : {}),
     });
   }
   if (!efectos.length && !usos.length) errors.push('Utilidad garantizada: necesita al menos un efecto estadístico real o un desbloqueo utilizable.');
@@ -802,6 +1197,13 @@ const LOCAL_WORDS: Record<Rama, { a: string[]; b: string[]; stats: Stat[]; uso: 
     uso: 'arma',
   },
   empireo: { a: ['Lecturas', 'Velos', 'Susurros', 'Glifos', 'Ecos'], b: ['de la Grieta', 'del Otro Lado', 'Sin Nombre', 'de Medianoche', 'Torcidos'], stats: ['conocimiento', 'sigilo'], uso: 'regla' },
+  megaproyectos: {
+    a: ['Andamios', 'Colectores', 'Anillos', 'Vigas', 'Espejos'],
+    b: ['de Vacío', 'Estelares', 'del Sol Negro', 'Orbitales', 'de Fusión'],
+    stats: ['construccion', 'industria'],
+    uso: 'herramienta',
+  },
+  terraformacion: { a: ['Esporas', 'Filtros', 'Lluvias', 'Raíces', 'Cúpulas'], b: ['de Ceniza', 'Ácidas', 'del Páramo', 'Hondas', 'de Escarcha'], stats: ['agro', 'estabilidad'], uso: 'herramienta' },
 };
 /** Ficha en bruto generada sin DeepSeek (determinista por semilla y turno): pasa por el mismo validador. */
 export function localForge(g: GState, rama: Rama, tier: number): Record<string, unknown> {
@@ -852,3 +1254,12 @@ export function localForge(g: GState, rama: Rama, tier: number): Record<string, 
     },
   };
 }
+
+/** Efectos tácticos (claves de vetFx) de las armas nuevas equipadas: tus unidades los llevan a las batallas de 1.000–3.000 puntos. */
+export const tacticalKeys = (g: GState) => [
+  ...new Set(
+    equipable(g)
+      .filter((u) => u.tipo === 'arma' && u.tactico && isEquipped(g, u.id))
+      .map((u) => u.tactico!),
+  ),
+];

@@ -1,5 +1,6 @@
 // 🌌 ESTADO DE LA GRAN CRUZADA (v2). La galaxia sale de la semilla; aquí solo se guarda lo que cambia: dueños,
 // guarniciones, lo explorado, las sondas activas, recursos, Amenaza y turno. Vive en temple().crusade con v = 2.
+import { megaPreTurn, megaSnapshot, megaTurn } from './megaproyectos';
 import { saveTemple, temple } from '../templo';
 import { obrasTurn } from './obras';
 import { ECO, fmt, x100 } from './escala';
@@ -15,6 +16,7 @@ import { economy, economyTurn, seedEconomy } from './economia';
 import { fleetEyes, fleetsSnapshot, fleetsTurn, seedFleets } from './flotas';
 import { empireoTurn, empSnapshot, probeCostMult, probeTurns } from './empireo';
 import { generateGalaxy, other, type Fac, type Galaxy, type Lane, type LaneKind, type Sys } from './gen';
+import type { Body as GBody } from './gen';
 
 export type GRes = 'ceramita' | 'alimentos' | 'armas' | 'explosivos' | 'oro' | 'diamantes' | 'adamantium' | 'materia' | 'agua' | 'bienes';
 export const GRES: GRes[] = ['ceramita', 'alimentos', 'agua', 'bienes', 'armas', 'explosivos', 'oro', 'diamantes', 'adamantium', 'materia'];
@@ -126,7 +128,25 @@ export function gstate(): GState | null {
   }
   return c;
 }
-export const galaxy = (g: GState): Galaxy => generateGalaxy(g.seed);
+/** La galaxia de la semilla, con los cambios de la terraformación aplicados (la generada se comparte en caché: se restaura cada vez). */
+const TERRA_ORIG = new Map<GBody, { habit: number; minerals: number; water: number }>();
+export const galaxy = (g: GState): Galaxy => {
+  const gal = generateGalaxy(g.seed);
+  const mods = (g as GState & { mega?: { body: Record<string, { habit?: number; minerals?: number; water?: number }> } }).mega?.body;
+  if (!TERRA_ORIG.size && !mods) return gal;
+  for (const [b, o] of TERRA_ORIG) Object.assign(b, o);
+  TERRA_ORIG.clear();
+  for (const [k, d] of Object.entries(mods ?? {})) {
+    const [sys, bid] = k.split(':');
+    const b = gal.byId[sys]?.bodies.find((x) => x.id === bid);
+    if (!b) continue;
+    TERRA_ORIG.set(b, { habit: b.habit, minerals: b.minerals, water: b.water });
+    b.habit = Math.min(100, Math.round(b.habit + (d.habit ?? 0)));
+    b.minerals = Math.min(100, Math.round(b.minerals + (d.minerals ?? 0)));
+    b.water = Math.min(100, Math.round(b.water + (d.water ?? 0)));
+  }
+  return gal;
+};
 export const save = () => {
   // recuento para la pantalla de inicio («Continuar Cruzada · turno N · M mundos»)
   const g = gstate();
@@ -273,8 +293,10 @@ export function endTurn(): string[] {
   const g = gstate();
   if (!g) return [];
   const notes: string[] = [];
+  notes.push(...megaPreTurn(g));
   notes.push(...economyTurn(g));
   notes.push(...fleetsTurn(g));
+  notes.push(...megaTurn(g));
   notes.push(...logisticsTurn(g));
   notes.push(...tallerTurn(g));
   notes.push(...guerraTurn(g));
@@ -310,6 +332,7 @@ export function galaxySnapshot() {
     tus_sistemas: mineSys(g).map((s) => s.name),
     conocidos: { imperio: count('imperio'), tau: count('tau'), orkos: count('orkos'), sin_dueño: count('libre') },
     recursos_roca_negra: Object.fromEntries(GRES.map((k) => [GRES_INFO[k].name, g.res[k]])),
+    megaproyectos: megaSnapshot(g),
     almacenes_de_sectores: Object.fromEntries(
       mineSys(g)
         .filter((s) => s.id !== gal.home)

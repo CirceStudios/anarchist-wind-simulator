@@ -101,6 +101,14 @@ interface Replay {
   playing: boolean;
 }
 
+/** Junta las claves de veteranía de dos fuentes (la Cruzada trae las armas nuevas del árbol tecnológico). */
+function mergeVets(a?: Record<string, string[]>, b?: Record<string, string[]>): Record<string, string[]> | undefined {
+  if (!a) return b;
+  const out: Record<string, string[]> = { ...a };
+  for (const [id, keys] of Object.entries(b ?? {})) out[id] = [...new Set([...(out[id] ?? []), ...keys])];
+  return out;
+}
+
 export default function PlayMode({ onExit, onAdvanced }: Props) {
   const [chronicle, setChronicle] = useState<Chronicle>(() => loadChronicle());
   const [screen, setScreen] = useState<'setup' | 'play'>('setup');
@@ -304,10 +312,10 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
     if (!cfg.film) {
       const boons = [...new Set([...(cfg.boons ?? []), ...consumeBoons()])]; // las de la Cruzada (estructuras) y las del Templo
       if (boons.length) cfg.boons = boons;
-      const vets = vetsForBattle(); // tu legión: mejoras del árbol y secuelas
+      const vets = mergeVets(cfg.vets, vetsForBattle()); // tu legión: mejoras del árbol y secuelas (+ armas de la Cruzada)
       if (vets) cfg.vets = vets;
     } else if (cfg.crusade) {
-      const vets = vetsForBattle(); // Circe dirige tu legión en la Cruzada: con sus mejoras y secuelas
+      const vets = mergeVets(cfg.vets, vetsForBattle()); // Circe dirige tu legión en la Cruzada: con sus mejoras y secuelas
       if (vets) cfg.vets = vets;
     }
     setVerdict(null);

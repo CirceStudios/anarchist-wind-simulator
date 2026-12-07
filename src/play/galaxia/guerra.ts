@@ -66,7 +66,8 @@ interface GuState {
 }
 /** Cuarteles de Roca Negra: forman escuadras y legiones; cada nivel entrena una a la vez. */
 export interface Barracks {
-  lvl: number;
+  lvl: number; // plazas de instrucción (1 + niveles de la obra Cuartel)
+  merged?: boolean;
   queue: { kind: 'escuadra' | 'legion'; id?: string; left: number; total: number }[];
 }
 export function gu(g: GState): GuState {
@@ -473,10 +474,21 @@ export const recruitLegion = (id: string) =>
   });
 
 // ───────── cuarteles ─────────
-export const BARR_MAX = 3;
-export const BARR_COST: Bag[] = [{}, {}, { ceramita: 25, armas: 10 }, { ceramita: 50, armas: 20, adamantium: 8 }].map((b) => x100(b));
-export const BARR_LABOR = [0, 0, 3, 5].map((n) => n * ECO);
-export const barr = (g: GState): Barracks => (gu(g).barr ??= { lvl: 1, queue: [] });
+/** Los cuarteles de Roca Negra instruyen 1 unidad a la vez, más 1 por cada nivel de la obra «Cuartel» en tus sectores. */
+export const cuartelLevels = (g: GState) => Object.values(obras(g).sys).reduce((a, o) => a + (o.cuartel ?? 0), 0);
+export function barr(g: GState): Barracks {
+  const b = (gu(g).barr ??= { lvl: 1, queue: [] });
+  // partidas de la fase 4: los niveles comprados de cuartel pasan a la obra Cuartel de Roca Negra
+  if (!b.merged) {
+    if (b.lvl > 1) {
+      const o = (obras(g).sys[galaxy(g).home] ??= {});
+      o.cuartel = Math.min(2, (o.cuartel ?? 0) + b.lvl - 1);
+    }
+    b.merged = true;
+  }
+  b.lvl = 1 + cuartelLevels(g);
+  return b;
+}
 /** Lo que admite la cola de los cuarteles (entrenan a la vez tantos como su nivel). */
 export const barrQueueMax = (lvl: number) => lvl * 3;
 export const SQUAD_TURNS = 1;
@@ -484,26 +496,7 @@ export const SQUAD_TURNS = 1;
 export const legionTurns = (l: Legion) => 1 + legionSquads(l);
 export function barrBlock(g: GState): string | null {
   const b = barr(g);
-  return b.queue.length >= barrQueueMax(b.lvl) ? `La cola de los cuarteles está llena (${barrQueueMax(b.lvl)}): amplíalos.` : null;
-}
-export function barrUpBlock(g: GState): string | null {
-  const lvl = barr(g).lvl + 1;
-  if (lvl > BARR_MAX) return 'Los cuarteles ya están al máximo.';
-  if (eco(g).labor < BARR_LABOR[lvl]) return `Necesitas ${BARR_LABOR[lvl].toLocaleString('es-ES')} de mano de obra libre.`;
-  return canPay(g, BARR_COST[lvl]) ? null : `Necesitas ${bagText(BARR_COST[lvl])}.`;
-}
-export function upgradeBarracks(): string | null {
-  const g = gstate();
-  if (!g) return 'No hay cruzada.';
-  const why = barrUpBlock(g);
-  if (why) return why;
-  const lvl = barr(g).lvl + 1;
-  pay(g, BARR_COST[lvl]);
-  eco(g).labor -= BARR_LABOR[lvl];
-  barr(g).lvl = lvl;
-  log(g, 'sistema', `🏰 Cuarteles de Roca Negra ampliados a nivel ${lvl}.`);
-  save();
-  return null;
+  return b.queue.length >= barrQueueMax(b.lvl) ? `La cola de los cuarteles está llena (${barrQueueMax(b.lvl)}): levanta o amplía un Cuartel (obras militares de cualquier sector).` : null;
 }
 /** Encarga una escuadra a los cuarteles (se paga ya; sale al terminar la instrucción). */
 export function trainSquad(): string | null {
