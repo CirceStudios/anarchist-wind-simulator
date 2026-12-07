@@ -409,7 +409,8 @@ CÓMO HABLÁIS:
 7. Os interesa EL REY, no solo sus actos: su historia, su pasado, sus miedos, sus deseos, qué le hizo quien es. Cada dios pregunta y pincha a su manera (Khorne por sus odios y sus batallas, Tzeentch por sus secretos y su destino, Nurgle por sus pérdidas y lo que ha aguantado, Slaanesh por sus pasiones y sus placeres). Recordad lo que os contó ("lo_que_sabeis_del_rey") y usadlo. Contarles algo sincero de sí mismo es DIGNO para quien le interese. No inventéis nada de su vida. Si en este mensaje cuenta algo nuevo de sí mismo (no de la partida), resúmelo en "recuerdo" (una frase en tercera persona); si no, vacío.
 Devuelve SOLO JSON: {"recuerdo":"","respuestas":[{"dios":"khorne|tzeentch|nurgle|slaanesh","texto":"...","reto":"(opcional) un reto nuevo y concreto, o vacío"}],"juicio":{"khorne":0,"tzeentch":0,"nurgle":0,"slaanesh":0},"motivo":"(breve) por qué"}`;
 
-export async function askGods(question: string): Promise<TempleMsg[]> {
+/** `prelude`: los dioses abren la audiencia de un hito por su cuenta (no hay palabras del Rey que juzgar). */
+export async function askGods(question: string, prelude = false): Promise<TempleMsg[]> {
   const order = [...GODS].sort((a, b) => doc.favor[b] - doc.favor[a]);
   const a = archive();
   const prof = a.profiles.cadete;
@@ -447,10 +448,10 @@ export async function askGods(question: string): Promise<TempleMsg[]> {
   // el juicio: palabras dignas suben el favor; las trivialidades y la insistencia lo bajan (amplificado por el vínculo)
   const tr = (doc.trato ??= {});
   const turnKey = crusadeTurn() || -Math.floor(Date.now() / 3_600_000);
-  const pen = trivialPenalty((tr.templo ??= freshBond()), question, turnKey);
+  const pen = prelude ? { pen: 0, why: undefined } : trivialPenalty((tr.templo ??= freshBond()), question, turnKey);
   const deltas: Partial<Record<God, number>> = {};
   const spoke = new Set((j.respuestas ?? []).map((x) => x.dios));
-  for (const gd of GODS) {
+  for (const gd of prelude ? [] : GODS) {
     const v = Number(j.juicio?.[gd]) || 0;
     if (!v && !pen.pen && !spoke.has(gd)) continue;
     const d = settle((tr[gd] ??= freshBond()), v + pen.pen, 4);
@@ -459,7 +460,7 @@ export async function askGods(question: string): Promise<TempleMsg[]> {
       deltas[gd] = d;
     }
   }
-  doc.juicio = { deltas, why: pen.why ?? (typeof j.motivo === 'string' ? j.motivo.slice(0, 160) : undefined), at: Date.now() };
+  if (!prelude) doc.juicio = { deltas, why: pen.why ?? (typeof j.motivo === 'string' ? j.motivo.slice(0, 160) : undefined), at: Date.now() };
   // los retos que lanzan quedan apuntados: los recordarán (y os juzgarán por ellos)
   const fresh = (j.respuestas ?? []).filter((x) => GODS.includes(x.dios as God) && typeof x.reto === 'string' && x.reto.trim().length > 5);
   if (fresh.length) doc.retos = [...(doc.retos ?? []), ...fresh.map((x) => ({ dios: x.dios as God, reto: x.reto!.trim().slice(0, 200), turno: crusadeTurn() }))].slice(-12);

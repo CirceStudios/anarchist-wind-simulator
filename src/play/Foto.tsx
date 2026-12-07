@@ -151,6 +151,8 @@ export const FOTO_KEYS: Record<FotoDir, { title: string; keys: string[] }> = {
     title: 'Edificios',
     keys: [
       'colonia',
+      'silo',
+      'prospeccion',
       'granja',
       'agua',
       'mina',
@@ -160,6 +162,9 @@ export const FOTO_KEYS: Record<FotoDir, { title: string; keys: string[] }> = {
       'fundicion',
       'procesado',
       'fabrica',
+      'polvorin',
+      'armeria',
+      'pesada',
       'estacion',
       'laboratorio',
       'centro',
@@ -185,7 +190,7 @@ export const FOTO_KEYS: Record<FotoDir, { title: string; keys: string[] }> = {
   },
   retratos: {
     title: 'Retratos',
-    keys: ['imperio', 'tau', 'orkos', 'llama', 'rey', 'cogitadora', 'circe', 'varn', 'brandt', 'austral', 'khorne_dios', 'tzeentch_dios', 'nurgle_dios', 'slaanesh_dios'],
+    keys: ['imperio', 'tau', 'orkos', 'llama', 'morvax', 'rey', 'cogitadora', 'circe', 'varn', 'brandt', 'austral', 'khorne_dios', 'tzeentch_dios', 'nurgle_dios', 'slaanesh_dios'],
   },
   recursos: { title: 'Recursos', keys: ['ceramita', 'alimentos', 'agua', 'bienes', 'armas', 'explosivos', 'oro', 'diamantes', 'adamantium', 'materia'] },
 };

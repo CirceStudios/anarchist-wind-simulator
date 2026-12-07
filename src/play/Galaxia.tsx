@@ -33,16 +33,18 @@ import Tour, { type TourStep } from './Tour';
 import LogisticaPanel from './LogisticaPanel';
 import GobiernoPanel from './GobiernoPanel';
 import { AGENDA, calmCost, calmRebel, crushRebel, pol, REBEL_AT, REBEL_MAX, writeAssembly } from './galaxia/politica';
-import { barr, barrBlock, barrQueueMax, gu, legionArmy, SQUAD_TURNS, moveBarr, trainSquad } from './galaxia/guerra';
+import { barr, barrBlock, barrQueueMax, gu, legionArmy, legionById, SQUAD_TURNS, moveBarr, trainSquad } from './galaxia/guerra';
 import GuerraPanel from './GuerraPanel';
 import InteligenciaPanel from './InteligenciaPanel';
 import { esp, targetFac } from './galaxia/espionaje';
 import Foto, { ShipBadge } from './Foto';
 import InformeSituacion from './InformeSituacion';
-import { FleetWar, GuarnicionBox, YardTemplates } from './GuerraBits';
+import { FleetWar, GuarnicionBox, SquadCards, TroopTray, YardTemplates } from './GuerraBits';
+import { ROLE_SIGN, UnitCard, UnitTray } from './UnitCards';
 import { fleetSupp, isSite, knownSite, lg, piracy, SCI_SCAN, SUPP } from './galaxia/logistica';
 import Templo from './Templo';
 import { onTemple, restartCrusade, temple } from './templo';
+import { audience, hitos, hitosCheckNow, markGreeted } from './galaxia/hitos';
 import { GH, GW, other, PHENOMENA, PLANET_TYPES, type Body, type Lane, type Sys } from './galaxia/gen';
 import {
   ALARM_NAME,
@@ -257,6 +259,7 @@ function GalaxyMap({
   multi = [],
   onFleet,
   aiming,
+  onCancel,
 }: {
   g: GState;
   view: View;
@@ -267,6 +270,7 @@ function GalaxyMap({
   multi?: string[];
   onFleet: (id: string, add?: boolean) => void;
   aiming: boolean;
+  onCancel: () => void;
 }) {
   const gal = galaxy(g);
   const ex = useMemo(() => new Set(g.explored), [g.explored.length, g.turn]);
@@ -329,7 +333,13 @@ function GalaxyMap({
       viewBox={`${view.x} ${view.y} ${view.w} ${h}`}
       preserveAspectRatio="xMidYMid meet"
       className="h-full w-full cursor-grab select-none active:cursor-grabbing"
+      onContextMenu={(e) => {
+        // clic derecho: suelta lo que tengas en la mano (rumbo a medias, selección o flota), nunca mueve
+        e.preventDefault();
+        onCancel();
+      }}
       onPointerDown={(e) => {
+        if (e.button === 2) return;
         drag.current = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false };
         (e.target as Element).setPointerCapture?.(e.pointerId);
       }}
@@ -674,7 +684,7 @@ function GalaxyMap({
               <title>
                 {ally
                   ? `🏴 ${PATROL_NAME[p.fac]} en ${sy.name} · fuerza ${p.str}\nNavegan para ti desde que ${ENCLAVE} es anarquista.`
-                  : `☠ ${PATROL_NAME[p.fac]} en ${sy.name} · amenaza ${p.str}\nPara abordarlos: escuadras a bordo y al menos ${BOARD_EDGE * p.str} de Armada (superioridad).`}
+                  : `☠ ${PATROL_NAME[p.fac]} en ${sy.name} · amenaza ${p.str}\nPara abordarlos: escuadras a bordo y al menos ${p.fac === 'piratas' || p.fac === 'libre' ? p.str : BOARD_EDGE * p.str} de Armada (superioridad). Al llegar, tu flota los traba un turno para que ordenes el abordaje.${p.held ? '\n🪝 Trabados por tu flota: ¡abórdalos ya!' : ''}`}
               </title>
               <line x1={x} y1={y} x2={cx} y2={cy} stroke={ally ? '#ef4444' : '#c084fc'} strokeOpacity={0.5} strokeWidth={1 * k} />
               <circle cx={cx} cy={cy} r={9 * m} fill={ally ? '#1a0505' : '#14051f'} stroke={ally ? '#ef4444' : '#c084fc'} strokeWidth={1.6 * k} />
@@ -1372,6 +1382,49 @@ function ResourceBar({ g, onSys }: { g: GState; onSys: (id: string) => void }) {
   );
 }
 
+/** Escuadras de Roca Negra como cartas: las listas, las que están en instrucción (en gris, con sus turnos) y la plaza de reclutar. */
+function SquadTray({ g, rb, setMsg }: { g: GState; rb: string | null; setMsg: (m: string) => void }) {
+  const b = barr(g);
+  const troops = fl(g).troops;
+  return (
+    <UnitTray title="🪖 Escuadras de Roca Negra" right={`${troops} lista${troops === 1 ? '' : 's'} · cuarteles ${Math.min(b.queue.length, b.lvl)}/${b.lvl}`}>
+      <SquadCards n={troops} />
+      {b.queue.map((q, i) => {
+        const l = q.kind === 'legion' && q.id ? legionById(g, q.id) : undefined;
+        const wait = i >= b.lvl;
+        return (
+          <UnitCard
+            key={`q${i}`}
+            k={l?.entries[0]?.key ?? 'legionaries'}
+            name={l ? l.name : 'Escuadra'}
+            corner={l ? '⚔' : ROLE_SIGN['Línea']}
+            dim
+            overlay={wait ? '⏳' : `${q.left}t`}
+            bar={wait ? 0 : 1 - q.left / Math.max(1, q.total)}
+            barColor="#facc15"
+            title={wait ? 'En cola: espera una plaza libre en los cuarteles' : `En instrucción: ${q.left === 1 ? 'sale el próximo turno' : `quedan ${q.left} turnos`}`}
+          />
+        );
+      })}
+      <div className="flex w-[62px] shrink-0 flex-col items-center gap-0.5">
+        <button
+          disabled={!!rb}
+          title={rb ?? `Reclutar una escuadra: ${bagText(troopCost())} y ${fmt(TROOP_LABOR)} trabajadores · ${SQUAD_TURNS} turno de instrucción`}
+          onClick={() => {
+            const r = trainSquad();
+            sfx.click(r ? 'deny' : 'build');
+            setMsg(r ?? `🏰 Escuadra a los cuarteles: sale en ${SQUAD_TURNS} turno.`);
+          }}
+          className="flex h-[84px] w-[62px] flex-col items-center justify-center rounded-[3px] border-2 border-dashed border-red-700/60 bg-black/40 text-red-300 transition hover:border-red-400 hover:bg-red-950/40 hover:text-red-100 disabled:cursor-not-allowed disabled:opacity-35"
+        >
+          <span className="text-[26px] leading-none">＋</span>
+          <span className="mt-1 text-[9px] font-bold uppercase">Reclutar</span>
+        </button>
+      </div>
+    </UnitTray>
+  );
+}
+
 /** Cuarteles de Roca Negra: plazas (1 + obras Cuartel), cola y ampliación con la obra Cuartel. */
 function BarracksRow({ g, s, setMsg }: { g: GState; s: Sys; setMsg: (m: string) => void }) {
   const b = barr(g);
@@ -1381,16 +1434,6 @@ function BarracksRow({ g, s, setMsg }: { g: GState; s: Sys; setMsg: (m: string) 
     <div className="flex flex-wrap items-center gap-2 text-[11px]" data-tour="cuarteles">
       <span title="Cada nivel de la obra Cuartel, en cualquier sector tuyo, da una plaza más de instrucción">
         🏰 Cuarteles: {b.lvl} plaza{b.lvl > 1 ? 's' : ''} de instrucción · cola {b.queue.length}/{barrQueueMax(b.lvl)}
-        {b.queue.length > 0 && (
-          <span className="text-amber-200">
-            {' '}
-            ·{' '}
-            {b.queue
-              .slice(0, b.lvl)
-              .map((x) => `${x.kind === 'escuadra' ? 'escuadra' : 'legión'} ${x.left}t`)
-              .join(', ')}
-          </span>
-        )}
       </span>
       {lvl < OBRAS.cuartel.max && (
         <button
@@ -2258,21 +2301,7 @@ function Yard({ g, s, onFleet }: { g: GState; s: Sys; onFleet: (id: string, add?
           )}
         </>
       )}
-      {home && (
-        <div className="flex items-center gap-2">
-          <span>
-            🪖 Escuadras en Roca Negra: <b>{fl(g).troops}</b>
-          </span>
-          <button
-            disabled={!!rb}
-            title={rb ?? ''}
-            onClick={() => setMsg(trainSquad() ?? `🏰 Escuadra a los cuarteles: sale en ${SQUAD_TURNS} turno.`)}
-            className="ml-auto rounded border border-red-500/40 px-1.5 text-[11px] text-red-100 hover:bg-red-900/50 disabled:opacity-35"
-          >
-            ＋ reclutar ({bagText(troopCost())}, {fmt(TROOP_LABOR)} 👥)
-          </button>
-        </div>
-      )}
+      {home && <SquadTray g={g} rb={rb} setMsg={setMsg} />}
       {home && <BarracksRow g={g} s={s} setMsg={setMsg} />}
       {home && <EmbarkGuide g={g} sys={s.id} onFleet={onFleet} setMsg={setMsg} />}
       {msg && <div className="text-[11px] text-sky-200">{msg}</div>}
@@ -2460,12 +2489,12 @@ function FleetPanel({
         naves de combate. El resto de naves sí van, pero arriesgan perder alguna.
       </div>
       {troopCap(f) > 0 && (
-        <div className="rounded border border-sky-700/40 bg-sky-950/20 p-1.5 text-[11px]">
-          🪖 Bodega de tropas: <b>{f.troops}</b>/{troopCap(f)} escuadras
+        <div className="space-y-1 text-[11px]">
+          <TroopTray g={g} f={f} />
           {atHome ? (
-            <span className="text-slate-400"> · en Roca Negra hay {fl(g).troops} esperando</span>
+            <div className="text-slate-400">En Roca Negra hay {fl(g).troops} escuadra{fl(g).troops === 1 ? '' : 's'} esperando.</div>
           ) : (
-            <span className="text-slate-400"> · para embarcar, vuelve a Roca Negra; con tropas a bordo, en un sistema enemigo con la órbita limpia, usa «⚔ Asalto planetario».</span>
+            <div className="text-slate-400">Para embarcar, vuelve a Roca Negra; con tropas a bordo, en un sistema enemigo con la órbita limpia, usa «⚔ Asalto planetario».</div>
           )}
         </div>
       )}
@@ -2585,7 +2614,7 @@ function FleetBattles({ g, f, onBattle }: { g: GState; f: Fleet; onBattle: (kind
             onClick={() => onBattle('abordaje', p.id)}
             className="w-full rounded border border-amber-500/50 px-2 py-1 text-left text-[12px] font-bold text-amber-100 hover:bg-amber-900/40 disabled:opacity-40"
           >
-            <Foto dir="naves" k={`nave_${p.fac}`} sign="🪝" name={PATROL_NAME[p.fac]} className="mr-1 inline-flex h-7 w-10 align-middle" label={false} /> Abordar {PATROL_NAME[p.fac].toLowerCase()}{' '}
+            <Foto dir="naves" k={`nave_${p.fac === 'libre' ? 'piratas' : p.fac}`} sign="🪝" name={PATROL_NAME[p.fac]} className="mr-1 inline-flex h-7 w-10 align-middle" label={false} /> Abordar {PATROL_NAME[p.fac].toLowerCase()}{' '}
             (fuerza {p.str}) · premio: {SHIPS[prizeOf(p)].name.toLowerCase()}
             <div className="text-[10px] font-normal text-amber-200/70">Aniquila a su tripulación y la nave es tuya.</div>
             {b && <div className="text-[10px] font-normal text-slate-400">{b}</div>}
@@ -2943,15 +2972,24 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
   }, []);
   const [comms, setComms] = useState(false);
   const [freshNaval, setFreshNaval] = useState<NavalRecord[]>([]);
+  // las batallas navales del turno se reproducen solas, una tras otra (también mientras deliberan los imperios)
+  const [navQ, setNavQ] = useState<NavalRecord[]>([]);
   const [side, setSide] = useState<'circe' | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
   const [menuX, setMenuX] = useState(0);
   const [templo, setTemplo] = useState(false);
+  const aud = audience(g);
   const [tour, setTour] = useState(false);
   const [cogLine, setCogLine] = useState<string | null>(null);
   const [cogOpen, setCogOpen] = useState(false);
   const [turbo, setTurbo] = useState(false);
   const [notes, setNotes] = useState<string[]>([]);
+  // al volver de una batalla (o al cargar) puede haber caído una gesta: los dioses se manifiestan
+  useEffect(() => {
+    const n = hitosCheckNow(g);
+    if (n.length) setNotes((x) => [...x, ...n]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [music, setMusicOn] = useState(sfx.isMusicOn());
   const [voiceOk, voiceOn] = useVoice();
   const btns = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -3022,7 +3060,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
       const t = etaTurns(g, f2);
       sfx.click('build');
       setNotes([
-        `➤ ${f2.name} pone rumbo a ${gal.byId[id].name}: ${f2.path.length} salto${f2.path.length === 1 ? '' : 's'}, ${t === 1 ? 'llega el próximo turno' : `tardará ${t} turnos en llegar`}.${t >= 3 ? ' ⚠ Es lejos: por el camino puede cambiar mucho la situación.' : ''} ${wasConvoy ? ' 🚚 Su ruta de suministro queda cancelada.' : ''} (Para abrir el sistema en vez de mover, cierra antes la flota.)`,
+        `➤ ${f2.name} pone rumbo a ${gal.byId[id].name}: ${f2.path.length} salto${f2.path.length === 1 ? '' : 's'}, ${t === 1 ? 'llega el próximo turno' : `tardará ${t} turnos en llegar`}.${t >= 3 ? ' ⚠ Es lejos: por el camino puede cambiar mucho la situación.' : ''} ${wasConvoy ? ' 🚚 Su ruta de suministro queda cancelada.' : ''} (Clic derecho para soltar la flota y abrir sistemas.)`,
       ]);
       return;
     }
@@ -3048,6 +3086,17 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
     setLane(null);
     setMenu(null);
     setSide(null);
+  };
+  /** Clic derecho: deshace por capas (rumbo o convoy a medias → selección múltiple → flota abierta → ruta o cuerpo celeste). */
+  const cancelSel = () => {
+    if (tour) return;
+    if (aim) setAim(null);
+    else if (multi.length) setMulti([]);
+    else if (fleet) setFleet(null);
+    else if (lane) setLane(null);
+    else if (body) setBody(null);
+    else return;
+    sfx.click('deny');
   };
   const fo = fleet ? fleetById(g, fleet) : undefined;
   const zoomBy = (k: number) => setView((v) => ({ w: Math.max(260, Math.min(GW * 1.1, v.w * k)), x: v.x + (v.w - v.w * k) / 2, y: v.y + ((v.w - v.w * k) * ASPECT) / 2 }));
@@ -3148,19 +3197,33 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
       text: 'Cuando hayas dado tus órdenes, pulsa Fin de turno: se cosecha lo producido, comen las colonias, llegan voluntarios, se botan naves, las flotas avanzan, las patrullas se mueven y las sondas se gastan.',
       before: () => openMenu(null),
     },
-    { target: 'circe', title: 'Circe', text: 'Pulsa mi insignia y hablamos de por dónde explorar. Y el Templo sigue arriba: los dioses lo ven todo.' },
+    { target: 'circe', title: 'Circe', text: 'Pulsa mi insignia y hablamos de por dónde explorar. Y los dioses lo ven todo: cuando logres una gesta, se manifestarán y el Templo abrirá sus puertas unos turnos.' },
     { target: ['zoom', 'ayuda'], title: 'Controles', text: 'Acerca, aleja y vuelve a casa con estos botones. La interrogación repite este tutorial. A explorar, mi Rey.' },
   ];
 
   const iconBtn = 'rounded-md px-2 py-1 text-[15px] text-slate-300 hover:bg-white/10';
   return (
     <>
-      {templo && (
+      {templo && aud && (
         <div className="relative z-[150]">
-          <Templo onClose={() => setTemplo(false)} />
+          <Templo
+            onClose={() => setTemplo(false)}
+            hito={{ title: aud.hito.title, text: aud.hito.text, left: aud.until - g.turn + 1, greeted: hitos(g).greeted === aud.id }}
+            onGreeted={() => markGreeted(g)}
+          />
         </div>
       )}
-      {viewNaval && <NavalViewer rec={viewNaval} onClose={() => setViewNaval(null)} />}
+      {viewNaval && (
+        <NavalViewer
+          key={viewNaval.id}
+          rec={viewNaval}
+          onClose={() => {
+            const [next, ...rest] = navQ;
+            setNavQ(rest);
+            setViewNaval(next ?? null);
+          }}
+        />
+      )}
       {!tour && !sys && !fleet && !lane && <PrimerosPasos g={g} onNotes={(n) => setNotes(n)} />}
       {informe && !turbo && <InformeSituacion g={g} onClose={() => setInforme(false)} />}
       <DecisionModals g={g} delib={delib} won={won} onWon={() => setWon([])} quiet={turbo || informe || empireo} onEmpireo={() => setEmpireo(true)} />
@@ -3240,12 +3303,15 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
               {m.label} <span className="text-[9px] opacity-60">▾</span>
             </button>
           ))}
-          <button
-            onClick={() => (setMenu(null), setTemplo(true))}
-            className="whitespace-nowrap rounded-md px-2 py-1 text-[12px] font-bold uppercase tracking-wider text-fuchsia-300 hover:bg-fuchsia-950/50"
-          >
-            🜏 Templo
-          </button>
+          {aud && (
+            <button
+              onClick={() => (setMenu(null), setTemplo(true))}
+              className="animate-pulse whitespace-nowrap rounded-md border border-fuchsia-500/60 bg-fuchsia-950/60 px-2 py-1 text-[12px] font-bold uppercase tracking-wider text-fuchsia-200 hover:bg-fuchsia-900/60"
+              title={`Los Dioses del Caos se manifiestan por tu gesta «${aud.hito.title}». El Templo cierra al acabar el turno ${aud.until}.`}
+            >
+              ⛧ Los Dioses te llaman
+            </button>
+          )}
           <button
             data-tour="comms"
             onClick={() => (setMenu(null), setComms(true))}
@@ -3314,7 +3380,12 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                 const n = endTurn();
                 const all = fl(g).naval ?? [];
                 const from = last ? all.findIndex((r) => r.id === last) + 1 : 0;
-                setFreshNaval(all.slice(from));
+                const fresh = all.slice(from);
+                setFreshNaval(fresh);
+                if (fresh.length) {
+                  setViewNaval(fresh[0]);
+                  setNavQ(fresh.slice(1));
+                }
                 setNotes(n);
                 const won = pol(g).missions.filter((m) => m.state === 'cumplida' && activeBefore.has(m.id));
                 if (won.length) setWon(won);
@@ -3394,14 +3465,16 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
           <div className="absolute inset-0">
             {s ? (
               isExplored(g, s.id) ? (
-                <OrbitalMap g={g} s={s} body={body} setBody={setBody} onFleet={(id, add) => (add ? pickFleet(id, true) : (setSys(null), setMulti([]), setFleet(id)))} />
+                <div className="h-full w-full" onContextMenu={(e) => (e.preventDefault(), cancelSel())}>
+                  <OrbitalMap g={g} s={s} body={body} setBody={setBody} onFleet={(id, add) => (add ? pickFleet(id, true) : (setSys(null), setMulti([]), setFleet(id)))} />
+                </div>
               ) : (
                 <div data-tour="orbital" className="flex h-full items-center justify-center text-slate-500">
                   Sin datos de {`este sistema`}: lanza una sonda.
                 </div>
               )
             ) : (
-              <GalaxyMap g={g} view={view} setView={setView} sel={lane ? null : sys} onPick={pick} fleetSel={fleet} multi={multi} onFleet={pickFleet} aiming={!!aim} />
+              <GalaxyMap g={g} view={view} setView={setView} sel={lane ? null : sys} onPick={pick} fleetSel={fleet} multi={multi} onFleet={pickFleet} aiming={!!aim} onCancel={cancelSel} />
             )}
             {multi.length > 0 && <MultiBar g={g} ids={multi} onDone={(id) => (setMulti([]), id && pickFleet(id))} onClear={() => setMulti([])} />}
           </div>
@@ -3616,6 +3689,11 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
             </div>
           )}
 
+          {fo && !aim && !s && !tour && (
+            <div className="pointer-events-none absolute left-1/2 top-2 z-[7] -translate-x-1/2 rounded-lg border border-red-500/50 bg-black/80 px-3 py-1 text-[12px] text-slate-200 shadow-lg">
+              ➤ <b className="text-red-200">{fo.name}</b> en la mano · clic izquierdo en un sistema: fijar rumbo · <b>clic derecho: soltarla</b>
+            </div>
+          )}
           {aim && (
             <div className="absolute left-1/2 top-2 z-[7] -translate-x-1/2 rounded-lg border border-amber-500/60 bg-amber-950/90 px-3 py-1.5 text-[12px] text-amber-100 shadow-lg">
               {aim.kind === 'move'
@@ -3626,7 +3704,8 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
               ·{' '}
               <button onClick={() => setAim(null)} className="underline">
                 cancelar
-              </button>
+              </button>{' '}
+              <span className="opacity-70">(o clic derecho)</span>
             </div>
           )}
           {pendingBattle(g) && (
@@ -3641,7 +3720,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
               </button>
             </div>
           )}
-          {notes.length > 0 && (
+          {(notes.length > 0 || freshNaval.length > 0) && (
             <div className="pointer-events-none absolute bottom-2 left-[92px] z-[4] flex max-w-[min(520px,55%)] flex-col items-start gap-1.5">
               {freshNaval.map((r) => (
                 <button
@@ -3655,7 +3734,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
               {notes.map((n, i) => (
                 <button
                   key={i}
-                  onClick={() => (setNotes([]), setFreshNaval([]))}
+                  onClick={() => setNotes([])}
                   className="pointer-events-auto rounded-lg border border-sky-500/50 bg-sky-950/80 px-3 py-1.5 text-left text-[12px] text-sky-100 shadow-lg"
                 >
                   {n}

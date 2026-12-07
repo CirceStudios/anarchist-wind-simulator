@@ -278,7 +278,7 @@ export const PIR_MODS: Record<PirMod, { name: string; sign: string; text: string
   garfios: {
     name: 'Garfios magnéticos',
     sign: '🪝',
-    text: 'Abordaje pirata: basta con 1,5 veces la fuerza enemiga en Armada (en vez del doble) para abordar.',
+    text: 'Abordaje pirata: basta con tres cuartos de la fuerza pirata en Armada para abordar a piratas, y con 1,5 veces (en vez del doble) para abordar a los demás.',
     per: x100({ diamantes: 3, oro: 2 }),
     rel: 55,
   },

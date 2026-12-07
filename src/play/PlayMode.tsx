@@ -11,7 +11,7 @@ import { CIRCE, COGITADOR, decideFilm, filmPersona, FilmRecord, forgetFilms, lea
 import StratagemMenu from './StratagemMenu';
 import { backfill, ingest, learnAbout, loadArchive, setLiveSession } from './archivo';
 import Expediente from './Expediente';
-import Templo from './Templo';
+import VetTree from './Legion';
 import Cruzada from './Cruzada';
 import Inicio from './Inicio';
 import { briefing, resolveBattle } from './galaxia/batallas';
@@ -1466,10 +1466,10 @@ function Setup({
             </button>
             <button
               onClick={() => setTemplo(true)}
-              className="rounded-lg border border-fuchsia-500/50 bg-fuchsia-950/70 px-3 py-1.5 text-sm font-bold text-fuchsia-200 hover:bg-fuchsia-900"
-              title="Habla con los cuatro Dioses del Caos, pacta bendiciones y expía maldiciones"
+              className="rounded-lg border border-red-500/50 bg-red-950/70 px-3 py-1.5 text-sm font-bold text-red-200 hover:bg-red-900"
+              title="Tu legión: rangos, Marcas, árbol de mejoras y los Caídos (los dioses solo se manifiestan en la Cruzada, al lograr una gesta)"
             >
-              🜏 Templo
+              🎖 Veteranos
             </button>
             <button
               onClick={onCrusade}
@@ -1504,7 +1504,19 @@ function Setup({
         </div>
 
         {expediente && <Expediente onClose={() => setExpediente(false)} />}
-        {templo && <Templo onClose={() => setTemplo(false)} />}
+        {templo && (
+          <div className="fixed inset-0 z-[120] overflow-y-auto bg-black/90 p-4" onClick={() => setTemplo(false)}>
+            <div className="mx-auto max-w-6xl rounded-2xl border border-red-900/50 bg-[#140A0B] p-5 text-slate-100 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+              <div className="mb-3 flex items-center">
+                <div className="font-display text-2xl font-bold uppercase tracking-wider text-red-400">🎖 Veteranos de la Legión</div>
+                <button onClick={() => setTemplo(false)} className="ml-auto rounded-lg border border-white/15 px-3 py-1.5 text-sm hover:bg-white/10">
+                  Cerrar ✕
+                </button>
+              </div>
+              <VetTree />
+            </div>
+          </div>
+        )}
         {saved && (
           <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-amber-500/40 bg-amber-950/30 p-4">
             <div className="flex-1">
@@ -1888,7 +1900,7 @@ function EndScreen({
                 {n}
               </div>
             ))}
-            <div className="mt-1 text-[11px] text-slate-500">Mejoras, Marcas y resurrecciones: en el Templo, pestaña La Legión.</div>
+            <div className="mt-1 text-[11px] text-slate-500">Mejoras, Marcas y resurrecciones: en 🎖 Veteranos (inicio) o en Guerra › Veteranos (Cruzada).</div>
           </div>
         )}
         {(verdict || g.cfg.boons?.length) && (

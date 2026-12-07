@@ -9,6 +9,7 @@ import { ECO, fmt, x100 } from './escala';
 import { guerraSnapshot, guerraTurn } from './guerra';
 import { tallerTurn } from './taller';
 import { politicsSnapshot, politicsTurn, seedStarters } from './politica';
+import { hitosCheck } from './hitos';
 import { logisticsSnapshot, logisticsTurn, watchEyes } from './logistica';
 import { llamaSnapshot, llamaSystems, llamaTurn, seedLlama } from './llama';
 import { asesorTurn } from './asesor';
@@ -312,6 +313,7 @@ export function endTurn(): string[] {
   notes.push(...llamaTurn(g));
   notes.push(...obrasTurn(g));
   notes.push(...politicsTurn(g, notes));
+  notes.push(...hitosCheck(g, 1)); // gestas: los dioses se manifiestan
   asesorTurn(g);
   g.turn += 1;
   const gone = g.probes.filter((p) => p.until <= g.turn);

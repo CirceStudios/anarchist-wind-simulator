@@ -99,7 +99,8 @@ function Altar({ god, onSay }: { god: God; onSay: (t: string) => void }) {
   );
 }
 
-export default function Templo({ onClose }: { onClose: () => void }) {
+/** `hito`: la gesta por la que los dioses se manifiestan (en la Cruzada el Templo solo abre en esas audiencias). */
+export default function Templo({ onClose, hito, onGreeted }: { onClose: () => void; hito?: { title: string; text: string; left: number; greeted: boolean }; onGreeted?: () => void }) {
   useEffect(() => {
     sfx.sceneMusic('chaos');
     return () => sfx.leaveScene('chaos');
@@ -116,9 +117,26 @@ export default function Templo({ onClose }: { onClose: () => void }) {
   const bottom = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    void Promise.all([loadArchive(), loadTemple(true)]).then(() => {
+    void Promise.all([loadArchive(), loadTemple(true)]).then(async () => {
       setBacklog(judgeBacklog());
       setFirst(temple().chat.length);
+      // audiencia de un hito: los dioses hablan primero (una sola vez por gesta)
+      if (hito && !hito.greeted) {
+        onGreeted?.();
+        setBusy(true);
+        try {
+          pushChat(
+            await askGods(
+              `[LOS DIOSES SE MANIFIESTAN POR UNA GESTA] ${hito.title}: ${hito.text} El Rey acaba de entrar en el Templo y aún no ha dicho nada: habláis vosotros primero. Reaccionad a la gesta cada uno a vuestra manera, decid qué esperáis de él ahora y lanzad algún reto.`,
+              true,
+            ),
+          );
+        } catch (e) {
+          setErr(e instanceof Error ? e.message : 'los dioses no contestan');
+        } finally {
+          setBusy(false);
+        }
+      }
     });
     return () => hush();
   }, []);
@@ -196,6 +214,11 @@ export default function Templo({ onClose }: { onClose: () => void }) {
           <div className="flex-1">
             <div className="font-display text-xs font-bold uppercase tracking-[0.35em] text-slate-400">Ni dioses ni amos · aquí se negocia</div>
             <div className="font-display text-2xl font-bold uppercase tracking-wider text-red-400">🜏 Templo de la Herejía</div>
+            {hito && (
+              <div className="my-1 inline-block rounded-lg border border-fuchsia-500/50 bg-fuchsia-950/40 px-3 py-1 text-[12px] text-fuchsia-100">
+                ⛧ Se manifiestan por tu gesta: <b>{hito.title}</b> · {hito.left <= 1 ? 'último turno de audiencia' : `la audiencia dura ${hito.left} turnos`}
+              </div>
+            )}
             <div className="text-xs text-slate-400">
               Los cuatro juzgan cada batalla con los datos de tu Expediente. Su favor compra bendiciones; sus ofensas traen maldiciones.
               {backlog > 0 && <span className="text-amber-300"> Ya te conocen: han juzgado {backlog} partidas antiguas.</span>}

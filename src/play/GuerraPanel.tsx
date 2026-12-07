@@ -4,6 +4,9 @@ import Foto from './Foto';
 import { useState } from 'react';
 import * as sfx from './sfx';
 import UnitPhoto from './UnitPhoto';
+import { UnitTray } from './UnitCards';
+import VetTree from './Legion';
+import { LegionCards } from './GuerraBits';
 import Galeria from './Galeria';
 import { bagText, galaxy, ownerOf, type GState } from './galaxia/estado';
 import { fmt } from './galaxia/escala';
@@ -40,7 +43,7 @@ import {
 } from './galaxia/guerra';
 import { deleteTpl, HULL_SLOTS, newTpl, renameTpl, setSlot, SLOT_INFO, SLOT_ORDER, ta, tplCost, type Slot } from './galaxia/taller';
 
-type Tab = 'legiones' | 'taller' | 'guarnicion' | 'galeria';
+type Tab = 'legiones' | 'veteranos' | 'taller' | 'guarnicion' | 'galeria';
 
 export default function GuerraPanel({ g, onClose, onSys, onFleet }: { g: GState; onClose: () => void; onSys: (id: string) => void; onFleet: (id: string) => void }) {
   const [tab, setTab] = useState<Tab>('legiones');
@@ -57,7 +60,7 @@ export default function GuerraPanel({ g, onClose, onSys, onFleet }: { g: GState;
       <div className="flex max-h-[94vh] w-[min(1150px,100%)] flex-col rounded-xl border border-red-700/50 bg-[#0D0607] text-slate-100 shadow-2xl" onClick={(ev) => ev.stopPropagation()}>
         <div className="flex items-center gap-3 border-b border-white/10 px-4 py-2">
           <div className="font-display text-lg font-bold uppercase tracking-widest text-red-300">🛡 Guerra</div>
-          <div className="text-[12px] text-slate-400">Legiones, taller naval y guarniciones</div>
+          <div className="text-[12px] text-slate-400">Legiones, veteranos, taller naval y guarniciones</div>
           <button onClick={onClose} className="ml-auto rounded px-2 py-0.5 text-slate-400 hover:bg-white/10">
             ✕
           </button>
@@ -66,6 +69,7 @@ export default function GuerraPanel({ g, onClose, onSys, onFleet }: { g: GState;
           {(
             [
               ['legiones', '⚔ Legiones'],
+              ['veteranos', '🎖 Veteranos'],
               ['taller', '🔧 Taller naval'],
               ['guarnicion', '🧱 Guarniciones'],
               ['galeria', '📷 Galería'],
@@ -115,27 +119,36 @@ export default function GuerraPanel({ g, onClose, onSys, onFleet }: { g: GState;
             </div>
           )}
           {tab === 'galeria' && <Galeria />}
+          {tab === 'veteranos' && <VetTree />}
           {tab === 'taller' && <Taller g={g} sel={tsel} setSel={setTsel} run={run} />}
           {tab === 'guarnicion' && (
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <div className="text-[12px] text-slate-400">
                 La defensa de cada mundo (búnkeres, antiaéreos, escudo, minas, batería orbital y legiones de guarnición) desgasta a los asediadores, reduce los saqueos y hace falta más fuerza para
                 conquistarlo. Se construye en la ficha de cada sistema.
               </div>
               {galaxy(g)
                 .systems.filter((s) => ownerOf(g, s.id) === 'anarquia')
-                .map((s) => (
-                  <button key={s.id} onClick={() => (onSys(s.id), onClose())} className="flex w-full items-center gap-2 rounded border border-white/10 px-3 py-1 text-left hover:bg-white/5">
-                    <b className="w-48 truncate text-red-200">{s.name}</b>
-                    <span>🛡 Defensa {defenseOf(g, s.id)}</span>
-                    <span className="text-slate-400">
-                      {legs
-                        .filter((x) => x.recruited && !x.fleet && x.at === s.id)
-                        .map((x) => `⚔ ${x.name}`)
-                        .join(' · ')}
-                    </span>
-                  </button>
-                ))}
+                .map((s) => {
+                  const here = legs.filter((x) => x.recruited && !x.fleet && x.at === s.id);
+                  return (
+                    <UnitTray
+                      key={s.id}
+                      tone={here.length ? 'sky' : 'red'}
+                      title={
+                        <button onClick={() => (onSys(s.id), onClose())} className="uppercase hover:underline" title="Abrir el sistema">
+                          {s.name} ▸
+                        </button>
+                      }
+                      right={`🛡 Defensa ${defenseOf(g, s.id)}${here.length ? ` · ${here.map((x) => x.name).join(' · ')}` : ''}`}
+                      empty="Sin legiones acuarteladas: solo las defensas del mundo."
+                    >
+                      {here.map((x) => (
+                        <LegionCards key={x.id} l={x} />
+                      ))}
+                    </UnitTray>
+                  );
+                })}
             </div>
           )}
           {msg && <div className="mt-2 rounded border border-sky-700/40 bg-sky-950/20 px-3 py-1 text-[12px] text-sky-200">{msg}</div>}

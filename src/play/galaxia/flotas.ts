@@ -271,7 +271,11 @@ export interface Patrol {
   home?: string; // convoy: sistema del que recoge
   cargo?: number; // convoy: unidades a bordo
   leg?: string; // escolta de una legión rival en marcha (fase D5, rivleg.ts)
+  held?: { f: string; turn: number }; // banda pirata trabada por una flota tuya con tropas: espera la orden de abordaje un turno
 }
+/** Armada que hace falta para abordar a unos piratas (su fuerza; con garfios magnéticos, tres cuartos). */
+export const pirateBoardNeed = (f: Fleet, str: number) => Math.ceil((f.pir?.includes('garfios') ? 0.75 : 1) * str);
+const isPirate = (p: Patrol) => p.fac === 'piratas' || p.fac === 'libre';
 interface Build {
   cls: ShipCls;
   left: number;
@@ -822,7 +826,8 @@ function frontierPirates(g: GState) {
   const r = rng(((g.seed ^ Math.imul(g.turn + 1, 7907)) >>> 0) ^ 0x9124);
   for (let i = near; i < RAIDERS && spots.length; i++) {
     const at = spots.splice(Math.floor(r() * spots.length), 1)[0];
-    s.patrols.push({ id: `px${g.turn}_${i}`, fac: 'piratas', at, str: 1 + Math.floor(r() * 3), nest: at });
+    // las primeras bandas son flojas (fuerza 1–2: una corbeta con una lanzadera se las lleva); luego, hasta 3
+    s.patrols.push({ id: `px${g.turn}_${i}`, fac: 'piratas', at, str: 1 + Math.floor(r() * (g.turn < 25 ? 2 : 3)), nest: at });
   }
 }
 function movePatrols(g: GState) {
@@ -831,7 +836,7 @@ function movePatrols(g: GState) {
   const mine = gal.systems.filter((s) => ownerOf(g, s.id) === 'anarquia');
   const nearMine = (id: string) => Math.min(...mine.map((m) => Math.hypot(m.x - gal.byId[id].x, m.y - gal.byId[id].y)));
   for (const p of fl(g).patrols) {
-    if (p.goal || p.civil || p.dest) continue; // las que mueve su consejo (rivales.ts) no vagan
+    if (p.goal || p.civil || p.dest || p.held) continue; // las que mueve su consejo (rivales.ts) no vagan; las trabadas, tampoco
     const r = turnRng(g, p.id);
     if (r() > 0.6) continue;
     const opts = gal.adj[p.at].map((l) => other(l, p.at)).filter((x) => !gal.byId[x].capital || ownerOf(g, x) === p.fac);
@@ -982,6 +987,8 @@ export function fleetsTurn(g: GState): string[] {
     const pirOk = pirateSafe(g, f);
     // primero las naves de guerra (la escolta); las civiles, al final
     const here = s.patrols.filter((p) => p.at === f.at && !atPeace(p.fac, g) && !(pirOk && (p.fac === 'piratas' || p.fac === 'libre'))).sort((a, b) => +!!a.civil - +!!b.civil);
+    // trabadas que ya no tienen a su flota delante: sueltas
+    for (const p of s.patrols) if (p.held && !s.fleets.some((x) => x.id === p.held!.f && x.at === p.at && !x.prog)) delete p.held;
     for (const p of here) {
       if (!shipCount(f)) break;
       if (!s.patrols.includes(p)) continue;
@@ -1005,6 +1012,16 @@ export function fleetsTurn(g: GState): string[] {
         log(g, 'flota', `${p.civil === 'colonia' ? '🚩 Nave colonia' : '📦 Convoy'} rival abordado en ${gal.byId[f.at].name}.`);
         continue;
       }
+      // una flota con tropas y superioridad traba a los piratas en vez de hundirlos: un turno para ordenar el abordaje
+      if (isPirate(p) && f.troops > 0 && armada(f) >= pirateBoardNeed(f, p.str) && p.held?.f !== f.id) {
+        p.held = { f: f.id, turn: g.turn };
+        notes.push(
+          `🪝 ${f.name} traba a los piratas (fuerza ${p.str}) en ${gal.byId[f.at].name}: ábrela y pulsa «Abordar» para quedarte su nave. Si no, al acabar el turno los hundirá en combate naval.`,
+        );
+        continue;
+      }
+      if (p.held?.f === f.id && p.held.turn >= g.turn) continue;
+      delete p.held;
       notes.push(
         ...navalBattle(
           g,

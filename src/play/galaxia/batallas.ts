@@ -20,7 +20,7 @@ import { SIEGE_IDS } from '../../data/siegeLegion';
 import { legion, rankOf, UNIT_IDS, unitName } from '../veteranos';
 import { saveTemple } from '../templo';
 import { galaxy, garrisonOf, gstate, log, ownerOf, refreshFog, save, type GState } from './estado';
-import { armada, fl, fleetById, piratesAllied, orbitHeld, PATROL_NAME, SHIPS, shipCount, troopCap, una, type Fleet, type Patrol, type ShipCls } from './flotas';
+import { armada, fl, fleetById, piratesAllied, pirateBoardNeed, orbitHeld, PATROL_NAME, SHIPS, shipCount, troopCap, una, type Fleet, type Patrol, type ShipCls } from './flotas';
 
 export type BKind = 'asalto' | 'abordaje';
 export type BMode = 'jugar' | 'duo' | 'pelicula' | 'instante';
@@ -163,7 +163,7 @@ export function boardingBlock(g: GState, f: Fleet, p: Patrol): string | null {
   if (f.prog || p.at !== f.at) return 'Tienen que estar en el mismo sistema.';
   if (!f.troops) return 'Necesitas escuadras a bordo.';
   if ((p.fac === 'piratas' || p.fac === 'libre') && piratesAllied(g)) return 'Estos piratas navegan para ti: no se abordan.';
-  const need = Math.ceil(boardEdge(f) * p.str);
+  const need = p.fac === 'piratas' || p.fac === 'libre' ? pirateBoardNeed(f, p.str) : Math.ceil(boardEdge(f) * p.str);
   if (armada(f) < need)
     return `Sin superioridad no hay abordaje: necesitas al menos ${need} de Armada (tienes ${armada(f)}) para que el grueso de la flota contenga al resto mientras tus escuadras asaltan una nave.`;
   if (pendingBattle(g)) return 'Ya hay una batalla preparada.';

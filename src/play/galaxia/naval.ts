@@ -31,7 +31,7 @@ const M = (dmg: number, range = 300, cd = 3.2): Weapon => ({ kind: 'misil', dmg,
 export const HULLS: Record<ShipCls, HullDef> = {
   carguero: { name: 'Carguero', hp: 30, shield: 0, energy: 2, speed: 38, size: 7, weapons: [], civil: true, str: 0 },
   granCarguero: { name: 'Gran carguero', hp: 60, shield: 8, energy: 3, speed: 30, size: 10, weapons: [], civil: true, str: 0 },
-  lanzadera: { name: 'Lanzadera de asalto', hp: 26, shield: 0, energy: 3, speed: 55, size: 6, weapons: [K(2, 120)], str: 0.5 },
+  lanzadera: { name: 'Lanzadera de asalto', hp: 34, shield: 6, energy: 3, speed: 55, size: 6, weapons: [K(2, 120)], str: 0.5 },
   barcaza: { name: 'Barcaza de desembarco', hp: 55, shield: 12, energy: 3, speed: 36, size: 10, weapons: [K(3, 140)], str: 1 },
   crucero: { name: 'Crucero de asalto', hp: 120, shield: 30, energy: 5, speed: 32, size: 13, weapons: [K(4), M(6)], str: 3 },
   corbeta: { name: 'Corbeta', hp: 42, shield: 10, energy: 4, speed: 62, size: 7, weapons: [K(3, 150, 0.8), M(5)], str: 2 },
@@ -63,7 +63,7 @@ export const ENEMY_HULLS: Record<EnemyFac, HullDef[]> = {
   ],
   piratas: [
     { name: 'Corsario', hp: 34, shield: 6, energy: 0, speed: 64, size: 7, weapons: [K(3, 140)], str: 1 },
-    { name: 'Incursor', hp: 70, shield: 15, energy: 0, speed: 50, size: 10, weapons: [K(4), M(5)], str: 2 },
+    { name: 'Incursor', hp: 58, shield: 12, energy: 0, speed: 50, size: 10, weapons: [K(4), M(4)], str: 2 },
   ],
   defensa: [
     { name: 'Monitor del sistema', hp: 70, shield: 20, energy: 0, speed: 40, size: 9, weapons: [K(4), M(6)], str: 1 },
