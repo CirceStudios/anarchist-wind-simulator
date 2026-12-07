@@ -88,6 +88,8 @@ import {
   mergeFleets,
   formFleet,
   flagship,
+  SHIP_RANK,
+  type ShipCls,
   moveFleet,
   orderShip,
   moveYard,
@@ -103,6 +105,8 @@ import {
   shipCount,
   speedOf,
   splitFleet,
+  splitShips,
+  formFrom,
   stopFleet,
   troopCost,
   TROOP_LABOR,
@@ -238,6 +242,7 @@ function GalaxyMap({
   sel,
   onPick,
   fleetSel,
+  multi = [],
   onFleet,
   aiming,
 }: {
@@ -247,7 +252,8 @@ function GalaxyMap({
   sel: string | null;
   onPick: (id: string) => void;
   fleetSel: string | null;
-  onFleet: (id: string) => void;
+  multi?: string[];
+  onFleet: (id: string, add?: boolean) => void;
   aiming: boolean;
 }) {
   const gal = galaxy(g);
@@ -341,7 +347,7 @@ function GalaxyMap({
                 fb = f;
               }
             }
-            if (fb) return onFleet(fb.id);
+            if (fb) return onFleet(fb.id, e.ctrlKey || e.metaKey);
           }
           let best: Sys | null = null;
           let bd = (22 / p.s) ** 2 + 18 ** 2;
@@ -602,7 +608,7 @@ function GalaxyMap({
         const ang = next ? (Math.atan2(next.y - q.y, next.x - q.x) * 180) / Math.PI : -90;
         const z = 7 * m;
         const R = z * 2.3; // radio de la insignia con foto
-        const isSel = f.id === fleetSel;
+        const isSel = f.id === fleetSel || multi.includes(f.id);
         return (
           <g key={f.id} transform={`translate(${x} ${y})`}>
             <ShipBadge
@@ -647,7 +653,7 @@ function GalaxyMap({
 }
 
 // ───────── mapa táctico orbital ─────────
-function OrbitalMap({ g, s, body, setBody, onFleet }: { g: GState; s: Sys; body: string | null; setBody: (id: string) => void; onFleet: (id: string) => void }) {
+function OrbitalMap({ g, s, body, setBody, onFleet }: { g: GState; s: Sys; body: string | null; setBody: (id: string) => void; onFleet: (id: string, add?: boolean) => void }) {
   const maxR = Math.max(...s.bodies.map((b) => b.orbit), 120) + 30;
   const black = s.star.kind === 'agujero negro';
   return (
@@ -732,7 +738,7 @@ function OrbitalMap({ g, s, body, setBody, onFleet }: { g: GState; s: Sys; body:
         const x = -maxR * 1.38;
         const y = -maxR * 0.72 + i * fs * 4.6;
         return (
-          <g key={f.id} onClick={() => f.mine && onFleet(f.id)} className={f.mine ? 'cursor-pointer' : ''}>
+          <g key={f.id} onClick={(e) => f.mine && onFleet(f.id, e.ctrlKey || e.metaKey)} className={f.mine ? 'cursor-pointer' : ''}>
             <g transform={`translate(${x} ${y})`}>
               <ShipBadge
                 cls={f.cls}
@@ -1172,7 +1178,7 @@ function BarracksRow({ g, s, setMsg }: { g: GState; s: Sys; setMsg: (m: string) 
 }
 
 /** Cómo embarcar, paso a paso, en la ficha de Roca Negra. */
-function EmbarkGuide({ g, sys, onFleet, setMsg }: { g: GState; sys: string; onFleet: (id: string) => void; setMsg: (m: string) => void }) {
+function EmbarkGuide({ g, sys, onFleet, setMsg }: { g: GState; sys: string; onFleet: (id: string, add?: boolean) => void; setMsg: (m: string) => void }) {
   const here = fl(g).fleets.filter((f) => f.at === sys && !f.prog && troopCap(f) > 0);
   const troops = fl(g).troops;
   return (
@@ -1207,7 +1213,23 @@ function EmbarkGuide({ g, sys, onFleet, setMsg }: { g: GState; sys: string; onFl
   );
 }
 
-function SystemPanel({ g, s, body, setBody, onLane, onFleet }: { g: GState; s: Sys; body: string | null; setBody: (id: string) => void; onLane: (l: Lane) => void; onFleet: (id: string) => void }) {
+function SystemPanel({
+  g,
+  s,
+  body,
+  setBody,
+  onLane,
+  onFleet,
+  multi = [],
+}: {
+  g: GState;
+  s: Sys;
+  body: string | null;
+  setBody: (id: string) => void;
+  onLane: (l: Lane) => void;
+  onFleet: (id: string, add?: boolean) => void;
+  multi?: string[];
+}) {
   const gal = galaxy(g);
   const vis = visibleSet(g);
   const known = isExplored(g, s.id);
@@ -1245,7 +1267,7 @@ function SystemPanel({ g, s, body, setBody, onLane, onFleet }: { g: GState; s: S
           {own === 'anarquia' && <SectorPolicies g={g} s={s} />}
           {own === 'anarquia' && <MegaPanel g={g} s={s} />}
           {b && <BodyCard g={g} s={s} b={b} />}
-          {live && <FleetsHere g={g} s={s} onFleet={onFleet} />}
+          {live && <FleetsHere g={g} s={s} onFleet={onFleet} multi={multi} />}
           {own === 'anarquia' && <Yard g={g} s={s} onFleet={onFleet} />}
           {own === 'anarquia' && <ObrasPanel g={g} s={s} />}
           {own === 'anarquia' && <GuarnicionBox g={g} s={s} onWar={() => window.dispatchEvent(new Event('aw-guerra'))} />}
@@ -1590,7 +1612,40 @@ function MegaPanel({ g, s }: { g: GState; s: Sys }) {
   );
 }
 
-function FleetsHere({ g, s, onFleet }: { g: GState; s: Sys; onFleet: (id: string) => void }) {
+/** Barra de la selección múltiple (Ctrl + clic): forma una flota solo con las elegidas. */
+function MultiBar({ g, ids, onDone, onClear }: { g: GState; ids: string[]; onDone: (id?: string) => void; onClear: () => void }) {
+  const [msg, setMsg] = useState('');
+  const fs = ids.map((id) => fleetById(g, id)).filter((f): f is Fleet => !!f);
+  const same = fs.length > 1 && fs.every((f) => !f.prog && f.at === fs[0].at);
+  return (
+    <div className="absolute bottom-3 left-1/2 z-30 flex max-w-[95%] -translate-x-1/2 flex-wrap items-center gap-2 rounded-lg border border-sky-500/60 bg-[#0D0607]/95 px-3 py-1.5 text-[12px] shadow-2xl">
+      <span className="font-bold text-sky-200">
+        ⚓ {fs.length} seleccionada{fs.length === 1 ? '' : 's'}:
+      </span>
+      <span className="truncate text-slate-300">{fs.map((f) => `${f.name} (${shipCount(f)})`).join(' · ')}</span>
+      <button
+        disabled={!same}
+        title={same ? 'Une solo estas flotas (la de mayor rango la encabeza)' : 'Elige con Ctrl + clic al menos dos flotas paradas en el mismo sistema'}
+        onClick={() => {
+          const head = [...fs].sort((x, y) => SHIP_RANK.indexOf(flagship(x)) - SHIP_RANK.indexOf(flagship(y)) || shipCount(y) - shipCount(x))[0];
+          const r = formFrom(ids);
+          sfx.click(r && !r.startsWith('Unidas') ? 'deny' : 'build');
+          if (r && !r.startsWith('Unidas')) return setMsg(r);
+          onDone(head.id);
+        }}
+        className="rounded border border-sky-500/60 bg-sky-900/40 px-2 py-0.5 font-bold text-sky-100 hover:bg-sky-800/60 disabled:opacity-35"
+      >
+        Formar flota
+      </button>
+      <button onClick={onClear} className="text-slate-400 hover:text-red-300" title="Vaciar la selección">
+        ✕
+      </button>
+      {msg ? <span className="w-full text-[11px] text-amber-300">{msg}</span> : <span className="w-full text-[10px] text-slate-500">Ctrl + clic en más flotas para añadirlas o quitarlas.</span>}
+    </div>
+  );
+}
+
+function FleetsHere({ g, s, onFleet, multi = [] }: { g: GState; s: Sys; onFleet: (id: string, add?: boolean) => void; multi?: string[] }) {
   const [msg, setMsg] = useState('');
   const here = fl(g).fleets.filter((f) => f.at === s.id && !f.prog);
   const enemies = fl(g).patrols.filter((p) => p.at === s.id);
@@ -1599,7 +1654,12 @@ function FleetsHere({ g, s, onFleet }: { g: GState; s: Sys; onFleet: (id: string
   return (
     <div className="space-y-0.5 text-[12px]">
       {here.map((f) => (
-        <button key={f.id} onClick={() => onFleet(f.id)} className="flex w-full items-center gap-1.5 rounded px-1 text-left hover:bg-white/5">
+        <button
+          key={f.id}
+          onClick={(e) => onFleet(f.id, e.ctrlKey || e.metaKey)}
+          title="Clic: abrir la flota · Ctrl + clic: añadirla a la selección para formar flota"
+          className={`flex w-full items-center gap-1.5 rounded px-1 text-left hover:bg-white/5 ${multi.includes(f.id) ? 'bg-sky-900/40 ring-1 ring-sky-500/60' : ''}`}
+        >
           <Foto dir="naves" k={flagship(f)} sign={<span style={{ color: KIND_INFO[fleetKind(f)].color }}>▲</span>} name={SHIPS[flagship(f)].name} className="h-10 w-14" icon />
           <b>{f.name}</b>
           <span className="truncate text-slate-400">{fleetText(f)}</span>
@@ -1798,7 +1858,7 @@ function PrimerosPasos({ g, onNotes }: { g: GState; onNotes: (n: string[]) => vo
   );
 }
 
-function Yard({ g, s, onFleet }: { g: GState; s: Sys; onFleet: (id: string) => void }) {
+function Yard({ g, s, onFleet }: { g: GState; s: Sys; onFleet: (id: string, add?: boolean) => void }) {
   const [msg, setMsg] = useState('');
   const [, bump] = useState(0);
   useEffect(() => setMsg(''), [s.id]);
@@ -1906,7 +1966,9 @@ function FleetPanel({
 }) {
   const gal = galaxy(g);
   const [msg, setMsg] = useState('');
-  useEffect(() => setMsg(''), [f.id]);
+  const [pickS, setPickS] = useState<Partial<Record<ShipCls, number>>>({});
+  useEffect(() => (setMsg(''), setPickS({})), [f.id]);
+  const picked = Object.values(pickS).reduce<number>((a, v) => a + (v ?? 0), 0);
   const kind = fleetKind(f);
   const atHome = f.at === gal.home && !f.prog;
   const mates = fl(g).fleets.filter((o) => o !== f && o.at === f.at && !o.prog && !f.prog);
@@ -1935,11 +1997,36 @@ function FleetPanel({
       </div>
       <div className="space-y-0.5">
         {SHIP_ORDER.filter((c) => f.ships[c]).map((c) => (
-          <div key={c} className="flex items-center gap-2">
+          <div
+            key={c}
+            onClick={(e) => {
+              if (!(e.ctrlKey || e.metaKey) || f.prog) return;
+              // Ctrl + clic: una nave más de esta clase a la selección (al pasarse, vuelve a cero)
+              const n = ((pickS[c] ?? 0) + 1) % ((f.ships[c] ?? 0) + 1);
+              setPickS({ ...pickS, [c]: n });
+            }}
+            title="Ctrl + clic: elegir naves de esta clase para separarlas"
+            className={`flex cursor-default items-center gap-2 rounded ${pickS[c] ? 'bg-sky-900/40 ring-1 ring-sky-500/60' : ''}`}
+          >
             <Foto dir="naves" k={c} sign={<span style={{ color: KIND_INFO[SHIPS[c].kind].color }}>{KIND_INFO[SHIPS[c].kind].sign}</span>} name={SHIPS[c].name} className="h-8 w-12" />
             <span className="flex-1">
               {f.ships[c]} × {SHIPS[c].name}
+              {pickS[c] ? (
+                <span className="text-sky-300">
+                  {' '}
+                  · {pickS[c]} elegida{pickS[c] === 1 ? '' : 's'}
+                </span>
+              ) : null}
             </span>
+            {(f.ships[c] ?? 0) > 1 && (
+              <button
+                onClick={(e) => (e.stopPropagation(), setMsg(splitFleet(f.id, c, 1) ?? 'Una nave separada en una flota nueva.'))}
+                className="text-[10px] text-slate-500 hover:text-sky-300"
+                title="Separar una sola nave de esta clase en otra flota"
+              >
+                separar 1
+              </button>
+            )}
             {shipCount(f) > (f.ships[c] ?? 0) && (
               <button
                 onClick={() => setMsg(splitFleet(f.id, c) ?? 'Separadas en una flota nueva.')}
@@ -1952,6 +2039,25 @@ function FleetPanel({
           </div>
         ))}
       </div>
+      {picked > 0 ? (
+        <div className="flex items-center gap-2 text-[11px]">
+          <button
+            onClick={() => {
+              const r = splitShips(f.id, pickS);
+              setMsg(r ?? (picked === 1 ? 'Separada 1 nave en una flota nueva.' : `Separadas ${picked} naves en una flota nueva.`));
+              if (!r) setPickS({});
+            }}
+            className="rounded border border-sky-500/60 bg-sky-900/40 px-2 py-0.5 font-bold text-sky-100 hover:bg-sky-800/60"
+          >
+            Separar selección ({picked})
+          </button>
+          <button onClick={() => setPickS({})} className="text-slate-400 hover:text-red-300">
+            ✕
+          </button>
+        </div>
+      ) : (
+        shipCount(f) > 1 && <div className="text-[10px] text-slate-500">Ctrl + clic en una fila de naves para elegir cuáles separar.</div>
+      )}
       <div className="grid grid-cols-2 gap-x-3 text-[11px] text-slate-300">
         <div>⚔ Armada {armada(f)}</div>
         <div title="Índice de supresión de piratería: suma el de cada nave de batalla. Protege el sistema donde está y, a medias, a sus vecinos.">☠ Supresión {fleetSupp(f)}</div>
@@ -2525,7 +2631,17 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
     setLane(null);
     setMenu(null);
   };
-  const pickFleet = (id: string) => {
+  const [multi, setMulti] = useState<string[]>([]);
+  const pickFleet = (id: string, add?: boolean) => {
+    if (add) {
+      // Ctrl + clic: arma un conjunto concreto de flotas (la abierta entra la primera)
+      setMulti((m) => {
+        const base = m.length ? m : fleet && fleet !== id ? [fleet] : [];
+        return base.includes(id) ? base.filter((x) => x !== id) : [...base, id];
+      });
+      return;
+    }
+    setMulti([]);
     setFleet(id);
     setSys(null);
     setLane(null);
@@ -2868,15 +2984,16 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
           <div className="absolute inset-0">
             {s ? (
               isExplored(g, s.id) ? (
-                <OrbitalMap g={g} s={s} body={body} setBody={setBody} onFleet={(id) => (setSys(null), setFleet(id))} />
+                <OrbitalMap g={g} s={s} body={body} setBody={setBody} onFleet={(id, add) => (add ? pickFleet(id, true) : (setSys(null), setMulti([]), setFleet(id)))} />
               ) : (
                 <div data-tour="orbital" className="flex h-full items-center justify-center text-slate-500">
                   Sin datos de {`este sistema`}: lanza una sonda.
                 </div>
               )
             ) : (
-              <GalaxyMap g={g} view={view} setView={setView} sel={lane ? null : sys} onPick={pick} fleetSel={fleet} onFleet={pickFleet} aiming={!!aim} />
+              <GalaxyMap g={g} view={view} setView={setView} sel={lane ? null : sys} onPick={pick} fleetSel={fleet} multi={multi} onFleet={pickFleet} aiming={!!aim} />
             )}
+            {multi.length > 0 && <MultiBar g={g} ids={multi} onDone={(id) => (setMulti([]), id && pickFleet(id))} onClear={() => setMulti([])} />}
           </div>
 
           {s && (
@@ -3081,7 +3198,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                 ) : lane ? (
                   <LanePanel g={g} l={lane} />
                 ) : s ? (
-                  <SystemPanel g={g} s={s} body={body} setBody={setBody} onLane={(l) => setLane(l)} onFleet={pickFleet} />
+                  <SystemPanel g={g} s={s} body={body} setBody={setBody} onLane={(l) => setLane(l)} onFleet={pickFleet} multi={multi} />
                 ) : fo ? (
                   <FleetPanel g={g} f={fo} onAim={(kind) => (setAim({ id: fo.id, kind }), setSys(null))} onPick={pick} onBattle={(kind, patrol) => setPrep({ kind, fleet: fo.id, patrol })} />
                 ) : null}

@@ -575,26 +575,73 @@ export function formFleet(sys: string): string | null {
 /** Rango de las naves (de más a menos): la de mayor rango da la foto e identidad a la flota. */
 export const SHIP_RANK: ShipCls[] = ['fortaleza', 'crucero', 'fragata', 'destructor', 'corbeta', 'barcaza', 'lanzadera', 'granCarguero', 'colonia', 'cientifica', 'constructora', 'carguero'];
 export const flagship = (f: { ships: Partial<Record<ShipCls, number>> }): ShipCls => SHIP_RANK.find((c) => (f.ships[c] ?? 0) > 0) ?? 'carguero';
-/** Separa todas las naves de una clase en una flota nueva. */
-export function splitFleet(id: string, cls: ShipCls): string | null {
+/** Separa naves de una clase (todas, o solo `n`) en una flota nueva. */
+export function splitFleet(id: string, cls: ShipCls, n?: number): string | null {
+  const have = (() => {
+    const g = gstate();
+    return (g && fleetById(g, id)?.ships[cls]) ?? 0;
+  })();
+  return splitShips(id, { [cls]: n ?? have });
+}
+/** Separa un conjunto concreto de naves ({clase: cuántas}) en una flota nueva. Devuelve el error o null. */
+export function splitShips(id: string, pick: Partial<Record<ShipCls, number>>): string | null {
   const g = gstate();
   const f = g && fleetById(g, id);
   if (!g || !f) return 'Esa flota ya no existe.';
   if (f.prog) return 'Espera a que llegue a un sistema.';
-  const n = f.ships[cls] ?? 0;
-  if (!n || n === shipCount(f)) return 'No queda nada que separar.';
-  delete f.ships[cls];
-  const nf = newFleet(g, f.at, { [cls]: n });
-  if (f.tpl?.[cls]) ((nf.tpl = { [cls]: f.tpl[cls] }), delete f.tpl[cls]);
+  const take: Partial<Record<ShipCls, number>> = {};
+  let n = 0;
+  for (const [c, v] of Object.entries(pick) as [ShipCls, number | undefined][]) {
+    const k = Math.max(0, Math.min(f.ships[c] ?? 0, Math.floor(v ?? 0)));
+    if (k) ((take[c] = k), (n += k));
+  }
+  if (!n) return 'No has elegido ninguna nave.';
+  if (n >= shipCount(f)) return 'Esas son todas las naves de la flota: no queda nada que separar.';
+  for (const [c, k] of Object.entries(take) as [ShipCls, number][]) {
+    f.ships[c] = (f.ships[c] ?? 0) - k;
+    if (!f.ships[c]) delete f.ships[c];
+  }
+  const nf = newFleet(g, f.at, take);
+  for (const c of Object.keys(take) as ShipCls[])
+    if (f.tpl?.[c]) {
+      nf.tpl = { ...(nf.tpl ?? {}), [c]: f.tpl[c] };
+      if (!f.ships[c]) delete f.tpl[c];
+    }
   if (f.hull !== undefined) nf.hull = f.hull;
-  if (SHIPS[cls].troops) {
+  nf.xp = f.xp;
+  if (troopCap(nf) > 0) {
     const keep = f.legion ? legionReserve(g, f) : 0; // la legión se queda en la flota original
     nf.troops = Math.max(0, Math.min(f.troops - keep, troopCap(nf)));
     f.troops -= nf.troops;
   }
   f.troops = Math.min(f.troops, troopCap(f));
+  // la carga que ya no cabe en la flota original pasa a la nueva (si puede llevarla)
+  let over = Object.values(f.cargo).reduce((a, v) => a + (v ?? 0), 0) - cargoCap(f);
+  for (const [k, v] of Object.entries(f.cargo)) {
+    if (over <= 0) break;
+    const mv = Math.min(v ?? 0, over, cargoCap(nf) - Object.values(nf.cargo).reduce((a, x) => a + (x ?? 0), 0));
+    if (mv <= 0) continue;
+    f.cargo[k as GRes] = (v ?? 0) - mv;
+    nf.cargo[k as GRes] = (nf.cargo[k as GRes] ?? 0) + mv;
+    over -= mv;
+  }
   save();
   return null;
+}
+/** Une en una sola flota un conjunto concreto de flotas paradas en el mismo sistema (la de mayor rango la encabeza). */
+export function formFrom(ids: string[]): string | null {
+  const g = gstate();
+  if (!g) return 'No hay cruzada.';
+  const fs = ids.map((id) => fleetById(g, id)).filter((f): f is Fleet => !!f);
+  if (fs.length < 2) return 'Elige al menos dos flotas (Ctrl + clic).';
+  if (fs.some((f) => f.prog || f.at !== fs[0].at)) return 'Tienen que estar todas paradas en el mismo sistema.';
+  const [head, ...rest] = [...fs].sort((x, y) => SHIP_RANK.indexOf(flagship(x)) - SHIP_RANK.indexOf(flagship(y)) || shipCount(y) - shipCount(x));
+  const left: string[] = [];
+  for (const f of rest) {
+    const why = mergeFleets(head.id, f.id);
+    if (why) left.push(`${f.name} (${why})`);
+  }
+  return left.length ? `Unidas en ${head.name}, salvo: ${left.join(' · ')}` : null;
 }
 export function recruitBlock(g: GState): string | null {
   if (eco(g).labor < TROOP_LABOR) return `Necesitas ${TROOP_LABOR} de mano de obra.`;
