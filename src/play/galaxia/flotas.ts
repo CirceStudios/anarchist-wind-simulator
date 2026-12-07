@@ -270,6 +270,7 @@ export interface Patrol {
   dest?: string; // rumbo que le ha dado su consejo de mando
   home?: string; // convoy: sistema del que recoge
   cargo?: number; // convoy: unidades a bordo
+  leg?: string; // escolta de una legión rival en marcha (fase D5, rivleg.ts)
 }
 interface Build {
   cls: ShipCls;

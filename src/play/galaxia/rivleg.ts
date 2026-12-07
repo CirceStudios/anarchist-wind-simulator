@@ -1,0 +1,373 @@
+// 🪖 Fase D5 · LEGIONES Y ASALTOS TERRESTRES DE LOS IMPERIOS RIVALES. Cada Consejo recluta legiones (regimientos
+// imperiales, cadres t'au, bandas orkas) en sus sistemas con guarnición. Una legión necesita una flota de guerra que la
+// escolte: juntas viajan salto a salto hasta el objetivo (un sistema libre, uno de un imperio con el que están en
+// guerra o uno tuyo si están en guerra contigo; nunca Roca Negra). Al llegar, si no hay flota tuya en órbita,
+// desembarcan y combaten contra la guarnición: si ganan, el sistema es suyo y la legión se queda de guarnición.
+// Si hundes la escolta por el camino, la legión se hunde con ella. Acuartelada en un sistema propio, una legión
+// refuerza su defensa (también contra tus asaltos en el tablero). Azar propio por hash.
+import { galaxy, garrisonOf, log, ownerOf, type GState } from './estado';
+import { other, type Fac } from './gen';
+import { atPeace, LEADER, RIVALS, type Rival } from './diplomacia';
+import { ag, agentNote, personaOf } from './agentes';
+import { armada, fl, type Patrol } from './flotas';
+import { emp } from './empireo';
+import { defenseOf } from './guerra';
+import { hasTec } from './rivtec';
+import { warAI } from './rivdip';
+
+export interface RLeg {
+  id: string;
+  fac: Rival;
+  name: string;
+  pow: number;
+  at: string;
+  esc?: string; // flota que la escolta
+  target?: string;
+  warned?: boolean; // ya te avisaron de que viene a por ti
+  boarded?: boolean; // la escolta ya la ha recogido (si no, va a por ella)
+  orbit?: number; // turno en que llegó a la órbita del objetivo (desembarca al siguiente: da tiempo a reaccionar)
+  since: number;
+}
+export interface RLegState {
+  legions: RLeg[];
+  n: number;
+  log: { turn: number; text: string; vis: boolean }[];
+}
+const NAMES: Record<Rival, [string[], string[]]> = {
+  imperio: [
+    ['Regimiento', 'Guardia de Acero', 'Batallón', 'Cohorte'],
+    ['Cadio 412', 'Valhalla 9', 'Mordia 31', 'Catachán 6', 'Krieg 88', 'Tallarn 17', 'Vostroya 5', 'Armageddon 23'],
+  ],
+  tau: [
+    ['Cadre', 'Contingente', 'Partida de caza', 'Equipo de contacto'],
+    ["Fuego de Vior'la", 'Lanza de Dal’yth', 'Sombra de Sa’cea', "Ala de Bork'an", 'Monte Kauyon', 'Furia Mont’ka', 'Paciencia Azul', 'Eco de Fal’shia'],
+  ],
+  orkos: [
+    ['Banda', 'Horda', 'Pandilla', 'Kuadrilla'],
+    ['de Snagrod', 'Kraneoz Rotoz', 'Dientez Rojoz', 'Lunaz Malaz', 'Hachaz Zangrientaz', 'Pielez Verdez', 'Grotz Kabreadoz', 'del Gran Mek'],
+  ],
+};
+const hash = (...xs: (string | number)[]) => {
+  let h = 2166136261;
+  for (const x of xs) for (const ch of String(x)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+  return h;
+};
+const roll = (...xs: (string | number)[]) => (hash(...xs) % 10000) / 10000;
+const facName = (f: string) => (f === 'imperio' ? 'el Imperio' : f === 'tau' ? "los t'au" : f === 'orkos' ? 'los orkos' : f === 'anarquia' ? 'los anarquistas' : 'sus habitantes');
+const deFac = (f: string) => (f === 'imperio' ? 'del Imperio' : `de ${facName(f)}`);
+
+export function rleg(g: GState): RLegState {
+  const x = g as GState & { rleg?: RLegState };
+  x.rleg ??= { legions: [], n: 0, log: [] };
+  return x.rleg;
+}
+export const legionsOf = (g: GState, f: Rival) => ((g as GState & { rleg?: RLegState }).rleg?.legions ?? []).filter((l) => l.fac === f);
+/** Defensa extra de un sistema por las legiones acuarteladas (en puntos de guarnición). */
+export const legionGarrison = (g: GState, sys: string) =>
+  Math.ceil(((g as GState & { rleg?: RLegState }).rleg?.legions ?? []).filter((l) => l.at === sys && !l.target && ownerOf(g, sys) === l.fac).reduce((a, l) => a + l.pow, 0) / 4);
+export const legionCap = (g: GState, f: Rival) => 1 + Math.floor(galaxy(g).systems.filter((s) => ownerOf(g, s.id) === f).length / 20) + (hasTec(g, f, 'legiones') ? 1 : 0);
+export const newPow = (g: GState, f: Rival) => Math.round((4 + (emp(g).foe[f] ?? 0)) * (hasTec(g, f, 'legiones') ? 1.3 : 1) * (f === 'orkos' ? 1.15 : 1));
+export const LEG_UPKEEP = 6; // por punto de poder y turno
+export const legionUpkeep = (g: GState, f: Rival) => legionsOf(g, f).reduce((a, l) => a + l.pow * LEG_UPKEEP, 0);
+
+/** Distancias (saltos) desde un sistema por todas las rutas. */
+function hops(g: GState, from: string, max = 6): Map<string, number> {
+  const gal = galaxy(g);
+  const d = new Map<string, number>([[from, 0]]);
+  let front = [from];
+  while (front.length) {
+    const next: string[] = [];
+    for (const a of front) {
+      if (d.get(a)! >= max) continue;
+      for (const l of gal.adj[a]) {
+        const b = other(l, a);
+        if (d.has(b)) continue;
+        d.set(b, d.get(a)! + 1);
+        next.push(b);
+      }
+    }
+    front = next;
+  }
+  return d;
+}
+function stepTo(g: GState, from: string, to: string): string {
+  const d = hops(g, to, 12);
+  const gal = galaxy(g);
+  return (
+    gal.adj[from]
+      .map((l) => other(l, from))
+      .filter((n) => d.has(n))
+      .sort((a, b) => d.get(a)! - d.get(b)! || a.localeCompare(b))[0] ?? from
+  );
+}
+/** La flota de guerra ociosa más cercana (hasta 5 saltos) que puede escoltar una legión desde ese sistema. */
+function escortFor(g: GState, f: Rival, sys: string): { p: Patrol; d: number } | null {
+  const d = hops(g, sys, 5);
+  const p = fl(g)
+    .patrols.filter((x) => x.fac === f && !x.civil && !x.goal && !x.dest && !x.leg && x.str > 0 && d.has(x.at) && ownerOf(g, x.at) === f)
+    .sort((a, b) => d.get(a.at)! - d.get(b.at)! || b.str - a.str || a.id.localeCompare(b.id))[0];
+  return p ? { p, d: d.get(p.at)! } : null;
+}
+/** Defensa terrestre de un sistema frente a una legión. */
+export function groundDef(g: GState, sys: string): number {
+  const own = ownerOf(g, sys);
+  const gar = garrisonOf(g, sys);
+  const cap = galaxy(g).byId[sys].capital ? 4 : 0;
+  if (own === 'anarquia') return gar + defenseOf(g, sys) + cap;
+  if (own === 'libre') return gar * 1.5 + 1;
+  return (
+    gar * 1.5 +
+    cap +
+    legionsOf(g, own as Rival)
+      .filter((l) => l.at === sys && !l.target)
+      .reduce((a, l) => a + l.pow, 0)
+  );
+}
+/** ¿Puede esta facción lanzar una legión contra ese sistema? */
+function legalTarget(g: GState, f: Rival, sys: string): boolean {
+  const own = ownerOf(g, sys);
+  const gal = galaxy(g);
+  if (sys === gal.home) return false;
+  // libres: solo los que resisten (con guarnición); los vacíos son para las naves colonia
+  if (own === 'libre') return garrisonOf(g, sys) >= 1 && !gal.byId[sys].capital && (g.turn >= 40 || gal.byId[sys].region !== 'anarquia');
+  if (own === 'anarquia') return !atPeace(f, g);
+  return RIVALS.includes(own as Rival) && own !== f && warAI(g, f, own as Rival) && !gal.byId[sys].capital;
+}
+
+export interface LegAct {
+  id: string;
+  kind: 'legion' | 'asalto' | 'guarnecer';
+  target?: string;
+  arg?: string;
+  u: number;
+  text: string;
+  score: number;
+}
+export function legMenu(g: GState, f: Rival): LegAct[] {
+  const out: LegAct[] = [];
+  const gal = galaxy(g);
+  const t = personaOf(g, f).t;
+  const own = gal.systems.filter((s) => ownerOf(g, s.id) === f);
+  if (!own.length) return out;
+  const mine = legionsOf(g, f);
+  // reclutar: donde haya guarnición (o la capital), mejor si hay una flota ociosa y objetivos cerca
+  if (mine.length < legionCap(g, f)) {
+    const site = own
+      .filter((s) => s.capital || garrisonOf(g, s.id) >= 2)
+      .map((s) => {
+        const d = hops(g, s.id, 3);
+        const near = [...d.keys()].filter((id) => legalTarget(g, f, id)).length;
+        return { s, v: near + (escortFor(g, f, s.id) ? 2 : 0) + (s.capital ? 0.5 : 0) };
+      })
+      .sort((a, b) => b.v - a.v || a.s.id.localeCompare(b.s.id))[0];
+    if (site)
+      out.push({
+        id: `legion:${site.s.id}`,
+        kind: 'legion',
+        target: site.s.id,
+        u: 14,
+        text: `reclutar una legión (poder ${newPow(g, f)}) en ${site.s.name}; mantenimiento ${LEG_UPKEEP} por punto de poder`,
+        score: 1 + t.agresion / 30 + t.ambicion / 40 - mine.length / 2,
+      });
+  }
+  for (const l of mine.filter((x) => !x.target && ownerOf(g, x.at) === f)) {
+    const ef = escortFor(g, f, l.at);
+    if (ef) {
+      const esc = ef.p;
+      const d = hops(g, l.at, 4);
+      const cands = [...d.keys()]
+        .filter((id) => id !== l.at && legalTarget(g, f, id) && !fl(g).fleets.some((x) => x.at === id && !x.prog && armada(x) > 0))
+        .map((id) => ({ id, def: groundDef(g, id), d: d.get(id)! }))
+        .filter((c) => l.pow >= c.def * 0.9)
+        .sort((a, b) => b.def - a.def || a.d - b.d || a.id.localeCompare(b.id))
+        .slice(0, 3);
+      for (const c of cands) {
+        const own2 = ownerOf(g, c.id);
+        const vsRey = own2 === 'anarquia';
+        out.push({
+          id: `asalto:${l.id}:${c.id}`,
+          kind: 'asalto',
+          target: c.id,
+          arg: l.id,
+          u: 3,
+          text: `lanzar la legión ${l.name} (poder ${l.pow}) escoltada por la flota de ${gal.byId[esc.at].name} (fuerza ${esc.str}${ef.d ? `, a ${ef.d} saltos: primero la recoge` : ''}) contra ${gal.byId[c.id].name}, ${own2 === 'libre' ? 'libre' : deFac(own2)} (defensa ≈ ${Math.round(c.def)}, ${c.d} saltos)`,
+          score: 1.5 + t.agresion / 25 + (l.pow - c.def) / 3 + gal.byId[c.id].wealth / 60 + (vsRey ? ag(g).rencor[f] / 25 + 1 : 0) - ef.d / 3,
+        });
+      }
+    }
+    if (garrisonOf(g, l.at) < 8)
+      out.push({
+        id: `guarnecer:${l.id}`,
+        kind: 'guarnecer',
+        target: l.at,
+        arg: l.id,
+        u: 0,
+        text: `disolver la legión ${l.name} en la guarnición de ${gal.byId[l.at].name} (+${Math.ceil(l.pow / 3)})`,
+        score: 0.3 + t.paranoia / 50,
+      });
+  }
+  return out;
+}
+export function legApply(g: GState, f: Rival, a: { kind: LegAct['kind']; target?: string; arg?: string }): string | null {
+  const s = rleg(g);
+  const gal = galaxy(g);
+  const L = LEADER[f].name;
+  if (a.kind === 'legion') {
+    if (!a.target || ownerOf(g, a.target) !== f || legionsOf(g, f).length >= legionCap(g, f)) return null;
+    const [ts, ns] = NAMES[f];
+    const h = hash(g.seed, f, s.n);
+    const l: RLeg = { id: `rl${f[0]}${++s.n}`, fac: f, name: `${ts[h % ts.length]} ${ns[(h >>> 8) % ns.length]}`, pow: newPow(g, f), at: a.target, since: g.turn };
+    s.legions.push(l);
+    return `🪖 ${L} recluta la legión ${l.name} (poder ${l.pow}) en ${gal.byId[a.target].name}.`;
+  }
+  const l = s.legions.find((x) => x.id === a.arg && x.fac === f);
+  if (!l || l.target) return null;
+  if (a.kind === 'guarnecer') {
+    g.garrison[l.at] = Math.min(8, garrisonOf(g, l.at) + Math.ceil(l.pow / 3));
+    s.legions = s.legions.filter((x) => x !== l);
+    return `🛡 ${L} disuelve la legión ${l.name} en la guarnición de ${gal.byId[l.at].name}.`;
+  }
+  const ef = escortFor(g, f, l.at);
+  if (!ef || !a.target || !legalTarget(g, f, a.target)) return null;
+  const esc = ef.p;
+  l.target = a.target;
+  l.esc = esc.id;
+  l.boarded = esc.at === l.at;
+  esc.leg = l.id;
+  return `⚔ ${L} lanza la legión ${l.name} contra ${gal.byId[a.target].name}.`;
+}
+
+/** Fin de turno: marchas, desembarcos y combates terrestres. */
+export function legTurn(g: GState, f: Rival, vis: Set<string>, notes: string[]): string[] {
+  const s = rleg(g);
+  const gal = galaxy(g);
+  const L = LEADER[f].name;
+  const own: string[] = [];
+  const say = (text: string, seen: boolean) => {
+    s.log = [...s.log, { turn: g.turn, text, vis: seen }].slice(-30);
+    own.push(text);
+    if (seen) notes.push(text);
+  };
+  for (const l of legionsOf(g, f)) {
+    const esc = l.esc ? fl(g).patrols.find((p) => p.id === l.esc) : undefined;
+    // en marcha
+    if (l.target) {
+      if ((!esc || esc.str <= 0) && !l.boarded) {
+        // la escolta cayó antes de recogerla: la legión sigue en tierra, sin orden
+        l.target = undefined;
+        l.esc = undefined;
+        continue;
+      }
+      if (!esc || esc.str <= 0) {
+        s.legions = s.legions.filter((x) => x !== l);
+        say(`💀 La legión ${l.name} ${deFac(f)} se hunde en el vacío con su escolta.`, vis.has(l.at));
+        if (ownerOf(g, l.target) === 'anarquia') agentNote(g, f, `perdimos la legión ${l.name} camino de ${gal.byId[l.target].name}`, 4);
+        continue;
+      }
+      if (!legalTarget(g, f, l.target) && ownerOf(g, l.target) !== f) {
+        // el objetivo ya no es legal (tratado, paz…): desembarcan donde estén si es suyo, o vuelven
+        esc.leg = undefined;
+        l.target = undefined;
+        l.esc = undefined;
+        l.boarded = undefined;
+        l.orbit = undefined;
+        continue;
+      }
+      // la escolta aún no la ha recogido: va a por ella
+      if (!l.boarded) {
+        if (esc.at !== l.at) esc.at = stepTo(g, esc.at, l.at);
+        if (esc.at === l.at) l.boarded = true;
+        continue;
+      }
+      if (esc.at !== l.target) {
+        esc.at = stepTo(g, esc.at, l.target);
+        l.at = esc.at;
+        if (ownerOf(g, l.target) === 'anarquia' && !l.warned && (vis.has(l.at) || vis.has(l.target))) {
+          l.warned = true;
+          notes.push(
+            `⚠ Una legión ${deFac(f)} (${l.name}, poder ${l.pow}) escoltada por una flota de fuerza ${esc.str} se dirige a ${gal.byId[l.target].name}. Intercepta la escolta o refuerza su guarnición.`,
+          );
+        }
+        if (esc.at !== l.target) continue;
+      }
+      // en órbita: un turno de preparativos antes de desembarcar (te da tiempo a mandar una flota)
+      if (l.orbit === undefined) {
+        l.orbit = g.turn;
+        if (ownerOf(g, l.target) === 'anarquia')
+          notes.push(`⚠ ¡La legión ${l.name} ${deFac(f)} (poder ${l.pow}) está en órbita de ${gal.byId[l.target].name}! Desembarcará el próximo turno si no llega una flota tuya a impedirlo.`);
+        continue;
+      }
+      // en el objetivo: si hay flota tuya armada en órbita, primero la batalla naval (la resuelve el turno de flotas)
+      const t = l.target;
+      if (ownerOf(g, t) === 'anarquia' && fl(g).fleets.some((x) => x.at === t && !x.prog && armada(x) > 0)) continue;
+      const prev = ownerOf(g, t) as Fac;
+      const def = groundDef(g, t);
+      const atk = l.pow * (0.75 + 0.5 * roll(g.seed, g.turn, l.id, 'atk'));
+      const dfn = def * (0.75 + 0.5 * roll(g.seed, g.turn, l.id, 'def'));
+      const seen = vis.has(t) || prev === 'anarquia';
+      const nm = gal.byId[t].name;
+      esc.leg = undefined;
+      l.esc = undefined;
+      l.target = undefined;
+      l.boarded = undefined;
+      l.orbit = undefined;
+      if (atk > dfn) {
+        g.owner[t] = f;
+        g.garrison[t] = Math.max(1, Math.min(4, Math.round((atk - dfn) / 2)));
+        if (vis.has(t) || g.explored.includes(t)) g.known[t] = f;
+        l.pow = Math.max(1, Math.round(l.pow - def / 2));
+        l.at = t;
+        // los defensores rivales que estaban allí caen
+        if (RIVALS.includes(prev as Rival)) s.legions = s.legions.filter((x) => !(x.fac === prev && x.at === t && !x.target));
+        const text =
+          prev === 'anarquia'
+            ? `💀 La legión ${l.name} ${deFac(f)} desembarca en ${nm}, arrolla tu guarnición y toma el sistema. Tendrás que reconquistarlo.`
+            : `🪖 La legión ${l.name} ${deFac(f)} conquista ${nm}${prev === 'libre' ? '' : `, arrebatándoselo ${prev === 'imperio' ? 'al Imperio' : `a ${facName(prev)}`}`}.`;
+        say(text, seen);
+        log(g, 'imperio', text);
+        // la escolta vuelve a casa
+        const home = gal.systems.filter((x) => ownerOf(g, x.id) === f && x.id !== t).sort((a, b) => (hops(g, t, 12).get(a.id) ?? 99) - (hops(g, t, 12).get(b.id) ?? 99))[0];
+        if (home && ownerOf(g, esc.at) !== f) esc.dest = home.id;
+      } else {
+        s.legions = s.legions.filter((x) => x !== l);
+        if (prev !== 'libre') g.garrison[t] = Math.max(1, garrisonOf(g, t) - 1);
+        const text =
+          prev === 'anarquia'
+            ? `🛡 Tu guarnición de ${nm} rechaza el desembarco de la legión ${l.name} ${deFac(f)}: la legión queda aniquilada.`
+            : `⚔ ${Cap(facName(prev))} ${prev === 'imperio' ? 'rechaza' : 'rechazan'} en ${nm} el asalto de la legión ${l.name} ${deFac(f)}.`;
+        say(text, seen);
+        if (prev === 'anarquia') {
+          log(g, 'imperio', text);
+          agentNote(g, f, `el Rey aniquiló nuestra legión ${l.name} en ${nm}`, 5);
+        }
+        const home = gal.systems.filter((x) => ownerOf(g, x.id) === f).sort((a, b) => (hops(g, t, 12).get(a.id) ?? 99) - (hops(g, t, 12).get(b.id) ?? 99))[0];
+        if (home) esc.dest = home.id;
+      }
+      continue;
+    }
+    // acuartelada: si su sistema ya no es suyo (lo perdió), la legión cae con él
+    if (ownerOf(g, l.at) !== f) {
+      s.legions = s.legions.filter((x) => x !== l);
+      say(`💀 La legión ${l.name} ${deFac(f)} cae con ${gal.byId[l.at].name}.`, vis.has(l.at));
+    }
+  }
+  // escoltas huérfanas (su legión ya no existe)
+  for (const p of fl(g).patrols) if (p.fac === f && p.leg && !s.legions.some((x) => x.id === p.leg)) p.leg = undefined;
+  return own;
+}
+const Cap = (x: string) => x[0].toUpperCase() + x.slice(1);
+export function legSnapshot(g: GState, f: Rival) {
+  const gal = galaxy(g);
+  return {
+    legiones: legionsOf(g, f).map(
+      (l) => `${l.name} (poder ${l.pow}) ${l.target ? `en marcha hacia ${gal.byId[l.target].name}, ahora en ${gal.byId[l.at].name}` : `acuartelada en ${gal.byId[l.at].name}`}`,
+    ),
+    plazas_de_legion: legionCap(g, f),
+    mantenimiento_legiones: legionUpkeep(g, f),
+  };
+}
+export function legIntel(g: GState, f: Rival, spied: boolean, vis: Set<string>) {
+  return legionsOf(g, f)
+    .filter((l) => spied || vis.has(l.at))
+    .map((l) => ({ id: l.id, name: l.name, pow: l.pow, at: l.at, target: l.target }));
+}

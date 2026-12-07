@@ -390,7 +390,7 @@ function startPlan(g: GState, f: Rival, c: Cand, notes: string[], vis: Set<strin
   }
   if (c.orden === 'caza' && c.target) {
     const hunters = fl(g)
-      .patrols.filter((p) => p.fac === f && !p.goal && !p.civil)
+      .patrols.filter((p) => p.fac === f && !p.goal && !p.civil && !p.leg)
       .slice(0, 2);
     for (const h of hunters) (h as Patrol & { goal?: string }).goal = c.target;
   }
@@ -431,9 +431,9 @@ function finishPlan(g: GState, f: Rival, plan: Plan, notes: string[], vis: Set<s
     if (atk > def) {
       g.owner[t] = f;
       g.garrison[t] = 2;
-      if (seen) notes.push(`⚔ ${facName(f)[0].toUpperCase() + facName(f).slice(1)} arrebatan ${name} ${aFac(plan.foe)}.`);
+      if (seen) notes.push(`⚔ ${facName(f)[0].toUpperCase() + facName(f).slice(1)} ${f === 'imperio' ? 'arrebata' : 'arrebatan'} ${name} ${aFac(plan.foe)}.`);
       log(g, 'imperio', `${LEADER[f].name} conquista ${name}.`);
-    } else if (seen) notes.push(`⚔ ${facName(plan.foe)[0].toUpperCase() + facName(plan.foe).slice(1)} rechazan un asalto ${deFac(f)} en ${name}.`);
+    } else if (seen) notes.push(`⚔ ${facName(plan.foe)[0].toUpperCase() + facName(plan.foe).slice(1)} ${plan.foe === 'imperio' ? 'rechaza' : 'rechazan'} un asalto ${deFac(f)} en ${name}.`);
   }
   plan.done = true;
 }

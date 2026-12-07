@@ -5,8 +5,10 @@ import { bagText, galaxy, ownerOf, FAC_NAME, type GState } from './galaxia/estad
 import { emp } from './galaxia/empireo';
 import { CLUES_NEED, en, ENCLAVE, PIRATE_GOD } from './galaxia/enclave';
 import { rivalIntel } from './galaxia/rivales';
-import { LEADER, RIVALS } from './galaxia/diplomacia';
+import { LEADER, RIVALS, type Rival } from './galaxia/diplomacia';
 import { RT_INFO } from './galaxia/rivdip';
+import MandoRivalPanel from './MandoRivalPanel';
+
 import {
   buildCenter,
   CENTER_MAX,
@@ -35,6 +37,7 @@ export default function InteligenciaPanel({ g, onClose, onSys }: { g: GState; on
   const [msg, setMsg] = useState('');
   const [dest, setDest] = useState<Record<string, string>>({});
   const [, bump] = useState(0);
+  const [mando, setMando] = useState<Rival | null>(null);
   const act = (r: string | null, ok: string) => {
     sfx.click(r ? 'deny' : 'build');
     setMsg(r ?? ok);
@@ -97,7 +100,12 @@ export default function InteligenciaPanel({ g, onClose, onSys }: { g: GState; on
             </div>
           )}
           <div className="rounded-lg border border-red-900/50 bg-black/40 p-2">
-            <div className="mb-1 font-bold text-red-200">🏛 Mando de los imperios rivales</div>
+            <div className="mb-1 flex items-center gap-2">
+              <div className="font-bold text-red-200">🏛 Mando de los imperios rivales</div>
+              <button onClick={() => setMando(RIVALS[0])} className="ml-auto rounded border border-red-500/50 px-2 py-0.5 text-red-100 hover:bg-red-900/40">
+                Abrir el panel de mando
+              </button>
+            </div>
             <div className="mb-1 text-[11px] text-slate-400">
               Cada caudillo gobierna su imperio con su Consejo de mando (DeepSeek): tesoro, guarniciones, flotas, astilleros, investigación y colonias. Con una nave espía en su territorio ves su
               tesoro exacto y todas sus decisiones; sin ella, solo lo que se ve desde tus sistemas.
@@ -110,8 +118,11 @@ export default function InteligenciaPanel({ g, onClose, onSys }: { g: GState; on
                 const tot = Object.values(ri.res).reduce((a, v) => a + (v ?? 0), 0);
                 return (
                   <div key={f} className="space-y-0.5 rounded border border-white/10 p-1.5">
-                    <div className="font-bold" style={{ color: LEADER[f].color }}>
+                    <div className="flex items-center gap-1 font-bold" style={{ color: LEADER[f].color }}>
                       {LEADER[f].sign} {LEADER[f].name}
+                      <button onClick={() => setMando(f)} title="Expediente completo" className="ml-auto rounded px-1 text-[11px] font-normal text-slate-300 hover:bg-white/10">
+                        📂 expediente
+                      </button>
                     </div>
                     <div className="text-slate-300">
                       {n} sistemas · nivel tecnológico {ri.tech} · {Object.keys(ri.yards).length} astilleros
@@ -155,6 +166,12 @@ export default function InteligenciaPanel({ g, onClose, onSys }: { g: GState; on
                         <span className="text-slate-500">T{o.turn}</span> {o.text}
                       </div>
                     ))}
+                    {ri.legions.length > 0 && (
+                      <div className="text-slate-300">
+                        🪖 {ri.legions.map((l) => `${l.name} (poder ${l.pow})${l.target ? ` → ${gal.byId[l.target].name}` : ''}`).join(' · ')}
+                        {!ri.spied && <span className="text-slate-500"> (las que ves)</span>}
+                      </div>
+                    )}
                     <div className="text-slate-300">
                       {ri.dipAI.map((d) => (
                         <span key={d.o} className="mr-2">
@@ -281,6 +298,7 @@ export default function InteligenciaPanel({ g, onClose, onSys }: { g: GState; on
           </div>
         </div>
       </div>
+      {mando && <MandoRivalPanel g={g} first={mando} onClose={() => setMando(null)} onSys={(id) => (setMando(null), onSys(id))} />}
     </div>
   );
 }

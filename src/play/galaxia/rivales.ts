@@ -11,6 +11,7 @@
 // aplasta, releva y legisla.
 // Fase D4 · CIENCIA, SOMBRAS Y DIPLOMACIA (rivtec.ts, rivesp.ts, rivdip.ts): proyectos de investigación propios, agentes
 // que operan contra el Rey, y pactos, guerras, coaliciones y embajadas decididas por el propio Consejo.
+// Fase D5 · LEGIONES (rivleg.ts): reclutan legiones, las escoltan con flotas y asaltan sistemas libres, rivales o tuyos.
 import { galaxy, gstate, log, ownerOf, save, visibleSet, type GRes, type GState, garrisonOf } from './estado';
 import { ECO } from './escala';
 import { other, type Fac } from './gen';
@@ -25,6 +26,7 @@ import { govApply, govIntel, govMenu, govSnapshot, govTurn, lawMult, rivalRebel,
 import { garrisonStep, remoteHops, shipMult, tecApply, tecIntel, tecMenu, tecSnapshot, tecTurn, type TecId } from './rivtec';
 import { spyApply, spyIntel, spyMenu, spySnapshot, spyTurn } from './rivesp';
 import { dipApply, dipIntelAI, dipMenu, dipSnapshotAI, rdipTurn } from './rivdip';
+import { legApply, legIntel, legionUpkeep, legMenu, legSnapshot, legTurn } from './rivleg';
 
 type Bag = Partial<Record<GRes, number>>;
 export type ActKind =
@@ -48,6 +50,9 @@ export type ActKind =
   | 'guerra_ia'
   | 'paz'
   | 'embajada'
+  | 'legion'
+  | 'asalto'
+  | 'guarnecer'
   | 'ahorrar';
 export const ACT: Record<ActKind, { name: string; sign: string; units: number }> = {
   guarnicion: { name: 'Reclutar guarnición', sign: '🛡', units: 12 * ECO },
@@ -70,6 +75,9 @@ export const ACT: Record<ActKind, { name: string; sign: string; units: number }>
   guerra_ia: { name: 'Declarar la guerra a otro imperio', sign: '⚔', units: 5 * ECO },
   paz: { name: 'Ofrecer la paz a otro imperio', sign: '🕊', units: 3 * ECO },
   embajada: { name: 'Embajada al Rey Anarquista', sign: '📡', units: 2 * ECO },
+  legion: { name: 'Reclutar una legión', sign: '🪖', units: 14 * ECO },
+  asalto: { name: 'Lanzar un asalto terrestre', sign: '⚔', units: 3 * ECO },
+  guarnecer: { name: 'Disolver una legión en la guarnición', sign: '🛡', units: 0 },
   ahorrar: { name: 'Ahorrar', sign: '💰', units: 0 },
 };
 /** De qué vive cada facción (y en qué paga). */
@@ -144,7 +152,9 @@ export const incomeOf = (g: GState, f: Rival) => Math.round(ownSys(g, f).reduce(
 export const upkeepOf = (g: GState, f: Rival) =>
   fl(g)
     .patrols.filter((p) => p.fac === f)
-    .reduce((a, p) => a + (p.civil ? UPKEEP_CIVIL : p.str * UPKEEP_STR), 0) + ownSys(g, f).reduce((a, s) => a + Math.max(0, garrisonOf(g, s.id) - 2) * UPKEEP_GAR, 0);
+    .reduce((a, p) => a + (p.civil ? UPKEEP_CIVIL : p.str * UPKEEP_STR), 0) +
+  ownSys(g, f).reduce((a, s) => a + Math.max(0, garrisonOf(g, s.id) - 2) * UPKEEP_GAR, 0) +
+  legionUpkeep(g, f);
 /** Saltos desde el astillero propio más cercano. */
 export function yardHops(g: GState, f: Rival): Map<string, number> {
   const gal = galaxy(g);
@@ -277,7 +287,7 @@ export function rivalMenu(g: GState, f: Rival): Act[] {
     .filter((x) => !pats.some((p) => p.at === x.id || p.dest === x.id))
     .sort((a, b) => +nbrs(g, b.id).some((n) => ownerOf(g, n) === 'anarquia') - +nbrs(g, a.id).some((n) => ownerOf(g, n) === 'anarquia') || a.id.localeCompare(b.id))
     .slice(0, 2);
-  const idle = pats.filter((p) => !p.goal && !p.dest && ownerOf(g, p.at) === f);
+  const idle = pats.filter((p) => !p.goal && !p.dest && !p.leg && ownerOf(g, p.at) === f);
   for (const x of hot) {
     const d = hopsFrom(g, x.id);
     const p = idle.filter((q) => d.has(q.at) && !out.some((a) => a.id.startsWith(`mover:${q.id}:`))).sort((a, b) => d.get(a.at)! - d.get(b.at)! || a.id.localeCompare(b.id))[0];
@@ -356,7 +366,7 @@ export function rivalMenu(g: GState, f: Rival): Act[] {
   // gobierno: leyes, gobernadores y rebeliones
   for (const a of govMenu(g, f)) add({ id: a.id, kind: a.kind, target: a.target, law: a.law, u: a.u * ECO, text: a.text, score: a.score });
   // ciencia, sombras y diplomacia (fase D4)
-  for (const a of [...tecMenu(g, f, t), ...spyMenu(g, f, t), ...dipMenu(g, f)])
+  for (const a of [...tecMenu(g, f, t), ...spyMenu(g, f, t), ...dipMenu(g, f), ...legMenu(g, f)])
     add({ id: a.id, kind: a.kind, target: 'target' in a ? a.target : undefined, arg: a.arg, u: a.u * ECO, text: a.text, score: a.score + 2 });
   add({ id: 'ahorrar', kind: 'ahorrar', text: 'ahorrar: no gastar este turno', score: 0.5 + t.codicia / 40 });
   return out;
@@ -425,6 +435,10 @@ function apply(g: GState, f: Rival, a: Act, vis: Set<string>, notes: string[]): 
     case 'paz':
     case 'embajada':
       return dipApply(g, f, { kind: a.kind, arg: a.arg }, notes);
+    case 'legion':
+    case 'asalto':
+    case 'guarnecer':
+      return legApply(g, f, { kind: a.kind, target: a.target, arg: a.arg });
     case 'ahorrar':
       return null;
   }
@@ -503,10 +517,12 @@ export function rivalsTurn(g: GState, vis: Set<string>): string[] {
     ))
       s.log = [...s.log, { turn: g.turn, text: `🗡 ${text}`, vis: false }].slice(-30);
     notes.push(...moveFleets(g, f, vis));
+    // legiones: marchas, desembarcos y combates terrestres
+    for (const text of legTurn(g, f, vis, notes)) s.log = [...s.log, { turn: g.turn, text, vis: false }].slice(-30);
     // en números rojos: desmantelan naves
     if (units(s.res) < 0 || Object.values(s.res).some((v) => (v ?? 0) < -10 * ECO)) {
       const p = fl(g)
-        .patrols.filter((x) => x.fac === f && !x.goal && !x.civil)
+        .patrols.filter((x) => x.fac === f && !x.goal && !x.civil && !x.leg)
         .sort((a, b) => b.str - a.str)[0];
       if (p) {
         if (p.hulls?.length) {
@@ -530,7 +546,7 @@ export function rivalsTurn(g: GState, vis: Set<string>): string[] {
       if (!text) continue;
       s.recent = [...(s.recent ?? []), a.kind].slice(-10);
       // lo secreto (agentes, proyectos, pactos y coaliciones) solo lo ve tu espía; las embajadas, todo el mundo
-      const secret = a.kind === 'espia' || a.kind === 'mision' || a.kind === 'tecno' || a.kind === 'pacto' || a.kind === 'coalicion';
+      const secret = a.kind === 'espia' || a.kind === 'mision' || a.kind === 'tecno' || a.kind === 'pacto' || a.kind === 'coalicion' || a.kind === 'asalto';
       const seen = !secret && ((!!a.target && vis.has(a.target)) || a.kind === 'investigar' || a.kind === 'embajada' || a.kind === 'guerra_ia' || (a.kind === 'paz' && text.startsWith('🕊')));
       s.log = [...s.log, { turn: g.turn, text, vis: seen }].slice(-30);
       if (seen && (a.kind === 'colonizar' || a.kind === 'astillero' || a.kind === 'aplastar' || text.startsWith('⚙'))) notes.push(`🏛 ${text}`);
@@ -680,6 +696,7 @@ export function empireSnapshot(g: GState, f: Rival) {
     tecnologia_propia: tecSnapshot(g, f),
     espionaje_contra_el_rey: spySnapshot(g, f),
     diplomacia: dipSnapshotAI(g, f),
+    ejercito: legSnapshot(g, f),
     en_guerra_con_los_anarquistas: !atPeace(f, g),
     plan_estrategico_en_curso: ag(g).plan[f]?.text ?? 'ninguno',
     anarquistas: { sistemas: ownSys(g, 'anarquia').length, poder_naval: fl(g).fleets.reduce((a, x) => a + armada(x), 0) },
@@ -698,7 +715,7 @@ export async function councilTurn(onDone?: (f: Rival) => void): Promise<void> {
     const menu = rivalMenu(g1, f);
     const r = await ask(
       `Estás en Warhammer 40.000, en la Gran Cruzada de The Anarchist Wind. Eres el CONSEJO DE MANDO de ${LEADER[f].name} (${LEADER[f].title}). Carácter: ${LEADER[f].persona}
-Gobiernas tu imperio entero: tesoro, guarniciones, flotas (qué clases de nave botas y adónde las mandas), astilleros, investigación, naves colonia, convoyes, proyectos de investigación propios, agentes secretos contra el Rey (robar oro o investigación, agitar a sus gobernadores, sabotear sus defensas; si los pillan estando en paz es un escándalo), diplomacia (pactos de no agresión, coaliciones contra el Rey, guerras y paces con los otros imperios, y embajadas al Rey proponiéndole tratados, tributos o ultimátums), leyes y gobernadores (si la lealtad de un sistema baja de 20 se subleva, no paga y en 10 turnos se independiza: aplácalo con oro, aplástalo con guarnición o flota, releva a los díscolos o cambia de ley; junto a los anarquistas sus ideas se contagian) y la logística (la mitad de lo que producen los sistemas alejados de tus astilleros espera a que un convoy lo recoja; tus naves civiles pueden ser interceptadas). Decide como lo haría tu personaje, según tus rasgos, tu agenda, tu rencor y tu plan estratégico. Cuida el tesoro: cada punto de fuerza de flota cuesta ${UPKEEP_STR} por turno de mantenimiento y si te quedas sin fondos desmantelas naves. Elige de 0 a ${MAX_ACTS} acciones de la lista (por su id, en el orden en que quieres pagarlas; solo se hacen las que puedas pagar) y da tu orden del día: 1 o 2 frases, en tu estilo, en español, sin nombres de personas reales.
+Gobiernas tu imperio entero: tesoro, guarniciones, flotas (qué clases de nave botas y adónde las mandas), astilleros, investigación, naves colonia, convoyes, proyectos de investigación propios, agentes secretos contra el Rey (robar oro o investigación, agitar a sus gobernadores, sabotear sus defensas; si los pillan estando en paz es un escándalo), legiones (se reclutan en sistemas con guarnición; necesitan una flota de guerra ociosa en su sistema que las escolte; asaltan sistemas libres, de imperios con los que estás en guerra o del Rey si estás en guerra con él; si hunden la escolta, la legión se pierde), diplomacia (pactos de no agresión, coaliciones contra el Rey, guerras y paces con los otros imperios, y embajadas al Rey proponiéndole tratados, tributos o ultimátums), leyes y gobernadores (si la lealtad de un sistema baja de 20 se subleva, no paga y en 10 turnos se independiza: aplácalo con oro, aplástalo con guarnición o flota, releva a los díscolos o cambia de ley; junto a los anarquistas sus ideas se contagian) y la logística (la mitad de lo que producen los sistemas alejados de tus astilleros espera a que un convoy lo recoja; tus naves civiles pueden ser interceptadas). Decide como lo haría tu personaje, según tus rasgos, tu agenda, tu rencor y tu plan estratégico. Cuida el tesoro: cada punto de fuerza de flota cuesta ${UPKEEP_STR} por turno de mantenimiento y si te quedas sin fondos desmantelas naves. Elige de 0 a ${MAX_ACTS} acciones de la lista (por su id, en el orden en que quieres pagarlas; solo se hacen las que puedas pagar) y da tu orden del día: 1 o 2 frases, en tu estilo, en español, sin nombres de personas reales.
 Responde SOLO con JSON: {"acciones":["id", ...],"orden_del_dia":"..."}`,
       { tu_personalidad: personaContext(g1, f), tu_imperio: empireSnapshot(g1, f), acciones_legales: menu.map((a) => ({ id: a.id, accion: ACT[a.kind].name, detalle: a.text, coste: a.cost })) },
     );
@@ -733,5 +750,6 @@ export function rivalIntel(g: GState, f: Rival) {
     tec: tecIntel(g, f),
     spy: spyIntel(g, f, spied),
     dipAI: dipIntelAI(g, f, spied),
+    legions: legIntel(g, f, spied, vis),
   };
 }

@@ -155,6 +155,7 @@ import { LEADER, leadersSpeak, pendingCalls, resolveDoctrines, unreadTalk, unwri
 import { commandAgents, pendingAgents } from './galaxia/agentes';
 import { councilTurn, fleetDesc, pendingCouncils } from './galaxia/rivales';
 import { LAW_NAME, loyaltyPush, REBEL_MAX as RIVAL_REBEL_MAX, rgov, rivalGov, rivalRebel } from './galaxia/rivgob';
+import { rleg } from './galaxia/rivleg';
 import { DecisionModals, type Delib } from './TurnoModals';
 import { adviseTurn, turboDone, wantsAdvice } from './galaxia/asesor';
 import TurboTutorial from './TurboTutorial';
@@ -1522,6 +1523,14 @@ function SystemPanel({
           {live && <LogisticaPanel g={g} s={s} />}
           {live && own !== 'anarquia' && <div className="text-[12px]">Guarnición: {'▮'.repeat(garrisonOf(g, s.id)) || 'ninguna'}</div>}
           {live && <RivalGovBox g={g} s={s} />}
+          {live &&
+            rleg(g)
+              .legions.filter((l) => l.at === s.id)
+              .map((l) => (
+                <div key={l.id} className="text-[12px] text-red-200">
+                  🪖 Legión {l.name} ({LEADER[l.fac].name}, poder {l.pow}){l.target ? ` en marcha hacia ${galaxy(g).byId[l.target].name}` : ' acuartelada'}
+                </div>
+              ))}
           {!b && <div className="text-[11px] text-slate-500">Pulsa un planeta, cinturón o anomalía en el mapa orbital para ver sus huecos de construcción.</div>}
           <div className="text-[11px] uppercase tracking-wider text-slate-400">Rutas</div>
           <div className="space-y-0.5">

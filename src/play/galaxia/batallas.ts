@@ -13,6 +13,7 @@ import { armyBonus, groundBonus } from './empireo';
 import type { BattleConfig } from '../battle';
 import { DEFAULT_MISSION, type PrimKey } from '../missions';
 import { docsOf } from './diplomacia';
+import { legionGarrison } from './rivleg';
 import { SCENARIOS } from '../battle';
 import { CRUSADE_MAPS, isCrusadeMap } from '../../data/crusadeMaps';
 import { SIEGE_IDS } from '../../data/siegeLegion';
@@ -127,7 +128,7 @@ function formationFor(g: GState, key: string, faction: string, tier: Tier): Form
 export function assaultForce(g: GState, sys: string): Force {
   const s = galaxy(g).byId[sys];
   const own = ownerOf(g, sys);
-  const gar = garrisonOf(g, sys);
+  const gar = garrisonOf(g, sys) + legionGarrison(g, sys); // las legiones rivales acuarteladas también defienden (fase D5)
   const fort = gar >= 5 || docsOf(own, g).includes('fortificacion');
   const tier: Tier = s.capital ? 'capital' : fort ? 'fortaleza' : gar >= 3 ? 'guarnicion' : 'escaramuza';
   const heavy = s.capital || gar >= 4;
