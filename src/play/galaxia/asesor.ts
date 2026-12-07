@@ -20,6 +20,7 @@ import { atPeace, LEADER, pendingCalls, RIVALS } from './diplomacia';
 import { pasosState } from './pasos';
 import { INTEL_COST, planKnown } from './agentes';
 import { other } from './gen';
+import { st as llamaSt } from './llama';
 
 export type Sev = 'urgente' | 'aviso' | 'idea';
 export type Go = { kind: 'sys' | 'fleet' | 'empireo' | 'comms' | 'pasos' | 'intel' | 'gobierno' | 'guerra'; id?: string };
@@ -330,6 +331,16 @@ async function ask(user: unknown, max = 450): Promise<string> {
   return String((await askRaw(user, max)).texto ?? '').trim();
 }
 const alertLines = (g: GState) => alerts(g).map((x) => `[${x.sev}] ${x.text}`);
+/** Lo que el Rey YA ha hecho: la Cogitadora no debe mandárselo otra vez. */
+function doneList(g: GState): string[] {
+  const out: string[] = [];
+  const chat = (llamaSt(g).chat ?? []).filter((m) => m.who === 'tu');
+  if (chat.length) out.push(`Ya ha hablado con la Señora de la Pira Vhorska (${chat.length} mensaje${chat.length > 1 ? 's' : ''}, el último en el turno ${chat[chat.length - 1].turn}).`);
+  for (const m of pol(g).missions.filter((x) => x.state === 'cumplida')) out.push(`Encargo cumplido y cobrado: «${m.title}».`);
+  for (const x of pasosState(g).filter((q) => q.done)) out.push(`Primeros pasos: «${x.p.title}» ${x.claimed ? 'hecho y cobrado' : 'hecho (falta cobrar la recompensa)'}.`);
+  return out;
+}
+const DONE_RULE = 'IMPORTANTE: "ya_hecho" es lo que el Rey ya hizo. No le mandes repetirlo ni le digas que lo haga (salvo cobrar una recompensa pendiente).';
 
 /** ¿Toca consejo este turno? Exhaustiva al principio; luego solo si hay algo urgente nuevo o cada 8 turnos. */
 export function wantsAdvice(g: GState): boolean {
@@ -351,6 +362,8 @@ export async function adviseTurn(notes: string[]): Promise<string> {
         ? 'PRINCIPIO DE CAMPAÑA: máximo 3 frases cortas y 50 palabras en total. Lo más importante que hacer este turno y por qué, concreto y con números. Nada de repasar todo: el Rey deja de escuchar al minuto.'
         : 'BREVE: una sola frase de máximo 25 palabras con lo más urgente o lo más rentable ahora mismo.',
       asuntos: alertLines(g0).slice(0, full ? 10 : 4),
+      ya_hecho: doneList(g0),
+      regla: DONE_RULE,
       lo_que_acaba_de_pasar: notes.slice(0, 12),
       estado_de_la_cruzada: galaxySnapshot(),
     },
@@ -386,6 +399,8 @@ export async function askCog(q: string): Promise<string> {
       pregunta_del_rey: q.slice(0, 500),
       conversacion: a0.chat.slice(-10).map((m) => `${m.who === 'rey' ? 'Rey' : 'Tú'}: ${m.text}`),
       asuntos: alertLines(g0).slice(0, 8),
+      ya_hecho: doneList(g0),
+      regla: DONE_RULE,
       estado_de_la_cruzada: galaxySnapshot(),
       instruccion:
         'Contesta a la pregunta directamente, en 2 a 5 frases. Si pregunta por reglas o la interfaz, explícalo con claridad. Si te habla de sí mismo, contéstale como la comisaria que le aprecia a su retorcida manera.',

@@ -435,6 +435,11 @@ export function logisticsTurn(g: GState): string[] {
       notes.push(`🗼 La atalaya de ${name(sys)} cae: el sistema ya tiene dueño.`);
       continue;
     }
+    // la guarnición prospecta el sistema: ya se puede construir en él con la nave de construcción
+    if (!isSurveyed(g, sys)) {
+      survey(g, sys, `La atalaya de ${name(sys)}`, notes);
+      notes.push(`🗼 La atalaya de ${name(sys)} ha prospectado el sistema: tu nave de construcción ya puede levantar allí estaciones mineras, prospección y centros disformes.`);
+    }
     const linked = gal.adj[sys].some((l) => l.kind !== 'salto' && net.has(other(l, sys)));
     let short = false;
     for (const [k, v] of Object.entries(WATCH_SUPPLY)) {

@@ -403,10 +403,12 @@ function GalaxyMap({
       {/* todas las facciones con mundos (la Llama Negra incluida); la tuya, encima */}
       {(['imperio', 'tau', 'orkos', 'llama', 'anarquia'] as const).map((f) => {
         const ownerSeen = (id: string) => (ex.has(id) ? (vis.has(id) ? ownerOf(g, id) : g.known[id]) : undefined);
-        const mine = gal.systems.filter((s) => ownerSeen(s.id) === f);
+        // tu influencia incluye atalayas y puestos avanzados
+        const site = (id: string) => f === 'anarquia' && ownerSeen(id) === 'libre' && (!!lg(g).watch[id] || !!lg(g).posts[id]);
+        const mine = gal.systems.filter((s) => ownerSeen(s.id) === f || site(s.id));
         if (!mine.length) return null;
         const set = new Set(mine.map((s) => s.id));
-        const rad = (s: Sys) => 46 + Math.min(6, garrisonOf(g, s.id)) * 3 + (s.capital ? 34 : 0);
+        const rad = (s: Sys) => (site(s.id) ? 36 : 46 + Math.min(6, garrisonOf(g, s.id)) * 3 + (s.capital ? 34 : 0));
         const links = gal.lanes.filter((l) => l.kind !== 'salto' && set.has(l.a) && set.has(l.b));
         // huecos entre vecinos: triángulos y cuadriláteros de sistemas propios conectados
         const nbOf = (id: string) => gal.adj[id].filter((l) => l.kind !== 'salto' && set.has(other(l, id))).map((l) => other(l, id));
@@ -552,13 +554,22 @@ function GalaxyMap({
           </g>
         );
       })}
-      {/* rumbo de la flota elegida */}
+      {/* rumbos de tus flotas: siempre a la vista hasta que llegan (la elegida, más viva) */}
       {fleets
-        .filter((f) => f.id === fleetSel && f.path.length)
+        .filter((f) => f.path.length)
+        .sort((a, b) => Number(a.id === fleetSel) - Number(b.id === fleetSel))
         .map((f) => {
           const q = fleetPos(g, f);
+          const sel = f.id === fleetSel;
+          const end = gal.byId[f.path[f.path.length - 1]];
           const pts = [q, ...f.path.map((id) => gal.byId[id])].map((v) => `${v.x},${v.y}`).join(' ');
-          return <polyline key="ruta" points={pts} fill="none" stroke="#fde68a" strokeWidth={2 * k} strokeDasharray={`${5 * k} ${4 * k}`} opacity={0.9} style={{ pointerEvents: 'none' }} />;
+          const col = f.convoy ? '#7dd3fc' : '#fde68a';
+          return (
+            <g key={`ruta${f.id}`} style={{ pointerEvents: 'none' }} opacity={sel ? 0.95 : 0.5}>
+              <polyline points={pts} fill="none" stroke={col} strokeWidth={(sel ? 2 : 1.3) * k} strokeDasharray={`${5 * k} ${4 * k}`} />
+              <circle cx={end.x} cy={end.y} r={(sel ? 9 : 7) * k} fill="none" stroke={col} strokeWidth={1.2 * k} />
+            </g>
+          );
         })}
       {/* patrullas enemigas a la vista */}
       {patrols.map((p) => {
@@ -645,6 +656,39 @@ function GalaxyMap({
             {f.wait && (
               <text x={z} y={z} fontSize={10 * m} style={{ pointerEvents: 'none' }}>
                 ⏸
+              </text>
+            )}
+          </g>
+        );
+      })}
+      {/* obras en curso sobre cada sistema (encima de las flotas para que se vean) */}
+      {gal.systems.map((s) => {
+        if (!ex.has(s.id)) return null;
+        const own = vis.has(s.id) ? ownerOf(g, s.id) : (g.known[s.id] ?? 'libre');
+        const r = (s.capital ? 9 : 6) * Math.max(0.55, k);
+
+        // obras en curso en el sistema: edificios, puestos/atalayas y gradas del astillero
+        const jobs = jobsQueue(g).filter((j) => j.sys === s.id);
+        const works = lg(g).works.filter((w) => w.sys === s.id);
+        const yq = own === 'anarquia' ? (fl(g).yards[s.id]?.queue ?? []) : [];
+        const n = jobs.length + works.length + yq.length;
+        if (!n) return null;
+        const tip = [
+          ...jobs.map((j) => `${INST[j.k].sign} ${INST[j.k].name}${j.lvl > 1 ? ` nv ${j.lvl}` : ''} · ${jobWaiting(g, j) ? 'en cola' : `${j.left} t`}`),
+          ...works.map((w) => `🏗 ${w.kind === 'avanzada' ? 'Puesto de avanzada' : w.kind === 'puesto' ? 'Puesto de investigación' : 'Atalaya'} · ${w.left} t`),
+          ...yq.map((b, i) => `⚓ ${SHIPS[b.cls].name} · ${i < (fl(g).yards[s.id]?.lvl ?? 1) ? `${b.left} t` : 'en cola'}`),
+        ].join('\n');
+        const m = Math.max(0.6, k);
+        return (
+          <g key={`obra${s.id}`} transform={`translate(${s.x - r - 3 * m} ${s.y - r - 3 * m})`}>
+            <title>{`Obras en ${s.name}:\n${tip}`}</title>
+            <circle r={6.5 * m} fill="#451a03" stroke="#f59e0b" strokeWidth={1 * k} />
+            <text y={3 * m} fontSize={8 * m} textAnchor="middle">
+              ⚒
+            </text>
+            {n > 1 && (
+              <text x={6 * m} y={-4 * m} fontSize={7 * m} fill="#fde68a" fontWeight="bold">
+                {n}
               </text>
             )}
           </g>
