@@ -11,7 +11,7 @@ import { ECO, fmt, x100 } from './escala';
 import { other, rng, type Fac, type Lane } from './gen';
 import { batteryHp, troopCostMult } from './obras';
 import { atPeace, docsOf, fortBonus, laneEase, swarmMult } from './diplomacia';
-import { alarmCut, alarmMult, cargoMult, foeLevel, navalBonus, shipCostMult, speedMult, threatDecay } from './empireo';
+import { emp, alarmCut, alarmMult, cargoMult, foeLevel, navalBonus, shipCostMult, speedMult, threatDecay } from './empireo';
 import { lessMult } from './tecnologia';
 import { bagText, canPay, canPayAt, galaxy, GRES, lackAt, payAt, stockOf, log, ownerOf, pay, save, type GRes, type GState, gstate, GRES_INFO } from './estado';
 import { eco, hasColony, network, putAt, spareOf, wantOf } from './economia';
@@ -488,24 +488,36 @@ export function moveFleet(id: string, to: string): string | null {
   save();
   return null;
 }
+/** Saltos por turno en territorio amigo (tus sectores y los de la Llama): 1, 2 con Hipervías, 3 con Hipervías mayores. */
+export function hyperLvl(g: GState): number {
+  const t = emp(g).techs;
+  return t.includes('hipervias_mayores') ? 3 : t.includes('hipervias') ? 2 : 1;
+}
+export const friendlyLane = (g: GState, l: { a: string; b: string }) => [l.a, l.b].every((id) => ['anarquia', 'llama'].includes(ownerOf(g, id)));
+/** Turnos que cuesta cruzar una ruta: 1 salto por turno (2 turnos si la ruta es más larga que la velocidad de la flota); por territorio amigo, las hipervías lo dividen. */
+export function laneCost(g: GState, f: Fleet, l: Lane): number {
+  const base = l.len > speedOf(f) ? 2 : 1;
+  return friendlyLane(g, l) ? base / hyperLvl(g) : base;
+}
+const EPS = 1e-6;
 /** Turnos que tardará la flota en recorrer su ruta (o `path`), con el mismo avance que endTurn. */
 export function etaTurns(g: GState, f: Fleet, path: string[] = f.path): number {
-  const sp = speedOf(f);
   if (!path.length) return 0;
-  if (sp <= 0) return Infinity;
+  if (speedOf(f) <= 0) return Infinity;
   let at = f.at;
   let prog = f.prog;
   let turns = 0;
   const left = [...path];
   while (left.length && turns < 999) {
     turns++;
-    let budget = sp;
-    while (budget > 0 && left.length) {
+    let budget = 1;
+    while (budget > EPS && left.length) {
       const l = laneBetween(g, at, left[0]);
       if (!l) return turns;
-      const rest = l.len - prog;
-      if (budget < rest) {
-        prog += budget;
+      const c = laneCost(g, f, l);
+      const rest = (1 - prog / l.len) * c;
+      if (budget < rest - EPS) {
+        prog += (budget / c) * l.len;
         break;
       }
       budget -= rest;
@@ -848,9 +860,9 @@ export function fleetsTurn(g: GState): string[] {
       f.path = pathFor(g, f, there) ?? [];
     };
     convoyStep();
-    let budget = speedOf(f);
+    let budget = 1; // un turno: cada ruta cuesta laneCost turnos
     f.wait = undefined;
-    while (budget > 0 && f.path.length) {
+    while (budget > EPS && f.path.length) {
       const l = laneBetween(g, f.at, f.path[0]);
       if (!l) {
         f.path = [];
@@ -861,9 +873,10 @@ export function fleetsTurn(g: GState): string[] {
         f.wait = `Amenaza ${l.danger} en la ruta a ${gal.byId[f.path[0]].name} y solo ${armada(f)} de Armada: los cargueros no zarpan sin escolta. Únele naves de combate.`;
         break;
       }
-      const rest = l.len - f.prog;
-      if (budget < rest) {
-        f.prog += budget;
+      const c = laneCost(g, f, l);
+      const rest = (1 - f.prog / l.len) * c;
+      if (budget < rest - EPS) {
+        f.prog += (budget / c) * l.len;
         break;
       }
       budget -= rest;

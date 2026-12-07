@@ -106,6 +106,7 @@ import {
   speedOf,
   splitFleet,
   splitShips,
+  hyperLvl,
   etaTurns,
   formFrom,
   stopFleet,
@@ -2062,7 +2063,11 @@ function FleetPanel({
       <div className="grid grid-cols-2 gap-x-3 text-[11px] text-slate-300">
         <div>⚔ Armada {armada(f)}</div>
         <div title="Índice de supresión de piratería: suma el de cada nave de batalla. Protege el sistema donde está y, a medias, a sus vecinos.">☠ Supresión {fleetSupp(f)}</div>
-        <div>➤ Velocidad {speedOf(f)}</div>
+        <div
+          title={`Las flotas avanzan 1 salto por turno. Una ruta más larga que la velocidad de la flota (${speedOf(f)}) cuesta 2 turnos. Por tus sectores y los de la Llama: ${hyperLvl(g)} salto${hyperLvl(g) > 1 ? 's' : ''} por turno${hyperLvl(g) < 3 ? ' (más con Hipervías, en Logística)' : ''}.`}
+        >
+          ➤ 1 salto/turno{hyperLvl(g) > 1 ? ` · ${hyperLvl(g)} en casa` : ''} <span className="text-slate-500">(vel. {speedOf(f)})</span>
+        </div>
         {cargoCap(f) > 0 && (
           <div className="col-span-2">
             📦 Bodega {fmt(cargoOf(f))}/{fmt(cargoCap(f))} {cargoOf(f) ? `(${resText(f.cargo)})` : ''}
