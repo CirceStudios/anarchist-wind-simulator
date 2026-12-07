@@ -510,6 +510,13 @@ export const hasOwnInfra = (g: GState, sys: string, body: string) => instOf(g, s
 export const needsShip = (g: GState, j: { sys: string; body: string }) => !hasOwnInfra(g, j.sys, j.body);
 /** ¿Está parada esta obra por falta de nave de construcción? */
 export const jobStalled = (g: GState, j: { sys: string; body: string }) => needsShip(g, j) && !buildersAt(g, j.sys);
+/** ¿Espera turno? Cada planeta (o cuerpo) levanta un solo edificio a la vez: el resto aguarda en cola. */
+export const jobWaiting = (g: GState, j: Job) => queueOf(g).find((x) => x.sys === j.sys && x.body === j.body) !== j;
+/** Puesto en la cola de su planeta (0 = en obras). */
+export const jobPlace = (g: GState, j: Job) =>
+  queueOf(g)
+    .filter((x) => x.sys === j.sys && x.body === j.body)
+    .indexOf(j);
 export const instOf = (g: GState, sys: string, body: string) => eco(g).inst[key(sys, body)] ?? [];
 export const levelCost = (d: InstDef, lvl: number): Bag => Object.fromEntries(Object.entries(d.cost).map(([k, v]) => [k, (v ?? 0) * lvl])) as Bag;
 export const queueOf = (g: GState) => (eco(g).queue ??= []);
@@ -615,10 +622,11 @@ function advanceJobs(g: GState, notes: string[]) {
   const done: Job[] = [];
   for (const [sys, jobs] of Object.entries(bySys)) {
     if (ownerOf(g, sys) !== 'anarquia') continue;
-    // los mundos con colonia construyen solos; el resto, una obra por nave de construcción en órbita
-    for (const j of jobs.filter((x) => !needsShip(g, x))) if (--j.left <= 0) done.push(j);
+    // un solo edificio a la vez por planeta; los mundos con colonia construyen solos y el resto, una obra por nave de construcción
+    const active = jobs.filter((x) => !jobWaiting(g, x));
+    for (const j of active.filter((x) => !needsShip(g, x))) if (--j.left <= 0) done.push(j);
     const n = buildersAt(g, sys);
-    for (const j of jobs.filter((x) => needsShip(g, x)).slice(0, n)) if (--j.left <= 0) done.push(j);
+    for (const j of active.filter((x) => needsShip(g, x)).slice(0, n)) if (--j.left <= 0) done.push(j);
   }
   for (const j of done) {
     const list = (eco(g).inst[key(j.sys, j.body)] ??= []);

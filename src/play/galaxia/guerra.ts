@@ -9,7 +9,7 @@
 import { bagText, canPay, canPayAt, galaxy, lackAt, payAt, gstate, log, ownerOf, pay, save, type GRes, type GState } from './estado';
 import { ECO, x100 } from './escala';
 import { eco } from './economia';
-import { fl, fleetById, moveFleet, troopCap, type Fleet } from './flotas';
+import { fl, fleetById, moveFleet, recruitBlock as recruitBlockSquad, troopCap, troopCost, TROOP_LABOR, type Fleet } from './flotas';
 import { obras } from './obras';
 import { ANARCHIST_WIND_UNITS } from '../../data/anarchistWindArmy';
 import { SIEGE_UNITS } from '../../data/siegeLegion';
@@ -48,6 +48,7 @@ export interface Legion {
   at?: string; // sistema donde está (guarnición o Roca Negra)
   fleet?: string; // flota que la lleva
   recruited: boolean;
+  training?: number; // turnos que le quedan en los cuarteles
 }
 export interface Entry {
   uid: string;
@@ -60,6 +61,12 @@ interface GuState {
   def: Record<string, Partial<Record<DefKind, number>>>;
   legions: Legion[];
   next: number;
+  barr?: Barracks;
+}
+/** Cuarteles de Roca Negra: forman escuadras y legiones; cada nivel entrena una a la vez. */
+export interface Barracks {
+  lvl: number;
+  queue: { kind: 'escuadra' | 'legion'; id?: string; left: number; total: number }[];
 }
 export function gu(g: GState): GuState {
   const e = g as GState & { gu?: GuState };
@@ -452,14 +459,90 @@ export function recruitBlock(g: GState, l: Legion): string | null {
 export const recruitLegion = (id: string) =>
   edit((g) => {
     const l = legionById(g, id)!;
-    const why = recruitBlock(g, l);
+    const why = recruitBlock(g, l) ?? barrBlock(g);
     if (why) return why;
     pay(g, legionCost(l));
     eco(g).labor -= legionLabor(l);
-    l.recruited = true;
-    l.at = galaxy(g).home;
-    log(g, 'sistema', `⚔ ${l.name} (${legionPts(l)} pts) jura la causa en Roca Negra.`);
+    l.recruited = true; // ya no se puede editar: está en los cuarteles
+    const t = legionTurns(l);
+    l.training = t;
+    barr(g).queue.push({ kind: 'legion', id: l.id, left: t, total: t });
+    log(g, 'sistema', `⚔ ${l.name} (${legionPts(l)} pts) entra en los cuarteles de Roca Negra.`);
   });
+
+// ───────── cuarteles ─────────
+export const BARR_MAX = 3;
+export const BARR_COST: Bag[] = [{}, {}, { ceramita: 25, armas: 10 }, { ceramita: 50, armas: 20, adamantium: 8 }].map((b) => x100(b));
+export const BARR_LABOR = [0, 0, 3, 5].map((n) => n * ECO);
+export const barr = (g: GState): Barracks => (gu(g).barr ??= { lvl: 1, queue: [] });
+/** Lo que admite la cola de los cuarteles (entrenan a la vez tantos como su nivel). */
+export const barrQueueMax = (lvl: number) => lvl * 3;
+export const SQUAD_TURNS = 1;
+/** Turnos de instrucción de una legión: 1 más 1 por cada 500 puntos. */
+export const legionTurns = (l: Legion) => 1 + legionSquads(l);
+export function barrBlock(g: GState): string | null {
+  const b = barr(g);
+  return b.queue.length >= barrQueueMax(b.lvl) ? `La cola de los cuarteles está llena (${barrQueueMax(b.lvl)}): amplíalos.` : null;
+}
+export function barrUpBlock(g: GState): string | null {
+  const lvl = barr(g).lvl + 1;
+  if (lvl > BARR_MAX) return 'Los cuarteles ya están al máximo.';
+  if (eco(g).labor < BARR_LABOR[lvl]) return `Necesitas ${BARR_LABOR[lvl].toLocaleString('es-ES')} de mano de obra libre.`;
+  return canPay(g, BARR_COST[lvl]) ? null : `Necesitas ${bagText(BARR_COST[lvl])}.`;
+}
+export function upgradeBarracks(): string | null {
+  const g = gstate();
+  if (!g) return 'No hay cruzada.';
+  const why = barrUpBlock(g);
+  if (why) return why;
+  const lvl = barr(g).lvl + 1;
+  pay(g, BARR_COST[lvl]);
+  eco(g).labor -= BARR_LABOR[lvl];
+  barr(g).lvl = lvl;
+  log(g, 'sistema', `🏰 Cuarteles de Roca Negra ampliados a nivel ${lvl}.`);
+  save();
+  return null;
+}
+/** Encarga una escuadra a los cuarteles (se paga ya; sale al terminar la instrucción). */
+export function trainSquad(): string | null {
+  const g = gstate();
+  if (!g) return 'No hay cruzada.';
+  const why = recruitBlockSquad(g) ?? barrBlock(g);
+  if (why) return why;
+  pay(g, troopCost());
+  eco(g).labor -= TROOP_LABOR;
+  barr(g).queue.push({ kind: 'escuadra', left: SQUAD_TURNS, total: SQUAD_TURNS });
+  save();
+  return null;
+}
+function barracksTurn(g: GState, notes: string[]) {
+  const b = barr(g);
+  if (ownerOf(g, galaxy(g).home) !== 'anarquia') return;
+  for (const q of b.queue.slice(0, b.lvl)) q.left -= 1;
+  const done = b.queue.filter((q) => q.left <= 0);
+  b.queue = b.queue.filter((q) => q.left > 0);
+  for (const q of b.queue)
+    if (q.kind === 'legion') {
+      const l = legionById(g, q.id!);
+      if (l) l.training = q.left;
+    }
+  let squads = 0;
+  for (const q of done) {
+    if (q.kind === 'escuadra') squads++;
+    else {
+      const l = legionById(g, q.id!);
+      if (!l) continue;
+      l.training = undefined;
+      l.at = galaxy(g).home;
+      notes.push(`⚔ ${l.name} (${legionPts(l)} pts) sale de los cuarteles y jura la causa en Roca Negra.`);
+      log(g, 'sistema', `⚔ ${l.name} lista en Roca Negra.`);
+    }
+  }
+  if (squads) {
+    fl(g).troops += squads;
+    notes.push(`🪖 ${squads} escuadra${squads > 1 ? 's' : ''} sale${squads > 1 ? 'n' : ''} de los cuarteles de Roca Negra.`);
+  }
+}
 
 // ───────── embarque (protocolo del PDF) ─────────
 export const freeRoom = (f: Fleet) => troopCap(f) - f.troops;
@@ -508,6 +591,7 @@ export function legionArmy(g: GState, f: Fleet): string[] {
 /** Fin de turno: legiones perdidas con su transporte y guarniciones de mundos caídos. */
 export function guerraTurn(g: GState): string[] {
   const notes: string[] = [];
+  barracksTurn(g, notes);
   const s = gu(g);
   for (const l of [...s.legions]) {
     if (l.fleet && !fleetById(g, l.fleet)) {

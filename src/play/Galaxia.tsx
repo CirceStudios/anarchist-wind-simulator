@@ -8,12 +8,12 @@ import Tour, { type TourStep } from './Tour';
 import LogisticaPanel from './LogisticaPanel';
 import GobiernoPanel from './GobiernoPanel';
 import { pol, writeAssembly } from './galaxia/politica';
-import { legionArmy } from './galaxia/guerra';
+import { barr, barrBlock, barrQueueMax, barrUpBlock, BARR_COST, BARR_LABOR, BARR_MAX, gu, legionArmy, SQUAD_TURNS, trainSquad, upgradeBarracks } from './galaxia/guerra';
 import GuerraPanel from './GuerraPanel';
 import Foto, { ShipBadge } from './Foto';
 import InformeSituacion from './InformeSituacion';
 import { FleetWar, GuarnicionBox, YardTemplates } from './GuerraBits';
-import { fleetSupp, knownSite, lg, piracy, SCI_SCAN, SUPP } from './galaxia/logistica';
+import { fleetSupp, isSite, knownSite, lg, piracy, SCI_SCAN, SUPP } from './galaxia/logistica';
 import Templo from './Templo';
 import { onTemple, restartCrusade, temple } from './templo';
 import { GH, GW, other, PHENOMENA, PLANET_TYPES, type Body, type Lane, type Sys } from './galaxia/gen';
@@ -64,7 +64,7 @@ import {
   orderShip,
   PATROL_COLOR,
   PATROL_NAME,
-  recruit,
+  yardQueueMax,
   recruitBlock,
   setConvoy,
   setMode,
@@ -154,6 +154,8 @@ import {
   inhospito,
   isSurveyed,
   jobStalled,
+  jobPlace,
+  jobWaiting,
   warpSpot,
   buildTurns,
   CAT_NAME,
@@ -769,6 +771,11 @@ function SlotGrid({ g, s, b, have, setMsg }: { g: GState; s: Sys; b: Body; have:
     <div className="space-y-1 border-t border-white/10 pt-1">
       <div className="flex items-center text-[11px] text-slate-400">
         Huecos {have.length + fresh.length}/{slots}
+        {jobs.length > 1 && (
+          <span className="ml-1 text-amber-300" title="Cada planeta levanta un solo edificio a la vez">
+            · 1 obra a la vez ({jobs.length - 1} en cola)
+          </span>
+        )}
         {own ? (
           <span className="ml-auto text-emerald-300" title="Los mundos con colonia construyen con su propia infraestructura">
             🏙 infraestructura propia: no necesita nave
@@ -791,7 +798,7 @@ function SlotGrid({ g, s, b, have, setMsg }: { g: GState; s: Sys; b: Body; have:
               <div className="truncate text-[9px] text-emerald-100">{d.name}</div>
               <div className="text-[9px] text-slate-400">nv {i.lvl}</div>
               {job ? (
-                <div className="text-[9px] text-amber-300">⏳ {job.left}t</div>
+                <div className="text-[9px] text-amber-300">{jobWaiting(g, job) ? `🕒 en cola #${jobPlace(g, job)}` : `⏳ ${job.left}t`}</div>
               ) : i.lvl < maxLvl(i.k) ? (
                 <button
                   disabled={!!why}
@@ -818,9 +825,7 @@ function SlotGrid({ g, s, b, have, setMsg }: { g: GState; s: Sys; b: Body; have:
           <div key={j.id} className="rounded border border-amber-600/50 bg-amber-950/30 p-1 text-center" title={`${INST[j.k].name}: en obras`}>
             <Foto dir="edificios" k={j.k} sign={<span className="text-[16px]">{INST[j.k].sign}</span>} name={INST[j.k].name} className="mx-auto h-9 w-full opacity-60" />
             <div className="truncate text-[9px] text-amber-100">{INST[j.k].name}</div>
-            <div className="text-[9px] text-amber-300">
-              ⏳ {j.left}/{j.total}t
-            </div>
+            <div className="text-[9px] text-amber-300">{jobWaiting(g, j) ? `🕒 en cola #${jobPlace(g, j)}` : `⏳ ${j.left}/${j.total}t`}</div>
           </div>
         ))}
         {Array.from({ length: free }, (_, i) => (
@@ -890,7 +895,8 @@ function ResourceBar({ g, onSys }: { g: GState; onSys: (id: string) => void }) {
   const econ = economy(g);
   const gal = galaxy(g);
   const q = jobsQueue(g);
-  const yards = Object.entries(fl(g).yards).flatMap(([sys, y]) => (ownerOf(g, sys) === 'anarquia' ? y.queue.map((b, i) => ({ sys, cls: b.cls, left: b.left, i })) : []));
+  const yards = Object.entries(fl(g).yards).flatMap(([sys, y]) => (ownerOf(g, sys) === 'anarquia' ? y.queue.map((b, i) => ({ sys, cls: b.cls, left: b.left, i, wait: i >= y.lvl })) : []));
+  const bq = barr(g).queue.map((x, i) => ({ ...x, i, wait: i >= barr(g).lvl }));
   const pop = mineSys(g).reduce((a, s_) => a + s_.bodies.reduce((x, b) => x + (b.pop || 0), 0), 0);
   return (
     <div
@@ -980,7 +986,7 @@ function ResourceBar({ g, onSys }: { g: GState; onSys: (id: string) => void }) {
         data-tour="cola"
         className={`shrink-0 whitespace-nowrap rounded px-2 py-0.5 font-bold ${q.length + yards.length ? 'text-amber-200 hover:bg-amber-950/50' : 'text-slate-500 hover:bg-white/5'}`}
       >
-        ⚒ Obras {q.length + yards.length} ▾
+        ⚒ Obras {q.length + yards.length + bq.length} ▾
       </button>
       {open &&
         createPortal(
@@ -990,6 +996,7 @@ function ResourceBar({ g, onSys }: { g: GState; onSys: (id: string) => void }) {
             {q.map((j) => {
               const b = gal.byId[j.sys].bodies.find((x) => x.id === j.body);
               const n = !jobStalled(g, j);
+              const w = jobWaiting(g, j);
               return (
                 <div key={j.id} className="mb-1 flex items-center gap-2 rounded border border-white/10 bg-white/[0.03] px-2 py-1 text-[12px]">
                   <span className="text-[15px]">{INST[j.k].sign}</span>
@@ -1000,7 +1007,9 @@ function ResourceBar({ g, onSys }: { g: GState; onSys: (id: string) => void }) {
                       <div className="h-full bg-amber-500" style={{ width: `${(100 * (j.total - j.left)) / j.total}%` }} />
                     </div>
                   </button>
-                  <span className={`whitespace-nowrap font-mono text-[11px] ${n ? 'text-amber-200' : 'text-red-300'}`}>{n ? `${j.left} turno${j.left > 1 ? 's' : ''}` : '⏸ sin nave'}</span>
+                  <span className={`whitespace-nowrap font-mono text-[11px] ${n ? 'text-amber-200' : 'text-red-300'}`}>
+                    {w ? `🕒 en cola #${jobPlace(g, j)}` : n ? `${j.left} turno${j.left > 1 ? 's' : ''}` : '⏸ sin nave'}
+                  </span>
                   <button onClick={() => cancelJob(j.id)} title="Cancelar (recuperas la mitad)" className="text-[11px] text-slate-500 hover:text-red-300">
                     ✕
                   </button>
@@ -1013,17 +1022,58 @@ function ResourceBar({ g, onSys }: { g: GState; onSys: (id: string) => void }) {
                 <span className="flex-1">
                   {SHIPS[y.cls].name} <span className="text-slate-400">· astillero de {gal.byId[y.sys].name}</span>
                 </span>
-                <span className="font-mono text-[11px] text-amber-200">
-                  {y.left} turno{y.left > 1 ? 's' : ''}
+                <span className="font-mono text-[11px] text-amber-200">{y.wait ? '🕒 esperando grada' : `${y.left} turno${y.left > 1 ? 's' : ''}`}</span>
+              </div>
+            ))}
+            {bq.map((x) => (
+              <div key={`b${x.i}`} className="mb-1 flex items-center gap-2 rounded border border-white/10 bg-white/[0.03] px-2 py-1 text-[12px]">
+                <span className="text-[15px]">🏰</span>
+                <span className="flex-1">
+                  {x.kind === 'escuadra' ? 'Escuadra' : (gu(g).legions.find((l) => l.id === x.id)?.name ?? 'Legión')} <span className="text-slate-400">· cuarteles de Roca Negra</span>
                 </span>
+                <span className="font-mono text-[11px] text-amber-200">{x.wait ? '🕒 en cola' : `${x.left} turno${x.left > 1 ? 's' : ''}`}</span>
               </div>
             ))}
             <div className="mt-1 text-[11px] text-slate-500">
-              Las obras planetarias solo avanzan con una nave de construcción parada en su sistema (una obra por nave). Las naves se botan en el astillero.
+              Cada planeta levanta un edificio a la vez (el resto espera en cola). Sin colonia, hace falta una nave de construcción en órbita (una obra por nave). Cada astillero bota una nave por
+              nivel a la vez, y los cuarteles forman una unidad por nivel.
             </div>
           </div>,
           document.body,
         )}
+    </div>
+  );
+}
+
+/** Cuarteles de Roca Negra: nivel, cola y ampliación. */
+function BarracksRow({ g, setMsg }: { g: GState; setMsg: (m: string) => void }) {
+  const b = barr(g);
+  const up = barrUpBlock(g);
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-[11px]" data-tour="cuarteles">
+      <span>
+        🏰 Cuarteles nv <b>{b.lvl}</b>: forman {b.lvl} a la vez · cola {b.queue.length}/{barrQueueMax(b.lvl)}
+        {b.queue.length > 0 && (
+          <span className="text-amber-200">
+            {' '}
+            ·{' '}
+            {b.queue
+              .slice(0, b.lvl)
+              .map((x) => `${x.kind === 'escuadra' ? 'escuadra' : 'legión'} ${x.left}t`)
+              .join(', ')}
+          </span>
+        )}
+      </span>
+      {b.lvl < BARR_MAX && (
+        <button
+          disabled={!!up}
+          title={up ?? ''}
+          onClick={() => (sfx.click('build'), setMsg(upgradeBarracks() ?? `🏰 Cuarteles ampliados a nivel ${b.lvl}.`))}
+          className="ml-auto rounded border border-red-500/40 px-1.5 text-red-100 hover:bg-red-900/50 disabled:opacity-35"
+        >
+          ⬆ ampliar ({bagText(BARR_COST[b.lvl + 1])}, {fmt(BARR_LABOR[b.lvl + 1])} 👥)
+        </button>
+      )}
     </div>
   );
 }
@@ -1458,7 +1508,7 @@ function Yard({ g, s, onFleet }: { g: GState; s: Sys; onFleet: (id: string) => v
   if (!site && !home) return null;
   const y = fl(g).yards[s.id];
   const yb = yardBlock(g, s.id);
-  const rb = recruitBlock(g);
+  const rb = recruitBlock(g) ?? barrBlock(g);
   return (
     <div data-tour="yard" className="space-y-1 rounded-lg border border-sky-700/30 bg-sky-950/20 p-1.5 text-[12px]">
       {site && (
@@ -1477,7 +1527,29 @@ function Yard({ g, s, onFleet }: { g: GState; s: Sys; onFleet: (id: string) => v
               </button>
             )}
           </div>
-          {y?.queue.length ? <div className="text-[11px] text-slate-300">En grada: {y.queue.map((b) => `${SHIPS[b.cls].name} (${b.left} t)`).join(' · ')}</div> : null}
+          {y?.queue.length ? (
+            <div className="text-[11px] text-slate-300">
+              Gradas {Math.min(y.lvl, y.queue.length)}/{y.lvl}:{' '}
+              {y.queue
+                .slice(0, y.lvl)
+                .map((b) => `${SHIPS[b.cls].name} (${b.left} t)`)
+                .join(' · ')}
+              {y.queue.length > y.lvl && (
+                <span className="text-amber-300">
+                  {' '}
+                  · en cola:{' '}
+                  {y.queue
+                    .slice(y.lvl)
+                    .map((b) => SHIPS[b.cls].name)
+                    .join(', ')}
+                </span>
+              )}
+              <span className="text-slate-500">
+                {' '}
+                (cola {y.queue.length}/{yardQueueMax(y.lvl)})
+              </span>
+            </div>
+          ) : null}
           {lvl > 0 && (
             <div className="flex flex-wrap gap-1">
               {SHIP_ORDER.map((c) => {
@@ -1513,13 +1585,14 @@ function Yard({ g, s, onFleet }: { g: GState; s: Sys; onFleet: (id: string) => v
           <button
             disabled={!!rb}
             title={rb ?? ''}
-            onClick={() => setMsg(recruit() ?? 'Una escuadra más jura la causa.')}
+            onClick={() => setMsg(trainSquad() ?? `🏰 Escuadra a los cuarteles: sale en ${SQUAD_TURNS} turno.`)}
             className="ml-auto rounded border border-red-500/40 px-1.5 text-[11px] text-red-100 hover:bg-red-900/50 disabled:opacity-35"
           >
             ＋ reclutar ({bagText(troopCost())}, {fmt(TROOP_LABOR)} 👥)
           </button>
         </div>
       )}
+      {home && <BarracksRow g={g} setMsg={setMsg} />}
       {home && <EmbarkGuide g={g} sys={s.id} onFleet={onFleet} setMsg={setMsg} />}
       {msg && <div className="text-[11px] text-sky-200">{msg}</div>}
     </div>
@@ -1605,10 +1678,14 @@ function FleetPanel({
       </div>
       {dest && (
         <div className="text-amber-200">
-          ➤ Rumbo a {dest.name} ({f.path.length} salto{f.path.length > 1 ? 's' : ''}){f.convoy ? ` · convoy ${gal.byId[f.convoy.a].name} ⇄ Roca Negra` : ''}
+          ➤ Rumbo a {dest.name} ({f.path.length} salto{f.path.length > 1 ? 's' : ''}){f.convoy ? ` · convoy ${gal.byId[f.convoy.a].name} ⇄ ${gal.byId[f.convoy.b].name}` : ''}
         </div>
       )}
-      {!dest && f.convoy && <div className="text-amber-200">Convoy {gal.byId[f.convoy.a].name} ⇄ Roca Negra</div>}
+      {!dest && f.convoy && (
+        <div className="text-amber-200">
+          Convoy {gal.byId[f.convoy.a].name} ⇄ {gal.byId[f.convoy.b].name}
+        </div>
+      )}
       {f.wait && <div className="rounded border border-amber-600/40 bg-amber-950/30 p-1.5 text-amber-200">⏸ {f.wait}</div>}
       <div className="flex flex-wrap gap-1">
         <button
@@ -1623,7 +1700,7 @@ function FleetPanel({
           <button
             className={`${btn} border-yellow-500/50 text-yellow-200`}
             onClick={() => onAim('convoy')}
-            title="Elige un sistema tuyo aislado: el convoy irá y vendrá trayendo lo que se acumula allí"
+            title="Ruta libre: elige dos sectores tuyos (o atalayas y puestos); el convoy irá y vendrá llevando lo que a uno le sobra y al otro le falta"
           >
             📦 Convoy
           </button>
@@ -2011,7 +2088,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
   const [body, setBody] = useState<string | null>(null);
   const [lane, setLane] = useState<Lane | null>(null);
   const [fleet, setFleet] = useState<string | null>(null);
-  const [aim, setAim] = useState<{ id: string; kind: 'move' | 'convoy' } | null>(null);
+  const [aim, setAim] = useState<{ id: string; kind: 'move' | 'convoy'; a?: string } | null>(null);
   const [prep, setPrep] = useState<{ kind: BKind; fleet: string; patrol?: string } | null>(null);
   const [viewNaval, setViewNaval] = useState<NavalRecord | null>(null);
   const [intro, setIntro] = useState(false);
@@ -2078,9 +2155,18 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
   }, [menu, sys, lane, side, tour, aim, fleet]);
   const pick = (id: string) => {
     if (aim) {
-      const err = aim.kind === 'move' ? moveFleet(aim.id, id) : setConvoy(aim.id, id);
+      if (aim.kind === 'convoy' && !aim.a) {
+        if (ownerOf(g, id) !== 'anarquia' && !isSite(g, id)) return setNotes(['📦 El convoy une sectores tuyos, atalayas o puestos: elige uno de ellos.']);
+        setAim({ ...aim, a: id });
+        return;
+      }
+      if (aim.kind === 'convoy' && aim.a === id) return setNotes(['📦 Elige un segundo sector distinto del primero.']);
+      const err = aim.kind === 'move' ? moveFleet(aim.id, id) : setConvoy(aim.id, aim.a!, id);
       setAim(null);
-      setNotes([err ?? (aim.kind === 'move' ? `➤ Rumbo fijado a ${gal.byId[id].name}.` : `📦 Convoy entre ${gal.byId[id].name} y Roca Negra.`)]);
+      setNotes([
+        err ??
+          (aim.kind === 'move' ? `➤ Rumbo fijado a ${gal.byId[id].name}.` : `📦 Ruta de convoy ${gal.byId[aim.a!].name} ⇄ ${gal.byId[id].name}: llevará y traerá solo lo que sobra y lo que falta.`),
+      ]);
       return;
     }
     setFleet(null);
@@ -2638,7 +2724,12 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
 
           {aim && (
             <div className="absolute left-1/2 top-2 z-[7] -translate-x-1/2 rounded-lg border border-amber-500/60 bg-amber-950/90 px-3 py-1.5 text-[12px] text-amber-100 shadow-lg">
-              {aim.kind === 'move' ? '➤ Elige el destino de la flota en el mapa' : '📦 Elige el sistema tuyo de donde el convoy recogerá la carga'} ·{' '}
+              {aim.kind === 'move'
+                ? '➤ Elige el destino de la flota en el mapa'
+                : !aim.a
+                  ? '📦 Ruta libre: elige el primer sector del convoy'
+                  : `📦 ${gal.byId[aim.a].name} ⇄ … elige el segundo sector`}{' '}
+              ·{' '}
               <button onClick={() => setAim(null)} className="underline">
                 cancelar
               </button>

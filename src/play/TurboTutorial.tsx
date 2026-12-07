@@ -83,7 +83,7 @@ const STEPS: Step[] = [
   {
     title: 'El astillero',
     target: 'yard',
-    text: 'Cierra el Empíreo, vuelve a Roca Negra y busca el astillero. Encarga una nave: una nave colonia para fundar tu segundo mundo, naves de construcción para levantar edificios, corbetas para pelear, cargueros para mover recursos, naves científicas para estudiar la disformidad. Si diseñas plantillas en el Taller naval, aquí aparecen como botones con engranaje. Debajo verás cómo embarcar tropas: recluta escuadras, ten aquí una lanzadera de asalto y pulsa Embarcar.',
+    text: 'Cierra el Empíreo, vuelve a Roca Negra y busca el astillero. Encarga una nave: una nave colonia para fundar tu segundo mundo, naves de construcción para levantar edificios, corbetas para pelear, cargueros para mover recursos, naves científicas para estudiar la disformidad. Si diseñas plantillas en el Taller naval, aquí aparecen como botones con engranaje. Debajo verás cómo embarcar tropas: recluta escuadras, ten aquí una lanzadera de asalto y pulsa Embarcar. Cada astillero bota una nave por nivel a la vez y el resto espera en cola; los cuarteles de Roca Negra forman escuadras y legiones en unos turnos, también uno por nivel. Cada planeta levanta un solo edificio a la vez. Y los convoyes van por rutas libres: elige dos sectores tuyos cualesquiera.',
     base: queued,
     check: (g, _ui, b) => queued(g) > b,
   },

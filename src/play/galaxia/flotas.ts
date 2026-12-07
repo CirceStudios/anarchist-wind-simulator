@@ -213,6 +213,8 @@ export const TROOP_COST: Bag = x100({ armas: 6, alimentos: 6 });
 /** Coste de una escuadra (los cuarteles lo abaratan). */
 export const troopCost = (): Bag => Object.fromEntries(Object.entries(TROOP_COST).map(([k, v]) => [k, Math.max(1, Math.round((v ?? 0) * troopCostMult()))])) as Bag;
 export const TROOP_LABOR = 2 * ECO;
+/** Naves en cola que admite un astillero (en grada trabaja una por nivel). */
+export const yardQueueMax = (lvl: number) => lvl * 3;
 
 export interface Fleet {
   id: string;
@@ -386,7 +388,7 @@ export function shipBlock(g: GState, sys: string, cls: ShipCls): string | null {
   const d = SHIPS[cls];
   const y = fl(g).yards[sys];
   if (!y || y.lvl < d.yard) return `Necesita un astillero de nivel ${d.yard}.`;
-  if (y.queue.length >= y.lvl + 1) return 'La grada está llena.';
+  if (y.queue.length >= yardQueueMax(y.lvl)) return `La cola del astillero está llena (${yardQueueMax(y.lvl)}): amplía el astillero para más gradas.`;
   if (eco(g).labor < d.labor) return `Necesitas ${d.labor} de mano de obra para la tripulación.`;
   if (!canPayAt(g, sys, shipCost(cls))) return lackAt(g, sys, shipCost(cls));
   return null;
@@ -476,15 +478,17 @@ export function moveFleet(id: string, to: string): string | null {
   return null;
 }
 /** Convoy: va y viene entre un sector tuyo y Roca Negra; en cada extremo carga lo que sobra y el otro necesita (automático). */
-export function setConvoy(id: string, a: string): string | null {
+export function setConvoy(id: string, a: string, b_?: string): string | null {
   const g = gstate();
   if (!g) return 'No hay cruzada.';
   const f = fleetById(g, id);
   if (!f) return 'Esa flota ya no existe.';
   if (!cargoCap(f)) return 'Hace falta al menos un carguero.';
   if (ownerOf(g, a) !== 'anarquia' && !isSite(g, a)) return 'El otro extremo del convoy tiene que ser un sector tuyo, una atalaya o un puesto avanzado.';
-  const b = galaxy(g).home;
-  if (a === b) return 'Elige un sistema distinto de Roca Negra.';
+  const b = b_ ?? galaxy(g).home;
+  if (ownerOf(g, b) !== 'anarquia' && !isSite(g, b)) return 'Los dos extremos del convoy tienen que ser sectores tuyos, atalayas o puestos.';
+  if (a === b) return 'Elige dos sectores distintos.';
+  if (!pathFor(g, f, a) && f.at !== a) return 'No hay ruta hasta el primer extremo.';
   f.convoy = { a, b };
   f.wait = undefined;
   if (!f.prog) f.path = pathFor(g, f, a) ?? [];
@@ -705,7 +709,7 @@ export function fleetsTurn(g: GState): string[] {
   // astilleros
   for (const [sys, y] of Object.entries(s.yards)) {
     if (ownerOf(g, sys) !== 'anarquia') continue;
-    for (const b of y.queue) b.left -= 1;
+    for (const b of y.queue.slice(0, y.lvl)) b.left -= 1; // una nave por grada; las demás esperan
     for (const b of y.queue.filter((x) => x.left <= 0)) {
       const kind = SHIPS[b.cls].kind;
       const dock = s.fleets.find(

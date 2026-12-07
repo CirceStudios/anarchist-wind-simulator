@@ -23,6 +23,9 @@ import {
   legionSquads,
   newLegion,
   recruitBlock,
+  barr,
+  barrBlock,
+  legionTurns,
   recruitLegion,
   removeEntry,
   renameLegion,
@@ -91,7 +94,7 @@ export default function GuerraPanel({ g, onClose, onSys, onFleet }: { g: GState;
                   >
                     <b>{x.name}</b>
                     <div className="text-slate-400">
-                      {legionPts(x)}/{x.cap} pts · {x.recruited ? (x.fleet ? '🚀 embarcada' : `📍 ${x.at ? galaxy(g).byId[x.at].name : '—'}`) : '✎ borrador'}
+                      {legionPts(x)}/{x.cap} pts · {x.recruited ? (x.training ? '🏰 en cuarteles' : x.fleet ? '🚀 embarcada' : `📍 ${x.at ? galaxy(g).byId[x.at].name : '—'}`) : '✎ borrador'}
                     </div>
                   </button>
                 ))}
@@ -147,7 +150,7 @@ function LegionEditor({ g, l, run, onFleet }: { g: GState; l: Legion; run: (r: s
   const [embark, setEmbark] = useState<string | null>(null);
   const pts = legionPts(l);
   const errs = legionErrors(l);
-  const rb = recruitBlock(g, l);
+  const rb = recruitBlock(g, l) ?? barrBlock(g);
   const here = l.recruited && l.at ? transportsHere(g, l) : [];
   const near = l.recruited && l.at ? transportsNear(g, l) : [];
   return (
@@ -284,14 +287,19 @@ function LegionEditor({ g, l, run, onFleet }: { g: GState; l: Legion; run: (r: s
           <button
             disabled={!!rb}
             title={rb ?? ''}
-            onClick={() => run(recruitLegion(l.id), `⚔ ${l.name} jura la causa en Roca Negra.`)}
+            onClick={() => run(recruitLegion(l.id), `🏰 ${l.name} entra en los cuarteles de Roca Negra: lista en ${legionTurns(l)} turnos.`)}
             className="rounded bg-red-700 px-3 py-1 font-bold hover:bg-red-600 disabled:opacity-35"
           >
             Reclutar en Roca Negra
           </button>
           <span className="text-[12px] text-slate-400">
-            {bagText(legionCost(l))} · {fmt(legionLabor(l))} 👥
+            {bagText(legionCost(l))} · {fmt(legionLabor(l))} 👥 · 🏰 {legionTurns(l)} turnos de instrucción
           </span>
+        </div>
+      ) : l.training ? (
+        <div className="rounded border border-amber-700/40 bg-amber-950/20 p-2 text-[12px] text-amber-200">
+          🏰 En los cuarteles de Roca Negra:{' '}
+          {barr(g).queue.findIndex((q) => q.id === l.id) < barr(g).lvl ? `lista en ${l.training} turno${l.training > 1 ? 's' : ''}` : 'esperando plaza (amplía los cuarteles)'}.
         </div>
       ) : l.fleet ? (
         <div className="rounded border border-sky-700/40 bg-sky-950/20 p-2 text-[12px]">
