@@ -9,6 +9,7 @@
 //  · Intriga entre IAs: las facciones también se relacionan entre ellas; a veces se coaligan contra ti o se desangran.
 //  · Árboles de las facciones: cada vez que una facción sube de nivel tecnológico, DeepSeek elige su doctrina
 //    (de una lista cerrada) según cómo luches tú.
+import { freshBond, MEM_PROMPT, remember, settle, trivialPenalty, type Bond } from './vinculos';
 import { galaxy, GRES, GRES_INFO, log, ownerOf, save, gstate, type GRes, type GState } from './estado';
 import { ECO, x100 } from './escala';
 import { personaBias, personaContext } from './agentes';
@@ -75,6 +76,7 @@ export interface Msg {
   who: 'ellos' | 'tu';
   text: string;
   turn: number;
+  new?: boolean; // te habló por su cuenta y aún no lo has leído
 }
 export interface Call {
   id: string;
@@ -115,6 +117,10 @@ export interface Rel {
   since: number;
   lastCall: number;
   contact: boolean;
+  bond?: Bond; // cuanto más habláis, más pesa cada conversación (para bien o para mal)
+  talk?: Msg[]; // charla libre, sin propuesta
+  mem?: string[]; // lo que el Rey le ha contado de sí mismo
+  lastTalk?: number; // turno de su última iniciativa al intercom
 }
 export interface DipState {
   rel: Record<Rival, Rel>;
@@ -381,14 +387,16 @@ export async function reply(id: string, text: string): Promise<string | null> {
   c0.replies += 1;
   save();
   const r = await ask(
-    `${CORE}\nTú eres ${LEADER[c0.fac].name}. Estás negociando: ${propText(c0.p)}. El Rey Anarquista te acaba de contestar. Responde en tu estilo. Puedes ablandarte (si te convence, te halaga con inteligencia o te ofrece algo) o endurecerte (si te insulta o te amenaza sin fuerza). Puedes ajustar lo que pides o lo que ofreces como mucho un 50 %.\nResponde SOLO con JSON: {"mensaje":"...","actitud":número entre -15 y 15,"pide":{"recurso":cantidad},"ofrece":{"recurso":cantidad}}  (recursos posibles: ${GRES.join(', ')}; omite pide/ofrece si no cambian)`,
-    { ...context(g0, c0.fac), mensaje_del_rey: text },
+    `${CORE}\nTú eres ${LEADER[c0.fac].name}. Estás negociando: ${propText(c0.p)}. El Rey Anarquista te acaba de contestar. Responde en tu estilo. Puedes ablandarte (si te convence, te halaga con inteligencia o te ofrece algo) o endurecerte (si te insulta o te amenaza sin fuerza). Puedes ajustar lo que pides o lo que ofreces como mucho un 50 %. Si te cuenta algo nuevo de sí mismo, resúmelo en "recuerdo".\nResponde SOLO con JSON: {"mensaje":"...","recuerdo":"","actitud":número entre -15 y 15,"pide":{"recurso":cantidad},"ofrece":{"recurso":cantidad}}  (recursos posibles: ${GRES.join(', ')}; omite pide/ofrece si no cambian)`,
+    { ...context(g0, c0.fac), lo_que_sabes_del_rey: dip(g0).rel[c0.fac].mem ?? [], mensaje_del_rey: text },
   );
   const g = gstate();
   const c = g && dip(g).calls.find((x) => x.id === id);
   if (!g || !c) return null;
   const rel = dip(g).rel[c.fac];
-  rel.att = clamp(rel.att + Math.max(-15, Math.min(15, Math.round(Number(r?.actitud) || 0))));
+  const pen = trivialPenalty((rel.bond ??= freshBond()), text, g.turn);
+  rel.att = clamp(rel.att + settle(rel.bond, (Number(r?.actitud) || 0) + pen.pen * 3, 15));
+  rel.mem = remember(rel.mem, r?.recuerdo);
   const adj = (old: Bag, nu: unknown): Bag => {
     if (!nu || typeof nu !== 'object') return old;
     const out: Bag = {};
@@ -405,6 +413,77 @@ export async function reply(id: string, text: string): Promise<string | null> {
   c.msgs.push({ who: 'ellos', text: t, turn: g.turn });
   save();
   return t;
+}
+
+/** Charla libre con un caudillo, sin propuesta: te juzga y la relación se ahonda (para bien o para mal). */
+export async function talkLeader(f: Rival, text: string): Promise<{ text: string; delta: number; why?: string } | null> {
+  const g0 = gstate();
+  if (!g0 || !dip(g0).rel[f].contact) return null;
+  const r0 = dip(g0).rel[f];
+  (r0.talk ??= []).push({ who: 'tu', text: clip(text, 500), turn: g0.turn });
+  save();
+  const r = await ask(
+    `${CORE}\nTú eres ${LEADER[f].name}. El Rey Anarquista te habla por el comunicador sin proponerte ningún trato. Contesta en tu estilo, recordando lo que habéis hablado ("charla_reciente"). ${MEM_PROMPT} Juzga sus palabras según TU carácter: si te interesan, te respetan, te intrigan o te dan información útil, tu actitud mejora; si te hace perder el tiempo con trivialidades, te insulta sin fuerza o te amenaza en vano, empeora. Cuanto más hondo el vínculo ("vinculo_0_100"), más personal es tu respuesta (amistad o enemistad).\nResponde SOLO con JSON: {"mensaje":"...","actitud":número entre -10 y 10,"motivo":"(breve)","recuerdo":""}`,
+    {
+      ...context(g0, f),
+      lo_que_sabes_del_rey: r0.mem ?? [],
+      vinculo_0_100: r0.bond?.depth ?? 0,
+      charla_reciente: r0.talk.slice(-8).map((m) => `${m.who === 'tu' ? 'Rey' : 'Tú'}: ${m.text}`),
+      mensaje_del_rey: text,
+    },
+  );
+  const g = gstate();
+  if (!g) return null;
+  const rel = dip(g).rel[f];
+  const pen = trivialPenalty((rel.bond ??= freshBond()), text, g.turn);
+  const delta = settle(rel.bond, (Number(r?.actitud) || 0) + pen.pen * 2, 10);
+  rel.att = clamp(rel.att + delta);
+  rel.mem = remember(rel.mem, r?.recuerdo);
+  const t = clip(r?.mensaje, 700) || '…estática. «No tengo tiempo para esto.»';
+  rel.talk = [...(rel.talk ?? []), { who: 'ellos' as const, text: t, turn: g.turn }].slice(-30);
+  save();
+  return { text: t, delta, why: pen.why ?? (typeof r?.motivo === 'string' ? clip(r.motivo, 140) : undefined) };
+}
+
+/** Cada pocos turnos, cada caudillo con contacto puede abrirte el intercom por su cuenta (si a DeepSeek le apetece). */
+export const TALK_GAP = 4;
+export async function leadersSpeak(): Promise<string[]> {
+  const g0 = gstate();
+  if (!g0) return [];
+  const notes: string[] = [];
+  for (const f of RIVALS) {
+    const r0 = dip(g0).rel[f];
+    const gap = TALK_GAP + ((g0.seed + RIVALS.indexOf(f) * 7 + g0.turn) % 3);
+    if (!r0.contact || g0.turn - (r0.lastTalk ?? 0) < gap) continue;
+    if (dip(g0).calls.some((c) => c.fac === f && c.state === 'pendiente')) continue;
+    r0.lastTalk = g0.turn;
+    const r = await ask(
+      `${CORE}\nTú eres ${LEADER[f].name}. Puedes abrir el intercom con el Rey Anarquista POR INICIATIVA PROPIA, sin proponer ningún trato: provocarle, tantearle, presumir de algo, advertirle, burlarte de un revés suyo, felicitarle con veneno, contarle algo de ti, o preguntarle por él o por algo que te contó. Decide si TE APETECE hablar ahora según tu carácter, tu actitud y lo que ha pasado últimamente; a veces no. ${MEM_PROMPT.split('Si en este mensaje')[0]}\nResponde SOLO con JSON: {"hablar":true|false,"mensaje":"..."}`,
+      {
+        ...context(g0, f),
+        lo_que_sabes_del_rey: r0.mem ?? [],
+        vinculo_0_100: r0.bond?.depth ?? 0,
+        charla_reciente: (r0.talk ?? []).slice(-6).map((m) => `${m.who === 'tu' ? 'Rey' : 'Tú'}: ${m.text}`),
+      },
+    );
+    const g = gstate();
+    if (!g) break;
+    const t = clip(r?.mensaje, 700);
+    if (r?.hablar !== true || !t) continue;
+    const rel = dip(g).rel[f];
+    rel.talk = [...(rel.talk ?? []), { who: 'ellos' as const, text: t, turn: g.turn, new: true }].slice(-30);
+    notes.push(`📡 ${LEADER[f].name} te habla por el intercom.`);
+    save();
+  }
+  return notes;
+}
+export const unreadTalk = (g: GState) => RIVALS.reduce((a, f) => a + (dip(g).rel[f].talk ?? []).filter((m) => m.new).length, 0);
+/** Al abrir su canal: lo marcas como leído y devuelves lo que no habías oído. */
+export function readTalk(g: GState, f: Rival): string[] {
+  const out = (dip(g).rel[f].talk ?? []).filter((m) => m.new);
+  out.forEach((m) => delete m.new);
+  if (out.length) save();
+  return out.map((m) => m.text);
 }
 
 /** Aceptas o rechazas una propuesta suya. */

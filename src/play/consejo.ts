@@ -1,19 +1,54 @@
 // 🜏 EL CONSEJO DE CIRCE: en la Gran Cruzada puedes hablar con Circe (DeepSeek) sobre próximos movimientos,
 // estrategia o lo que se te ocurra. Ella ve el estado real de la galaxia y te aconseja con su voz (Polly).
 // La conversación se guarda en la campaña; no toca el RNG de ninguna batalla.
-import { galaxySnapshot, gstate, save } from './galaxia/estado';
+import { galaxySnapshot, gstate, save, type GState } from './galaxia/estado';
+import { freshBond, MEM_PROMPT, remember, settle, trivialPenalty, type Bond } from './galaxia/vinculos';
 
 export interface ConsejoMsg {
   who: 'rey' | 'circe';
   text: string;
   turn: number;
+  audiencia?: boolean; // te la pidió ella
 }
 
-const ext = (c: object) => c as { consejo?: ConsejoMsg[] };
+const ext = (c: object) => c as { consejo?: ConsejoMsg[]; circe?: CirceMood };
 export const consejo = (c: object) => (ext(c).consejo ??= []);
 
-const SYSTEM = `Eres CIRCE, la comandante de la legión de asedio de The Anarchist Wind (Marines del Caos anarquistas, Warhammer 40.000), creada y forjada por el Rey Anarquista, que es quien te habla. Le quieres y le admiras, pero eres del Caos: lista, irónica, un poco chulesca y muy táctica. Le aconsejas sobre la Gran Cruzada por la galaxia usando SOLO los datos que te pasan (sistemas, recursos, producción, exploración, amenaza, anomalías, sucesos). Da consejos concretos: qué explotar, qué construir, por dónde explorar, qué sondear, qué rutas evitar por sus alarmas. El FINAL es conquistarlo todo o perecer en el intento. Nunca uses nombres reales ni hables del jugador fuera del juego. Español, máximo 4 frases, tono hablado (se leerá en voz alta).
-Responde SOLO con JSON: {"texto":"..."}`;
+/** La moral y el vínculo de Circe: suben si hablas con ella en serio del turno, de sus planes y de lo que siente; bajan con desprecio o trivialidades. Sin trato, la moral se enfría hacia 50. */
+export interface CirceMood {
+  moral: number; // 0..100
+  bond: Bond;
+  at: number; // turno del último ajuste (para el enfriamiento)
+  mem?: string[]; // lo que su padre le ha contado de sí mismo
+  intro?: boolean; // ya se presentó
+  aud?: number; // turno de su última audiencia pedida
+  unread?: boolean; // pidió audiencia y aún no la has abierto
+  mision?: { text: string; turn: number; state: 'propuesta' | 'aceptada' | 'rechazada' };
+}
+export const MORALE_HIGH = 70;
+export const MORALE_LOW = 35;
+export function circeMood(g: GState): CirceMood {
+  const m = (ext(g).circe ??= { moral: 60, bond: freshBond(), at: g.turn });
+  if (g.turn > m.at) {
+    const d = (g.turn - m.at) * 2;
+    m.moral = m.moral > 50 ? Math.max(50, m.moral - d) : Math.min(50, m.moral + d);
+    m.at = g.turn;
+  }
+  return m;
+}
+export const moraleLabel = (m: number) => (m >= 85 ? 'exultante' : m >= MORALE_HIGH ? 'alta' : m > MORALE_LOW ? 'firme' : m > 15 ? 'baja' : 'rota');
+/** Efecto en las batallas que dirige ella (película, 2 contra 2): clave de vetFx para cada unidad. */
+export const moraleKey = (g: GState): string | null => {
+  const m = circeMood(g).moral;
+  return m >= MORALE_HIGH ? 'c_moral_alta' : m <= MORALE_LOW ? 'c_moral_baja' : null;
+};
+/** Al instante: ±5 % según su moral. */
+export const moraleBonus = (g: GState) => Math.round((circeMood(g).moral - 50) / 10) / 100;
+
+const SYSTEM = `Eres CIRCE, la hija y lugarteniente del Rey Anarquista y comandante de la legión de asedio de The Anarchist Wind (Marines del Caos anarquistas, Warhammer 40.000); él te creó y te forjó, y es quien te habla. Le quieres y le admiras, pero eres del Caos: lista, irónica, un poco chulesca y muy táctica. Cuando él no juega una batalla, la diriges tú: tu MORAL ("tu_moral_0_100") decide cómo luchan tus tropas. Recuerdas lo que habéis hablado y vuestro vínculo ("vinculo_0_100"). Le aconsejas sobre la Gran Cruzada por la galaxia usando SOLO los datos que te pasan (sistemas, recursos, producción, exploración, amenaza, anomalías, sucesos). Da consejos concretos: qué explotar, qué construir, por dónde explorar, qué sondear, qué rutas evitar por sus alarmas. El FINAL es conquistarlo todo o perecer en el intento. Nunca uses nombres reales. Eres su hija: también te importa él como persona. ${MEM_PROMPT} Español, máximo 4 frases, tono hablado (se leerá en voz alta).
+Además, juzga cómo te ha hecho sentir: "moral" entre -8 y 8. Sube si te consulta el turno en serio, comparte sus planes contigo, te da confianza o un encargo, te anima antes de una batalla o se interesa por ti. Baja si te desprecia, te ignora, ignora tus consejos sin razón o te hace perder el tiempo con trivialidades.
+Si hay una misión tuya ("tu_mision"), acuérdate de ella y di si ves que se ha cumplido según los datos.
+Responde SOLO con JSON: {"texto":"...","moral":número,"recuerdo":""}`;
 
 /** El Rey pregunta a Circe. Devuelve su respuesta (o un aviso si DeepSeek no contesta). */
 export async function circeTalk(text: string): Promise<string> {
@@ -22,20 +57,108 @@ export async function circeTalk(text: string): Promise<string> {
   const chat = consejo(g);
   chat.push({ who: 'rey', text: text.slice(0, 400), turn: g.turn });
   save();
-  const user = JSON.stringify({ estado_de_la_cruzada: galaxySnapshot(), conversacion: chat.slice(-10).map((m) => ({ quien: m.who === 'rey' ? 'Rey Anarquista' : 'tú', texto: m.text })) });
+  const mood0 = circeMood(g);
+  const user = JSON.stringify({
+    tu_moral_0_100: mood0.moral,
+    vinculo_0_100: mood0.bond.depth,
+    lo_que_sabes_del_rey: mood0.mem ?? [],
+    tu_mision: mood0.mision ?? null,
+    estado_de_la_cruzada: galaxySnapshot(),
+    conversacion: chat.slice(-10).map((m) => ({ quien: m.who === 'rey' ? 'Rey Anarquista' : 'tú', texto: m.text })),
+  });
   let reply = '';
+  let moral = 0;
+  let recuerdo: unknown;
   try {
     const r = await fetch('/api/cogitador', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ system: SYSTEM, user, max: 350 }) });
     const data = (await r.json()) as { content?: string };
-    if (r.ok && data.content) reply = String((JSON.parse(data.content) as { texto?: string }).texto ?? '').trim();
+    if (r.ok && data.content) {
+      const j = JSON.parse(data.content) as { texto?: string; moral?: unknown; recuerdo?: unknown };
+      reply = String(j.texto ?? '').trim();
+      moral = Number(j.moral) || 0;
+      recuerdo = j.recuerdo;
+    }
   } catch {
     reply = '';
   }
   if (!reply) reply = 'El vox de la legión crepita… DeepSeek no me contesta, mi Rey. Inténtalo en un momento.';
   const fresh = gstate() ?? g;
+  if (reply) {
+    const m = circeMood(fresh);
+    const pen = trivialPenalty(m.bond, text, fresh.turn);
+    m.moral = Math.max(0, Math.min(100, m.moral + settle(m.bond, moral + pen.pen * 2, 8)));
+    m.mem = remember(m.mem, recuerdo);
+  }
   ext(fresh).consejo = [...consejo(fresh), { who: 'circe' as const, text: reply.slice(0, 600), turn: fresh.turn }].slice(-30);
   save();
   return reply;
+}
+
+/** La primera vez que la abres, Circe se presenta (escrito a mano: no gasta DeepSeek). Devuelve el texto o null. */
+export const CIRCE_INTRO =
+  'Padre. Por fin me llamas. Soy Circe: tu hija, tu lugarteniente y la comandante de tu legión de asedio. Tú me forjaste y yo no sé estar quieta, así que te propongo un trato: tú gobiernas la galaxia y yo te digo dónde está mal gobernada. Háblame cada turno: de qué hacemos, de tus planes, de ti, que también quiero saber quién hay detrás de la corona. Cuando no juegues tú una batalla, la dirijo yo, y lucho como me siento: si me tienes contenta, mis tropas pelean con fuego; si me ignoras, también se nota. Y si algo me preocupa, o quiero una misión, te pediré audiencia. ¿Por dónde empezamos?';
+export function circeIntro(g: GState): string | null {
+  const m = circeMood(g);
+  if (m.intro) return null;
+  m.intro = true;
+  if (!consejo(g).length) {
+    ext(g).consejo = [{ who: 'circe' as const, text: CIRCE_INTRO, turn: g.turn, audiencia: false }];
+    save();
+    return CIRCE_INTRO;
+  }
+  save();
+  return null;
+}
+
+/** Tras el turno: Circe puede pedirte audiencia si algo le preocupa o quiere llevar a cabo una misión concreta. */
+export async function circeAudience(): Promise<string | null> {
+  const g0 = gstate();
+  if (!g0) return null;
+  const m0 = circeMood(g0);
+  const worried = m0.moral <= MORALE_LOW;
+  if (m0.unread || g0.turn - (m0.aud ?? 0) < (worried ? 2 : 4)) return null;
+  m0.aud = g0.turn;
+  const sys = `${SYSTEM.split('Además, juzga')[0]}
+AHORA: el turno acaba de pasar. Puedes PEDIRLE AUDIENCIA a tu padre por tu cuenta, pero solo si algo te preocupa de verdad (una amenaza, un sector que se hunde, tu moral, algo que te contó) o si quieres proponerle una MISIÓN concreta y medible que quieres llevar a cabo tú (con nombres de sistemas de los datos). Si no hay nada importante, no la pidas.
+Responde SOLO con JSON: {"audiencia":true|false,"texto":"lo que le dices al pedirla (máximo 4 frases)","mision":"(opcional) la misión concreta, o vacío"}`;
+  let j: { audiencia?: unknown; texto?: unknown; mision?: unknown } = {};
+  try {
+    const user = JSON.stringify({
+      tu_moral_0_100: m0.moral,
+      vinculo_0_100: m0.bond.depth,
+      lo_que_sabes_del_rey: m0.mem ?? [],
+      tu_mision: m0.mision ?? null,
+      estado_de_la_cruzada: galaxySnapshot(),
+      conversacion: consejo(g0)
+        .slice(-6)
+        .map((x) => ({ quien: x.who === 'rey' ? 'Rey Anarquista' : 'tú', texto: x.text })),
+    });
+    const r = await fetch('/api/cogitador', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ system: sys, user, max: 350 }) });
+    const data = (await r.json()) as { content?: string };
+    if (r.ok && data.content) j = JSON.parse(data.content);
+  } catch {
+    return null;
+  }
+  const t = typeof j.texto === 'string' ? j.texto.trim().slice(0, 600) : '';
+  if (j.audiencia !== true || !t) return null;
+  const g = gstate() ?? g0;
+  const m = circeMood(g);
+  ext(g).consejo = [...consejo(g), { who: 'circe' as const, text: t, turn: g.turn, audiencia: true }].slice(-30);
+  m.unread = true;
+  const mis = typeof j.mision === 'string' ? j.mision.trim().slice(0, 240) : '';
+  if (mis.length > 8) m.mision = { text: mis, turn: g.turn, state: 'propuesta' };
+  save();
+  return t;
+}
+/** Aceptas o rechazas la misión que te propone: le pesa en la moral. */
+export function answerMission(yes: boolean) {
+  const g = gstate();
+  if (!g) return;
+  const m = circeMood(g);
+  if (!m.mision || m.mision.state !== 'propuesta') return;
+  m.mision.state = yes ? 'aceptada' : 'rechazada';
+  m.moral = Math.max(0, Math.min(100, m.moral + (yes ? 6 : -4)));
+  save();
 }
 
 /** El estado de la Cruzada para quien deba verlo todo (los dioses del Templo). */

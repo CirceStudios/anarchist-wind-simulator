@@ -252,6 +252,26 @@ export const BASE_TECHS: TechDef[] = [
     coste: C(TIER_KNOW[5], { bienes: 40, oro: 20 }, 4),
     narr: N('Anarquía Galáctica', 'El vacío tampoco tiene dueño.', 'Ya no hay capital, solo nodos. Cada mundo es un corazón que late por su cuenta y al compás de todos.'),
   }),
+  mk({
+    id: 'centro_inteligencia',
+    rama: 'gobierno',
+    tier: 3,
+    prereq: ['ley_marcial'],
+    efectos: [fx('sigilo', 5), fx('estabilidad', 2)],
+    usos: [rule('r_inteligencia', 'Centro de Inteligencia', 'Permite levantar el Centro de Inteligencia en Roca Negra y formar naves espía furtivas (menú Inteligencia).')],
+    coste: C(TIER_KNOW[3], { oro: 10 }, 2),
+    narr: N('Centro de Inteligencia', 'Saberlo todo, no ser nadie.', 'Una sala sin ventanas bajo los muelles: mapas, cifras robadas y gente que no existe en ningún registro.'),
+  }),
+  mk({
+    id: 'redes_durmientes',
+    rama: 'gobierno',
+    tier: 4,
+    prereq: ['centro_inteligencia'],
+    efectos: [fx('sigilo', 7), fx('estabilidad', 3)],
+    usos: [rule('r_durmientes', 'Redes durmientes', '+2 plazas de naves espía.')],
+    coste: C(TIER_KNOW[4], { oro: 15 }, 3),
+    narr: N('Redes Durmientes', 'Ya estamos dentro.', 'Estibadores, escribas y cocineros en mundos enemigos que un día recibirán un mensaje y dejarán de ser quienes eran.'),
+  }),
   // 🛰 Logística
   mk({
     id: 'balizas_silenciosas',

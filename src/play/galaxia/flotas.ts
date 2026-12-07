@@ -713,16 +713,10 @@ export function fleetsTurn(g: GState): string[] {
     if (ownerOf(g, sys) !== 'anarquia') continue;
     for (const b of y.queue.slice(0, y.lvl)) b.left -= 1; // una nave por grada; las demás esperan
     for (const b of y.queue.filter((x) => x.left <= 0)) {
-      const kind = SHIPS[b.cls].kind;
-      const dock = s.fleets.find(
-        (f) => f.at === sys && !f.path.length && !f.convoy && shipCount(f) && fleetKind(f) === kind && (f.tpl?.[b.cls] ?? '') === (b.tpl ?? '') && (b.tpl ? true : !f.tpl?.[b.cls]),
-      );
-      if (dock) dock.ships[b.cls] = (dock.ships[b.cls] ?? 0) + 1;
-      else {
-        const nf = newFleet(g, sys, { [b.cls]: 1 });
-        if (b.tpl) nf.tpl = { [b.cls]: b.tpl };
-      }
-      notes.push(`⚓ Botad${una(b.cls) === 'un' ? 'o' : 'a'} ${una(b.cls)} ${SHIPS[b.cls].name.toLowerCase()} en ${gal.byId[sys].name}${dock ? `: se une a la flota ${dock.name}` : ''}.`);
+      // cada nave botada sale sola, como flota propia: tú decides después a qué flota se une (Formar flota / unir)
+      const nf = newFleet(g, sys, { [b.cls]: 1 });
+      if (b.tpl) nf.tpl = { [b.cls]: b.tpl };
+      notes.push(`⚓ Botad${una(b.cls) === 'un' ? 'o' : 'a'} ${una(b.cls)} ${SHIPS[b.cls].name.toLowerCase()} en ${gal.byId[sys].name}: la flota ${nf.name} espera tus órdenes.`);
       log(g, 'flota', `⚓ Botad${una(b.cls) === 'un' ? 'o' : 'a'} ${una(b.cls)} ${SHIPS[b.cls].name.toLowerCase()} en ${gal.byId[sys].name}.`);
     }
     y.queue = y.queue.filter((x) => x.left > 0);

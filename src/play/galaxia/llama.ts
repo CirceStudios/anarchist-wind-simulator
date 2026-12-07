@@ -1,6 +1,7 @@
 // 🔥 LA LEGIÓN DE LA LLAMA NEGRA: imperio del Caos aliado desde el primer turno. Ocupa un puñado de sistemas cerca
 // de Roca Negra, comparte visión contigo, te manda tributo de guerra y crece despacio a costa de los sistemas libres.
 // Su azar es propio (semilla + turno): no toca el de las batallas.
+import { freshBond, MEM_PROMPT, remember, settle, trivialPenalty, type Bond } from './vinculos';
 import { galaxy, gstate, log, ownerOf, save, type GState, type GRes } from './estado';
 import { other } from './gen';
 import { ECO } from './escala';
@@ -17,7 +18,10 @@ interface LlamaState {
   grown: number;
   favor?: number; // 0–100: cuanto más favor, mayores tributos y más ayuda
   chat?: LlamaMsg[];
+  bond?: Bond;
+  mem?: string[];
   aid?: number; // último turno en que pediste ayuda
+  fleets?: AllyFleet[]; // sus flotas en el mapa (comparte visión contigo)
 }
 export const st = (g: GState) => {
   const s = ((g as GState & { llama?: LlamaState }).llama ??= { gifts: 0, grown: 0 });
@@ -85,9 +89,91 @@ export function llamaTurn(g: GState): string[] {
       notes.push(`🔥 La Llama Negra prende en ${gal.byId[id].name}: un sistema más para el Caos.`);
     }
   }
+  moveAllyFleets(g);
   return notes;
 }
-export const llamaSnapshot = (g: GState) => ({ nombre: LLAMA_NAME, lider: LLAMA_LEADER, relacion: 'alianza eterna', sistemas: llamaSystems(g).length, tributos: st(g).gifts, favor: st(g).favor });
+
+// ───────── sus flotas: armadas, tropas, ciencia, convoyes de tributo y construcción ─────────
+export type AllyKind = 'armada' | 'tropas' | 'cientifica' | 'convoy' | 'construccion';
+export const ALLY_KIND: Record<AllyKind, { name: string; sign: string; text: string }> = {
+  armada: { name: 'Armada de la Pira', sign: '⚔', text: 'Patrulla sus fronteras y las tuyas.' },
+  tropas: { name: 'Transportes de la Pira', sign: '🪖', text: 'Tropas de asalto que siguen a sus armadas.' },
+  cientifica: { name: 'Nave vidente', sign: '🔭', text: 'Explora los sistemas vecinos.' },
+  convoy: { name: 'Convoy de tributo', sign: '📦', text: 'Lleva el tributo de guerra entre sus mundos y Roca Negra.' },
+  construccion: { name: 'Forja ambulante', sign: '🔧', text: 'Levanta altares y fortines en sus mundos.' },
+};
+export interface AllyFleet {
+  id: string;
+  kind: AllyKind;
+  at: string;
+  to?: string; // destino actual
+  n: number; // naves
+  wait?: number;
+}
+const SEED_KINDS: AllyKind[] = ['armada', 'armada', 'tropas', 'cientifica', 'convoy', 'construccion'];
+/** Un paso por la ruta más corta (sin saltos disformes). */
+function stepTo(g: GState, from: string, to: string): string {
+  if (from === to) return from;
+  const gal = galaxy(g);
+  const prev: Record<string, string> = { [from]: from };
+  const q = [from];
+  while (q.length) {
+    const a = q.shift()!;
+    if (a === to) break;
+    for (const l of gal.adj[a]) {
+      if (l.kind === 'salto') continue;
+      const b = other(l, a);
+      if (prev[b] === undefined) ((prev[b] = a), q.push(b));
+    }
+  }
+  if (prev[to] === undefined) return from;
+  let c = to;
+  while (prev[c] !== from) c = prev[c];
+  return c;
+}
+export function allyFleets(g: GState): AllyFleet[] {
+  const s = st(g);
+  const mine = llamaSystems(g);
+  if (!s.fleets && mine.length) s.fleets = SEED_KINDS.map((k, i) => ({ id: `ll${i}`, kind: k, at: mine[(i * 3) % mine.length].id, n: k === 'armada' ? 3 + (i % 2) : k === 'tropas' ? 2 : 1 }));
+  return s.fleets ?? [];
+}
+function moveAllyFleets(g: GState) {
+  const gal = galaxy(g);
+  const mine = llamaSystems(g).map((x) => x.id);
+  if (!mine.length) return;
+  const fleets = allyFleets(g);
+  const pick = <T>(arr: T[], salt: number) => arr[Math.floor(rnd(g, salt) * arr.length) % arr.length];
+  const near = (id: string) => gal.adj[id].filter((l) => l.kind !== 'salto').map((l) => other(l, id));
+  fleets.forEach((f, i) => {
+    if (f.wait && f.wait > 0) return void f.wait--;
+    // si su mundo cayó, vuelve a casa
+    if (!f.to || f.at === f.to) {
+      if (f.kind === 'armada') f.to = pick([...mine, ...mine.flatMap(near).filter((x) => ownerOf(g, x) !== 'imperio' && ownerOf(g, x) !== 'tau' && ownerOf(g, x) !== 'orkos')], 100 + i);
+      else if (f.kind === 'tropas') f.to = fleets.find((x) => x.kind === 'armada')?.at ?? pick(mine, 110 + i);
+      else if (f.kind === 'cientifica')
+        f.to = mine.includes(f.at)
+          ? (pick(
+              mine.flatMap(near).filter((x) => !mine.includes(x)),
+              120 + i,
+            ) ?? pick(mine, 121))
+          : pick(mine, 122 + i);
+      else if (f.kind === 'convoy') f.to = f.at === gal.home ? pick(mine, 130 + i) : gal.home;
+      else f.to = pick(mine, 140 + i);
+      if (f.kind === 'construccion' || f.kind === 'convoy') f.wait = f.kind === 'construccion' ? 3 : 1;
+    }
+    if (f.to) f.at = stepTo(g, f.at, f.to);
+  });
+}
+export const allyFleetsAt = (g: GState, sys: string) => allyFleets(g).filter((f) => f.at === sys);
+export const llamaSnapshot = (g: GState) => ({
+  nombre: LLAMA_NAME,
+  lider: LLAMA_LEADER,
+  relacion: 'alianza eterna',
+  sistemas: llamaSystems(g).length,
+  tributos: st(g).gifts,
+  favor: st(g).favor,
+  flotas: allyFleets(g).map((f) => `${ALLY_KIND[f.kind].name} en ${galaxy(g).byId[f.at].name}`),
+});
 
 // ───────── el canal del Comunicador ─────────
 export const GIFT_GOLD = 10 * ECO;
@@ -157,17 +243,17 @@ export async function talkLlama(text: string, context: unknown): Promise<string 
   const s0 = st(g0);
   s0.chat!.push({ who: 'tu', text: text.slice(0, 400), turn: g0.turn });
   save();
-  const j = await ask(`${PERSONA} Responde SOLO con JSON: {"texto": "tu respuesta (máximo 70 palabras)", "favor": número entre -5 y 5 según te haya agradado o molestado}.`, {
-    historial: s0.chat!.slice(-8),
-    tu_favor_hacia_el_rey: s0.favor,
-    tus_mundos: llamaSystems(g0).length,
-    situacion: context,
-  });
+  const j = await ask(
+    `${PERSONA} Responde SOLO con JSON: {"texto": "tu respuesta (máximo 70 palabras)", "favor": número entre -5 y 5 según te haya agradado o molestado (las trivialidades y la insistencia te aburren), "recuerdo": ""}. ${MEM_PROMPT}`,
+    { vinculo_0_100: s0.bond?.depth ?? 0, lo_que_sabes_del_rey: s0.mem ?? [], historial: s0.chat!.slice(-8), tu_favor_hacia_el_rey: s0.favor, tus_mundos: llamaSystems(g0).length, situacion: context },
+  );
   const g = gstate();
   if (!g) return null;
   const s = st(g);
   const out = j?.texto ? String(j.texto).slice(0, 600) : '«La vox chisporrotea… Habla luego, Rey: la disformidad ruge entre nosotros.»';
-  s.favor = Math.max(0, Math.min(100, (s.favor ?? 50) + Math.max(-5, Math.min(5, Number(j?.favor) || 0))));
+  const pen = trivialPenalty((s.bond ??= freshBond()), text, g.turn);
+  s.favor = Math.max(0, Math.min(100, (s.favor ?? 50) + settle(s.bond, (Number(j?.favor) || 0) + pen.pen, 5)));
+  s.mem = remember(s.mem, j?.recuerdo);
   s.chat!.push({ who: 'ella', text: out, turn: g.turn });
   if (s.chat!.length > 40) s.chat = s.chat!.slice(-40);
   save();

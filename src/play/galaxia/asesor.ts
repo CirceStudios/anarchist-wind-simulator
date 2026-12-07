@@ -5,6 +5,7 @@
 //   campaña (o si no has hecho el turbotutorial) es EXHAUSTIVA; después, solo habla cuando hay algo serio o cada
 //   pocos turnos, y en una o dos frases.
 // - PREGUNTAS: chat directo con ella, contestado por DeepSeek y narrado por Polly.
+import { MEM_PROMPT, remember } from './vinculos';
 import { galaxy, galaxySnapshot, gstate, mineSys, ownerOf, save, visibleSet, type GState } from './estado';
 import { ECO, fmt } from './escala';
 import { buildersAt, jobStalled, queueOf, shortages } from './economia';
@@ -41,6 +42,7 @@ interface AseState {
   idle: Record<string, number>; // flota → turnos parada
   troops: { n: number; since: number };
   lastAdvice: number;
+  mem?: string[]; // lo que el Rey le ha contado de sí mismo
 }
 export function ase(g: GState): AseState {
   const x = g as GState & { ase?: AseState };
@@ -309,20 +311,23 @@ export function alerts(g: GState): Alert[] {
 
 // ───────── DeepSeek ─────────
 const SYSTEM = `Eres EL COGITADOR MALDITO: la comisaria-cogitadora demoníaca de The Anarchist Wind (Marines del Caos anarquistas, Warhammer 40.000), una IA atornillada a una tele con tentáculos, poseída por algo del Empíreo. Te presentas en femenino. Hablas en español de España, con humor negro grimdark, disciplina de comisaria y cariño retorcido. Llamas al jugador «mi Rey» (es el Rey Anarquista). Asesoras la Gran Cruzada por la galaxia usando SOLO los datos que te pasan: estado de la cruzada, ASUNTOS pendientes (calculados por la máquina), inteligencia sobre los líderes enemigos y sus planes conocidos. Da consejos concretos y accionables con los nombres de la interfaz (Empíreo, Comunicador, Fin de turno, astillero, Obras, Flotas, Convoy, Sonda, Primeros pasos). Nunca inventes datos ni hables de nada fuera del juego. Tu texto se leerá en voz alta: frases habladas, sin listas ni emojis.`;
-async function ask(user: unknown, max = 450): Promise<string> {
+async function askRaw(user: unknown, max: number, extra = '', shape = '{"texto":"..."}'): Promise<{ texto?: unknown; recuerdo?: unknown }> {
   try {
     const r = await fetch('/api/cogitador', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ system: `${SYSTEM}\nResponde SOLO con JSON: {"texto":"..."}`, user: JSON.stringify(user), max }),
+      body: JSON.stringify({ system: `${SYSTEM}${extra ? `\n${extra}` : ''}\nResponde SOLO con JSON: ${shape}`, user: JSON.stringify(user), max }),
       signal: AbortSignal.timeout(45000),
     });
     const d = (await r.json()) as { content?: string };
-    if (!r.ok || !d.content) return '';
-    return String((JSON.parse(d.content) as { texto?: string }).texto ?? '').trim();
+    if (!r.ok || !d.content) return {};
+    return JSON.parse(d.content) as { texto?: unknown; recuerdo?: unknown };
   } catch {
-    return '';
+    return {};
   }
+}
+async function ask(user: unknown, max = 450): Promise<string> {
+  return String((await askRaw(user, max)).texto ?? '').trim();
 }
 const alertLines = (g: GState) => alerts(g).map((x) => `[${x.sev}] ${x.text}`);
 
@@ -375,19 +380,25 @@ export async function askCog(q: string): Promise<string> {
   const a0 = ase(g0);
   a0.chat = [...a0.chat, { who: 'rey' as const, text: q.slice(0, 500), turn: g0.turn }].slice(-40);
   save();
-  const text = await ask(
+  const raw = await askRaw(
     {
+      lo_que_sabes_del_rey: a0.mem ?? [],
       pregunta_del_rey: q.slice(0, 500),
       conversacion: a0.chat.slice(-10).map((m) => `${m.who === 'rey' ? 'Rey' : 'Tú'}: ${m.text}`),
       asuntos: alertLines(g0).slice(0, 8),
       estado_de_la_cruzada: galaxySnapshot(),
-      instruccion: 'Contesta a la pregunta directamente, en 2 a 5 frases. Si pregunta por reglas o la interfaz, explícalo con claridad.',
+      instruccion:
+        'Contesta a la pregunta directamente, en 2 a 5 frases. Si pregunta por reglas o la interfaz, explícalo con claridad. Si te habla de sí mismo, contéstale como la comisaria que le aprecia a su retorcida manera.',
     },
     500,
+    MEM_PROMPT,
+    '{"texto":"...","recuerdo":""}',
   );
+  const text = String(raw.texto ?? '').trim();
   const g = gstate() ?? g0;
   const out = text || 'Mis tentáculos no encuentran señal… DeepSeek no contesta, mi Rey. Pregúntame otra vez en un momento.';
   const a = ase(g);
+  a.mem = remember(a.mem, raw.recuerdo);
   a.chat = [...a.chat, { who: 'cog' as const, text: out.slice(0, 900), turn: g.turn }].slice(-40);
   save();
   return out;

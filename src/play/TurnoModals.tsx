@@ -14,6 +14,7 @@ export interface Delib {
   calls: St;
   docs: St;
   facs: Record<string, St>;
+  voices?: St; // caudillos al intercom y audiencias de Circe
 }
 const FAC_LABEL: Record<string, string> = { llama: 'La Llama Negra' };
 const facName = (f: string) => (LEADER[f as Rival] ? `${LEADER[f as Rival].sign} ${LEADER[f as Rival].name}` : (FAC_LABEL[f] ?? f));
@@ -42,6 +43,12 @@ export function DecisionModals({ g, delib, won, onWon, quiet, onEmpireo }: { g: 
               <span>⚙ Doctrinas de guerra</span>
               {mark(delib.docs)}
             </div>
+            {delib.voices && (
+              <div className="flex justify-between">
+                <span>🗣 Voces: intercom y audiencias</span>
+                {mark(delib.voices)}
+              </div>
+            )}
             {Object.entries(delib.facs).map(([f, s]) => (
               <div key={f} className="flex justify-between">
                 <span>{facName(f)} decide su plan</span>

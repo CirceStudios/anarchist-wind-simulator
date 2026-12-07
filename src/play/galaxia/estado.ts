@@ -1,6 +1,7 @@
 // 🌌 ESTADO DE LA GRAN CRUZADA (v2). La galaxia sale de la semilla; aquí solo se guarda lo que cambia: dueños,
 // guarniciones, lo explorado, las sondas activas, recursos, Amenaza y turno. Vive en temple().crusade con v = 2.
 import { megaPreTurn, megaSnapshot, megaTurn } from './megaproyectos';
+import { espSnapshot, espTurn } from './espionaje';
 import { saveTemple, temple } from '../templo';
 import { obrasTurn } from './obras';
 import { ECO, fmt, x100 } from './escala';
@@ -297,6 +298,7 @@ export function endTurn(): string[] {
   notes.push(...economyTurn(g));
   notes.push(...fleetsTurn(g));
   notes.push(...megaTurn(g));
+  notes.push(...espTurn(g));
   notes.push(...logisticsTurn(g));
   notes.push(...tallerTurn(g));
   notes.push(...guerraTurn(g));
@@ -333,6 +335,7 @@ export function galaxySnapshot() {
     conocidos: { imperio: count('imperio'), tau: count('tau'), orkos: count('orkos'), sin_dueño: count('libre') },
     recursos_roca_negra: Object.fromEntries(GRES.map((k) => [GRES_INFO[k].name, g.res[k]])),
     megaproyectos: megaSnapshot(g),
+    espias: espSnapshot(g),
     almacenes_de_sectores: Object.fromEntries(
       mineSys(g)
         .filter((s) => s.id !== gal.home)

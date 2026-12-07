@@ -65,6 +65,9 @@ export const FX: Record<string, Fx> = {
   e_filos: { name: 'Filos de energía', text: '+1 FP en cuerpo a cuerpo', weapon: melee((w) => ({ ...w, ap: w.ap - 1 })) },
   e_runas: { name: 'Runas de protección disforme', text: 'salvación invulnerable 5+ (o 1 mejor si ya la tenía)', stats: (s) => ({ ...s, invuln: better(s.invuln, 5) }) },
   e_auspex: { name: 'Auspex de puntería', text: '+1 a impactar a distancia', weapon: ranged(hit) },
+  // la moral de Circe cuando dirige ella la batalla de la Cruzada
+  c_moral_alta: { name: 'Moral alta (Circe)', text: '+1 OC y +1 al Liderazgo', stats: (s) => ({ ...s, oc: s.oc + 1, leadership: Math.max(2, s.leadership - 1) }) },
+  c_moral_baja: { name: 'Moral baja (Circe)', text: '−1 al Liderazgo', stats: (s) => ({ ...s, leadership: Math.min(10, s.leadership + 1) }) },
   // armas nuevas de la Gran Cruzada (árbol tecnológico, equipadas en el Arsenal): todas tus unidades las llevan
   x_filo: { name: 'Filos monomoleculares', text: '+1 Fuerza en cuerpo a cuerpo', weapon: melee((w) => ({ ...w, strength: w.strength + 1 })) },
   x_sierra: { name: 'Hachas de choque térmico', text: '+1 FP en cuerpo a cuerpo', weapon: melee((w) => ({ ...w, ap: w.ap - 1 })) },

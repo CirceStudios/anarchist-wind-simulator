@@ -11,13 +11,15 @@ import { ase, TURBO_KEY } from './galaxia/asesor';
 import { pol } from './galaxia/politica';
 import { gu } from './galaxia/guerra';
 import { st as llamaSt } from './galaxia/llama';
+import { consejo } from './consejo';
 
 // firmas para saber si el jugador ha hecho algo (presupuesto cambiado, charla o regalo a la aliada)
 const budgetSig = (g: GState) => Object.values(pol(g).budget).reduce((a, v, i) => a + v * (i + 1) * 7, 0);
+const circeSig = (g: GState) => consejo(g).filter((m) => m.who === 'rey').length;
 const llamaSig = (g: GState) => (llamaSt(g).chat ?? []).filter((m) => m.who === 'tu').length * 1000 + (llamaSt(g).favor ?? 0);
 
 /** Pantallas a las que el tutorial automático puede llevarte. */
-export type TurboScreen = 'map' | 'sys' | 'fleet' | 'empireo' | 'gob' | 'war' | 'comms' | 'cog';
+export type TurboScreen = 'map' | 'sys' | 'fleet' | 'empireo' | 'gob' | 'war' | 'comms' | 'cog' | 'circe' | 'intel';
 export interface TurboUI {
   sys: string | null;
   fleet: string | null;
@@ -190,6 +192,28 @@ const STEPS: Step[] = [
     text: 'Debajo, el Imperio, los t’au y los orkos. Cuando contactes con ellos, explorando uno de sus sistemas, sus líderes te llamarán. Cada partida tienen otro carácter: uno es paranoico, otro codicioso, otro traicionero. Recuerdan lo que les haces. Y conspiran.',
   },
   {
+    title: 'Cada palabra cuenta',
+    target: 'comms',
+    text: 'Puedes hablar con cualquier caudillo sin proponerle nada: escribe y pulsa Hablar. Te juzgan. Las palabras con sustancia mejoran su actitud; las trivialidades y la insistencia, más de tres veces por turno, la empeoran. Y cuanto más habláis, más hondo es el vínculo y más pesa cada frase, para bien o para mal. Lo mismo vale para tu aliada, para mí no, que soy inmune a tu encanto, y para los dioses del Templo: si sus palabras les parecen dignas, sube su favor; si les haces perder el tiempo, se enfadan. Y no solo les importan tus actos: cuéntales tu historia, de dónde vienes, qué te mueve; lo recordarán y te preguntarán por ello. Cada pocos turnos, si les apetece, los caudillos te abrirán el intercom por su cuenta: un aviso en el Comunicador te dirá quién te habla.',
+  },
+  {
+    title: 'Tu hija, Circe',
+    target: 'circe',
+    text: 'Cierra el Comunicador. Abajo a la derecha del mapa está el sigilo de Circe: tu hija y tu lugarteniente. No es una ayudante, es tu segunda al mando. Pulsa: la primera vez se presentará ella misma. Luego háblale: pregúntale qué hacemos este turno, cuéntale tus planes, háblale de ti o pregúntale cómo está. Una frase de verdad, mi Rey, no un hola.',
+    base: (g) => circeSig(g),
+    check: (g, _ui, b) => circeSig(g) > b,
+  },
+  {
+    title: 'La moral de Circe',
+    target: 'circe-moral',
+    text: 'Arriba en su panel ves su moral y vuestro vínculo. Cuando no juegas tú la batalla, en película o dos contra dos, la dirige ella: con la moral alta, setenta o más, tus unidades luchan con más arrojo, más control de objetivos y mejor liderazgo; con la moral baja, flaquean. Al instante también cuenta. Sube si la consultas en serio, le confías encargos o la animas antes de un asalto; baja con desprecio o tonterías, y se enfría si la ignoras varios turnos. Las victorias la crecen y las derrotas la hunden. Antes de mandarla a pelear, habla con tu hija. Y ella también te buscará: si algo le preocupa o quiere llevar a cabo una misión concreta, te pedirá audiencia tras el turno, y su sigilo parpadeará. Aceptar sus misiones le sube la moral; rechazarlas, se la baja.',
+  },
+  {
+    title: 'Inteligencia',
+    target: 'intel',
+    text: 'Arriba tienes Inteligencia. Cuando investigues el Centro de Inteligencia, en la rama de Gobierno, podrás formar naves espía furtivas: viajan sin levantar alarmas, roban tecnología y fondos, leen los planes de los caudillos y sublevan sus mundos. Ganan experiencia con cada misión… y si las pillan, el caudillo sabrá que fuiste tú.',
+  },
+  {
     title: 'Yo',
     target: 'cogitadora',
     text: 'Ciérralo y ábreme a mí, abajo a la izquierda. En Asuntos te digo lo que estás descuidando. En Mandos, lo que sé de los líderes enemigos y sus planes: puedes descifrarlos con conocimiento.',
@@ -222,6 +246,8 @@ function goOf(s: Step): [TurboScreen, string?] {
   if (t.startsWith('guerra')) return ['war', t.startsWith('guerra-') ? t : undefined];
   if (t === 'empireo') return ['empireo'];
   if (t === 'comms') return ['comms'];
+  if (t === 'circe' || t === 'circe-moral') return ['circe'];
+  if (t === 'intel') return ['intel'];
   if (t === 'aliado') return ['comms', 'aliado'];
   if (t === 'orbital' || t === 'yard') return ['sys'];
   if (t === 'side') return ['fleet'];

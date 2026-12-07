@@ -17,6 +17,8 @@ import {
   PKIND,
   propose,
   reply,
+  talkLeader,
+  readTalk,
   RIVALS,
   TRADE,
   TREATY_INFO,
@@ -28,6 +30,7 @@ import {
 } from './galaxia/diplomacia';
 import { GRES, GRES_INFO, type GRes, type GState } from './galaxia/estado';
 import { speak } from './voice';
+import { bondLabel } from './galaxia/vinculos';
 
 type Tab = 'canales' | 'intercepciones' | 'doctrinas';
 type Bag = Partial<Record<GRes, number>>;
@@ -61,7 +64,7 @@ function BagPick({ value, onChange, label }: { value: Bag; onChange: (b: Bag) =>
 
 export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; onClose: () => void; onNotes: (n: string[]) => void }) {
   const d = dip(g);
-  const firstPending = d.calls.find((c) => c.state === 'pendiente' && !c.mine)?.fac;
+  const firstPending = d.calls.find((c) => c.state === 'pendiente' && !c.mine)?.fac ?? RIVALS.find((f) => (d.rel[f].talk ?? []).some((m) => m.new));
   const [fac, setFac] = useState<Rival>(firstPending ?? RIVALS.find((f) => d.rel[f].contact) ?? 'imperio');
   const [tab, setTab] = useState<Tab>('canales');
   const [ally, setAlly] = useState(!firstPending && !RIVALS.some((f) => d.rel[f].contact)); // sin otros contactos, abre con la aliada
@@ -93,6 +96,12 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
   useEffect(() => {
     log.current?.scrollTo({ top: 1e6 });
   });
+  // lo que te dijo por su cuenta mientras no mirabas: se oye al abrir su canal
+  useEffect(() => {
+    if (ally) return;
+    const said = readTalk(g, fac);
+    if (said.length) speak(said.join(' '), L.voice);
+  }, [fac, ally]);
   useEffect(() => {
     setKind('');
     setGive({});
@@ -107,6 +116,19 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
     setText('');
     setBusy(false);
     if (t) speak(t, L.voice);
+    refresh();
+  };
+  const doTalk = async () => {
+    if (!text.trim()) return;
+    const t0 = text.trim();
+    setText('');
+    setBusy(true);
+    const r = await talkLeader(fac, t0);
+    setBusy(false);
+    if (r) {
+      speak(r.text, L.voice);
+      setMsg(`${r.delta > 0 ? '▲' : r.delta < 0 ? '▼' : '='} actitud ${r.delta > 0 ? '+' : ''}${r.delta}${r.why ? ` · ${r.why}` : ''}`);
+    }
     refresh();
   };
   const doAnswer = (c: Call, yes: boolean) => {
@@ -191,6 +213,7 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
                     <div className="flex items-center gap-1 font-bold" style={{ color: LEADER[f].color }}>
                       <Foto dir="retratos" k={f} sign={<span className="text-lg">{LEADER[f].sign}</span>} name={LEADER[f].name} className="h-9 w-9" round /> {LEADER[f].name}
                       {p && <span className="ml-auto animate-pulse rounded bg-red-600 px-1 text-[10px] text-white">llamada</span>}
+                      {!p && (r.talk ?? []).some((m) => m.new) && <span className="ml-auto animate-pulse rounded bg-amber-600 px-1 text-[10px] text-white">te habla</span>}
                     </div>
                     <div className="text-[10px] text-slate-500">{LEADER[f].title}</div>
                     {r.contact ? (
@@ -200,6 +223,9 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
                           <span className="font-mono text-slate-400">actitud {r.att}</span>
                         </div>
                         {attBar(r.att)}
+                        <div className="mt-0.5 text-[10px] text-slate-500" title="Cuanto más habláis, más pesa cada conversación: para bien o para mal">
+                          🗣 {bondLabel(r.bond?.depth ?? 0)}
+                        </div>
                       </>
                     ) : (
                       <div className="mt-1 text-[11px] text-slate-500">Sin contacto: explora uno de sus sistemas.</div>
@@ -223,7 +249,7 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
                   <span className="text-slate-500"> · como mucho: {TREATY_INFO[MAX_TREATY[fac]].name.toLowerCase()}</span>
                 </div>
                 <div ref={log} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3 text-[12px]">
-                  {!calls.length && <div className="text-slate-500">Canal en silencio. Puedes abrirlo tú abajo.</div>}
+                  {!calls.length && !rel.talk?.length && <div className="text-slate-500">Canal en silencio. Háblale abajo sin proponer nada, o elige una propuesta.</div>}
                   {calls.map((c) => (
                     <div key={c.id} className="space-y-1">
                       <div className="text-center text-[10px] uppercase tracking-wider text-slate-500">
@@ -268,6 +294,26 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
                       )}
                     </div>
                   ))}
+                  {(rel.talk?.length ?? 0) > 0 && (
+                    <div className="space-y-1">
+                      <div className="text-center text-[10px] uppercase tracking-wider text-slate-500">charla · vínculo: {bondLabel(rel.bond?.depth ?? 0)}</div>
+                      {rel.talk!.map((m, i) => (
+                        <div key={i} className={`flex ${m.who === 'tu' ? 'justify-end' : ''}`}>
+                          <div
+                            className={`max-w-[80%] whitespace-pre-line rounded-lg px-3 py-1.5 ${m.who === 'tu' ? 'bg-red-950/60 text-red-100' : 'border bg-black/40'}`}
+                            style={m.who === 'ellos' ? { borderColor: L.color + '66' } : {}}
+                          >
+                            {m.who === 'ellos' && (
+                              <div className="text-[10px] font-bold" style={{ color: L.color }}>
+                                {L.name}
+                              </div>
+                            )}
+                            {m.text}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
                 {rel.contact && (
                   <div className="space-y-1 border-t border-white/10 p-2">
@@ -300,18 +346,18 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
                       <input
                         value={text}
                         onChange={(e) => setText(e.target.value)}
-                        onKeyDown={(e) => e.key === 'Enter' && !busy && (pend ? doReply(pend) : kind && doPropose())}
-                        placeholder={pend ? `Contesta a ${L.name}…` : kind ? `Tus palabras para ${L.name} (opcional)…` : 'Elige qué proponer…'}
-                        disabled={busy || (!pend && !kind) || (pend && pend.replies >= 3)}
+                        onKeyDown={(e) => e.key === 'Enter' && !busy && (pend ? doReply(pend) : kind ? doPropose() : doTalk())}
+                        placeholder={pend ? `Contesta a ${L.name}…` : kind ? `Tus palabras para ${L.name} (opcional)…` : `Habla con ${L.name} (sin proponer nada): te juzgará…`}
+                        disabled={busy || (pend && pend.replies >= 3)}
                         className="flex-1 rounded bg-black/60 px-2 py-1 text-[12px] disabled:opacity-40"
                         maxLength={500}
                       />
                       <button
-                        disabled={busy || (pend ? !text.trim() || pend.replies >= 3 || !pend.msgs.length : !kind)}
-                        onClick={() => (pend ? doReply(pend) : doPropose())}
+                        disabled={busy || (pend ? !text.trim() || pend.replies >= 3 || !pend.msgs.length : !kind && !text.trim())}
+                        onClick={() => (pend ? doReply(pend) : kind ? doPropose() : doTalk())}
                         className="rounded bg-red-800 px-3 py-1 text-[12px] font-bold hover:bg-red-700 disabled:opacity-40"
                       >
-                        {busy ? '…' : pend ? 'Responder' : kind === 'romper' ? 'Romper el tratado' : 'Transmitir'}
+                        {busy ? '…' : pend ? 'Responder' : kind === 'romper' ? 'Romper el tratado' : kind ? 'Transmitir' : '🗣 Hablar'}
                       </button>
                     </div>
                   </div>

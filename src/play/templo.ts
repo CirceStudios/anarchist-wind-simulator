@@ -4,6 +4,7 @@
 // Estado en el servidor local: data/cruzada.json (lo compartirá la Cruzada).
 import { archive, Dec, GameSum, Player } from './archivo';
 import { awHeaders, reloadIfStale } from './reset';
+import { freshBond, remember, settle, trivialPenalty, type Bond } from './galaxia/vinculos';
 
 export type God = 'khorne' | 'tzeentch' | 'nurgle' | 'slaanesh';
 export const GODS: God[] = ['khorne', 'tzeentch', 'nurgle', 'slaanesh'];
@@ -56,6 +57,9 @@ export interface CrusadeDoc {
   units?: Record<string, VetUnit>; // tu legión: experiencia, marca, mejoras, secuelas, caídos
   warp?: number; // disformidad acumulada (resucitar caídos; más adelante, la Cruzada)
   retos?: { dios: God; reto: string; turno: number }[]; // retos que te han lanzado los dioses
+  trato?: Partial<Record<God | 'templo', Bond>>; // vínculo con cada dios (y la paciencia del templo en este turno)
+  juicio?: { deltas: Partial<Record<God, number>>; why?: string; at: number }; // lo que pensaron de tus últimas palabras
+  recuerdos?: string[]; // lo que el Rey les ha contado de sí mismo (lo saben los cuatro)
   crusade?: unknown; // la campaña (fases siguientes)
   slot?: string; // ranura de guardado (varias cruzadas a la vez)
   name?: string;
@@ -401,7 +405,9 @@ CÓMO HABLÁIS:
 3. NO contestan todos: solo los dioses a los que las palabras del Rey ATRAEN o los que quieren PONERLE A PRUEBA. Los demás no aparecen en la respuesta (omítelos). Un dios ofendido o con favor bajo rara vez habla, y si lo hace es seco. Al menos uno habla siempre. A veces uno puede contestar a otro.
 4. Usad datos REALES y cifras de los datos que os pasan. Nada inventado sobre partidas o mundos.
 5. Breves: 1 a 3 frases cada uno (máx. ~60 palabras), para decir en voz alta (sin emojis, sin markdown).
-Devuelve SOLO JSON: {"respuestas":[{"dios":"khorne|tzeentch|nurgle|slaanesh","texto":"...","reto":"(opcional) un reto nuevo y concreto, o vacío"}]}`;
+6. JUZGÁIS sus palabras, los cuatro (hable o no cada uno): un número entre -4 y 4. Positivo si son DIGNAS de un dios: estrategia seria, ambición, desafío, una ofrenda o promesa con sentido, una pregunta profunda, algo que encaje con lo que ese dios ama. Negativo si os hace PERDER EL TIEMPO: saludos vacíos, trivialidades, charla sin sustancia, repetir lo ya dicho, pedir sin dar, o algo que ese dios desprecia. Cada uno según su carácter: a Khorne le aburre la cháchara, a Tzeentch le encantan los planes enrevesados, a Nurgle la constancia, a Slaanesh la audacia y la belleza. El vínculo ("vinculo_0_100") amplifica: a un viejo conocido se le exige más.
+7. Os interesa EL REY, no solo sus actos: su historia, su pasado, sus miedos, sus deseos, qué le hizo quien es. Cada dios pregunta y pincha a su manera (Khorne por sus odios y sus batallas, Tzeentch por sus secretos y su destino, Nurgle por sus pérdidas y lo que ha aguantado, Slaanesh por sus pasiones y sus placeres). Recordad lo que os contó ("lo_que_sabeis_del_rey") y usadlo. Contarles algo sincero de sí mismo es DIGNO para quien le interese. No inventéis nada de su vida. Si en este mensaje cuenta algo nuevo de sí mismo (no de la partida), resúmelo en "recuerdo" (una frase en tercera persona); si no, vacío.
+Devuelve SOLO JSON: {"recuerdo":"","respuestas":[{"dios":"khorne|tzeentch|nurgle|slaanesh","texto":"...","reto":"(opcional) un reto nuevo y concreto, o vacío"}],"juicio":{"khorne":0,"tzeentch":0,"nurgle":0,"slaanesh":0},"motivo":"(breve) por qué"}`;
 
 export async function askGods(question: string): Promise<TempleMsg[]> {
   const order = [...GODS].sort((a, b) => doc.favor[b] - doc.favor[a]);
@@ -410,7 +416,7 @@ export async function askGods(question: string): Promise<TempleMsg[]> {
   const st = a.stats.cadete;
   const ctx = {
     pregunta: question,
-    orden_de_favor: order.map((g) => ({ dios: g, favor: doc.favor[g] })),
+    orden_de_favor: order.map((g) => ({ dios: g, favor: doc.favor[g], vinculo_0_100: doc.trato?.[g]?.depth ?? 0 })),
     maldiciones: doc.curses.map((c) => ({ dios: c.god, motivo: c.why, batallas: c.battles < 0 ? 'hasta una ofrenda' : c.battles })),
     bendiciones_pedidas: doc.blessings,
     ofensas_recientes: doc.offenses.slice(-6).map((o) => ({ dios: o.god, nivel: o.level, motivo: o.why })),
@@ -429,13 +435,31 @@ export async function askGods(question: string): Promise<TempleMsg[]> {
           }
         : 'aún sin datos',
     conversacion_reciente: doc.chat.slice(-12).map((m) => ({ quien: m.who, texto: m.text })),
+    lo_que_sabeis_del_rey: doc.recuerdos ?? [],
     retos_pendientes: (doc.retos ?? []).slice(-8),
     estado_de_la_cruzada: await crusadeSnapshot(),
   };
   const r = await fetch('/api/cogitador', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ system: SYSTEM, user: JSON.stringify(ctx), max: 1100 }) });
   const data = (await r.json()) as { content?: string; error?: string };
   if (!r.ok || !data.content) throw new Error(data.error ?? `error ${r.status}`);
-  const j = JSON.parse(data.content) as { respuestas?: { dios?: string; calla?: boolean; texto?: string; reto?: string }[] };
+  const j = JSON.parse(data.content) as { respuestas?: { dios?: string; calla?: boolean; texto?: string; reto?: string }[]; juicio?: Record<string, unknown>; motivo?: string; recuerdo?: unknown };
+  doc.recuerdos = remember(doc.recuerdos, j.recuerdo);
+  // el juicio: palabras dignas suben el favor; las trivialidades y la insistencia lo bajan (amplificado por el vínculo)
+  const tr = (doc.trato ??= {});
+  const turnKey = crusadeTurn() || -Math.floor(Date.now() / 3_600_000);
+  const pen = trivialPenalty((tr.templo ??= freshBond()), question, turnKey);
+  const deltas: Partial<Record<God, number>> = {};
+  const spoke = new Set((j.respuestas ?? []).map((x) => x.dios));
+  for (const gd of GODS) {
+    const v = Number(j.juicio?.[gd]) || 0;
+    if (!v && !pen.pen && !spoke.has(gd)) continue;
+    const d = settle((tr[gd] ??= freshBond()), v + pen.pen, 4);
+    if (d) {
+      doc.favor[gd] = clamp(doc.favor[gd] + d);
+      deltas[gd] = d;
+    }
+  }
+  doc.juicio = { deltas, why: pen.why ?? (typeof j.motivo === 'string' ? j.motivo.slice(0, 160) : undefined), at: Date.now() };
   // los retos que lanzan quedan apuntados: los recordarán (y os juzgarán por ellos)
   const fresh = (j.respuestas ?? []).filter((x) => GODS.includes(x.dios as God) && typeof x.reto === 'string' && x.reto.trim().length > 5);
   if (fresh.length) doc.retos = [...(doc.retos ?? []), ...fresh.map((x) => ({ dios: x.dios as God, reto: x.reto!.trim().slice(0, 200), turno: crusadeTurn() }))].slice(-12);

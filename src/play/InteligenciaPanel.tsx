@@ -1,0 +1,174 @@
+// 🕵 Centro de Inteligencia (fase 7): naves espía furtivas, rumbos y misiones con experiencia.
+import { useState } from 'react';
+import * as sfx from './sfx';
+import { bagText, galaxy, ownerOf, FAC_NAME, type GState } from './galaxia/estado';
+import { emp } from './galaxia/empireo';
+import {
+  buildCenter,
+  CENTER_MAX,
+  centerBlock,
+  centerCost,
+  chance,
+  esp,
+  MIS_ORDER,
+  MISSION,
+  missionBlock,
+  RANKS,
+  rankOf,
+  sendSpy,
+  SPY_COST,
+  SPY_HOPS,
+  spyBlock,
+  spySlots,
+  startMission,
+  targetFac,
+  trainSpy,
+} from './galaxia/espionaje';
+
+export default function InteligenciaPanel({ g, onClose, onSys }: { g: GState; onClose: () => void; onSys: (id: string) => void }) {
+  const e = esp(g);
+  const gal = galaxy(g);
+  const [msg, setMsg] = useState('');
+  const [dest, setDest] = useState<Record<string, string>>({});
+  const [, bump] = useState(0);
+  const act = (r: string | null, ok: string) => {
+    sfx.click(r ? 'deny' : 'build');
+    setMsg(r ?? ok);
+    bump((x) => x + 1);
+  };
+  const unlocked = emp(g).techs.includes('centro_inteligencia');
+  // destinos: sistemas explorados de los rivales (lo último que se supo)
+  const targets = g.explored.filter((id) => ['imperio', 'tau', 'orkos'].includes(ownerOf(g, id))).sort((a, b) => gal.byId[a].name.localeCompare(gal.byId[b].name));
+  const cb = centerBlock(g);
+  const sb = spyBlock(g);
+  return (
+    <div className="fixed inset-0 z-[160] flex items-center justify-center bg-black/70 p-3" onClick={onClose}>
+      <div
+        className="flex max-h-[92vh] w-[min(900px,100%)] flex-col rounded-xl border border-red-700/50 bg-[#0D0607] text-slate-100 shadow-2xl"
+        onClick={(ev) => ev.stopPropagation()}
+        data-tour="inteligencia"
+      >
+        <div className="flex items-center gap-3 border-b border-white/10 px-4 py-2">
+          <div className="font-display text-lg font-bold uppercase tracking-widest text-red-300">🕵 Inteligencia</div>
+          <div className="text-[12px] text-slate-400">
+            Centro nivel {e.center}/{CENTER_MAX} · naves espía {e.spies.length}/{spySlots(g)}
+          </div>
+          <button onClick={onClose} className="ml-auto rounded px-2 py-0.5 text-slate-400 hover:bg-white/10">
+            ✕
+          </button>
+        </div>
+        {msg && <div className="border-b border-white/10 bg-red-950/40 px-4 py-1.5 text-[12px] text-red-100">{msg}</div>}
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 text-[12px]">
+          {!unlocked ? (
+            <div className="rounded-lg border border-white/10 bg-black/40 p-3 text-slate-300">
+              Bajo los muelles de Roca Negra hay una sala vacía esperando mapas y mentiras. Investiga el <b>Centro de Inteligencia</b> (Gobierno, tier III, tras la Ley Marcial) para formar naves espía
+              furtivas: roban tecnología y fondos, leen los planes de los caudillos y sublevan sus mundos.
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-white/10 bg-black/40 p-2">
+              <span>🏛 Centro de Inteligencia: nivel {e.center}. Cada nivel da 2 plazas de naves espía y +5 % de éxito en las misiones.</span>
+              {e.center < CENTER_MAX && (
+                <button
+                  disabled={!!cb}
+                  title={cb ?? ''}
+                  onClick={() => act(buildCenter(), '🏛 Centro ampliado.')}
+                  className="rounded border border-red-500/50 px-2 py-0.5 text-red-100 hover:bg-red-900/40 disabled:opacity-35"
+                >
+                  {e.center ? 'Ampliar' : 'Levantar'} ({bagText(centerCost(e.center + 1))})
+                </button>
+              )}
+              {e.center > 0 && (
+                <button
+                  disabled={!!sb}
+                  title={sb ?? ''}
+                  onClick={() => act(trainSpy(), '🕵 Nave espía lista en Roca Negra.')}
+                  className="rounded border border-red-500/50 px-2 py-0.5 text-red-100 hover:bg-red-900/40 disabled:opacity-35"
+                >
+                  + Nave espía ({bagText(SPY_COST)})
+                </button>
+              )}
+            </div>
+          )}
+          {e.spies.map((s) => {
+            const fac = targetFac(g, s.at);
+            const d = dest[s.id] ?? '';
+            return (
+              <div key={s.id} className="space-y-1 rounded-lg border border-red-900/50 bg-black/40 p-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <b className="text-red-200">🕵 «{s.name}»</b>
+                  <span className="text-amber-200">
+                    {RANKS[rankOf(s.xp)]} · {s.xp} xp
+                  </span>
+                  <button onClick={() => onSys(s.at)} className="text-sky-300 hover:underline">
+                    📍 {gal.byId[s.at].name}
+                  </button>
+                  <span className="text-slate-500">({FAC_NAME[ownerOf(g, s.at)]})</span>
+                  {s.path.length > 0 && (
+                    <span className="text-slate-300">
+                      → rumbo a {gal.byId[s.path[s.path.length - 1]].name}, {Math.ceil(s.path.length / SPY_HOPS)} turno{Math.ceil(s.path.length / SPY_HOPS) > 1 ? 's' : ''}
+                    </span>
+                  )}
+                  {s.mission && (
+                    <span className="text-emerald-300">
+                      {MISSION[s.mission.kind].sign} {MISSION[s.mission.kind].name}: {s.mission.left} turno{s.mission.left > 1 ? 's' : ''}
+                    </span>
+                  )}
+                </div>
+                {!s.mission && (
+                  <div className="flex flex-wrap items-center gap-1">
+                    <select value={d} onChange={(ev) => setDest({ ...dest, [s.id]: ev.target.value })} className="rounded bg-black/60 px-1 py-0.5">
+                      <option value="">Destino…</option>
+                      <option value={gal.home}>Roca Negra (volver)</option>
+                      {targets.map((id) => (
+                        <option key={id} value={id}>
+                          {gal.byId[id].name} · {FAC_NAME[ownerOf(g, id)]}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      disabled={!d}
+                      onClick={() => act(sendSpy(s.id, d), '🕵 Rumbo fijado: viaja sin levantar alarmas.')}
+                      className="rounded border border-white/20 px-2 py-0.5 hover:bg-white/10 disabled:opacity-35"
+                    >
+                      Fijar rumbo
+                    </button>
+                    {fac &&
+                      !s.path.length &&
+                      MIS_ORDER.map((k) => {
+                        const why = missionBlock(g, s, k);
+                        return (
+                          <button
+                            key={k}
+                            disabled={!!why}
+                            title={`${MISSION[k].text} · ${MISSION[k].turns} turno${MISSION[k].turns > 1 ? 's' : ''}${why ? `\n${why}` : ''}`}
+                            onClick={() => act(startMission(s.id, k), `${MISSION[k].sign} Misión en marcha.`)}
+                            className="rounded border border-emerald-600/50 px-2 py-0.5 text-emerald-100 hover:bg-emerald-900/40 disabled:opacity-35"
+                          >
+                            {MISSION[k].sign} {MISSION[k].name} · {Math.round(chance(g, s, k) * 100)} %
+                          </button>
+                        );
+                      })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          {e.log.length > 0 && (
+            <div className="rounded-lg border border-white/10 bg-black/30 p-2">
+              <div className="mb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">Informes</div>
+              {[...e.log].reverse().map((l, i) => (
+                <div key={i} className={l.ok === true ? 'text-emerald-200' : l.ok === false ? 'text-red-300' : 'text-slate-300'}>
+                  <span className="text-slate-500">T{l.turn}</span> {l.text}
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="text-[11px] text-slate-500">
+            Las naves espía viajan {SPY_HOPS} saltos por turno sin levantar alarmas ni combatir. El éxito depende de la misión, el rango, el Centro, tu sigilo (árbol tecnológico) y la guarnición del
+            objetivo. Si fallan pueden escapar (y aprenden) o caer: entonces el caudillo sabe que fuiste tú.
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

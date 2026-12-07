@@ -1,5 +1,6 @@
 // 🜏 TEMPLO DE LA HEREJÍA: cuatro altares, el favor de cada dios, sus maldiciones y bendiciones, y la mesa de
 // negociación: preguntas y los dioses contestan (o callan) por turnos, del favorito al despreciado, cada uno con su voz.
+import { bondLabel } from './galaxia/vinculos';
 import * as sfx from './sfx';
 import { useEffect, useRef, useState } from 'react';
 import { loadArchive } from './archivo';
@@ -53,7 +54,12 @@ function Altar({ god, onSay }: { god: God; onSay: (t: string) => void }) {
           </div>
           <div className="text-[11px] text-slate-400">{i.title}</div>
         </div>
-        <div className="ml-auto font-mono text-xl font-bold">{fav}</div>
+        <div className="ml-auto text-right">
+          <div className="font-mono text-xl font-bold">{fav}</div>
+          <div className="text-[10px] text-slate-400" title="Cuanto más le hablas, más honda es la relación: sus juicios (buenos o malos) pesan más">
+            🗣 {bondLabel(d.trato?.[god]?.depth ?? 0)}
+          </div>
+        </div>
       </div>
       <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-white/10">
         <div className="h-full rounded-full transition-all duration-700" style={{ width: `${Math.max(2, fav)}%`, background: i.color }} />
@@ -250,11 +256,27 @@ export default function Templo({ onClose }: { onClose: () => void }) {
                 {!chat.length && (
                   <div className="text-center text-sm text-slate-500">
                     Son tus co-comandantes y lo ven todo de tu Cruzada. Háblales de estrategia, de tus aspiraciones, de lo que quieren para sus templos… Solo contestarán los que se sientan atraídos
-                    por tus palabras, o los que quieran ponerte a prueba.
+                    por tus palabras, o los que quieran ponerte a prueba. Te juzgan: las palabras dignas suben su favor; las trivialidades y la insistencia lo bajan.
                   </div>
                 )}
                 {chat.map((m, i) => (i > ink.cursor && !instant(i) ? null : bubble(m, i)))}
                 {busy && <div className="pl-breath text-[12px] text-red-300">🜏 Las velas tiemblan… los dioses deliberan.</div>}
+                {!busy && !pending && temple().juicio && (temple().juicio!.at ?? 0) > (temple().chat.at(-1)?.at ?? 0) - 60_000 && (
+                  <div className="rounded-lg border border-white/10 bg-black/40 px-3 py-1 text-center text-[12px]">
+                    ⚖ Juicio de tus palabras:{' '}
+                    {Object.keys(temple().juicio!.deltas).length ? (
+                      (Object.entries(temple().juicio!.deltas) as [God, number][]).map(([gd, v]) => (
+                        <b key={gd} className="mx-1" style={{ color: GOD_INFO[gd].color }}>
+                          {GOD_INFO[gd].sign} {v > 0 ? '+' : ''}
+                          {v}
+                        </b>
+                      ))
+                    ) : (
+                      <span className="text-slate-400">indiferencia</span>
+                    )}
+                    {temple().juicio!.why && <span className="text-slate-400"> · {temple().juicio!.why}</span>}
+                  </div>
+                )}
                 <div ref={bottom} />
               </div>
               <form

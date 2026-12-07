@@ -4,6 +4,7 @@
 //  · Abordaje: una flota con escuadras en el mismo sistema que una patrulla la aborda. Si ganas, capturas una nave.
 // La batalla se juega en el tablero con el modo que elijas (tú, 2 contra 2 con Circe, película o al instante) y su
 // resultado vuelve a la galaxia (BattleConfig.crusade lleva la etiqueta de la batalla pendiente).
+import { circeMood, moraleBonus, moraleKey, moraleLabel } from '../consejo';
 import { tacticalKeys } from './tecnologia';
 import type { Game } from '../game';
 import { barracksBonus, khorneBonus } from './obras';
@@ -195,7 +196,9 @@ function cfgOf(g: GState, pend: Pending): Partial<BattleConfig> {
       : `Abordaje a ${p ? PATROL_NAME[p.fac].toLowerCase() : 'la nave'}: tomad el puente. Si ganamos, la nave es nuestra.`;
   const cfg: Partial<BattleConfig> = { scenario: FAC_SCENARIO[pend.faction], map: pend.map as BattleConfig['map'], army: pend.army, foes: pend.foes, crusade: pend.tag, orders };
   // armas nuevas del árbol tecnológico equipadas en el Arsenal: cada unidad tuya las lleva al tablero
-  const tk = tacticalKeys(g);
+  // y si la dirige Circe (película o 2 contra 2), su moral también lucha
+  const mk = pend.mode === 'pelicula' || pend.mode === 'duo' ? moraleKey(g) : null;
+  const tk = [...tacticalKeys(g), ...(mk ? [mk] : [])];
   if (tk.length) cfg.vets = Object.fromEntries((pend.army ?? []).map((id) => [id, tk]));
   if (pend.allies) cfg.allies = pend.allies;
   if (pend.primary) cfg.mission = { ...DEFAULT_MISSION, primary: pend.primary };
@@ -222,6 +225,12 @@ function apply(g: GState, pend: Pending, won: boolean, draw: boolean): string[] 
   const notes: string[] = [];
   const f = fleetById(g, pend.fleet);
   const where = gal.byId[pend.sys].name;
+  // si la dirigió Circe, el resultado le pesa en la moral
+  if (pend.mode !== 'jugar' && !draw) {
+    const m = circeMood(g);
+    m.moral = Math.max(0, Math.min(100, m.moral + (won ? 6 : -8)));
+    notes.push(won ? `🜏 Circe vuelve crecida: moral ${moraleLabel(m.moral)} (${m.moral}).` : `🜏 Circe encaja la derrota: moral ${moraleLabel(m.moral)} (${m.moral}). Háblale.`);
+  }
   if (pend.kind === 'asalto') {
     if (won) {
       const wasCapital = gal.byId[pend.sys].capital;
@@ -270,9 +279,11 @@ export function resolveInstant(): string[] {
   let h = 0;
   for (const ch of pend.tag) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   const roll = (h % 1000) / 1000;
-  const p = Math.min(0.95, ours / (ours + theirs * 0.9) + groundBonus() + barracksBonus(g) + khorneBonus(g, pend.sys));
+  const p = Math.min(0.95, ours / (ours + theirs * 0.9) + groundBonus() + barracksBonus(g) + khorneBonus(g, pend.sys) + moraleBonus(g));
   const won = roll < p;
-  const notes = [`🎲 Resolución al instante: ${Math.round(p * 100)} % de probabilidad.`];
+  const notes = [
+    `🎲 Resolución al instante: ${Math.round(p * 100)} % de probabilidad${moraleBonus(g) ? ` (moral de Circe ${moraleBonus(g) > 0 ? '+' : ''}${Math.round(moraleBonus(g) * 100)} %)` : ''}.`,
+  ];
   // bajas: más si pierdes
   const dead = pend.army.filter((id, i) => ((h >> (i + 3)) & 7) < (won ? 1 : 3));
   for (const id of dead) {

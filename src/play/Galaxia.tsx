@@ -1,5 +1,6 @@
 // 🌌 La Gran Cruzada: el mapa galáctico (zoom y desplazamiento, niebla de guerra, rutas con su nivel de alarma) y,
 // al pulsar un sistema, su mapa táctico orbital con la estrella, planetas, cinturones, estaciones y anomalías.
+import { ALLY_KIND, allyFleets, allyFleetsAt } from './galaxia/llama';
 import {
   autoOk,
   buildRelay,
@@ -34,6 +35,8 @@ import GobiernoPanel from './GobiernoPanel';
 import { pol, writeAssembly } from './galaxia/politica';
 import { barr, barrBlock, barrQueueMax, gu, legionArmy, SQUAD_TURNS, trainSquad } from './galaxia/guerra';
 import GuerraPanel from './GuerraPanel';
+import InteligenciaPanel from './InteligenciaPanel';
+import { esp, targetFac } from './galaxia/espionaje';
 import Foto, { ShipBadge } from './Foto';
 import InformeSituacion from './InformeSituacion';
 import { FleetWar, GuarnicionBox, YardTemplates } from './GuerraBits';
@@ -68,7 +71,8 @@ import {
   type GState,
   visibleSet,
 } from './galaxia/estado';
-import { circeTalk, consejo } from './consejo';
+import { answerMission, circeAudience, circeIntro, circeMood, circeTalk, consejo, MORALE_HIGH, MORALE_LOW, moraleBonus, moraleLabel } from './consejo';
+import { bondLabel } from './galaxia/vinculos';
 import {
   armada,
   buildYard,
@@ -137,7 +141,7 @@ import {
   type Obra,
 } from './galaxia/obras';
 import type { God } from './templo';
-import { pendingCalls, resolveDoctrines, unwritten, writeCall } from './galaxia/diplomacia';
+import { leadersSpeak, pendingCalls, resolveDoctrines, unreadTalk, unwritten, writeCall } from './galaxia/diplomacia';
 import { commandAgents, pendingAgents } from './galaxia/agentes';
 import { DecisionModals, type Delib } from './TurnoModals';
 import { adviseTurn, turboDone, wantsAdvice } from './galaxia/asesor';
@@ -279,6 +283,21 @@ function GalaxyMap({
   const lanes = gal.lanes.filter((l) => ex.has(l.a) && ex.has(l.b));
   const labels = zoom > 1.6;
   const k = view.w / GW; // grosor de trazos constante en pantalla
+  /** Dónde se dibuja cada flota (y dónde se pulsa): las aparcadas en un mismo sistema se reparten alrededor de la estrella. */
+  const fleetDraw = (f: Fleet) => {
+    const q = fleetPos(g, f);
+    const m = Math.max(0.6, k);
+    const parked = f.prog ? [] : fleets.filter((o) => !o.prog && o.at === f.at);
+    const idx = parked.indexOf(f);
+    // seis en el primer anillo; las demás, en anillos más anchos (12 por anillo) sin solaparse
+    const j = idx - 6;
+    const ring = idx < 6 ? 0 : 1 + Math.floor(j / 12);
+    const a_ = ((idx < 6 ? -45 + idx * 58 : -30 + (j % 12) * 30) * Math.PI) / 180;
+    const rad = (30 + 34 * ring) * m;
+    const x = f.prog ? q.x : q.x + Math.cos(a_) * rad;
+    const y = f.prog ? q.y : q.y + Math.sin(a_) * rad;
+    return { q, m, parked, idx, x, y, R: 7 * m * 2.3 };
+  };
   return (
     <svg
       ref={svg}
@@ -305,13 +324,14 @@ function GalaxyMap({
           const p = toWorld(e.clientX, e.clientY);
           // primero las flotas (si no se está eligiendo destino)
           if (!aiming) {
+            // la insignia entera es clicable (y como mínimo 14 px de pantalla); gana la más cercana
             let fb: Fleet | null = null;
-            let fd = (14 / p.s) ** 2;
+            let fd = Infinity;
             for (const f of fleets) {
-              const q = fleetPos(g, f);
-              const off = f.prog ? 0 : 12 / p.s;
-              const dd = (q.x + off - p.x) ** 2 + (q.y - off - p.y) ** 2;
-              if (dd < fd) {
+              const d = fleetDraw(f);
+              const dd = (d.x - p.x) ** 2 + (d.y - p.y) ** 2;
+              const hit = Math.max(d.R * 1.1, 14 / p.s) ** 2;
+              if (dd <= hit && dd < fd) {
                 fd = dd;
                 fb = f;
               }
@@ -543,16 +563,34 @@ function GalaxyMap({
           </g>
         );
       })}
+      {/* flotas de tu aliada, la Llama Negra (comparte visión contigo) */}
+      {allyFleets(g).map((f) => {
+        const sy = gal.byId[f.at];
+        const m = Math.max(0.6, k);
+        const here = allyFleets(g).filter((o) => o.at === f.at);
+        const idx = here.indexOf(f);
+        const x = sy.x + (14 + idx * 13) * m;
+        const y = sy.y + 16 * m;
+        const r = 5.5 * m;
+        const info = ALLY_KIND[f.kind];
+        return (
+          <g key={f.id} style={{ pointerEvents: 'none' }}>
+            <title>{`${info.name} (×${f.n}) · ${info.text}`}</title>
+            <circle cx={x} cy={y} r={r} fill="#7c2d12" stroke="#f97316" strokeWidth={1.2 * k} />
+            <text x={x} y={y + r * 0.4} fontSize={r * 1.15} textAnchor="middle">
+              {info.sign}
+            </text>
+            {labels && idx === 0 && (
+              <text x={x} y={y + r + 8 * Math.max(0.55, k)} fontSize={7 * Math.max(0.55, k)} textAnchor="start" fill="#fdba74">
+                {here.map((o) => ALLY_KIND[o.kind].sign).join('')} Llama Negra
+              </text>
+            )}
+          </g>
+        );
+      })}
       {/* tus flotas */}
       {fleets.map((f) => {
-        const q = fleetPos(g, f);
-        const m = Math.max(0.6, k);
-        // las flotas aparcadas en el mismo sistema se reparten alrededor de la estrella
-        const parked = f.prog ? [] : fleets.filter((o) => !o.prog && o.at === f.at);
-        const idx = parked.indexOf(f);
-        const a_ = ((-45 + idx * 58) * Math.PI) / 180;
-        const x = f.prog ? q.x : q.x + Math.cos(a_) * 30 * m;
-        const y = f.prog ? q.y : q.y + Math.sin(a_) * 30 * m;
+        const { q, m, parked, idx, x, y } = fleetDraw(f);
         const crowd = parked.length > 1;
         const next = f.path[0] ? gal.byId[f.path[0]] : null;
         const ang = next ? (Math.atan2(next.y - q.y, next.x - q.x) * 180) / Math.PI : -90;
@@ -682,6 +720,7 @@ function OrbitalMap({ g, s, body, setBody, onFleet }: { g: GState; s: Sys; body:
               .patrols.filter((p) => p.at === s.id)
               .map((p) => ({ id: p.id, name: `${PATROL_NAME[p.fac]} · ${p.str}`, col: PATROL_COLOR[p.fac], mine: false, cls: `nave_${p.fac}` }))
           : []),
+        ...allyFleetsAt(g, s.id).map((f) => ({ id: f.id, name: `${ALLY_KIND[f.kind].sign} ${ALLY_KIND[f.kind].name} ×${f.n}`, col: '#f97316', mine: false, cls: 'nave_llama' })),
       ].map((f, i) => {
         const fs = Math.max(6, maxR / 34);
         const x = -maxR * 1.38;
@@ -1526,7 +1565,8 @@ function FleetsHere({ g, s, onFleet }: { g: GState; s: Sys; onFleet: (id: string
   const [msg, setMsg] = useState('');
   const here = fl(g).fleets.filter((f) => f.at === s.id && !f.prog);
   const enemies = fl(g).patrols.filter((p) => p.at === s.id);
-  if (!here.length && !enemies.length) return null;
+  const allies = allyFleetsAt(g, s.id);
+  if (!here.length && !enemies.length && !allies.length) return null;
   return (
     <div className="space-y-0.5 text-[12px]">
       {here.map((f) => (
@@ -1552,6 +1592,14 @@ function FleetsHere({ g, s, onFleet }: { g: GState; s: Sys; onFleet: (id: string
           <span style={{ color: PATROL_COLOR[p.fac] }}>◆</span>
           <span>
             {PATROL_NAME[p.fac]} <span className="text-slate-400">· fuerza {p.str}</span>
+          </span>
+        </div>
+      ))}
+      {allies.map((f) => (
+        <div key={f.id} className="flex items-center gap-1.5 px-1" title={ALLY_KIND[f.kind].text}>
+          <span className="text-orange-400">{ALLY_KIND[f.kind].sign}</span>
+          <span className="text-orange-200">
+            {ALLY_KIND[f.kind].name} <span className="text-slate-400">· Llama Negra · ×{f.n}</span>
           </span>
         </div>
       ))}
@@ -2252,20 +2300,76 @@ function CirceChat() {
     const r = await circeTalk(t).finally(() => setBusy(false));
     speak(r, 'circe');
   };
+  const mood = circeMood(g);
   return (
     <div className="flex h-full flex-col">
+      <div className="mb-2 rounded-lg border border-fuchsia-700/40 bg-fuchsia-950/20 p-2 text-[11px]" data-tour="circe-moral">
+        <div className="flex items-center justify-between">
+          <span className="font-bold text-fuchsia-200">Tu hija y lugarteniente</span>
+          <span className="text-slate-400" title="Cuanto más habláis, más pesa cada conversación">
+            🗣 {bondLabel(mood.bond.depth)}
+          </span>
+        </div>
+        <div className="mt-1 flex items-center gap-2">
+          <span className="text-slate-300">Moral</span>
+          <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/10">
+            <div
+              className="h-full rounded-full transition-all duration-700"
+              style={{ width: `${Math.max(3, mood.moral)}%`, background: mood.moral >= MORALE_HIGH ? '#e879f9' : mood.moral <= MORALE_LOW ? '#ef4444' : '#a78bfa' }}
+            />
+          </div>
+          <span className="font-mono text-fuchsia-100">
+            {mood.moral} · {moraleLabel(mood.moral)}
+          </span>
+        </div>
+        <div className="mt-1 text-slate-400">
+          {mood.moral >= MORALE_HIGH
+            ? 'En las batallas que dirige ella (película o 2 contra 2): +1 OC y +1 al Liderazgo para tus unidades; al instante, +' + Math.round(moraleBonus(g) * 100) + ' %.'
+            : mood.moral <= MORALE_LOW
+              ? 'Con la moral baja, sus tropas flaquean: −1 al Liderazgo; al instante, ' + Math.round(moraleBonus(g) * 100) + ' %. Habla con ella antes de mandarla a la batalla.'
+              : 'Súbele la moral hasta ' + MORALE_HIGH + ' antes de dejarla dirigir una batalla: consúltale el turno, compártele tus planes, anímala. Sin trato, se enfría.'}
+        </div>
+      </div>
       <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto">
-        {chat.length === 0 && <div className="text-[12px] text-slate-400">Pregúntale por dónde explorar, qué sondear, qué rutas evitar…</div>}
+        {chat.length === 0 && <div className="text-[12px] text-slate-400">Discute con ella qué hacer este turno, pregúntale por dónde explorar o qué rutas evitar… o simplemente cómo está.</div>}
         {chat.map((m, i) => (
-          <div key={i} className={`text-[13px] ${m.who === 'rey' ? 'text-right text-red-200' : 'text-fuchsia-100'}`}>
+          <div
+            key={i}
+            className={`text-[13px] ${m.who === 'rey' ? 'text-right text-red-200' : 'text-fuchsia-100'} ${m.audiencia ? 'rounded border border-fuchsia-500/50 bg-fuchsia-950/40 p-1.5' : ''}`}
+          >
+            {m.audiencia && <div className="text-[10px] font-bold uppercase tracking-wider text-fuchsia-300">🜏 Te pide audiencia · turno {m.turn}</div>}
             {m.text}
           </div>
         ))}
+        {mood.mision && (
+          <div className="rounded border border-amber-500/50 bg-amber-950/30 p-1.5 text-[12px]">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300">Misión que propone Circe · {mood.mision.state}</div>
+            <div className="text-amber-100">{mood.mision.text}</div>
+            {mood.mision.state === 'propuesta' && (
+              <div className="mt-1 flex gap-1">
+                <button
+                  onClick={() => (answerMission(true), setTxt(''), void send('Acepto tu misión, hija. Adelante.'))}
+                  disabled={busy}
+                  className="rounded bg-emerald-700 px-2 py-0.5 font-bold hover:bg-emerald-600 disabled:opacity-40"
+                >
+                  Aceptar
+                </button>
+                <button
+                  onClick={() => (answerMission(false), void send('No, esa misión no. Ahora no es el momento.'))}
+                  disabled={busy}
+                  className="rounded bg-red-800 px-2 py-0.5 font-bold hover:bg-red-700 disabled:opacity-40"
+                >
+                  Rechazar
+                </button>
+              </div>
+            )}
+          </div>
+        )}
         {busy && <div className="animate-pulse text-[12px] text-fuchsia-300/70">Circe piensa…</div>}
         <div ref={end} />
       </div>
       <div className="mt-2 flex flex-wrap gap-1">
-        {['¿Por dónde exploro?', '¿Qué sondeo?', '¿Qué rutas evito?'].map((q) => (
+        {['¿Qué hacemos este turno, hija?', '¿Por dónde exploro?', '¿Cómo estás? ¿Cómo está la legión?', 'Vas a dirigir la próxima batalla: confío en ti.'].map((q) => (
           <button
             key={q}
             disabled={busy}
@@ -2281,7 +2385,7 @@ function CirceChat() {
           value={txt}
           onChange={(e) => setTxt(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && void send()}
-          placeholder="Habla con Circe…"
+          placeholder="Habla con Circe: el turno, tus planes, la próxima batalla…"
           className="flex-1 rounded border border-white/15 bg-black/60 px-2 py-1 text-[12px]"
         />
         <button onClick={() => void send()} disabled={busy || !txt.trim()} className="rounded bg-fuchsia-800 px-3 text-[12px] font-bold disabled:opacity-40">
@@ -2318,6 +2422,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
   const [empireo, setEmpireo] = useState(false);
   const [gobierno, setGobierno] = useState(false);
   const [guerra, setGuerra] = useState(false);
+  const [intel, setIntel] = useState(false);
   useEffect(() => {
     const on = () => setGuerra(true);
     window.addEventListener('aw-guerra', on);
@@ -2531,6 +2636,8 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
             setGuerra(scr === 'war');
             setComms(scr === 'comms');
             setCogOpen(scr === 'cog');
+            setIntel(scr === 'intel');
+            setSide(scr === 'circe' ? 'circe' : null);
             setSys(scr === 'sys' ? galaxy(g).home : null);
             setFleet(scr === 'fleet' ? (fl(g).fleets.find((f) => shipCount(f))?.id ?? null) : null);
           }}
@@ -2559,6 +2666,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
       {comms && <ComunicadorPanel g={g} onClose={() => setComms(false)} onNotes={(n) => setNotes(n)} />}
       {guerra && <GuerraPanel g={g} onClose={() => setGuerra(false)} onSys={(id) => (setFleet(null), setSys(id))} onFleet={(id) => (setGuerra(false), setSys(null), setFleet(id))} />}
       {gobierno && <GobiernoPanel g={g} onClose={() => setGobierno(false)} onSys={(id) => (setFleet(null), setSys(id))} />}
+      {intel && <InteligenciaPanel g={g} onClose={() => setIntel(false)} onSys={(id) => (setIntel(false), setFleet(null), setSys(id))} />}
       {empireo && <EmpireoPanel g={g} onClose={() => setEmpireo(false)} onNotes={(n) => setNotes(n)} />}
       {intro && <IntroCruzada onDone={() => (setIntro(false), sfx.sceneMusic('entropy'))} />}
       {prep && fleetById(g, prep.fleet) && (
@@ -2605,7 +2713,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
             className="whitespace-nowrap rounded-md px-2 py-1 text-[12px] font-bold uppercase tracking-wider text-orange-300 hover:bg-red-950/50"
           >
             📡 Comunicador
-            {pendingCalls(g).length > 0 && <span className="ml-1 animate-pulse rounded bg-red-600 px-1 text-[10px] text-white">{pendingCalls(g).length}</span>}
+            {pendingCalls(g).length + unreadTalk(g) > 0 && <span className="ml-1 animate-pulse rounded bg-red-600 px-1 text-[10px] text-white">{pendingCalls(g).length + unreadTalk(g)}</span>}
           </button>
           <button
             data-tour="guerra"
@@ -2623,6 +2731,15 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
           >
             ⚖ Gobierno
             {(pol(g).synd.length > 0 || (!!pol(g).assembly.last && pol(g).seen !== pol(g).assembly.last?.turn)) && <span className="ml-1 animate-pulse text-[11px] text-amber-300">●</span>}
+          </button>
+          <button
+            data-tour="intel"
+            onClick={() => (setMenu(null), setIntel(true))}
+            className="whitespace-nowrap rounded-md px-2 py-1 text-[12px] font-bold uppercase tracking-wider text-red-300 hover:bg-red-950/50"
+            title="Centro de Inteligencia: naves espía y misiones"
+          >
+            🕵 Inteligencia
+            {esp(g).spies.some((x) => !x.mission && !x.path.length && targetFac(g, x.at)) && <span className="ml-1 text-[11px] text-amber-300">●</span>}
           </button>
           <button
             data-tour="empireo"
@@ -2672,7 +2789,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                 // tras el turno, DeepSeek escribe las llamadas entrantes y decide las doctrinas enemigas
                 // y el turno no termina hasta que los imperios han deliberado (se ve en la ventana de deliberación)
                 const pend = pendingAgents(g);
-                const st: Delib = { calls: unwritten(g).length ? 'run' : 'ok', docs: 'run', facs: Object.fromEntries(pend.map((f) => [f, 'run' as const])) };
+                const st: Delib = { calls: unwritten(g).length ? 'run' : 'ok', docs: 'run', voices: 'run', facs: Object.fromEntries(pend.map((f) => [f, 'run' as const])) };
                 setDelib({ ...st });
                 const upd = (f: (d: Delib) => void) => setDelib((d) => (d ? (f(d), { ...d, facs: { ...d.facs } }) : d));
                 void (async () => {
@@ -2685,6 +2802,11 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                     if (d.length) setNotes((x) => [...x, ...d]);
                     const a = await commandAgents((f) => upd((x) => (x.facs[f] = 'ok')));
                     if (a.length) setNotes((x) => [...x, ...a]);
+                    // los caudillos pueden abrirte el intercom por su cuenta y Circe pedirte audiencia
+                    const v = await leadersSpeak();
+                    const aud = await circeAudience();
+                    upd((x) => (x.voices = 'ok'));
+                    if (v.length || aud) setNotes((x) => [...x, ...v, ...(aud ? ['🜏 Circe te pide audiencia: pulsa su sigilo, abajo a la derecha.'] : [])]);
                     if (await writeAssembly()) setGobierno(true);
                   } finally {
                     await new Promise((r) => setTimeout(r, Math.max(0, 1500 - (Date.now() - t0))));
@@ -2996,11 +3118,25 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
           <div className={`absolute bottom-2 z-[6] ${s || lane || side || fo ? 'right-[min(396px,calc(100%-1rem))]' : 'right-2'}`}>
             <button
               data-tour="circe"
-              onClick={() => setSide(side === 'circe' ? null : 'circe')}
-              className={`flex h-12 w-12 items-center justify-center rounded-full border-2 bg-fuchsia-950/80 text-2xl shadow-lg hover:scale-105 ${side === 'circe' ? 'border-fuchsia-300' : 'border-fuchsia-500/60'}`}
-              title="Habla con Circe"
+              onClick={() => {
+                const open = side !== 'circe';
+                setSide(open ? 'circe' : null);
+                const m = circeMood(g);
+                const hi = open ? circeIntro(g) : null;
+                if (hi) speak(hi, 'circe');
+                else if (open && m.unread) {
+                  m.unread = false;
+                  const last = consejo(g as never)
+                    .filter((x) => x.audiencia)
+                    .at(-1);
+                  if (last) speak(last.text, 'circe');
+                }
+              }}
+              className={`relative flex h-12 w-12 items-center justify-center rounded-full border-2 bg-fuchsia-950/80 text-2xl shadow-lg hover:scale-105 ${side === 'circe' ? 'border-fuchsia-300' : 'border-fuchsia-500/60'}`}
+              title={`Habla con Circe, tu hija y lugarteniente · moral ${circeMood(g).moral} (${moraleLabel(circeMood(g).moral)})`}
             >
               🜏
+              {circeMood(g).unread && <span className="absolute -right-1 -top-1 animate-pulse rounded-full bg-fuchsia-500 px-1.5 text-[11px] font-bold text-white">!</span>}
             </button>
           </div>
         </div>
