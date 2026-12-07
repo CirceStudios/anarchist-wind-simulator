@@ -32,7 +32,7 @@ import { setVoiceEnabled, useVoice } from './voice';
 import Tour, { type TourStep } from './Tour';
 import LogisticaPanel from './LogisticaPanel';
 import GobiernoPanel from './GobiernoPanel';
-import { AGENDA, pol, writeAssembly } from './galaxia/politica';
+import { AGENDA, calmCost, calmRebel, crushRebel, pol, REBEL_AT, REBEL_MAX, writeAssembly } from './galaxia/politica';
 import { barr, barrBlock, barrQueueMax, gu, legionArmy, SQUAD_TURNS, moveBarr, trainSquad } from './galaxia/guerra';
 import GuerraPanel from './GuerraPanel';
 import InteligenciaPanel from './InteligenciaPanel';
@@ -47,6 +47,7 @@ import { GH, GW, other, PHENOMENA, PLANET_TYPES, type Body, type Lane, type Sys 
 import {
   ALARM_NAME,
   bagText,
+  canPay,
   endTurn,
   FAC_COLOR,
   FAC_NAME,
@@ -71,7 +72,7 @@ import {
   type GState,
   visibleSet,
 } from './galaxia/estado';
-import { answerMission, circeAudience, circeIntro, circeMood, circeTalk, consejo, MORALE_HIGH, MORALE_LOW, moraleBonus, moraleLabel } from './consejo';
+import { answerMission, circeAudience, circeMissionTurn, CIRCE_REWARD_GOLD, circeIntro, circeMood, circeTalk, consejo, MORALE_HIGH, MORALE_LOW, moraleBonus, moraleLabel } from './consejo';
 import { bondLabel } from './galaxia/vinculos';
 import {
   armada,
@@ -106,6 +107,7 @@ import {
   speedOf,
   splitFleet,
   splitShips,
+  findPath,
   hyperLvl,
   etaTurns,
   formFrom,
@@ -206,6 +208,10 @@ import {
   INST,
   instOf,
   instOptions,
+  relayLinked,
+  ordersAt,
+  requestBuild,
+  cancelOrders,
   worksHere,
   WATCH_KINDS,
   jobsAt,
@@ -516,6 +522,24 @@ function GalaxyMap({
             />
             {s.capital && own !== 'anarquia' && <circle cx={s.x} cy={s.y} r={r + 3.5 * Math.max(0.6, k)} fill="none" stroke={col} strokeWidth={1.2 * k} />}
             {(() => {
+              // anomalías disformes: fenómenos del sistema y anomalías detectadas en sus mundos
+              const phen = s.bodies.filter((b) => b.kind === 'anomalia');
+              const spots = s.bodies.filter((b) => b.kind !== 'anomalia' && warpSpot(g, s.id, b));
+              if (!phen.length && !spots.length) return null;
+              const m = Math.max(0.6, k);
+              return (
+                <g transform={`translate(${s.x + r + 6 * m} ${s.y - r - 2 * m})`}>
+                  <title>
+                    {`🔮 Anomalías disformes en ${s.name}:\n${[...phen.map((b) => `${PHENOMENA[b.phenomenon!].name ?? b.name} (fenómeno)`), ...spots.map((b) => `${b.name} (anomalía detectada: centro disforme posible)`)].join('\n')}`}
+                  </title>
+                  <circle r={6 * m} fill="#3b0764" stroke="#c084fc" strokeWidth={1 * k} />
+                  <text y={3 * m} fontSize={8 * m} textAnchor="middle">
+                    🔮
+                  </text>
+                </g>
+              );
+            })()}
+            {(() => {
               const p = g.probes.find((x) => x.sys === s.id && x.until > g.turn);
               return p ? (
                 <text x={s.x + r + 2} y={s.y - r} fontSize={11 * Math.max(0.6, k)} opacity={probeHere(g, p) ? 1 : 0.45}>
@@ -554,6 +578,27 @@ function GalaxyMap({
           </g>
         );
       })}
+      {/* rutas de suministro: cada convoy deja su ruta dibujada entre sus dos extremos hasta nueva orden */}
+      {fleets
+        .filter((f) => f.convoy)
+        .map((f) => {
+          const { a, b } = f.convoy!;
+          const route = [a, ...(findPath(g, a, b, f.mode) ?? [b])].map((id) => gal.byId[id]);
+          const mi = Math.max(0, Math.floor((route.length - 2) / 2));
+          const mid = route.length > 1 ? { x: (route[mi].x + route[mi + 1].x) / 2, y: (route[mi].y + route[mi + 1].y) / 2 } : route[0];
+          const m = Math.max(0.6, k);
+          return (
+            <g key={`sum${f.id}`} opacity={f.id === fleetSel ? 1 : 0.8}>
+              <title>{`🚚 Ruta de suministro ${gal.byId[a].name} ⇄ ${gal.byId[b].name} · convoy ${f.name}${f.wait ? `\n⏸ ${f.wait}` : ''}`}</title>
+              <polyline points={route.map((v) => `${v.x},${v.y}`).join(' ')} fill="none" stroke="#38bdf8" strokeWidth={3.5 * k} strokeLinejoin="round" opacity={0.75} />
+              <polyline points={route.map((v) => `${v.x},${v.y}`).join(' ')} fill="none" stroke="#e0f2fe" strokeWidth={0.8 * k} strokeDasharray={`${2 * k} ${6 * k}`} />
+              <circle cx={mid.x} cy={mid.y} r={7 * m} fill="#082f49" stroke="#38bdf8" strokeWidth={1 * k} />
+              <text x={mid.x} y={mid.y + 3 * m} fontSize={9 * m} textAnchor="middle" style={{ pointerEvents: 'none' }}>
+                {f.wait ? '⏸' : '🚚'}
+              </text>
+            </g>
+          );
+        })}
       {/* rumbos de tus flotas: siempre a la vista hasta que llegan (la elegida, más viva) */}
       {fleets
         .filter((f) => f.path.length)
@@ -921,14 +966,25 @@ function SlotGrid({ g, s, b, have, setMsg }: { g: GState; s: Sys; b: Body; have:
               {job ? (
                 <div className="text-[9px] text-amber-300">{jobWaiting(g, job) ? `🕒 en cola #${jobPlace(g, job)}` : `⏳ ${job.left}t`}</div>
               ) : i.lvl < maxLvl(i.k) ? (
-                <button
-                  disabled={!!why}
-                  title={why ?? `Mejorar a nivel ${i.lvl + 1}: ${bagText(levelCost(d, i.lvl + 1))}`}
-                  onClick={() => order(i.k, idx)}
-                  className="mt-0.5 w-full rounded bg-emerald-800/60 text-[9px] hover:bg-emerald-700 disabled:opacity-30"
-                >
-                  ⬆ {i.lvl + 1}
-                </button>
+                <>
+                  <button
+                    disabled={!!why}
+                    title={why ?? `Mejorar a nivel ${i.lvl + 1}: ${bagText(levelCost(d, i.lvl + 1))}`}
+                    onClick={() => order(i.k, idx)}
+                    className="mt-0.5 w-full rounded bg-emerald-800/60 text-[9px] hover:bg-emerald-700 disabled:opacity-30"
+                  >
+                    ⬆ {i.lvl + 1}
+                  </button>
+                  {!!why && s.id !== galaxy(g).home && !buildBlock(g, s.id, b, i.k, idx, true) && (
+                    <button
+                      onClick={() => setMsg(requestBuild(s.id, b.id, i.k, idx) ?? `📦 Pedido por convoy: ${bagText(levelCost(d, i.lvl + 1))} para mejorar ${d.name}.`)}
+                      title="Pedir por convoy los materiales de la mejora"
+                      className="mt-0.5 w-full rounded border border-sky-600/50 text-[9px] text-sky-200 hover:bg-sky-900/40"
+                    >
+                      📦 pedir
+                    </button>
+                  )}
+                </>
               ) : (
                 <div className="text-[9px] text-emerald-400">máx</div>
               )}
@@ -974,16 +1030,31 @@ function SlotGrid({ g, s, b, have, setMsg }: { g: GState; s: Sys; b: Body; have:
                   {ks.map((k) => {
                     const why = buildBlock(g, s.id, b, k);
                     const d = INST[k];
+                    const canAsk = !!why && s.id !== galaxy(g).home && !buildBlock(g, s.id, b, k, undefined, true);
                     return (
-                      <button
-                        key={k}
-                        disabled={!!why}
-                        onClick={() => order(k)}
-                        title={`${d.text}\nCoste: ${bagText(levelCost(d, 1))} · ${fmt(d.labor)} 👥 · ${buildTurns(g, s.id, 1)} turnos${why ? `\n✗ ${why}` : ''}`}
-                        className="flex items-center gap-1 rounded border border-emerald-600/40 bg-emerald-950/40 py-0.5 pl-0.5 pr-1.5 text-[11px] text-emerald-100 hover:bg-emerald-900/60 disabled:opacity-35"
-                      >
-                        <Foto dir="edificios" k={k} sign={<span className="text-[12px]">{d.sign}</span>} name={d.name} className="h-6 w-6" label={false} /> {d.name}
-                      </button>
+                      <span key={k} className="flex items-center">
+                        <button
+                          disabled={!!why}
+                          onClick={() => order(k)}
+                          title={`${d.text}\nCoste: ${bagText(levelCost(d, 1))} · ${fmt(d.labor)} 👥 · ${buildTurns(g, s.id, 1)} turnos${why ? `\n✗ ${why}` : ''}`}
+                          className="flex items-center gap-1 rounded border border-emerald-600/40 bg-emerald-950/40 py-0.5 pl-0.5 pr-1.5 text-[11px] text-emerald-100 hover:bg-emerald-900/60 disabled:opacity-35"
+                        >
+                          <Foto dir="edificios" k={k} sign={<span className="text-[12px]">{d.sign}</span>} name={d.name} className="h-6 w-6" label={false} /> {d.name}
+                        </button>
+                        {canAsk && (
+                          <button
+                            onClick={() => {
+                              const r = requestBuild(s.id, b.id, k);
+                              sfx.click(r ? 'deny' : 'build');
+                              setMsg(r ?? `📦 Pedido: los convoyes de ${s.name} traerán ${bagText(levelCost(d, 1))} para ${d.name}. Cuando lleguen, encárgala.`);
+                            }}
+                            title={`Faltan materiales aquí: pídelos por convoy (${bagText(levelCost(d, 1))})`}
+                            className="ml-0.5 rounded border border-sky-600/50 px-1 text-[11px] text-sky-200 hover:bg-sky-900/40"
+                          >
+                            📦
+                          </button>
+                        )}
+                      </span>
                     );
                   })}
                 </div>
@@ -1120,7 +1191,9 @@ function ResourceBar({ g, onSys }: { g: GState; onSys: (id: string) => void }) {
                   <button onClick={() => (onSys(sys), setOpenM(false))} className="flex-1 text-left font-bold text-sky-100 hover:underline">
                     {AGENDA[gv.agenda].sign} {AGENDA[gv.agenda].name} <span className="font-normal text-slate-400">· {galaxy(g).byId[sys].name}</span>
                   </button>
-                  <span className={`whitespace-nowrap font-mono text-[11px] ${gv.ok ? 'text-emerald-300' : 'text-amber-300'}`}>{gv.ok ? '✓ cumplida' : '✗ pendiente'}</span>
+                  <span className={`whitespace-nowrap font-mono text-[11px] ${gv.rebel !== undefined ? 'text-red-300' : gv.ok ? 'text-emerald-300' : 'text-amber-300'}`}>
+                    {gv.rebel !== undefined ? '🔥 rebelión' : gv.ok ? '✓ cumplida' : '✗ pendiente'}
+                  </span>
                 </div>
                 <div className="text-[11px] text-slate-400">{AGENDA[gv.agenda].text}</div>
                 <div className="text-[11px] text-slate-500">
@@ -1427,6 +1500,8 @@ function SysEconomy({ g, s }: { g: GState; s: Sys }) {
   const f = sysFlow(g, s.id);
   const low = f.rows.filter((r) => r.runway !== null && r.runway <= 5);
   const convoys = fl(g).fleets.filter((x) => x.convoy && (x.convoy.a === s.id || x.convoy.b === s.id));
+  const ord = ordersAt(g, s.id);
+  const hasOrd = Object.values(ord).some((v) => v);
   const tb = (id: 'prod' | 'alm', label: string) => (
     <button onClick={() => setTab(id)} className={`rounded px-2 py-0.5 ${tab === id ? 'bg-emerald-800/60 text-emerald-100' : 'text-slate-400 hover:text-white'}`}>
       {label}
@@ -1477,13 +1552,26 @@ function SysEconomy({ g, s }: { g: GState; s: Sys }) {
           </table>
           {!f.rows.some((r) => r.have || r.out || r.eats) && <div className="text-slate-500">Vacío.</div>}
           <div className="mt-1 text-slate-400">
-            {convoys.length
-              ? `🚚 Convoyes: ${convoys.map((x) => x.name).join(', ')}. Llevan solos lo que aquí sobra y traen lo que falta.`
-              : s.id === galaxy(g).home
-                ? 'Monta convoyes hacia tus otros sectores: llevan y traen solos según lo que necesita cada uno.'
-                : 'Sin convoy: este sector solo tiene lo que produce. Monta uno (flota con cargueros → «Convoy») para traerle lo que le falta y llevarte lo que le sobra.'}
+            {relayLinked(g).includes(s.id)
+              ? '🛰 Conectado a la red de relés: lo que sobra va solo a Roca Negra y recibe de allí lo que le falta. No necesita convoy; los sectores vecinos sin relé pueden mandar aquí sus convoyes.'
+              : convoys.length
+                ? `🚚 Convoyes: ${convoys.map((x) => x.name).join(', ')}. Llevan solos lo que aquí sobra y traen lo que falta.`
+                : s.id === galaxy(g).home
+                  ? 'Monta convoyes hacia tus otros sectores: llevan y traen solos según lo que necesita cada uno.'
+                  : 'Sin convoy: este sector solo tiene lo que produce. Monta uno (flota con cargueros → «Convoy») para traerle lo que le falta y llevarte lo que le sobra.'}
           </div>
         </>
+      )}
+      {hasOrd && (
+        <div className="mt-1 flex items-center gap-1 rounded border border-sky-700/40 bg-sky-950/30 px-1.5 py-0.5 text-sky-100">
+          <span className="flex-1">
+            📦 Pedido para obras: {bagText(ord)}
+            {convoys.length ? ' · los convoyes lo traen' : ' · ⚠ sin convoy que lo traiga'}
+          </span>
+          <button onClick={() => cancelOrders(s.id)} title="Cancelar el pedido" className="text-slate-400 hover:text-red-300">
+            ✕
+          </button>
+        </div>
       )}
     </div>
   );
@@ -1719,6 +1807,8 @@ function MultiBar({ g, ids, onDone, onClear }: { g: GState; ids: string[]; onDon
 
 /** El gobernador del sector: su agenda (la misión que sube su lealtad) y cómo va. */
 function GovBox({ g, sys }: { g: GState; sys: string }) {
+  const [msg, setMsg] = useState('');
+  useEffect(() => setMsg(''), [sys]);
   const gv = pol(g).gov[sys];
   const A = AGENDA[gv.agenda];
   return (
@@ -1738,6 +1828,35 @@ function GovBox({ g, sys }: { g: GState; sys: string }) {
         <span className={gv.ok ? 'text-emerald-300' : 'text-amber-300'}>{gv.ok ? '✓ cumplida: la lealtad sube cada turno' : '✗ pendiente: la lealtad baja cada turno'}</span>
       </div>
       {!gv.ok && <div className="text-[11px] text-slate-400">Necesita: {A.text}</div>}
+      {gv.rebel !== undefined ? (
+        <div className="mt-1 space-y-1 rounded border border-red-600/60 bg-red-950/40 p-1">
+          <div className="font-bold text-red-200">
+            🔥 En rebelión desde hace {g.turn - gv.rebel} turno{g.turn - gv.rebel === 1 ? '' : 's'}: produce la mitad y no construye. Se independiza en {Math.max(0, REBEL_MAX - (g.turn - gv.rebel))}{' '}
+            turnos.
+          </div>
+          <div className="flex flex-wrap gap-1">
+            <button
+              onClick={() => setMsg(calmRebel(sys) ?? '🪙 Aplacado: +15 de lealtad.')}
+              disabled={!canPay(g, calmCost(g))}
+              title="Pagar a la asamblea: +15 de lealtad (si pasa de 20, la rebelión acaba)"
+              className="rounded border border-amber-500/60 px-2 py-0.5 text-amber-100 hover:bg-amber-900/40 disabled:opacity-35"
+            >
+              🪙 Aplacar ({bagText(calmCost(g))})
+            </button>
+            <button
+              onClick={() => setMsg(crushRebel(sys) ?? '🪖 Rebelión aplastada: obedecen por miedo (−3 de Respeto).')}
+              disabled={fl(g).troops < 1}
+              title="Mandar una escuadra de Roca Negra: acaba ya, +10 de lealtad por miedo, −3 de Respeto"
+              className="rounded border border-red-500/60 px-2 py-0.5 text-red-100 hover:bg-red-900/40 disabled:opacity-35"
+            >
+              🪖 Reprimir (1 escuadra, −3 Respeto)
+            </button>
+          </div>
+        </div>
+      ) : (
+        gv.loyalty < REBEL_AT + 10 && <div className="text-[11px] text-red-300">⚠ Con lealtad por debajo de {REBEL_AT}, el sector se subleva.</div>
+      )}
+      {msg && <div className="text-[11px] text-emerald-200">{msg}</div>}
     </div>
   );
 }
@@ -2573,8 +2692,15 @@ function CirceChat() {
         ))}
         {mood.mision && (
           <div className="rounded border border-amber-500/50 bg-amber-950/30 p-1.5 text-[12px]">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300">Misión que propone Circe · {mood.mision.state}</div>
+            <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+              Misión de Circe · {mood.mision.state}
+              {mood.mision.state === 'aceptada' && mood.mision.until !== undefined && ` · quedan ${Math.max(0, mood.mision.until - g.turn)} turnos`}
+              {mood.mision.state === 'propuesta' && mood.mision.spec && ` · plazo ${mood.mision.spec.plazo} turnos`}
+            </div>
             <div className="text-amber-100">{mood.mision.text}</div>
+            {(mood.mision.state === 'propuesta' || mood.mision.state === 'aceptada') && (
+              <div className="text-[10px] text-slate-400">Si la cumplís: moral +10 y {CIRCE_REWARD_GOLD.toLocaleString('es-ES')} de oro. Si vence el plazo: moral −6.</div>
+            )}
             {mood.mision.state === 'propuesta' && (
               <div className="mt-1 flex gap-1">
                 <button
@@ -2732,13 +2858,14 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
     // con una flota tuya seleccionada, el clic izquierdo en otro sistema fija el rumbo directamente
     const fsel = fleet ? fleetById(g, fleet) : undefined;
     if (fsel && fsel.at !== id) {
+      const wasConvoy = !!fsel.convoy;
       const err = moveFleet(fsel.id, id);
       if (err) return setNotes([`⚠ ${err}`]);
       const f2 = fleetById(g, fsel.id)!;
       const t = etaTurns(g, f2);
       sfx.click('build');
       setNotes([
-        `➤ ${f2.name} pone rumbo a ${gal.byId[id].name}: ${f2.path.length} salto${f2.path.length === 1 ? '' : 's'}, ${t === 1 ? 'llega el próximo turno' : `tardará ${t} turnos en llegar`}.${t >= 3 ? ' ⚠ Es lejos: por el camino puede cambiar mucho la situación.' : ''} (Para abrir el sistema en vez de mover, cierra antes la flota.)`,
+        `➤ ${f2.name} pone rumbo a ${gal.byId[id].name}: ${f2.path.length} salto${f2.path.length === 1 ? '' : 's'}, ${t === 1 ? 'llega el próximo turno' : `tardará ${t} turnos en llegar`}.${t >= 3 ? ' ⚠ Es lejos: por el camino puede cambiar mucho la situación.' : ''} ${wasConvoy ? ' 🚚 Su ruta de suministro queda cancelada.' : ''} (Para abrir el sistema en vez de mover, cierra antes la flota.)`,
       ]);
       return;
     }
@@ -3059,6 +3186,8 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                     if (a.length) setNotes((x) => [...x, ...a]);
                     // los caudillos pueden abrirte el intercom por su cuenta y Circe pedirte audiencia
                     const v = await leadersSpeak();
+                    const cm = circeMissionTurn();
+                    if (cm.length) setNotes((x) => [...x, ...cm]);
                     const aud = await circeAudience();
                     upd((x) => (x.voices = 'ok'));
                     if (v.length || aud) setNotes((x) => [...x, ...v, ...(aud ? ['🜏 Circe te pide audiencia: pulsa su sigilo, abajo a la derecha.'] : [])]);

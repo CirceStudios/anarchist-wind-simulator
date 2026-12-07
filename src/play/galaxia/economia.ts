@@ -3,7 +3,7 @@
 // asignados), que sale de las colonias y de los voluntarios a la causa anarquista. Las colonias comen y beben.
 // Lo producido se guarda en el almacén del sistema; solo llega a tu reserva central si el sistema está unido a
 // Roca Negra por sistemas tuyos (red interna). Lo demás tendrá que viajar en convoyes (fase D).
-import { budgetMult, govMult, upkeepOf } from './politica';
+import { budgetMult, govMult, isRebel, upkeepOf } from './politica';
 import { civilTurn, lg, WATCH_SUPPLY } from './logistica';
 import { statMult } from './tecnologia';
 import { other, PLANET_TYPES, type Body, type Sys } from './gen';
@@ -384,6 +384,7 @@ interface Eco {
   income?: Bag; // lo que llegó a la reserva el último turno
   queue?: Job[]; // obras en marcha
   surveyed?: string[]; // sistemas prospectados por sondas o naves científicas
+  orders?: Record<string, Bag>; // materiales pedidos por convoy para obras de cada sector
   next?: number;
 }
 export interface Job {
@@ -475,14 +476,36 @@ export function eatsOf(g: GState, sys: string): Bag {
 }
 /** Turnos de consumo con los que llega una colonia nueva: después dependerá de los convoyes. */
 export const COLONY_AUTONOMY = 8;
-export const RESERVE_TURNS = 10; // turnos de consumo que un sector quiere tener guardados
+export const RESERVE_TURNS = 14; // turnos de consumo que un sector quiere tener guardados
 /** Reserva para obras que un sector sin capital quiere tener a mano (los convoyes se la llevan). */
 const BUILD_STOCK = (g: GState, sys: string): Bag => (!worksHere(g, sys) ? {} : hasColony(g, sys) ? x100({ ceramita: 30, explosivos: 6, armas: 4, bienes: 4 }) : x100({ ceramita: 15, explosivos: 4 }));
 /** Cuánto quiere tener un sector de un recurso (la capital lo acepta todo hasta llenar sus almacenes). */
 export function wantOf(g: GState, sys: string, k: GRes): number {
   if (GLOBAL_RES.includes(k)) return 0;
   if (sys === galaxy(g).home) return capOf(g, sys);
-  return Math.min(capOf(g, sys), (eatsOf(g, sys)[k] ?? 0) * (RESERVE_TURNS + 2) + (BUILD_STOCK(g, sys)[k] ?? 0));
+  return Math.min(capOf(g, sys), (eatsOf(g, sys)[k] ?? 0) * (RESERVE_TURNS + 2) + (BUILD_STOCK(g, sys)[k] ?? 0) + (ordersAt(g, sys)[k] ?? 0));
+}
+/** Materiales que un sector ha pedido por convoy para sus obras (se suman a lo que quiere tener). */
+export const ordersAt = (g: GState, sys: string): Bag => (eco(g).orders ??= {})[sys] ?? {};
+/** Pide por convoy lo que falta para una obra: el sector lo querrá tener hasta que la encargues. */
+export function requestBuild(sys: string, bodyId: string, k: InstKind, slot?: number): string | null {
+  const g = gstate();
+  if (!g) return 'No hay cruzada.';
+  const b = galaxy(g).byId[sys].bodies.find((x) => x.id === bodyId)!;
+  const why = buildBlock(g, sys, b, k, slot, true);
+  if (why) return why;
+  const lvl = slot !== undefined ? instOf(g, sys, bodyId)[slot].lvl + 1 : 1;
+  const cost = levelCost(INST[k], lvl);
+  const o = ((eco(g).orders ??= {})[sys] ??= {});
+  for (const [r, v] of Object.entries(cost)) o[r as GRes] = Math.max(o[r as GRes] ?? 0, v ?? 0);
+  save();
+  return null;
+}
+export function cancelOrders(sys: string) {
+  const g = gstate();
+  if (!g) return;
+  delete (eco(g).orders ??= {})[sys];
+  save();
 }
 /** Cuánto le sobra a un sector de un recurso (lo que pueden llevarse los convoyes). */
 export function spareOf(g: GState, sys: string, k: GRes): number {
@@ -568,10 +591,11 @@ export function seedEconomy(g: GState) {
 }
 
 /** ¿Se puede construir (slot undefined) o mejorar (slot = índice del hueco) aquí? */
-export function buildBlock(g: GState, sys: string, b: Body, k: InstKind, slot?: number): string | null {
+export function buildBlock(g: GState, sys: string, b: Body, k: InstKind, slot?: number, ignoreCost = false): string | null {
   const watch = ownerOf(g, sys) === 'libre' && !!lg(g).watch[sys];
   if (ownerOf(g, sys) !== 'anarquia' && !watch) return 'El sistema no es tuyo.';
   if (!isSurveyed(g, sys)) return 'Sin prospectar: manda una sonda o una nave científica para saber qué se puede construir aquí.';
+  if (isRebel(g, sys)) return 'El sector está en rebelión: no construye hasta que lo aplaques, lo reprimas o cumplas la agenda de su gobernador.';
   if (watch && !WATCH_KINDS.includes(k)) return 'Junto a una atalaya solo se levantan prospecciones mineras (estaciones mineras y prospección) y centros de investigación disformes.';
   if (!watch && !hasColony(g, sys) && !OUTPOST_KINDS.includes(k)) return 'Sector sin colonizar (puesto de avanzada): solo estaciones mineras, prospección, logística, silos y centros disformes.';
   const d = INST[k];
@@ -591,6 +615,7 @@ export function buildBlock(g: GState, sys: string, b: Body, k: InstKind, slot?: 
     if (lvl > maxLvl(k)) return 'Ya está al máximo.';
   } else if (have.length + jobs.filter((j) => j.slot === undefined).length >= slotsOf(b)) return `No quedan huecos (${slotsOf(b)} en este cuerpo).`;
   if (eco(g).labor < d.labor) return `Necesitas ${fmt(d.labor)} de mano de obra libre.`;
+  if (ignoreCost) return null;
   const cost = levelCost(d, lvl);
   if (!canPayAt(g, sys, cost)) return lackAt(g, sys, cost);
   return null;
@@ -605,6 +630,12 @@ export function build(sys: string, bodyId: string, k: InstKind, slot?: number): 
   const e = eco(g);
   const lvl = slot !== undefined ? instOf(g, sys, bodyId)[slot].lvl + 1 : 1;
   payAt(g, sys, levelCost(INST[k], lvl));
+  // lo pedido por convoy para esta obra ya no hace falta
+  const o = eco(g).orders?.[sys];
+  if (o) {
+    for (const [r, v] of Object.entries(levelCost(INST[k], lvl))) o[r as GRes] = Math.max(0, (o[r as GRes] ?? 0) - (v ?? 0));
+    if (!Object.values(o).some((v) => v)) delete eco(g).orders![sys];
+  }
   e.labor -= INST[k].labor;
   const t = buildTurns(g, sys, lvl);
   queueOf(g).push({ id: `j${(e.next = (e.next ?? 0) + 1)}`, sys, body: bodyId, k, lvl, left: t, total: t, ...(slot !== undefined ? { slot } : {}) });
@@ -728,6 +759,40 @@ export function network(g: GState): Set<string> {
   }
   return seen;
 }
+/** Sectores con un relé de transporte terminado unidos al almacén central (si Roca Negra tiene relé o algún relé está en tu red). */
+export function relayLinked(g: GState): string[] {
+  const relays = (g as GState & { mega?: { relays: Record<string, { left: number }> } }).mega?.relays ?? {};
+  const ready = Object.keys(relays).filter((id) => relays[id].left === 0 && ownerOf(g, id) === 'anarquia');
+  if (!ready.length) return [];
+  const home = galaxy(g).home;
+  const net = network(g);
+  return ready.includes(home) || ready.some((id) => net.has(id)) ? ready.filter((id) => id !== home) : [];
+}
+/** Cada turno: lo que sobra en los sectores con relé va a Roca Negra; lo que les falta sale de allí. Devuelve la carga movida. */
+export function relaySync(g: GState): number {
+  const home = galaxy(g).home;
+  let moved = 0;
+  for (const sys of relayLinked(g)) {
+    const st = stockOf(g, sys);
+    for (const k of GRES) {
+      if (GLOBAL_RES.includes(k)) continue;
+      const out = spareOf(g, sys, k);
+      if (out > 0) {
+        const lost = putAt(g, home, k, out);
+        st[k] = (st[k] ?? 0) - (out - lost);
+        moved += out - lost;
+      }
+      const need = Math.max(0, wantOf(g, sys, k) - (st[k] ?? 0));
+      const take = Math.min(need, spareOf(g, home, k));
+      if (take > 0) {
+        g.res[k] = (g.res[k] ?? 0) - take;
+        st[k] = (st[k] ?? 0) + take;
+        moved += take;
+      }
+    }
+  }
+  return Math.round(moved);
+}
 const add = (into: Bag, b: Bag, k = 1) => {
   for (const [r_, v] of Object.entries(b)) into[r_ as GRes] = (into[r_ as GRes] ?? 0) + (v ?? 0) * k;
 };
@@ -825,6 +890,9 @@ export function economyTurn(g: GState): string[] {
     if (hasColony(g, s.id)) civilTurn(g, s.id, miss, notes);
     else L.short[s.id] = miss;
   }
+  // red de relés: los sectores con relé envían lo que sobra a Roca Negra y reciben de allí lo que les falta
+  const moved = relaySync(g);
+  if (moved) notes.push(`🛰 La red de relés mueve ${fmt(moved)} de carga entre tus sectores y Roca Negra.`);
   workers = Math.round(workers * workersMult(g)) + workersFlat(g);
   e.labor += workers;
   e.income = got;

@@ -287,6 +287,16 @@ export function alerts(g: GState): Alert[] {
       icon: '🚨',
       text: `Amenaza ${g.threat}: el Imperio caza más y una tregua imperial se rompería a partir de 30. Muévete por rutas discretas o de contrabando.`,
     });
+  // rebeliones
+  for (const [sys, gv] of Object.entries(pol(g).gov))
+    if (gv.rebel !== undefined)
+      out.push({
+        id: `rebel${sys}`,
+        sev: 'urgente',
+        icon: '🔥',
+        text: `${gal.byId[sys].name} está en rebelión (lealtad ${gv.loyalty}): aplácalo con oro, reprímelo con una escuadra o cumple su agenda «${AGENDA[gv.agenda].name}».`,
+        go: { kind: 'sys', id: sys },
+      });
   // Primeros pasos
   const claim = pasosState(g).filter((p) => p.done && !p.claimed);
   if (claim.length) out.push({ id: 'pasos', sev: 'idea', icon: '📜', text: `${claim.length} recompensa${claim.length > 1 ? 's' : ''} de Primeros pasos sin cobrar.`, go: { kind: 'pasos' } });

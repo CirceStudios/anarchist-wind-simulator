@@ -71,7 +71,14 @@ export interface Gov {
   loyalty: number; // 0..100
   since: number;
   ok?: boolean; // agenda cumplida el último turno
+  rebel?: number; // turno en que el sector se sublevó (sin definir: en paz)
 }
+export const REBEL_AT = 20; // por debajo, el sector se subleva
+export const REBEL_END = 35; // por encima, la rebelión se apaga sola
+export const REBEL_MAX = 10; // turnos de rebelión antes de independizarse
+export const GRACE = 4; // turnos de gracia de un gobernador recién elegido
+export const calmCost = (g: GState): Bag => x100({ oro: 15 + 5 * Object.values(pol(g).gov).filter((v) => v.rebel !== undefined).length });
+export const isRebel = (g: GState, sys: string) => pol(g).gov[sys]?.rebel !== undefined;
 export interface Demand {
   id: string;
   synd: string;
@@ -153,7 +160,7 @@ export function govMult(g: GState, sys: string): number {
   const p = pol(g);
   const r = 0.85 + (p.respect / 100) * 0.3;
   const gv = p.gov[sys];
-  return r * (gv && gv.loyalty < 30 ? 0.8 : 1);
+  return r * (gv?.rebel !== undefined ? 0.5 : gv && gv.loyalty < 30 ? 0.8 : 1);
 }
 /** La flota militar mal pagada suprime menos piratería; los sindicatos dan mejores armas. */
 export const militaryMult = (g: GState) => Math.min(1.25, Math.max(0.5, pol(g).budget.flota_militar / 100)) * (1 + 0.1 * pol(g).arsenal);
@@ -200,6 +207,35 @@ function elect(g: GState, sys: string, notes: string[], n = 0) {
     notes.push(
       `🗳 La asamblea de ${galaxy(g).byId[sys].name} elige gobernador a ${gv.name}. Su agenda: ${AGENDA[gv.agenda].sign} «${AGENDA[gv.agenda].name}» — ${AGENDA[gv.agenda].text} Si la cumples, su lealtad sube cada turno (la ves en 📜 Misiones).`,
     );
+}
+
+/** Aplacar una rebelión con oro: +15 de lealtad. */
+export function calmRebel(sys: string): string | null {
+  const g = gstate();
+  if (!g) return 'No hay cruzada.';
+  const gv = pol(g).gov[sys];
+  if (!gv) return 'No hay gobernador.';
+  const c = calmCost(g);
+  if (!canPay(g, c)) return `Necesitas ${bagText(c)}.`;
+  pay(g, c);
+  gv.loyalty = Math.min(100, gv.loyalty + 15);
+  if (gv.rebel !== undefined && gv.loyalty >= REBEL_AT) gv.rebel = undefined;
+  save();
+  return null;
+}
+/** Reprimir con una escuadra: la rebelión acaba ya (+10 de lealtad por miedo), pero el Rey pierde 3 de Respeto. */
+export function crushRebel(sys: string): string | null {
+  const g = gstate();
+  if (!g) return 'No hay cruzada.';
+  const gv = pol(g).gov[sys];
+  if (!gv || gv.rebel === undefined) return 'No hay rebelión.';
+  if (fl(g).troops < 1) return 'Necesitas una escuadra libre en Roca Negra.';
+  fl(g).troops -= 1;
+  gv.loyalty = Math.min(100, Math.max(gv.loyalty + 10, REBEL_AT));
+  gv.rebel = undefined;
+  pol(g).respect = Math.max(0, pol(g).respect - 3);
+  save();
+  return null;
 }
 
 /** ¿Cumple el mundo la agenda de su gobernador? */
@@ -489,7 +525,31 @@ export function politicsTurn(g: GState, turnNotes: string[]): string[] {
     gv.ok = agendaMet(g, sys, gv.agenda);
     if (gv.ok) met++;
     const cut = (p.budget.poblacion < 70 ? 1 : 0) + (p.budget.moral < 70 ? 1 : 0);
-    gv.loyalty = Math.max(0, Math.min(100, gv.loyalty + (gv.ok ? 2 : -2) + (p.respect >= 60 ? 1 : p.respect < 30 ? -1 : 0) - (broke ? 3 : 0) - cut));
+    // agenda incumplida: −1 por turno (nada en los primeros turnos del gobernador); cumplida: +2
+    const grace = g.turn - gv.since < GRACE;
+    gv.loyalty = Math.max(0, Math.min(100, gv.loyalty + (gv.ok ? 2 : grace ? 0 : -1) + (p.respect >= 60 ? 1 : p.respect < 30 ? -1 : 0) - (broke ? 2 : 0) - (grace ? 0 : cut)));
+    // rebeliones
+    const nm = galaxy(g).byId[sys].name;
+    if (gv.rebel === undefined && gv.loyalty < REBEL_AT) {
+      gv.rebel = g.turn;
+      notes.push(
+        `🔥 REBELIÓN en ${nm}: el gobernador ${gv.name} (lealtad ${gv.loyalty}) se subleva. El sector produce la mitad y no construye. Aplácalo con oro o reprímelo con tropas (ficha del sistema), o cumple su agenda. En ${REBEL_MAX} turnos se independizará.`,
+      );
+    } else if (gv.rebel !== undefined && gv.loyalty >= REBEL_END) {
+      gv.rebel = undefined;
+      notes.push(`🕊 La rebelión de ${nm} se apaga: ${gv.name} vuelve a obedecer (lealtad ${gv.loyalty}).`);
+    } else if (gv.rebel !== undefined) {
+      const t = g.turn - gv.rebel;
+      if (t >= REBEL_MAX) {
+        g.owner[sys] = 'libre';
+        delete p.gov[sys];
+        p.respect = Math.max(0, p.respect - 5);
+        notes.push(`⛓ ${nm} se declara independiente tras ${t} turnos de rebelión: pierdes el sector (−5 de Respeto).`);
+        log(g, 'sistema', `⛓ ${nm} se independiza.`);
+        continue;
+      }
+      if (t === Math.floor(REBEL_MAX / 2)) notes.push(`🔥 ${nm} lleva ${t} turnos sublevado: en ${REBEL_MAX - t} más se independizará.`);
+    }
     // avisar solo cuando cambia (y no en el primer turno del gobernador)
     if (was !== undefined && was !== gv.ok) {
       const A = AGENDA[gv.agenda];

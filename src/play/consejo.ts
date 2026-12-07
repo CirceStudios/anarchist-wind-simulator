@@ -3,6 +3,7 @@
 // La conversación se guarda en la campaña; no toca el RNG de ninguna batalla.
 import { FAC_NAME, galaxy, galaxySnapshot, gstate, mineSys, ownerOf, save, visibleSet, type GState } from './galaxia/estado';
 import { freshBond, MEM_PROMPT, remember, settle, trivialPenalty, type Bond } from './galaxia/vinculos';
+import { missionDone, missionMenu, type CMision } from './galaxia/circemision';
 
 export interface ConsejoMsg {
   who: 'rey' | 'circe';
@@ -23,7 +24,7 @@ export interface CirceMood {
   intro?: boolean; // ya se presentó
   aud?: number; // turno de su última audiencia pedida
   unread?: boolean; // pidió audiencia y aún no la has abierto
-  mision?: { text: string; turn: number; state: 'propuesta' | 'aceptada' | 'rechazada' };
+  mision?: { text: string; turn: number; state: 'propuesta' | 'aceptada' | 'rechazada' | 'cumplida' | 'fallida'; spec?: CMision; until?: number };
 }
 export const MORALE_HIGH = 70;
 export const MORALE_LOW = 35;
@@ -149,15 +150,19 @@ export async function circeAudience(): Promise<string | null> {
   if (m0.unread || g0.turn - (m0.aud ?? 0) < (worried ? 2 : 4)) return null;
   m0.aud = g0.turn;
   const sys = `${SYSTEM.split('Además, juzga')[0]}
-AHORA: el turno acaba de pasar. Puedes PEDIRLE AUDIENCIA a tu padre por tu cuenta, pero solo si algo te preocupa de verdad (una amenaza, un sector que se hunde, tu moral, algo que te contó) o si quieres proponerle una MISIÓN concreta y medible que quieres llevar a cabo tú (con nombres de sistemas de los datos). Si no hay nada importante, no la pidas.
-Responde SOLO con JSON: {"audiencia":true|false,"texto":"lo que le dices al pedirla (máximo 4 frases)","mision":"(opcional) la misión concreta, o vacío"}`;
-  let j: { audiencia?: unknown; texto?: unknown; mision?: unknown } = {};
+AHORA: el turno acaba de pasar. Puedes PEDIRLE AUDIENCIA a tu padre por tu cuenta, pero solo si algo te preocupa de verdad (una amenaza, un sector que se hunde, tu moral, algo que te contó) o si quieres proponerle una MISIÓN. Si no hay nada importante, no la pidas.
+MISIONES: solo puedes proponer UNA de "misiones_posibles" (son las realistas ahora mismo: cercanas y al alcance de lo que tenéis). Pon su id exacto en "mision_id" y cuéntala a tu manera en "texto", sin inventar otra cosa ni cambiar el sistema. Si ya tienes una misión aceptada en curso, no propongas otra. Si ninguna te convence, deja "mision_id" vacío.
+Responde SOLO con JSON: {"audiencia":true|false,"texto":"lo que le dices al pedirla (máximo 4 frases)","mision_id":"id del menú o vacío"}`;
+  let j: { audiencia?: unknown; texto?: unknown; mision_id?: unknown } = {};
+  const busy = m0.mision?.state === 'aceptada';
+  const menu = busy ? [] : missionMenu(g0);
   try {
     const user = JSON.stringify({
       tu_moral_0_100: m0.moral,
       vinculo_0_100: m0.bond.depth,
       lo_que_sabes_del_rey: m0.mem ?? [],
       tu_mision: m0.mision ?? null,
+      misiones_posibles: menu.map((x) => ({ id: x.id, mision: x.text, plazo_turnos: x.plazo })),
       objetivos_cercanos: nearTargets(g0),
       estado_de_la_cruzada: galaxySnapshot(),
       conversacion: consejo(g0)
@@ -176,8 +181,8 @@ Responde SOLO con JSON: {"audiencia":true|false,"texto":"lo que le dices al pedi
   const m = circeMood(g);
   ext(g).consejo = [...consejo(g), { who: 'circe' as const, text: t, turn: g.turn, audiencia: true }].slice(-30);
   m.unread = true;
-  const mis = typeof j.mision === 'string' ? j.mision.trim().slice(0, 240) : '';
-  if (mis.length > 8) m.mision = { text: mis, turn: g.turn, state: 'propuesta' };
+  const spec = menu.find((x) => x.id === j.mision_id);
+  if (spec) m.mision = { text: spec.text, turn: g.turn, state: 'propuesta', spec };
   save();
   return t;
 }
@@ -188,8 +193,39 @@ export function answerMission(yes: boolean) {
   const m = circeMood(g);
   if (!m.mision || m.mision.state !== 'propuesta') return;
   m.mision.state = yes ? 'aceptada' : 'rechazada';
+  if (yes && m.mision.spec) m.mision.until = g.turn + m.mision.spec.plazo;
   m.moral = Math.max(0, Math.min(100, m.moral + (yes ? 6 : -4)));
   save();
+}
+
+export const CIRCE_REWARD_GOLD = 1000;
+/** Fin de turno: ¿cumplió su misión? (las propuestas sin contestar caducan a los 3 turnos). */
+export function circeMissionTurn(): string[] {
+  const g = gstate();
+  if (!g) return [];
+  const m = circeMood(g);
+  const x = m.mision;
+  if (!x) return [];
+  if (x.state === 'propuesta' && g.turn - x.turn > 3) {
+    x.state = 'rechazada';
+    save();
+    return [];
+  }
+  if (x.state !== 'aceptada' || !x.spec) return [];
+  if (missionDone(g, x.spec)) {
+    x.state = 'cumplida';
+    m.moral = Math.min(100, m.moral + 10);
+    g.res.oro = (g.res.oro ?? 0) + CIRCE_REWARD_GOLD;
+    save();
+    return [`🜏 Misión de Circe cumplida: ${x.text}. Su moral sube (+10) y el botín deja ${CIRCE_REWARD_GOLD.toLocaleString('es-ES')} de oro.`];
+  }
+  if (g.turn > (x.until ?? 0)) {
+    x.state = 'fallida';
+    m.moral = Math.max(0, m.moral - 6);
+    save();
+    return [`🜏 La misión de Circe ha fracasado (plazo vencido): ${x.text}. Su moral baja (−6).`];
+  }
+  return [];
 }
 
 /** El estado de la Cruzada para quien deba verlo todo (los dioses del Templo). */
