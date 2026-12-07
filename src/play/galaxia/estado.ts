@@ -206,6 +206,35 @@ export function canPay(g: GState, cost: Partial<Record<GRes, number>>) {
 export function pay(g: GState, cost: Partial<Record<GRes, number>>) {
   for (const [k, v] of Object.entries(cost)) g.res[k as GRes] = (g.res[k as GRes] ?? 0) - (v ?? 0);
 }
+// ───────── almacenes por sector ─────────
+/** Recursos de tesoro común (el oro paga sueldos y mantenimiento en todo el imperio); el resto vive en el almacén de cada sector. */
+export const GLOBAL_RES: GRes[] = ['oro'];
+/** El almacén de un sector: Roca Negra usa la reserva central; los demás, el suyo (lo traen y llevan los convoyes). */
+export function stockOf(g: GState, sys: string): Partial<Record<GRes, number>> {
+  if (sys === galaxy(g).home) return g.res;
+  const e = g as GState & { eco?: { stock: Record<string, Partial<Record<GRes, number>>> } };
+  if (!e.eco) return {};
+  return (e.eco.stock[sys] ??= {});
+}
+const bagFor = (g: GState, sys: string, k: GRes) => (GLOBAL_RES.includes(k) ? g.res : stockOf(g, sys));
+/** ¿Hay en ese sector (y en el tesoro, para el oro) lo que cuesta? */
+export const canPayAt = (g: GState, sys: string, cost: Partial<Record<GRes, number>>) => Object.entries(cost).every(([k, v]) => (bagFor(g, sys, k as GRes)[k as GRes] ?? 0) >= (v ?? 0));
+export function payAt(g: GState, sys: string, cost: Partial<Record<GRes, number>>) {
+  for (const [k, v] of Object.entries(cost)) {
+    const b = bagFor(g, sys, k as GRes);
+    b[k as GRes] = (b[k as GRes] ?? 0) - (v ?? 0);
+  }
+}
+/** «Necesitas …» con lo que falta en el almacén de ese sector. */
+export function lackAt(g: GState, sys: string, cost: Partial<Record<GRes, number>>): string {
+  const miss = Object.fromEntries(
+    Object.entries(cost)
+      .map(([k, v]) => [k, (v ?? 0) - (bagFor(g, sys, k as GRes)[k as GRes] ?? 0)] as const)
+      .filter(([, v]) => v > 0),
+  );
+  const here = sys === galaxy(g).home ? 'Roca Negra' : galaxy(g).byId[sys].name;
+  return `Necesitas ${bagText(cost)}. Faltan en el almacén de ${here}: ${bagText(miss)}${sys === galaxy(g).home ? '' : ' (tráelo con un convoy)'}.`;
+}
 export const bagText = (b: Partial<Record<GRes, number>>) =>
   Object.entries(b)
     .map(([k, v]) => `${fmt(v ?? 0)} ${GRES_INFO[k as GRes].name.toLowerCase()}`)
@@ -280,7 +309,12 @@ export function galaxySnapshot() {
     galaxia: `${gal.systems.length} sistemas; explorados ${ex.size}`,
     tus_sistemas: mineSys(g).map((s) => s.name),
     conocidos: { imperio: count('imperio'), tau: count('tau'), orkos: count('orkos'), sin_dueño: count('libre') },
-    recursos: Object.fromEntries(GRES.map((k) => [GRES_INFO[k].name, g.res[k]])),
+    recursos_roca_negra: Object.fromEntries(GRES.map((k) => [GRES_INFO[k].name, g.res[k]])),
+    almacenes_de_sectores: Object.fromEntries(
+      mineSys(g)
+        .filter((s) => s.id !== gal.home)
+        .map((s) => [s.name, bagText(Object.fromEntries(Object.entries(stockOf(g, s.id)).filter(([k, v]) => v && k !== 'oro'))) || 'vacío']),
+    ),
     amenaza: g.threat,
     economia: (() => {
       const e = economy(g);

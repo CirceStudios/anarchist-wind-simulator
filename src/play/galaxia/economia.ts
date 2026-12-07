@@ -4,17 +4,18 @@
 // Lo producido se guarda en el almacén del sistema; solo llega a tu reserva central si el sistema está unido a
 // Roca Negra por sistemas tuyos (red interna). Lo demás tendrá que viajar en convoyes (fase D).
 import { budgetMult, govMult, upkeepOf } from './politica';
-import { civilTurn, drawLocal } from './logistica';
+import { civilTurn, lg, WATCH_SUPPLY } from './logistica';
 import { other, PLANET_TYPES, type Body, type Sys } from './gen';
 import { sysProdMult } from './obras';
 import { prodMult, safeLane, workersFlat, workersMult } from './empireo';
 import { ECO, fmt, x100 } from './escala';
-import { bagText, canPay, galaxy, GRES, GRES_INFO, log, ownerOf, pay, refreshFog, save, type GRes, type GState, gstate, garrisonOf } from './estado';
+import { bagText, canPay, canPayAt, galaxy, GLOBAL_RES, GRES, GRES_INFO, lackAt, log, ownerOf, pay, payAt, refreshFog, save, stockOf, type GRes, type GState, gstate, garrisonOf } from './estado';
 
 type Bag = Partial<Record<GRes, number>>;
 export type InstKind =
   | 'colonia'
   | 'prospeccion'
+  | 'silo'
   | 'granja'
   | 'procesado'
   | 'agua'
@@ -76,6 +77,17 @@ export const INST: Record<InstKind, InstDef> = {
     out: () => ({}),
     eats: (l) => ({ alimentos: l, agua: l, bienes: l / 2 }),
     workers: (b, l) => Math.max(1, Math.round((b.habit / 30) * l)),
+  },
+  silo: {
+    cat: 'logistica',
+    name: 'Silos de almacenaje',
+    sign: '🛢',
+    text: 'Depósitos blindados: cada nivel amplía en 10.000 lo que este sector puede guardar de cada recurso. Lo que no cabe, se pierde.',
+    cost: { ceramita: 10, explosivos: 1 },
+    labor: 1,
+    max: 5,
+    can: (b) => (b.kind === 'planeta' || b.kind === 'asteroides' || b.kind === 'estacion' ? null : 'Solo en planetas, asteroides o estaciones.'),
+    out: () => ({}),
   },
   prospeccion: {
     cat: 'extraccion',
@@ -416,6 +428,82 @@ export function survey(g: GState, sys: string, by: string, notes: string[]) {
   const warp = s.bodies.filter((b) => warpRaw(g, sys, b));
   if (warp.length) notes.push(`🔮 ${by} detecta una anomalía disforme en ${warp.map((b) => b.name).join(' y ')} (${s.name}): allí se puede levantar un centro de investigación disforme.`);
 }
+// ───────── almacenes y necesidades de cada sector ─────────
+/** Lo que se puede levantar en un sector sin colonia (puesto de avanzada). */
+export const OUTPOST_KINDS: InstKind[] = ['mina', 'oro', 'diamantes', 'agua', 'gas', 'prospeccion', 'carreteras', 'silo', 'laboratorio', 'estacion'];
+export const CAP_CAPITAL = 400 * ECO;
+export const CAP_COLONY = 80 * ECO;
+export const CAP_OUTPOST = 40 * ECO;
+export const SILO_CAP = 100 * ECO;
+/** Máximo que guarda el almacén del sector de cada recurso. */
+export function capOf(g: GState, sys: string): number {
+  let silo = 0;
+  for (const [k, list] of Object.entries(eco(g).inst)) if (k.startsWith(`${sys}:`)) for (const i of list) if (i.k === 'silo') silo += i.lvl;
+  return (sys === galaxy(g).home ? CAP_CAPITAL : hasColony(g, sys) ? CAP_COLONY : CAP_OUTPOST) + silo * SILO_CAP;
+}
+/** Mete recursos en el almacén del sector (el oro va al tesoro común). Devuelve lo que no cupo y se perdió. */
+export function putAt(g: GState, sys: string, k: GRes, n: number): number {
+  if (n <= 0) return 0;
+  if (GLOBAL_RES.includes(k)) return ((g.res[k] = (g.res[k] ?? 0) + n), 0);
+  const st = stockOf(g, sys);
+  const cap = capOf(g, sys);
+  const room = Math.max(0, cap - (st[k] ?? 0));
+  st[k] = (st[k] ?? 0) + Math.min(room, n);
+  return n - Math.min(room, n);
+}
+/** Saca recursos del almacén del sector (el oro, del tesoro). Devuelve lo que faltó. */
+export function takeAt(g: GState, sys: string, k: GRes, n: number): number {
+  const st = GLOBAL_RES.includes(k) ? g.res : stockOf(g, sys);
+  const take = Math.min(n, st[k] ?? 0);
+  st[k] = (st[k] ?? 0) - take;
+  return n - take;
+}
+/** Lo que consume el sector por turno (las atalayas también comen). */
+export function eatsOf(g: GState, sys: string): Bag {
+  if (ownerOf(g, sys) === 'anarquia') return sysOutput(g, galaxy(g).byId[sys]).eats;
+  return lg(g).watch[sys] ? { ...WATCH_SUPPLY } : {};
+}
+/** Turnos de consumo con los que llega una colonia nueva: después dependerá de los convoyes. */
+export const COLONY_AUTONOMY = 8;
+export const RESERVE_TURNS = 10; // turnos de consumo que un sector quiere tener guardados
+/** Reserva para obras que un sector sin capital quiere tener a mano (los convoyes se la llevan). */
+const BUILD_STOCK = (g: GState, sys: string): Bag =>
+  ownerOf(g, sys) !== 'anarquia' ? {} : hasColony(g, sys) ? x100({ ceramita: 30, explosivos: 6, armas: 4, bienes: 4 }) : x100({ ceramita: 15, explosivos: 4 });
+/** Cuánto quiere tener un sector de un recurso (la capital lo acepta todo hasta llenar sus almacenes). */
+export function wantOf(g: GState, sys: string, k: GRes): number {
+  if (GLOBAL_RES.includes(k)) return 0;
+  if (sys === galaxy(g).home) return capOf(g, sys);
+  return Math.min(capOf(g, sys), (eatsOf(g, sys)[k] ?? 0) * (RESERVE_TURNS + 2) + (BUILD_STOCK(g, sys)[k] ?? 0));
+}
+/** Cuánto le sobra a un sector de un recurso (lo que pueden llevarse los convoyes). */
+export function spareOf(g: GState, sys: string, k: GRes): number {
+  if (GLOBAL_RES.includes(k)) return 0;
+  const have = stockOf(g, sys)[k] ?? 0;
+  // un sector solo suelta lo que pasa de lo que quiere tener (así los convoyes no llevan y traen lo mismo)
+  const keep = sys === galaxy(g).home ? (eatsOf(g, sys)[k] ?? 0) * 5 + 5 * ECO : wantOf(g, sys, k);
+  return Math.max(0, have - keep);
+}
+/** Balance de un sector: almacén, capacidad, entradas y salidas, y cuántos turnos aguanta cada recurso que baja. */
+export function sysFlow(g: GState, sys: string) {
+  const own = ownerOf(g, sys) === 'anarquia';
+  const o = own ? sysOutput(g, galaxy(g).byId[sys]) : { out: {} as Bag, eats: eatsOf(g, sys), workers: 0 };
+  const stock = stockOf(g, sys);
+  const rows = GRES.filter((k) => !GLOBAL_RES.includes(k)).map((k) => {
+    const net = (o.out[k] ?? 0) - (o.eats[k] ?? 0);
+    const have = Math.round(stock[k] ?? 0);
+    return { k, have, out: o.out[k] ?? 0, eats: o.eats[k] ?? 0, net, runway: net < 0 ? Math.floor(have / -net) : null, want: wantOf(g, sys, k) };
+  });
+  return { rows, cap: capOf(g, sys), workers: o.workers };
+}
+/** Sectores con algún recurso a punto de agotarse (para las alertas). */
+export function shortages(g: GState): { sys: string; k: GRes; runway: number }[] {
+  const out: { sys: string; k: GRes; runway: number }[] = [];
+  for (const s of galaxy(g).systems) {
+    if (ownerOf(g, s.id) !== 'anarquia') continue;
+    for (const r of sysFlow(g, s.id).rows) if (r.runway !== null && r.runway <= 5) out.push({ sys: s.id, k: r.k, runway: r.runway });
+  }
+  return out.sort((a, b) => a.runway - b.runway);
+}
 /** ¿Tiene ese cuerpo una colonia (o la tendrá)? Los mundos colonizados construyen con su propia infraestructura. */
 export const hasOwnInfra = (g: GState, sys: string, body: string) => instOf(g, sys, body).some((i) => i.k === 'colonia');
 /** ¿Esta obra necesita una nave de construcción en órbita? */
@@ -467,6 +555,7 @@ export function seedEconomy(g: GState) {
 export function buildBlock(g: GState, sys: string, b: Body, k: InstKind, slot?: number): string | null {
   if (ownerOf(g, sys) !== 'anarquia') return 'El sistema no es tuyo.';
   if (!isSurveyed(g, sys)) return 'Sin prospectar: manda una sonda o una nave científica para saber qué se puede construir aquí.';
+  if (!hasColony(g, sys) && !OUTPOST_KINDS.includes(k)) return 'Sector sin colonizar (puesto de avanzada): solo estaciones mineras, prospección, logística, silos y centros disformes.';
   const d = INST[k];
   const why = d.can(b, { warp: warpSpot(g, sys, b) });
   if (why) return why;
@@ -485,7 +574,7 @@ export function buildBlock(g: GState, sys: string, b: Body, k: InstKind, slot?: 
   } else if (have.length + jobs.filter((j) => j.slot === undefined).length >= slotsOf(b)) return `No quedan huecos (${slotsOf(b)} en este cuerpo).`;
   if (eco(g).labor < d.labor) return `Necesitas ${fmt(d.labor)} de mano de obra libre.`;
   const cost = levelCost(d, lvl);
-  if (!canPay(g, cost)) return `Necesitas ${bagText(cost)}.`;
+  if (!canPayAt(g, sys, cost)) return lackAt(g, sys, cost);
   return null;
 }
 /** Encarga una obra: se paga ya y la levantan las naves de construcción del sistema, turno a turno. */
@@ -497,7 +586,7 @@ export function build(sys: string, bodyId: string, k: InstKind, slot?: number): 
   if (why) return why;
   const e = eco(g);
   const lvl = slot !== undefined ? instOf(g, sys, bodyId)[slot].lvl + 1 : 1;
-  pay(g, levelCost(INST[k], lvl));
+  payAt(g, sys, levelCost(INST[k], lvl));
   e.labor -= INST[k].labor;
   const t = buildTurns(g, sys, lvl);
   queueOf(g).push({ id: `j${(e.next = (e.next ?? 0) + 1)}`, sys, body: bodyId, k, lvl, left: t, total: t, ...(slot !== undefined ? { slot } : {}) });
@@ -513,7 +602,7 @@ export function cancelJob(id: string) {
   if (!g) return;
   const j = queueOf(g).find((x) => x.id === id);
   if (!j) return;
-  for (const [k, v] of Object.entries(levelCost(INST[j.k], j.lvl))) g.res[k as GRes] += Math.floor((v ?? 0) / 2);
+  payAt(g, j.sys, Object.fromEntries(Object.entries(levelCost(INST[j.k], j.lvl)).map(([k, v]) => [k, -Math.floor((v ?? 0) / 2)])));
   eco(g).labor += INST[j.k].labor;
   eco(g).queue = queueOf(g).filter((x) => x !== j);
   save();
@@ -607,25 +696,31 @@ export function sysOutput(g: GState, s: Sys): { out: Bag; eats: Bag; workers: nu
   return { out, eats, workers };
 }
 
-const hasColony = (g: GState, sys: string) => Object.entries(eco(g).inst).some(([k, l]) => k.startsWith(`${sys}:`) && l.some((i) => i.k === 'colonia'));
+export const hasColony = (g: GState, sys: string) => Object.entries(eco(g).inst).some(([k, l]) => k.startsWith(`${sys}:`) && l.some((i) => i.k === 'colonia'));
 /** Lo que consume un sistema por turno (para cargar los convoyes de vuelta). */
 export function isolatedEats(g: GState, sys: string): Bag {
   if (ownerOf(g, sys) !== 'anarquia') return {};
   return sysOutput(g, galaxy(g).byId[sys]).eats;
 }
-/** Resumen de la economía para la interfaz y para Circe. */
+/** Resumen de la economía para la interfaz y para Circe: la barra muestra Roca Negra (y el oro, que es tesoro común). */
 export function economy(g: GState) {
   const net = network(g);
   const gal = galaxy(g);
   const income: Bag = {};
-  const stranded: Bag = {};
+  const stranded: Bag = {}; // lo guardado en los demás sectores
   const eats: Bag = {};
   let workers = ECO; // los voluntarios que llegan a Roca Negra cada turno
   for (const s of gal.systems) {
     if (ownerOf(g, s.id) !== 'anarquia') continue;
     const o = sysOutput(g, s);
-    add(net.has(s.id) ? income : stranded, o.out);
-    if (net.has(s.id)) add(eats, o.eats);
+    const cap = s.id === gal.home;
+    for (const k of GRES) {
+      if (cap || GLOBAL_RES.includes(k)) {
+        if (o.out[k]) income[k] = (income[k] ?? 0) + (o.out[k] ?? 0);
+        if (o.eats[k]) eats[k] = (eats[k] ?? 0) + (o.eats[k] ?? 0);
+      }
+    }
+    if (!cap) for (const [k, v] of Object.entries(eco(g).stock[s.id] ?? {})) if (!GLOBAL_RES.includes(k as GRes)) stranded[k as GRes] = (stranded[k as GRes] ?? 0) + (v ?? 0);
     workers += o.workers;
   }
   const net_: Bag = {};
@@ -640,59 +735,45 @@ export function economy(g: GState) {
   return { income, stranded, eats, net: net_, upkeep, workers, laborFree: eco(g).labor, laborUsed: laborUsed(g), network: net };
 }
 
-/** Fin de turno: producción, consumo, voluntarios. Devuelve notas. */
+/** Fin de turno: cada sector produce y come de su propio almacén; el oro va al tesoro común. Devuelve notas. */
 export function economyTurn(g: GState): string[] {
   const notes: string[] = [];
   const e = eco(g);
   advanceJobs(g, notes);
   const gal = galaxy(g);
-  const net = network(g);
+  // lo que antes entregaban los convoyes como «suministros» pasa al almacén del sector
+  const L = lg(g);
+  for (const [sys, bag] of Object.entries(L.store)) for (const [k, v] of Object.entries(bag)) putAt(g, sys, k as GRes, v ?? 0);
+  L.store = {};
   const got: Bag = {};
+  const full: string[] = [];
   let workers = ECO;
-  const eats: Bag = {};
-  const local: [string, Bag, number][] = []; // mundos aislados: comen de lo suyo
   for (const s of gal.systems) {
     if (ownerOf(g, s.id) !== 'anarquia') continue;
     const o = sysOutput(g, s);
-    if (net.has(s.id)) add(eats, o.eats);
-    else local.push([s.id, o.eats, o.workers]);
-    if (net.has(s.id)) workers += o.workers;
-    if (net.has(s.id)) {
-      add(got, o.out);
-      // lo que estaba varado en un sistema que ahora se ha unido a la red, llega también
-      if (e.stock[s.id]) {
-        add(got, e.stock[s.id]);
-        delete e.stock[s.id];
-      }
-    } else add((e.stock[s.id] ??= {}), o.out);
-  }
-  add(g.res, got);
-  workers = Math.round(workers * workersMult(g)) + workersFlat(g);
-  // tu red come de la reserva; si falta algo, llegan menos voluntarios y las asambleas protestan
-  const missing: GRes[] = [];
-  for (const [k, v] of Object.entries(eats)) {
-    const need = v ?? 0;
-    const have = g.res[k as GRes] ?? 0;
-    if (have < need) missing.push(k as GRes);
-    g.res[k as GRes] = Math.max(0, have - need);
-  }
-  const civilNet = missing.filter((k) => k === 'alimentos' || k === 'agua' || k === 'bienes');
-  if (civilNet.length) {
-    workers = Math.floor(workers / 2);
-    notes.push(`⚠ Falta ${civilNet.join(', ')} en tu red: tus colonias lo pasan mal y llegan la mitad de voluntarios.`);
-  }
-  for (const s of gal.systems) if (net.has(s.id) && ownerOf(g, s.id) === 'anarquia' && hasColony(g, s.id)) civilTurn(g, s.id, missing, notes);
-  // los mundos aislados solo tienen lo que producen y lo que les traen los convoyes
-  for (const [id, need, w] of local) {
+    let lost = 0;
+    for (const [k, v] of Object.entries(o.out)) lost += putAt(g, s.id, k as GRes, v ?? 0);
+    if (lost > 0) full.push(s.name);
+    if (s.id === gal.home) add(got, o.out);
+    else if (o.out.oro) add(got, { oro: o.out.oro });
     const miss: GRes[] = [];
-    for (const [k, v] of Object.entries(need)) if (drawLocal(g, id, k as GRes, v ?? 0) > 0) miss.push(k as GRes);
-    workers += miss.some((k) => k === 'alimentos' || k === 'agua') ? Math.floor(w / 2) : w;
-    if (hasColony(g, id)) civilTurn(g, id, miss, notes);
+    for (const [k, v] of Object.entries(o.eats)) if (takeAt(g, s.id, k as GRes, v ?? 0) > 0) miss.push(k as GRes);
+    workers += miss.some((k) => k === 'alimentos' || k === 'agua') ? Math.floor(o.workers / 2) : o.workers;
+    if (hasColony(g, s.id)) civilTurn(g, s.id, miss, notes);
+    else L.short[s.id] = miss;
   }
+  workers = Math.round(workers * workersMult(g)) + workersFlat(g);
   e.labor += workers;
   e.income = got;
   const gotText = bagText(Object.fromEntries(Object.entries(got).filter(([, v]) => v)) as Bag);
-  notes.push(`🏭 Producción: ${gotText || 'nada'} · 👥 +${workers} de mano de obra`);
+  notes.push(`🏭 Roca Negra produce: ${gotText || 'nada'} · 👥 +${workers} de mano de obra`);
+  if (full.length) notes.push(`🛢 Almacenes llenos en ${full.join(', ')}: lo que no cabe se pierde. Construye silos o saca la carga con convoyes.`);
+  for (const x of shortages(g)
+    .filter((x) => x.runway <= 2)
+    .slice(0, 3))
+    notes.push(
+      `⚠ A ${gal.byId[x.sys].name} ${x.runway ? `le quedan ${x.runway} turno${x.runway > 1 ? 's' : ''} de` : 'se le ha acabado el'} ${GRES_INFO[x.k].name.toLowerCase()}: ${x.sys === gal.home ? 'produce más o tráelo de otro sector' : 'mándale un convoy'}.`,
+    );
   return notes;
 }
 
@@ -705,6 +786,7 @@ export function colonizeBlock(g: GState, sys: string): string | null {
   if (ownerOf(g, sys) !== 'libre') return 'Solo sistemas sin dueño.';
   if (!gal.adj[sys].some((l) => l.kind !== 'salto' && ownerOf(g, other(l, sys)) === 'anarquia')) return 'Tiene que estar a un salto de un sistema tuyo.';
   if (!isSurveyed(g, sys)) return 'Sin prospectar: manda antes una sonda o una nave científica para saber si hay un mundo habitable.';
+  if (!gal.byId[sys].bodies.some(habitable)) return 'No hay ningún mundo habitable: para explotarlo, levanta un puesto de avanzada con una nave de construcción.';
   if (garrisonOf(g, sys) > 0) return 'Hay piratas en el sistema: habrá que limpiarlo por las armas (fase E).';
   if (!colonyShipAt(g, sys)) return 'Necesitas una nave colonia parada en este sistema (se construye en el astillero).';
   if (eco(g).labor < colonizeLabor(g)) return `Necesitas ${fmt(colonizeLabor(g))} de mano de obra libre.`;
@@ -717,7 +799,8 @@ export function colonize(sys: string): string | null {
   const why = colonizeBlock(g, sys);
   if (why) return why;
   const lab = colonizeLabor(g);
-  pay(g, colonizeCost(g));
+  const supplies = colonizeCost(g);
+  pay(g, supplies);
   const ship = colonyShipAt(g, sys)!;
   ship.ships.colonia = (ship.ships.colonia ?? 0) - 1;
   if (!ship.ships.colonia) delete ship.ships.colonia;
@@ -729,6 +812,9 @@ export function colonize(sys: string): string | null {
     .byId[sys].bodies.filter(habitable)
     .sort((a, b) => b.habit - a.habit)[0];
   if (best) (eco(g).inst[key(sys, best.id)] ??= []).unshift({ k: 'colonia', lvl: 1 });
+  // la expedición llega con sus provisiones: unos pocos turnos de autonomía; después, convoyes hasta que se autoabastezca
+  for (const [k, v] of Object.entries(supplies)) putAt(g, sys, k as GRes, v ?? 0);
+  for (const [k, v] of Object.entries(eatsOf(g, sys))) putAt(g, sys, k as GRes, Math.max(0, (v ?? 0) * COLONY_AUTONOMY - (stockOf(g, sys)[k as GRes] ?? 0)));
   log(
     g,
     'sistema',

@@ -7,7 +7,7 @@
 // - PREGUNTAS: chat directo con ella, contestado por DeepSeek y narrado por Polly.
 import { galaxy, galaxySnapshot, gstate, mineSys, ownerOf, save, visibleSet, type GState } from './estado';
 import { ECO, fmt } from './escala';
-import { buildersAt, jobStalled, queueOf } from './economia';
+import { buildersAt, jobStalled, queueOf, shortages } from './economia';
 import { lg, piracy } from './logistica';
 import { AGENDA, pol } from './politica';
 import { gu } from './guerra';
@@ -104,17 +104,15 @@ export function alerts(g: GState): Alert[] {
         .join(', ')}).`,
       go: { kind: 'sys', id: lurk[0].at },
     });
-  // hambre
-  for (const k of ['alimentos', 'agua'] as const) {
-    const net = econ.net[k] ?? 0;
-    if (net < 0 && g.res[k] < -net * 4)
-      out.push({
-        id: `hambre-${k}`,
-        sev: 'urgente',
-        icon: k === 'agua' ? '💧' : '🌾',
-        text: `Te quedan ${g.res[k]} de ${k} y pierdes ${-net} por turno: en pocos turnos tus colonias pasarán hambre. Construye ${k === 'agua' ? 'extractores de agua' : 'granjas'}.`,
-      });
-  }
+  // sectores a punto de quedarse sin algo (cada uno vive de su almacén y de sus convoyes)
+  for (const x of shortages(g).slice(0, 4))
+    out.push({
+      id: `agota-${x.sys}-${x.k}`,
+      sev: x.runway <= 2 ? 'urgente' : 'aviso',
+      icon: x.k === 'agua' ? '💧' : x.k === 'alimentos' ? '🌾' : '📦',
+      text: `${name(x.sys)} ${x.runway ? `se queda sin ${x.k} en ${x.runway} turno${x.runway > 1 ? 's' : ''}` : `no tiene ${x.k}`}: ${x.sys === galaxy(g).home ? `produce más ${x.k} en Roca Negra o tráelo de otro sector con un convoy` : 'mándale un convoy desde Roca Negra o produce allí lo que le falta'}.`,
+      go: { kind: 'sys', id: x.sys },
+    });
   // investigación
   const now = researchNow(g);
   if (!now && researchOptions(g).length)

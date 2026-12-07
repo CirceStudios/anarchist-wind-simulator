@@ -9,7 +9,7 @@
 // · Atalayas: puestos de vigilancia en sistemas libres; dan visión a 2 saltos y su guarnición hay que abastecerla.
 // Azar propio (semilla + turno + sal): no toca el de las batallas.
 import { militaryMult } from './politica';
-import { bagText, canPay, galaxy, gstate, log, ownerOf, pay, probeScanTurns, save, type GRes, type GState } from './estado';
+import { bagText, canPay, galaxy, gstate, log, ownerOf, pay, probeScanTurns, refreshFog, save, type GRes, type GState } from './estado';
 import { other } from './gen';
 import { ECO, x100 } from './escala';
 import { buildersAt, eco, isSurveyed, network, survey } from './economia';
@@ -32,6 +32,10 @@ export const SUPP: Partial<Record<ShipCls, number>> = { corbeta: 2, destructor: 
 export const POST_COST: Bag = x100({ ceramita: 25, oro: 15, diamantes: 3 });
 export const POST_FORT: Bag = x100({ ceramita: 10, armas: 10 });
 export const WATCH_COST: Bag = x100({ ceramita: 15, armas: 5, alimentos: 10 });
+/** Puesto de avanzada: reclama un sector sin colonizar para explotar sus recursos (estaciones mineras y centros disformes). */
+export const OUTPOST_COST: Bag = x100({ ceramita: 20, explosivos: 4, oro: 8 });
+export const OUTPOST_TURNS = 4;
+export const OUTPOST_SEED: Bag = x100({ ceramita: 10, explosivos: 2 });
 export const WATCH_SUPPLY: Bag = { alimentos: 30, armas: 10 }; // por turno (ya a escala)
 const DIG_TURNS = 4;
 const STUDY_TURNS = 3;
@@ -51,7 +55,7 @@ interface Watch {
 }
 interface Work {
   sys: string;
-  kind: 'puesto' | 'atalaya';
+  kind: 'puesto' | 'atalaya' | 'avanzada';
   left: number;
 }
 interface Task {
@@ -256,6 +260,12 @@ export function workBlock(g: GState, sys: string, kind: Work['kind']): string | 
     if (s.posts[sys]) return 'Ya hay un puesto.';
     if (own !== 'anarquia' && own !== 'libre') return 'El sistema es de otro.';
     if (!canPay(g, POST_COST)) return `Necesitas ${bagText(POST_COST)}.`;
+  } else if (kind === 'avanzada') {
+    if (own !== 'libre') return 'Solo en sistemas sin dueño.';
+    if (!isSurveyed(g, sys)) return 'Sin prospectar: manda antes una sonda o una nave científica.';
+    if (!galaxy(g).adj[sys].some((l) => l.kind !== 'salto' && ownerOf(g, l.a === sys ? l.b : l.a) === 'anarquia')) return 'Tiene que estar a un salto de un sector tuyo.';
+    if ((g.garrison[sys] ?? 0) > 0) return 'Hay piratas atrincherados: límpialo antes.';
+    if (!canPay(g, OUTPOST_COST)) return `Necesitas ${bagText(OUTPOST_COST)} en Roca Negra.`;
   } else {
     if (own !== 'libre') return 'Solo en sistemas libres (en los tuyos ya ves).';
     if (s.watch[sys]) return 'Ya hay una atalaya.';
@@ -269,8 +279,8 @@ export function startWork(sys: string, kind: Work['kind']): string | null {
   if (!g) return 'No hay cruzada.';
   const why = workBlock(g, sys, kind);
   if (why) return why;
-  pay(g, kind === 'puesto' ? POST_COST : WATCH_COST);
-  lg(g).works.push({ sys, kind, left: WORK_TURNS });
+  pay(g, kind === 'puesto' ? POST_COST : kind === 'avanzada' ? OUTPOST_COST : WATCH_COST);
+  lg(g).works.push({ sys, kind, left: kind === 'avanzada' ? OUTPOST_TURNS : WORK_TURNS });
   save();
   return null;
 }
@@ -391,7 +401,22 @@ export function logisticsTurn(g: GState): string[] {
     if (!buildersAt(g, w.sys)) continue;
     if (--w.left > 0) continue;
     s.works = s.works.filter((x) => x !== w);
-    if (w.kind === 'puesto') {
+    if (w.kind === 'avanzada') {
+      if (ownerOf(g, w.sys) !== 'libre') {
+        notes.push(`🏗 El puesto de avanzada de ${name(w.sys)} se abandona: el sistema ya tiene dueño.`);
+        continue;
+      }
+      g.owner[w.sys] = 'anarquia';
+      delete s.watch[w.sys];
+      // la nave de construcción deja lo que sobró de la obra: lo justo para las primeras estaciones mineras
+      const st = (eco(g).stock[w.sys] ??= {});
+      for (const [k, v] of Object.entries(OUTPOST_SEED)) st[k as GRes] = (st[k as GRes] ?? 0) + (v ?? 0);
+      refreshFog(g);
+      notes.push(
+        `🏗 Puesto de avanzada levantado en ${name(w.sys)}: ya puedes poner estaciones mineras y centros disformes (con la nave de construcción). Para llevarte lo que saque, monta un convoy.`,
+      );
+      log(g, 'sistema', `🏗 Puesto de avanzada en ${name(w.sys)}.`);
+    } else if (w.kind === 'puesto') {
       s.posts[w.sys] = { def: 0 };
       notes.push(`🛰 Puesto de investigación avanzado listo en ${name(w.sys)}: +6 de conocimiento por turno. Fortifícalo: los piratas huelen los datos.`);
     } else {

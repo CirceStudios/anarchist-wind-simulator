@@ -6,7 +6,7 @@
 //   transportes, desembarcan como guarnición o asaltan. Las unidades de tu legión de verdad (las del tablero) van a la
 //   batalla; el resto pesa en la guarnición y en el poder de la legión. Cada datasheet tiene hueco para su foto
 //   (public/unidades/<clave>.jpg).
-import { bagText, canPay, galaxy, gstate, log, ownerOf, pay, save, type GRes, type GState } from './estado';
+import { bagText, canPay, canPayAt, galaxy, lackAt, payAt, gstate, log, ownerOf, pay, save, type GRes, type GState } from './estado';
 import { ECO, x100 } from './escala';
 import { eco } from './economia';
 import { fl, fleetById, moveFleet, troopCap, type Fleet } from './flotas';
@@ -73,7 +73,7 @@ export function defBlock(g: GState, sys: string, k: DefKind): string | null {
   if (lvl > DEF_MAX) return 'Ya está al máximo.';
   if (eco(g).labor < DEFS[k].labor) return `Necesitas ${DEFS[k].labor.toLocaleString('es-ES')} de mano de obra libre.`;
   const c = defCost(k, lvl);
-  return canPay(g, c) ? null : `Necesitas ${bagText(c)}.`;
+  return canPayAt(g, sys, c) ? null : lackAt(g, sys, c);
 }
 export function buildDef(sys: string, k: DefKind): string | null {
   const g = gstate();
@@ -82,7 +82,7 @@ export function buildDef(sys: string, k: DefKind): string | null {
   if (why) return why;
   const d = (gu(g).def[sys] ??= {});
   const lvl = (d[k] ?? 0) + 1;
-  pay(g, defCost(k, lvl));
+  payAt(g, sys, defCost(k, lvl));
   eco(g).labor -= DEFS[k].labor;
   d[k] = lvl;
   save();

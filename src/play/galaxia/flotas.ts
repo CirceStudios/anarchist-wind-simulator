@@ -7,13 +7,15 @@ import { afterNaval, fleetTpl, podsOf, sumBags, tplById, tplCost, xenoEdge } fro
 import { civilMult } from './politica';
 import { isSite, lg, pirateToll, supplyWant } from './logistica';
 import { gu, legionReserve } from './guerra';
-import { ECO, x100 } from './escala';
+import { ECO, fmt, x100 } from './escala';
 import { other, rng, type Fac, type Lane } from './gen';
 import { batteryHp, troopCostMult } from './obras';
 import { atPeace, docsOf, fortBonus, laneEase, swarmMult } from './diplomacia';
 import { alarmCut, cargoMult, foeLevel, navalBonus, shipCostMult, speedMult, threatDecay } from './empireo';
-import { bagText, canPay, galaxy, log, ownerOf, pay, save, type GRes, type GState, gstate, GRES_INFO } from './estado';
-import { eco, isolatedEats, network } from './economia';
+import { bagText, canPay, canPayAt, galaxy, GRES, lackAt, payAt, stockOf, log, ownerOf, pay, save, type GRes, type GState, gstate, GRES_INFO } from './estado';
+import { eco, hasColony, network, putAt, spareOf, wantOf } from './economia';
+/** Amenaza máxima de una ruta por la que un convoy zarpa sin escolta. */
+export const SAFE_DANGER = 3;
 import { enemyFleet, epithet, MOD_MAX, MODS, navalRank, NAVAL_RANKS, simulate, type EnemyFac, type ModKind, type NavalRecord, HULLS } from './naval';
 
 type Bag = Partial<Record<GRes, number>>;
@@ -79,7 +81,7 @@ export const SHIPS: Record<ShipCls, ShipDef> = {
     cost: { ceramita: 22, adamantium: 5, armas: 6 },
     labor: 4,
     turns: 3,
-    cargo: 0,
+    cargo: 15,
     troops: 5,
     armada: 1,
     speed: 160,
@@ -363,7 +365,7 @@ export function yardBlock(g: GState, sys: string): string | null {
   const lvl = yardLvl(g, sys) + 1;
   if (lvl > 3) return 'El astillero ya está al máximo.';
   if (eco(g).labor < YARD_LABOR[lvl]) return `Necesitas ${YARD_LABOR[lvl]} de mano de obra libre.`;
-  if (!canPay(g, YARD_COST[lvl])) return `Necesitas ${bagText(YARD_COST[lvl])}.`;
+  if (!canPayAt(g, sys, YARD_COST[lvl])) return lackAt(g, sys, YARD_COST[lvl]);
   return null;
 }
 export function buildYard(sys: string): string | null {
@@ -372,7 +374,7 @@ export function buildYard(sys: string): string | null {
   const why = yardBlock(g, sys);
   if (why) return why;
   const lvl = yardLvl(g, sys) + 1;
-  pay(g, YARD_COST[lvl]);
+  payAt(g, sys, YARD_COST[lvl]);
   eco(g).labor -= YARD_LABOR[lvl];
   const y = (fl(g).yards[sys] ??= { lvl: 0, queue: [] });
   y.lvl = lvl;
@@ -386,7 +388,7 @@ export function shipBlock(g: GState, sys: string, cls: ShipCls): string | null {
   if (!y || y.lvl < d.yard) return `Necesita un astillero de nivel ${d.yard}.`;
   if (y.queue.length >= y.lvl + 1) return 'La grada está llena.';
   if (eco(g).labor < d.labor) return `Necesitas ${d.labor} de mano de obra para la tripulación.`;
-  if (!canPay(g, shipCost(cls))) return `Necesitas ${bagText(shipCost(cls))}.`;
+  if (!canPayAt(g, sys, shipCost(cls))) return lackAt(g, sys, shipCost(cls));
   return null;
 }
 /** Coste de una nave (con los astilleros autogestionados, un 20 % menos). */
@@ -398,8 +400,8 @@ export function orderShip(sys: string, cls: ShipCls, tplId?: string): string | n
   if (why) return why;
   const t = tplById(g, tplId);
   const cost = t ? sumBags(shipCost(cls), tplCost(t)) : shipCost(cls);
-  if (!canPay(g, cost)) return `Necesitas ${bagText(cost)}.`;
-  pay(g, cost);
+  if (!canPayAt(g, sys, cost)) return lackAt(g, sys, cost);
+  payAt(g, sys, cost);
   eco(g).labor -= SHIPS[cls].labor;
   fl(g).yards[sys].queue.push({ cls, left: SHIPS[cls].turns, ...(t ? { tpl: t.id } : {}) });
   save();
@@ -473,14 +475,14 @@ export function moveFleet(id: string, to: string): string | null {
   save();
   return null;
 }
-/** Convoy: va y viene entre un sistema aislado tuyo y Roca Negra, llevando lo que se acumula allí. */
+/** Convoy: va y viene entre un sector tuyo y Roca Negra; en cada extremo carga lo que sobra y el otro necesita (automático). */
 export function setConvoy(id: string, a: string): string | null {
   const g = gstate();
   if (!g) return 'No hay cruzada.';
   const f = fleetById(g, id);
   if (!f) return 'Esa flota ya no existe.';
   if (!cargoCap(f)) return 'Hace falta al menos un carguero.';
-  if (ownerOf(g, a) !== 'anarquia' && !isSite(g, a)) return 'El otro extremo del convoy tiene que ser un sistema tuyo, una atalaya o un puesto avanzado.';
+  if (ownerOf(g, a) !== 'anarquia' && !isSite(g, a)) return 'El otro extremo del convoy tiene que ser un sector tuyo, una atalaya o un puesto avanzado.';
   const b = galaxy(g).home;
   if (a === b) return 'Elige un sistema distinto de Roca Negra.';
   f.convoy = { a, b };
@@ -727,47 +729,40 @@ export function fleetsTurn(g: GState): string[] {
     const convoyStep = () => {
       if (!f.convoy || f.path.length) return;
       const { a, b } = f.convoy;
-      if (f.at === a) {
-        // descarga los suministros que traía de tu red
-        if (f.sup && Object.values(f.sup).some((v) => v)) {
-          const st = (lg(g).store[a] ??= {});
-          for (const [k, v] of Object.entries(f.sup)) st[k as GRes] = (st[k as GRes] ?? 0) + (v ?? 0);
-          notes.push(`📦 El convoy ${f.name} entrega suministros en ${gal.byId[a].name}: ${bagText(f.sup)}.`);
-          f.sup = {};
-        }
-        // carga un poco de todo, en proporción a lo que hay acumulado
-        const st = eco(g).stock[a] ?? {};
-        const room = cargoCap(f) - cargoOf(f);
-        const total = Object.values(st).reduce((x, v) => x + (v ?? 0), 0);
-        const k_ = Math.min(1, room / Math.max(1, total));
-        let left = room;
-        for (const k of Object.keys(st) as GRes[]) {
-          const n = Math.min(left, Math.floor((st[k] ?? 0) * k_));
-          if (!n) continue;
-          f.cargo[k] = (f.cargo[k] ?? 0) + n;
-          st[k] = (st[k] ?? 0) - n;
-          left -= n;
-        }
-        f.path = pathFor(g, f, b) ?? [];
-      } else if (f.at === b || net.has(f.at)) {
-        const got = { ...f.cargo };
-        for (const [k, v] of Object.entries(f.cargo)) g.res[k as GRes] += v ?? 0;
-        f.cargo = {};
-        if (Object.values(got).some((v) => v)) notes.push(`📦 El convoy ${f.name} descarga ${bagText(got)} en ${gal.byId[f.at].name}.`);
-        // vuelta: carga lo que el mundo aislado necesita (comida, agua, bienes, armas para la guarnición)
-        const want = supplyWant(g, a, isolatedEats(g, a));
-        let room = cargoCap(f);
-        const sup: Bag = {};
-        for (const [k, v] of Object.entries(want)) {
-          const n = Math.min(room, v ?? 0, Math.floor((g.res[k as GRes] ?? 0) / 2));
-          if (n <= 0) continue;
-          sup[k as GRes] = n;
-          g.res[k as GRes] -= n;
-          room -= n;
-        }
-        f.sup = sup;
+      const here = f.at === a ? a : f.at === b ? b : null;
+      if (!here) {
         f.path = pathFor(g, f, a) ?? [];
-      } else f.path = pathFor(g, f, a) ?? [];
+        return;
+      }
+      const there = here === a ? b : a;
+      // descarga en el almacén de este extremo (lo que no cabe, se pierde)
+      const got: Bag = {};
+      let lost = 0;
+      for (const bag of [f.cargo, f.sup ?? {}])
+        for (const [k, v] of Object.entries(bag)) {
+          if (!v) continue;
+          got[k as GRes] = (got[k as GRes] ?? 0) + v;
+          lost += putAt(g, here, k as GRes, v);
+        }
+      f.cargo = {};
+      f.sup = {};
+      if (Object.values(got).some((v) => v)) notes.push(`📦 El convoy ${f.name} descarga ${bagText(got)} en ${gal.byId[here].name}.${lost ? ` No caben ${fmt(lost)}: faltan silos.` : ''}`);
+      // carga lo que aquí sobra y allí hace falta, repartiendo la bodega en proporción
+      const plan: Bag = {};
+      for (const k of GRES) {
+        const n = Math.min(spareOf(g, here, k), Math.max(0, wantOf(g, there, k) - (stockOf(g, there)[k] ?? 0)));
+        if (n > 0) plan[k] = Math.floor(n);
+      }
+      const total = Object.values(plan).reduce((x, v) => x + (v ?? 0), 0);
+      const k_ = Math.min(1, cargoCap(f) / Math.max(1, total));
+      const st = stockOf(g, here);
+      for (const [k, v] of Object.entries(plan)) {
+        const n = Math.floor((v ?? 0) * k_);
+        if (n <= 0) continue;
+        f.cargo[k as GRes] = n;
+        st[k as GRes] = (st[k as GRes] ?? 0) - n;
+      }
+      f.path = pathFor(g, f, there) ?? [];
     };
     convoyStep();
     let budget = speedOf(f);
@@ -778,8 +773,8 @@ export function fleetsTurn(g: GState): string[] {
         f.path = [];
         break;
       }
-      // las naves civiles no zarpan si su escolta no cubre la Amenaza de la ruta
-      if (!f.prog && cargoCap(f) > 0 && l.danger > armada(f)) {
+      // los convoyes zarpan solos por rutas tranquilas (Amenaza 3 o menos, con algo de riesgo); por las peligrosas, solo con escolta
+      if (!f.prog && f.convoy && cargoCap(f) > 0 && l.danger > Math.max(SAFE_DANGER, armada(f))) {
         f.wait = `Amenaza ${l.danger} en la ruta a ${gal.byId[f.path[0]].name} y solo ${armada(f)} de Armada: los cargueros no zarpan sin escolta. Únele naves de combate.`;
         break;
       }
@@ -806,7 +801,9 @@ export function fleetsTurn(g: GState): string[] {
   // sistemas aislados sin convoy que los atienda (aviso cada 10 turnos)
   if (g.turn % 10 === 0) {
     const served = new Set(s.fleets.map((f) => f.convoy?.a));
-    const lone = Object.entries(eco(g).stock).filter(([id, b]) => !served.has(id) && Object.values(b).some((v) => (v ?? 0) > 0));
+    const lone = Object.entries(eco(g).stock).filter(
+      ([id, b]) => id !== gal.home && ownerOf(g, id) === 'anarquia' && !hasColony(g, id) && !served.has(id) && Object.values(b).some((v) => (v ?? 0) > 5 * ECO),
+    );
     if (lone.length) notes.push(`📦 ${lone.map(([id]) => gal.byId[id].name).join(', ')} acumula${lone.length > 1 ? 'n' : ''} recursos sin convoy que los traiga.`);
   }
   // Amenaza: sube con lo que se mueve a la vista, baja sola poco a poco

@@ -172,6 +172,7 @@ import {
   maxLvl,
   resText,
   slotsOf,
+  sysFlow,
   sysOutput,
   type InstKind,
 } from './galaxia/economia';
@@ -903,7 +904,7 @@ function ResourceBar({ g, onSys }: { g: GState; onSys: (id: string) => void }) {
           <span
             key={k}
             className="flex shrink-0 items-center gap-1 whitespace-nowrap"
-            title={`${GRES_INFO[k].name}: ${fmt(g.res[k] ?? 0)}\nPor turno: ${net >= 0 ? '+' : ''}${fmt(net)}${k === 'oro' && econ.upkeep ? `\n  (producción ${fmt(net + econ.upkeep)} − sueldos y mantenimiento ${fmt(econ.upkeep)}: lo ajusta el presupuesto del Gobierno)` : ''}${stuck ? `\nVarado sin convoy: ${fmt(stuck)}` : ''}`}
+            title={`${GRES_INFO[k].name}${k === 'oro' ? ' (tesoro común)' : ' en Roca Negra'}: ${fmt(g.res[k] ?? 0)}\nPor turno: ${net >= 0 ? '+' : ''}${fmt(net)}${k === 'oro' && econ.upkeep ? `\n  (producción ${fmt(net + econ.upkeep)} − sueldos y mantenimiento ${fmt(econ.upkeep)}: lo ajusta el presupuesto del Gobierno)` : ''}${stuck ? `\nEn los almacenes de tus otros sectores: ${fmt(stuck)}` : ''}`}
           >
             <Foto dir="recursos" k={k} sign={<span>{GRES_INFO[k].sign}</span>} name={GRES_INFO[k].name} className="h-4 w-4" icon />
             <b className="font-mono" style={{ color: GRES_INFO[k].color }}>
@@ -1182,25 +1183,69 @@ function SystemPanel({ g, s, body, setBody, onLane, onFleet }: { g: GState; s: S
 }
 
 function SysEconomy({ g, s }: { g: GState; s: Sys }) {
+  const [tab, setTab] = useState<'prod' | 'alm'>('prod');
   const o = sysOutput(g, s);
-  const net = economy(g).network.has(s.id);
-  const stock = eco(g).stock[s.id];
+  const f = sysFlow(g, s.id);
+  const low = f.rows.filter((r) => r.runway !== null && r.runway <= 5);
+  const convoys = fl(g).fleets.filter((x) => x.convoy && (x.convoy.a === s.id || x.convoy.b === s.id));
+  const tb = (id: 'prod' | 'alm', label: string) => (
+    <button onClick={() => setTab(id)} className={`rounded px-2 py-0.5 ${tab === id ? 'bg-emerald-800/60 text-emerald-100' : 'text-slate-400 hover:text-white'}`}>
+      {label}
+    </button>
+  );
   return (
-    <div className="rounded-lg border border-emerald-700/30 bg-emerald-950/20 p-1.5 text-[11px]">
-      <div>
-        🏭 Produce: <span className="text-emerald-300">{resText(o.out) || 'nada aún'}</span>
-        {o.workers > 0 && <span className="text-emerald-300"> · +{fmt(o.workers)} 👥</span>}
+    <div className="rounded-lg border border-emerald-700/30 bg-emerald-950/20 p-1.5 text-[11px]" data-tour="almacen">
+      <div className="mb-1 flex items-center gap-1">
+        {tb('prod', '🏭 Producción')}
+        {tb('alm', `📦 Almacén del sector${low.length ? ' ⚠' : ''}`)}
       </div>
-      {resText(o.eats) && (
-        <div>
-          🍽 Consume: <span className="text-orange-300">{resText(o.eats).replace(/\+/g, '−')}</span>
-        </div>
+      {tab === 'prod' ? (
+        <>
+          <div>
+            🏭 Produce: <span className="text-emerald-300">{resText(o.out) || 'nada aún'}</span>
+            {o.workers > 0 && <span className="text-emerald-300"> · +{fmt(o.workers)} 👥</span>}
+          </div>
+          {resText(o.eats) && (
+            <div>
+              🍽 Consume: <span className="text-orange-300">{resText(o.eats).replace(/\+/g, '−')}</span>
+            </div>
+          )}
+          <div className="text-slate-400">
+            {s.id === galaxy(g).home ? 'Capital: su almacén es la reserva de la barra de arriba.' : 'Lo producido se queda en el almacén de este sector. El oro va al tesoro común.'}
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="mb-0.5 text-slate-400">Capacidad: {fmt(f.cap)} por recurso (los silos la amplían)</div>
+          <table className="w-full">
+            <tbody>
+              {f.rows
+                .filter((r) => r.have || r.out || r.eats)
+                .map((r) => (
+                  <tr key={r.k} className={r.runway !== null && r.runway <= 5 ? 'text-red-300' : ''}>
+                    <td>
+                      {GRES_INFO[r.k].sign} {GRES_INFO[r.k].name}
+                    </td>
+                    <td className="text-right font-mono">{fmt(r.have)}</td>
+                    <td className={`text-right font-mono ${r.net > 0 ? 'text-emerald-400' : r.net < 0 ? 'text-red-400' : 'text-slate-500'}`}>
+                      {r.net > 0 ? '+' : ''}
+                      {r.net ? fmt(r.net) : '·'}
+                    </td>
+                    <td className="text-right text-[10px]">{r.runway !== null ? (r.runway ? `${r.runway} t` : '¡agotado!') : r.have >= f.cap ? 'lleno' : ''}</td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+          {!f.rows.some((r) => r.have || r.out || r.eats) && <div className="text-slate-500">Vacío.</div>}
+          <div className="mt-1 text-slate-400">
+            {convoys.length
+              ? `🚚 Convoyes: ${convoys.map((x) => x.name).join(', ')}. Llevan solos lo que aquí sobra y traen lo que falta.`
+              : s.id === galaxy(g).home
+                ? 'Monta convoyes hacia tus otros sectores: llevan y traen solos según lo que necesita cada uno.'
+                : 'Sin convoy: este sector solo tiene lo que produce. Monta uno (flota con cargueros → «Convoy») para traerle lo que le falta y llevarte lo que le sobra.'}
+          </div>
+        </>
       )}
-      <div className={net ? 'text-slate-400' : 'text-amber-300'}>
-        {net
-          ? 'Unido a Roca Negra: lo producido llega a la reserva.'
-          : `Sin conexión segura con Roca Negra (rutas con Amenaza mayor de 3): se acumula aquí${stock ? ` (${resText(stock)})` : ''}. Hará falta un convoy.`}
-      </div>
     </div>
   );
 }

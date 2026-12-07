@@ -19,6 +19,8 @@ import {
   suppression,
   taskBlock,
   WATCH_COST,
+  OUTPOST_COST,
+  OUTPOST_TURNS,
   WATCH_SUPPLY,
   workBlock,
 } from './galaxia/logistica';
@@ -36,7 +38,7 @@ export default function LogisticaPanel({ g, s }: { g: GState; s: Sys }) {
   const work = L.works.find((w) => w.sys === s.id);
   const post = L.posts[s.id];
   const watch = L.watch[s.id];
-  const isolated = own === 'anarquia' && !network(g).has(s.id);
+  const isolated = false; // (cada sector tiene ya su propio almacén: ver «Almacén del sector»)
   const local: Partial<Record<GRes, number>> = { ...(eco(g).stock[s.id] ?? {}) };
   for (const [k, v] of Object.entries(L.store[s.id] ?? {})) local[k as GRes] = (local[k as GRes] ?? 0) + (v ?? 0);
   const btn = 'rounded border px-1.5 py-0.5 text-[11px] disabled:opacity-35';
@@ -133,9 +135,19 @@ export default function LogisticaPanel({ g, s }: { g: GState; s: Sys }) {
       )}
       {work && (
         <div className="text-[11px] text-amber-300">
-          ⚒ {work.kind === 'puesto' ? 'Puesto' : 'Atalaya'} en obras: {work.left} turno{work.left > 1 ? 's' : ''}
+          ⚒ {work.kind === 'puesto' ? 'Puesto' : work.kind === 'avanzada' ? 'Puesto de avanzada' : 'Atalaya'} en obras: {work.left} turno{work.left > 1 ? 's' : ''}
           {!buildersAt(g, s.id) && ' (parada: falta la nave de construcción)'}
         </div>
+      )}
+      {own === 'libre' && buildersAt(g, s.id) > 0 && !work && (
+        <button
+          disabled={!!workBlock(g, s.id, 'avanzada')}
+          title={workBlock(g, s.id, 'avanzada') ?? 'Reclama el sector sin colonizarlo: estaciones mineras y centros disformes, nada de edificios planetarios.'}
+          onClick={() => act(startWork(s.id, 'avanzada'), `Obras del puesto de avanzada en marcha (${OUTPOST_TURNS} turnos con la nave de construcción aquí).`)}
+          className={`${btn} border-orange-500/50 text-orange-100`}
+        >
+          🏗 Puesto de avanzada ({bagText(OUTPOST_COST)} · {OUTPOST_TURNS} turnos)
+        </button>
       )}
       {showWatch && !work && (
         <button

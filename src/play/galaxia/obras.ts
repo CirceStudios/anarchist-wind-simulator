@@ -8,7 +8,7 @@
 //  · Fortaleza móvil (nave nueva, astillero 3) y Bomba de Vacío Caótico: cada fortaleza puede llevar una bomba.
 //    Carísima y de final de partida. Al detonarla sobre un sistema enemigo, su guarnición y sus defensas
 //    desaparecen y el sistema queda libre y en ruinas. La galaxia entera lo sabe.
-import { canPay, galaxy, log, ownerOf, pay, save, gstate, bagText, type GRes, type GState } from './estado';
+import { canPay, canPayAt, galaxy, lackAt, payAt, log, ownerOf, pay, save, gstate, bagText, type GRes, type GState } from './estado';
 import { ECO, x100 } from './escala';
 import { other } from './gen';
 import { eco } from './economia';
@@ -111,7 +111,7 @@ export function obraBlock(g: GState, sys: string, k: Obra): string | null {
   if (lvl > OBRAS[k].max) return 'Ya está al máximo.';
   if (eco(g).labor < OBRAS[k].labor) return `Necesitas ${OBRAS[k].labor} de mano de obra.`;
   const c = levelCost(OBRAS[k].cost, lvl);
-  if (!canPay(g, c)) return `Necesitas ${bagText(c)}.`;
+  if (!canPayAt(g, sys, c)) return lackAt(g, sys, c);
   return null;
 }
 export const obraCost = (g: GState, sys: string, k: Obra) => levelCost(OBRAS[k].cost, (obras(g).sys[sys]?.[k] ?? 0) + 1);
@@ -120,7 +120,7 @@ export function buildObra(sys: string, k: Obra): string | null {
   if (!g) return 'No hay cruzada.';
   const why = obraBlock(g, sys, k);
   if (why) return why;
-  pay(g, obraCost(g, sys, k));
+  payAt(g, sys, obraCost(g, sys, k));
   eco(g).labor -= OBRAS[k].labor;
   const o = (obras(g).sys[sys] ??= {});
   o[k] = (o[k] ?? 0) + 1;
