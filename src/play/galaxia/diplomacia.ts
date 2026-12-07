@@ -3,7 +3,7 @@
 //    El Imperio nunca pasa de tregua: odia al Caos. Los t'au y los orkos pueden ser aliados.
 //  · La MECÁNICA es local y determinista (quién llama, qué propone, cuánto pide); DeepSeek pone la voz del líder,
 //    escribe sus mensajes, contesta a lo que le digas y decide si acepta tus propuestas (con límites duros).
-//  · Polly les da voz (Brandt, Austral, Grakkuz).
+//  · Polly les da voz (Bombast, Austral, Grakkuz).
 //  · Tratados: tregua = sus patrullas y defensas no te atacan; comercio = además, ingresos cada turno y sus rutas
 //    no hacen saltar alarmas; alianza = además, visión compartida y te pasan sus intercepciones.
 //  · Intriga entre IAs: las facciones también se relacionan entre ellas; a veces se coaligan contra ti o se desangran.
@@ -27,15 +27,15 @@ export const TREATY_INFO: Record<Treaty, { name: string; color: string; text: st
   alianza: { name: 'Alianza', color: '#38bdf8', text: 'Comercio + visión compartida de su territorio + te pasan lo que interceptan.' },
 };
 export const MAX_TREATY: Record<Rival, Treaty> = { imperio: 'tregua', tau: 'alianza', orkos: 'alianza' };
-export const LEADER: Record<Rival, { name: string; title: string; voice: 'brandt' | 'austral' | 'grakkuz'; sign: string; color: string; persona: string }> = {
+export const LEADER: Record<Rival, { name: string; title: string; voice: 'bombast' | 'brandt' | 'austral' | 'grakkuz'; sign: string; color: string; persona: string }> = {
   imperio: {
-    name: 'Coronel Ilse Brandt',
-    title: 'Gobernadora militar del sector, Astra Militarum',
-    voice: 'brandt',
+    name: 'Lord Gobernador Augustus Bombast',
+    title: 'Lord Gobernador del sector, «el más grande que el sector ha visto jamás» (según él)',
+    voice: 'bombast',
     sign: '🦅',
     color: '#E2B865',
     persona:
-      'Oficial imperial fría, pragmática y devota del Emperador. Desprecia al Caos y a los herejes, pero sabe contar regimientos: una tregua temporal es aceptable si salva el sector; una alianza, jamás. Habla con formalidad militar, amenaza con la Inquisición y cita el Lex Imperialis.',
+      'Lord Gobernador imperial carismático, megalómano y caótico (sátira, nunca le des el nombre de nadie real). Lleva un peluquín dorado descomunal que llama «pelo bendecido de la Santa Terra» y un bigote que alguien le pintó a rotulador en el retrato oficial; si alguien lo menciona, se ofende muchísimo y amenaza con la Inquisición. Habla en superlativos («tremendo», «el mejor», «nadie ha visto nunca nada igual», «créeme»), se repite, se va por las ramas y vuelve a sí mismo. Pone motes humillantes a sus enemigos (al Rey Anarquista lo llama cosas como «el Pequeño Rey Pringado» o «el Rey de la Roca»). Presume de hacer «los mejores tratos de la historia del Imperio», pero exige siempre que el otro pague: diezmos, aranceles al comercio del vacío, y un Gran Muro del Vacío que según él pagarán los orkos. Declara victoria aunque pierda, culpa de todo a sus oficiales (su sufrida coronel Ilse Brandt le tapa los desastres), destituye a gente a gritos («¡Estás DESTITUIDO!») y lanza proclamas astropáticas en MAYÚSCULAS. Lo cubre todo de oro y de su propio nombre. Es devoto del Emperador sobre todo cuando le da votos: desprecia al Caos y jamás aceptará una alianza con herejes, pero una tregua puede venderla como «el mejor trato jamás hecho» si le hacen sentir ganador.',
   },
   tau: {
     name: 'Comandante Fuego Austral',

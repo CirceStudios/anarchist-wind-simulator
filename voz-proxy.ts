@@ -13,8 +13,8 @@ export interface PollyEnv {
   engine?: string; // 'standard' (el más barato), 'neural' o 'generative' (la más natural; no en todas las regiones)
 }
 
-type Role = 'cogitador' | 'circe' | 'rival' | 'khorne' | 'tzeentch' | 'nurgle' | 'slaanesh' | 'varn' | 'brandt' | 'austral' | 'grakkuz' | 'vhorska' | 'morvax';
-const ROLES: Role[] = ['cogitador', 'circe', 'rival', 'khorne', 'tzeentch', 'nurgle', 'slaanesh', 'varn', 'brandt', 'austral', 'grakkuz', 'vhorska', 'morvax'];
+type Role = 'cogitador' | 'circe' | 'rival' | 'khorne' | 'tzeentch' | 'nurgle' | 'slaanesh' | 'varn' | 'brandt' | 'bombast' | 'austral' | 'grakkuz' | 'vhorska' | 'morvax';
+const ROLES: Role[] = ['cogitador', 'circe', 'rival', 'khorne', 'tzeentch', 'nurgle', 'slaanesh', 'varn', 'brandt', 'bombast', 'austral', 'grakkuz', 'vhorska', 'morvax'];
 
 // Voces: el Cogitador habla con Enrique (es-ES), Circe con Lucía (aguda, de chica), el comandante rival con Miguel (es-US) y los dioses con voces deformadas
 type Engine = 'standard' | 'neural' | 'generative';
@@ -31,6 +31,7 @@ const VOICES: Record<Engine, Record<Role, { id: string; pitch?: string; rate?: s
     // los líderes de facción de la Cruzada
     varn: { id: 'Enrique', pitch: '-14%', rate: '92%' },
     brandt: { id: 'Conchita', pitch: '-6%', rate: '106%' },
+    bombast: { id: 'Enrique', pitch: '-10%', rate: '114%' }, // el Lord Gobernador: grave, atropellado, encantado de oírse
     austral: { id: 'Miguel', pitch: '+6%', rate: '94%' },
     grakkuz: { id: 'Miguel', pitch: '-35%', rate: '82%' },
     vhorska: { id: 'Lucia', pitch: '-18%', rate: '88%' }, // la Señora de la Pira: grave, lenta, ardiente
@@ -46,6 +47,7 @@ const VOICES: Record<Engine, Record<Role, { id: string; pitch?: string; rate?: s
     slaanesh: { id: 'Mia', rate: '92%' },
     varn: { id: 'Sergio', rate: '92%' },
     brandt: { id: 'Lupe', rate: '106%' },
+    bombast: { id: 'Sergio', rate: '114%' },
     austral: { id: 'Andres', rate: '94%' },
     grakkuz: { id: 'Pedro', rate: '82%' },
     vhorska: { id: 'Lucia', rate: '86%' },
@@ -62,6 +64,7 @@ const VOICES: Record<Engine, Record<Role, { id: string; pitch?: string; rate?: s
     slaanesh: { id: 'Mia' },
     varn: { id: 'Sergio' },
     brandt: { id: 'Lupe' },
+    bombast: { id: 'Sergio' },
     austral: { id: 'Andres' },
     grakkuz: { id: 'Pedro' },
     vhorska: { id: 'Lucia' },

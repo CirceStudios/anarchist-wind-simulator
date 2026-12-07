@@ -3122,7 +3122,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
     {
       target: 'comms',
       title: 'El Comunicador',
-      text: 'Cuando exploras un sistema de otra facción, su líder abre canal: la coronel Brandt por el Imperio, el comandante Fuego Austral por los tau y el kaudillo Grakkuz por los orkos. Te llamarán con treguas, tratos, tributos y ultimátums; puedes aceptar, rechazar o contestarles con tus propias palabras para negociar. También puedes llamarles tú. El Imperio jamás será tu aliado, pero tregua sí; con los tau y los orkos se puede llegar a una alianza con visión compartida. Y escucha: entre ellos también conspiran.',
+      text: 'Cuando exploras un sistema de otra facción, su líder abre canal: el Lord Gobernador Bombast (peluquín incluido) por el Imperio, el comandante Fuego Austral por los tau y el kaudillo Grakkuz por los orkos. Te llamarán con treguas, tratos, tributos y ultimátums; puedes aceptar, rechazar o contestarles con tus propias palabras para negociar. También puedes llamarles tú. El Imperio jamás será tu aliado, pero tregua sí; con los tau y los orkos se puede llegar a una alianza con visión compartida. Y escucha: entre ellos también conspiran.',
       before: () => openMenu(null),
     },
     {
