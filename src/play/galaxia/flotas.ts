@@ -488,6 +488,33 @@ export function moveFleet(id: string, to: string): string | null {
   save();
   return null;
 }
+/** Turnos que tardará la flota en recorrer su ruta (o `path`), con el mismo avance que endTurn. */
+export function etaTurns(g: GState, f: Fleet, path: string[] = f.path): number {
+  const sp = speedOf(f);
+  if (!path.length) return 0;
+  if (sp <= 0) return Infinity;
+  let at = f.at;
+  let prog = f.prog;
+  let turns = 0;
+  const left = [...path];
+  while (left.length && turns < 999) {
+    turns++;
+    let budget = sp;
+    while (budget > 0 && left.length) {
+      const l = laneBetween(g, at, left[0]);
+      if (!l) return turns;
+      const rest = l.len - prog;
+      if (budget < rest) {
+        prog += budget;
+        break;
+      }
+      budget -= rest;
+      prog = 0;
+      at = left.shift()!;
+    }
+  }
+  return turns;
+}
 /** Convoy: va y viene entre un sector tuyo y Roca Negra; en cada extremo carga lo que sobra y el otro necesita (automático). */
 export function setConvoy(id: string, a: string, b_?: string): string | null {
   const g = gstate();

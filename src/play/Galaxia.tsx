@@ -106,6 +106,7 @@ import {
   speedOf,
   splitFleet,
   splitShips,
+  etaTurns,
   formFrom,
   stopFleet,
   troopCost,
@@ -2076,7 +2077,8 @@ function FleetPanel({
       </div>
       {dest && (
         <div className="text-amber-200">
-          ➤ Rumbo a {dest.name} ({f.path.length} salto{f.path.length > 1 ? 's' : ''}){f.convoy ? ` · convoy ${gal.byId[f.convoy.a].name} ⇄ ${gal.byId[f.convoy.b].name}` : ''}
+          ➤ Rumbo a {dest.name} ({f.path.length} salto{f.path.length > 1 ? 's' : ''} · {etaTurns(g, f) === 1 ? 'llega el próximo turno' : `${etaTurns(g, f)} turnos`})
+          {f.convoy ? ` · convoy ${gal.byId[f.convoy.a].name} ⇄ ${gal.byId[f.convoy.b].name}` : ''}
         </div>
       )}
       {!dest && f.convoy && (
@@ -2621,7 +2623,22 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
       setAim(null);
       setNotes([
         err ??
-          (aim.kind === 'move' ? `➤ Rumbo fijado a ${gal.byId[id].name}.` : `📦 Ruta de convoy ${gal.byId[aim.a!].name} ⇄ ${gal.byId[id].name}: llevará y traerá solo lo que sobra y lo que falta.`),
+          (aim.kind === 'move'
+            ? `➤ Rumbo fijado a ${gal.byId[id].name}: ${((t) => (t === 1 ? 'llega el próximo turno' : `${t} turnos de viaje`))(etaTurns(g, fleetById(g, aim.id)!))}.`
+            : `📦 Ruta de convoy ${gal.byId[aim.a!].name} ⇄ ${gal.byId[id].name}: llevará y traerá solo lo que sobra y lo que falta.`),
+      ]);
+      return;
+    }
+    // con una flota tuya seleccionada, el clic izquierdo en otro sistema fija el rumbo directamente
+    const fsel = fleet ? fleetById(g, fleet) : undefined;
+    if (fsel && fsel.at !== id) {
+      const err = moveFleet(fsel.id, id);
+      if (err) return setNotes([`⚠ ${err}`]);
+      const f2 = fleetById(g, fsel.id)!;
+      const t = etaTurns(g, f2);
+      sfx.click('build');
+      setNotes([
+        `➤ ${f2.name} pone rumbo a ${gal.byId[id].name}: ${f2.path.length} salto${f2.path.length === 1 ? '' : 's'}, ${t === 1 ? 'llega el próximo turno' : `tardará ${t} turnos en llegar`}.${t >= 3 ? ' ⚠ Es lejos: por el camino puede cambiar mucho la situación.' : ''} (Para abrir el sistema en vez de mover, cierra antes la flota.)`,
       ]);
       return;
     }
