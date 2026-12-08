@@ -2349,6 +2349,8 @@ function FilmCard({
                   )}
                   {f.verdict.circe && <div className="text-red-200">✷ Circe: «{f.verdict.circe}»</div>}
                   {f.verdict.cogitador && <div className="text-fuchsia-200">📺 Cogitador: «{f.verdict.cogitador}»</div>}
+                  {f.grudges?.circe && <div className="text-red-300/80">🗡 Circe se la guarda: {f.grudges.circe}</div>}
+                  {f.grudges?.cogitador && <div className="text-fuchsia-300/80">🗡 El Cogitador se la guarda: {f.grudges.cogitador}</div>}
                   {f.vox.slice(-4).map((l, k) => (
                     <div key={k} className={`italic ${l.who === 'circe' ? 'text-red-300/80' : 'text-fuchsia-300/80'}`}>
                       {l.who === 'circe' ? 'Circe' : 'Cogitador'}: {l.text}

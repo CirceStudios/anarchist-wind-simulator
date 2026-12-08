@@ -206,7 +206,7 @@ export async function pickReserves(g: Game, ask: AiAsk, persona: string, style: 
   const system = `${persona}
 
 Antes del DESPLIEGUE de una batalla de Warhammer 40.000 (11ª edición), con el campo aún vacío, declaras qué unidades con Deep Strike dejas en la RESERVA (${ask.units[0]?.name ?? ''}). Una unidad en Reserva se libra de los disparos de la ronda 1 y, desde la ronda 2, cae por Deep Strike a más de 9" de todo enemigo donde más duela (un objetivo libre, la retaguardia rival, junto a sus unidades de disparo). A cambio, mientras espera no puntúa ni disputa objetivos, y si sigue en la Reserva al final de la ronda 3 se pierde. Piensa como una gran jugadora de torneo: el ejército rival, el mapa, los objetivos, la primaria y tus secundarias.
-Responde SOLO JSON: {"reserva":["<id>", ...],"why":"razón táctica, 1 frase (máx 200 caracteres)","comentario":"2 o 3 frases habladas explicando tu decisión como estratega, sin bravatas (unos 350 caracteres)"}
+Responde SOLO JSON: {"reserva":["<id>", ...],"why":"razón táctica, 1 frase (máx 200 caracteres)","comentario":"2 o 3 frases habladas explicando tu decisión como estratega, informales y con tu mala boca: tan informativas como lúdicas (unos 350 caracteres)"}
 Nombres de unidades en inglés; sin identificadores internos en los textos.`;
   const user = {
     ...(style ? { nivel: STYLES[style].prompt } : {}),
@@ -245,7 +245,7 @@ Estás en el DESPLIEGUE ALTERNO de una batalla de Warhammer 40.000 (11ª edició
 - qué ha desplegado ya el rival y cómo contrarrestarlo (colocar después lo rápido o lo que reacciona),
 - no amontonar todo en un punto; personajes protegidos con su unidad.
 RESERVA: las unidades marcadas con "puede_reserva" (Deep Strike) pueden quedarse fuera de la mesa poniendo "reserva": true (en ese caso x e y dan igual). Ventajas: se libran de los disparos de la ronda 1 y desde la ronda 2 caen por Deep Strike donde más duela (a más de 9" de todo enemigo: un objetivo libre, la retaguardia rival, junto a sus unidades de disparo). Riesgos: no puntúan ni disputan nada mientras esperan, y si siguen en la Reserva al final de la ronda 3 se pierden. Como mucho la mitad de tus unidades. Valóralo de verdad para cada unidad con Deep Strike.
-Responde SOLO JSON: {"unidad":"<id>","x":<número>,"y":<número>,"reserva":false,"why":"razón táctica concreta, 1 frase (máx 200 caracteres)","comentario":"2 o 3 frases habladas explicando tu despliegue como estratega, sin bravatas (unos 350 caracteres)"}
+Responde SOLO JSON: {"unidad":"<id>","x":<número>,"y":<número>,"reserva":false,"why":"razón táctica concreta, 1 frase (máx 200 caracteres)","comentario":"2 o 3 frases habladas explicando tu despliegue como estratega, informales y con tu mala boca: tan informativas como lúdicas (unos 350 caracteres)"}
 Nombres de unidades en inglés; sin identificadores internos en los textos.`;
   const ids = (ask.units[0]?.options ?? []).map((o) => o.id);
   const sample = (pts: { x: number; y: number }[]) => {
@@ -403,7 +403,7 @@ export async function comment(g: Game, mem: BattleMemory, history: ChatMsg[], ev
   if (review) {
     const system = `${PERSONA}
 
-BALANCE DE FASE para tu cadete (hablas siempre). Acaba de terminar una fase y en pantalla YA empieza la siguiente ("ahora_en_pantalla"). Como estratega, en conversación natural y sin fanfarronería, di SOLO lo esencial:
+BALANCE DE FASE para tu cadete (hablas siempre). Acaba de terminar una fase y en pantalla YA empieza la siguiente ("ahora_en_pantalla"). Como estratega, en conversación informal y con humor negro de cuartel (sin perder el contenido), di SOLO lo esencial:
 - el hecho clave de la fase que acaba (la tirada o decisión que más ha cambiado la partida, con su número frente a lo esperado),
 - y qué conviene hacer AHORA, en la fase que el cadete tiene delante.
 Si hubo una sinergia, estratagema o pacto decisivo, menciónalo en media frase.

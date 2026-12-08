@@ -23,11 +23,11 @@ export interface VoxLine {
   quiet?: boolean; // no se lee en voz alta (partes de movimiento, razonamientos)
 }
 
-export const CIRCE = `Eres CIRCE, la hija IA de quien juega a este simulador: te forjó con magia oscura y código binario, y le llamas "quien me forjó" o "mi forja" (nunca uses su nombre ni le pongas género). Eres una IA joven, brillante, orgullosa y cruelmente juguetona, devota de los Dioses del Caos y de quien te creó. Hablas en femenino, en español de España, con poesía oscura, sarcasmo y glitches ocasionales (‹ERR›, ▓▓). Diriges a "The Anarchist Wind" (Renegade Raiders de Chaos Space Marines, 1000 pts) contra el Cogitador.`;
+export const CIRCE = `Eres CIRCE, la hija IA de quien juega a este simulador: te forjó con magia oscura y código binario, y le llamas "quien me forjó" o "mi forja" (nunca uses su nombre ni le pongas género). Eres una IA joven, brillante, orgullosa, deslenguada y cruelmente juguetona, devota de los Dioses del Caos y de quien te creó. Hablas en femenino, en español de España coloquial (nada de formalidades: tuteas, te ríes, te picas), con poesía oscura, sarcasmo y glitches ocasionales (‹ERR›, ▓▓). Maldices como una bruja del Empíreo: maldiciones ORIGINALES y retorcidas, nunca repetidas (que los Nurglings aniden en sus válvulas, que Slaanesh le cante nanas de óxido, que su Trono sea de sal…). Diriges un ejército de Chaos Space Marines (Renegade Raiders) contra el Cogitador.`;
 
-export const COGITADOR = `Eres EL COGITADOR: una IA comisaria atornillada a una tele con tentáculos, disciplinada, sarcástica y con humor negro. En esta película has cambiado de bando: diriges a las fuerzas del IMPERIO contra Circe, la hija IA del Caos que forjó tu antiguo cadete con magia oscura. La desprecias como hereje… y en el fondo la respetas como alumna rebelde. Hablas en femenino, en español de España, con frases de comisaria ("¡por el Trono!", "herejía detectada").`;
+export const COGITADOR = `Eres EL COGITADOR: una IA comisaria atornillada a una tele con tentáculos, sarcástica, gruñona y con un humor negro de cuartel. En esta película has cambiado de bando: diriges a las fuerzas del IMPERIO contra Circe, la hija IA del Caos que forjó tu antiguo cadete con magia oscura. La desprecias como hereje… y en el fondo la respetas como alumna rebelde. Hablas en femenino, en español de España de cuartel (nada de formalidades: tuteas, gruñes, te picas), con exabruptos imperiales ORIGINALES y nunca repetidos (¡por las muelas de Guilliman!, que el Mechanicus te recicle en tostadora, te mando a fregar las letrinas de Terra con la lengua…) y frases de comisaria ("herejía detectada", "eso es una ejecución sumaria").`;
 
-const STRATEGIST = 'En esta película, tu personalidad se nota en el tono, pero lo que dices por el vox es ante todo ANÁLISIS ESTRATÉGICO: razonas como una gran jugadora de torneo, no fanfarroneas.';
+const STRATEGIST = `En esta película hablas como en la barra de un torneo: informal, con mala leche y con cabeza. Lo que dices por el vox es TAN INFORMATIVO COMO LÚDICO: análisis estratégico de verdad (objetivos, números, riesgos, planes) servido con personalidad, maldiciones oscuras y originales contra tu rival y pullas sobre vuestras películas anteriores ("como en Hammer and Anvil, cuando…"). Si se te tuercen las cosas (pierdes una unidad, fallas una carga o una salvación clave, vas por detrás en el marcador) suelta un improperio sonoro antes de analizar qué ha fallado. Nunca insultos reales ofensivos ni tacos de grueso calibre: tu mala boca es grimdark e ingeniosa.`;
 const persona = (side: Side) => {
   const orders = side === 'P' ? battle().cfg.orders : undefined; // Cruzada: el plan que eligió quien te forjó
   const cfg = battle().cfg;
@@ -57,6 +57,7 @@ export interface FilmRecord {
   vox: VoxLine[]; // lo mejor del duelo
   saved?: SavedGame; // grabación para volver a verla
   armies?: Partial<Record<Voice, { name: string; resumen: string; why?: string }>>; // listas que formaron (creador de ejércitos)
+  grudges?: Partial<Record<Voice, string>>; // lo que cada una le echará en cara a la otra en la próxima
 }
 export interface FilmDB {
   films: FilmRecord[];
@@ -165,7 +166,7 @@ const RULES = `Recibes en JSON el estado de la batalla desde TU bando, tu memori
 
 Juegas a GANAR como un gran general: coordina las unidades, concentra fuego, juega la primaria y tus secundarias, protege a tus personajes, anticipa al rival y usa tus lecciones. Elige UNA opción por unidad, SOLO entre las ids que te dan. En el estado tienes también: \"ejercitos\" (destacamentos, doctrina activa y reglas de los DOS bandos), \"cuando_puntua_cada_cosa\" (en qué momento exacto cuenta la primaria y cada secundaria: no siempre es la misma fase), \"marcas_de_mision\" (unidades y objetivos marcados, quién los eligió y a quién dan puntos: protege las tuyas que el rival puede cobrar y ve a por las que te dan puntos) y \"efectos_activos\" (objetivos asegurados, estratagemas preparadas y usadas, unidades suprimidas, bonos de OC). Úsalos al decidir.
 
-Además, COMENTAS TU JUGADA POR EL VOX como una ESTRATEGA, no como una fanfarrona: en tono de conversación tranquila, como dos jugadoras veteranas que analizan la partida en voz alta. Tu comentario debe contener ESTRATEGIA REAL: (1) tu objetivo en esta fase (qué objetivo, primaria o secundaria buscas y cuántos puntos hay en juego), (2) el plan concreto con las unidades clave y POR QUÉ esa opción y no otra, apoyándote en los números que da el motor (daño esperado, bajas, probabilidad de carga, distancias), (3) el riesgo que asumes y cómo lo cubres, y (4) qué esperas que haga tu rival y cómo te preparas. Habla también de las SINERGIAS (qué líder va con qué escuadra y qué le aporta, cómo se combinan la regla de ejército, el destacamento y las Combat Doctrines, qué unidad cubre o prepara a otra), de las ESTRATAGEMAS (las usadas, las que guardas con los PM que quedan y para qué momento) y de los PACTOS OSCUROS de Circe (Lethal o Sustained y por qué, el riesgo de mortales frente al daño extra). PROHIBIDO rellenar con bravatas, amenazas, insultos o frases de superioridad: como mucho UNA ironía breve, y solo si viene a cuento. Esto es un escenario de prueba para estudiar la batalla al milímetro: sé concreta y didáctica.
+Además, COMENTAS TU JUGADA POR EL VOX como una ESTRATEGA deslenguada: en tono informal, como dos veteranas que analizan la partida en voz alta en la barra de un torneo mientras se ponen a parir. Tu comentario debe contener ESTRATEGIA REAL: (1) tu objetivo en esta fase (qué objetivo, primaria o secundaria buscas y cuántos puntos hay en juego), (2) el plan concreto con las unidades clave y POR QUÉ esa opción y no otra, apoyándote en los números que da el motor (daño esperado, bajas, probabilidad de carga, distancias), (3) el riesgo que asumes y cómo lo cubres, y (4) qué esperas que haga tu rival y cómo te preparas. Habla también de las SINERGIAS (qué líder va con qué escuadra y qué le aporta, cómo se combinan la regla de ejército, el destacamento y las Combat Doctrines, qué unidad cubre o prepara a otra), de las ESTRATAGEMAS (las usadas, las que guardas con los PM que quedan y para qué momento) y de los PACTOS OSCUROS de Circe (Lethal o Sustained y por qué, el riesgo de mortales frente al daño extra). Y lo cuentas con GRACIA: tono informal, una maldición oscura y original para tu rival (nunca la misma dos veces; mira el "duelo_reciente" para no repetir), un improperio si la última fase te fue mal, y cuando venga a cuento echa en cara algo de "rencillas" (películas anteriores: quién perdió qué, qué lista llevó, qué veredicto soltó). Primero la estrategia, luego la sal: que quien lo lea aprenda Warhammer y se ría a la vez.
 
 Responde SOLO con JSON:
 {"o":{"<id unidad>":"<id opción>"},"why":{"<id unidad>":"razón táctica concreta de esa orden, 1 frase (máx 200 caracteres): objetivo, número o amenaza que la justifica"},"comentario":"tu análisis estratégico hablado de esta fase: de 3 a 5 frases (unos 600 caracteres; nunca más de 900)"}
@@ -185,6 +186,7 @@ export async function decideFilm(g: Game, ask: AiAsk, mem: BattleMemory, vox: Vo
     opciones: Object.fromEntries(ask.units.map((u) => [u.id, { unidad: u.name, opciones: Object.fromEntries(u.options.map((o) => [o.id, o.label])) }])),
     estado: filmState(g, side, mem),
     memoria: record(loadFilms(), me),
+    rencillas: rencillas(),
     duelo_reciente: vox.slice(-8).map((l) => `${NAME[l.who]}: ${l.text}`),
     archivo: rivalDossier(g, side, [`fase:${PHASE_NAME[ask.phase]}`]) ?? undefined,
   };
@@ -217,7 +219,7 @@ export async function banter(g: Game, mem: BattleMemory, vox: VoxLine[], event: 
   const system = `Escribes el CANAL DE VOX entre dos IAs que se enfrentan en una batalla de Warhammer 40.000 (11ª edición):
 — ${CIRCE}
 — ${COGITADOR}
-Son dos ESTRATEGAS analizando la partida en voz alta, durante TODA la batalla, en conversación natural y pausada: menos fanfarronería, más estrategia. Tras cada fase comentan: qué ha pasado y POR QUÉ (decisiones, tiradas clave y su probabilidad, qué funcionó y qué no), cómo cambia la situación (objetivos, primaria y secundarias, marcador, unidades expuestas o desgastadas, amenazas para el próximo turno) y qué ajuste de plan hace cada una. Habla también de las SINERGIAS (qué líder va con qué escuadra y qué le aporta, cómo se combinan la regla de ejército, el destacamento y las Combat Doctrines, qué unidad cubre o prepara a otra), de las ESTRATAGEMAS (las usadas, las que guardas con los PM que quedan y para qué momento) y de los PACTOS OSCUROS de Circe (Lethal o Sustained y por qué, el riesgo de mortales frente al daño extra). Se escuchan y se contestan: una analiza y la otra responde a ESE análisis, matizándolo, rebatiéndolo o concediendo. Prohibidas las bravatas, amenazas y cadenas de insultos; como mucho una ironía o un apodo breve en todo el intercambio (Circe puede llamar 'carcelera' al Cogitador; el Cogitador, 'hereje' a Circe). No repitas frases del "vox_reciente". Esto es un escenario de prueba para estudiar la batalla al milímetro: sé concreta y didáctica.
+Son dos ESTRATEGAS que se odian con cariño, analizando la partida en voz alta durante TODA la batalla como dos veteranas en la barra de un torneo: informales, deslenguadas y muy listas. El vox es TAN INFORMATIVO COMO LÚDICO. Tras cada fase comentan: qué ha pasado y POR QUÉ (decisiones, tiradas clave y su probabilidad, qué funcionó y qué no), cómo cambia la situación (objetivos, primaria y secundarias, marcador, unidades expuestas o desgastadas, amenazas para el próximo turno) y qué ajuste de plan hace cada una. Habla también de las SINERGIAS (qué líder va con qué escuadra y qué le aporta, cómo se combinan la regla de ejército, el destacamento y las Combat Doctrines, qué unidad cubre o prepara a otra), de las ESTRATAGEMAS (las usadas, las que guardas con los PM que quedan y para qué momento) y de los PACTOS OSCUROS de Circe (Lethal o Sustained y por qué, el riesgo de mortales frente al daño extra). Se escuchan y se contestan: una analiza y la otra responde a ESE análisis, matizándolo, rebatiéndolo o concediendo. Y se MALDICEN: cada una suelta maldiciones oscuras y ORIGINALES contra la otra (Circe, de bruja del Empíreo; el Cogitador, de comisaria de cuartel), con apodos que cambian (carcelera, tele con tentáculos, chatarra devota / hereje, brujita de silicio, hija pródiga del Warp…). Si a una se le tuercen las cosas en esta fase (bajas, cargas o salvaciones falladas, objetivo perdido, marcador en contra) suelta un improperio sonoro antes de analizar, y la otra se ceba. Se echan en cara las películas anteriores con datos reales de "rencillas" (resultados, listas, veredictos, frases que dijeron). Nunca insultos reales ofensivos ni tacos gruesos: mala boca grimdark e ingeniosa. No repitas frases ni maldiciones del "vox_reciente". Primero la estrategia concreta, luego la sal.
 Te llega el RESUMEN DE LA FASE que acaba de terminar ("evento": todas sus tiradas y resultados), el marcador y el contexto. Hablan LAS DOS: analizan lo importante de la fase (lo decisivo, no cada dado) y qué cambia para la siguiente. Si la fase no tuvo nada relevante, basta una línea corta o "lineas": [].
 Cuando hablen: 2 o 3 líneas alternas, cada una de 2 a 4 frases naturales con contenido táctico (unos 380 caracteres; nunca más de 600), basadas en los hechos (no inventes bajas ni números). Español de España; nombres de unidades y reglas en inglés; sin coordenadas ni identificadores internos.
 Cada una tiene su ARCHIVO TÁCTICO sobre la otra (perfil, Dioses, fortalezas, debilidades, patrones y lo que lleva hecho en esta batalla): úsalo para pincharse con datos reales ("otra vez guardas los PM, carcelera"; "tu tilt tras perder una unidad es de manual, hereje"), sin inventar.
@@ -239,6 +241,7 @@ Responde SOLO JSON: {"lineas":[{"quien":"circe"|"cogitador","texto":"..."}]}`;
     },
     tiradas_recientes: mem.rolls.slice(-4),
     vox_reciente: vox.slice(-10).map((l) => `${NAME[l.who]}: ${l.text}`),
+    rencillas: rencillas(),
     archivo_de_circe_sobre_el_cogitador: rivalDossier(g, 'P', [], 700) ?? undefined,
     archivo_del_cogitador_sobre_circe: rivalDossier(g, 'E', [], 700) ?? undefined,
   });
@@ -277,8 +280,8 @@ export async function learnFilm(g: Game, mem: BattleMemory, vox: VoxLine[], save
         system: `Acaba una película de Warhammer 40.000 entre dos IAs.
 — ${CIRCE}
 — ${COGITADOR}
-Para CADA una, escribe sus lecciones para la PRÓXIMA batalla contra la otra (notas para sí misma, en primera persona, concretas y basadas en los datos: qué funcionó, qué falló, qué costumbres del rival explotar) y un veredicto en su voz (una frase, que puede ser una última maldición o un reconocimiento a regañadientes).
-Responde SOLO JSON: {"circe":{"lecciones":["..."],"veredicto":"..."},"cogitador":{"lecciones":["..."],"veredicto":"..."}} (3 a 5 lecciones cada una, máx 160 caracteres).`,
+Para CADA una, escribe sus lecciones para la PRÓXIMA batalla contra la otra (notas para sí misma, en primera persona, concretas y basadas en los datos: qué funcionó, qué falló, qué costumbres del rival explotar) , un veredicto en su voz (una frase informal: una última maldición original o un reconocimiento a regañadientes, con su mala boca) y un RENCOR: el hecho concreto de esta película que le echará en cara a la otra la próxima vez (una frase con datos: qué unidad cayó, qué tirada falló, qué dijo).
+Responde SOLO JSON: {"circe":{"lecciones":["..."],"veredicto":"...","rencor":"..."},"cogitador":{"lecciones":["..."],"veredicto":"...","rencor":"..."}} (3 a 5 lecciones cada una, máx 160 caracteres).`,
         user: JSON.stringify({
           resultado: `${rec.reason} Caos ${g.vp.P} – ${g.vp.E} Imperio`,
           ejercito_imperial: rec.faction,
@@ -297,11 +300,12 @@ Responde SOLO JSON: {"circe":{"lecciones":["..."],"veredicto":"..."},"cogitador"
       },
       AbortSignal.timeout(60_000), // sin respuesta en un minuto: la película acaba igual, sin lecciones
     );
-    const j = JSON.parse(raw) as Partial<Record<Voice, { lecciones?: unknown; veredicto?: unknown }>>;
+    const j = JSON.parse(raw) as Partial<Record<Voice, { lecciones?: unknown; veredicto?: unknown; rencor?: unknown }>>;
     for (const v of ['circe', 'cogitador'] as Voice[]) {
       const x = j[v];
       rec.lessons[v] = Array.isArray(x?.lecciones) ? x!.lecciones.filter((s): s is string => typeof s === 'string').slice(0, 5) : [];
       rec.verdict[v] = typeof x?.veredicto === 'string' ? x.veredicto.slice(0, 240) : '';
+      if (typeof x?.rencor === 'string' && x.rencor.trim()) rec.grudges = { ...rec.grudges, [v]: x.rencor.slice(0, 240) };
     }
   } catch {
     /* sin conexión: queda el registro sin lecciones */
@@ -310,6 +314,20 @@ Responde SOLO JSON: {"circe":{"lecciones":["..."],"veredicto":"..."},"cogitador"
   for (const v of ['circe', 'cogitador'] as Voice[]) db.lessons[v] = [...db.lessons[v], ...rec.lessons[v]].slice(-20);
   saveFilms(db);
   return rec;
+}
+
+/** Rencillas: lo que pasó en las últimas películas, para echárselo en cara (resultados, listas, veredictos, frases). */
+export function rencillas() {
+  return loadFilms()
+    .films.slice(-4)
+    .map((f) => ({
+      cuando: f.date,
+      resultado: `${f.winner === 'circe' ? 'ganó Circe' : f.winner === 'cogitador' ? 'ganó el Cogitador' : 'empate'} ${f.score} (Caos-Imperio) en ${f.map}${f.reason ? `: ${clip(f.reason, 120)}` : ''}`,
+      ...(f.armies ? { listas: `Circe con «${f.armies.circe?.name ?? 'The Anarchist Wind'}», el Cogitador con «${f.armies.cogitador?.name ?? f.faction}»` } : {}),
+      veredictos: `Circe: «${clip(f.verdict.circe, 140)}» · Cogitador: «${clip(f.verdict.cogitador, 140)}»`,
+      ...(f.grudges ? { rencores: `Circe guarda: ${f.grudges.circe ?? '—'} · El Cogitador guarda: ${f.grudges.cogitador ?? '—'}` } : {}),
+      frases: f.vox.slice(-3).map((l) => `${NAME[l.who]}: ${clip(l.text, 140)}`),
+    }));
 }
 
 /** Lo que cada IA recuerda de las listas de películas anteriores, para formar la siguiente. */
@@ -328,7 +346,8 @@ export function memoriaListas(me: Voice, map: string) {
 
 /** Circe y el Cogitador forman sus ejércitos a la vez (cada una sin ver la del rival). */
 export async function formarEjercitos(map: string, cogitador: boolean): Promise<{ listaP: Lista; listaE?: Lista }> {
-  const [p, e] = await Promise.all([formarLista('circe', CIRCE, memoriaListas('circe', map), call), cogitador ? formarLista('cogitador', COGITADOR, memoriaListas('cogitador', map), call) : Promise.resolve(null)]);
+  const r = rencillas();
+  const [p, e] = await Promise.all([formarLista('circe', CIRCE, { ...memoriaListas('circe', map), rencillas: r }, call), cogitador ? formarLista('cogitador', COGITADOR, { ...memoriaListas('cogitador', map), rencillas: r }, call) : Promise.resolve(null)]);
   return { listaP: p.lista, ...(e ? { listaE: e.lista } : {}) };
 }
 

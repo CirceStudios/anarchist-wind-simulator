@@ -81,6 +81,14 @@ interface URaw {
 }
 
 const str = (x: unknown, max = 400) => (typeof x === 'string' ? x.trim().slice(0, max) : '');
+/** Texto largo (plan, arenga): si pasa del límite, corta en la última frase completa. */
+function frases(x: unknown, max: number): string {
+  const t = typeof x === 'string' ? x.replace(/\s+/g, ' ').trim() : '';
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max);
+  const end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '), cut.lastIndexOf('… '));
+  return end > max * 0.4 ? cut.slice(0, end + 1) : cut.replace(/\s+\S*$/, '') + '…';
+}
 const slugUid = (s: string) =>
   s
     .toLowerCase()
@@ -207,7 +215,7 @@ export function repararLista(raw: Respuesta, autora: Autora, formato: Formato = 
     detachments: dets,
     units,
     author: autora,
-    why: str(raw.por_que, 700),
+    why: frases(raw.por_que, 800),
     savedAt: Date.now(),
   };
 
@@ -263,14 +271,14 @@ const REGLAS = (autora: Autora, formato: Formato) => `Antes de la batalla FORMAS
 - Equipo: solo opciones de esa ficha; [id de opción, id del arma elegida, nº de miniaturas], sin pasar del máximo.
 Piensa como una jugadora de torneo: sinergias (líder + escuadra, destacamento + unidades), amenazas a distancia y en cuerpo a cuerpo, unidades que sostengan objetivos y unidades rápidas para las secundarias, y respuestas contra el ejército que suele llevar tu rival. Mira tu historial de listas: si una lista perdió, cambia algo importante; si ganó, puedes refinarla; y de vez en cuando prueba algo nuevo para aprender.
 Responde SOLO con JSON compacto:
-{"nombre":"nombre épico de tu ejército","destacamentos":["id"],"unidades":[{"id":"corto","ficha":"id de ficha","minis":N,"equipo":[["opción","arma",N]],"se_une_a":"id de otra unidad tuya","mejora":"id","senor":true}],"por_que":"tu plan en 2-4 frases: por qué esta lista y cómo piensas ganar","arenga":"una frase para tu ejército"}
-Omite los campos que no uses. Nombres de reglas en inglés como en el juego.`;
+{"nombre":"nombre épico de tu ejército","destacamentos":["id"],"unidades":[{"id":"corto","ficha":"id de ficha","minis":N,"equipo":[["opción","arma",N]],"se_une_a":"id de otra unidad tuya","mejora":"id","senor":true}],"por_que":"tu plan en 2-4 frases informales: por qué esta lista y cómo piensas ganar, con alguna pulla a tu rival","arenga":"tu arenga a las tropas (2-3 frases, máx 320 caracteres), TAN INFORMATIVA COMO LÚDICA: qué hará cada pieza clave (quién sostiene, quién caza, quién golpea) dicho con tu mala boca, una maldición oscura y original contra tu rival y, si hay rencillas de películas anteriores, échale en cara algo concreto"}
+Omite los campos que no uses. Nombres de reglas en inglés como en el juego. Tono informal, nada de formalidades.`;
 
 /** Pide a DeepSeek la lista de Circe o del Cogitador. `call` es la llamada al proxy (inyectable para las pruebas). */
 export async function formarLista(
   autora: Autora,
   persona: string,
-  memoria: { tus_listas: Historial[]; listas_del_rival: Historial[]; lecciones: string[]; mapa: string; ejercito_del_cadete?: string },
+  memoria: { tus_listas: Historial[]; listas_del_rival: Historial[]; lecciones: string[]; mapa: string; ejercito_del_cadete?: string; rencillas?: unknown },
   call: (body: object, signal?: AbortSignal) => Promise<string>,
   formato: Formato = 1000,
 ): Promise<Formada & { arenga: string }> {
@@ -280,7 +288,7 @@ export async function formarLista(
   try {
     const raw = await call({ system, user, max: 1600 }, AbortSignal.timeout(45_000));
     const j = JSON.parse(raw) as Respuesta;
-    best = { ...repararLista(j, autora, formato), arenga: str(j.arenga, 200) };
+    best = { ...repararLista(j, autora, formato), arenga: frases(j.arenga, 480) };
     // segunda pasada: si hubo que corregirla o le sobran puntos, se la devolvemos para que la arregle ella
     const left = formato - puntosLista(best.lista);
     if (best.origen === 'respaldo' || best.arreglos.length || left > 60) {
@@ -295,7 +303,7 @@ export async function formarLista(
           AbortSignal.timeout(45_000),
         );
         const j2 = JSON.parse(raw2) as Respuesta;
-        const second = { ...repararLista(j2, autora, formato), arenga: str(j2.arenga, 200) || best.arenga };
+        const second = { ...repararLista(j2, autora, formato), arenga: frases(j2.arenga, 480) || best.arenga };
         const score = (x: Formada) => (x.origen === 'deepseek' ? 10_000 : 0) + puntosLista(x.lista) - x.arreglos.length * 15;
         if (score(second) >= score(best)) best = second;
       } catch {
