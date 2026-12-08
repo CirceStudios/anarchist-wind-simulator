@@ -137,6 +137,10 @@ Pendientes de los formatos grandes:
 - [ ] Onslaught se juega en una mesa de 90"×44": el simulador usa la de 60"×44" para todo (mapas, terreno, geometría).
 - [ ] Los rivales que no son Space Marines solo tienen su ejército fijo de 1000 (sin catálogo propio).
 - [ ] A 3000 las etiquetas del tablero se pisan: agruparlas o mostrarlas al pasar el ratón.
+- [x] Despliegue: ninguna unidad se cuela entre las miniaturas de otra (1" libre entre amigas, cfg.deployGap) y la
+      formación que se coloca es la misma que se comprobó.
+- [ ] Al mover (no al desplegar) dos unidades amigas aún pueden acabar pegadas; valorar impedir que una entre en el
+      contorno de otra también moviendo.
 - [ ] La Cruzada sigue con el ejército real (sus legiones de 1000/2000/3000 no cambian la batalla).
 
 ### Fase F · Equilibrio, pruebas y documentación

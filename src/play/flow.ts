@@ -443,7 +443,7 @@ function* pickDestination(g: Game, id: string, max: number, mode: MoveMode, say:
     if (!ans || typeof ans === 'string') return false;
     const err = checkDestination(g, id, ans, max, mode);
     if (!err) {
-      moveSquad(g, id, ans);
+      moveSquad(g, id, ans, mode);
       return true;
     }
     msg = `✋ ${err} Prueba otro sitio.`;
@@ -1550,7 +1550,7 @@ function bestSpot(g: Game, id: string, side: Side, near?: Pos): Pos | null {
 
 function placeAt(g: Game, id: string, p: Pos) {
   setReserve(g, id, false);
-  moveSquad(g, id, p);
+  moveSquad(g, id, p, 'deploy');
 }
 
 /** Descripción de la zona para la IA (coordenadas en pulgadas: x 0-60 de izquierda a derecha, y 0-44 de arriba abajo). */

@@ -682,9 +682,7 @@ export function checkDestination(g: Game, id: string, dest: Pos, max: number, mo
   if (mode !== 'deep' && mode !== 'deploy' && mode !== 'edge' && Math.hypot(dest.x - head.x, dest.y - head.y) > max + 0.05) {
     return `Demasiado lejos: ahí hay ${Math.hypot(dest.x - head.x, dest.y - head.y).toFixed(1)}" y solo puedes mover ${max}".`;
   }
-  const lay = battle().cfg.freeForm
-    ? layoutFor(g, id, dest, { minEnemy: mode === 'deep' || mode === 'edge' || mode === 'scout' ? 9.05 : engageRange(), zone: mode === 'deploy' ? head.side : undefined, style: head.style })
-    : null;
+  const lay = battle().cfg.freeForm ? layoutFor(g, id, dest, layoutOptsFor(head, mode)) : null;
   const ms = lay ? layoutCircles(lay) : squadModels(g, id, dest);
   if (ms.some((m) => m.x - m.r < 0 || m.y - m.r < 0 || m.x + m.r > W || m.y + m.r > H)) return 'Te sales de la mesa.';
   if (battle().cfg.freeForm && ms.some(hitsWall)) return 'Ninguna miniatura puede quedarse encima de un muro (las líneas amarillas de cobertura alta).';
@@ -702,6 +700,7 @@ export function checkDestination(g: Game, id: string, dest: Pos, max: number, mo
     if (!onTable(u) || mine.has(u.id)) continue;
     const d = edge(ms, unitModels(u));
     if (d < 0) return `Ahí ya está ${u.name}: las peanas no se pueden pisar.`;
+    if (mode === 'deploy' && g.cfg.deployGap && u.side === head.side && d < DEPLOY_GAP - 0.01) return `Demasiado pegada a ${u.name}: al desplegar deja al menos 1" entre tus unidades (ninguna se cuela entre las miniaturas de otra).`;
     if (u.side !== head.side && d < engageRange()) {
       return 'No puedes acabar a menos de 1" de un enemigo moviendo: eso solo se hace CARGANDO.';
     }
@@ -723,12 +722,18 @@ export function checkDestination(g: Game, id: string, dest: Pos, max: number, mo
   return null;
 }
 
-export function moveSquad(g: Game, id: string, dest: Pos) {
+/** Opciones de colocación según el tipo de movimiento: las mismas al comprobar el destino y al mover. */
+function layoutOptsFor(head: Unit, mode: MoveMode): LayoutOpts {
+  return { minEnemy: mode === 'deep' || mode === 'edge' || mode === 'scout' ? 9.05 : engageRange(), zone: mode === 'deploy' ? head.side : undefined, style: head.style };
+}
+
+/** Mueve la escuadra. Con `mode` (y cfg.deployGap) coloca las miniaturas igual que las comprobó checkDestination. */
+export function moveSquad(g: Game, id: string, dest: Pos, mode?: MoveMode) {
   const head = g.units[squadOf(g, id)];
   const dx = dest.x - head.x;
   const dy = dest.y - head.y;
   if (battle().cfg.freeForm) {
-    const lay = layoutFor(g, id, dest, { minEnemy: head.reserve ? 9.05 : engageRange(), style: head.style });
+    const lay = layoutFor(g, id, dest, mode && g.cfg.deployGap ? layoutOptsFor(head, mode) : { minEnemy: head.reserve ? 9.05 : engageRange(), style: head.style });
     LAYOUT_CACHE.clear();
     if (lay) {
       if (g.phase !== 'DESPLIEGUE' && !head.reserve && Math.hypot(dx, dy) <= 30) emit(g, { k: 'move', side: head.side, unit: head.id, d: Math.hypot(dx, dy), adv: head.advanced, fb: head.fellBack });
@@ -784,6 +789,9 @@ export function wallSegments(): [Pos, Pos][] {
 /** ¿La peana pisa un muro de cobertura alta? */
 export const hitsWall = (c: Circle) => wallSegments().some(([a, b]) => segDist(c, a, b) < c.r - 0.02);
 
+/** Separación mínima entre unidades amigas al desplegar (cfg.deployGap). */
+export const DEPLOY_GAP = 1;
+
 export interface LayoutPart {
   u: Unit;
   at: Pos;
@@ -837,6 +845,8 @@ function computeLayout(g: Game, id: string, dest: Pos, o: LayoutOpts): LayoutPar
   const hardP = terrain().filter((t) => t.hard || bulky);
   const others = Object.values(g.units).filter((u) => onTable(u) && !mine.has(u.id));
   const foreign = others.map((u) => ({ cs: unitModels(u), foe: u.side !== side, tgt: !!o.target && squadOf(g, u.id) === squadOf(g, o.target) }));
+  // al desplegar, 1" libre con las demás unidades amigas: así ninguna se cuela por los huecos de coherencia de otra
+  const friendGap = o.zone && battle().cfg.deployGap ? DEPLOY_GAP : 0.05;
   const zoneOk = (c: Circle) => !o.zone || [c, { x: c.x - c.r, y: c.y }, { x: c.x + c.r, y: c.y }, { x: c.x, y: c.y - c.r }, { x: c.x, y: c.y + c.r }].every((q) => inZone(q, o.zone!));
   const original = squadModels(g, id);
   const legal = (c: Circle, placed: Circle[]) => {
@@ -845,7 +855,7 @@ function computeLayout(g: Game, id: string, dest: Pos, o: LayoutOpts): LayoutPar
     if (hardP.some(({ P }) => circleHitsPoly(c, P))) return false;
     for (const q of placed) if (Math.hypot(c.x - q.x, c.y - q.y) < c.r + q.r + 0.05) return false;
     for (const f of foreign) {
-      const lim = f.foe && !f.tgt ? minEnemy : 0.05;
+      const lim = f.foe && !f.tgt ? minEnemy : f.foe ? 0.05 : friendGap;
       for (const q of f.cs) if (Math.hypot(c.x - q.x, c.y - q.y) - c.r - q.r < lim) return false;
     }
     if (o.maxMove !== undefined && !original.some((q) => Math.hypot(c.x - q.x, c.y - q.y) <= o.maxMove! + 0.05)) return false;
