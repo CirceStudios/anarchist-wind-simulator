@@ -185,7 +185,6 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
   const [hoverSay, setHoverSay] = useState(false); // ratón sobre la narración: espera a que acabes de leer
   const [voiceOk, voiceOn] = useVoice();
   const paceRef = useRef({ busy: false }); // película: ellas siguen comentando
-  const [frozen, setFrozen] = useState(false); // película: fase analizada, espera a «Continuar»
   const phaseMark = useRef({ key: '', rolls: 0 }); // película: dónde empezó la fase actual
   useEffect(() => () => hush(), []);
   const [music, setMusic] = useState(sfx.isMusicOn());
@@ -720,9 +719,8 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
   const interactive = !!step && (!!step.choice || !!step.pickPoint || !!step.pickUnit || !!step.free || !!step.aiAsk);
 
   // Modo automático: los pasos sin decisiones avanzan solos.
-  useEffect(() => setFrozen(false), [step]);
   useEffect(() => {
-    if (frozen || !auto || !step || interactive || revealing || roomBusy || holdBoard || stratShow || !running) return;
+    if (!auto || !step || interactive || revealing || roomBusy || holdBoard || stratShow || !running) return;
     if (!sessionRef.current?.g.cfg.film) {
       if (hoverSay) return; // estás leyendo con el ratón encima
       // tiempo justo para leerlo: según lo largo que sea; las tiradas, tras la Sala de Resolución
@@ -738,7 +736,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
       }, 200);
       return () => clearInterval(id);
     }
-    // Película: no avanza mientras hablan; al CAMBIAR DE FASE con resultados, se congela para su análisis hasta «Continuar»
+    // Película: avanza sola todo el rato; no se adelanta mientras hablan ni mientras se analiza la fase
     const gg = sessionRef.current.g;
     const key = `${gg.round}|${gg.turn}|${gg.phase}|${gg.over ? 1 : 0}`;
     const rolls = memRef.current.rolls.length;
@@ -747,15 +745,15 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
     const analyse = presenta || (phaseEnd && (rolls > phaseMark.current.rolls || phaseMark.current.key.includes('|DESPLIEGUE|')));
     if (phaseEnd) phaseMark.current = { key, rolls };
     const t0 = Date.now();
-    const wait = analyse ? 1200 : step.roll ? 1300 : 350; // da tiempo a ver la tirada / a que arranque el análisis
+    // la presentación de los ejércitos, el tiempo justo para leerla; el análisis de fase, a que arranque
+    const wait = presenta ? Math.min(14000, 4000 + (step.say ?? '').length * 18) : analyse ? 1200 : step.roll ? 1300 : 350;
     const id = setInterval(() => {
-      if (Date.now() - t0 < wait || paceRef.current.busy) return;
+      if (Date.now() - t0 < wait || paceRef.current.busy || speaking()) return;
       clearInterval(id);
-      if (analyse) setFrozen(true);
-      else advance();
+      advance();
     }, 200);
     return () => clearInterval(id);
-  }, [auto, step, interactive, revealing, roomBusy, holdBoard, stratShow, advance, frozen, hoverSay]);
+  }, [auto, step, interactive, revealing, roomBusy, holdBoard, stratShow, advance, hoverSay]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -1409,17 +1407,6 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
             {g.cfg.film ? (
               <>
                 <FilmPanel g={g} step={step} mem={memRef.current} vox={voxRef.current} live={!replay} pace={paceRef.current} />
-                {frozen && (
-                  <button
-                    onClick={() => {
-                      setFrozen(false);
-                      advance();
-                    }}
-                    className="pl-breath mx-auto -mt-1 block rounded-xl bg-gradient-to-r from-red-700 to-fuchsia-700 px-8 py-2 font-display text-base font-bold uppercase tracking-widest text-white shadow-lg ring-1 ring-white/30 hover:brightness-110"
-                  >
-                    ▶ Continuar
-                  </button>
-                )}
               </>
             ) : (
               <CogitatorPanel g={g} selected={selected} mood={revealing ? 'preocupado' : (step?.mood ?? 'pensando')} version={version} mem={memRef.current} />

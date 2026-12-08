@@ -195,6 +195,9 @@ export default function TutorialBoard({
   const radiusOf = (ref: string | Pos): number => (typeof ref === 'string' && UNIT_BY_ID[ref] ? unitRadius(UNIT_BY_ID[ref]) : 0);
 
   const waiting = new Set([...(pending?.P ?? []), ...(pending?.E ?? [])]);
+  // «Por desplegar» con ejércitos grandes taparía la mesa: plegado por defecto si hay más de 8 unidades pendientes
+  const [pendOpen, setPendOpen] = useState<boolean | null>(null);
+  const showPend = pendOpen ?? waiting.size <= 8;
   const reserveUnits = units.filter((u) => placements[u.id]?.reserve && !placements[u.id]?.hidden && !waiting.has(u.id));
   const cogSize = Math.max(64, Math.min(140, boardPx * 0.12));
 
@@ -480,36 +483,54 @@ export default function TutorialBoard({
       <div
         hidden={units.length === 0}
         // no se come los clics del tablero (solo los nombres clicables los reciben); durante el despliegue va a tierra de nadie, fuera de las zonas
-        className={`pointer-events-none absolute top-2 rounded-lg border px-2.5 py-1.5 text-[11px] leading-tight transition-all duration-500 ${waiting.size ? 'left-1/2 -translate-x-1/2' : 'left-2'} ${
+        className={`pointer-events-none absolute top-2 max-w-[44%] rounded-lg border px-2.5 py-1.5 text-[11px] leading-tight transition-all duration-500 ${waiting.size ? 'left-1/2 -translate-x-1/2' : 'left-2'} ${
           highlight === 'reserve' ? 'border-purple-400 bg-purple-950/80 shadow-[0_0_18px_rgba(192,132,252,0.5)]' : 'border-white/10 bg-black/50'
         }`}
       >
         {pending && (pending.P.length > 0 || pending.E.length > 0) && (
-          <div className="mb-1.5 border-b border-white/10 pb-1.5">
-            <div className="font-display text-xs font-bold uppercase tracking-wider text-amber-300">Por desplegar</div>
-            {(['P', 'E'] as const).map((s) =>
-              pending[s].length ? (
-                <div key={s}>
-                  <div className={`text-[10px] uppercase tracking-wider ${s === 'P' ? 'text-red-300' : 'text-sky-300'}`}>{s === 'P' ? 'Caos' : 'Rival'}</div>
-                  {units
-                    .filter((u) => pending[s].includes(u.id))
-                    .map((u) => (
-                      <div
-                        key={u.id}
-                        onClick={onUnitClick && s === 'P' ? () => onUnitClick(u.id) : undefined}
-                        className={`pointer-events-auto text-slate-200 ${onUnitClick && s === 'P' ? 'cursor-pointer hover:text-amber-200' : 'text-slate-400'}`}
-                      >
-                        ◆ {u.label}
+          <div className={reserveUnits.length ? 'mb-1.5 border-b border-white/10 pb-1.5' : ''}>
+            <button
+              onClick={() => setPendOpen(!showPend)}
+              className="pointer-events-auto flex w-full items-center gap-2 text-left font-display text-xs font-bold uppercase tracking-wider text-amber-300 hover:text-amber-200"
+              title={showPend ? 'Plegar la lista' : 'Ver qué falta por desplegar'}
+            >
+              <span>Por desplegar</span>
+              <span className="font-sans text-[10px] font-normal normal-case tracking-normal">
+                <span className="text-red-300">Caos {pending.P.length}</span> · <span className="text-sky-300">Rival {pending.E.length}</span>
+              </span>
+              <span className="ml-auto">{showPend ? '▴' : '▾'}</span>
+            </button>
+            {showPend && (
+              <div className="pointer-events-auto mt-1 max-h-40 overflow-y-auto pr-1">
+                {(['P', 'E'] as const).map((s) =>
+                  pending[s].length ? (
+                    <div key={s} className="mb-1">
+                      <div className={`text-[10px] uppercase tracking-wider ${s === 'P' ? 'text-red-300' : 'text-sky-300'}`}>{s === 'P' ? 'Caos' : 'Rival'}</div>
+                      <div className="flex flex-wrap gap-x-2 gap-y-0.5">
+                        {units
+                          .filter((u) => pending[s].includes(u.id))
+                          .map((u) => (
+                            <span
+                              key={u.id}
+                              onClick={onUnitClick && s === 'P' ? () => onUnitClick(u.id) : undefined}
+                              className={`whitespace-nowrap ${onUnitClick && s === 'P' ? 'cursor-pointer text-slate-200 hover:text-amber-200' : 'text-slate-400'}`}
+                            >
+                              ◆ {u.label}
+                            </span>
+                          ))}
                       </div>
-                    ))}
-                </div>
-              ) : null,
+                    </div>
+                  ) : null,
+                )}
+              </div>
             )}
           </div>
         )}
-        <div className="font-display text-xs font-bold uppercase tracking-wider text-purple-300">Reserva · Deep Strike</div>
+        {!(waiting.size && !reserveUnits.length) && <div className="font-display text-xs font-bold uppercase tracking-wider text-purple-300">Reserva · Deep Strike</div>}
         {reserveUnits.length === 0 ? (
+          waiting.size ? null : (
           <div className="text-slate-500">vacía</div>
+          )
         ) : (
           reserveUnits.map((u) => (
             <div
