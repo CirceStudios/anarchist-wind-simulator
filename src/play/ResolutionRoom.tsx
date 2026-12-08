@@ -323,7 +323,7 @@ function AttackView({ g, r, ctx, odds, stages, si, enemy, speed, nameOf }: { g: 
             )}
             {shown(w, 'save') && (
               <StageRow label="🛡 Salvar" need={o.need.save} dice={diceOf(r, { kind: 'save', w })} enemy={enemy} animate={animate && isActive && active.kind === 'save'} defender>
-                {t.saved + t.unsaved === 0 ? 'Nada que salvar' : `${t.saved} salvadas · ${t.unsaved} pasan`}
+                {t.saved + t.unsaved === 0 ? 'Nada que salvar' : `${t.saved} salvada${t.saved === 1 ? '' : 's'} · ${t.unsaved} fallada${t.unsaved === 1 ? '' : 's'} (el 1 siempre falla): ${t.unsaved === 1 ? 'pasa' : 'pasan'} al daño`}
                 <span className="text-slate-500"> · falla el {pct(o.pUnsaved)}</span>
               </StageRow>
             )}
@@ -332,7 +332,11 @@ function AttackView({ g, r, ctx, odds, stages, si, enemy, speed, nameOf }: { g: 
                 <span className="text-lg font-bold text-orange-300">💥 {t.damage} daño</span>
                 <span className="text-lg font-bold text-red-300">☠ {t.kills} baja{t.kills === 1 ? '' : 's'}</span>
                 {t.mortalDamage > 0 && <span className="font-bold text-fuchsia-300">⚡ {t.mortalDamage} HM</span>}
-                {t.rawDamage > t.damage && <span className="text-xs text-slate-400">({t.rawDamage - t.damage} de daño perdido por sobrante)</span>}
+                {t.rawDamage > 0 && t.damage === 0 && t.mortalDamage === 0 ? (
+                  <span className="rounded bg-slate-700/60 px-2 py-0.5 text-sm font-bold text-slate-200">✝ El blanco ya había caído con las armas anteriores: estas {t.unsaved} herida{t.unsaved === 1 ? '' : 's'} no {t.unsaved === 1 ? 'tiene' : 'tienen'} a quién dañar</span>
+                ) : (
+                  t.rawDamage > t.damage && <span className="text-xs text-slate-400">({t.rawDamage - t.damage} de daño perdido: el sobrante de una miniatura no pasa a la siguiente, o el blanco ya había caído)</span>
+                )}
                 <span className="text-xs text-slate-500">
                   esperado {f1(o.damage)} daño · {o.kills.toFixed(2)} bajas
                 </span>

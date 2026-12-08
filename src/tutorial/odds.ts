@@ -180,7 +180,14 @@ function weaponModel(w: WeaponProfile, t: TargetProfile, m: AttackMods): WeaponM
     for (const [k, p] of power) add(joint, k, pa * p);
   }
 
-  const dmg = diceDist(w.damage);
+  const dmg0 = diceDist(w.damage);
+  // Tactical Dreadnought Fortitude: −1 al daño (mínimo 1)
+  const dmg: Dist = m.damageMinus ? dmg0.reduce<Dist>((acc, p, d) => {
+    if (!p) return acc;
+    const nd = Math.max(1, d - m.damageMinus!);
+    acc[nd] = (acc[nd] ?? 0) + p;
+    return acc;
+  }, new Array(dmg0.length).fill(0)) : dmg0;
   const attacks = mean(attacksDist);
   const hitsPerAttack = nonCrit + pCritHit * (sustained ? 2 : 1);
   const expU = [...joint].reduce((s, [k, p]) => s + Math.floor(k / K) * p, 0);

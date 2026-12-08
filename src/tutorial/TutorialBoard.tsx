@@ -69,10 +69,19 @@ interface Props {
   layers?: ReactNode; // capas didácticas en pulgadas (alcances, amenaza, Deep Strike…), bajo las unidades
   overlay?: ReactNode; // encima de todo (líneas de visión)
   onUnitHover?: (id: string | null) => void;
+  marks?: BoardMark[]; // marcas de misión (verde nuclear): unidades y objetivos elegidos
   fx?: BoardFx[]; // secuelas de la última tirada: heridas, bajas, escudo, cargas
 }
 
 /** Efecto pasajero sobre una unidad tras volver de la Sala de Resolución. */
+/** Unidad u objetivo marcado por la misión: perfil verde nuclear + etiqueta. */
+export interface BoardMark {
+  kind: 'unit' | 'obj';
+  id: string;
+  tag: string;
+}
+export const NUKE = '#39ff14';
+
 export interface BoardFx {
   key: number;
   unit: string;
@@ -93,6 +102,7 @@ export default function TutorialBoard({
   placements,
   alive,
   focus,
+  marks,
   rings,
   arrows,
   highlight,
@@ -278,6 +288,15 @@ export default function TutorialBoard({
                 strokeDasharray="0.45 0.3"
                 className={highlight === 'objectives' ? 'tb-pulse' : ''}
               />
+              {marks?.some((m) => m.kind === 'obj' && m.id === o.id) && (
+                <g className="tb-mark" style={{ pointerEvents: 'none' }}>
+                  <circle cx={x} cy={y} r={o.radiusInches + 0.12} fill="none" stroke={NUKE} strokeWidth={0.13} />
+                  <circle cx={x} cy={y} r={1.18} fill="none" stroke={NUKE} strokeWidth={0.1} />
+                  <text x={x} y={y - o.radiusInches - 0.45} textAnchor="middle" fontSize={0.95} fontWeight={800} fill={NUKE} stroke="#0E0708" strokeWidth={0.22} paintOrder="stroke">
+                    {marks.filter((m) => m.kind === 'obj' && m.id === o.id).map((m) => m.tag).join(' · ')}
+                  </text>
+                </g>
+              )}
               {o.kind === 'DIAMOND' && <rect x={x - 0.85} y={y - 0.85} width="1.7" height="1.7" transform={`rotate(45 ${x} ${y})`} fill="rgba(245,158,11,0.14)" stroke={oc} strokeWidth="0.1" />}
               <circle cx={x} cy={y} r={1} fill={home ? 'rgba(30,17,19,0.85)' : 'rgba(30,17,19,0.7)'} stroke={oc} strokeWidth={0.14} />
               {/* número del objetivo: el mismo que usan la misión, el vox y las IA («objetivo 3») */}
@@ -353,7 +372,23 @@ export default function TutorialBoard({
                 };
                 return u.ovalMm ? <ellipse key={i} cx={o.x} cy={o.y} rx={u.ovalMm[0] / 25.4 / 2} ry={u.ovalMm[1] / 25.4 / 2} {...common} /> : <circle key={i} cx={o.x} cy={o.y} r={r} {...common} />;
               })}
+              {/* marca de misión: perfil verde nuclear en el borde de cada peana */}
+              {visible &&
+                !destroyed &&
+                marks?.some((m) => m.kind === 'unit' && m.id === u.id) &&
+                offs.slice(0, n).map((o, i) =>
+                  u.ovalMm ? (
+                    <ellipse key={`mk${i}`} className="tb-mark" cx={o.x} cy={o.y} rx={u.ovalMm[0] / 25.4 / 2 + 0.06} ry={u.ovalMm[1] / 25.4 / 2 + 0.06} fill="none" stroke={NUKE} strokeWidth={0.11} style={{ pointerEvents: 'none' }} />
+                  ) : (
+                    <circle key={`mk${i}`} className="tb-mark" cx={o.x} cy={o.y} r={r + 0.06} fill="none" stroke={NUKE} strokeWidth={0.11} style={{ pointerEvents: 'none' }} />
+                  ),
+                )}
               </g>
+              {visible && !destroyed && marks?.some((m) => m.kind === 'unit' && m.id === u.id) && (
+                <text y={-unitRadius(u) - 0.55} textAnchor="middle" fontSize="0.95" fontWeight="800" fill={NUKE} stroke="#0E0708" strokeWidth="0.22" paintOrder="stroke" style={{ pointerEvents: 'none' }}>
+                  ◆ {marks.filter((m) => m.kind === 'unit' && m.id === u.id).map((m) => m.tag).join(' · ')}
+                </text>
+              )}
               {!(u.attachedTo && !placements[u.attachedTo]?.hidden) && (
                 <text
                   y={p.y + unitRadius(u) + 1.6 > H ? -unitRadius(u) - 0.6 : unitRadius(u) + 1.3}

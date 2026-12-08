@@ -31,6 +31,7 @@ import { examFor, examReport } from './professor';
 import * as Mi from './missions';
 import { clearCurrent, loadCurrent, loadReplays, SavedGame, saveCurrent, Session, storeReplay } from './session';
 import { bodyguards, DIFFICULTY, Difficulty, Game, hasLeader, isEngaged, leaderName, maxWounds, objectiveOf, objectivesHeld, PHASE_NAME, ROUNDS, squadOf, statsOf, unitName, woundsLeft } from './game';
+import { stratCard } from './smStrats';
 import * as sfx from './sfx';
 
 interface Props {
@@ -76,11 +77,16 @@ function loadConfig(): BattleConfig {
         surrender: true,
         stickyCultists: true,
         termBolters: true,
+        stratCheck: true,
+        smStrats: true,
+        missionMarks: true,
+        legionHits: true,
+        aiFull: true,
       }; // giros y Challenger desactivados; vehículos en ruinas
   } catch {
     /* config por defecto */
   }
-  return { ...DEFAULT_CONFIG, heavyInRuins: true, aiSecondaries: true, scouts: true, rerolls: true, modelRange: true, codex11: true, altDeploy: true, secFill: true, surrender: true, stickyCultists: true, termBolters: true };
+  return { ...DEFAULT_CONFIG, heavyInRuins: true, aiSecondaries: true, scouts: true, rerolls: true, modelRange: true, codex11: true, altDeploy: true, secFill: true, surrender: true, stickyCultists: true, termBolters: true, stratCheck: true, smStrats: true, missionMarks: true, legionHits: true, aiFull: true };
 }
 
 /** Configuración pedida por la URL (?rival=N&mapa=...&despliegue=0), para probar. */
@@ -207,7 +213,15 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
   const [fx, setFx] = useState<BoardFx[]>([]);
   const [holdBoard, setHoldBoard] = useState(false);
   const [exiting, setExiting] = useState<{ step: Step; n: number } | null>(null);
-  const inRoom = roomStep && !holdBoard;
+  // Pantalla explicativa: cada estratagema que alguien usa se enseña antes de seguir
+  // … y cada puntuación (agrupadas por momento), con el cómo y el porqué
+  const [stratShow, setStratShow] = useState<Shown | null>(null);
+  const stratQueue = useRef<Shown[]>([]);
+  const stratSeen = useRef<{ s: unknown; n: number; sc: number }>({ s: null, n: 0, sc: 0 });
+  const inRoom = roomStep && !holdBoard && !stratShow;
+  // Marcas de misión (verde nuclear): se recalculan en cada paso
+  const markList = useMemo(() => (sessionRef.current?.g?.ms ? Mi.missionMarks(sessionRef.current.g) : []), [step]); // eslint-disable-line react-hooks/exhaustive-deps
+  const marks = useMemo(() => markList.map((m) => ({ kind: m.kind, id: m.id, tag: m.tag })), [markList]);
   const stepCounter = useRef(0);
   const stepKey = useMemo(() => ({ n: ++stepCounter.current }), [step]); // remonta la Sala en cada paso
   const impact = useCallback(() => {
@@ -411,7 +425,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
 
   // Repetición automática
   useEffect(() => {
-    if (!replay?.playing || revealing || roomBusy || holdBoard) return;
+    if (!replay?.playing || revealing || roomBusy || holdBoard || stratShow) return;
     const isFilm = !!sessionRef.current?.g.cfg.film;
     const t0 = Date.now();
     const wait = step?.roll ? 3800 : step?.free ? 800 : 2000;
@@ -421,7 +435,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
       replayForward();
     }, 250);
     return () => clearInterval(id);
-  }, [replay, revealing, roomBusy, holdBoard, step, replayForward]);
+  }, [replay, revealing, roomBusy, holdBoard, stratShow, step, replayForward]);
 
   // El Cogitador al mando del rival: cuando la partida le pregunta, piensa con DeepSeek y responde.
   // Su respuesta entra en el registro como una decisión más (las repeticiones no vuelven a preguntar).
@@ -477,6 +491,35 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
     if (m.said.length > 40) m.said.splice(0, m.said.length - 40);
     if (m.rolls.length > 30) m.rolls.splice(0, m.rolls.length - 30);
   };
+
+  // Estratagemas nuevas desde el último paso: a la cola de la pantalla explicativa (al deshacer, no se repiten).
+  useEffect(() => {
+    const s = sessionRef.current;
+    const log = s?.g.stratLog ?? [];
+    const sc = s?.g.ms?.scored ?? [];
+    if (stratSeen.current.s !== s) {
+      // partida nueva o cargada: solo cuenta lo que pase a partir de ahora (una repetición empieza de cero)
+      stratSeen.current = { s, n: replay ? 0 : log.length, sc: replay ? 0 : sc.length };
+      stratQueue.current = [];
+      setStratShow(null);
+    }
+    if (quiet.current || log.length < stratSeen.current.n || sc.length < stratSeen.current.sc) {
+      stratSeen.current.n = log.length;
+      stratSeen.current.sc = sc.length;
+      return;
+    }
+    stratQueue.current.push(...log.slice(stratSeen.current.n).map((e): Shown => ({ kind: 'strat', e })));
+    // puntos: una pantalla por bando y momento
+    const fresh = sc.slice(stratSeen.current.sc);
+    for (const sd of ['P', 'E'] as const) {
+      const mine = fresh.filter((x) => x.side === sd);
+      for (const at of [...new Set(mine.map((x) => x.at ?? ''))]) stratQueue.current.push({ kind: 'score', list: mine.filter((x) => (x.at ?? '') === at) });
+    }
+    stratSeen.current.n = log.length;
+    stratSeen.current.sc = sc.length;
+    setStratShow((cur) => cur ?? stratQueue.current.shift() ?? null);
+  }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
+  const closeStrat = useCallback(() => setStratShow(stratQueue.current.shift() ?? null), []);
 
   // Secuelas: al dejar una tirada de la Sala, la Sala se desvanece y el tablero enseña lo ocurrido.
   const lastRoomStep = useRef<Step | null>(null);
@@ -626,7 +669,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
   // Modo automático: los pasos sin decisiones avanzan solos.
   useEffect(() => setFrozen(false), [step]);
   useEffect(() => {
-    if (frozen || !auto || !step || interactive || revealing || roomBusy || holdBoard || !running) return;
+    if (frozen || !auto || !step || interactive || revealing || roomBusy || holdBoard || stratShow || !running) return;
     if (!sessionRef.current?.g.cfg.film) {
       if (hoverSay) return; // estás leyendo con el ratón encima
       // tiempo justo para leerlo: según lo largo que sea; las tiradas, tras la Sala de Resolución
@@ -658,7 +701,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
       else advance();
     }, 200);
     return () => clearInterval(id);
-  }, [auto, step, interactive, revealing, roomBusy, holdBoard, advance, frozen, hoverSay]);
+  }, [auto, step, interactive, revealing, roomBusy, holdBoard, stratShow, advance, frozen, hoverSay]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -930,6 +973,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
           onClose={() => setStratOpen(false)}
         />
       )}
+      {stratShow && g && (stratShow.kind === 'strat' ? <StratScreen key={`s${stratShow.e.n}`} e={stratShow.e} g={g} speed={speed} onClose={closeStrat} /> : <ScoreScreen key={`p${stratShow.list[0].n}`} list={stratShow.list} g={g} speed={speed} onClose={closeStrat} />)}
       {exiting && g && (
         <ResolutionRoom
           key={`salida-${exiting.n}`}
@@ -983,6 +1027,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
                   alive={alive}
                   focus={holdBoard && fx.length ? fx.map((f) => f.unit) : step?.focus}
                   fx={fx}
+                  marks={marks}
                   rings={rings}
                   arrows={step?.arrows}
                   guidePos={guidePos}
@@ -1011,6 +1056,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
                   onUnitHover={setHovered}
                 />
               )}
+              {marks.length > 0 && g && <MarksLegend list={markList} g={g} />}
               {flash > 0 && <div key={flash} className="pl-flash pointer-events-none absolute inset-0 bg-orange-300 mix-blend-screen" />}
               {revealing && (
                 <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/40">
@@ -2231,4 +2277,212 @@ function aftermathFx(st: Step, speed: Speed): BoardFx[] {
   if (c.kind === 'charge') return [{ key, unit: r.success ? c.defender : c.attacker, kind: r.success ? 'charge' : 'nocharge', ms: Math.round(2000 * k) }];
   if (c.target && r.damage > 0) return [{ key, unit: c.target, kind: 'hurt', damage: r.damage, kills: r.modelsKilled, ms: Math.round(1900 * k) }];
   return [];
+}
+
+/** Pantalla que explica una estratagema en el momento en que alguien la usa. */
+function StratScreen({ e, g, speed, onClose }: { e: NonNullable<Game['stratLog']>[number]; g: Game; speed: Speed; onClose: () => void }) {
+  const card = stratCard(e.key, e.side);
+  const film = !!g.cfg.film;
+  const who = e.side === 'P' ? (film ? 'Circe' : g.cfg.duo?.length ? 'Circe y tú' : 'Tú') : film ? 'El Cogitador' : battle().commander.name;
+  const red = e.side === 'P';
+  const ms = speed === 'cine' ? 5200 : speed === 'rapida' ? 3400 : 2000;
+  const [leaving, setLeaving] = useOverlayTimer(ms, onClose);
+  useEffect(() => {
+    sfx.chant();
+  }, [e]);
+  return (
+    <div className={`fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-6 backdrop-blur-sm ${leaving ? 'rr-leave' : ''}`} onClick={() => setLeaving(true)}>
+      <div
+        key={e.n}
+        className={`st-card relative w-full max-w-2xl overflow-hidden rounded-2xl border-2 p-7 shadow-2xl ${red ? 'border-red-500/70 bg-gradient-to-b from-[#2a0b0e] to-[#120607] shadow-red-900/50' : 'border-sky-400/70 bg-gradient-to-b from-[#0b1a2e] to-[#060b14] shadow-sky-900/50'}`}
+      >
+        <div className={`st-shine pointer-events-none absolute inset-0 ${red ? 'bg-gradient-to-r from-transparent via-red-400/15 to-transparent' : 'bg-gradient-to-r from-transparent via-sky-300/15 to-transparent'}`} />
+        <div className="relative flex items-start justify-between gap-4">
+          <div>
+            <div className={`font-display text-sm font-bold uppercase tracking-[0.35em] ${red ? 'text-red-300' : 'text-sky-300'}`}>📜 Estratagema · {who}</div>
+            <div className="mt-1 font-display text-5xl font-black uppercase leading-none tracking-wide text-white">{card.name}</div>
+            {e.unit && g.units[e.unit] && <div className={`mt-2 text-lg font-bold ${red ? 'text-red-200' : 'text-sky-200'}`}>sobre {unitName(e.unit)}</div>}
+          </div>
+          <div className={`st-cost shrink-0 rounded-xl px-4 py-3 text-center ${red ? 'bg-red-600 text-white' : 'bg-sky-500 text-black'}`}>
+            <div className="font-display text-4xl font-black leading-none">−{e.cp}</div>
+            <div className="text-xs font-bold uppercase">PM</div>
+          </div>
+        </div>
+        {card.timing && (
+          <div className="relative mt-5">
+            <div className="text-[11px] font-bold uppercase tracking-widest text-slate-400">Cuándo</div>
+            <div className="text-base text-slate-200">{card.timing}</div>
+          </div>
+        )}
+        <div className="relative mt-3">
+          <div className="text-[11px] font-bold uppercase tracking-widest text-slate-400">Qué hace</div>
+          <div className="text-xl font-semibold leading-snug text-white">{card.effect}</div>
+        </div>
+        <div className="relative mt-5 flex items-center justify-between text-sm text-slate-400">
+          <span>
+            Ronda {e.round} · {PHASE_NAME[e.phase]} · le quedan <b className="text-amber-300">{g.cp[e.side]} PM</b>
+          </span>
+          <button onClick={() => setLeaving(true)} className={`rounded-lg px-4 py-2 font-bold ${red ? 'bg-red-700 text-white hover:bg-red-600' : 'bg-sky-600 text-white hover:bg-sky-500'}`}>
+            Entendido ▶
+          </button>
+        </div>
+        <div className={`st-timer absolute bottom-0 left-0 h-1 ${red ? 'bg-red-400' : 'bg-sky-300'}`} style={{ animationDuration: `${ms}ms` }} />
+      </div>
+    </div>
+  );
+}
+
+type Shown = { kind: 'strat'; e: NonNullable<Game['stratLog']>[number] } | { kind: 'score'; list: Mi.Scored[] };
+
+/** Se cierra sola tras `ms` (o con clic / espacio / Enter), con la animación de salida. */
+function useOverlayTimer(ms: number, onClose: () => void): [boolean, (v: boolean) => void] {
+  const [leaving, setLeaving] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setLeaving(true), ms);
+    return () => clearTimeout(t);
+  }, [ms]);
+  useEffect(() => {
+    if (!leaving) return;
+    const t = setTimeout(onClose, 380);
+    return () => clearTimeout(t);
+  }, [leaving, onClose]);
+  useEffect(() => {
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key !== ' ' && ev.key !== 'Enter' && ev.key !== 'Escape' && ev.key !== 'ArrowRight') return;
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      setLeaving(true);
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, []);
+  return [leaving, setLeaving];
+}
+
+/** Cuándo se ha puntuado y por qué justo entonces (cambia según la misión y la carta). */
+function scoreMoment(sc: Mi.Scored, g: Game, who: (s: 'P' | 'E') => string): { when: string; why: string } {
+  const turnOf = sc.turn ? who(sc.turn) : '';
+  const prim = Mi.PRIMARIES[g.ms.primary]?.name ?? 'la primaria';
+  switch (sc.at) {
+    case 'mando':
+      return { when: `Final de la Fase de Mando de ${turnOf} · ronda ${sc.round}`, why: `${prim} se puntúa al final de la Fase de Mando de cada jugador, a partir de la ronda 2: cuenta lo que controla en ese instante.` };
+    case 'mandoFinal':
+      return { when: `Final del turno de ${turnOf} · ronda ${sc.round} (la última)`, why: `En la última ronda, quien juega segundo no puntúa la primaria en su Mando sino al terminar su turno, para que su último turno también cuente.` };
+    case 'finTurnoRival':
+      return {
+        when: `Final del turno de ${turnOf} · ronda ${sc.round}`,
+        why: sc.kind === 'prim' ? `${prim} se puntúa también al acabar el turno del RIVAL: premia aguantar lo que tenías mientras el otro intentaba quitártelo.` : `Esta carta se comprueba al final de los turnos del rival, no solo de los propios: se ha cumplido durante el turno de ${turnOf}.`,
+      };
+    case 'finRonda':
+      return { when: `Final de la ronda ${sc.round}`, why: `Se puntúa una vez por ronda, cuando ya han jugado los dos: compara lo que ha destruido cada uno en la ronda.` };
+    case 'accion':
+      return { when: `Fase de Disparo de ${turnOf} · ronda ${sc.round}`, why: `Es una acción que puntúa al momento, en cuanto la unidad la hace (y por eso no dispara).` };
+    case 'accionFin':
+      return { when: `Final del turno de ${turnOf} · ronda ${sc.round}`, why: `La acción se empezó antes y se completa ahora porque la unidad sigue viva y en su sitio.` };
+    case 'finTurno':
+      return { when: `Final del turno de ${turnOf} · ronda ${sc.round}`, why: sc.turn === sc.side ? `Se comprueba al acabar su propio turno.` : `Esta carta se puede cumplir al final de cualquier turno, también el del rival.` };
+    default:
+      return { when: `Ronda ${sc.round}`, why: '' };
+  }
+}
+
+/** Pantalla que explica cada puntuación: qué carta, cómo, cuándo y por qué en ese momento. */
+function ScoreScreen({ list, g, speed, onClose }: { list: Mi.Scored[]; g: Game; speed: Speed; onClose: () => void }) {
+  const film = !!g.cfg.film;
+  const who = (sd: 'P' | 'E') => (sd === 'P' ? (film ? 'Circe' : 'tu ejército') : film ? 'el Cogitador' : battle().commander.name);
+  const side = list[0].side;
+  const red = side === 'P';
+  const vp = list.reduce((a, x) => a + x.vp, 0);
+  const last = list[list.length - 1];
+  const total = last.total ?? g.vp;
+  const m = scoreMoment(list[0], g, who);
+  const ms = (speed === 'cine' ? 6500 : speed === 'rapida' ? 4200 : 2600) + (list.length - 1) * 1200;
+  const [leaving, setLeaving] = useOverlayTimer(ms, onClose);
+  useEffect(() => {
+    sfx.chant();
+  }, []);
+  return (
+    <div className={`fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-6 backdrop-blur-sm ${leaving ? 'rr-leave' : ''}`} onClick={() => setLeaving(true)}>
+      <div className={`st-card relative w-full max-w-2xl overflow-hidden rounded-2xl border-2 p-7 shadow-2xl ${red ? 'border-red-500/70 bg-gradient-to-b from-[#2a0b0e] to-[#120607] shadow-red-900/50' : 'border-sky-400/70 bg-gradient-to-b from-[#0b1a2e] to-[#060b14] shadow-sky-900/50'}`}>
+        <div className={`st-shine pointer-events-none absolute inset-0 ${red ? 'bg-gradient-to-r from-transparent via-amber-300/15 to-transparent' : 'bg-gradient-to-r from-transparent via-sky-300/15 to-transparent'}`} />
+        <div className="relative flex items-start justify-between gap-4">
+          <div>
+            <div className={`font-display text-sm font-bold uppercase tracking-[0.35em] ${red ? 'text-red-300' : 'text-sky-300'}`}>🏆 Puntúa {who(side)}</div>
+            <div className="mt-1 font-display text-2xl font-bold uppercase leading-tight text-white">{m.when}</div>
+          </div>
+          <div className="st-cost shrink-0 rounded-xl bg-amber-400 px-4 py-3 text-center text-black">
+            <div className="font-display text-5xl font-black leading-none">+{vp}</div>
+            <div className="text-xs font-bold uppercase">PV</div>
+          </div>
+        </div>
+        <div className="relative mt-5 space-y-3">
+          {list.map((x, i) => {
+            const [name, ...rest] = x.text.split(': ');
+            return (
+              <div key={x.n ?? i} className="st-row rounded-xl border border-white/10 bg-black/30 p-3" style={{ animationDelay: `${0.35 + i * 0.25}s` }}>
+                <div className="flex items-baseline justify-between gap-3">
+                  <div className="font-display text-xl font-bold uppercase text-white">
+                    {name} <span className="text-xs font-normal normal-case text-slate-400">{x.kind === 'prim' ? 'misión primaria' : 'secundaria'}</span>
+                  </div>
+                  <div className="font-display text-2xl font-black text-amber-300">+{x.vp}</div>
+                </div>
+                {rest.length > 0 && (
+                  <div className="text-base text-slate-100">
+                    <span className="text-[11px] font-bold uppercase tracking-widest text-slate-400">Cómo: </span>
+                    {rest.join(': ')}
+                  </div>
+                )}
+                {x.rule && <div className="mt-1 text-sm italic text-slate-400">📜 {x.rule}</div>}
+              </div>
+            );
+          })}
+        </div>
+        {m.why && (
+          <div className="relative mt-3">
+            <div className="text-[11px] font-bold uppercase tracking-widest text-slate-400">Por qué ahora</div>
+            <div className="text-base text-slate-200">{m.why}</div>
+          </div>
+        )}
+        <div className="relative mt-5 flex items-center justify-between text-sm text-slate-300">
+          <span>
+            Marcador: <b className={red ? 'text-red-300' : 'text-slate-200'}>{film ? 'Circe' : 'Tú'} {total.P}</b> – <b className={red ? 'text-slate-200' : 'text-sky-300'}>{total.E} {film ? 'Cogitador' : 'rival'}</b>
+          </span>
+          <button onClick={() => setLeaving(true)} className={`rounded-lg px-4 py-2 font-bold ${red ? 'bg-red-700 text-white hover:bg-red-600' : 'bg-sky-600 text-white hover:bg-sky-500'}`}>
+            Entendido ▶
+          </button>
+        </div>
+        <div className={`st-timer absolute bottom-0 left-0 h-1 ${red ? 'bg-amber-400' : 'bg-sky-300'}`} style={{ animationDuration: `${ms}ms` }} />
+      </div>
+    </div>
+  );
+}
+
+/** Leyenda de las marcas de misión: qué está marcado, por qué carta, quién lo eligió y qué significa. */
+function MarksLegend({ list, g }: { list: Mi.MissionMark[]; g: Game }) {
+  const [open, setOpen] = useState(false);
+  const film = !!g.cfg.film;
+  const who = (s: Mi.MissionMark['chosenBy']) => (s === 'mision' ? 'la misión' : s === 'P' ? (film ? 'Circe' : 'tú') : film ? 'el Cogitador' : 'el rival');
+  const name = (m: Mi.MissionMark) => (m.kind === 'unit' ? unitName(m.id) : Mi.objLabel(g, m.id, null));
+  return (
+    <div className="absolute bottom-2 left-2 z-10 max-w-xs rounded-lg border border-[#39ff14]/50 bg-black/80 text-[11px] shadow-lg shadow-[#39ff14]/10 backdrop-blur-sm" onClick={(e) => e.stopPropagation()}>
+      <button onClick={() => setOpen((o) => !o)} className="flex w-full items-center justify-between gap-3 px-3 py-1.5 font-display font-bold uppercase tracking-widest text-[#39ff14]">
+        <span>◆ Marcas de misión ({list.length}){!open && <span className="ml-2 font-sans text-[10px] font-normal normal-case tracking-normal text-slate-400">clic para ver quién las eligió</span>}</span>
+        <span>{open ? '▾' : '▸'}</span>
+      </button>
+      {open && (
+        <div className="max-h-56 space-y-1.5 overflow-y-auto px-3 pb-2">
+          {list.map((m, i) => (
+            <div key={`${m.kind}${m.id}${m.tag}${i}`} className="border-t border-white/10 pt-1.5">
+              <div className="text-slate-100">
+                <b className="text-[#39ff14]">{m.tag}</b> · {name(m)}
+              </div>
+              <div className="text-slate-400">
+                {m.card} · eligió <b className="text-slate-200">{who(m.chosenBy)}</b> · {m.why}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }

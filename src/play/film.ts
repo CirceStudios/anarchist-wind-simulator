@@ -8,6 +8,7 @@ import { BattleMemory, unitLine } from './cogitatorAI';
 import type { AiAsk } from './flow';
 import { Game, PHASE_NAME, Side, squads, unitName } from './game';
 import * as Mi from './missions';
+import { sharedState } from './aiContext';
 import { detachmentDoc, DOCTRINE_NAME } from '../data/codex11';
 import type { SavedGame } from './session';
 import { ARCHIVO_RULES, noteFor, rivalDossier } from './archivo';
@@ -134,7 +135,10 @@ function filmState(g: Game, side: Side, mem: BattleMemory) {
     },
     tus_unidades: mine(side),
     unidades_rivales: mine(foe),
+    ...sharedState(g, side),
     tiradas_recientes: mem.rolls.slice(-8),
+    narracion_reciente: mem.said.slice(-8),
+    tus_decisiones_recientes: (mem.ai ?? []).filter((x) => x.startsWith(side === 'P' ? 'Circe' : 'Cogitador')).slice(-10),
   };
 }
 
@@ -156,7 +160,7 @@ async function call(body: object, signal?: AbortSignal): Promise<string> {
 
 const RULES = `Recibes en JSON el estado de la batalla desde TU bando, tu memoria de películas anteriores contra tu rival, el duelo de vox reciente y, para la fase actual, las OPCIONES LEGALES de cada una de tus unidades, calculadas por el motor (con daño esperado, bajas, probabilidades de carga, distancias).
 
-Juegas a GANAR como un gran general: coordina las unidades, concentra fuego, juega la primaria y tus secundarias, protege a tus personajes, anticipa al rival y usa tus lecciones. Elige UNA opción por unidad, SOLO entre las ids que te dan.
+Juegas a GANAR como un gran general: coordina las unidades, concentra fuego, juega la primaria y tus secundarias, protege a tus personajes, anticipa al rival y usa tus lecciones. Elige UNA opción por unidad, SOLO entre las ids que te dan. En el estado tienes también: \"ejercitos\" (destacamentos, doctrina activa y reglas de los DOS bandos), \"cuando_puntua_cada_cosa\" (en qué momento exacto cuenta la primaria y cada secundaria: no siempre es la misma fase), \"marcas_de_mision\" (unidades y objetivos marcados, quién los eligió y a quién dan puntos: protege las tuyas que el rival puede cobrar y ve a por las que te dan puntos) y \"efectos_activos\" (objetivos asegurados, estratagemas preparadas y usadas, unidades suprimidas, bonos de OC). Úsalos al decidir.
 
 Además, COMENTAS TU JUGADA POR EL VOX como una ESTRATEGA, no como una fanfarrona: en tono de conversación tranquila, como dos jugadoras veteranas que analizan la partida en voz alta. Tu comentario debe contener ESTRATEGIA REAL: (1) tu objetivo en esta fase (qué objetivo, primaria o secundaria buscas y cuántos puntos hay en juego), (2) el plan concreto con las unidades clave y POR QUÉ esa opción y no otra, apoyándote en los números que da el motor (daño esperado, bajas, probabilidad de carga, distancias), (3) el riesgo que asumes y cómo lo cubres, y (4) qué esperas que haga tu rival y cómo te preparas. Habla también de las SINERGIAS (qué líder va con qué escuadra y qué le aporta, cómo se combinan la regla de ejército, el destacamento y las Combat Doctrines, qué unidad cubre o prepara a otra), de las ESTRATAGEMAS (las usadas, las que guardas con los PM que quedan y para qué momento) y de los PACTOS OSCUROS de Circe (Lethal o Sustained y por qué, el riesgo de mortales frente al daño extra). PROHIBIDO rellenar con bravatas, amenazas, insultos o frases de superioridad: como mucho UNA ironía breve, y solo si viene a cuento. Esto es un escenario de prueba para estudiar la batalla al milímetro: sé concreta y didáctica.
 
@@ -165,11 +169,16 @@ Responde SOLO con JSON:
 Nombres de unidades y reglas en inglés como en el juego; sin identificadores internos ni coordenadas en los textos.`;
 
 /** Plan de fase para el bando que pregunta (P = Circe, E = el Cogitador). Devuelve el JSON para el registro. */
+/** Paso de estratagemas: cada "unidad" de las opciones es una estratagema; se decide usar o guardar. */
+export const STRAT_RULES = (cp: number) =>
+  `Esto NO son órdenes de unidades: es el repaso de ESTRATAGEMAS al empezar la fase. Cada clave de "opciones" es una estratagema que puedes pagar y que sirve en esta fase; elige "usar" o "guardar" en cada una. Tienes ${cp} PM en total: la suma de lo que uses no puede pasar de ahí, y cada estratagema solo una vez por fase. Las estratagemas ganan partidas: un Command Re-roll a tiempo salva una carga o un pacto, un −1 FP salva a tu unidad clave. No acumules PM sin plan (al final de la batalla no valen nada), pero guarda alguno si la fase siguiente pide uno más importante. En "why" pon, para cada una, por qué la usas o la guardas (1 frase con el dato que lo justifica). En "comentario", 1 o 2 frases por el vox solo si usas alguna (si las guardas todas, "comentario": "").`;
+
 export async function decideFilm(g: Game, ask: AiAsk, mem: BattleMemory, vox: VoxLine[], signal?: AbortSignal): Promise<string> {
   const side: Side = ask.side === 'P' ? 'P' : 'E';
   const me = voiceOf(side);
   const user = {
-    fase_a_decidir: PHASE_NAME[ask.phase],
+    fase_a_decidir: ask.strat ? `ESTRATAGEMAS para la fase de ${PHASE_NAME[ask.phase]}` : PHASE_NAME[ask.phase],
+    ...(ask.strat ? { instrucciones: STRAT_RULES(g.cp[side]) } : ask.note ? { instrucciones: ask.note } : {}),
     opciones: Object.fromEntries(ask.units.map((u) => [u.id, { unidad: u.name, opciones: Object.fromEntries(u.options.map((o) => [o.id, o.label])) }])),
     estado: filmState(g, side, mem),
     memoria: record(loadFilms(), me),
@@ -193,6 +202,8 @@ export async function decideFilm(g: Game, ask: AiAsk, mem: BattleMemory, vox: Vo
     if (pick && u.options.some((x) => x.id === pick)) {
       o[u.id] = pick;
       if (typeof j.why?.[u.id] === 'string') why[u.id] = clip(j.why[u.id], 320);
+      // memoria corta: lo que ordenó en las fases anteriores (para no olvidar su propio plan)
+      mem.ai = [...(mem.ai ?? []), `${side === 'P' ? 'Circe' : 'Cogitador'} R${g.round} ${ask.strat ? 'estratagemas ' : ''}${PHASE_NAME[ask.phase]}: ${u.name} → ${u.options.find((x) => x.id === pick)?.label.slice(0, 140)}`].slice(-60);
     }
   }
   return JSON.stringify({ o, why, comentario: typeof j.comentario === 'string' ? clip(j.comentario, 1400) : undefined, arenga: typeof j.arenga === 'string' ? clip(j.arenga, 320) : undefined });

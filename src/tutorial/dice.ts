@@ -60,6 +60,7 @@ export interface AttackMods {
   woundPenaltyStrGtT?: boolean; // Gravis Siege Force: -1 al herir si la F supera la R
   rerollOneHit?: boolean; // Ironstorm Spearhead: repite UN impacto fallado
   rerollOneWound?: boolean; // … y UNA herida fallada
+  damageMinus?: number; // Tactical Dreadnought Fortitude: −1 al daño de cada ataque (mínimo 1)
   cmdReroll?: 'attack' | 'save'; // Command Re-roll preparado: repite UN dado fallido (impactar/herir del atacante o salvación del defensor)
 }
 
@@ -311,7 +312,7 @@ function resolveAttack(spec: AttackSpec): RollResult {
     tally[h.i].wounds++;
     if (crit) tally[h.i].critWounds++;
     if (devastating) {
-      const d = resolveDiceExpr(h.w.damage).total;
+      const d = Math.max(1, resolveDiceExpr(h.w.damage).total - (m.damageMinus ?? 0));
       devastatingPackets.push(d);
       devastatingOwners.push(h.i);
       tally[h.i].mortalPackets++;
@@ -342,7 +343,7 @@ function resolveAttack(spec: AttackSpec): RollResult {
     saveRow.dice.push({ value: r, ok: !saved, weapon: nw.i, rerolled: cmdS || undefined, note: cmdS ? 'Command Re-roll' : undefined }); // ok = bueno para nosotros
     if (saved) tally[nw.i].saved++;
     else {
-      const d = resolveDiceExpr(nw.w.damage).total;
+      const d = Math.max(1, resolveDiceExpr(nw.w.damage).total - (m.damageMinus ?? 0));
       packets.push(d);
       packetOwners.push(nw.i);
       tally[nw.i].unsaved++;

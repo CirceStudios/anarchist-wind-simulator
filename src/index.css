@@ -166,6 +166,22 @@
 @keyframes rr-leave { 0% { opacity: 1; transform: scale(1); filter: blur(0); } 100% { opacity: 0; transform: scale(1.06); filter: blur(6px); } }
 .rr-leave { animation: rr-leave 0.45s ease-in both; }
 
+/* marcas de misión: verde nuclear, finito pero que se note */
+.tb-mark { filter: drop-shadow(0 0 0.06px #39ff14) drop-shadow(0 0 0.16px rgba(57,255,20,0.55)); animation: tb-mark 2.4s ease-in-out infinite; }
+@keyframes tb-mark { 0%, 100% { opacity: 1; } 50% { opacity: 0.7; } }
+
+/* pantalla de estratagema */
+@keyframes st-card { 0% { opacity: 0; transform: translateY(30px) scale(0.85) rotateX(25deg); } 60% { opacity: 1; transform: translateY(-4px) scale(1.03) rotateX(0); } 100% { transform: none; } }
+.st-card { animation: st-card 0.55s cubic-bezier(.2,.9,.3,1.2) both; }
+@keyframes st-shine { 0% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+.st-shine { animation: st-shine 1.4s ease-out 0.35s both; }
+@keyframes st-cost { 0% { transform: scale(0) rotate(-30deg); } 70% { transform: scale(1.25) rotate(6deg); } 100% { transform: scale(1) rotate(0); } }
+.st-cost { animation: st-cost 0.5s cubic-bezier(.2,.9,.3,1.4) 0.3s both; }
+@keyframes st-timer { from { width: 100%; } to { width: 0; } }
+.st-timer { animation: st-timer linear both; }
+@keyframes st-row { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
+.st-row { animation: st-row 0.4s ease-out both; }
+
 /* bocadillos del Cogitador */
 @keyframes cog-pop { 0% { opacity: 0; transform: translateY(10px) scale(0.85); } 70% { opacity: 1; transform: translateY(-2px) scale(1.03); } 100% { opacity: 1; transform: none; } }
 .cog-bubble { animation: cog-pop 0.38s ease-out both; transform-origin: bottom right; }

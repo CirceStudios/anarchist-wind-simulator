@@ -33,7 +33,7 @@ export const ANARCHIST_WIND_UNITS: FriendlyUnitTemplate[] = [
       'Tiene la clave GRENADES: a ≤8" puede lanzar Granadas (1 CP -> 6D6, 4+ = 1 Herida Mortal).',
     ],
     tacticalCombos: [
-      'Liderando Legionaries: recibe Veterans of the Long War (repite todo para Herir en CaC si el rival pisa objetivo).',
+      'Liderando Legionaries: recibe Veterans of the Long War (repiten los 1 al impactar; TODOS los impactos si el blanco pisa un objetivo).',
       'Warp-sighted Butcher: repite Impactar si la unidad enemiga perdió alguna herida/miniatura, y repite Herir si está bajo la mitad.',
       'Trophy Taker: si mata un CHARACTER enemigo en CaC (con [PRECISION] de su hacha o Scour and Seize), ¡ganas +1 CP!',
     ],
@@ -253,14 +253,14 @@ export const ANARCHIST_WIND_UNITS: FriendlyUnitTemplate[] = [
     role: 'Tropa de Línea / Control de Objetivos',
     pdfPage: 6,
     dossierQuote:
-      '«Tropa básica versátil con CO 2 cada uno (10 CO total). Escolta ideal para Master of Executions con granadas y repetición completa al herir sobre objetivos.»',
+      '«Tropa básica versátil con CO 2 cada uno (10 CO total). Escolta ideal para Master of Executions con granadas y repetición completa al impactar sobre objetivos.»',
     movementNotes: [
       'M 6" base. Total Mobility les da [ASSAULT] en pistolas de Plasma y Bólter para Avanzar y disparar.',
       'Si el Master of Executions tiene Mark of the Hound: realizan Scouts 6" gratuitos antes del Turno 1 para reclamar Tierra de Nadie.',
       'Clave GRENADES: a ≤8" pueden tirar 6D6 antes de disparar (4+ = 1 Herida Mortal).',
     ],
     tacticalCombos: [
-      'Veterans of the Long War: en CaC repite 1s para Herir, o TODAS las tiradas para Herir si el objetivo está en un marcador.',
+      'Veterans of the Long War: repiten los 1 al impactar, o TODAS las tiradas para impactar si el blanco está en un objetivo.',
       'Scour and Seize (1 CP) en CaC: da [PRECISION] a las Heavy Melee Weapons y Chainswords para cazar líderes enemigos.',
     ],
     idealStratagems: ['grenades', 'scour_and_seize', 'reavers_haste', 'counter_offensive'],
@@ -268,7 +268,7 @@ export const ANARCHIST_WIND_UNITS: FriendlyUnitTemplate[] = [
     specialRules: [
       {
         name: 'Veterans of the Long War',
-        summary: 'En CaC repite 1s al Herir (o TODAS las heridas si el objetivo está en un marcador).',
+        summary: 'Repiten los 1 al impactar (o TODOS los impactos fallados si el blanco está en un objetivo).',
       },
       {
         name: 'Equipamiento Óptimo PDF',

@@ -5,11 +5,12 @@ import { battle } from './battle';
 import { BattleMemory, unitLine } from './cogitatorAI';
 import type { AiAsk } from './flow';
 import { analysis, deploySpots, zoneText } from './flow';
-import { clip } from './film';
+import { clip, STRAT_RULES } from './film';
 import { ARCHIVO_RULES, IMPLACABLE, noteFor, rivalDossier } from './archivo';
 import { Game, keywordsOf, PHASE_NAME, squads, statsOf, terrainPolys, unitName, weaponsOf } from './game';
 import * as Mi from './missions';
-import { DOCTRINE_NAME, DP_BUDGET, detachmentDoc, legalDetachments } from '../data/codex11';
+import { sharedState } from './aiContext';
+import { DP_BUDGET, legalDetachments } from '../data/codex11';
 
 export type AiStyle = 'aprendiz' | 'beligerante' | 'agresivo';
 
@@ -45,7 +46,7 @@ En este ejercicio TÚ diriges al ejército RIVAL en la simulación de entrenamie
 
 Recibes en JSON el estado completo (mesa de 60"×44"; el cadete despliega a la izquierda, x pequeña; tus tropas a la derecha), la memoria de partidas anteriores contra este cadete (sus costumbres y tus lecciones) y, para la fase actual, las OPCIONES LEGALES de cada una de tus unidades, calculadas por el motor (con daño esperado, bajas, probabilidades de carga, distancias).
 
-Elige UNA opción por unidad, SOLO entre las ids que te dan. Piensa como un general: coordina las unidades (no amontones todas en el mismo objetivo, concentra fuego, protege a tu señor de la guerra, juega la primaria y tus secundarias, anticipa sus cargas y su Deep Strike). Usa lo aprendido de partidas anteriores.
+Elige UNA opción por unidad, SOLO entre las ids que te dan. Piensa como un general: coordina las unidades (no amontones todas en el mismo objetivo, concentra fuego, protege a tu señor de la guerra, juega la primaria y tus secundarias, anticipa sus cargas y su Deep Strike). Usa lo aprendido de partidas anteriores. En el estado tienes también: \"ejercitos\" (destacamentos, doctrina activa y reglas de los DOS bandos), \"cuando_puntua_cada_cosa\" (en qué momento exacto cuenta la primaria y cada secundaria: no siempre es la misma fase), \"marcas_de_mision\" (unidades y objetivos marcados, quién los eligió y a quién dan puntos: protege las tuyas que el rival puede cobrar y ve a por las que te dan puntos) y \"efectos_activos\" (objetivos asegurados, estratagemas preparadas y usadas, unidades suprimidas, bonos de OC). Úsalos al decidir.
 
 Responde SOLO con JSON:
 {"o":{"<id unidad>":"<id opción>"},"why":{"<id unidad>":"por qué, en 1 frase de lección para el cadete (máx 160 caracteres)"},"arenga":"una frase corta en el papel del comandante rival, para la radio"}
@@ -127,8 +128,7 @@ function battleState(g: Game, mem: BattleMemory) {
       tus_secundarias: g.ms.hand.E.map((c) => `${Mi.SECONDARIES[c.key].name}: ${Mi.SECONDARIES[c.key].text}`),
       objetivos: g.objs.map((o) => ({ nombre: Mi.objLabel(g, o.id, 'E'), pos: [Math.round(o.x), Math.round(o.y)], control: g.control[o.id] === 'E' ? 'tuyo' : g.control[o.id] === 'P' ? 'del cadete' : 'nadie' })),
     },
-    tus_destacamentos: g.detachments?.map((id) => `${detachmentDoc(id)?.name}: ${detachmentDoc(id)?.engine}`),
-    tu_combat_doctrine_activa: g.doctrine ? DOCTRINE_NAME[g.doctrine] : g.detachments ? 'ninguna' : undefined,
+    ...sharedState(g, 'E'),
     tus_unidades: squads(g, 'E').map((id) => unitLine(g, id)),
     unidades_del_cadete: squads(g, 'P')
       .map((id) => unitLine(g, id))
@@ -150,7 +150,8 @@ export async function call(body: object, signal?: AbortSignal): Promise<string> 
 export async function decide(g: Game, ask: AiAsk, mem: BattleMemory, style: AiStyle, signal?: AbortSignal): Promise<string> {
   const user = {
     nivel: STYLES[style].prompt,
-    fase_a_decidir: PHASE_NAME[ask.phase],
+    fase_a_decidir: ask.strat ? `ESTRATAGEMAS para la fase de ${PHASE_NAME[ask.phase]}` : PHASE_NAME[ask.phase],
+    ...(ask.strat ? { instrucciones: STRAT_RULES(g.cp.E) } : ask.note ? { instrucciones: ask.note } : {}),
     opciones: Object.fromEntries(ask.units.map((u) => [u.id, { unidad: u.name, opciones: Object.fromEntries(u.options.map((o) => [o.id, o.label])) }])),
     estado: battleState(g, mem),
     memoria: memoryFor(loadBrain()),
@@ -217,7 +218,8 @@ Nombres de unidades en inglés; sin identificadores internos en los textos.`;
     tu_zona: zoneText(side),
     objetivos: g.objs.map((o) => ({ nombre: Mi.objLabel(g, o.id, side), pos: [Math.round(o.x), Math.round(o.y)] })),
     primaria: `${Mi.PRIMARIES[g.ms.primary].name}: ${Mi.PRIMARIES[g.ms.primary].text}`,
-    tus_secundarias: g.ms.hand[side].map((c) => Mi.SECONDARIES[c.key].name),
+    tus_secundarias: g.ms.hand[side].map((c) => `${Mi.SECONDARIES[c.key].name}: ${Mi.SECONDARIES[c.key].text}`),
+    ...sharedState(g, side),
     archivo: rivalDossier(g, side, ['fase:despliegue', 'tema:despliegue_rapido']) ?? undefined,
   };
   const raw = await call({ system: system + `\n\n${ARCHIVO_RULES}\nAñade a tu JSON las claves "valoracion", "etiquetas" y "contramedidas_usadas".`, user: JSON.stringify(user), max: 800 }, signal);
@@ -277,7 +279,8 @@ Nombres de unidades en inglés; sin identificadores internos en los textos.`;
       return { nombre: t.name, caja: [Math.round(Math.min(...xs)), Math.round(Math.max(...xs)), Math.round(Math.min(...ys)), Math.round(Math.max(...ys))], infranqueable: hard || undefined };
     }),
     primaria: `${Mi.PRIMARIES[g.ms.primary].name}: ${Mi.PRIMARIES[g.ms.primary].text}`,
-    tus_secundarias: g.ms.hand[side].map((c) => Mi.SECONDARIES[c.key].name),
+    tus_secundarias: g.ms.hand[side].map((c) => `${Mi.SECONDARIES[c.key].name}: ${Mi.SECONDARIES[c.key].text}`),
+    ...sharedState(g, side),
     archivo: rivalDossier(g, side, ['fase:despliegue', 'tema:flanco'], 1200) ?? undefined,
   };
   const raw = await call({ system: system + `\n\n${ARCHIVO_RULES}\nAñade a tu JSON las claves "valoracion", "etiquetas" y "contramedidas_usadas".`, user: JSON.stringify(user), max: 900 }, signal);

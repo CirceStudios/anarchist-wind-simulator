@@ -21,6 +21,8 @@ import {
   terrainPolys,
   unitName,
   W,
+  ROUNDS,
+  objectiveOf,
 } from './game';
 import type { Pos } from '../tutorial/scenes';
 
@@ -240,12 +242,20 @@ export interface DestroyEvent {
   by?: Side;
 }
 
+/** Momento en que se puntúa (no siempre es la misma fase: depende de la misión y de la carta). */
+export type ScoreAt = 'mando' | 'mandoFinal' | 'finTurno' | 'finTurnoRival' | 'finRonda' | 'accion' | 'accionFin';
 export interface Scored {
   side: Side;
   round: number;
   kind: 'prim' | 'sec';
   vp: number;
   text: string;
+  // para la pantalla que explica cada puntuación (partidas antiguas: no los tienen)
+  n?: number;
+  turn?: Side; // de quién era el turno
+  at?: ScoreAt;
+  rule?: string; // texto de la carta o misión
+  total?: { P: number; E: number }; // marcador justo después
 }
 
 export interface MissionState {
@@ -482,13 +492,19 @@ export function addVP(g: Game, side: Side, kind: 'prim' | 'sec', vp: number, tex
   if (got <= 0) return 0;
   pool[side] += got;
   g.vp[side] += got;
-  g.ms.scored.push({ side, round: g.round, kind, vp: got, text });
+  const name = text.split(':')[0];
+  const rule = [...Object.values(PRIMARIES), ...Object.values(SECONDARIES), ...Object.values(CHALLENGERS)].find((c) => c.name === name)?.text;
+  g.ms.scored.push({ side, round: g.round, kind, vp: got, text, n: g.ms.scored.length + 1, turn: g.turn, at: scoreAt, rule, total: { ...g.vp } });
   return got;
 }
+
+/** Momento de la puntuación en curso: lo fija cada función que puntúa. */
+let scoreAt: ScoreAt = 'finTurno';
 
 /** Primaria al final de la Fase de Mando (o al final del turno en la ronda 5 de quien va segundo). */
 export function scorePrimaryCommand(g: Game, side: Side): string[] {
   if (g.round < 2) return [];
+  scoreAt = g.phase === 'MANDO' ? 'mando' : 'mandoFinal'; // ronda 5: quien va segundo la puntúa al final de su turno
   const out: string[] = [];
   const add = (vp: number, why: string) => {
     const got = addVP(g, side, 'prim', vp, `${PRIMARIES[g.ms.primary].name}: ${why}`);
@@ -550,15 +566,18 @@ export function scorePrimaryCommand(g: Game, side: Side): string[] {
 /** Partes de la primaria que se miran al final de cada turno. */
 export function scorePrimaryEndTurn(g: Game, turn: Side): string[] {
   if (g.round < 2) return [];
+  scoreAt = 'finTurno';
   const out: string[] = [];
   if (g.ms.primary === 'trust') {
     const side = other(turn);
+    scoreAt = 'finTurnoRival';
     const n = Object.entries(g.ms.guards[side]).filter(([unit, obj]) => g.units[unit]?.alive > 0 && g.control[obj] === side && objInRange(g, unit).some((o) => o.id === obj)).length;
     const got = addVP(g, side, 'prim', n * 2, 'Burden of Trust: unidades vigilando');
     if (got) out.push(`${side === 'P' ? 'Tú' : 'El rival'}: +${got} por ${n} unidad(es) vigilando`);
   }
   if (g.ms.primary === 'terraform') {
     for (const side of ['P', 'E'] as Side[]) {
+      scoreAt = side === turn ? 'finTurno' : 'finTurnoRival';
       const n = Object.entries(g.ms.terra).filter(([obj, s]) => s === side && g.objs.some((o) => o.id === obj)).length;
       const got = addVP(g, side, 'prim', n, 'Terraform: objetivos terraformados');
       if (got) out.push(`${side === 'P' ? 'Tú' : 'El rival'}: +${got} por ${n} objetivo(s) terraformado(s)`);
@@ -569,6 +588,7 @@ export function scorePrimaryEndTurn(g: Game, turn: Side): string[] {
 
 export function scorePrimaryEndRound(g: Game): string[] {
   if (g.round < 2 || g.ms.primary !== 'purge') return [];
+  scoreAt = 'finRonda';
   const out: string[] = [];
   for (const side of ['P', 'E'] as Side[]) {
     const killed = g.ms.roundKills[other(side)];
@@ -713,53 +733,112 @@ function drawOne(g: Game, side: Side): SecKey | null {
   return null;
 }
 
-/** Elecciones del rival al robar ciertas cartas. */
+/** ¿Decide DeepSeek por este bando las cosas pequeñas (cartas, combate, reparto de fuego)? Solo en partidas nuevas. */
+export const aiDrives = (g: Game, s: Side) => !!g.cfg.aiFull && (s === 'P' ? !!g.cfg.film : !!g.cfg.film || g.cfg.brain === 'deepseek');
+
+/** Pregunta a DeepSeek (queda en el registro). Devuelve su elección por cada clave, validada; null si no contesta. */
+export function* askAi(g: Game, side: Side, title: string, units: { id: string; name: string; options: { id: string; label: string }[] }[], note: string): MFlow<Record<string, string> | null> {
+  const who = side === 'P' ? 'Circe' : g.cfg.film ? 'El Cogitador' : 'El rival';
+  const a = yield { title: `${who} · ${title}`, aiAsk: { phase: 'MANDO', side: side === 'P' ? 'P' : undefined, units, note }, say: `${who} decide: ${title}.`, mood: 'pensando' };
+  try {
+    const o = (JSON.parse(typeof a === 'string' ? a : '') as { o?: Record<string, string> }).o ?? {};
+    const out: Record<string, string> = {};
+    for (const u of units) if (u.options.some((x) => x.id === o[u.id])) out[u.id] = o[u.id];
+    return Object.keys(out).length ? out : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Elige N unidades distintas con DeepSeek (huecos __n1, __n2…); lo que falte lo completa `fill`. */
+function* askAiUnits(g: Game, side: Side, title: string, pool: string[], n: number, note: string, fill: (left: string[]) => string[]): MFlow<string[]> {
+  const opts = pool.map((id) => ({ id, label: `${unitName(id)} (${g.units[id].alive} miniatura(s)${objectiveOf(g, id) ? ', en un objetivo' : ''})` }));
+  const slots = Array.from({ length: Math.min(n, pool.length) }, (_, i) => ({ id: `__n${i + 1}`, name: `${title}: elección ${i + 1} de ${Math.min(n, pool.length)} (distinta de las demás)`, options: opts }));
+  const o = yield* askAi(g, side, title, slots, note);
+  const chosen = [...new Set(Object.values(o ?? {}))].slice(0, n);
+  const left = pool.filter((x) => !chosen.includes(x));
+  return [...chosen, ...fill(left).slice(0, Math.max(0, Math.min(n, pool.length) - chosen.length))];
+}
+
+/** Elecciones al robar ciertas cartas: cada una la hace quien dicen las reglas (y si es una IA, DeepSeek). */
 function* prepareCard(g: Game, side: Side, c: Card): MFlow {
   const opp = other(side);
   if (c.key === 'tempting') {
     const nml = g.objs.filter((o) => objArea(o) === 'NML');
+    const objOpts = () => nml.map((o) => ({ id: o.id, label: `${objLabel(g, o.id, opp)} · a ${Math.round(nearestDist(g, side, o))}" de sus unidades y a ${Math.round(nearestDist(g, opp, o))}" de las tuyas` }));
+    const note = `Tu rival ha robado A TEMPTING TARGET (si controla el objetivo que TÚ elijas al final de cualquier turno, gana 5 PV). Elige el objetivo de tierra de nadie que más le cueste coger: lejos de sus unidades, cerca de las tuyas o bien defendido por ti.`;
     if (side === 'P') {
-      // el rival te da el que más le conviene: el más lejano a ti
-      const far = nml.sort((a, b) => nearestDist(g, 'P', b) - nearestDist(g, 'P', a))[0];
-      c.obj = far?.id;
+      if (nml.length && aiDrives(g, 'E')) c.obj = (yield* askAi(g, 'E', 'A Tempting Target del rival', [{ id: '__obj', name: 'Objetivo tentador que le das al rival', options: objOpts() }], note))?.__obj;
+      if (!c.obj) {
+        // el rival te da el que más le conviene: el más lejano a ti
+        const far = nml.sort((a, b) => nearestDist(g, 'P', b) - nearestDist(g, 'P', a))[0];
+        c.obj = far?.id;
+      }
     } else if (nml.length) {
-      const a = yield {
-        title: 'A Tempting Target',
-        say: 'El rival ha robado A TEMPTING TARGET: TÚ eliges qué objetivo de tierra de nadie será su tentación. Elige el que más le cueste coger (lejos de él o bien defendido por ti).',
-        choice: nml.map((o) => ({ id: o.id, label: objLabel(g, o.id), tone: 'gold' as const })),
-        guide: nml[0].id,
-        mood: 'pensando',
-      };
-      c.obj = typeof a === 'string' && nml.some((o) => o.id === a) ? a : nml[0].id;
+      if (aiDrives(g, 'P')) c.obj = (yield* askAi(g, 'P', 'A Tempting Target del rival', [{ id: '__obj', name: 'Objetivo tentador que le das al rival', options: objOpts() }], note))?.__obj;
+      if (!c.obj) {
+        const a = yield {
+          title: 'A Tempting Target',
+          say: 'El rival ha robado A TEMPTING TARGET: TÚ eliges qué objetivo de tierra de nadie será su tentación. Elige el que más le cueste coger (lejos de él o bien defendido por ti).',
+          choice: nml.map((o) => ({ id: o.id, label: objLabel(g, o.id), tone: 'gold' as const })),
+          guide: nml[0].id,
+          mood: 'pensando',
+        };
+        c.obj = typeof a === 'string' && nml.some((o) => o.id === a) ? a : nml[0].id;
+      }
     }
   }
   if (c.key === 'marked') {
     const theirs = squads(g, opp);
+    const alphaNote = `Tu rival ha robado MARKED FOR DEATH. TÚ eliges 3 de TUS unidades como ALFA: si el rival destruye una, gana 5 PV. Elige las que estén más a salvo (lejos de sus armas, en reserva de fuerzas, difíciles de matar).`;
+    const gammaNote = (alpha: string[]) => `Has robado MARKED FOR DEATH. El rival ha marcado como ALFA (5 PV si cae una): ${alpha.map(unitName).join(', ')}. Ahora TÚ eliges una unidad rival más como GAMMA: si no cae ninguna Alfa, destruir la Gamma te da 2 PV. Elige la que tengas más a mano para matar.`;
     if (side === 'P') {
-      // el rival protege lo que menos expone: sus 3 unidades más lejanas
-      c.alpha = theirs.sort((a, b) => nearestUnitDist(g, b, 'P') - nearestUnitDist(g, a, 'P')).slice(0, 3);
-      const rest = theirs.filter((x) => !c.alpha!.includes(x));
-      c.gamma = rest.sort((a, b) => nearestUnitDist(g, a, 'P') - nearestUnitDist(g, b, 'P'))[0] ?? null;
-    } else {
-      const chosen: string[] = [];
-      while (chosen.length < Math.min(3, theirs.length)) {
-        const left = theirs.filter((x) => !chosen.includes(x));
-        if (left.length + chosen.length <= 3) {
-          chosen.push(...left);
-          break;
-        }
+      // el rival (Cogitador) elige sus 3 Alfa; Circe / tú, la Gamma
+      const safest = (left: string[]) => left.sort((a, b) => nearestUnitDist(g, b, 'P') - nearestUnitDist(g, a, 'P'));
+      c.alpha = aiDrives(g, 'E') ? yield* askAiUnits(g, 'E', 'Marked for Death: tus 3 unidades Alfa', theirs, 3, alphaNote, safest) : safest([...theirs]).slice(0, 3);
+      const rest = theirs.filter((x) => !c.alpha!.includes(x)).sort((a, b) => nearestUnitDist(g, a, 'P') - nearestUnitDist(g, b, 'P'));
+      c.gamma = rest[0] ?? null;
+      if (rest.length > 1 && aiDrives(g, 'P')) {
+        const o = yield* askAi(g, 'P', 'Marked for Death: la Gamma', [{ id: '__gamma', name: 'Unidad Gamma del rival', options: rest.map((id) => ({ id, label: `${unitName(id)} (${g.units[id].alive} miniatura(s))` })) }], gammaNote(c.alpha));
+        if (o?.__gamma) c.gamma = o.__gamma;
+      } else if (g.cfg.missionMarks && rest.length > 1) {
+        // la Gamma la elige quien roba la carta (partidas antiguas: la elegía la máquina por ti)
         const a = yield {
-          title: 'Marked for Death',
-          say: `El rival ha robado MARKED FOR DEATH: elige ${3 - chosen.length} de tus unidades como objetivos Alfa (si mata una, gana 5 PV). Elige las que estén más a salvo.`,
-          choice: left.map((id) => ({ id, label: unitName(id), tone: 'gold' as const })),
-          focus: left,
+          title: 'Marked for Death · Gamma',
+          say: `El rival ha marcado como ALFA: ${c.alpha.map(unitName).join(', ')} (5 PV si cae una). Ahora TÚ eliges su unidad GAMMA: si no cae ninguna Alfa, matar la Gamma te da 2 PV. Elige la que tengas más a mano.`,
+          choice: rest.map((id) => ({ id, label: unitName(id), tone: 'gold' as const })),
+          focus: [...c.alpha, ...rest],
           mood: 'pensando',
         };
-        chosen.push(typeof a === 'string' && left.includes(a) ? a : left[0]);
+        c.gamma = typeof a === 'string' && rest.includes(a) ? a : rest[0];
       }
+    } else {
+      // tú / Circe eliges tus 3 Alfa; el Cogitador, la Gamma
+      let chosen: string[] = [];
+      if (aiDrives(g, 'P')) chosen = yield* askAiUnits(g, 'P', 'Marked for Death: tus 3 unidades Alfa', theirs, 3, alphaNote, (left) => left.sort((a, b) => nearestUnitDist(g, b, 'E') - nearestUnitDist(g, a, 'E')));
+      else
+        while (chosen.length < Math.min(3, theirs.length)) {
+          const left = theirs.filter((x) => !chosen.includes(x));
+          if (left.length + chosen.length <= 3) {
+            chosen.push(...left);
+            break;
+          }
+          const a = yield {
+            title: 'Marked for Death',
+            say: `El rival ha robado MARKED FOR DEATH: elige ${3 - chosen.length} de tus unidades como objetivos Alfa (si mata una, gana 5 PV). Elige las que estén más a salvo.`,
+            choice: left.map((id) => ({ id, label: unitName(id), tone: 'gold' as const })),
+            focus: left,
+            mood: 'pensando',
+          };
+          chosen.push(typeof a === 'string' && left.includes(a) ? a : left[0]);
+        }
       c.alpha = chosen;
       const rest = theirs.filter((x) => !chosen.includes(x));
       c.gamma = rest.sort((a, b) => nearestUnitDist(g, a, 'E') - nearestUnitDist(g, b, 'E'))[0] ?? null;
+      if (rest.length > 1 && aiDrives(g, 'E')) {
+        const o = yield* askAi(g, 'E', 'Marked for Death: la Gamma', [{ id: '__gamma', name: 'Unidad Gamma del rival', options: rest.map((id) => ({ id, label: `${unitName(id)} (${g.units[id].alive} miniatura(s))` })) }], gammaNote(chosen));
+        if (o?.__gamma) c.gamma = o.__gamma;
+      }
     }
   }
 }
@@ -786,7 +865,10 @@ export function* drawSecondaries(g: Game, side: Side): MFlow<Card[]> {
       if (alt) {
         let keep = k;
         if (side === 'P') {
-          const a = yield {
+          const adaptAi = aiDrives(g, 'P')
+            ? (yield* askAi(g, 'P', 'Adapt or Die', [{ id: '__carta', name: 'Secundaria con la que te quedas (la otra vuelve al mazo)', options: [k, alt].map((x) => ({ id: x, label: `${SECONDARIES[x].name}: ${SECONDARIES[x].text}` })) }], 'ADAPT OR DIE: has robado dos secundarias; quédate con la que mejor puedas cumplir con tu ejército y la mesa de ahora.'))?.__carta
+            : undefined;
+          const a = adaptAi !== undefined ? adaptAi : yield {
             title: 'Adapt or Die',
             say: `ADAPT OR DIE (te quedan ${g.ms.adaptLeft.P} usos): has robado ${SECONDARIES[k].name}. ¿Robas otra y eliges? Ya la he robado: ${SECONDARIES[alt].name}. Quédate con una.`,
             choice: [
@@ -803,6 +885,10 @@ export function* drawSecondaries(g: Game, side: Side): MFlow<Card[]> {
         } else {
           g.ms.adaptLeft.E--;
           keep = aiPrefers(g, k, alt);
+          if (aiDrives(g, 'E')) {
+            const pick = (yield* askAi(g, 'E', 'Adapt or Die', [{ id: '__carta', name: 'Secundaria con la que te quedas (la otra vuelve al mazo)', options: [k, alt].map((x) => ({ id: x, label: `${SECONDARIES[x].name}: ${SECONDARIES[x].text}` })) }], 'ADAPT OR DIE: has robado dos secundarias; quédate con la que mejor puedas cumplir con tu ejército y la mesa de ahora.'))?.__carta;
+            if (pick === k || pick === alt) keep = pick;
+          }
           g.ms.deck.E.splice(Math.floor(Math.random() * (g.ms.deck.E.length + 1)), 0, keep === k ? alt : k);
         }
         k = keep;
@@ -1135,6 +1221,7 @@ export function scoreSecondaries(g: Game, turn: Side): { side: Side; name: strin
         continue;
       }
       const { vp, why } = evalCard(g, side, c, turn);
+      scoreAt = side === turn ? 'finTurno' : 'finTurnoRival';
       const got = vp ? addVP(g, side, 'sec', vp, `${SECONDARIES[c.key].name}: ${why}`) : 0;
       if (got) out.push({ side, name: SECONDARIES[c.key].name, vp: got, why });
       // las tácticas se descartan al cumplirse; las fijas se quedan toda la partida
@@ -1211,6 +1298,7 @@ export function startAction(g: Game, side: Side, id: string, off: ActionOffer): 
   const pride = g.ms.twist === 'pride' && isBattleline(id);
   if (!pride) u.shot = true; // quien hace una acción no dispara
   if (off.key === 'comms' || off.key === 'extraction') {
+    scoreAt = 'accion';
     const got = addVP(g, side, 'sec', 3, `${CHALLENGERS[off.key as ChKey].name}: acción completada`);
     return `${CHALLENGERS[off.key as ChKey].name}: acción completada al momento. +${got} PV.`;
   }
@@ -1221,6 +1309,7 @@ export function startAction(g: Game, side: Side, id: string, off: ActionOffer): 
 /** Al final del turno de `turn`: completa las acciones que tocan. */
 export function completeActions(g: Game, turn: Side): string[] {
   const out: string[] = [];
+  scoreAt = 'accionFin';
   const keep: PendingAction[] = [];
   for (const a of g.ms.actions) {
     const due = (a.until === 'turn' && a.side === turn) || (a.until === 'oppTurn' && a.side !== turn);
@@ -1325,6 +1414,7 @@ export function scoreChallenger(g: Game, side: Side): { vp: number; why: string 
     }
   }
   if (!vp) return null;
+  scoreAt = 'finTurno';
   const got = addVP(g, side, 'sec', vp, `${CHALLENGERS[ch].name}: ${why}`);
   return got ? { vp: got, why } : null;
 }
@@ -1334,3 +1424,88 @@ export function drawChallenger(): ChKey {
 }
 
 export type { Choice };
+
+// ───────────── marcas de misión (lo que se ve en verde nuclear en el tablero) ─────────────
+
+export interface MissionMark {
+  kind: 'unit' | 'obj';
+  id: string;
+  tag: string; // etiqueta corta en el tablero
+  card: string; // carta o misión que la marca
+  chosenBy: Side | 'mision'; // quién la eligió (o el azar / la propia misión)
+  forSide: Side; // a quién le da puntos
+  why: string; // qué significa
+}
+
+/** Todo lo que la misión tiene marcado ahora mismo: unidades y objetivos elegidos, y por quién. */
+export function missionMarks(g: Game): MissionMark[] {
+  const out: MissionMark[] = [];
+  const alive = (id: string | null | undefined): id is string => !!id && g.units[id]?.alive > 0;
+  const objOk = (id: string | null | undefined): id is string => !!id && g.objs.some((o) => o.id === id);
+  for (const side of ['P', 'E'] as Side[]) {
+    const opp = other(side);
+    for (const c of g.ms.hand[side]) {
+      if (c.key === 'tempting' && objOk(c.obj))
+        out.push({ kind: 'obj', id: c.obj, tag: 'Tentación', card: SECONDARIES.tempting.name, chosenBy: opp, forSide: side, why: 'Si lo controla al final de cualquier turno: 5 PV.' });
+      if (c.key === 'marked') {
+        for (const id of c.alpha ?? []) if (alive(id)) out.push({ kind: 'unit', id, tag: 'Alfa', card: SECONDARIES.marked.name, chosenBy: opp, forSide: side, why: 'Si cae: 5 PV para quien tiene la carta.' });
+        if (alive(c.gamma)) out.push({ kind: 'unit', id: c.gamma, tag: 'Gamma', card: SECONDARIES.marked.name, chosenBy: g.cfg.missionMarks ? side : 'mision', forSide: side, why: 'Si cae (y ninguna Alfa): 2 PV.' });
+      }
+    }
+    if (g.ms.primary === 'trust')
+      for (const [unit, obj] of Object.entries(g.ms.guards[side]))
+        if (alive(unit) && objOk(obj)) out.push({ kind: 'unit', id: unit, tag: `Vigía ${objLabel(g, obj, null)}`, card: PRIMARIES.trust.name, chosenBy: side, forSide: side, why: 'Si sigue vigilando su objetivo al final del turno rival: 2 PV.' });
+    for (const [obj, who] of Object.entries(g.ms.terra))
+      if (who === side && objOk(obj)) out.push({ kind: 'obj', id: obj, tag: 'Terraformado', card: PRIMARIES.terraform.name, chosenBy: side, forSide: side, why: '1 PV al final de cada turno mientras exista.' });
+    void opp;
+  }
+  for (const a of g.ms.actions) {
+    const name = a.key === 'burn' ? PRIMARIES.scorched.name : a.key === 'terraform' ? PRIMARIES.terraform.name : (SECONDARIES[a.key as SecKey]?.name ?? CHALLENGERS[a.key as ChKey]?.name ?? a.key);
+    const verb = a.key === 'burn' ? 'Quemando' : a.key === 'terraform' ? 'Terraformando' : 'En acción';
+    if (alive(a.unit)) out.push({ kind: 'unit', id: a.unit, tag: verb, card: name, chosenBy: a.side, forSide: a.side, why: `Está haciendo la acción ${name}: si sigue viva${a.obj ? ' y en su objetivo' : ''} hasta que se complete, puntúa.` });
+    if (objOk(a.obj)) out.push({ kind: 'obj', id: a.obj, tag: a.key === 'burn' ? 'Ardiendo' : verb, card: name, chosenBy: a.side, forSide: a.side, why: a.key === 'burn' ? 'Si sigue controlado al final del próximo turno rival, arde y desaparece.' : 'Objetivo de una acción en curso.' });
+  }
+  if (g.ms.primary === 'supply') {
+    if (objOk(g.ms.supply.alpha)) out.push({ kind: 'obj', id: g.ms.supply.alpha, tag: 'Alfa · ronda 4', card: PRIMARIES.supply.name, chosenBy: 'mision', forSide: 'P', why: 'Desaparece al empezar la ronda 4.' });
+    if (objOk(g.ms.supply.omega)) out.push({ kind: 'obj', id: g.ms.supply.omega, tag: 'Omega · ronda 5', card: PRIMARIES.supply.name, chosenBy: 'mision', forSide: 'P', why: 'Desaparece al empezar la ronda 5.' });
+  }
+  if (g.ms.primary === 'hidden' && objOk('obj_hidden')) out.push({ kind: 'obj', id: 'obj_hidden', tag: 'Suministros ocultos', card: PRIMARIES.hidden.name, chosenBy: 'mision', forSide: 'P', why: 'Objetivo extra que aparece en la diagonal del central desplazado.' });
+  return out;
+}
+
+// ───────────── calendario de puntuación (para que las IA sepan CUÁNDO cuenta cada cosa) ─────────────
+
+const PRIM_WHEN: Record<PrimKey, string> = {
+  takehold: 'al final de TU Fase de Mando (desde la ronda 2): cuenta lo que controlas en ese instante, así que hay que llegar a los objetivos en tu turno anterior y aguantarlos durante el turno rival',
+  hidden: 'al final de TU Fase de Mando (desde la ronda 2): cuenta lo que controlas en ese instante',
+  trust: 'al final de TU Fase de Mando (4 PV por objetivo fuera de tu zona) y, además, al final del turno RIVAL (2 PV por cada unidad tuya que siga vigilando su objetivo): no muevas a los vigías',
+  linchpin: 'al final de TU Fase de Mando (desde la ronda 2): el objetivo de tu zona multiplica lo demás',
+  purge: 'al final de TU Fase de Mando (objetivos) y al final de CADA RONDA (unidades destruidas en la ronda, comparadas con las perdidas)',
+  scorched: 'al final de TU Fase de Mando (objetivos); la acción QUEMAR puntúa al final del SIGUIENTE turno rival si la unidad sigue ahí y controla el objetivo',
+  supply: 'al final de TU Fase de Mando (desde la ronda 2), solo los objetivos de tierra de nadie; Alfa y Omega desaparecen al empezar las rondas 4 y 5',
+  terraform: 'al final de TU Fase de Mando (objetivos) y al final de CADA turno (1 PV por objetivo terraformado por ti)',
+};
+const SEC_WHEN: Record<When, string> = {
+  yourEnd: 'al final de TU turno',
+  oppEnd: 'al final del turno del RIVAL',
+  eitherEnd: 'al final de CUALQUIER turno (el tuyo o el del rival)',
+  active: 'cada vez que ocurre mientras la tienes en la mano (se anota al final del turno)',
+};
+
+/** Cuándo puntúa cada cosa en ESTA partida, visto desde un bando. */
+export function scoringGuide(g: Game, side: Side): Record<string, unknown> {
+  const opp = other(side);
+  const lastRound = g.round >= ROUNDS - 1;
+  return {
+    primaria: `${PRIMARIES[g.ms.primary].name}: puntúa ${PRIM_WHEN[g.ms.primary]}.`,
+    ronda_final:
+      side === 'E'
+        ? `En la ronda ${ROUNDS}, como juegas SEGUNDO, la primaria no se puntúa en tu Mando sino al FINAL de tu turno: tu último turno entero cuenta para la primaria.`
+        : `En la ronda ${ROUNDS} juegas primero: tu primaria de esa ronda se puntúa en tu Mando, como siempre; después solo puedes puntuar secundarias.`,
+    ...(lastRound ? { aviso: `Quedan ${ROUNDS - g.round + 1} ronda(s): planifica lo que puntúa en cada momento que te queda.` } : {}),
+    tus_secundarias: g.ms.hand[side].map((c) => `${SECONDARIES[c.key].name}: puntúa ${SEC_WHEN[WHEN[c.key]]}${g.ms.secMode === 'tactical' ? ' (táctica: se descarta al cumplirla y robas otra)' : ''}.`),
+    secundarias_del_rival: `El rival tiene ${g.ms.hand[opp].length} carta(s); no sabes cuáles, pero sus marcas de misión (abajo) delatan algunas.`,
+    ...(g.ms.challenger[side] ? { tu_challenger: `${CHALLENGERS[g.ms.challenger[side]!].name}: ${CHALLENGERS[g.ms.challenger[side]!].text}` } : {}),
+    limites: `Máximo ${PRIMARY_CAP} PV de primaria y ${SECONDARY_CAP} de secundarias por bando en toda la partida (llevas ${g.ms.vpPrim[side]} y ${g.ms.vpSec[side]}).`,
+  };
+}

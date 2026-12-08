@@ -10,6 +10,7 @@ import { applyStats, applyWeapon, chargeFx } from './vetFx';
 import { Battle, BattleConfig, battle, boon, FRIENDLY_TEMPLATES as FRIENDLY, setBattle } from './battle';
 import { DEFAULT_MISSION, MissionState, recordDestroyed, recordHit, setupMissions } from './missions';
 import { emit } from './tap';
+import { ocBonus, smAttack } from './smStrats';
 import { CSM11_STATS, CSM11_WEAPONS, Doctrine, FLESHMETAL_11, SM11_LEADER, SM11_STATS, isGravis, isTacticus, sm11Weapons } from '../data/codex11';
 
 export type Side = 'P' | 'E';
@@ -99,6 +100,13 @@ export interface Game {
   ms: MissionState;
   cmdArmed?: boolean; // Command Re-roll preparado desde el menú de estratagemas
   armed?: string[]; // otras estratagemas preparadas desde el menú: se gastan solas al llegar su momento
+  smArmed?: { key: string; unit?: string; obj?: string; phase: string }[]; // estratagemas de los marines preparadas por el Cogitador (se pagan al hacer efecto)
+  smActive?: { key: string; unit: string; phase: string }[]; // … y ya pagadas, activas el resto de la fase
+  suppressed?: string[]; // Domination Fire: unidades de Circe con −1 al impactar hasta el siguiente turno del Imperio
+  forEmperor?: string; // For the Emperor!: unidad con +1 OC hasta la siguiente fase de Mando del Imperio
+  stratLog?: { n: number; side: Side; key: string; cp: number; unit?: string; round: number; phase: Phase }[]; // cada estratagema usada (para la pantalla que la explica)
+  aiOrders?: Partial<Record<Side, { key: string; o: Record<string, string> }>>; // DeepSeek: órdenes de la fase en curso (reparto de fuego, combate, pactos)
+  aiStrat?: Partial<Record<Side, { phase: string; asked: string[]; use: string[] }>>; // DeepSeek: estratagemas que decidió usar (o no) en la fase en curso
   detachments?: string[]; // 11ª: destacamentos del rival (los elige el Cogitador al empezar)
   doctrine?: Doctrine | null; // 11ª: Combat Doctrine activa del rival
   doctrineUsed?: Partial<Record<Doctrine, number>>;
@@ -574,7 +582,7 @@ export function updateControl(g: Game) {
     for (const u of Object.values(g.units)) {
       if (!onTable(u)) continue;
       const n = unitModels(u).filter((m) => Math.hypot(m.x - o.x, m.y - o.y) - m.r <= o.radiusInches).length;
-      oc[u.side] += n * enemyOrFriendStats(u).oc;
+      oc[u.side] += n * (enemyOrFriendStats(u).oc + ocBonus(g, u.id));
     }
     if (!g.cfg.stickyCultists) {
       // partidas antiguas: cualquier objetivo vacío seguía siendo de quien lo tuvo
@@ -764,9 +772,10 @@ export function takeArmed(g: Game, key: string, cost = 1): boolean {
   return true;
 }
 
-export function useStrat(g: Game, side: Side, key: string, cost = 1) {
+export function useStrat(g: Game, side: Side, key: string, cost = 1, unit?: string) {
   g.cp[side] -= cost;
   g.used.push(`${side}:${key}`);
+  g.stratLog = [...(g.stratLog ?? []), { n: (g.stratLog?.length ?? 0) + 1, side, key, cp: cost, unit, round: g.round, phase: g.phase }];
   emit(g, { k: 'strat', side, key, cp: cost });
   if (side === 'P') g.stats.strats[key] = (g.stats.strats[key] ?? 0) + 1;
 }
@@ -782,6 +791,7 @@ export interface AttackOpts {
   precision?: boolean; // los ataques van directos al líder
   precisionAll?: boolean; // Scour and Seize / Epic Challenge: todas las armas ganan Precision
   allWeapons?: boolean; // incluir alternativas (sobrecarga del plasma)
+  commit?: boolean; // ataque de verdad: las estratagemas preparadas se pagan (en cálculos y etiquetas, no)
 }
 
 export interface AttackPlan {
@@ -845,7 +855,7 @@ export function planAttack(g: Game, id: string, target: string, type: 'RANGED' |
   if (attacker.side === 'P' && onObj) {
     mods.apBonus = 1;
     notes.push('Asalto a Objetivos: +1 FP (el rival pisa un objetivo)');
-    if (members(g, id).some((m) => m.id === 'legionaries') && (!battle().cfg.rerolls || type === 'MELEE')) {
+    if (members(g, id).some((m) => m.id === 'legionaries') && !battle().cfg.legionHits && (!battle().cfg.rerolls || type === 'MELEE')) {
       mods.rerollWounds = true;
       notes.push('Veterans of the Long War: repites TODAS las heridas');
     }
@@ -854,7 +864,7 @@ export function planAttack(g: Game, id: string, target: string, type: 'RANGED' |
   if (full && attacker.side === 'P' && type === 'MELEE') {
     const crew = members(g, id);
     // Veterans of the Long War: en CaC repiten los 1 al herir (todas si el rival pisa objetivo, arriba)
-    if (!onObj && crew.some((m) => m.id === 'legionaries')) {
+    if (!onObj && !battle().cfg.legionHits && crew.some((m) => m.id === 'legionaries')) {
       mods.rerollWoundOnes = true;
       notes.push('Veterans of the Long War: repites los 1 al herir en combate');
     }
@@ -872,6 +882,16 @@ export function planAttack(g: Game, id: string, target: string, type: 'RANGED' |
         mods.rerollWounds = true;
         notes.push('Warp-sighted Butcher: está por debajo de la mitad, repites también las heridas falladas');
       }
+    }
+  }
+  // Veterans of the Long War (como en la mesa de Circe): repiten los 1 al impactar; TODOS los impactos fallados si el blanco pisa un objetivo
+  if (battle().cfg.legionHits && attacker.side === 'P' && members(g, id).some((m) => m.id === 'legionaries')) {
+    if (onObj) {
+      mods.rerollHits = true;
+      notes.push('Veterans of the Long War: el blanco pisa un objetivo, repites TODOS los impactos fallados');
+    } else {
+      mods.rerollHitOnes = true;
+      notes.push('Veterans of the Long War: repites los 1 al impactar');
     }
   }
   if (attacker.side === 'E' && smArmy()) sm11Mods(g, id, target, type, mods, notes);
@@ -927,7 +947,7 @@ export function planAttack(g: Game, id: string, target: string, type: 'RANGED' |
     mods.devastating = true;
     notes.push('Unholy Bloodshed: los críticos al herir son mortales');
   }
-  return { weapons, mods, notes };
+  return { weapons: smAttack(g, id, target, type, weapons, mods, notes, !!o.commit), mods, notes };
 }
 
 /** Habilidades de 11ª de los datasheets y destacamentos de Space Marines. */
@@ -954,7 +974,7 @@ function sm11Mods(g: Game, id: string, target: string, type: 'RANGED' | 'MELEE',
 }
 
 export function attack(g: Game, id: string, target: string, type: 'RANGED' | 'MELEE', o: AttackOpts = {}) {
-  const plan = planAttack(g, id, target, type, o);
+  const plan = planAttack(g, id, target, type, { ...o, commit: true });
   const toLeader = !!o.precision && hasLeader(g.units[target]);
   const tp = targetOf(g, target, toLeader);
   const t = g.units[target];

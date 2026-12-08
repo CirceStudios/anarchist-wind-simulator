@@ -11,6 +11,7 @@ import { battle, boon, FRIENDLY_TEMPLATES } from './battle';
 
 const FRIENDLY_POINTS: Record<string, number> = Object.fromEntries(Object.values(FRIENDLY_TEMPLATES).map((u) => [u.id, u.points]));
 import * as Mi from './missions';
+import { afterEnemyMove, afterEnemyShot, armouredImpact, commandStrats, hasContempt, smOptions, SM_STRATS } from './smStrats';
 import { emit, tap } from './tap';
 import { DEFAULT_SM_DETACHMENTS, Doctrine, DOCTRINE_NAME, DOCTRINE_TEXT, detachmentDoc, doctrineUses, DP_BUDGET, isTacticus, legalDetachments, PLAYABLE_SM } from '../data/codex11';
 import {
@@ -86,8 +87,10 @@ export interface Choice {
 
 /** Lo que el motor ofrece al comandante DeepSeek en una fase: opciones legales por unidad. */
 export interface AiAsk {
-  phase: 'MOVIMIENTO' | 'DISPARO' | 'CARGA' | 'DESTACAMENTO' | 'DESPLIEGUE';
+  phase: 'MANDO' | 'MOVIMIENTO' | 'DISPARO' | 'CARGA' | 'COMBATE' | 'DESTACAMENTO' | 'DESPLIEGUE';
+  strat?: boolean; // paso de estratagemas de la fase: cada "unidad" es una estratagema con opciones usar / guardar
   side?: Side; // 'P' = Circe al mando del Caos (modo película); por defecto, el rival
+  note?: string; // instrucciones para esta decisión concreta (cartas de misión, combate, reparto de fuego…)
   units: { id: string; name: string; options: { id: string; label: string }[] }[];
 }
 
@@ -734,7 +737,9 @@ function* shootFlow(g: Game, id: string): Flow {
         return `${unitName(t)} ~${e.dmg.toFixed(1)}${e.killChance > 0.05 ? ` (${Math.round(e.killChance * 100)}% de rematarla)` : ''}`;
       })
       .join(' · ');
+    curShot = { unit: id, group: groupOf(weapon) };
     const t = yield { say: `${weaponLabel(weapon)} (${weaponStats(weapon)}). Elige blanco: ${hints}.`, pickUnit: { candidates: cands }, focus: [id, ...cands], mood: 'pensando' };
+    curShot = null;
     if (typeof t !== 'string' || !cands.includes(t)) {
       if (ready.length === 1 && fired.size === 0) return;
       continue;
@@ -762,7 +767,8 @@ function* shootFlow(g: Game, id: string): Flow {
       }
     }
     let newContempt = false;
-    if (!contemptOn && canUse(g, 'E', 'contempt') && expected(g, id, t, 'RANGED', { ...pact, ...opts, only: [wid], allWeapons: true }, 16).dmg >= Math.min(5, woundsLeft(g, t) * 0.5)) {
+    const saysC = canUse(g, 'E', 'contempt') ? aiSays(g, 'E', 'contempt') : null;
+    if (!contemptOn && hasContempt(g) && canUse(g, 'E', 'contempt') && (saysC === false ? false : expected(g, id, t, 'RANGED', { ...pact, ...opts, only: [wid], allWeapons: true }, 16).dmg >= (saysC ? 1 : Math.min(5, woundsLeft(g, t) * 0.5)))) {
       useStrat(g, 'E', 'contempt');
       contemptOn = t;
       newContempt = true;
@@ -864,7 +870,7 @@ function* chargeRoll(g: Game, side: Side, id: string, t: string, haste: boolean)
         mood: 'pensando',
       };
       reroll = a === 'yes';
-    } else if (!mine && canUse(g, 'E', 'reroll') && needed - bonus <= 9) {
+    } else if (!mine && canUse(g, 'E', 'reroll') && (aiSays(g, 'E', 'reroll') ?? needed - bonus <= 9)) {
       reroll = true;
     }
     if (reroll) {
@@ -886,6 +892,18 @@ function* chargeRoll(g: Game, side: Side, id: string, t: string, haste: boolean)
     Mi.cancelActionsOf(g, id);
     placeInContact(g, id, t);
     for (const m of members(g, id)) m.charged = true;
+    const n = mine ? null : armouredImpact(g, id, rollD6);
+    if (n !== null) {
+      const out = n > 0 ? applyMortals(g, t, n, id) : null;
+      yield {
+        title: `${voice()} · Armoured Impact`,
+        say: `ARMOURED IMPACT: ${unitName(id)} embiste al llegar. ${n > 0 ? `${n} herida${n === 1 ? '' : 's'} mortal${n === 1 ? '' : 'es'} a ${unitName(t)}.` : `No hace daño (ningún 3+).`}`,
+        focus: [id, t],
+        boom: out?.destroyed ? t : undefined,
+        mood: n > 0 ? 'preocupado' : 'emocionado',
+      };
+      if (out) yield* reactToLoss(g, t, out);
+    }
   }
   return !!r.success;
 }
@@ -1001,7 +1019,9 @@ function* fightOne(g: Game, id: string): Generator<Step, void, Answer> {
   let radio: string | undefined;
   let toLeader: string[] = [];
   if (u.side === 'P') {
-    if (targets.length > 1) {
+    const ord = targets.length > 1 && Mi.aiDrives(g, 'P') ? orderOf(g, 'P', id) : undefined;
+    if (ord?.startsWith('fight:') && targets.includes(ord.slice(6))) t = ord.slice(6);
+    else if (targets.length > 1) {
       const a = yield { say: `${unitName(id)} lucha. ¿Contra quién?`, pickUnit: { candidates: targets }, focus: [id, ...targets] };
       t = typeof a === 'string' && targets.includes(a) ? a : targets[0];
     } else t = targets[0];
@@ -1011,13 +1031,16 @@ function* fightOne(g: Game, id: string): Generator<Step, void, Answer> {
       yield* pactTest(g, id); // 11ª: antes de pegar
       if (g.units[id].alive <= 0) return;
     }
-    if (canUse(g, 'E', 'contempt') && expected(g, id, t, 'MELEE', pact, 16).dmg >= Math.min(5, woundsLeft(g, t) * 0.5)) {
+    const saysM = canUse(g, 'E', 'contempt') ? aiSays(g, 'E', 'contempt') : null;
+    if (hasContempt(g) && canUse(g, 'E', 'contempt') && (saysM === false ? false : expected(g, id, t, 'MELEE', pact, 16).dmg >= (saysM ? 1 : Math.min(5, woundsLeft(g, t) * 0.5)))) {
       useStrat(g, 'E', 'contempt');
       penalty = true;
       radio = `${boss()}: «¡${battle().commander.defense}!» (tu FP empeora en 1)`;
     }
   } else {
     t = aiMeleeTarget(g, id);
+    const ordE = Mi.aiDrives(g, 'E') ? orderOf(g, 'E', id) : undefined;
+    if (ordE?.startsWith('fight:') && targets.includes(ordE.slice(6))) t = ordE.slice(6);
     if (canUse(g, 'P', 'obdurate')) {
       const e = expected(g, id, t, 'MELEE', {}, 20);
       const a = takeArmed(g, 'obdurate')
@@ -1080,6 +1103,8 @@ function* fightPhase(g: Game, side: Side): Flow {
   g.used = [];
   const engaged = (s: Side) => squads(g, s).filter((id) => isEngaged(g, id));
   if (!engaged('P').length && !engaged('E').length) return;
+  yield* stratCheck(g, side);
+  yield* fightOrders(g);
   yield { title: 'Fase de Combate', say: 'Primero pegan las unidades que han cargado; luego, por turnos, todas las demás que estén trabadas.', intensity: 1, mood: 'malvado' };
   const fight = function* (id: string): Generator<Step, void, Answer> {
     const wasEnemy = g.units[id].side === 'E' && !g.units[id].fought;
@@ -1792,6 +1817,98 @@ function chargeOptions(g: Game, id: string, foe: Side = 'P') {
   return out;
 }
 
+// ───────────── órdenes finas de DeepSeek: reparto de fuego por arma, combate y pactos ─────────────
+
+const phaseKey = (g: Game) => `${g.round}|${g.turn}|${g.phase}`;
+/** Guarda las órdenes de la fase (se suman a las ya dadas en esta misma fase). */
+function setOrders(g: Game, side: Side, o: Record<string, string>) {
+  const prev = g.aiOrders?.[side];
+  g.aiOrders = { ...g.aiOrders, [side]: { key: phaseKey(g), o: { ...(prev?.key === phaseKey(g) ? prev.o : {}), ...o } } };
+}
+function orderOf(g: Game, side: Side, key: string): string | undefined {
+  const r = g.aiOrders?.[side];
+  return r?.key === phaseKey(g) ? r.o[key] : undefined;
+}
+const groupKey = (w: WeaponProfile) => w.optionGroup ?? w.id;
+
+/** Reparto de fuego: una entrada por tipo de arma, con los blancos a los que llega y lo que haría a cada uno. */
+function splitEntries(g: Game, id: string, side: Side): AiAsk['units'] {
+  if (!Mi.aiDrives(g, side)) return [];
+  const foe = other(side);
+  const only = engagedShooting(g, id);
+  const targets = squads(g, foe).filter((t) => (!only || only.includes(t)) && canSee(g, id, t));
+  const groups = new Map<string, { name: string; opts: { id: string; label: string }[] }>();
+  for (const t of targets) {
+    for (const w of weaponsInRange(g, id, t, 'RANGED')) {
+      const k = groupKey(w);
+      const plan = planAttack(g, id, t, 'RANGED', { only: [w.id] });
+      if (!plan.weapons.length) continue;
+      const o = attackOdds(plan.weapons, targetOf(g, t), plan.mods);
+      const gr = groups.get(k) ?? { name: w.name, opts: [] };
+      if (!gr.opts.some((x) => x.id === `shoot:${t}`)) gr.opts.push({ id: `shoot:${t}`, label: `${unitName(t)}: ~${o.damage.toFixed(1)} daño, ~${o.kills.toFixed(1)} bajas${objectiveOf(g, t) ? ' (en un objetivo)' : ''}` });
+      groups.set(k, gr);
+    }
+  }
+  const useful = [...groups.entries()].filter(([, gr]) => gr.opts.length >= 2);
+  if (groups.size < 2 || !useful.length) return [];
+  return useful.map(([k, gr]) => ({
+    id: `${id}@${k}`,
+    name: `${unitName(id)} · ${gr.name}: a quién dispara ESTA arma (reparto de fuego)`,
+    options: [{ id: 'igual', label: 'al mismo blanco que el resto de la unidad' }, ...gr.opts],
+  }));
+}
+const SPLIT_NOTE =
+  'REPARTO DE FUEGO: además de la orden de cada unidad, las claves "<unidad>@<arma>" te dejan mandar cada tipo de arma a un blanco distinto (por ejemplo, el arma antitanque al vehículo y los bólters a la infantería). "igual" = al mismo blanco que la unidad. Reparte cuando un arma rinda claramente más contra otro blanco; no repartas por repartir.';
+
+/** Pactos Oscuros de Circe para esta fase: una entrada por unidad que puede pactar. */
+function pactEntries(g: Game, ids: string[]): AiAsk['units'] {
+  if (!Mi.aiDrives(g, 'P')) return [];
+  return ids
+    .filter((id) => keywordsOf(id).includes('HERETIC_ASTARTES') && !members(g, id).some((m) => m.harbored))
+    .map((id) => {
+      const ld = statsOf(g.units[id]).leadership;
+      const opts = [
+        { id: 'none', label: 'sin pacto: seguro, sin bonus' },
+        { id: 'LETHAL', label: 'Lethal Hits: cada 6 al impactar hiere solo (contra R alta: vehículos, Terminators)' },
+        { id: 'SUSTAINED', label: 'Sustained Hits 1: cada 6 al impactar da un impacto extra (contra infantería, muchos ataques)' },
+      ];
+      if (members(g, id).some((m) => m.id === 'possessed') && !g.bloodshedUsed) opts.push({ id: 'BLOOD', label: 'Sustained + Unholy Bloodshed (UNA vez por batalla): además los críticos al herir son mortales' });
+      return { id: `__pacto:${id}`, name: `${unitName(id)} · PACTO OSCURO (luego chequea 2D6 ≥ ${ld}: ${Math.round(p2d6(ld) * 100)}%; si falla, sufre mortales${members(g, id).some((m) => m.id === 'chaos_terminators') ? '; los Terminators con pacto REPITEN los impactos fallados' : ''})`, options: opts };
+    });
+}
+const PACT_NOTE = 'PACTOS OSCUROS: las claves "__pacto:<unidad>" deciden el pacto de cada unidad en esta fase. El pacto cuesta un chequeo de Liderazgo (si falla, mortales): úsalo cuando el bonus compense el riesgo.';
+
+/** Combate: a quién pega cada unidad trabada (y los pactos de Circe), decidido por DeepSeek al empezar la fase. */
+function* fightOrders(g: Game): Flow {
+  for (const s of ['P', 'E'] as Side[]) {
+    if (!Mi.aiDrives(g, s)) continue;
+    const mine = squads(g, s).filter((id) => isEngaged(g, id) && !g.units[id].fought);
+    const units: AiAsk['units'] = [];
+    for (const id of mine) {
+      const ts = engagedWith(g, id);
+      if (ts.length < 2) continue;
+      units.push({
+        id,
+        name: `${unitName(id)} (trabada con ${ts.length} unidades)`,
+        options: ts.map((t) => {
+          const plan = planAttack(g, id, t, 'MELEE', {});
+          const o = attackOdds(plan.weapons, targetOf(g, t), plan.mods);
+          return { id: `fight:${t}`, label: `pegar a ${unitName(t)}: ~${o.damage.toFixed(1)} daño, ~${o.kills.toFixed(1)} bajas, ${Math.round(o.pWipe * 100)}% de aniquilarla${objectiveOf(g, t) ? ' (en un objetivo)' : ''}` };
+        }),
+      });
+    }
+    if (s === 'P') units.push(...pactEntries(g, mine));
+    if (!units.length) continue;
+    const plan = yield* askBrain(g, {
+      phase: 'COMBATE',
+      side: s === 'P' ? 'P' : undefined,
+      units,
+      note: `FASE DE COMBATE: primero pegan las unidades que cargaron; luego, alternando, las demás trabadas. Para cada unidad trabada con varias, elige a quién pega.${s === 'P' ? ` ${PACT_NOTE}` : ''}`,
+    });
+    if (plan) setOrders(g, s, plan.o);
+  }
+}
+
 function* askBrain(g: Game, ask: AiAsk): Generator<Step, AiPlan | null, Answer> {
   if (!ask.units.length) return null;
   const who = ask.side === 'P' ? 'Circe' : film() ? 'El Cogitador' : boss();
@@ -1802,6 +1919,154 @@ function* askBrain(g: Game, ask: AiAsk): Generator<Step, AiPlan | null, Answer> 
     yield { title: `${who} · ${PHASE_NAME[ask.phase]}`, vox: { who: ask.side === 'P' ? 'circe' : 'cogitador', text: talk }, say: `${who} explica su plan por el vox.`, mood: 'pensando' };
   else if (ask.side === 'P' && talk) yield { title: `Circe · ${PHASE_NAME[ask.phase]}`, say: `Circe, por el vox de mando: «${say1(talk)}»`, mood: 'malvado' };
   return plan;
+}
+
+// ───────────── Estratagemas decididas por DeepSeek: un paso al empezar cada fase ─────────────
+// Cada bando que dirige DeepSeek repasa las estratagemas que puede pagar y que sirven en esta fase, y decide.
+// Su decisión manda: las de Circe que se pueden preparar quedan preparadas (se gastan solas al llegar su momento) y
+// las que el motor ofrece con una pregunta se contestan según lo decidido; el Cogitador usa Armour of Contempt y el
+// Command Re-roll solo si los eligió. Sin respuesta (DeepSeek caído), se vuelve a las reglas de siempre.
+
+const stratKey = (g: Game) => `${g.round}|${g.turn}|${g.phase}`;
+/** ¿Qué decidió DeepSeek sobre esta estratagema en la fase en curso? null = no se le preguntó. */
+export function aiSays(g: Game, side: Side, key: string): boolean | null {
+  const p = g.aiStrat?.[side];
+  if (!p || p.phase !== stratKey(g) || !p.asked.includes(key)) return null;
+  return p.use.includes(key);
+}
+const aiDrivesStrats = (side: Side) => film() || (side === 'E' && battle().cfg.brain === 'deepseek');
+const ARMABLE = new Set(['obdurate', 'warpcharged', 'epic', 'scour', 'raiders']);
+const STRAT_NAME: Record<string, string> = {
+  reroll: 'Command Re-roll',
+  obdurate: 'Unfailingly Obdurate',
+  warpcharged: 'Warpcharged Engines',
+  epic: 'Epic Challenge',
+  scour: 'Scour and Seize',
+  raiders: 'Opportunistic Raiders',
+  ingress: 'Rapid Ingress',
+  counter: 'Counter-Offensive',
+  contempt: 'Armour of Contempt',
+};
+
+/** Estratagemas que ese bando puede pagar y que tienen sentido en la fase en curso. */
+function stratOptions(g: Game, side: Side, active: Side): AiAsk['units'] {
+  const ph = g.phase;
+  const out: AiAsk['units'] = [];
+  const add = (key: string, cost: number, when: string) => {
+    if (!canUse(g, side, key, cost)) return;
+    out.push({
+      id: key,
+      name: `${STRAT_NAME[key]} (${cost} PM)`,
+      options: [
+        { id: 'usar', label: `USAR: ${when}` },
+        { id: 'guardar', label: 'Guardar los PM para otra fase' },
+      ],
+    });
+  };
+  const mine = side === active;
+  const engaged = squads(g, side).some((id) => isEngaged(g, id));
+  if (side === 'P') {
+    if (ph === 'DISPARO' || (ph === 'CARGA' && mine) || (ph === 'COMBATE' && engaged)) add('reroll', 1, 'repites tu próxima tirada fallida de esta fase (un dado de impactar o herir, una salvación, el test de Pacto Oscuro o la carga)');
+    if (mine && ph === 'MOVIMIENTO' && g.units.lord_discordant?.alive > 0 && !g.units.lord_discordant.reserve) add('warpcharged', 1, 'si el Lord Discordant avanza, +6" fijos en vez de tirar el dado');
+    if ((!mine && ph === 'DISPARO') || (ph === 'COMBATE' && engaged)) add('obdurate', 1, 'el próximo ataque del rival contra ti en esta fase tiene −1 FP');
+    if (!mine && ph === 'MOVIMIENTO' && g.round >= 2 && Object.values(g.units).some((u) => u.side === 'P' && u.reserve && u.alive > 0)) add('ingress', 1, 'al final del movimiento rival bajas YA una unidad de la Reserva (a más de 9" de todos)');
+    if (ph === 'COMBATE' && engaged) {
+      add('epic', 1, 'tu próximo combate de un PERSONAJE contra una unidad con líder: todos sus ataques ganan Precision');
+      add('scour', 1, 'tu próximo combate contra una unidad con líder que pise un objetivo: Precision');
+      if (mine) add('raiders', 1, 'al final del combate, la primera unidad tuya que haya peleado se retira (6", o 12" si es MOUNTED)');
+      if (!mine) add('counter', 2, 'tras pegar una unidad rival, una tuya trabada interrumpe y lucha antes');
+    }
+  } else {
+    if (hasContempt(g) && ((!mine && ph === 'DISPARO') || (ph === 'COMBATE' && engaged))) add('contempt', 1, 'el primer ataque fuerte de Circe contra ti en esta fase tiene −1 FP');
+    if (mine && ph === 'CARGA') add('reroll', 1, 'si falla una carga, la repites');
+    // estratagemas de sus destacamentos: se preparan sobre una unidad (u objetivo) y se pagan al hacer efecto
+    for (const { strat: st, units, objs } of smOptions(g, active)) {
+      const opts =
+        st.target === 'unit'
+          ? units.map((id) => ({ id: `usar:${id}`, label: `USAR con ${unitName(id)}: ${st.effect}` }))
+          : st.target === 'objective'
+            ? objs.map((o) => ({ id: `usar:${o}`, label: `USAR sobre ${Mi.objLabel(g, o, 'E')} (${g.control[o] === 'E' ? 'ahora es tuyo' : 'ahora NO es tuyo: solo sirve si lo controlas al acabar el movimiento'}): ${st.effect}` }))
+            : [{ id: 'usar', label: `USAR: ${st.effect}` }];
+      out.push({ id: st.key, name: `${st.name} (${st.cp} PM) · ${st.timing}`, options: [...opts, { id: 'guardar', label: 'Guardar los PM para otra fase' }] });
+    }
+  }
+  return out;
+}
+
+function* stratCheck(g: Game, active: Side): Flow {
+  if (!g.cfg.stratCheck) return;
+  for (const side of [active, other(active)]) {
+    if (!aiDrivesStrats(side)) continue;
+    if (side === 'P') {
+      g.armed = []; // lo preparado en otra fase y no gastado se olvida: se decide de nuevo
+      g.cmdArmed = false;
+    }
+    const units = stratOptions(g, side, active);
+    const plan0 = { phase: stratKey(g), asked: [] as string[], use: [] as string[] };
+    g.aiStrat = { ...g.aiStrat, [side]: plan0 };
+    if (!units.length) continue;
+    const who = side === 'P' ? 'Circe' : film() ? 'El Cogitador' : boss();
+    const a = yield {
+      title: `${who} · Estratagemas`,
+      aiAsk: { phase: g.phase as AiAsk['phase'], side, units, strat: true },
+      say: `${who} repasa sus estratagemas para la fase de ${PHASE_NAME[g.phase]} (${g.cp[side]} PM): ${units.map((u) => u.name).join(', ')}.`,
+      mood: 'pensando',
+    };
+    const plan = parsePlan(a);
+    if (!plan) continue; // sin respuesta: deciden las reglas de siempre
+    plan0.asked = units.map((u) => u.id);
+    plan0.use = plan0.asked.filter((k) => plan.o[k]?.startsWith('usar'));
+    if (side === 'E')
+      for (const k of plan0.use) {
+        if (!k.startsWith('sm_')) continue;
+        const where = plan.o[k].split(':')[1];
+        g.smArmed = [...(g.smArmed ?? []).filter((a) => a.key !== k), { key: k, phase: stratKey(g), ...(where && g.units[where] ? { unit: where } : where ? { obj: where } : {}) }];
+      }
+    if (side === 'P')
+      for (const k of plan0.use) {
+        if (k === 'reroll') g.cmdArmed = true;
+        else if (ARMABLE.has(k)) g.armed = [...(g.armed ?? []), k];
+      }
+    const why = plan0.use.map((k) => (plan.why[k] ? `${SM_STRATS.find((x) => x.key === k)?.name ?? STRAT_NAME[k]}: ${say1(plan.why[k])}` : '')).filter(Boolean);
+    const talk = plan.comentario?.replace(/\s+/g, ' ').trim().slice(0, 900);
+    yield {
+      title: `${who} · Estratagemas`,
+      say: plan0.use.length
+        ? `${who} ${side === 'P' ? 'prepara' : 'decide usar'}: ${plan0.use.map((k) => { const sm = SM_STRATS.find((x) => x.key === k); const w = plan.o[k].split(':')[1]; return `${sm?.name ?? STRAT_NAME[k]}${w && g.units[w] ? ` (${unitName(w)})` : w ? ` (${Mi.objLabel(g, w, null)})` : ''}`; }).join(', ')}.${why.length ? `\n${why.join('\n')}` : ''}`
+        : `${who} no gasta PM en esta fase (le quedan ${g.cp[side]}).${plan.why[units[0].id] ? ` «${say1(plan.why[units[0].id])}»` : ''}`,
+      vox: film() && talk ? { who: side === 'P' ? 'circe' : 'cogitador', text: talk } : undefined,
+      mood: side === 'P' ? 'malvado' : 'pensando',
+    };
+  }
+}
+
+/** Respuesta de Circe a una pregunta de estratagema según lo que decidió al empezar la fase (null = no lo decidió). */
+const STRAT_SAY: [RegExp, string][] = [
+  [/RAPID INGRESS/, 'ingress'],
+  [/COUNTER-OFFENSIVE/, 'counter'],
+  [/OPPORTUNISTIC RAIDERS/, 'raiders'],
+  [/WARPCHARGED ENGINES/, 'warpcharged'],
+  [/UNFAILINGLY OBDURATE/, 'obdurate'],
+  [/COMMAND RE-ROLL/, 'reroll'],
+];
+function stratAnswer(g: Game, st: Step): Answer | null {
+  const cs = st.choice;
+  if (!cs?.length) return null;
+  const ids = cs.map((c) => c.id);
+  if (ids.includes('epic') || ids.includes('scour')) {
+    const e = aiSays(g, 'P', 'epic');
+    const s = aiSays(g, 'P', 'scour');
+    if (e === null && s === null) return null;
+    if (e && ids.includes('epic')) return 'epic';
+    if (s && ids.includes('scour')) return 'scour';
+    return ids.includes('none') ? 'none' : null;
+  }
+  const key = STRAT_SAY.find(([re]) => re.test(st.say ?? ''))?.[1];
+  const v = key ? aiSays(g, 'P', key) : null;
+  if (v === null) return null;
+  const no = cs.find((c) => c.id === 'no' || c.id === 'none' || c.tone === 'gray');
+  const yes = cs.find((c) => c !== no);
+  return (v ? yes : no)?.id ?? null;
 }
 
 // ───────────── Modo película: Circe (Caos) contra el Cogitador (Imperio) ─────────────
@@ -1817,6 +2082,7 @@ const duoOwns = (id: string) => duo().includes(id);
 let circeActing = false;
 const voice = () => (film() ? 'El Cogitador' : boss());
 let intent: { unit: string; dest?: Pos; target?: string } | null = null;
+let curShot: { unit: string; group: string } | null = null; // arma de Circe que está eligiendo blanco (reparto de fuego)
 let autoGuard = 0;
 
 /** El punto legal (según el modo) más cercano a `want`. */
@@ -1866,13 +2132,19 @@ function autoAnswer(g: Game, st: Step): Answer {
   }
   if (st.pickUnit) {
     const c = st.pickUnit.candidates;
+    const split = curShot ? orderOf(g, 'P', `${curShot.unit}@${curShot.group}`) : undefined;
+    if (split?.startsWith('shoot:') && c.includes(split.slice(6))) return split.slice(6);
     if (intent?.target && c.includes(intent.target)) return intent.target;
     return [...c].sort((a, b) => woundsLeft(g, a) - woundsLeft(g, b))[0];
   }
   if (!st.choice?.length) return undefined;
+  const planned = stratAnswer(g, st);
+  if (planned !== null) return planned;
   const cs = st.choice;
   const ids = cs.map((c) => c.id);
   if (ids.includes('LETHAL')) {
+    const pact = st.focus?.[0] ? orderOf(g, 'P', `__pacto:${st.focus[0]}`) : undefined;
+    if (pact && ids.includes(pact)) return pact;
     if (ids.includes('BLOOD') && g.round >= 2) return 'BLOOD';
     const t = intent?.target && g.units[intent.target] ? intent.target : null;
     return t && statsOf(g.units[t]).toughness >= 8 ? 'LETHAL' : 'SUSTAINED';
@@ -1977,7 +2249,9 @@ function* circePhase(g: Game, phase: AiAsk['phase'], only?: string[]): Flow {
     if (options.length > 1) units.push({ id, name: unitName(id), options });
   }
   if (!units.length) return;
-  const plan = yield* askBrain(g, { phase, side: 'P', units });
+  const extra = phase === 'DISPARO' ? [...units.flatMap((u) => splitEntries(g, u.id, 'P')), ...pactEntries(g, units.map((u) => u.id))] : [];
+  const plan = yield* askBrain(g, { phase, side: 'P', units: [...units, ...extra], note: extra.length ? `${SPLIT_NOTE} ${PACT_NOTE}` : undefined });
+  if (plan && Mi.aiDrives(g, 'P')) setOrders(g, 'P', plan.o);
   if (plan?.arenga) yield { title: `Circe · ${PHASE_NAME[phase]}`, radio: `Circe: «${say1(plan.arenga)}»`, say: `Circe da sus órdenes para la fase de ${PHASE_NAME[phase]}.`, mood: 'malvado' };
   for (const u of units) {
     if (g.over || g.units[u.id].alive <= 0) continue;
@@ -2041,6 +2315,11 @@ function* enemyTurn(g: Game): Flow {
   }
 
   yield* commandMissions(g, 'E');
+  if (g.cfg.stratCheck || g.cfg.smStrats) {
+    yield* stratCheck(g, 'E');
+    const fe = commandStrats(g);
+    if (fe) yield { title: `${voice()} · Estratagema`, say: fe, focus: g.forEmperor ? [g.forEmperor] : undefined, mood: 'preocupado' };
+  }
 
   // Regla de ejército: marca tu unidad más peligrosa (Oath of Moment y equivalentes).
   // Los Space Marines de 11ª usan Combat Doctrines en su lugar (se eligen abajo, con el plan de movimiento).
@@ -2065,6 +2344,7 @@ function* enemyTurn(g: Game): Flow {
   // Movimiento
   g.phase = 'MOVIMIENTO';
   g.used = [];
+  yield* stratCheck(g, 'E');
   const arrows: Arrow[] = [];
   const moved: string[] = [];
   const brain = deepseek();
@@ -2207,18 +2487,26 @@ function* enemyTurn(g: Game): Flow {
     focus: moved,
     mood: 'pensando',
   };
+  const su = afterEnemyMove(g);
+  if (su) {
+    updateControl(g);
+    yield { title: `${voice()} · Estratagema`, say: su, mood: 'preocupado' };
+  }
   yield* offerRapidIngress(g);
 
   // Disparo
   g.phase = 'DISPARO';
   g.used = [];
+  yield* stratCheck(g, 'E');
   const sPlan = brain
     ? yield* askBrain(g, {
         phase: 'DISPARO',
         units: squads(g, 'E')
           .filter((id) => !(isEngaged(g, id) && g.ms.twist !== 'blank'))
           .map((id) => ({ id, name: unitName(id), options: shootOptions(g, id) }))
-          .filter((x) => x.options.length > 1),
+          .filter((x) => x.options.length > 1)
+          .flatMap((x) => [x, ...splitEntries(g, x.id, 'E')]),
+        note: Mi.aiDrives(g, 'E') ? SPLIT_NOTE : undefined,
       })
     : null;
   if (sPlan?.arenga) yield { radio: `${voice()}: «${say1(sPlan.arenga)}»`, say: `${boss()} da la orden de fuego.`, mood: 'preocupado' };
@@ -2239,6 +2527,32 @@ function* enemyTurn(g: Game): Flow {
       const t = pick.startsWith('shoot:') ? pick.slice(6) : null;
       if (!t || !g.units[t] || g.units[t].alive <= 0 || !canSee(g, id, t) || !weaponsInRange(g, id, t, 'RANGED').length) {
         if (why && pick === 'none') yield { say: `${unitName(id)} no dispara. 🧠 ${why}`, focus: [id], mood: 'pensando' };
+        continue;
+      }
+      // reparto de fuego: cada tipo de arma a su blanco (lo que no se reparte va al blanco de la unidad)
+      const byTarget = new Map<string, string[]>();
+      const split = Mi.aiDrives(g, 'E') ? Object.keys(sPlan.o).some((k) => k.startsWith(`${id}@`)) : false;
+      if (split) {
+        const all = new Map<string, WeaponProfile[]>(); // blanco → armas que llegan
+        for (const x of squads(g, 'P')) if (canSee(g, id, x)) all.set(x, weaponsInRange(g, id, x, 'RANGED'));
+        const groups = new Set([...all.values()].flat().map(groupKey));
+        for (const k of groups) {
+          const o = sPlan.o[`${id}@${k}`];
+          const want = o?.startsWith('shoot:') ? o.slice(6) : t;
+          const dest = all.get(want)?.some((w) => groupKey(w) === k) ? want : all.get(t)?.some((w) => groupKey(w) === k) ? t : null;
+          if (!dest) continue;
+          const ids = (all.get(dest) ?? []).filter((w) => groupKey(w) === k).map((w) => w.id);
+          byTarget.set(dest, [...(byTarget.get(dest) ?? []), ...ids]);
+        }
+      }
+      if (byTarget.size > 1) {
+        // primero el blanco principal, luego los demás
+        const order = [t, ...[...byTarget.keys()].filter((x) => x !== t)].filter((x) => byTarget.has(x));
+        for (const x of order) {
+          if (!g.units[x] || g.units[x].alive <= 0 || g.units[id].alive <= 0) continue;
+          yield* enemyShot(g, id, x, x === t ? why : `Reparte el fuego: ${weaponsInRange(g, id, x, 'RANGED').filter((w) => byTarget.get(x)!.includes(w.id)).map((w) => w.name).join(', ')} contra ${unitName(x)}.`, byTarget.get(x));
+          if (checkWipe(g)) return;
+        }
         continue;
       }
       yield* enemyShot(g, id, t, why);
@@ -2276,11 +2590,11 @@ function* enemyTurn(g: Game): Flow {
 }
 
 /** Disparo de una unidad rival (con la oferta de Unfailingly Obdurate). */
-function* enemyShot(g: Game, id: string, t: string, why = ''): Generator<Step, void, Answer> {
+function* enemyShot(g: Game, id: string, t: string, why = '', only?: string[]): Generator<Step, void, Answer> {
   {
     let penalty = false;
     if (canUse(g, 'P', 'obdurate')) {
-      const e = expected(g, id, t, 'RANGED', {}, 20);
+      const e = expected(g, id, t, 'RANGED', only ? { only } : {}, 20);
       const a = takeArmed(g, 'obdurate')
         ? 'yes'
         : yield {
@@ -2300,7 +2614,7 @@ function* enemyShot(g: Game, id: string, t: string, why = ''): Generator<Step, v
       }
     }
     const before = woundsLeft(g, t);
-    const { plan, result, outcome } = attack(g, id, t, 'RANGED', { apPenalty: penalty });
+    const { plan, result, outcome } = attack(g, id, t, 'RANGED', { apPenalty: penalty, ...(only ? { only } : {}) });
     g.units[id].shot = true;
     yield {
       title: `Disparo rival: ${unitName(id)}`,
@@ -2312,6 +2626,8 @@ function* enemyShot(g: Game, id: string, t: string, why = ''): Generator<Step, v
       boom: outcome.destroyed ? t : undefined,
       mood: result.damage > 0 ? 'preocupado' : 'emocionado',
     };
+    const dom = afterEnemyShot(g, id, t, (result.perWeapon ?? []).reduce((a, w) => a + w.hits, 0));
+    if (dom) yield { title: `${voice()} · Estratagema`, say: dom, focus: [t], mood: 'preocupado' };
     yield* reactToLoss(g, t, outcome);
   }
 }
@@ -2320,6 +2636,7 @@ function* enemyShot(g: Game, id: string, t: string, why = ''): Generator<Step, v
 function* enemyCharges(g: Game, brain: boolean): Generator<Step, void, Answer> {
   g.phase = 'CARGA';
   g.used = [];
+  yield* stratCheck(g, 'E');
   if (brain) {
     const cPlan = yield* askBrain(g, {
       phase: 'CARGA',
@@ -2429,8 +2746,18 @@ function* endOfTurn(g: Game, side: Side): Flow {
     };
   }
   if (g.ms.secMode === 'tactical' && g.round < ROUNDS) {
+    // descartes: si manda DeepSeek, decide él (quedan en el registro)
+    const discardAi = (s: Side) =>
+      Mi.askAi(g, s, 'Descartar una secundaria', [
+        {
+          id: '__descarte',
+          name: 'Fin de turno: puedes descartar UNA secundaria que veas imposible y ganar 1 PM (luego robarás otra)',
+          options: [...g.ms.hand[s].map((c, i) => ({ id: String(i), label: `descartar ${Mi.SECONDARIES[c.key].name} (+1 PM): ${Mi.describeCard(g, c).text}` })), { id: 'keep', label: 'quedarme las dos' }],
+        },
+      ], 'Descarta solo si de verdad no podrás cumplirla en los próximos turnos: el PM vale, pero la carta nueva puede ser peor. Mira "cuando_puntua_cada_cosa" y las posiciones.');
     if (side === 'P' && g.ms.hand.P.length) {
-      const a = yield {
+      const ai = Mi.aiDrives(g, 'P') ? (yield* discardAi('P'))?.__descarte : undefined;
+      const a = ai !== undefined ? ai : yield {
         say: `Fin de turno: puedes DESCARTAR una secundaria que veas imposible y ganar 1 PM. ${g.cfg.secFill ? 'Al empezar tu próximo turno robarás hasta volver a tener 2.' : 'La nueva la robarás al empezar tu próximo turno.'}`,
         choice: [
           ...g.ms.hand.P.map((c, i) => ({ id: String(i), label: `Descartar ${Mi.SECONDARIES[c.key].name} (+1 PM)`, hint: Mi.describeCard(g, c).text, tone: 'gray' as const })),
@@ -2444,7 +2771,8 @@ function* endOfTurn(g: Game, side: Side): Flow {
       }
     }
     if (side === 'E') {
-      const i = aiSec() ? Mi.aiDiscardIndex(g, 'E') : g.ms.hand.E.findIndex((c) => Mi.SECONDARIES[c.key].action);
+      const ai = Mi.aiDrives(g, 'E') && g.ms.hand.E.length ? (yield* discardAi('E'))?.__descarte : undefined;
+      const i = ai !== undefined ? (ai === 'keep' ? -1 : Number(ai)) : aiSec() ? Mi.aiDiscardIndex(g, 'E') : g.ms.hand.E.findIndex((c) => Mi.SECONDARIES[c.key].action);
       if (i >= 0) {
         const [c] = g.ms.hand.E.splice(i, 1);
         g.cp.E += 1;
@@ -2632,9 +2960,11 @@ function* playerTurn(g: Game, round: number): Generator<Step, boolean, Answer> {
       g.used = [];
       if (film()) {
         yield { title: `Ronda ${round} · ${PHASE_NAME[ph]} del Caos`, say: `Circe toma el mando: fase de ${PHASE_NAME[ph]}.`, mood: 'malvado' };
+        yield* stratCheck(g, 'P');
         yield* circePhase(g, ph as AiAsk['phase']);
       } else {
         circeActing = false;
+        yield* stratCheck(g, 'P'); // el comandante DeepSeek decide sus estratagemas de reacción
         yield {
           free: true,
           title: `Ronda ${round} · ${PHASE_NAME[ph]}`,
