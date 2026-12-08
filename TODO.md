@@ -45,12 +45,22 @@ Pendientes que salieron en la fase A:
 - [ ] Huella de casco aproximada para Predators y Rhino (Wahapedia dice «usa el modelo»).
 - [ ] Unidades de la Legión de asedio (Cruzada) fuera del catálogo: siguen como están.
 
-### Fase B · Reglas de construcción
-- [ ] Límite de puntos (1000 / 2000), límite de copias por ficha, Señor de la Guerra obligatorio.
-- [ ] Líderes: qué personaje puede unirse a qué unidad (uno por unidad).
-- [ ] Mejoras (enhancements) del destacamento: solo personajes, una por personaje, sin repetir.
-- [ ] Destacamento: Space Marines con sus Combat Doctrines y presupuesto de DP; Caos con sus destacamentos.
-- [ ] Validador con mensajes claros en español (qué falla y por qué).
+### Fase B · Reglas de construcción (hecha, 2026-12-08 · `src/data/catalogo/listas.ts`)
+- [x] Límite de puntos (Incursión 1000 / Strike Force 2000), copias por ficha (3; 6 en línea de batalla y transportes),
+      Señor de la Guerra obligatorio y personaje.
+- [x] Personajes unidos: solo a las unidades de su ficha, como mucho un LEADER y un SUPPORT por unidad.
+- [x] Mejoras de los destacamentos elegidos: solo personajes que cumplan la restricción, sin repetir, máximo 3.
+- [x] Destacamentos jugables en el motor: los 9 de Space Marines (con su presupuesto de DP) y Renegade Raiders.
+- [x] `validarLista()` con mensajes en español, `puntosLista()`, `dpLista()` y las listas base del Cogitador
+      (935 pts, ahora con Hellblasters) y de Circe (el Anarchist Wind, 1000 pts justos sin mejoras).
+
+Pendientes que salieron en la fase B:
+- [ ] DP de 11ª sin confirmar en el faction pack: Renegade Raiders cuesta 3 DP y la Incursión admite 2. Regla del
+      simulador mientras tanto: un destacamento solo siempre cabe; con varios, cuentan los DP.
+- [ ] Más destacamentos del Caos en el motor (Veterans of the Long War está solo de consulta; faltan Cabal of Chaos,
+      Devotees of Destruction, Murdertalon Raiders, Chaos Cult, Creations of Bile…).
+- [ ] Límite de mejoras (3) y de copias tomados de 10ª: confirmar en las reglas de 11ª.
+- [ ] Personajes épicos (nombre propio): el catálogo aún no tiene ninguno.
 
 ### Fase C · Motor con listas libres
 - [ ] Crear las unidades de la partida desde una lista (`cfg.lista`) en vez del escenario o de `FRIENDLY_TEMPLATES`.
