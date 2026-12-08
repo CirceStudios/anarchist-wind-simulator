@@ -122,8 +122,10 @@ function battleState(g: Game, mem: BattleMemory) {
       tu_senor_de_la_guerra: battle().warlord ? unitName(battle().warlord!) : undefined,
       mapa: g.cfg.map,
       primaria: `${Mi.PRIMARIES[g.ms.primary].name}: ${Mi.PRIMARIES[g.ms.primary].text}`,
+      primaria_en_esta_mesa: Mi.primaryDetail(g, 'E'),
+      aviso_de_marcador: Mi.scorePressure(g, 'E'),
       tus_secundarias: g.ms.hand.E.map((c) => `${Mi.SECONDARIES[c.key].name}: ${Mi.SECONDARIES[c.key].text}`),
-      objetivos: g.objs.map((o) => ({ nombre: Mi.objLabel(g, o.id), pos: [Math.round(o.x), Math.round(o.y)], control: g.control[o.id] === 'E' ? 'tuyo' : g.control[o.id] === 'P' ? 'del cadete' : 'nadie' })),
+      objetivos: g.objs.map((o) => ({ nombre: Mi.objLabel(g, o.id, 'E'), pos: [Math.round(o.x), Math.round(o.y)], control: g.control[o.id] === 'E' ? 'tuyo' : g.control[o.id] === 'P' ? 'del cadete' : 'nadie' })),
     },
     tus_destacamentos: g.detachments?.map((id) => `${detachmentDoc(id)?.name}: ${detachmentDoc(id)?.engine}`),
     tu_combat_doctrine_activa: g.doctrine ? DOCTRINE_NAME[g.doctrine] : g.detachments ? 'ninguna' : undefined,
@@ -213,7 +215,7 @@ Nombres de unidades en inglés; sin identificadores internos en los textos.`;
     todo_tu_ejercito: all.filter((u) => u.side === side).map((u) => desc(u.id)),
     ejercito_rival: all.filter((u) => u.side === foe).map((u) => desc(u.id)),
     tu_zona: zoneText(side),
-    objetivos: g.objs.map((o) => ({ nombre: Mi.objLabel(g, o.id), pos: [Math.round(o.x), Math.round(o.y)] })),
+    objetivos: g.objs.map((o) => ({ nombre: Mi.objLabel(g, o.id, side), pos: [Math.round(o.x), Math.round(o.y)] })),
     primaria: `${Mi.PRIMARIES[g.ms.primary].name}: ${Mi.PRIMARIES[g.ms.primary].text}`,
     tus_secundarias: g.ms.hand[side].map((c) => Mi.SECONDARIES[c.key].name),
     archivo: rivalDossier(g, side, ['fase:despliegue', 'tema:despliegue_rapido']) ?? undefined,
@@ -268,7 +270,7 @@ Nombres de unidades en inglés; sin identificadores internos en los textos.`;
       };
     }),
     ya_desplegadas: { tuyas: squads(g, side).map((id) => unitLine(g, id)), rivales: squads(g, foe).map((id) => unitLine(g, id)) },
-    objetivos: g.objs.map((o) => ({ nombre: Mi.objLabel(g, o.id), pos: [Math.round(o.x), Math.round(o.y)] })),
+    objetivos: g.objs.map((o) => ({ nombre: Mi.objLabel(g, o.id, side), pos: [Math.round(o.x), Math.round(o.y)] })),
     ruinas_y_terreno: terrainPolys().map(({ t, P, hard }) => {
       const xs = P.map((p) => p.x);
       const ys = P.map((p) => p.y);

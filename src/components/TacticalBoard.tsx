@@ -960,7 +960,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
           })}
 
           {/* 5 Official Objectives */}
-          {scenario.objectives.map((obj) => {
+          {scenario.objectives.map((obj, objIdx) => {
             const ctrl = objectiveControls.find((c) => c.objectiveId === obj.id);
             const ringColor =
               ctrl?.controller === 'ANARCHIST_WIND'
@@ -1005,22 +1005,25 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
                 <circle
                   cx={obj.x}
                   cy={obj.y}
-                  r="0.79"
+                  r="0.9"
                   fill={isHome ? 'rgba(30,17,19,0.75)' : 'rgba(16,185,129,0.2)'}
                   stroke={ringColor}
                   strokeWidth="0.12"
                 />
-                {isHome ? (
-                  <path
-                    d={`M ${obj.x - 0.36} ${obj.y + 0.32} L ${obj.x - 0.36} ${obj.y - 0.28} L ${obj.x - 0.18} ${obj.y - 0.28} L ${obj.x - 0.18} ${obj.y - 0.12} L ${obj.x - 0.08} ${obj.y - 0.12} L ${obj.x - 0.08} ${obj.y - 0.28} L ${obj.x + 0.08} ${obj.y - 0.28} L ${obj.x + 0.08} ${obj.y - 0.12} L ${obj.x + 0.18} ${obj.y - 0.12} L ${obj.x + 0.18} ${obj.y - 0.28} L ${obj.x + 0.36} ${obj.y - 0.28} L ${obj.x + 0.36} ${obj.y + 0.32} Z`}
-                    fill={homeAccent}
-                  />
-                ) : (
-                  <g stroke="#F8FAFC" strokeWidth="0.09" strokeLinecap="round">
-                    <circle cx={obj.x} cy={obj.y - 0.08} r="0.28" fill="rgba(248,250,252,0.9)" />
-                    <rect x={obj.x - 0.16} y={obj.y + 0.18} width="0.32" height="0.16" fill="rgba(248,250,252,0.9)" stroke="none" />
-                  </g>
-                )}
+                {/* número del objetivo (el mismo que usan la misión, el vox y las IA: «objetivo 3») */}
+                <text
+                  x={obj.x}
+                  y={obj.y}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  fill={isHome ? homeAccent : '#F8FAFC'}
+                  fontSize="1.05"
+                  fontWeight="bold"
+                  fontFamily="JetBrains Mono, monospace"
+                  style={{ pointerEvents: 'none' }}
+                >
+                  {obj.num ?? objIdx + 1}
+                </text>
                 <text
                   x={obj.x}
                   y={obj.y - obj.radiusInches + 0.9}

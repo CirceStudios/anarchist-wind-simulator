@@ -86,6 +86,7 @@ export interface Game {
   marked: string | null; // Spirit Thief
   bloodshedUsed: boolean;
   control: Record<string, Side | null>;
+  sticky?: Record<string, Side>; // objetivos «pegados» por Cultists: siguen siendo de ese bando aunque se vacíen, hasta que el rival los controle
   mood: 'firme' | 'furioso';
   warlordDead: boolean;
   over: null | { winner: Side | 'empate'; reason: string };
@@ -188,6 +189,18 @@ export interface WeaponOpts {
   all?: boolean; // incluye las alternativas (plasma estándar / sobrecarga, ritos)
 }
 
+/** Terminators de Circe tal como son en su mesa: 4 combi-bolters (A2, Rapid Fire 2) y el Reaper autocannon,
+ *  en lugar de las 4 Combi-weapons. El Reaper y las armas de combate no cambian. */
+function termBolterKit(ws: WeaponProfile[]): WeaponProfile[] {
+  const bolter: WeaponProfile = { id: 'term_combi_bolter', name: 'Combi-bolter (×4)', type: 'RANGED', rangeInches: 24, attacks: 2, skill: 3, strength: 5, ap: -1, damage: 1, countInUnit: 4, abilities: ['RAPID_FIRE_2', 'ASSAULT'] };
+  return ws.map((w) => (w.id === 'term_combi' ? bolter : w));
+}
+
+/** Cambia cuántas copias del arma disparan y, si el nombre lleva «(×4)», lo pone al día («(×3)»). */
+function withCount(w: WeaponProfile, n: number): WeaponProfile {
+  return { ...w, countInUnit: n, name: w.name.replace(/\(×\d+\)/, `(×${n})`) };
+}
+
 export function weaponsOf(u: Unit, type: 'RANGED' | 'MELEE', o: WeaponOpts = {}): WeaponProfile[] {
   let list: WeaponProfile[];
   let body = u.alive;
@@ -196,7 +209,8 @@ export function weaponsOf(u: Unit, type: 'RANGED' | 'MELEE', o: WeaponOpts = {})
     const loadout = battle().cfg.loadout;
     const c11 = codex11();
     const vk = battle().cfg.vets?.[u.id];
-    list = FRIENDLY[u.id].weapons.map((w) => applyWeapon(c11 && CSM11_WEAPONS[w.id] ? { ...w, ...CSM11_WEAPONS[w.id] } : w, vk)).filter((w) => {
+    const base = u.id === 'chaos_terminators' && battle().cfg.termBolters ? termBolterKit(FRIENDLY[u.id].weapons) : FRIENDLY[u.id].weapons;
+    list = base.map((w) => applyWeapon(c11 && CSM11_WEAPONS[w.id] ? { ...w, ...CSM11_WEAPONS[w.id] } : w, vk)).filter((w) => {
       const grp = w.optionGroup;
       if (!grp) return true;
       if (o.all && SHOT_CHOICE.has(grp)) return true;
@@ -219,13 +233,13 @@ export function weaponsOf(u: Unit, type: 'RANGED' | 'MELEE', o: WeaponOpts = {})
   const scaled = ofType
     .map((w) => {
       if (w.id.includes('leader') || u.max <= 1) return w; // el arma del líder no escala
-      return { ...w, countInUnit: Math.round((w.countInUnit * Math.max(0, body)) / maxBody) };
+      return withCount(w, Math.round((w.countInUnit * Math.max(0, body)) / maxBody));
     })
     .filter((w) => w.countInUnit > 0);
   const anyBody = scaled.some((w) => !w.id.includes('leader'));
   if (!anyBody && body > 0) {
     const first = ofType.find((w) => !w.id.includes('leader'));
-    if (first) scaled.unshift({ ...first, countInUnit: 1 });
+    if (first) scaled.unshift(withCount(first, 1));
   }
   return scaled;
 }
@@ -320,7 +334,7 @@ export function newGame(cfg: BattleConfig, mission: string, difficulty: Difficul
   }
   const g: Game = {
     cfg,
-    objs: b.objectives.map((o) => ({ ...o })),
+    objs: b.objectives.map((o, i) => ({ ...o, num: i + 1 })),
     ms: undefined as unknown as MissionState,
     round: 1,
     turn: 'P',
@@ -551,6 +565,9 @@ export function objectiveOf(g: Game, id: string): string | null {
   return null;
 }
 
+/** Unidades con objetivos pegajosos (Sticky): en el ejército de Circe, solo los Cultists. */
+export const isStickyUnit = (u: Unit) => u.side === 'P' && u.id === 'cultists';
+
 export function updateControl(g: Game) {
   for (const o of g.objs) {
     const oc: Record<Side, number> = { P: 0, E: 0 };
@@ -559,9 +576,22 @@ export function updateControl(g: Game) {
       const n = unitModels(u).filter((m) => Math.hypot(m.x - o.x, m.y - o.y) - m.r <= o.radiusInches).length;
       oc[u.side] += n * enemyOrFriendStats(u).oc;
     }
-    if (oc.P > oc.E) g.control[o.id] = 'P';
-    else if (oc.E > oc.P) g.control[o.id] = 'E';
-    else if (oc.P === 0) g.control[o.id] = g.control[o.id] ?? null; // nadie: se mantiene quien lo tenía
+    if (!g.cfg.stickyCultists) {
+      // partidas antiguas: cualquier objetivo vacío seguía siendo de quien lo tuvo
+      if (oc.P > oc.E) g.control[o.id] = 'P';
+      else if (oc.E > oc.P) g.control[o.id] = 'E';
+      else if (oc.P === 0) g.control[o.id] = g.control[o.id] ?? null;
+      else g.control[o.id] = null;
+      continue;
+    }
+    const sticky = (g.sticky ??= {});
+    const winner: Side | null = oc.P > oc.E ? 'P' : oc.E > oc.P ? 'E' : null;
+    if (winner) {
+      g.control[o.id] = winner;
+      if (sticky[o.id] && sticky[o.id] !== winner) delete sticky[o.id]; // el rival lo toma: se despega
+      // Cultists dentro del radio de un objetivo que su bando controla: lo dejan «pegado»
+      if (Object.values(g.units).some((u) => u.side === winner && isStickyUnit(u) && onTable(u) && unitModels(u).some((m) => Math.hypot(m.x - o.x, m.y - o.y) - m.r <= o.radiusInches))) sticky[o.id] = winner;
+    } else if (oc.P === 0) g.control[o.id] = sticky[o.id] ?? null; // vacío: solo sigue controlado si estaba pegado
     else g.control[o.id] = null; // empate disputado
   }
 }
@@ -797,7 +827,7 @@ export function weaponsInRange(g: Game, id: string, target: string, type: 'RANGE
         const tm = squadModels(g, target);
         const reach = unitModels(m).filter((a) => tm.some((b) => Math.hypot(a.x - b.x, a.y - b.y) - a.r - b.r <= w.rangeInches)).length;
         if (!reach) continue;
-        if (reach < w.countInUnit) ww = { ...w, countInUnit: reach };
+        if (reach < w.countInUnit) ww = withCount(w, reach);
       }
       const fullRF = m.side === 'E' && hasDet(g, 'tacticus_ff') && isTacticus(m.id, m.name); // Codex Fire-patterns
       out.push(melta(rapidFire(ww, dist, fullRF), dist));

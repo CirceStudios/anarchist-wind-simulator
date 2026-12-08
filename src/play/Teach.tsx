@@ -362,7 +362,7 @@ export function PhaseBar({ g, step }: { g: Game; step: Step | null }) {
             </span>
           ))
         )}
-        <span className="ml-auto text-[10px] text-slate-500">Ronda {g.round}/5 · {mine ? 'tu turno' : 'turno rival'} · {g.cp.P} PM</span>
+        <span className="ml-auto text-[10px] text-slate-500">Ronda {g.round}/5 · {g.cfg.film ? (mine ? 'turno de Circe' : 'turno del Cogitador') : mine ? 'tu turno' : 'turno rival'} · {g.cp.P} PM</span>
       </div>
       <details className="mt-1 text-[11px]">
         <summary className="cursor-pointer select-none text-slate-400">
@@ -485,7 +485,14 @@ export function Heatmap({ g }: { g: Game }) {
             </g>
           );
         })}
-        {g.objs.map((o) => <circle key={o.id} cx={o.x} cy={o.y} r={o.radiusInches} fill="none" stroke="#fbbf24" strokeWidth={0.2} strokeDasharray="0.6 0.4" />)}
+        {g.objs.map((o, i) => (
+          <g key={o.id}>
+            <circle cx={o.x} cy={o.y} r={o.radiusInches} fill="none" stroke="#fbbf24" strokeWidth={0.2} strokeDasharray="0.6 0.4" />
+            <text x={o.x} y={o.y} textAnchor="middle" dominantBaseline="central" fontSize="2.2" fontWeight="bold" fill="#fbbf24" stroke="#0E0708" strokeWidth="0.3" paintOrder="stroke">
+              {o.num ?? i + 1}
+            </text>
+          </g>
+        ))}
         {deaths.map((d, i) => (
           <text key={i} x={d.x} y={d.y + 0.8} textAnchor="middle" fontSize="2.4" fill="#f8fafc" stroke="#0E0708" strokeWidth="0.3" paintOrder="stroke">
             {d.side === 'P' ? '✝' : '☠'}

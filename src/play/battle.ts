@@ -52,6 +52,8 @@ export interface BattleConfig {
   altDeploy?: boolean; // despliegue alterno, una unidad cada bando por turno (partidas antiguas: no)
   codex11?: boolean; // códice de 11ª: perfiles nuevos, Pacto Oscuro antes de atacar, Combat Doctrines y destacamentos del rival (partidas antiguas: no)
   modelRange?: boolean; // cada miniatura mide su alcance: las armas de las que no llegan no disparan (partidas antiguas: no)
+  termBolters?: boolean; // los Terminators de Circe llevan 4 combi-bolters y el Reaper (partidas antiguas: 4 Combi-weapons y el Reaper)
+  stickyCultists?: boolean; // un objetivo vacío solo sigue siendo tuyo si lo «pegaron» tus Cultists (partidas antiguas: cualquiera lo conservaba)
   heavyInRuins?: boolean; // 11ª: todas las unidades pueden atravesar ruinas y quedarse dentro (partidas guardadas antiguas: no)
   crusade?: string; // Cruzada: la batalla preparada en la campaña a la que pertenece
   army?: string[]; // Cruzada: solo estas unidades tuyas (las demás están caídas o en otra parte)

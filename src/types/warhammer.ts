@@ -282,6 +282,8 @@ export interface ObjectiveMarker {
   radiusInches: number; // 3.79" (40mm marker + 3" control range)
   linkedTerrainId?: string;
   kind?: 'HOME_RED' | 'HOME_BLUE' | 'CENTER' | 'FLANK' | 'DIAMOND';
+  /** Número fijo del objetivo en la partida (1, 2, 3…): no cambia aunque se retiren otros. */
+  num?: number;
 }
 
 export type DeploymentMapType =

@@ -247,7 +247,7 @@ export default function TutorialBoard({
         ))}
 
         {/* objetivos */}
-        {objectives.map((o) => {
+        {objectives.map((o, oi) => {
           const owner = objectiveControl?.[o.id];
           const oc = owner === 'P' ? '#EF4444' : owner === 'E' ? '#3B82F6' : 'rgba(173,139,139,0.55)';
           const home = o.kind === 'HOME_RED' || o.kind === 'HOME_BLUE';
@@ -266,8 +266,11 @@ export default function TutorialBoard({
                 className={highlight === 'objectives' ? 'tb-pulse' : ''}
               />
               {o.kind === 'DIAMOND' && <rect x={x - 0.85} y={y - 0.85} width="1.7" height="1.7" transform={`rotate(45 ${x} ${y})`} fill="rgba(245,158,11,0.14)" stroke={oc} strokeWidth="0.1" />}
-              <circle cx={x} cy={y} r={0.79} fill={home ? 'rgba(30,17,19,0.75)' : 'rgba(245,158,11,0.18)'} stroke={oc} strokeWidth={0.12} />
-              <Skull x={x} y={y} color={accent} />
+              <circle cx={x} cy={y} r={1} fill={home ? 'rgba(30,17,19,0.85)' : 'rgba(30,17,19,0.7)'} stroke={oc} strokeWidth={0.14} />
+              {/* número del objetivo: el mismo que usan la misión, el vox y las IA («objetivo 3») */}
+              <text x={x} y={y + 0.05} textAnchor="middle" dominantBaseline="central" fontSize={1.35} fontWeight={800} fill={accent} style={{ pointerEvents: 'none' }}>
+                {o.num ?? oi + 1}
+              </text>
             </g>
           );
         })}
@@ -477,26 +480,6 @@ export default function TutorialBoard({
 }
 
 const AMBER = '#F59E0B';
-
-/** Calavera pequeña en el centro de cada objetivo (en los de casa, del color del bando). */
-function Skull({ x, y, color }: { x: number; y: number; color: string }) {
-  return (
-    <g transform={`translate(${x} ${y}) scale(0.95)`} pointerEvents="none">
-      <path
-        d="M -0.42 0.02 A 0.42 0.42 0 1 1 0.42 0.02 L 0.42 0.16 Q 0.42 0.26 0.3 0.28 L 0.26 0.46 L -0.26 0.46 L -0.3 0.28 Q -0.42 0.26 -0.42 0.16 Z"
-        fill={color}
-        stroke="#0E0708"
-        strokeWidth="0.05"
-      />
-      <circle cx="-0.16" cy="0.02" r="0.115" fill="#0E0708" />
-      <circle cx="0.16" cy="0.02" r="0.115" fill="#0E0708" />
-      <path d="M 0 0.15 L -0.06 0.25 L 0.06 0.25 Z" fill="#0E0708" />
-      <line x1="-0.1" y1="0.3" x2="-0.1" y2="0.46" stroke="#0E0708" strokeWidth="0.04" />
-      <line x1="0.1" y1="0.3" x2="0.1" y2="0.46" stroke="#0E0708" strokeWidth="0.04" />
-      <line x1="0" y1="0.3" x2="0" y2="0.46" stroke="#0E0708" strokeWidth="0.04" />
-    </g>
-  );
-}
 
 /** Contador de heridas: aparece en cuanto la unidad pierde una y se queda hasta que muere. */
 function WoundBadge({ u, left, full }: { u: BoardUnitInfo; left: number; full: number }) {

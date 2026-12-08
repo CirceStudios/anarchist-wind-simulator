@@ -464,7 +464,7 @@ export function setupMissions(g: Game, mc: MissionConfig) {
     const d = dirTo(k);
     c.x = CENTER.x + d.x * 6;
     c.y = CENTER.y + d.y * 6;
-    g.objs.push({ id: 'obj_hidden', label: 'Suministros ocultos', x: CENTER.x - d.x * 6, y: CENTER.y - d.y * 6, radiusInches: c.radiusInches, kind: 'DIAMOND' });
+    g.objs.push({ id: 'obj_hidden', num: Math.max(0, ...g.objs.map((o, i) => o.num ?? i + 1)) + 1, label: 'Suministros ocultos', x: CENTER.x - d.x * 6, y: CENTER.y - d.y * 6, radiusInches: c.radiusInches, kind: 'DIAMOND' });
   }
   if (primary === 'supply') {
     const cands = g.objs.filter((o) => objArea(o) === 'NML' && Math.hypot(o.x - CENTER.x, o.y - CENTER.y) > 2);
@@ -645,12 +645,39 @@ export function describeCard(g: Game, c: Card): { name: string; text: string } {
   return { name: SECONDARIES[c.key].name, text: cardText(g, c) };
 }
 
-export function objLabel(g: Game, id: string): string {
+/** Aviso de marcador para la IA: si va muy por detrás, que sepa que encerrarse en casa no puntúa. */
+export function scorePressure(g: Game, side: Side): string | undefined {
+  const foe: Side = side === 'P' ? 'E' : 'P';
+  const gap = g.vp[foe] - g.vp[side];
+  const left = 5 - g.round + 1;
+  if (gap < 8) return undefined;
+  const nml = g.objs.filter((o) => areaOfPoint(o) === 'NML');
+  const mineNml = nml.filter((o) => g.control[o.id] === side).length;
+  return `Vas PERDIENDO por ${gap} PV y quedan ${left} ronda${left === 1 ? '' : 's'} (contando esta). Defender tu zona no da puntos: la primaria solo puntúa objetivos de tierra de nadie (controlas ${mineNml} de ${nml.length}) y tus secundarias piden salir (acciones fuera de tu zona, quitarle objetivos). Necesitas arriesgar: disputa tierra de nadie, quítale objetivos y haz tus acciones de misión aunque cueste bajas.`;
+}
+
+/** Datos concretos de la primaria que el texto general no dice (para los prompts de la IA). */
+export function primaryDetail(g: Game, side: Side): string | undefined {
+  if (g.ms.primary !== 'supply') return undefined;
+  const { alpha, omega } = g.ms.supply;
+  const gone = (id: string | null | undefined) => !id || !g.objs.some((o) => o.id === id);
+  const bits: string[] = [];
+  bits.push(gone(alpha) ? 'Alfa ya ha desaparecido' : `Alfa = ${objLabel(g, alpha!, side)}, desaparece al empezar la ronda 4`);
+  bits.push(gone(omega) ? 'Omega ya ha desaparecido' : `Omega = ${objLabel(g, omega!, side)}, desaparece al empezar la ronda 5`);
+  const nml = g.objs.filter((o) => areaOfPoint(o) === 'NML').length;
+  return `${bits.join('; ')}. Ahora mismo quedan ${nml} objetivo${nml === 1 ? '' : 's'} de tierra de nadie en la mesa: solo esos puntúan la primaria.`;
+}
+
+/** «objetivo 3 (tu zona)». `side` = desde qué bando se habla: el Imperio (E) ve su zona como «tu zona»;
+ *  `null` = narrador neutral («zona del Caos» / «zona del Imperio»). */
+export function objLabel(g: Game, id: string, side: Side | null = 'P'): string {
   const o = g.objs.find((x) => x.id === id);
   if (!o) return 'objetivo retirado';
   const a = areaOfPoint(o);
-  const i = g.objs.indexOf(o) + 1;
-  return `objetivo ${i} (${a === 'NML' ? 'tierra de nadie' : a === 'P' ? 'tu zona' : 'zona rival'})`;
+  const i = o.num ?? g.objs.indexOf(o) + 1;
+  if (a === 'NML') return `objetivo ${i} (tierra de nadie)`;
+  if (side === null) return `objetivo ${i} (${a === 'P' ? 'zona del Caos' : 'zona del Imperio'})`;
+  return `objetivo ${i} (${a === side ? 'tu zona' : 'zona rival'})`;
 }
 
 /** Cartas que no sirven al robarlas en esta situación. */
@@ -1141,7 +1168,7 @@ export function actionOffers(g: Game, id: string, side: Side): ActionOffer[] {
     for (const o of awayObjs) {
       if (g.ms.actions.some((a) => a.obj === o.id && a.side === side)) continue;
       if (prim.key === 'terraform' && g.ms.terra[o.id] === side) continue;
-      out.push({ key: prim.key, label: `${prim.label} (${objLabel(g, o.id)})`, hint: prim.hint, obj: o.id });
+      out.push({ key: prim.key, label: `${prim.label} (${objLabel(g, o.id, side)})`, hint: prim.hint, obj: o.id });
     }
   }
   for (const c of g.ms.hand[side]) {
@@ -1150,7 +1177,7 @@ export function actionOffers(g: Game, id: string, side: Side): ActionOffer[] {
     if (c.key === 'cleanse') {
       for (const o of awayObjs) {
         if (g.ms.actions.some((a) => a.key === 'cleanse' && a.obj === o.id)) continue;
-        out.push({ key: 'cleanse', label: `${def.action.label} (${objLabel(g, o.id)})`, hint: def.action.hint, obj: o.id });
+        out.push({ key: 'cleanse', label: `${def.action.label} (${objLabel(g, o.id, side)})`, hint: def.action.hint, obj: o.id });
       }
     }
     if (c.key === 'locus' && !g.ms.actions.some((a) => a.key === 'locus' && a.side === side)) out.push({ key: 'locus', ...def.action });

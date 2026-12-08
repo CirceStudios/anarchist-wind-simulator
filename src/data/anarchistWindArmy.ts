@@ -511,7 +511,7 @@ export const ANARCHIST_WIND_UNITS: FriendlyUnitTemplate[] = [
       },
       {
         name: 'Equipamiento Óptimo PDF',
-        summary: '4× Combi-weapon, 1× Reaper autocannon, 4× Power fist, 1× Chainfist.',
+        summary: 'En la mesa de Circe: 4× Combi-bolter (A2, Rapid Fire 2), 1× Reaper autocannon, 4× Power fist, 1× Chainfist.',
       },
     ],
     weapons: [

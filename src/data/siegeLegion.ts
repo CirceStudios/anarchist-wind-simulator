@@ -50,7 +50,10 @@ export const SIEGE_UNITS: FriendlyUnitTemplate[] = [
     keywords: ['INFANTRY'],
     role: 'El pueblo armado: pantalla y control de objetivos',
     dossierQuote: '«No tenemos nada que perder salvo nuestras cadenas.»',
-    specialRules: [{ name: 'Voluntarios', summary: 'Muchos, baratos y decididos: sostienen objetivos y protegen a la artillería.' }],
+    specialRules: [
+      { name: 'Voluntarios', summary: 'Muchos, baratos y decididos: sostienen objetivos y protegen a la artillería.' },
+      { name: 'Objetivos pegajosos (Sticky)', summary: 'Un objetivo que controláis con los Cultists dentro sigue siendo vuestro aunque se marchen, hasta que el rival lo controle. Es la única unidad de Circe con esta regla.' },
+    ],
     weapons: [
       w('cu_autogun', 'Autoarmas', 'RANGED', 24, 1, 4, 3, 0, 1, 18, ['RAPID_FIRE_1']),
       w('cu_stubber', 'Ametralladora pesada', 'RANGED', 36, 3, 4, 4, 0, 1, 2, ['HEAVY']),

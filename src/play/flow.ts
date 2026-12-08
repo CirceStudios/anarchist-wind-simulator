@@ -1349,7 +1349,7 @@ function moveOptions(g: Game, id: string, foe: Side = 'P', adv = false) {
     const d = Math.max(0, Math.hypot(o.x - p.x, o.y - p.y) - o.radiusInches);
     out.push({
       id: `obj:${o.id}`,
-      label: `hacia ${Mi.objLabel(g, o.id)} (${g.control[o.id] === me ? 'vuestro' : g.control[o.id] === foe ? 'del enemigo' : 'libre'}); quedaría ${d < 0.5 ? 'ENCIMA' : `a ${d.toFixed(1)}"`}`,
+      label: `hacia ${Mi.objLabel(g, o.id, me)} (${g.control[o.id] === me ? 'vuestro' : g.control[o.id] === foe ? 'del enemigo' : 'libre'}); quedaría ${d < 0.5 ? 'ENCIMA' : `a ${d.toFixed(1)}"`}`,
       to: p,
     });
   }
@@ -1366,7 +1366,7 @@ function moveOptions(g: Game, id: string, foe: Side = 'P', adv = false) {
     // Combat Doctrines (11ª): con Assault o Devastator Doctrine activa, avanzar (M + D6) no le quita la carga o el disparo
     const tail = 'M+D6; solo si eliges Assault Doctrine (luego puede cargar) o Devastator Doctrine (luego puede disparar)';
     for (const o of g.objs.filter((o) => g.control[o.id] !== me))
-      out.push({ id: `adv:obj:${o.id}`, label: `AVANZAR hacia ${Mi.objLabel(g, o.id)} (${tail})`, to: null, goal: { x: o.x, y: o.y }, keep: 0 });
+      out.push({ id: `adv:obj:${o.id}`, label: `AVANZAR hacia ${Mi.objLabel(g, o.id, me)} (${tail})`, to: null, goal: { x: o.x, y: o.y }, keep: 0 });
     const near = squads(g, foe)
       .map((f) => ({ f, d: Math.hypot(g.units[f].x - u.x, g.units[f].y - u.y) }))
       .filter((x) => x.d < M + 30)
@@ -1984,7 +1984,13 @@ function* circePhase(g: Game, phase: AiAsk['phase'], only?: string[]): Flow {
     const pick = plan?.o[u.id] && u.options.some((o) => o.id === plan.o[u.id]) ? plan.o[u.id] : circeDefault(g, u.id, phase, u.options);
     if (pick === 'stay' || pick === 'none') continue;
     const why = plan?.why[u.id] ? say1(plan.why[u.id]) : '';
-    if (why) yield { title: `Circe · ${u.name}`, say: `${u.options.find((o) => o.id === pick)?.label ?? pick}.\n«${why}»`, focus: [u.id], mood: 'malvado' };
+    // el blanco elegido al planear la fase puede haber caído ya por otra unidad: se dice, en vez de anunciar un disparo a un muerto
+    const planned = /^(shoot|charge):(.+)$/.exec(pick)?.[2];
+    const gone = planned && (!g.units[planned] || g.units[planned].alive <= 0);
+    const label = gone
+      ? `${unitName(planned)} ya ha caído antes de que ${u.name} actúe: ${pick.startsWith('shoot:') ? 'dispara al blanco más tocado que tenga a tiro' : 'busca otra carga posible'}`
+      : (u.options.find((o) => o.id === pick)?.label ?? pick);
+    if (why) yield { title: `Circe · ${u.name}`, say: `${label}.\n«${why}»`, focus: [u.id], mood: 'malvado' };
     let action = '';
     intent = { unit: u.id };
     if (pick.startsWith('obj:') || pick.startsWith('foe:') || pick.startsWith('away:')) {
@@ -2023,15 +2029,15 @@ function* enemyTurn(g: Game): Flow {
   if ((g.vp.P >= g.vp.E + 10 || g.warlordDead || (lostUnits && g.round >= 3)) && g.mood !== 'furioso') {
     g.mood = 'furioso';
     yield {
-      title: `Ronda ${g.round} · Turno rival`,
+      title: `Ronda ${g.round} · ${film() ? 'Turno del Cogitador' : 'Turno rival'}`,
       radio: line('furious'),
-      say: `${boss()} cambia de táctica: deja los objetivos y va a por ti. Tú también ganas 1 PM (tienes ${g.cp.P}).`,
+      say: film() ? `${boss()} cambia de táctica: va a por la legión de Circe. Circe también gana 1 PM (tiene ${g.cp.P}).` : `${boss()} cambia de táctica: deja los objetivos y va a por ti. Tú también ganas 1 PM (tienes ${g.cp.P}).`,
       mood: 'preocupado',
       intensity: 0.7,
     };
   } else {
     const k = g.round === 1 ? 'start' : g.vp.E > g.vp.P ? 'ahead' : g.vp.E < g.vp.P ? 'behind' : 'start';
-    yield { title: `Ronda ${g.round} · Turno rival`, radio: line(k), say: `Turno del rival. En su Fase de Mando tú también ganas 1 PM (tienes ${g.cp.P}).`, mood: 'pensando', intensity: 0.5 };
+    yield { title: `Ronda ${g.round} · ${film() ? 'Turno del Cogitador' : 'Turno rival'}`, radio: line(k), say: film() ? `Turno del Cogitador. En su Fase de Mando Circe también gana 1 PM (tiene ${g.cp.P}).` : `Turno del rival. En su Fase de Mando tú también ganas 1 PM (tienes ${g.cp.P}).`, mood: 'pensando', intensity: 0.5 };
   }
 
   yield* commandMissions(g, 'E');
@@ -2085,7 +2091,7 @@ function* enemyTurn(g: Game): Flow {
           { id: 'stay', label: g.round >= 3 ? 'seguir en la Reserva (¡se PIERDE al final de esta ronda 3!)' : 'seguir en la Reserva un turno más' },
           ...g.objs.map((o) => ({
             id: `ds:obj:${o.id}`,
-            label: `Deep Strike junto al objetivo ${Mi.objLabel(g, o.id)} (${g.control[o.id] === 'E' ? 'tuyo' : g.control[o.id] === 'P' ? 'del rival' : 'libre'})`,
+            label: `Deep Strike junto al objetivo ${Mi.objLabel(g, o.id, 'E')} (${g.control[o.id] === 'E' ? 'tuyo' : g.control[o.id] === 'P' ? 'del rival' : 'libre'})`,
           })),
           ...squads(g, 'P').map((t) => ({ id: `ds:foe:${t}`, label: `Deep Strike lo más cerca posible de ${unitName(t)} (a más de 9")` })),
         ],
@@ -2417,7 +2423,7 @@ function* endOfTurn(g: Game, side: Side): Flow {
   g.stats.timeline?.push({ round: g.round, turn: side, P: g.vp.P, E: g.vp.E });
   if (lines.length || g.round >= 2) {
     yield {
-      title: side === 'P' ? 'Fin de tu turno' : 'Fin del turno rival',
+      title: side === 'P' ? (film() ? 'Fin del turno de Circe' : 'Fin de tu turno') : film() ? 'Fin del turno del Cogitador' : 'Fin del turno rival',
       say: `${lines.length ? lines.join('\n') : 'Nadie puntúa secundarias este turno.'}\nMarcador: tú ${g.vp.P} – ${g.vp.E} rival (primaria ${g.ms.vpPrim.P}-${g.ms.vpPrim.E} · secundarias ${g.ms.vpSec.P}-${g.ms.vpSec.E}).`,
       mood: g.vp.P >= g.vp.E ? 'feliz' : 'preocupado',
     };
@@ -2615,8 +2621,8 @@ function* playerTurn(g: Game, round: number): Generator<Step, boolean, Answer> {
     g.cp.P += 1;
     g.cp.E += 1;
     yield {
-      title: `Ronda ${round} · Tu turno`,
-      say: `Fase de Mando: +1 PM para cada bando. Tienes ${g.cp.P} PM. Marcador: tú ${g.vp.P} – ${g.vp.E} rival.${round === ROUNDS ? ' ¡ÚLTIMA RONDA!' : ''}${round === 1 ? ' En la ronda 1 la primaria no puntúa: es para colocarse.' : ''}`,
+      title: `Ronda ${round} · ${film() ? 'Turno de Circe' : 'Tu turno'}`,
+      say: `Fase de Mando: +1 PM para cada bando. ${film() ? `Circe tiene ${g.cp.P} PM. Marcador: Circe ${g.vp.P} – ${g.vp.E} Cogitador.` : `Tienes ${g.cp.P} PM. Marcador: tú ${g.vp.P} – ${g.vp.E} rival.`}${round === ROUNDS ? ' ¡ÚLTIMA RONDA!' : ''}${round === 1 ? ' En la ronda 1 la primaria no puntúa: es para colocarse.' : ''}`,
       mood: 'feliz',
       intensity: 0.3 + round * 0.08,
     };

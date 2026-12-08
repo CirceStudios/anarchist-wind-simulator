@@ -74,11 +74,13 @@ function loadConfig(): BattleConfig {
         altDeploy: true,
         secFill: true,
         surrender: true,
+        stickyCultists: true,
+        termBolters: true,
       }; // giros y Challenger desactivados; vehículos en ruinas
   } catch {
     /* config por defecto */
   }
-  return { ...DEFAULT_CONFIG, heavyInRuins: true, aiSecondaries: true, scouts: true, rerolls: true, modelRange: true, codex11: true, altDeploy: true, secFill: true, surrender: true };
+  return { ...DEFAULT_CONFIG, heavyInRuins: true, aiSecondaries: true, scouts: true, rerolls: true, modelRange: true, codex11: true, altDeploy: true, secFill: true, surrender: true, stickyCultists: true, termBolters: true };
 }
 
 /** Configuración pedida por la URL (?rival=N&mapa=...&despliegue=0), para probar. */
@@ -783,14 +785,14 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
         <div className="font-display text-lg font-bold uppercase tracking-wider text-red-400">
           The Anarchist Wind{' '}
           <span className="text-slate-400">
-            · {replay ? 'Repetición' : b?.cfg.crusade ? 'Cruzada' : 'Partida libre'}
+            · {replay ? 'Repetición' : b?.cfg.film ? 'Película' : b?.cfg.crusade ? 'Cruzada' : 'Partida libre'}
             {b ? ` contra ${b.scenario.faction}` : ''}
           </span>
         </div>
         {g && (
           <div className="flex flex-1 flex-wrap items-center gap-2 text-sm">
             <span className="rounded-md bg-white/5 px-2.5 py-1 font-bold">
-              Ronda {g.round}/{ROUNDS} · {g.turn === 'P' ? 'Tu turno' : 'Turno rival'} · {PHASE_NAME[g.phase]}
+              Ronda {g.round}/{ROUNDS} · {g.turn === 'P' ? (g.cfg.film ? 'Turno de Circe' : 'Tu turno') : g.cfg.film ? 'Turno del Cogitador' : 'Turno rival'} · {PHASE_NAME[g.phase]}
             </span>
             <span className="rounded-md bg-red-950/60 px-2.5 py-1 font-bold text-red-200" title={`Primaria ${g.ms.vpPrim.P} · Secundarias ${g.ms.vpSec.P}`}>
               {g.cfg.film ? 'Circe' : 'Tú'} {g.vp.P} PV
@@ -799,7 +801,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
               {g.cfg.film ? 'Cogitador' : 'Rival'} {g.vp.E} PV
             </span>
             <span className="text-xs text-slate-400">
-              Objetivos: {objectivesHeld(g, 'P')} tuyos · {objectivesHeld(g, 'E')} suyos · {DIFFICULTY[g.difficulty].label} · {g.cfg.map}
+              Objetivos: {objCount(objectivesHeld(g, 'P'), g.cfg.film ? 'de Circe' : 'tuyo')} · {objCount(objectivesHeld(g, 'E'), g.cfg.film ? 'del Cogitador' : 'suyo')} · {DIFFICULTY[g.difficulty].label} · {g.cfg.map}
             </span>
           </div>
         )}
@@ -1192,7 +1194,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
                   {voiceOn ? '🔊 Voces' : '🔇 Voces'}
                 </button>
               )}
-              <div className="ml-auto hidden text-[11px] text-slate-500 2xl:block">Clic en tus unidades para actuar · Esc cancela · espacio = siguiente · Ctrl+Z deshace · se guarda sola</div>
+              <div className="ml-auto hidden text-[11px] text-slate-500 2xl:block">{g?.cfg.film ? 'Película: Circe y el Cogitador juegan solos · Pausa para detenerla · se guarda sola' : 'Clic en tus unidades para actuar · Esc cancela · espacio = siguiente · Ctrl+Z deshace · se guarda sola'}</div>
             </div>
           )}
         </div>
@@ -1242,6 +1244,11 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
   );
 }
 
+/** «1 tuyo», «3 tuyos», «2 de Circe»: concuerda el número con el poseedor. */
+function objCount(n: number, who: string) {
+  return `${n} ${who.startsWith('de') ? who : n === 1 ? who : who + 's'}`;
+}
+
 function MissionPanel({ g }: { g: Game }) {
   const ms = g.ms;
   const prim = Mi.PRIMARIES[ms.primary];
@@ -1287,11 +1294,11 @@ function MissionPanel({ g }: { g: Game }) {
           <div className="text-[11px] leading-snug text-slate-300">{Mi.TWISTS[ms.twist].text}</div>
         </div>
       )}
-      <div className="mb-1 text-[11px] font-bold uppercase text-amber-300">Tus secundarias {ms.secMode === 'fixed' ? '(fijas)' : '(tácticas)'}</div>
+      <div className="mb-1 text-[11px] font-bold uppercase text-amber-300">{g.cfg.film ? 'Secundarias de Circe' : 'Tus secundarias'} {ms.secMode === 'fixed' ? '(fijas)' : '(tácticas)'}</div>
       <div className="mb-2 flex flex-col gap-1">
-        {ms.hand.P.length ? ms.hand.P.map((c, i) => card(c, true, i)) : <div className="text-[11px] text-slate-500">Robarás al empezar tu turno.</div>}
+        {ms.hand.P.length ? ms.hand.P.map((c, i) => card(c, true, i)) : <div className="text-[11px] text-slate-500">{g.cfg.film ? 'Circe robará al empezar su turno.' : 'Robarás al empezar tu turno.'}</div>}
         {g.cfg.secFill && ms.secMode === 'tactical' && ms.hand.P.length > 0 && ms.hand.P.length < 2 && (
-          <div className="rounded border border-dashed border-white/15 px-2 py-1 text-[11px] text-slate-500">＋ {2 - ms.hand.P.length} carta nueva al empezar tu próximo turno (siempre tienes 2)</div>
+          <div className="rounded border border-dashed border-white/15 px-2 py-1 text-[11px] text-slate-500">＋ {2 - ms.hand.P.length} carta nueva al empezar {g.cfg.film ? 'su' : 'tu'} próximo turno (siempre {g.cfg.film ? 'tiene' : 'tienes'} 2)</div>
         )}
       </div>
       {ch && (
@@ -1303,7 +1310,7 @@ function MissionPanel({ g }: { g: Game }) {
         </div>
       )}
       {pending.length > 0 && <div className="mb-2 text-[11px] text-purple-200">Acciones en curso: {pending.map((a) => `${g.units[a.unit]?.name} (${a.key})`).join(' · ')}</div>}
-      <div className="mb-1 text-[11px] font-bold uppercase text-blue-300">Secundarias del rival</div>
+      <div className="mb-1 text-[11px] font-bold uppercase text-blue-300">{g.cfg.film ? 'Secundarias del Cogitador' : 'Secundarias del rival'}</div>
       <div className="flex flex-col gap-1">{ms.hand.E.length ? ms.hand.E.map((c, i) => card(c, false, i)) : <div className="text-[11px] text-slate-500">—</div>}</div>
       {ms.scored.length > 0 && (
         <details className="mt-2 text-[11px] text-slate-400">
@@ -1313,7 +1320,7 @@ function MissionPanel({ g }: { g: Game }) {
             .reverse()
             .map((x, i) => (
               <div key={i} className={x.side === 'P' ? 'text-red-200' : 'text-blue-200'}>
-                R{x.round} · {x.side === 'P' ? 'Tú' : 'Rival'} +{x.vp} · {x.text}
+                R{x.round} · {x.side === 'P' ? (g.cfg.film ? 'Circe' : 'Tú') : g.cfg.film ? 'Cogitador' : 'Rival'} +{x.vp} · {x.text}
               </div>
             ))}
         </details>
