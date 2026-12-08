@@ -52,6 +52,7 @@ export interface BattleConfig {
   altDeploy?: boolean; // despliegue alterno, una unidad cada bando por turno (partidas antiguas: no)
   codex11?: boolean; // códice de 11ª: perfiles nuevos, Pacto Oscuro antes de atacar, Combat Doctrines y destacamentos del rival (partidas antiguas: no)
   modelRange?: boolean; // cada miniatura mide su alcance: las armas de las que no llegan no disparan (partidas antiguas: no)
+  eFallback?: boolean; // el Cogitador no pierde disparos ni cargas si su blanco ya ha caído (partidas antiguas: se quedaba quieto)
   aiSurrender?: boolean; // DeepSeek decide si se rinde al empezar las rondas 4 y 5 (partidas antiguas: regla fija)
   freeForm?: boolean; // colocación libre de cada miniatura (coherencia de 11ª, nunca encima de un muro)
   chargeWrap?: boolean; // una carga con el camino recto tapado rodea al blanco hasta quedar trabada

@@ -2641,9 +2641,18 @@ function* enemyTurn(g: Game): Flow {
           continue;
         }
       }
-      const t = pick.startsWith('shoot:') ? pick.slice(6) : null;
+      let t = pick.startsWith('shoot:') ? pick.slice(6) : null;
+      // apuntar a un personaje unido es disparar a su escuadra
+      if (t && battle().cfg.eFallback && g.units[t]?.alive > 0) t = squadOf(g, t);
       if (!t || !g.units[t] || g.units[t].alive <= 0 || !canSee(g, id, t) || !weaponsInRange(g, id, t, 'RANGED').length) {
         if (why && pick === 'none') yield { say: `${unitName(id)} no dispara. 🧠 ${why}`, focus: [id], mood: 'pensando' };
+        // su blanco ya ha caído (o DeepSeek no la nombró): dispara al mejor blanco que tenga, como hace Circe
+        const alt = battle().cfg.eFallback && pick !== 'none' ? aiShootTarget(g, id) : null;
+        if (!alt) continue;
+        if (t) yield { say: `${unitName(t)} ya ha caído o no está a tiro: ${unitName(id)} dispara a ${unitName(alt)}.`, focus: [id, alt], mood: 'preocupado' };
+        t = alt;
+        yield* enemyShot(g, id, t, why);
+        if (checkWipe(g)) return;
         continue;
       }
       // reparto de fuego: cada tipo de arma a su blanco (lo que no se reparte va al blanco de la unidad)
@@ -2767,8 +2776,17 @@ function* enemyCharges(g: Game, brain: boolean): Generator<Step, void, Answer> {
       for (const id of squads(g, 'E')) {
         const pick = cPlan.o[id] ?? '';
         if (!pick.startsWith('charge:') || g.units[id].alive <= 0 || isEngaged(g, id)) continue;
-        const t = pick.slice(7);
-        if (!g.units[t] || g.units[t].alive <= 0 || squadEdge(g, id, t) > chargeRange(g)) continue;
+        let t = pick.slice(7);
+        if (battle().cfg.eFallback && g.units[t]?.alive > 0) t = squadOf(g, t);
+        if (!g.units[t] || g.units[t].alive <= 0 || squadEdge(g, id, t) > chargeRange(g)) {
+          // su blanco ya ha caído: carga contra la mejor alternativa a su alcance, si hay alguna razonable
+          if (!battle().cfg.eFallback) continue;
+          const cands = squads(g, 'P').filter((x) => squadEdge(g, id, x) <= chargeRange(g));
+          const alt = cands.sort((a, b) => unitValue(b) * chargeP(g, chargeNeeded(g, id, b)) - unitValue(a) * chargeP(g, chargeNeeded(g, id, a)))[0];
+          if (!alt || chargeP(g, chargeNeeded(g, id, alt)) < 0.17) continue;
+          yield { say: `${unitName(t)} ya no está: ${unitName(id)} carga contra ${unitName(alt)}.`, focus: [id, alt], mood: 'preocupado' };
+          t = alt;
+        }
         const why = say1(cPlan.why[id]);
         if (why) yield { say: `${unitName(id)} se lanza a por ${unitName(t)}. 🧠 ${why}`, focus: [id, t], arrows: [{ from: id, to: t, kind: 'charge' }], mood: 'preocupado' };
         const ok = yield* chargeRoll(g, 'E', id, t, false);
