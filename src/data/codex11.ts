@@ -625,8 +625,54 @@ const W = (id: string, name: string, type: 'RANGED' | 'MELEE', range: number, a:
   abilities,
 });
 
-/** Armas de 11ª (equipo por defecto) del ejército Ultramarines. */
-export function sm11Weapons(id: string, models: number): { ranged: WeaponProfile[]; melee: WeaponProfile[] } | null {
+/**
+ * Equipo pesado del Cogitador (cfg.smKit): opciones de equipo de las fichas de 11ª (Wahapedia) para que la lista
+ * pueda perforar blindaje. Gratis salvo el Cyclone (+10 pts): la lista pasa de 995 a 1005 pts.
+ * Intercessors: 1 lanzagranadas por cada 5 (krak) y martillo trueno del sargento. Terminators: Cyclone Missile
+ * Launcher (krak) además del bólter de asalto. Eradicators: 1 multi-melta por cada 3. Vanguard: 2 pistolas de
+ * plasma por cada 5 y martillo trueno del sargento.
+ */
+function sm11Kit(id: string, models: number): { ranged: WeaponProfile[]; melee: WeaponProfile[] } | null {
+  const per5 = Math.max(1, Math.floor(models / 5));
+  switch (id) {
+    case 'en_sm_intercessors':
+      return {
+        ranged: [
+          W(`${id}_bolt_rifle`, 'Bolt rifle (saturation)', 'RANGED', 24, 2, 3, 5, -1, 1, models, ['ASSAULT', 'RAPID_FIRE_1']),
+          W(`${id}_krak`, 'Grenade launcher (krak)', 'RANGED', 24, 1, 3, 10, -2, 3, per5, ['RAPID_FIRE_1']),
+          W(`${id}_leader_heavy_bolt_pistol`, 'Captain: heavy bolt pistol', 'RANGED', 18, 1, 2, 5, -1, 1, 1, ['CLOSE_QUARTERS']),
+        ],
+        melee: [
+          W(`${id}_fists`, 'Knives and fists', 'MELEE', 0, 3, 3, 5, 0, 1, Math.max(1, models - 1)),
+          W(`${id}_hammer`, 'Thunder hammer (sargento)', 'MELEE', 0, 3, 4, 8, -2, 3, 1, ['DEVASTATING_WOUNDS']),
+          W(`${id}_leader_mc_power_weapon`, 'Captain: master-crafted power weapon', 'MELEE', 0, 6, 2, 6, -2, 2, 1),
+        ],
+      };
+    case 'en_sm_terminators':
+      return {
+        ranged: [W(`${id}_storm_bolter`, 'Storm bolter', 'RANGED', 24, 2, 3, 5, -1, 1, models, ['RAPID_FIRE_2']), W(`${id}_cyclone`, 'Cyclone missile launcher (krak)', 'RANGED', 36, 2, 3, 10, -2, 'D3+3', 1)],
+        melee: [W(`${id}_power_fist`, 'Power fist', 'MELEE', 0, 3, 3, 8, -2, 2, models)],
+      };
+    case 'en_sm_eradicators':
+      return {
+        ranged: [W(`${id}_melta`, 'Melta rifle', 'RANGED', 18, 1, 3, 9, -4, 'D6', Math.max(1, models - 1), ['HEAVY', 'MELTA_2']), W(`${id}_multimelta`, 'Multi-melta', 'RANGED', 18, 2, 4, 9, -4, 'D6', 1, ['HEAVY', 'MELTA_2'])],
+        melee: [W(`${id}_ccw`, 'Close combat weapon', 'MELEE', 0, 3, 3, 4, 0, 1, models)],
+      };
+    case 'en_sm_vanguard':
+      return {
+        ranged: [W(`${id}_hbp`, 'Heavy bolt pistol', 'RANGED', 18, 1, 3, 5, -1, 1, Math.max(1, models - 2 * per5), ['CLOSE_QUARTERS']), W(`${id}_plasma`, 'Plasma pistol', 'RANGED', 12, 1, 3, 7, -2, 1, 2 * per5, ['CLOSE_QUARTERS'])],
+        melee: [W(`${id}_mcpw`, 'Master-crafted power weapon', 'MELEE', 0, 3, 3, 5, -2, 2, Math.max(1, models - 1)), W(`${id}_hammer`, 'Thunder hammer (sargento)', 'MELEE', 0, 3, 4, 8, -2, 3, 1, ['DEVASTATING_WOUNDS'])],
+      };
+  }
+  return null;
+}
+
+/** Armas de 11ª (equipo por defecto, o el pesado con kit) del ejército Ultramarines. */
+export function sm11Weapons(id: string, models: number, kit = false): { ranged: WeaponProfile[]; melee: WeaponProfile[] } | null {
+  if (kit) {
+    const k = sm11Kit(id, models);
+    if (k) return k;
+  }
   switch (id) {
     case 'en_sm_intercessors':
       return {

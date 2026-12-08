@@ -15,7 +15,7 @@ export const TRAINING_SCENARIOS: TrainingScenario[] = [
     deploymentMap: 'Hammer and Anvil',
     difficulty: 'Estándar',
     tacticalBrief:
-      'Ejército completo de 995 pts: Captain + 10× Intercessors (R5 Sv3+ H2) en centro, 5× Terminators, 3× Eradicators, 5× Vanguard Veterans Jump Pack y Gladiator Lancer.',
+      'Ejército completo de 1005 pts: Captain + 10× Intercessors (R5 Sv3+ H2, 2 lanzagranadas krak y martillo trueno) en centro, 5× Terminators con Cyclone, 3× Eradicators con multi-melta, 5× Vanguard Veterans Jump Pack (2 pistolas de plasma y martillo trueno) y Gladiator Lancer.',
     rulesHighlight11th:
       'Mapa oficial Hammer and Anvil (60"×44"). Prueba el +1 FP sobre los 5 objetivos y Stabilisation Talons contra Intercessors cubiertos en ruinas 12"×6".',
     recommendedUnitIds: ['havocs', 'legionaries', 'lord_discordant'],

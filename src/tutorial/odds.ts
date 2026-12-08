@@ -14,8 +14,8 @@ const EPS = 1e-12;
 
 function diceDist(e: DiceExpr): Dist {
   if (typeof e === 'number') return Array.from({ length: e + 1 }, (_, i) => (i === e ? 1 : 0));
-  const sides = e === 'D3' ? 3 : 6;
-  const plus = e === 'D6+1' ? 1 : e === 'D6+2' ? 2 : e === 'D6+3' ? 3 : 0;
+  const sides = e === 'D3' || e === 'D3+3' ? 3 : 6;
+  const plus = e === 'D6+1' ? 1 : e === 'D6+2' ? 2 : e === 'D6+3' || e === 'D3+3' ? 3 : 0;
   const d: Dist = new Array(sides + plus + 1).fill(0);
   for (let v = 1; v <= sides; v++) d[v + plus] += 1 / sides;
   return d;

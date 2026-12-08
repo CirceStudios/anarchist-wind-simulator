@@ -237,7 +237,7 @@ export function weaponsOf(u: Unit, type: 'RANGED' | 'MELEE', o: WeaponOpts = {})
     });
   } else {
     const e = enemyOf(u.id);
-    const ws = (smArmy() && sm11Weapons(e.id, e.modelsCount)) || getEnemyUnitWeapons(e);
+    const ws = (smArmy() && sm11Weapons(e.id, e.modelsCount, !!battle().cfg.smKit)) || getEnemyUnitWeapons(e);
     list = [...ws.ranged, ...ws.melee].filter((w) => !w.id.includes('leader') || u.leaderAlive);
     if (e.leaderProfile) {
       body = bodyguards(u);

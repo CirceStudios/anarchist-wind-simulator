@@ -54,6 +54,7 @@ export interface BattleConfig {
   modelRange?: boolean; // cada miniatura mide su alcance: las armas de las que no llegan no disparan (partidas antiguas: no)
   eFallback?: boolean; // el Cogitador no pierde disparos ni cargas si su blanco ya ha caído (partidas antiguas: se quedaba quieto)
   engage2?: boolean; // alcance de trabado de 11ª: 2" (partidas antiguas: 1")
+  smKit?: boolean; // el Cogitador lleva el equipo pesado de sus fichas (lanzagranadas, Cyclone, multi-melta, plasma, martillos)
   aiSurrender?: boolean; // DeepSeek decide si se rinde al empezar las rondas 4 y 5 (partidas antiguas: regla fija)
   freeForm?: boolean; // colocación libre de cada miniatura (coherencia de 11ª, nunca encima de un muro)
   chargeWrap?: boolean; // una carga con el camino recto tapado rodea al blanco hasta quedar trabada
