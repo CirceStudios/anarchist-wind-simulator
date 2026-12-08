@@ -929,8 +929,8 @@ export function planAttack(g: Game, id: string, target: string, type: 'RANGED' |
     notes.push('Walking Fortress (Gravis Linebreaker): pierde Heavy y +1 al impactar tras mover');
   }
   if (type === 'RANGED' && bigGuns(g, id) && isEngaged(g, id)) {
-    mods.hitMod = Math.max(-1, (mods.hitMod ?? 0) - 1);
-    notes.push('Big Guns Never Tire: dispara trabado en combate, con −1 al impactar');
+    mods.bigGuns = true;
+    notes.push(`Big Guns Never Tire: dispara trabado en combate, con −1 al impactar${weapons.some((w) => w.abilities.includes('CLOSE_QUARTERS')) ? ' (las pistolas, sin penalización)' : ''}`);
   }
   if (weapons.some((w) => w.name.includes('Melta +2'))) notes.push('Melta: +2 al daño a media distancia');
   if (o.precision) notes.push(`Precision: los ataques van directos a ${leaderName(target)}`);

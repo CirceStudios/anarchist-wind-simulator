@@ -45,8 +45,16 @@ export interface TargetProfile {
   currentWounds?: number; // heridas que le quedan a la miniatura ya dañada
 }
 
+/** Modificador al impactar de un arma: el general más Big Guns (las pistolas, CLOSE_QUARTERS, quedan libres), con tope ±1. */
+export function hitModOf(w: WeaponProfile, m: AttackMods): number {
+  if (w.abilities.includes('IGNORES_HIT_MODS') || w.abilities.includes('IGNORES_COVER')) return 0;
+  const base = m.hitMod ?? 0;
+  return m.bigGuns && !w.abilities.includes('CLOSE_QUARTERS') ? Math.max(-1, Math.min(1, base - 1)) : base;
+}
+
 export interface AttackMods {
   hitMod?: number; // +1 / -1 al impactar (el 6 siempre impacta y el 1 siempre falla)
+  bigGuns?: boolean; // Big Guns Never Tire: −1 al impactar salvo pistolas (CLOSE_QUARTERS en 11ª)
   cover?: boolean; // Beneficio de Cobertura: +1 a la salvación por armadura
   apBonus?: number; // +1 = mejor FP (Asalto a Objetivos)
   apPenalty?: number; // Unfailingly Obdurate del defensor
@@ -220,10 +228,10 @@ function resolveAttack(spec: AttackSpec): RollResult {
       hintsHit.push(`${w.name}: impacta solo (Torrent)`);
       continue;
     }
-    const hmHint = w.abilities.includes('IGNORES_HIT_MODS') || w.abilities.includes('IGNORES_COVER') ? 0 : m.hitMod ?? 0;
+    const hmHint = hitModOf(w, m);
     hintsHit.push(`${w.name}: ${Math.max(2, Math.min(6, w.skill - hmHint))}+${hmHint > 0 ? ' (+1 Heavy)' : hmHint < 0 ? ' (-1)' : ''}`);
     for (let i = 0; i < attacks; i++) {
-      const hm = w.abilities.includes('IGNORES_HIT_MODS') || w.abilities.includes('IGNORES_COVER') ? 0 : m.hitMod ?? 0;
+      const hm = hitModOf(w, m);
       const hits = (v: number) => v === 6 || (v !== 1 && v + hm >= (w.skill ?? 7));
       let r = rollD6();
       let rerolled = false;

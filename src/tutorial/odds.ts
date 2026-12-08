@@ -5,7 +5,7 @@
 // No usa Math.random: los números no bailan y no alteran la partida.
 import { requiredWoundRoll } from '../engine/combatEngine';
 import { DiceExpr, WeaponProfile } from '../types/warhammer';
-import { AttackMods, TargetProfile } from './dice';
+import { AttackMods, TargetProfile, hitModOf } from './dice';
 
 /** Distribución discreta: índice = valor, contenido = probabilidad. */
 type Dist = number[];
@@ -97,7 +97,7 @@ const K = 1000;
 function weaponModel(w: WeaponProfile, t: TargetProfile, m: AttackMods): WeaponModel {
   // ── impactar ──
   const torrent = w.skill === null;
-  const hm = w.abilities.includes('IGNORES_HIT_MODS') || w.abilities.includes('IGNORES_COVER') ? 0 : m.hitMod ?? 0;
+  const hm = hitModOf(w, m);
   const hits = (v: number) => v === 6 || (v !== 1 && v + hm >= (w.skill ?? 7));
   const hitFace = torrent ? [] : finalDie(hits, (v) => !!m.rerollHits || (!!m.rerollHitOnes && v === 1));
   let pHit = 0;
