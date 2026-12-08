@@ -23,6 +23,9 @@ import { attackOdds } from '../tutorial/odds';
 import ResolutionRoom, { BANNER_ART, loadSpeed, saveSpeed, Speed } from './ResolutionRoom';
 import { DiceTray } from '../tutorial/TutorialMode';
 import { BattleConfig, battle, commanderFor, DEFAULT_CONFIG, LOADOUT_OPTIONS, MAPS, SCENARIOS } from './battle';
+import { ArmyBuilder } from './ArmyBuilder';
+import { cargarListas } from './listasGuardadas';
+import { LISTAS_BASE, puntosLista, validarLista, type Lista } from '../data/catalogo/listas';
 import { Chronicle, DEFAULT_NAMES, fame, loadChronicle, nextMission, recordBattle, saveChronicle, BattleRecord } from './chronicle';
 import { actionsFor, analysis, Answer, Step, whyNoShot } from './flow';
 import { BoardLayers, Datasheet, ExamCard, Heatmap, LayerBar, LayerKey, PhaseBar, SightLines, Timeline } from './Teach';
@@ -348,6 +351,14 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
       const vets = mergeVets(cfg.vets, vetsForBattle());
       if (vets) cfg.vets = vets;
     } else delete cfg.vets;
+    // las listas del creador de ejércitos son para la partida libre: la Cruzada juega tu ejército real y la película, el de siempre
+    if (cfg.crusade || cfg.film) {
+      delete cfg.listaP;
+      delete cfg.listaE;
+    }
+    if (cfg.listaE?.id === LISTAS_BASE.cogitador.id) cfg.listaE = LISTAS_BASE.cogitador; // la base, siempre al día
+    if (cfg.listaP && validarLista(cfg.listaP).length) delete cfg.listaP;
+    if (cfg.listaE && validarLista(cfg.listaE).length) delete cfg.listaE;
     setVerdict(null);
     setVetNotes([]);
     setCrusadeNotes([]);
@@ -1576,6 +1587,48 @@ function Setup({
   const cmd = commanderFor(sc.faction);
   const section = 'mb-2 font-display text-sm font-bold uppercase tracking-wider text-slate-300';
   const [expediente, setExpediente] = useState(false);
+  const [builder, setBuilder] = useState<{ initial?: Lista } | null>(null);
+  const [listas, setListas] = useState<Lista[]>(cargarListas);
+  const smRival = sc.faction === 'Space Marines';
+  const closeBuilder = () => {
+    const ls = cargarListas();
+    setListas(ls);
+    setBuilder(null);
+    // si la lista elegida ha cambiado o se ha borrado, la configuración se pone al día
+    const fresh = (x?: Lista) => (x && x.id.startsWith('base_') ? x : x ? ls.find((y) => y.id === x.id) : undefined);
+    const p = fresh(config.listaP);
+    const e = fresh(config.listaE);
+    if (p !== config.listaP || e !== config.listaE) {
+      const c = { ...config };
+      if (p) c.listaP = p;
+      else delete c.listaP;
+      if (e) c.listaE = e;
+      else delete c.listaE;
+      setConfig(c);
+    }
+  };
+  const pickList = (k: 'listaP' | 'listaE', x?: Lista) => {
+    const c = { ...config };
+    if (x) c[k] = x;
+    else delete c[k];
+    setConfig(c);
+  };
+  const listBtn = (k: 'listaP' | 'listaE', x: Lista | undefined, label: string, sub: string) => {
+    const errs = x ? validarLista(x) : [];
+    const sel = x ? config[k]?.id === x.id : !config[k];
+    return (
+      <button
+        key={x?.id ?? 'serie'}
+        disabled={errs.length > 0}
+        onClick={() => pickList(k, x)}
+        title={errs.length ? `No se puede jugar todavía:\n${errs.join('\n')}` : sub}
+        className={`rounded-lg border px-3 py-1.5 text-left disabled:opacity-40 ${sel ? 'border-red-500 bg-red-950/50' : 'border-white/10 hover:bg-white/5'}`}
+      >
+        <div className="text-sm font-bold">{label}</div>
+        <div className="truncate text-[11px] text-slate-400">{errs.length ? `⚠ ${errs.length} problema(s): ábrela en el creador` : sub}</div>
+      </button>
+    );
+  };
   return (
     <div className="min-h-screen bg-[#140A0B] px-4 py-8 text-slate-100">
       <div className="mx-auto max-w-6xl">
@@ -1632,6 +1685,7 @@ function Setup({
         </div>
 
         {expediente && <Expediente onClose={() => setExpediente(false)} />}
+        {builder && <ArmyBuilder initial={builder.initial} onClose={closeBuilder} />}
         {saved && (
           <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-amber-500/40 bg-amber-950/30 p-4">
             <div className="flex-1">
@@ -1676,7 +1730,17 @@ function Setup({
                   </button>
                 ))}
               </div>
-              <div className="mt-2 text-xs text-slate-400">{sc.tacticalBrief}</div>
+              {smRival && (
+                <div className="mt-3">
+                  <div className="mb-1 text-xs text-slate-400">Lista del Cogitador</div>
+                  <div className="grid gap-1.5 sm:grid-cols-2">
+                    {listBtn('listaE', undefined, 'La del escenario', 'Su ejército de siempre, con el equipo pesado de 11ª')}
+                    {listBtn('listaE', LISTAS_BASE.cogitador, 'Lista base 11ª', `${LISTAS_BASE.cogitador.name} · ${puntosLista(LISTAS_BASE.cogitador)} pts · con Hellblasters`)}
+                    {listas.filter((x) => x.faction === 'sm').map((x) => listBtn('listaE', x, x.name, `Tu lista · ${puntosLista(x)} pts`))}
+                  </div>
+                </div>
+              )}
+              <div className="mt-2 text-xs text-slate-400">{config.listaE && smRival ? `Juega «${config.listaE.name}» (${puntosLista(config.listaE)} pts).` : sc.tacticalBrief}</div>
             </div>
 
             <BrainSetup config={config} setConfig={setConfig} />
@@ -1702,8 +1766,18 @@ function Setup({
             <MissionSetup config={config} setConfig={setConfig} />
 
             <div className="rounded-xl border border-white/10 bg-black/30 p-4">
-              <div className={section}>Tu lista</div>
-              {LOADOUT_OPTIONS.map((grp) => (
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <div className={section}>Tu lista</div>
+                <button onClick={() => setBuilder({ initial: config.listaP })} className="rounded-lg border border-red-500/60 bg-red-950/60 px-3 py-1 text-sm font-bold text-red-200 hover:bg-red-900">
+                  🛠 Creador de ejércitos
+                </button>
+              </div>
+              <div className="mb-3 grid gap-1.5 sm:grid-cols-2">
+                {listBtn('listaP', undefined, 'The Anarchist Wind (de serie)', 'Tu ejército de siempre, con el equipo que elijas abajo')}
+                {listas.filter((x) => x.faction === 'csm').map((x) => listBtn('listaP', x, x.name, `Tu lista · ${puntosLista(x)} pts · ${x.units.length} unidades`))}
+              </div>
+              {config.listaP && <div className="mb-2 text-xs text-slate-400">El equipo de cada unidad sale de la lista: las opciones de abajo solo valen para el ejército de serie.</div>}
+              {!config.listaP && LOADOUT_OPTIONS.map((grp) => (
                 <div key={grp.group} className="mb-2">
                   <div className="mb-1 text-xs text-slate-400">{grp.label}</div>
                   <div className="flex flex-wrap gap-1.5">

@@ -84,11 +84,26 @@ Pendientes que salieron en la fase C:
 - [ ] Ficha genérica: el tablero ya oculta la foto que falta; revisar la Sala de Resolución y el panel de unidad.
 - [ ] La IA del motor tiene preferencias por id (Possessed, Lord Discordant, Terminators): generalizarlas por rol.
 
-### Fase D · Pantalla de creación (jugador)
-- [ ] Elegir facción, destacamento y límite de puntos; añadir fichas, tamaños, equipo, líderes y mejoras.
-- [ ] Barra de puntos, validación en vivo y vista de la ficha de cada unidad.
-- [ ] Guardar, cargar, duplicar y borrar listas; usarlas en Escaramuza.
-- [ ] Elegir el rival: lista fija del escenario o lista que forme DeepSeek.
+### Fase D · Pantalla de creación (hecha, 2026-12-08 · `src/play/ArmyBuilder.tsx`)
+- [x] 🛠 Creador de ejércitos en la partida libre: facción (Caos para ti; Space Marines para el Cogitador), formato,
+      destacamentos, fichas por rol con buscador, tamaños, equipo por opciones, Señor de la Guerra, personajes unidos y
+      mejoras.
+- [x] Barra de puntos y de DP, validación en vivo (problemas en la unidad y en la columna derecha) y ficha completa
+      (perfil, armas con el equipo elegido, habilidades, reglas, a quién puede unirse, enlace a Wahapedia).
+- [x] Retrato: la foto de la miniatura si existe; si no, ficha con iniciales.
+- [x] Guardar, abrir, duplicar y borrar listas (`aw-listas-v1` en el navegador); copiar tu Anarchist Wind o la del
+      Cogitador como punto de partida.
+- [x] En la partida libre: elegir tu ejército (de serie o una lista tuya válida) y la del Cogitador (la del escenario,
+      la base de 11ª o una lista tuya de Marines). La Cruzada y la película no usan listas.
+- [x] Etiquetas de equipo traducidas (los nombres de armas siguen en inglés, como en el resto del simulador).
+- [x] Probado en el navegador: crear, guardar, elegir y jugar una partida completa sin errores.
+
+Pendientes que salieron en la fase D:
+- [ ] Las unidades reutilizadas de tu ejército conservan sus reglas fijas del simulador aunque la lista no lleve la
+      mejora (p. ej. Mark of the Hound del Master of Executions): atarlas a la mejora elegida en la lista.
+- [ ] Opción «que la forme DeepSeek» para el rival (fase E).
+- [ ] Exportar/importar listas como texto para compartirlas.
+- [ ] Botón de «comprobar contra el Cogitador» (simulación rápida motor contra motor con la lista).
 
 ### Fase E · DeepSeek forma su ejército
 - [ ] Pregunta `aiAsk` de formación (catálogo, presupuesto, mapa, misión y rival) para el Cogitador y para Circe;

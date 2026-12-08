@@ -318,3 +318,32 @@ export function costeUnidad(f: Ficha, models: number, picks: Eleccion[] = []): n
   const extra = picks.reduce((s, p) => s + (f.options?.choices.find((c) => c.id === p.option)?.points ?? 0) * p.models, 0);
   return size.points + extra;
 }
+
+/** Las etiquetas de equipo vienen en inglés de Wahapedia: se traduce todo salvo los nombres de las armas. */
+export function etiquetaES(label: string): string {
+  return label
+    .replace(/^Any number:/, 'Las que quieras:')
+    .replace(/^All models:/, 'Todas las miniaturas:')
+    .replace(/^Any ([\w-]+):/, 'Cualquier $1:')
+    .replace(/^Per (\d+) models, up to (\d+):/, 'Hasta $2 de cada $1:')
+    .replace(/^Per (\d+) models, 1:/, '1 de cada $1:')
+    .replace(/^(\d+) per (\d+) models:/, '$1 de cada $2:')
+    .replace(/^Up to (\d+) per (\d+) models:/, 'Hasta $1 de cada $2:')
+    .replace(/^Per Helbrute fist:/, 'Por cada puño de Helbrute:')
+    .replace(/^Up to (\d+):/, 'Hasta $1:')
+    .replace(/^One ([\w-]+):/, 'Un $1:')
+    .replace(/^Aspiring Champion:/, 'Campeón aspirante:')
+    .replace(/^Cultist Champion:/, 'Campeón cultista:')
+    .replace(/^Champion:/, 'Campeón:')
+    .replace(/^Sergeant:/, 'Sargento:')
+    .replace(/^Add (\d+) /, 'Añade $1 ')
+    .replace(/^Both /, 'Los dos ')
+    .replace(/ instead of /g, ' en vez de ')
+    .replace(/ replaced with /g, ' → ')
+    .replace(/ to (?=[A-Z])/g, ' → ')
+    .replace(/\(only with ([^)]+)\)/g, '(solo con $1)')
+    .replace(/\(\+(\d+) pts each\)/g, '(+$1 pts cada uno)')
+    .replace(/\(no duplicates\)/g, '(sin repetir)')
+    .replace(/ or /g, ' o ')
+    .replace(/ and /g, ' y ');
+}
