@@ -39,6 +39,7 @@ import {
   hazard,
   planAttack,
   isEngaged,
+  bigGuns,
   isVehicle,
   keywordsOf,
   leaderName,
@@ -147,9 +148,12 @@ export const chargeP = (g: Game, n: number) => (g.ms.twist === 'bloodlust' ? p3d
 
 /** A quién puede disparar una unidad trabada (Point Blank) o null si no está trabada. */
 function engagedShooting(g: Game, id: string): string[] | null {
-  if (!isEngaged(g, id)) return null;
+  if (!isEngaged(g, id) || bigGuns(g, id)) return null;
   return g.ms.twist === 'blank' ? engagedWith(g, id) : [];
 }
+
+/** Trabada y sin poder disparar (los vehículos y monstruos sí pueden: Big Guns Never Tire). */
+const lockedOut = (g: Game, id: string) => isEngaged(g, id) && g.ms.twist !== 'blank' && !bigGuns(g, id);
 
 const busyWithAction = (g: Game, id: string) => g.ms.actions.some((a) => a.unit === id && a.round === g.round);
 
@@ -360,7 +364,7 @@ export function actionsFor(g: Game, sel: string): Action[] {
     const trabada = engagedShooting(g, id);
     if (!u.shot && (!u.fellBack || u.pivotal) && (trabada === null || trabada.length > 0)) {
       if (rangedTargets(g, id).length)
-        out.push({ id: 'shoot', label: '🎯 Disparar', hint: trabada ? 'Point Blank: solo contra quien te traba, sin armas [BLAST]' : 'arma por arma, cada una a su blanco' });
+        out.push({ id: 'shoot', label: '🎯 Disparar', hint: trabada ? 'Point Blank: solo contra quien te traba, sin armas [BLAST]' : bigGuns(g, id) && isEngaged(g, id) ? 'Big Guns Never Tire: dispara aunque esté trabado, con −1 al impactar' : 'arma por arma, cada una a su blanco' });
     }
     if (!u.shot && !u.fellBack && !isEngaged(g, id)) {
       const gren = members(g, id).some((m) => keywordsOf(m.id).includes('GRENADES'));
@@ -2535,7 +2539,7 @@ function* enemyTurn(g: Game): Flow {
     ? yield* askBrain(g, {
         phase: 'DISPARO',
         units: squads(g, 'E')
-          .filter((id) => !(isEngaged(g, id) && g.ms.twist !== 'blank'))
+          .filter((id) => !lockedOut(g, id))
           .map((id) => ({ id, name: unitName(id), options: shootOptions(g, id) }))
           .filter((x) => x.options.length > 1)
           .flatMap((x) => [x, ...splitEntries(g, x.id, 'E')]),
@@ -2544,7 +2548,7 @@ function* enemyTurn(g: Game): Flow {
     : null;
   if (sPlan?.arenga) yield { radio: `${voice()}: «${say1(sPlan.arenga)}»`, say: `${boss()} da la orden de fuego.`, mood: 'preocupado' };
   for (const id of squads(g, 'E')) {
-    if ((isEngaged(g, id) && g.ms.twist !== 'blank') || g.units[id].alive <= 0) continue;
+    if (lockedOut(g, id) || g.units[id].alive <= 0) continue;
     if (sPlan) {
       const pick = sPlan.o[id] ?? '';
       const why = say1(sPlan.why[id]);

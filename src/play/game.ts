@@ -612,6 +612,8 @@ export function engagedWith(g: Game, id: string): string[] {
 }
 
 export const isEngaged = (g: Game, id: string) => engagedWith(g, id).length > 0;
+/** Big Guns Never Tire: vehículos y monstruos disparan aunque estén trabados (con −1 al impactar). */
+export const bigGuns = (g: Game, id: string) => !!battle().cfg.bigGuns && isVehicle(id);
 
 export function inZone(p: Pos, side: Side): boolean {
   return isPositionInDeploymentZone(p, side === 'P' ? 'FRIENDLY' : 'ENEMY', battle().cfg.map);
@@ -925,6 +927,10 @@ export function planAttack(g: Game, id: string, target: string, type: 'RANGED' |
   if (type === 'RANGED' && attacker.side === 'E' && attacker.moved && !attacker.advanced && hasDet(g, 'gravis_lb') && isGravis(id, attacker.name)) {
     mods.hitMod = 1;
     notes.push('Walking Fortress (Gravis Linebreaker): pierde Heavy y +1 al impactar tras mover');
+  }
+  if (type === 'RANGED' && bigGuns(g, id) && isEngaged(g, id)) {
+    mods.hitMod = Math.max(-1, (mods.hitMod ?? 0) - 1);
+    notes.push('Big Guns Never Tire: dispara trabado en combate, con −1 al impactar');
   }
   if (weapons.some((w) => w.name.includes('Melta +2'))) notes.push('Melta: +2 al daño a media distancia');
   if (o.precision) notes.push(`Precision: los ataques van directos a ${leaderName(target)}`);
