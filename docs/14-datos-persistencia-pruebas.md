@@ -9,6 +9,7 @@
 | Archivo Táctico | `data/archivo.json` |
 | Sello de borrón | `data/reset.json` |
 | Partida libre en curso, repeticiones, crónica, memoria del Cogitador, películas | `localStorage` (`aw-*`) |
+| Listas del creador de ejércitos | `localStorage` (`aw-listas-v1`); la lista que se juega va dentro de la configuración de la partida |
 | Claves (DeepSeek, AWS) | `.env.local` (fuera de git, nunca en el navegador) |
 
 **`data/` es la partida real del jugador**: no son datos de prueba. Una pestaña abierta vuelve a subir su documento,
@@ -39,6 +40,8 @@ un sello nuevo.
 - Repeticiones: comparar el *digest* de partidas guardadas con el código viejo y el nuevo; las películas se
   verifican repitiéndolas sin interfaz.
 - Ojo: `pkill -f vite` mata también el propio shell (código 144).
+- Equilibrio del creador de ejércitos: `scripts/equilibrio.ts` (motor contra motor con listas aleatorias, sin red).
+  Para que el bando P juegue solo, la batería usa el modo película; sin él, P esperaría a un jugador.
 
 ## 14.5 Posibles actualizaciones
 

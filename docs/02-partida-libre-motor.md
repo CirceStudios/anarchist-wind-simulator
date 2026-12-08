@@ -23,12 +23,14 @@ se juega aquí) y como escenario del modo película.
 | `src/data/codex11.ts` | Códice de 11ª edición de las dos facciones (perfiles, doctrinas, destacamentos) |
 | `src/data/officialMaps.ts`, `scenarios.ts`, `crusadeMaps.ts` | Mapas oficiales simétricos, terreno y objetivos; mapas asimétricos de abordaje y asedio |
 | `src/data/anarchistWindArmy.ts`, `wargear.ts`, `siegeLegion.ts` | Ejército del jugador, equipo y la legión de asedio comprable en la Cruzada |
+| `src/data/catalogo/`, `src/play/listaBattle.ts` | Creador de ejércitos: catálogo de 11ª y listas que sustituyen a los ejércitos fijos (ver capítulo 16) |
 
 ## 2.3 Ciclo de la partida
 
 1. **Configuración**: ejército rival (Space Marines, orkos, necrones, tiránidos, piratas del vacío… hasta 10+
    escenarios), mapa (5 oficiales + mapas de Cruzada), dificultad, cerebro del rival (motor clásico o DeepSeek),
-   equipo del Lord Discordant, misión.
+   equipo del Lord Discordant, misión. Desde la fase D del creador de ejércitos, también tu lista (de serie o una
+   montada en el creador) y la del Cogitador (capítulo 16).
 2. **Despliegue**: el jugador coloca sus unidades en su zona y decide qué va a la Reserva (Deep Strike).
 3. **Rondas 1–5**, cada una con turno propio y turno rival. Fases: Mando → Movimiento → Disparo → Carga → Combate.
    - Mando: puntos de mando (PM), Pacto Oscuro y estratagemas de inicio.

@@ -27,6 +27,7 @@
 | 13 | [Interfaz, estética y sonido](13-interfaz-estetica-sonido.md) | Pantallas y paneles, estética rojinegra, fotos provisionales, cartas de unidad, BSO, intro cinemática |
 | 14 | [Datos, persistencia y pruebas](14-datos-persistencia-pruebas.md) | data/, ranuras, borrón, claves, convenciones de código, cómo probar sin tocar la partida real |
 | 15 | [Hoja de ruta e ideas nuevas](15-hoja-de-ruta-e-ideas.md) | Deuda pendiente, actualizaciones priorizadas y un banco de ideas nuevas |
+| 16 | [Creador de ejércitos](16-creador-de-ejercitos.md) | Catálogo de 11ª, reglas de construcción, motor con listas, pantalla del creador, DeepSeek forma ejércitos, partidas a 2000 y 3000, tono de las IAs, equilibrio |
 
 ## Cómo leer este documento
 

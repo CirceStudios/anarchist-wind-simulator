@@ -140,8 +140,16 @@ Pendientes de los formatos grandes:
 - [ ] La Cruzada sigue con el ejército real (sus legiones de 1000/2000/3000 no cambian la batalla).
 
 ### Fase F · Equilibrio, pruebas y documentación
-- [ ] Batería de partidas motor contra motor con listas variadas: vigilar que ningún bando gane siempre.
-- [ ] PDFs de datasheets (Diseño/) y `docs/` al día con el catálogo nuevo.
+- [x] Batería motor contra motor (`scripts/equilibrio.ts`) a 1000/2000/3000: el motor está equilibrado; la lista
+      base del Cogitador perdía por 65 puntos sin gastar (ahora 1000 justos con Scouts). Resultados en docs/16.
+- [x] Catálogo en PDF (`Diseño/Catálogo del creador de ejércitos (11ª).pdf`), capítulo 16 en docs/ y PDF de
+      especificaciones regenerado.
+
+Pendientes de la fase F:
+- [ ] Ampliar las muestras de 2000 y 3000 (pocas partidas: cada una de 3000 tarda unos 2 minutos).
+- [ ] Revisar por qué el motor favorece a las fichas de carga (Maulerfiend, Assault Terminators) y castiga a Bikers,
+      Vanguard y Redemptor.
+- [ ] Circe sigue ganando a la base del Cogitador 13–7 a 1000: valorar otro ajuste si se quiere un rival más duro.
 
 ---
 

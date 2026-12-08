@@ -32,7 +32,9 @@ RNG**. Si DeepSeek falla, hay alternativa local.
 - **Modo película** (`film.ts`, `FilmPanel.tsx`): Circe dirige a The Anarchist Wind y el Cogitador al Imperio.
   Cada una decide sus órdenes por fase con las opciones legales; las preguntas menores las contesta un piloto
   determinista (`autoPilot` en `flow.ts`). Se maldicen por el canal de vox, aprenden entre películas y cada batalla
-  queda en el registro con su grabación (se vuelve a ver sin llamar a DeepSeek).
+  queda en el registro con su grabación (se vuelve a ver sin llamar a DeepSeek). Desde diciembre de 2026 forman su
+  propio ejército antes de cada película y hablan sin formalidades: maldiciones originales, improperios cuando les va
+  mal y rencillas de películas anteriores (capítulo 16).
 - **2 contra 2:** en la Cruzada puede luchar a tu lado.
 - **Consejo de Circe** (`consejo.ts`): en la Cruzada hablas con ella de estrategia; ve el estado real de la galaxia.
 - **Misiones de Circe** (`galaxia/circemision.ts`): el código calcula qué misiones son realistas ahora (cercanas,

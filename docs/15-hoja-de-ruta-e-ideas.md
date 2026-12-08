@@ -13,6 +13,8 @@
 8. **Servidor en red local** expone los puentes de DeepSeek y Polly a cualquiera de la red.
 9. **Fotos pendientes** (ver `Diseño/Fotos necesarias.md`).
 10. **Voces neurales** bloqueadas por región en AWS.
+11. **Creador de ejércitos:** pendientes en `TODO.md` y en el capítulo 16 (SUPPORT del Cogitador, habilidades de
+    ficha sin efecto, reglas fijas atadas a mejoras, más destacamentos del Caos).
 
 ## 15.2 Actualizaciones priorizadas
 
