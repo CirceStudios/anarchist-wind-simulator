@@ -105,6 +105,7 @@ export interface Game {
   suppressed?: string[]; // Domination Fire: unidades de Circe con −1 al impactar hasta el siguiente turno del Imperio
   forEmperor?: string; // For the Emperor!: unidad con +1 OC hasta la siguiente fase de Mando del Imperio
   stratLog?: { n: number; side: Side; key: string; cp: number; unit?: string; round: number; phase: Phase }[]; // cada estratagema usada (para la pantalla que la explica)
+  enhancement?: 'champion' | 'reliquary'; // Terminator Storm Force: mejora que lleva el sargento de sus Terminators
   aiOrders?: Partial<Record<Side, { key: string; o: Record<string, string> }>>; // DeepSeek: órdenes de la fase en curso (reparto de fuego, combate, pactos)
   aiStrat?: Partial<Record<Side, { phase: string; asked: string[]; use: string[] }>>; // DeepSeek: estratagemas que decidió usar (o no) en la fase en curso
   detachments?: string[]; // 11ª: destacamentos del rival (los elige el Cogitador al empezar)

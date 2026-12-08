@@ -32,6 +32,18 @@ const AOC_DETS = ['gladius', 'assault_b', 'tactical_b', 'devastator_b'];
 
 export const SM_STRATS: SmStrat[] = [
   {
+    key: 'sm_gunship',
+    name: 'Gunship Extraction',
+    cp: 1,
+    dets: ['terminator_sf'],
+    phase: 'COMBATE',
+    when: 'theirs',
+    target: 'unit',
+    timing: 'Al final de la fase de Combate del rival, sobre una unidad TERMINATOR que no esté trabada',
+    effect: 'Una cañonera la recoge: vuelve a la Reserva estratégica y puede caer de nuevo por Deep Strike (a más de 9" de todo enemigo) en su próximo Movimiento.',
+    eligible: (g, id) => g.cfg.tsfFull === true && (kw(id, 'TERMINATOR') || /terminator/i.test(g.units[id].name)),
+  },
+  {
     key: 'sm_storm_dev',
     name: 'Storm of Devastation',
     cp: 1,
@@ -268,6 +280,10 @@ export function smAttack(g: Game, id: string, target: string, type: 'RANGED' | '
       if (gwm && doctrineOn(g, 'assault')) mods.apBonus = (mods.apBonus ?? 0) + 1;
       notes.push(`${gwm ? 'Gene-Wrought Might' : 'Might of Angels'}: [LANCE]${charged ? ' (+1 para herir: ha cargado)' : ' (sin efecto: no ha cargado)'}${gwm && doctrineOn(g, 'assault') ? ' y +1 FP (Assault Doctrine)' : ''}`);
     }
+    if (type === 'MELEE' && g.enhancement === 'champion' && (kw(id, 'TERMINATOR') || /terminator/i.test(att.name))) {
+      mods.lethal = true;
+      notes.push('Champion of the First Company: Lethal Hits en cuerpo a cuerpo');
+    }
     if (type === 'RANGED' && trigger(g, 'sm_merciless', id)) {
       mods.lethal = true;
       mods.sustained = true;
@@ -317,6 +333,14 @@ export function afterEnemyMove(g: Game): string | null {
   useStrat(g, 'E', 'sm_stand', 1);
   g.sticky = { ...(g.sticky ?? {}), [a.obj]: 'E' };
   return 'STAND UNYIELDING: el objetivo queda asegurado para el Imperio aunque sus unidades se marchen.';
+}
+
+/** Gunship Extraction: al final del Combate de Circe, si estaba preparada y la unidad no está trabada. Devuelve la unidad (ya pagada). */
+export function gunshipExtraction(g: Game): string | null {
+  if (!g.cfg.smStrats || !g.cfg.tsfFull) return null;
+  const a = g.smArmed?.find((x) => x.key === 'sm_gunship' && x.phase === stratKey(g));
+  if (!a?.unit || g.units[a.unit]?.alive <= 0 || g.units[a.unit].reserve || isEngaged(g, a.unit)) return null;
+  return fire(g, 'sm_gunship', a.unit) ? a.unit : null;
 }
 
 /** For the Emperor!: +1 OC por miniatura mientras dure (hasta la siguiente fase de Mando del Cogitador). */

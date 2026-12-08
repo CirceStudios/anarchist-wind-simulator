@@ -33,6 +33,7 @@ function armies(g: Game, side: Side) {
     }),
     combat_doctrine_activa: g.detachments ? (g.doctrine ? `${DOCTRINE_NAME[g.doctrine]}: sus unidades ${DOCTRINE_TEXT[g.doctrine]}` : 'ninguna') : undefined,
     doctrinas_ya_usadas: g.doctrineUsed && Object.keys(g.doctrineUsed).length ? Object.entries(g.doctrineUsed).map(([d, n]) => `${DOCTRINE_NAME[d as keyof typeof DOCTRINE_NAME]} ×${n}`) : undefined,
+    mejora_de_destacamento: g.enhancement ? (g.enhancement === 'champion' ? 'Champion of the First Company en los Terminators: Lethal Hits en cuerpo a cuerpo' : 'Corporeum Reliquary en los Terminators: pueden caer de la Reserva ya en la ronda 1') : undefined,
     marca_de_ejercito: g.oath ? `${battle().commander.mark} sobre ${unitName(g.oath)} (repite los impactos contra ella)` : undefined,
   };
   const caos = {

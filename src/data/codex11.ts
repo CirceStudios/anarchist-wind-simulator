@@ -278,7 +278,7 @@ export const SM_DOC: FactionDoc = {
         ['Corporeum Reliquary', '25 (Terminator)', 'En tu primer Movimiento puede hacer un ingress move.'],
       ],
       stratagems: [['Tactical Dreadnought Fortitude', '2', 'Disparo o Combate rival', 'Los ataques contra la unidad tienen -1 D.'], ['Merciless Veterans', '1', 'Disparo', '[LETHAL HITS] y [SUSTAINED HITS 1].'], ['Gunship Extraction', '1', 'Final del Combate rival', 'Un TERMINATOR no trabado vuelve a la reserva estratégica.']],
-      engine: 'Terminators: +1 a la carga.',
+      engine: 'Terminators: +1 a la carga. Mejora a elegir: Champion of the First Company (Lethal Hits en cuerpo a cuerpo) o Corporeum Reliquary (los Terminators en Reserva pueden caer ya en la ronda 1). Estratagemas: Fortitude (−1 al Daño contra ellos), Merciless Veterans (Lethal y Sustained al disparar) y Gunship Extraction (al final del Combate rival, un Terminator no trabado vuelve a la Reserva para caer de nuevo).',
     },
     {
       id: 'tacticus_af',

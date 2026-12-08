@@ -11,7 +11,7 @@ import { battle, boon, FRIENDLY_TEMPLATES } from './battle';
 
 const FRIENDLY_POINTS: Record<string, number> = Object.fromEntries(Object.values(FRIENDLY_TEMPLATES).map((u) => [u.id, u.points]));
 import * as Mi from './missions';
-import { afterEnemyMove, afterEnemyShot, armouredImpact, commandStrats, hasContempt, smOptions, SM_STRATS } from './smStrats';
+import { afterEnemyMove, afterEnemyShot, armouredImpact, commandStrats, gunshipExtraction, hasContempt, smOptions, SM_STRATS } from './smStrats';
 import { emit, tap } from './tap';
 import { DEFAULT_SM_DETACHMENTS, Doctrine, DOCTRINE_NAME, DOCTRINE_TEXT, detachmentDoc, doctrineUses, DP_BUDGET, isTacticus, legalDetachments, PLAYABLE_SM } from '../data/codex11';
 import {
@@ -1125,6 +1125,15 @@ function* fightPhase(g: Game, side: Side): Flow {
     yield* fight(id);
     if (checkWipe(g)) return;
   }
+  // Gunship Extraction (Terminator Storm Force): al final del Combate de Circe, una cañonera recoge a sus Terminators
+  if (side === 'P') {
+    const gx = gunshipExtraction(g);
+    if (gx) {
+      offTable(g, gx);
+      updateControl(g);
+      yield { title: `${voice()} · Gunship Extraction`, say: `GUNSHIP EXTRACTION: una cañonera recoge a ${unitName(gx)}. Vuelve a la Reserva estratégica y puede caer de nuevo por Deep Strike en su próximo Movimiento (a más de 9" de todo enemigo).`, mood: 'preocupado' };
+    }
+  }
   // Opportunistic Raiders: pega y retírate.
   if (side === 'P') {
     for (const id of squads(g, 'P')) {
@@ -1545,7 +1554,7 @@ function* alternateDeploy(g: Game, intro: Step): Flow {
   const eRes = enemyReserves(g).map(unitName);
   yield {
     title: 'Despliegue completo',
-    say: `Los dos ejércitos están sobre la mesa.${inRes.length ? ` En la Reserva del Caos: ${inRes.join(', ')}.` : ''}${eRes.length ? ` En la Reserva del Imperio: ${eRes.join(', ')} (pueden caer por Deep Strike desde la ronda 2).` : ''}`,
+    say: `Los dos ejércitos están sobre la mesa.${inRes.length ? ` En la Reserva del Caos: ${inRes.join(', ')}.` : ''}${eRes.length ? ` En la Reserva del Imperio: ${eRes.join(', ')} (pueden caer por Deep Strike desde la ronda 2${g.enhancement === 'reliquary' ? '; los Terminators, ya en la ronda 1 gracias a la Corporeum Reliquary' : ''}).` : ''}`,
     mood: 'emocionado',
     intensity: 0.3,
   };
@@ -1726,6 +1735,22 @@ function* chooseDetachments(g: Game): Flow {
   }
   if (!ids.length) ids = [...DEFAULT_SM_DETACHMENTS];
   g.detachments = ids;
+  // Terminator Storm Force: la mejora del sargento de sus Terminators
+  if (g.cfg.tsfFull && ids.includes('terminator_sf')) {
+    let pick: string | undefined;
+    if (deepseek())
+      pick = (yield* Mi.askAi(g, 'E', 'Mejora de Terminator Storm Force', [
+        {
+          id: '__mejora',
+          name: 'Mejora (Enhancement) para el sargento de tus Terminators',
+          options: [
+            { id: 'champion', label: 'Champion of the First Company: sus ataques cuerpo a cuerpo tienen Lethal Hits (cada 6 al impactar hiere solo): ideal contra Terminators, vehículos y monstruos' },
+            { id: 'reliquary', label: 'Corporeum Reliquary: si empiezan en la Reserva, pueden caer por Deep Strike ya en tu PRIMER Movimiento (ronda 1), no en la 2' },
+          ],
+        },
+      ], 'Elige la mejora pensando en el ejército de tu rival y en tu plan para los Terminators.'))?.__mejora;
+    g.enhancement = pick === 'reliquary' ? 'reliquary' : 'champion';
+  }
   g.doctrineUsed = {};
   const docs = ids.map((id) => detachmentDoc(id)!);
   const uses = doctrineUses(ids);
@@ -2361,7 +2386,8 @@ function* enemyTurn(g: Game): Flow {
         ];
     }
   const askUnits = Object.entries(mOpts).map(([id, os]) => ({ id, name: unitName(id), options: os.map(({ id: oid, label }) => ({ id: oid, label })) }));
-  const eRes = g.round >= 2 ? enemyReserves(g) : [];
+  // Corporeum Reliquary: los Terminators pueden hacer su ingress ya en la ronda 1
+  const eRes = g.round >= 2 ? enemyReserves(g) : g.enhancement === 'reliquary' ? enemyReserves(g).filter((id) => keywordsOf(id).includes('TERMINATOR') || /terminator/i.test(g.units[id].name)) : [];
   if (brain)
     for (const id of eRes)
       askUnits.push({

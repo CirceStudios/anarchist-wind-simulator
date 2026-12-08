@@ -52,6 +52,7 @@ export interface BattleConfig {
   altDeploy?: boolean; // despliegue alterno, una unidad cada bando por turno (partidas antiguas: no)
   codex11?: boolean; // códice de 11ª: perfiles nuevos, Pacto Oscuro antes de atacar, Combat Doctrines y destacamentos del rival (partidas antiguas: no)
   modelRange?: boolean; // cada miniatura mide su alcance: las armas de las que no llegan no disparan (partidas antiguas: no)
+  tsfFull?: boolean; // Terminator Storm Force completo: mejora (Champion / Reliquary) y Gunship Extraction (partidas antiguas: no)
   legionHits?: boolean; // Legionaries: repiten los 1 al impactar, todos si el blanco pisa objetivo (partidas antiguas: heridas)
   aiFull?: boolean; // DeepSeek decide también las cartas de misión, el combate, los pactos y el reparto de fuego por arma
   missionMarks?: boolean; // la Gamma de Marked for Death la elige quien roba la carta (partidas antiguas: la máquina)
