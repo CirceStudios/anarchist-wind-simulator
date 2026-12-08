@@ -105,12 +105,25 @@ Pendientes que salieron en la fase D:
 - [ ] Exportar/importar listas como texto para compartirlas.
 - [ ] Botón de «comprobar contra el Cogitador» (simulación rápida motor contra motor con la lista).
 
-### Fase E · DeepSeek forma su ejército
-- [ ] Pregunta `aiAsk` de formación (catálogo, presupuesto, mapa, misión y rival) para el Cogitador y para Circe;
-      queda en el registro para que las repeticiones sean idénticas.
-- [ ] Probar formaciones distintas entre películas y apuntar cuáles ganan (registro de listas y lecciones).
-- [ ] Mostrar al empezar la película las dos listas y por qué las eligieron.
-- [ ] Respaldo del motor si DeepSeek no contesta (una lista válida por defecto).
+### Fase E · DeepSeek forma su ejército (hecha, 2026-12-08 · `src/play/formarEjercito.ts`)
+- [x] Antes de cada película, Circe (Caos) y el Cogitador (Marines) forman su lista de 1000 pts con el catálogo, sin
+      ver la de la otra. La lista va en la configuración de la partida: la grabación la guarda y la repetición es
+      idéntica (la película antigua sigue dando 43-0).
+- [x] Reparación de la propuesta (fichas, tamaños, equipo, líderes, mejoras, DP, puntos, Señor de la Guerra) y una
+      segunda pasada en la que el «intendente» le devuelve los problemas y los puntos sobrantes. Si no hay arreglo o
+      DeepSeek no contesta, juega la lista base.
+- [x] Memoria: cada IA ve sus listas anteriores y las del rival con el resultado, y sus lecciones; se le pide cambiar
+      lo que perdió, refinar lo que ganó y probar cosas nuevas. El registro de películas guarda las dos listas.
+- [x] Presentación al empezar: «El ejército de Circe» y «El ejército del Cogitador» con su plan y su arenga
+      (la película se detiene hasta «Continuar»).
+- [x] Interruptor en la tarjeta de la película: forman su propio ejército / los ejércitos de siempre.
+- [x] Partida libre contra el Cogitador con DeepSeek: casilla para que forme su ejército contra el tuyo.
+- [x] Probado con DeepSeek de verdad: responde en ~3 s por lista; con la segunda pasada se quedan en 990-1000 pts.
+
+Pendientes que salieron en la fase E (la Cruzada sigue con el ejército real, decidido el 2026-12-08):
+- [ ] Estadística de listas: qué fichas y destacamentos ganan más entre películas (panel en el registro).
+- [ ] El proxy corta a los 30 s: si alguna vez tarda más, subir el límite solo para la pregunta de formación.
+
 
 ### Fase F · Equilibrio, pruebas y documentación
 - [ ] Batería de partidas motor contra motor con listas variadas: vigilar que ningún bando gane siempre.

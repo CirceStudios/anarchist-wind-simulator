@@ -2,6 +2,8 @@ import { CRUSADE_MAPS, isCrusadeMap } from '../data/crusadeMaps';
 // Desarrollo de la partida libre como generadores: cada `yield` es un momento que la
 // interfaz enseña (una tirada, una pregunta, un clic en el tablero...). Así el turno
 // rival, las decisiones a mitad de acción y los combates se leen como una secuencia.
+import type { Lista } from '../data/catalogo/listas';
+import { resumenLista } from './formarEjercito';
 import { rollD6 } from '../engine/combatEngine';
 import { WeaponProfile } from '../types/warhammer';
 import { resolveRoll, RollResult } from '../tutorial/dice';
@@ -3041,6 +3043,18 @@ function* mainLoop(g: Game): Flow {
     radio: line('start'),
     intensity: 0.3,
   };
+  // creador de ejércitos: en la película, Circe y el Cogitador presentan el ejército que han formado
+  if (g.cfg.film || g.cfg.listaE?.why)
+    for (const [l, who] of [
+      [g.cfg.listaP, 'Circe'],
+      [g.cfg.listaE, 'El Cogitador'],
+    ] as const)
+      if (l?.why && (g.cfg.film || who !== 'Circe'))
+        yield {
+          title: who === 'Circe' ? 'El ejército de Circe' : 'El ejército del Cogitador',
+          say: `${who} forma «${l.name}»${l.origen === 'respaldo' ? ' (la lista de siempre)' : ''}: ${resumenLista(l)}\n🧠 ${l.why}${l.arenga ? `\n📣 «${l.arenga}»` : ''}`,
+          mood: 'pensando',
+        };
   if (!g.cfg.altDeploy) yield intro; // con despliegue alterno, la misión se presenta con el campo limpio, al empezar el despliegue
   if (smArmy()) yield* chooseDetachments(g);
   if (g.cfg.altDeploy) yield* alternateDeploy(g, intro);

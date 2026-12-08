@@ -30,6 +30,8 @@ export interface Lista {
   units: UnidadLista[];
   author?: 'jugador' | 'circe' | 'cogitador';
   why?: string; // por qué la montó así (DeepSeek)
+  arenga?: string; // su frase para el ejército (DeepSeek)
+  origen?: 'deepseek' | 'respaldo';
   savedAt?: number;
 }
 
@@ -72,9 +74,11 @@ export function mejoras(f: Faccion, dets: string[]): Mejora[] {
 
 /** ¿Puede este personaje llevar la mejora? La restricción es una palabra clave o parte del nombre de la ficha. */
 export function puedeLlevar(fi: Ficha, m: Mejora): boolean {
-  if (!fi.keywords.includes('CHARACTER') || fi.role === 'epic') return false;
-  if (!m.only) return true;
-  const want = m.only.toUpperCase();
+  if (fi.role === 'epic') return false;
+  const want = m.only?.toUpperCase();
+  // las mejoras «solo VEHICLE» o «solo MONSTER» las llevan esas unidades aunque no sean personajes
+  if (!fi.keywords.includes('CHARACTER')) return !!want && ['VEHICLE', 'MONSTER'].includes(want) && fi.keywords.includes(want);
+  if (!want) return true;
   return fi.keywords.some((k) => k.toUpperCase() === want) || fi.name.toUpperCase().includes(want) || fi.role.toUpperCase() === want;
 }
 

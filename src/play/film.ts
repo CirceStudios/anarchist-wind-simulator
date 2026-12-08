@@ -3,6 +3,8 @@
 // · EL COGITADOR, la comisaria, dirige al Imperio (el ejército rival del escenario).
 // Se hablan y se maldicen por el canal de vox, aprenden entre películas y cada batalla queda en el registro
 // (con su grabación: se puede volver a ver sin llamar a DeepSeek).
+import type { Lista } from '../data/catalogo/listas';
+import { formarLista, resumenLista } from './formarEjercito';
 import { battle } from './battle';
 import { BattleMemory, unitLine } from './cogitatorAI';
 import type { AiAsk } from './flow';
@@ -54,6 +56,7 @@ export interface FilmRecord {
   verdict: Record<Voice, string>;
   vox: VoxLine[]; // lo mejor del duelo
   saved?: SavedGame; // grabación para volver a verla
+  armies?: Partial<Record<Voice, { name: string; resumen: string; why?: string }>>; // listas que formaron (creador de ejércitos)
 }
 export interface FilmDB {
   films: FilmRecord[];
@@ -119,8 +122,8 @@ function filmState(g: Game, side: Side, mem: BattleMemory) {
       PM: { tu: g.cp[side], rival: g.cp[foe] },
     },
     mision: {
-      tu_ejercito: side === 'P' ? 'The Anarchist Wind (Caos)' : `${sc.faction} (Imperio)`,
-      ejercito_rival: side === 'P' ? `${sc.faction} (Imperio)` : 'The Anarchist Wind (Caos)',
+      tu_ejercito: side === 'P' ? `${g.cfg.listaP?.name ?? 'The Anarchist Wind'} (Caos)` : `${g.cfg.listaE?.name ?? sc.faction} (Imperio)`,
+      ejercito_rival: side === 'P' ? `${g.cfg.listaE?.name ?? sc.faction} (Imperio)` : `${g.cfg.listaP?.name ?? 'The Anarchist Wind'} (Caos)`,
       mapa: `60"×44"; el Caos despliega a la izquierda (x pequeña), el Imperio a la derecha. ${g.cfg.map}`,
       orden_de_turno: g.attacker ? `${g.attacker === side ? 'Eres la ATACANTE: juegas primero' : 'Eres la DEFENSORA: juegas segunda'} en cada ronda` : undefined,
       primaria: `${Mi.PRIMARIES[g.ms.primary].name}: ${Mi.PRIMARIES[g.ms.primary].text}`,
@@ -264,6 +267,10 @@ export async function learnFilm(g: Game, mem: BattleMemory, vox: VoxLine[], save
     vox: vox.filter((l) => l.kind === 'duelo').slice(-12),
     saved,
   };
+  const armies: FilmRecord['armies'] = {};
+  if (g.cfg.listaP) armies.circe = { name: g.cfg.listaP.name, resumen: resumenLista(g.cfg.listaP), why: g.cfg.listaP.why };
+  if (g.cfg.listaE) armies.cogitador = { name: g.cfg.listaE.name, resumen: resumenLista(g.cfg.listaE), why: g.cfg.listaE.why };
+  if (armies.circe || armies.cogitador) rec.armies = armies;
   try {
     const raw = await call(
       {
@@ -303,6 +310,32 @@ Responde SOLO JSON: {"circe":{"lecciones":["..."],"veredicto":"..."},"cogitador"
   for (const v of ['circe', 'cogitador'] as Voice[]) db.lessons[v] = [...db.lessons[v], ...rec.lessons[v]].slice(-20);
   saveFilms(db);
   return rec;
+}
+
+/** Lo que cada IA recuerda de las listas de películas anteriores, para formar la siguiente. */
+export function memoriaListas(me: Voice, map: string) {
+  const db = loadFilms();
+  const foe: Voice = me === 'circe' ? 'cogitador' : 'circe';
+  const res = (f: FilmRecord) => `${f.winner === me ? 'GANASTE' : f.winner === 'empate' ? 'empate' : 'perdiste'} ${f.score} (Caos-Imperio) en ${f.map}`;
+  const withArmy = db.films.filter((f) => f.armies);
+  return {
+    tus_listas: withArmy.filter((f) => f.armies![me]).slice(-6).map((f) => ({ lista: `${f.armies![me]!.name}: ${f.armies![me]!.resumen}`, resultado: res(f) })),
+    listas_del_rival: withArmy.filter((f) => f.armies![foe]).slice(-4).map((f) => ({ lista: `${f.armies![foe]!.name}: ${f.armies![foe]!.resumen}`, resultado: res(f) })),
+    lecciones: db.lessons[me].slice(-8),
+    mapa: map,
+  };
+}
+
+/** Circe y el Cogitador forman sus ejércitos a la vez (cada una sin ver la del rival). */
+export async function formarEjercitos(map: string, cogitador: boolean): Promise<{ listaP: Lista; listaE?: Lista }> {
+  const [p, e] = await Promise.all([formarLista('circe', CIRCE, memoriaListas('circe', map), call), cogitador ? formarLista('cogitador', COGITADOR, memoriaListas('cogitador', map), call) : Promise.resolve(null)]);
+  return { listaP: p.lista, ...(e ? { listaE: e.lista } : {}) };
+}
+
+/** Partida libre contra el Cogitador con DeepSeek: forma su ejército contra el tuyo. */
+export async function formarRival(map: string, persona: string, tuLista?: Lista): Promise<Lista> {
+  const mem = { ...memoriaListas('cogitador', map), ejercito_del_cadete: tuLista ? resumenLista(tuLista) : 'The Anarchist Wind de serie: Lord Discordant, Legionaries, Possessed, Chaos Terminators, Havocs y Obliterators con sus personajes' };
+  return (await formarLista('cogitador', `${persona}\nHoy luchas CONTRA tu cadete: conoces su ejército y formas el tuyo para enseñarle a ganar… derrotándole.`, mem, call)).lista;
 }
 
 export { NAME as VOICE_NAME };

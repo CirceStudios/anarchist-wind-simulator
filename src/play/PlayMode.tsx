@@ -7,7 +7,13 @@ import TutorialBoard, { BoardFx, MINI_PHOTOS, unitRadius } from '../tutorial/Tut
 import UnitPhoto from './UnitPhoto';
 import CogitatorPanel from './CogitatorPanel';
 import FilmPanel from './FilmPanel';
-import { CIRCE, COGITADOR, decideFilm, filmPersona, FilmRecord, forgetFilms, learnFilm, loadFilms, VoxLine } from './film';
+import { CIRCE, COGITADOR, decideFilm, filmPersona, FilmRecord, forgetFilms, formarEjercitos, formarRival, learnFilm, loadFilms, VoxLine } from './film';
+
+/** 'si' = contra el Cogitador con DeepSeek, él forma su propio ejército al empezar. */
+export const RIVAL_FORMA_KEY = 'aw-rival-forma';
+
+/** 'no' = la película juega los ejércitos de siempre; si no, Circe y el Cogitador forman los suyos con DeepSeek. */
+const FILM_LISTS_KEY = 'aw-pelicula-listas';
 import StratagemMenu from './StratagemMenu';
 import { backfill, ingest, learnAbout, loadArchive, setLiveSession } from './archivo';
 import Expediente from './Expediente';
@@ -355,6 +361,8 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
     if (cfg.crusade || cfg.film) {
       delete cfg.listaP;
       delete cfg.listaE;
+      if (cfg.film && over.listaP) cfg.listaP = over.listaP; // las que acaban de formar Circe y el Cogitador
+      if (cfg.film && over.listaE) cfg.listaE = over.listaE;
     }
     if (cfg.listaE?.id === LISTAS_BASE.cogitador.id) cfg.listaE = LISTAS_BASE.cogitador; // la base, siempre al día
     if (cfg.listaP && validarLista(cfg.listaP).length) delete cfg.listaP;
@@ -382,7 +390,18 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
     refresh();
   };
   /** Modo película: Circe (Caos) contra el Cogitador (Imperio), las dos con DeepSeek. */
-  const startFilm = () => start({ film: true, brain: 'deepseek', aiStyle: 'beligerante', deploy: false });
+  const [forming, setForming] = useState<false | 'film' | 'rival'>(false);
+  const startFilm = async () => {
+    const film = { film: true, brain: 'deepseek' as const, aiStyle: 'beligerante' as const, deploy: false };
+    if (localStorage.getItem(FILM_LISTS_KEY) === 'no') return start(film);
+    setForming('film');
+    try {
+      const sm = SCENARIOS[config.scenario]?.faction === 'Space Marines';
+      start({ ...film, ...(await formarEjercitos(urlConfig(config).map, sm)) });
+    } finally {
+      setForming(false);
+    }
+  };
 
   const resume = () => {
     if (!saved) return;
@@ -710,7 +729,8 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
     const key = `${gg.round}|${gg.turn}|${gg.phase}|${gg.over ? 1 : 0}`;
     const rolls = memRef.current.rolls.length;
     const phaseEnd = key !== phaseMark.current.key;
-    const analyse = phaseEnd && (rolls > phaseMark.current.rolls || phaseMark.current.key.includes('|DESPLIEGUE|'));
+    const presenta = /^El ejército de/.test(step.title ?? ''); // creador de ejércitos: se lee con calma
+    const analyse = presenta || (phaseEnd && (rolls > phaseMark.current.rolls || phaseMark.current.key.includes('|DESPLIEGUE|')));
     if (phaseEnd) phaseMark.current = { key, rolls };
     const t0 = Date.now();
     const wait = analyse ? 1200 : step.roll ? 1300 : 350; // da tiempo a ver la tirada / a que arranque el análisis
@@ -867,8 +887,19 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
             }}
             replays={replays}
             onWatch={watch}
-            onStart={() => start()}
+            onStart={async () => {
+              // contra el Cogitador con DeepSeek, si se lo has pedido, forma su propio ejército
+              if (config.brain === 'deepseek' && SCENARIOS[config.scenario]?.faction === 'Space Marines' && localStorage.getItem(RIVAL_FORMA_KEY) === 'si') {
+                setForming('rival');
+                try {
+                  start({ listaE: await formarRival(urlConfig(config).map, PERSONA, config.listaP) });
+                } finally {
+                  setForming(false);
+                }
+              } else start();
+            }}
             onFilm={startFilm}
+            forming={forming}
             films={films}
             onForgetFilms={() => {
               forgetFilms();
@@ -1553,6 +1584,7 @@ function Setup({
   onWatch,
   onStart,
   onFilm,
+  forming,
   films,
   onForgetFilms,
   onExit,
@@ -1573,6 +1605,7 @@ function Setup({
   onWatch: (s: SavedGame) => void;
   onStart: () => void;
   onFilm: () => void;
+  forming: false | 'film' | 'rival';
   films: ReturnType<typeof loadFilms>;
   onForgetFilms: () => void;
   onExit: () => void;
@@ -1590,6 +1623,7 @@ function Setup({
   const [builder, setBuilder] = useState<{ initial?: Lista } | null>(null);
   const [listas, setListas] = useState<Lista[]>(cargarListas);
   const smRival = sc.faction === 'Space Marines';
+  const [rivalForma, setRivalForma] = useState(() => localStorage.getItem(RIVAL_FORMA_KEY) === 'si');
   const closeBuilder = () => {
     const ls = cargarListas();
     setListas(ls);
@@ -1686,6 +1720,18 @@ function Setup({
 
         {expediente && <Expediente onClose={() => setExpediente(false)} />}
         {builder && <ArmyBuilder initial={builder.initial} onClose={closeBuilder} />}
+        {forming && (
+          <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/80">
+            <div className="max-w-md rounded-2xl border border-red-500/50 bg-[#140A0B] p-6 text-center">
+              <div className="mb-2 animate-pulse font-display text-2xl font-bold uppercase tracking-wider text-red-300">🛠 Formando {forming === 'film' ? 'ejércitos' : 'su ejército'}…</div>
+              <div className="text-sm text-slate-300">
+                {forming === 'film'
+                  ? 'Circe repasa el catálogo del Caos y el Cogitador el de los Space Marines. Cada una monta su lista de 1000 puntos sin ver la de la otra, con lo aprendido en las películas anteriores.'
+                  : 'El Cogitador repasa el catálogo de los Space Marines y monta 1000 puntos pensados contra tu ejército.'}
+              </div>
+            </div>
+          </div>
+        )}
         {saved && (
           <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-amber-500/40 bg-amber-950/30 p-4">
             <div className="flex-1">
@@ -1738,6 +1784,10 @@ function Setup({
                     {listBtn('listaE', LISTAS_BASE.cogitador, 'Lista base 11ª', `${LISTAS_BASE.cogitador.name} · ${puntosLista(LISTAS_BASE.cogitador)} pts · con Hellblasters`)}
                     {listas.filter((x) => x.faction === 'sm').map((x) => listBtn('listaE', x, x.name, `Tu lista · ${puntosLista(x)} pts`))}
                   </div>
+                  <label className={`mt-2 flex cursor-pointer items-center gap-2 text-sm ${config.brain === 'deepseek' ? '' : 'opacity-40'}`} title={config.brain === 'deepseek' ? '' : 'Solo con el Cogitador (DeepSeek) como contrincante'}>
+                    <input type="checkbox" disabled={config.brain !== 'deepseek'} checked={rivalForma} onChange={(e) => { setRivalForma(e.target.checked); localStorage.setItem(RIVAL_FORMA_KEY, e.target.checked ? 'si' : 'no'); }} className="h-4 w-4 accent-red-600" />
+                    🧠 Que el Cogitador forme su propio ejército contra el tuyo (con DeepSeek, al empezar)
+                  </label>
                 </div>
               )}
               <div className="mt-2 text-xs text-slate-400">{config.listaE && smRival ? `Juega «${config.listaE.name}» (${puntosLista(config.listaE)} pts).` : sc.tacticalBrief}</div>
@@ -1806,7 +1856,7 @@ function Setup({
             >
               ⚔ ¡A la batalla!
             </button>
-            <FilmCard films={films} onFilm={onFilm} onWatch={onWatch} onForget={onForgetFilms} map={config.map} faction={sc.faction} />
+            <FilmCard films={films} onFilm={onFilm} forming={!!forming} onWatch={onWatch} onForget={onForgetFilms} map={config.map} faction={sc.faction} />
           </div>
 
           <div className="flex flex-col gap-4">
@@ -2206,6 +2256,7 @@ function BrainSetup({ config, setConfig }: { config: BattleConfig; setConfig: (c
 function FilmCard({
   films,
   onFilm,
+  forming,
   onWatch,
   onForget,
   map,
@@ -2213,12 +2264,14 @@ function FilmCard({
 }: {
   films: ReturnType<typeof loadFilms>;
   onFilm: () => void;
+  forming: boolean;
   onWatch: (s: SavedGame) => void;
   onForget: () => void;
   map: string;
   faction: string;
 }) {
   const [open, setOpen] = useState<number | null>(null);
+  const [lists, setLists] = useState(() => localStorage.getItem(FILM_LISTS_KEY) !== 'no');
   const fs = films.films;
   const cw = fs.filter((f) => f.winner === 'circe').length;
   const kw = fs.filter((f) => f.winner === 'cogitador').length;
@@ -2231,7 +2284,26 @@ function FilmCard({
         Modo película: tu hija IA, forjada con magia oscura y código binario, dirige a The Anarchist Wind (Caos); el Cogitador dirige al Imperio ({faction}, {map}). Las dos piensan con DeepSeek, se
         hablan y se maldicen por el vox, y aprenden de cada película.
       </div>
+      <div className="mb-2 flex gap-1.5 text-xs">
+        {[
+          [true, '🛠 Forman su propio ejército', 'Cada una monta su lista de 1000 pts con el catálogo de 11ª y aprende qué listas ganan'],
+          [false, 'Los ejércitos de siempre', 'The Anarchist Wind contra el ejército del escenario'],
+        ].map(([v, label, hint]) => (
+          <button
+            key={String(v)}
+            title={hint as string}
+            onClick={() => {
+              setLists(v as boolean);
+              localStorage.setItem(FILM_LISTS_KEY, v ? 'si' : 'no');
+            }}
+            className={`flex-1 rounded-lg border px-2 py-1 ${lists === v ? 'border-red-500 bg-red-950/50 font-bold text-red-100' : 'border-white/10 text-slate-400 hover:bg-white/5'}`}
+          >
+            {label as string}
+          </button>
+        ))}
+      </div>
       <button
+        disabled={forming}
         onClick={onFilm}
         className="w-full rounded-lg bg-gradient-to-r from-red-700 to-fuchsia-800 px-4 py-2.5 font-display text-lg font-bold uppercase tracking-widest text-white hover:brightness-110"
       >
@@ -2265,6 +2337,16 @@ function FilmCard({
                   <div className="text-slate-400">
                     {f.reason} Primaria: {f.primary}.
                   </div>
+                  {f.armies?.circe && (
+                    <div className="text-red-200/90">
+                      <b>☠ {f.armies.circe.name}:</b> {f.armies.circe.resumen}
+                    </div>
+                  )}
+                  {f.armies?.cogitador && (
+                    <div className="text-fuchsia-200/90">
+                      <b>⚜ {f.armies.cogitador.name}:</b> {f.armies.cogitador.resumen}
+                    </div>
+                  )}
                   {f.verdict.circe && <div className="text-red-200">✷ Circe: «{f.verdict.circe}»</div>}
                   {f.verdict.cogitador && <div className="text-fuchsia-200">📺 Cogitador: «{f.verdict.cogitador}»</div>}
                   {f.vox.slice(-4).map((l, k) => (
