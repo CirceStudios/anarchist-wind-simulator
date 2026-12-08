@@ -1,0 +1,102 @@
+# TODO · The Anarchist Wind
+
+Lista viva de todo lo que queda por hacer. Proyecto a largo plazo: aquí se cuelga cada pendiente en cuanto aparece,
+y se tacha (`[x]`) con el commit que lo cierra. Lo más urgente, arriba.
+
+---
+
+## 1. Creador de ejércitos (en marcha, 2026-12-08)
+
+Objetivo: dejar de jugar con ejércitos fijos. El jugador, el Cogitador (Space Marines) y Circe (Caos) forman su
+propia lista desde un catálogo; DeepSeek va probando formaciones distintas y aprende cuáles funcionan.
+
+Decisiones tomadas:
+- Catálogo **amplio curado**: unas 20-25 fichas por facción (las más jugadas), perfiles y armas de Wahapedia 11ª.
+  Reglas parafraseadas, nunca texto copiado de GW.
+- Unidades sin foto: **ficha genérica** (icono, nombre y color de la facción) hasta que haya foto.
+- El creador sirve para **Escaramuza y películas**. La **Cruzada conserva el ejército real fijo** del Rey Anarquista.
+- Toda regla nueva va tras una bandera de `BattleConfig` puesta solo en `loadConfig` (las repeticiones antiguas no cambian).
+
+### Fase A · Catálogo de datos
+- [ ] Modelo único `Datasheet` (`src/data/catalogo/`): facción, rol, puntos por tamaño, miniaturas mín./máx., perfil,
+      peana, armas por defecto, opciones de equipo, palabras clave, habilidades como claves del motor, si puede liderar y a quién.
+- [ ] Traducir al modelo las unidades que ya existen (5 Space Marines, 8 del Anarchist Wind, 5 de la Legión de asedio).
+- [ ] Space Marines (propuesta): Captain, Captain in Terminator Armour, Lieutenant, Librarian, Chaplain, Apothecary;
+      Intercessors, Assault Intercessors, Heavy Intercessors, Infernus, Hellblasters, Sternguard, Bladeguard,
+      Terminators, Assault Terminators, Aggressors, Eradicators, Inceptors, Vanguard Veterans con retrorreactores,
+      Scouts, Outriders, Redemptor Dreadnought, Ballistus Dreadnought, Gladiator Lancer, Predator Destructor.
+- [ ] Caos (propuesta): Chaos Lord, Chaos Lord in Terminator Armour, Sorcerer, Dark Apostle, Master of Executions,
+      Master of Possession, Lord Discordant; Legionaries, Cultist Mob, Chosen, Possessed, Chaos Terminators, Havocs,
+      Obliterators, Raptors, Warp Talons, Chaos Bikers, Accursed Cultists, Helbrute, Forgefiend, Maulerfiend,
+      Venomcrawler, Defiler, Chaos Predator, Chaos Rhino.
+- [ ] Comprobar cada ficha contra Wahapedia 11ª (perfiles, armas, opciones, puntos) y anotar la fuente.
+
+### Fase B · Reglas de construcción
+- [ ] Límite de puntos (1000 / 2000), límite de copias por ficha, Señor de la Guerra obligatorio.
+- [ ] Líderes: qué personaje puede unirse a qué unidad (uno por unidad).
+- [ ] Mejoras (enhancements) del destacamento: solo personajes, una por personaje, sin repetir.
+- [ ] Destacamento: Space Marines con sus Combat Doctrines y presupuesto de DP; Caos con sus destacamentos.
+- [ ] Validador con mensajes claros en español (qué falla y por qué).
+
+### Fase C · Motor con listas libres
+- [ ] Crear las unidades de la partida desde una lista (`cfg.lista`) en vez del escenario o de `FRIENDLY_TEMPLATES`.
+- [ ] Habilidades genéricas en el motor (Deep Strike, Leader, FNP, invulnerable, Stealth, Lone Operative, Scouts, Infiltrators…).
+- [ ] Mantener las reglas propias de las unidades actuales (pactos, Lord Discordant, Possessed, Terminators…).
+- [ ] Ficha genérica en el tablero y en la Sala de Resolución para las unidades sin foto.
+- [ ] Despliegue automático y la IA del motor válidos para cualquier lista.
+
+### Fase D · Pantalla de creación (jugador)
+- [ ] Elegir facción, destacamento y límite de puntos; añadir fichas, tamaños, equipo, líderes y mejoras.
+- [ ] Barra de puntos, validación en vivo y vista de la ficha de cada unidad.
+- [ ] Guardar, cargar, duplicar y borrar listas; usarlas en Escaramuza.
+- [ ] Elegir el rival: lista fija del escenario o lista que forme DeepSeek.
+
+### Fase E · DeepSeek forma su ejército
+- [ ] Pregunta `aiAsk` de formación (catálogo, presupuesto, mapa, misión y rival) para el Cogitador y para Circe;
+      queda en el registro para que las repeticiones sean idénticas.
+- [ ] Probar formaciones distintas entre películas y apuntar cuáles ganan (registro de listas y lecciones).
+- [ ] Mostrar al empezar la película las dos listas y por qué las eligieron.
+- [ ] Respaldo del motor si DeepSeek no contesta (una lista válida por defecto).
+
+### Fase F · Equilibrio, pruebas y documentación
+- [ ] Batería de partidas motor contra motor con listas variadas: vigilar que ningún bando gane siempre.
+- [ ] PDFs de datasheets (Diseño/) y `docs/` al día con el catálogo nuevo.
+
+---
+
+## 2. Veteranía (solo Cruzada)
+
+Desde 2026-12-08 la veteranía **solo cuenta en la Cruzada**: en las escaramuzas se juega con perfiles de serie, no se
+gana experiencia y el botón «Veteranos» ya no está en la pantalla de Escaramuza.
+
+- [ ] Revisar que ningún otro sitio (Expediente, crónica, informe final) siga hablando de veteranía fuera de la Cruzada.
+- [ ] Veteranía para las unidades que se unen a la legión durante la Cruzada (`legionIds`): comprobar rangos, Marcas y Caídos.
+- [ ] Héroes de la legión con personalidad: frase y manía de cada veterano de rango alto, generadas por DeepSeek.
+- [ ] Consejo de guerra con los veteranos de rango alto opinando (con voz).
+- [ ] Ver la veteranía de cada unidad en la pantalla de batalla de la Cruzada (rango, Marca, mejoras activas).
+- [ ] Batalla al instante: experiencia y bajas por unidad también en el informe.
+- [ ] Actualizar `docs/08-guerra-terrestre-legiones.md` (8.4) con la regla «solo Cruzada».
+
+---
+
+## 3. Partida libre y Cogitador
+
+- [ ] Equilibrio del Cogitador: aun con el equipo pesado pierde 6 de 6 contra Circe en las pruebas (daño 192 contra 419).
+      Con el creador de ejércitos (sección 1) DeepSeek podrá formar listas mejores; si no basta, darle +2 PM o +150 pts.
+- [ ] El jugador no puede elegir la forma de sus unidades al mover (abierta, compacta, a cubierto): siempre «abierta».
+- [ ] Rendición: el respaldo sin DeepSeek llegó a rendir a Circe con 8 miniaturas contra 4 (11 puntos por detrás). Revisar `surrenderOdds`.
+- [ ] Battle-shock: hoy solo es un recordatorio.
+- [ ] Twist y Challenger: programados pero desactivados.
+
+---
+
+## 4. Deuda técnica conocida (de `docs/15-hoja-de-ruta-e-ideas.md`)
+
+- [ ] Consejo de mando DeepSeek real sin probar con el menú completo de D3–D5.
+- [ ] Equilibrio de coaliciones contra un Rey pasivo.
+- [ ] Narrador de gestas: planeado y en pausa.
+- [ ] Partir los archivos gigantes (`Galaxia.tsx`, `flow.ts`, `PlayMode.tsx`, `App.tsx`).
+- [ ] Dividir el paquete por pantallas (carga inicial pesada, sobre todo en el móvil).
+- [ ] El servidor en red local expone los puentes de DeepSeek y Polly a cualquiera de la red.
+- [ ] Fotos pendientes (`Diseño/Fotos necesarias.md`).
+- [ ] Voces neurales bloqueadas por región en AWS.

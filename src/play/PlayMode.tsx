@@ -11,7 +11,6 @@ import { CIRCE, COGITADOR, decideFilm, filmPersona, FilmRecord, forgetFilms, lea
 import StratagemMenu from './StratagemMenu';
 import { backfill, ingest, learnAbout, loadArchive, setLiveSession } from './archivo';
 import Expediente from './Expediente';
-import VetTree from './Legion';
 import Cruzada from './Cruzada';
 import Inicio from './Inicio';
 import { briefing, resolveBattle } from './galaxia/batallas';
@@ -343,12 +342,12 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
     if (!cfg.film) {
       const boons = [...new Set([...(cfg.boons ?? []), ...consumeBoons()])]; // las de la Cruzada (estructuras) y las del Templo
       if (boons.length) cfg.boons = boons;
-      const vets = mergeVets(cfg.vets, vetsForBattle()); // tu legión: mejoras del árbol y secuelas (+ armas de la Cruzada)
-      if (vets) cfg.vets = vets;
-    } else if (cfg.crusade) {
-      const vets = mergeVets(cfg.vets, vetsForBattle()); // Circe dirige tu legión en la Cruzada: con sus mejoras y secuelas
-      if (vets) cfg.vets = vets;
     }
+    // la veteranía (mejoras del árbol, secuelas y armas de la Cruzada) solo cuenta en la Cruzada: en las escaramuzas, perfiles de serie
+    if (cfg.crusade) {
+      const vets = mergeVets(cfg.vets, vetsForBattle());
+      if (vets) cfg.vets = vets;
+    } else delete cfg.vets;
     setVerdict(null);
     setVetNotes([]);
     setCrusadeNotes([]);
@@ -662,8 +661,9 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
       void learnAbout('cadete', 'cogitador', sum, PERSONA).catch(() => {});
     });
     void loadTemple().then(() => {
+      if (!g.cfg.crusade) return; // la veteranía solo se gana y se pierde en la Cruzada
       setVetNotes(recordVeterans(g, rec.mvp)); // primero los caídos…
-      if (g.cfg.crusade) setCrusadeNotes(resolveBattle(g)); // …y luego la campaña (botín, conquistas, turno del sector)
+      setCrusadeNotes(resolveBattle(g)); // …y luego la campaña (botín, conquistas, turno del sector)
     });
     setChronicle(ch);
     setReport(rec);
@@ -1576,7 +1576,6 @@ function Setup({
   const cmd = commanderFor(sc.faction);
   const section = 'mb-2 font-display text-sm font-bold uppercase tracking-wider text-slate-300';
   const [expediente, setExpediente] = useState(false);
-  const [templo, setTemplo] = useState(false);
   return (
     <div className="min-h-screen bg-[#140A0B] px-4 py-8 text-slate-100">
       <div className="mx-auto max-w-6xl">
@@ -1599,13 +1598,6 @@ function Setup({
               title="Lo que las IAs saben de ti, de Circe y del Cogitador"
             >
               🧠 Expediente
-            </button>
-            <button
-              onClick={() => setTemplo(true)}
-              className="rounded-lg border border-red-500/50 bg-red-950/70 px-3 py-1.5 text-sm font-bold text-red-200 hover:bg-red-900"
-              title="Tu legión: rangos, Marcas, árbol de mejoras y los Caídos (los dioses solo se manifiestan en la Cruzada, al lograr una gesta)"
-            >
-              🎖 Veteranos
             </button>
             <button
               onClick={onCrusade}
@@ -1640,19 +1632,6 @@ function Setup({
         </div>
 
         {expediente && <Expediente onClose={() => setExpediente(false)} />}
-        {templo && (
-          <div className="fixed inset-0 z-[120] overflow-y-auto bg-black/90 p-4" onClick={() => setTemplo(false)}>
-            <div className="mx-auto max-w-6xl rounded-2xl border border-red-900/50 bg-[#140A0B] p-5 text-slate-100 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-              <div className="mb-3 flex items-center">
-                <div className="font-display text-2xl font-bold uppercase tracking-wider text-red-400">🎖 Veteranos de la Legión</div>
-                <button onClick={() => setTemplo(false)} className="ml-auto rounded-lg border border-white/15 px-3 py-1.5 text-sm hover:bg-white/10">
-                  Cerrar ✕
-                </button>
-              </div>
-              <VetTree />
-            </div>
-          </div>
-        )}
         {saved && (
           <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-amber-500/40 bg-amber-950/30 p-4">
             <div className="flex-1">
@@ -2036,7 +2015,7 @@ function EndScreen({
                 {n}
               </div>
             ))}
-            <div className="mt-1 text-[11px] text-slate-500">Mejoras, Marcas y resurrecciones: en 🎖 Veteranos (inicio) o en Guerra › Veteranos (Cruzada).</div>
+            <div className="mt-1 text-[11px] text-slate-500">Mejoras, Marcas y resurrecciones: en la Cruzada, Guerra › Veteranos.</div>
           </div>
         )}
         {(verdict || g.cfg.boons?.length) && (
