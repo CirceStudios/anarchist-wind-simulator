@@ -86,11 +86,13 @@ function loadConfig(): BattleConfig {
         bloodAny: true,
         bigGuns: true,
         chargeWrap: true,
+        freeForm: true,
+        aiSurrender: true,
       }; // giros y Challenger desactivados; vehículos en ruinas
   } catch {
     /* config por defecto */
   }
-  return { ...DEFAULT_CONFIG, heavyInRuins: true, aiSecondaries: true, scouts: true, rerolls: true, modelRange: true, codex11: true, altDeploy: true, secFill: true, surrender: true, stickyCultists: true, termBolters: true, stratCheck: true, smStrats: true, missionMarks: true, legionHits: true, aiFull: true, tsfFull: true, bloodAny: true, bigGuns: true, chargeWrap: true };
+  return { ...DEFAULT_CONFIG, heavyInRuins: true, aiSecondaries: true, scouts: true, rerolls: true, modelRange: true, codex11: true, altDeploy: true, secFill: true, surrender: true, stickyCultists: true, termBolters: true, stratCheck: true, smStrats: true, missionMarks: true, legionHits: true, aiFull: true, tsfFull: true, bloodAny: true, bigGuns: true, chargeWrap: true, freeForm: true, aiSurrender: true };
 }
 
 /** Configuración pedida por la URL (?rival=N&mapa=...&despliegue=0), para probar. */
@@ -738,6 +740,8 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
   // ───────── datos para el tablero ─────────
   const placements: Record<string, Placement> = {};
   if (g) for (const u of Object.values(g.units)) placements[u.id] = { x: u.x, y: u.y, hidden: u.alive <= 0, reserve: u.reserve };
+  const forms: Record<string, { x: number; y: number }[]> = {};
+  if (g && g.cfg.freeForm) for (const u of Object.values(g.units)) if (u.form) forms[u.id] = u.form;
 
   const alive = g ? Object.fromEntries(Object.values(g.units).map((u) => [u.id, u.alive])) : {};
 
@@ -1031,6 +1035,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
                   alive={alive}
                   focus={holdBoard && fx.length ? fx.map((f) => f.unit) : step?.focus}
                   fx={fx}
+                  forms={forms}
                   marks={marks}
                   rings={rings}
                   arrows={step?.arrows}

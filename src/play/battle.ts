@@ -52,6 +52,8 @@ export interface BattleConfig {
   altDeploy?: boolean; // despliegue alterno, una unidad cada bando por turno (partidas antiguas: no)
   codex11?: boolean; // códice de 11ª: perfiles nuevos, Pacto Oscuro antes de atacar, Combat Doctrines y destacamentos del rival (partidas antiguas: no)
   modelRange?: boolean; // cada miniatura mide su alcance: las armas de las que no llegan no disparan (partidas antiguas: no)
+  aiSurrender?: boolean; // DeepSeek decide si se rinde al empezar las rondas 4 y 5 (partidas antiguas: regla fija)
+  freeForm?: boolean; // colocación libre de cada miniatura (coherencia de 11ª, nunca encima de un muro)
   chargeWrap?: boolean; // una carga con el camino recto tapado rodea al blanco hasta quedar trabada
   bigGuns?: boolean; // Big Guns Never Tire: vehículos y monstruos disparan trabados con −1 al impactar
   bloodAny?: boolean; // Possessed: el Unholy Bloodshed (Devastating Wounds, 1/partida) va con Lethal o con Sustained (partidas antiguas: solo Sustained)

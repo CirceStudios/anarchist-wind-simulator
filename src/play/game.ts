@@ -55,7 +55,13 @@ export interface Unit {
   focus?: boolean; // Renewed Focus
   harbored?: 'LETHAL' | 'SUSTAINED'; // Harbored Power
   escalated?: boolean; // entró en la ronda 1 con Rapid Escalation
+  form?: Pos[]; // colocación libre: posición de cada miniatura respecto a (x, y); sin ella, la rejilla de siempre
+  formAlive?: number; // miniaturas vivas cuando se ordenó la forma (las vivas van delante)
+  style?: FormStyle; // forma al mover, la decide DeepSeek: abierta, compacta o a cubierto
 }
+
+/** Forma de la unidad al mover (colocación libre). */
+export type FormStyle = 'abierta' | 'compacta' | 'cubierto';
 
 /** Lo que el Cogitador apunta para el análisis de después. */
 export interface Stats {
@@ -413,7 +419,42 @@ export function members(g: Game, id: string): Unit[] {
   const head = g.units[squadOf(g, id)];
   const out = head.alive > 0 ? [head] : [];
   for (const u of Object.values(g.units)) if (u.attachedTo === head.id && u.alive > 0) out.push(u);
+  if (head.form && head.formAlive !== undefined && head.formAlive !== head.alive && battle().cfg.freeForm) tidyForm(head, out.slice(1));
   return out;
+}
+
+/** Bajas con colocación libre: se retiran las miniaturas que no rompen la unidad (como haría el jugador),
+ *  empezando a conservar por la que está junto al personaje unido. */
+function tidyForm(u: Unit, leaders: Unit[]) {
+  const form = u.form!;
+  const prev = Math.min(form.length, Math.max(u.formAlive ?? form.length, u.alive));
+  const keep = Math.max(0, Math.min(u.alive, prev));
+  u.formAlive = u.alive;
+  if (keep <= 1 && !leaders.length) return;
+  const pts = form.slice(0, prev).map((f) => ({ x: u.x + f.x, y: u.y + f.y }));
+  const r = battle().infos[u.id].baseMm / 50.8;
+  const lead = leaders.flatMap((l) => unitModels(l));
+  // la primera que se queda: la más cercana al personaje (o la primera)
+  const start = lead.length ? pts.map((p, i) => ({ i, d: Math.min(...lead.map((q) => Math.hypot(p.x - q.x, p.y - q.y))) })).sort((a, b) => a.d - b.d)[0].i : 0;
+  const chosen = [start];
+  const left = new Set(pts.map((_, i) => i).filter((i) => i !== start));
+  while (chosen.length < keep && left.size) {
+    // la siguiente: la más pegada al grupo que ya se queda
+    let best = -1;
+    let bd = Infinity;
+    for (const i of left) {
+      const d = Math.min(...chosen.map((j) => Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y) - 2 * r));
+      if (d < bd) [best, bd] = [i, d];
+    }
+    chosen.push(best);
+    left.delete(best);
+  }
+  const nf = [...chosen, ...left].map((i) => form[i]).concat(form.slice(prev));
+  // el centro de la unidad pasa a la primera viva
+  const at = { x: u.x + nf[0].x, y: u.y + nf[0].y };
+  u.form = nf.map((f) => ({ x: u.x + f.x - at.x, y: u.y + f.y - at.y }));
+  u.x = at.x;
+  u.y = at.y;
 }
 
 /** Escuadras de un bando sobre la mesa (sin contar personajes unidos por separado). */
@@ -450,9 +491,15 @@ export function unitModels(u: Unit, at?: Pos): Circle[] {
     return [-1, -0.5, 0, 0.5, 1].map((k) => ({ x: p.x + k * (rx - ry), y: p.y, r: ry }));
   }
   const r = info.baseMm / 50.8;
-  return offsetsOf(u.id)
+  return (u.form && battle().cfg.freeForm ? u.form : offsetsOf(u.id))
     .slice(0, Math.max(1, u.alive))
     .map((o) => ({ x: p.x + o.x, y: p.y + o.y, r }));
+}
+
+/** Posición de cada miniatura respecto al centro de la unidad (la forma libre o la rejilla de siempre). */
+export function formOf(u: Unit): Pos[] {
+  if (battle().infos[u.id]?.ovalMm) return [{ x: 0, y: 0 }];
+  return u.form && battle().cfg.freeForm ? u.form : offsetsOf(u.id);
 }
 
 /** Miniaturas de toda la escuadra; con `dest` la escuadra se traslada a esa posición. */
@@ -625,8 +672,12 @@ export function checkDestination(g: Game, id: string, dest: Pos, max: number, mo
   if (mode !== 'deep' && mode !== 'deploy' && mode !== 'edge' && Math.hypot(dest.x - head.x, dest.y - head.y) > max + 0.05) {
     return `Demasiado lejos: ahí hay ${Math.hypot(dest.x - head.x, dest.y - head.y).toFixed(1)}" y solo puedes mover ${max}".`;
   }
-  const ms = squadModels(g, id, dest);
+  const lay = battle().cfg.freeForm
+    ? layoutFor(g, id, dest, { minEnemy: mode === 'deep' || mode === 'edge' || mode === 'scout' ? 9.05 : ENGAGE, zone: mode === 'deploy' ? head.side : undefined, style: head.style })
+    : null;
+  const ms = lay ? layoutCircles(lay) : squadModels(g, id, dest);
   if (ms.some((m) => m.x - m.r < 0 || m.y - m.r < 0 || m.x + m.r > W || m.y + m.r > H)) return 'Te sales de la mesa.';
+  if (battle().cfg.freeForm && ms.some(hitsWall)) return 'Ninguna miniatura puede quedarse encima de un muro (las líneas amarillas de cobertura alta).';
   if (mode === 'deploy') {
     const pts = ms.flatMap((m) => [m, { x: m.x - m.r, y: m.y }, { x: m.x + m.r, y: m.y }, { x: m.x, y: m.y - m.r }, { x: m.x, y: m.y + m.r }]);
     if (!pts.every((p) => inZone(p, head.side))) return 'Tiene que quedar ENTERA dentro de tu zona de despliegue (la franja roja).';
@@ -666,12 +717,465 @@ export function moveSquad(g: Game, id: string, dest: Pos) {
   const head = g.units[squadOf(g, id)];
   const dx = dest.x - head.x;
   const dy = dest.y - head.y;
+  if (battle().cfg.freeForm) {
+    const lay = layoutFor(g, id, dest, { minEnemy: head.reserve ? 9.05 : ENGAGE, style: head.style });
+    LAYOUT_CACHE.clear();
+    if (lay) {
+      if (g.phase !== 'DESPLIEGUE' && !head.reserve && Math.hypot(dx, dy) <= 30) emit(g, { k: 'move', side: head.side, unit: head.id, d: Math.hypot(dx, dy), adv: head.advanced, fb: head.fellBack });
+      applyLayout(lay);
+      updateControl(g);
+      return;
+    }
+  }
   if (g.phase !== 'DESPLIEGUE' && !head.reserve && Math.hypot(dx, dy) <= 30 /* más es colocar o caer de la Reserva */) emit(g, { k: 'move', side: head.side, unit: head.id, d: Math.hypot(dx, dy), adv: head.advanced, fb: head.fellBack });
   for (const m of members(g, id)) {
     m.x += dx;
     m.y += dy;
   }
   updateControl(g);
+}
+
+// ───────────── colocación libre de las miniaturas (coherencia de 11ª) ─────────────
+// Coherencia (11ª): cada miniatura a 2" o menos de otra de su unidad y a 9" o menos de todas; un solo grupo.
+// Ninguna peana puede acabar encima de un muro (cobertura alta: las líneas amarillas del tablero).
+
+const WALL_CACHE = new WeakMap<Battle, [Pos, Pos][]>();
+/** Muros de cobertura alta (las líneas amarillas): los lados de las ruinas, los muros y el borde dibujado de las ruinas oficiales. */
+export function wallSegments(): [Pos, Pos][] {
+  const b = battle();
+  let out = WALL_CACHE.get(b);
+  if (out) return out;
+  out = [];
+  for (const t of b.terrain) {
+    if (t.outline) {
+      out.push([t.outline[0], t.outline[1]]);
+      continue;
+    }
+    const { x, y, width: w, height: h } = t;
+    const cx = x + w / 2;
+    const cy = y + h / 2;
+    const a = ((t.angleDeg || 0) * Math.PI) / 180;
+    const rot = (px: number, py: number): Pos => ({ x: cx + (px - cx) * Math.cos(a) - (py - cy) * Math.sin(a), y: cy + (px - cx) * Math.sin(a) + (py - cy) * Math.cos(a) });
+    const L = 0.75;
+    const segs: [number, number, number, number][] = [];
+    if (t.wallStyle === 'L_TOP_LEFT') segs.push([x, y, x + w * L, y], [x, y, x, y + h * L]);
+    if (t.wallStyle === 'L_TOP_RIGHT') segs.push([x + w * (1 - L), y, x + w, y], [x + w, y, x + w, y + h * L]);
+    if (t.wallStyle === 'L_BOTTOM_LEFT') segs.push([x, y + h * (1 - L), x, y + h], [x, y + h, x + w * L, y + h]);
+    if (t.wallStyle === 'L_BOTTOM_RIGHT') segs.push([x + w, y + h * (1 - L), x + w, y + h], [x + w * (1 - L), y + h, x + w, y + h]);
+    if (t.wallStyle === 'U_SHAPE') segs.push([x, y, x + w, y], [x, y, x, y + h], [x + w, y, x + w, y + h]);
+    if (t.wallStyle === 'BAR_H') segs.push([x + 0.3, cy, x + w - 0.3, cy]);
+    if (t.wallStyle === 'BAR_V') segs.push([cx, y + 0.3, cx, y + h - 0.3]);
+    for (const [x1, y1, x2, y2] of segs) out.push([rot(x1, y1), rot(x2, y2)]);
+  }
+  WALL_CACHE.set(b, out);
+  return out;
+}
+
+/** ¿La peana pisa un muro de cobertura alta? */
+export const hitsWall = (c: Circle) => wallSegments().some(([a, b]) => segDist(c, a, b) < c.r - 0.02);
+
+export interface LayoutPart {
+  u: Unit;
+  at: Pos;
+  form: Pos[];
+  circles: Circle[];
+}
+interface LayoutOpts {
+  minEnemy?: number; // distancia mínima a cualquier enemigo (1" moviendo, 9" llegando de la Reserva)
+  zone?: Side; // tiene que quedar entera en la zona de despliegue de este bando
+  target?: string; // carga: se pega a esta unidad (la única enemiga a la que se puede acercar)
+  maxMove?: number; // carga: ninguna miniatura acaba más lejos que esto de donde estaba alguna de la unidad
+  fresh?: boolean; // recolocar aunque la forma actual quepa
+  style?: FormStyle; // abierta (línea de cara al enemigo), compacta (piña) o a cubierto (donde no la vean)
+}
+const LAYOUT_CACHE = new Map<string, LayoutPart[] | null>();
+export const layoutCircles = (l: LayoutPart[]) => l.flatMap((p) => p.circles);
+function applyLayout(l: LayoutPart[]) {
+  for (const p of l) {
+    p.u.x = p.at.x;
+    p.u.y = p.at.y;
+    if (!battle().infos[p.u.id]?.ovalMm) {
+      p.u.form = p.form;
+      p.u.formAlive = p.u.alive;
+    }
+  }
+}
+/** Hash determinista (no toca la semilla de los dados): da irregularidad natural a la colocación. */
+function jitter(s: string, k: number): number {
+  let h = 2166136261 ^ k;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return ((h >>> 0) % 1000) / 1000;
+}
+
+/** Dónde quedan las miniaturas de la escuadra si su centro va a `dest`: con su forma actual si cabe; si no, colocadas una a una. */
+export function layoutFor(g: Game, id: string, dest: Pos, o: LayoutOpts = {}): LayoutPart[] | null {
+  const key = `${squadOf(g, id)}|${dest.x.toFixed(3)}|${dest.y.toFixed(3)}|${o.minEnemy ?? ENGAGE}|${o.zone ?? ''}|${o.target ?? ''}|${o.maxMove ?? ''}|${o.fresh ? 1 : 0}|${o.style ?? ''}`;
+  if (LAYOUT_CACHE.has(key)) return LAYOUT_CACHE.get(key)!;
+  const res = computeLayout(g, id, dest, o);
+  if (LAYOUT_CACHE.size > 400) LAYOUT_CACHE.clear();
+  LAYOUT_CACHE.set(key, res);
+  return res;
+}
+
+function computeLayout(g: Game, id: string, dest: Pos, o: LayoutOpts): LayoutPart[] | null {
+  const head = g.units[squadOf(g, id)];
+  const mems = members(g, id);
+  const mine = new Set(mems.map((m) => m.id));
+  const side = head.side;
+  const minEnemy = o.minEnemy ?? ENGAGE;
+  const bulky = tooBigForRuins(head.id);
+  const hardP = terrain().filter((t) => t.hard || bulky);
+  const others = Object.values(g.units).filter((u) => onTable(u) && !mine.has(u.id));
+  const foreign = others.map((u) => ({ cs: unitModels(u), foe: u.side !== side, tgt: !!o.target && squadOf(g, u.id) === squadOf(g, o.target) }));
+  const zoneOk = (c: Circle) => !o.zone || [c, { x: c.x - c.r, y: c.y }, { x: c.x + c.r, y: c.y }, { x: c.x, y: c.y - c.r }, { x: c.x, y: c.y + c.r }].every((q) => inZone(q, o.zone!));
+  const original = squadModels(g, id);
+  const legal = (c: Circle, placed: Circle[]) => {
+    if (c.x - c.r < 0 || c.y - c.r < 0 || c.x + c.r > W || c.y + c.r > H) return false;
+    if (hitsWall(c) || !zoneOk(c)) return false;
+    if (hardP.some(({ P }) => circleHitsPoly(c, P))) return false;
+    for (const q of placed) if (Math.hypot(c.x - q.x, c.y - q.y) < c.r + q.r + 0.05) return false;
+    for (const f of foreign) {
+      const lim = f.foe && !f.tgt ? minEnemy : 0.05;
+      for (const q of f.cs) if (Math.hypot(c.x - q.x, c.y - q.y) - c.r - q.r < lim) return false;
+    }
+    if (o.maxMove !== undefined && !original.some((q) => Math.hypot(c.x - q.x, c.y - q.y) <= o.maxMove! + 0.05)) return false;
+    return true;
+  };
+  // 1) la forma actual trasladada, si cabe entera (la rejilla inicial no cuenta: se recoloca de forma natural)
+  if (!o.fresh && !o.target && (head.form || !mems.some((m) => !battle().infos[m.id]?.ovalMm))) {
+    const parts = mems.map((u) => {
+      const at = { x: u.x + dest.x - head.x, y: u.y + dest.y - head.y };
+      return { u, at, form: formOf(u).map((f) => ({ ...f })), circles: unitModels(u, at) };
+    });
+    const all: Circle[] = [];
+    if (parts.every((p) => p.circles.every((c) => legal(c, all) && (all.push(c), true)))) return parts;
+  }
+  // 2) colocar una a una
+  const foes = others.filter((u) => u.side !== side);
+  const aim = o.target ? centerOf(g, o.target) : foes.length ? foes.map((u) => ({ u, d: Math.hypot(u.x - dest.x, u.y - dest.y) })).sort((a, b) => a.d - b.d)[0].u : { x: W / 2, y: H / 2 };
+  let fx = aim.x - dest.x;
+  let fy = aim.y - dest.y;
+  const fl = Math.hypot(fx, fy) || 1;
+  fx /= fl;
+  fy /= fl;
+  const T = o.target ? squadModels(g, o.target) : [];
+  // a cubierto: desde dónde mira el enemigo (sus miniaturas más cercanas)
+  const eyes =
+    o.style === 'cubierto'
+      ? foes
+          .flatMap((u) => unitModels(u))
+          .sort((a, b) => Math.hypot(a.x - dest.x, a.y - dest.y) - Math.hypot(b.x - dest.x, b.y - dest.y))
+          .slice(0, 10)
+      : [];
+  const score = (c: Circle, k: number) => {
+    const dx = c.x - dest.x;
+    const dy = c.y - dest.y;
+    if (o.target) return Math.max(0, Math.min(...T.map((q) => Math.hypot(c.x - q.x, c.y - q.y) - c.r - q.r))) * 3 + Math.hypot(dx, dy) * 0.25 + jitter(head.id, k) * 0.2;
+    if (o.style === 'compacta') return Math.hypot(dx, dy) + jitter(head.id, k) * 0.15;
+    if (o.style === 'cubierto') return Math.hypot(dx, dy) * 0.35 + (eyes.some((e) => pointSees(e, c)) ? 4 : 0) + jitter(head.id, k) * 0.2;
+    const depth = dx * fx + dy * fy;
+    const along = -dx * fy + dy * fx;
+    return Math.abs(depth) * 1.25 + Math.abs(along) * 0.45 + jitter(head.id, k) * 0.35;
+  };
+  // los guardaespaldas primero y los personajes unidos al final: así las bajas no rompen el grupo
+  const order = [...mems.filter((m) => m.id === head.id), ...mems.filter((m) => m.id !== head.id)];
+  const attempt = (firstPick: Pos | null): LayoutPart[] | null => {
+    const placed: Circle[] = [];
+    const parts: LayoutPart[] = [];
+    for (const u of order) {
+      const info = battle().infos[u.id];
+      if (info.ovalMm) {
+        // vehículo de peana ovalada: un solo bloque
+        let best: { at: Pos; cs: Circle[]; s: number } | null = null;
+        if (o.target) {
+          // carga: alrededor del blanco, el sitio trabado que menos hay que mover
+          const tc = centerOf(g, o.target);
+          const reach = Math.max(...T.map((q) => Math.hypot(q.x - tc.x, q.y - tc.y) + q.r));
+          for (let rr = reach; rr <= reach + 6; rr += 0.35)
+            for (let a = 0; a < 48; a++) {
+              const at = { x: tc.x + Math.cos((a * Math.PI) / 24) * rr, y: tc.y + Math.sin((a * Math.PI) / 24) * rr };
+              const cs = unitModels(u, at);
+              if (edge(cs, T) > ENGAGE || !cs.every((c) => legal(c, placed))) continue;
+              const sc = Math.hypot(at.x - u.x, at.y - u.y);
+              if (!best || sc < best.s) best = { at, cs, s: sc };
+            }
+        }
+        for (let r = 0; r <= 6 && !best && !o.target; r += 0.5)
+          for (let a = 0; a < 16; a++) {
+            const at = { x: dest.x + Math.cos((a * Math.PI) / 8) * r + (u.x - head.x), y: dest.y + Math.sin((a * Math.PI) / 8) * r + (u.y - head.y) };
+            const cs = unitModels(u, at);
+            if (!cs.every((c) => legal(c, placed))) continue;
+            const sc = cs.reduce((s2, c) => s2 + score(c, a), 0) / cs.length;
+            if (!best || sc < best.s) best = { at, cs, s: sc };
+            if (r === 0) break;
+          }
+        if (!best) return null;
+        placed.push(...best.cs);
+        parts.push({ u, at: best.at, form: [{ x: 0, y: 0 }], circles: best.cs });
+        continue;
+      }
+      const r = info.baseMm / 50.8;
+      const n = Math.max(1, u.alive);
+      const mine2: Circle[] = [];
+      for (let k = 0; k < n; k++) {
+        const kk = mine2.length + placed.length;
+        let best: Circle | null = null;
+        let bestS = Infinity;
+        if (!placed.length && !mine2.length && firstPick) {
+          best = { x: firstPick.x, y: firstPick.y, r };
+        } else if (!placed.length && !mine2.length && o.target) {
+          // carga: la primera, pegada a una miniatura del blanco, en el hueco que menos hay que mover
+          for (const q of T)
+            for (let a = 0; a < 24; a++)
+              for (const gap of [0.1, 0.5, 0.9]) {
+                const ang = (a * Math.PI) / 12;
+                const c = { x: q.x + Math.cos(ang) * (q.r + r + gap), y: q.y + Math.sin(ang) * (q.r + r + gap), r };
+                if (!legal(c, [])) continue;
+                const sc = Math.min(...original.map((m) => Math.hypot(c.x - m.x, c.y - m.y)));
+                if (sc < bestS) [best, bestS] = [c, sc];
+              }
+        } else if (!placed.length && !mine2.length) {
+          // la primera: el sitio libre más cercano al destino
+          for (let rr = 0; rr <= 6; rr += 0.4) {
+            for (let a = 0; a < 16; a++) {
+              const c = { x: dest.x + Math.cos((a * Math.PI) / 8) * rr, y: dest.y + Math.sin((a * Math.PI) / 8) * rr, r };
+              if (!legal(c, [])) continue;
+              const sc = score(c, kk) + rr * 0.5;
+              if (sc < bestS) [best, bestS] = [c, sc];
+              if (rr === 0) break;
+            }
+            if (best) break;
+          }
+        } else {
+          const all = [...placed, ...mine2];
+          const anchors = all.length > 14 ? all.slice(-14) : all;
+          const gaps = o.style === 'compacta' ? [0.15 + jitter(u.id, kk) * 0.3] : [0.3 + jitter(u.id, kk) * 0.4, 1.1 + jitter(u.id, kk * 7) * 0.6];
+          for (const p of anchors)
+            for (let a = 0; a < 10; a++)
+              for (const gap of gaps) {
+                const ang = (a * Math.PI) / 5 + jitter(u.id, kk) * 0.6;
+                const d = p.r + r + gap;
+                const c = { x: p.x + Math.cos(ang) * d, y: p.y + Math.sin(ang) * d, r };
+                if (!o.target && Math.hypot(c.x - dest.x, c.y - dest.y) > 7.5) continue;
+                if (!legal(c, all)) continue;
+                if (all.some((q) => Math.hypot(c.x - q.x, c.y - q.y) - c.r - q.r > 9)) continue;
+                const sc = score(c, kk);
+                if (sc < bestS) [best, bestS] = [c, sc];
+              }
+        }
+        if (!best) return null;
+        mine2.push(best);
+      }
+      const at = { x: mine2[0].x, y: mine2[0].y };
+      const form = mine2.map((c) => ({ x: c.x - at.x, y: c.y - at.y }));
+      // las ya muertas conservan un hueco (no se dibujan): la forma tiene tantas posiciones como la unidad completa
+      const full = offsetsOf(u.id).length;
+      while (form.length < full) form.push({ ...form[form.length - 1] });
+      placed.push(...mine2);
+      parts.push({ u, at, form, circles: mine2 });
+    }
+    return parts;
+  };
+  const first = attempt(null);
+  if (first || !o.target) return first;
+  // carga: si empezando por el mejor hueco no cabe la unidad (un rincón entre muros), prueba con los siguientes
+  const lead = order.find((m) => !battle().infos[m.id]?.ovalMm);
+  if (!lead) return null;
+  const r0 = battle().infos[lead.id].baseMm / 50.8;
+  const cands: { c: Pos; s: number }[] = [];
+  for (const q of T)
+    for (let a = 0; a < 24; a++)
+      for (const gap of [0.1, 0.5, 0.9]) {
+        const ang = (a * Math.PI) / 12;
+        const c = { x: q.x + Math.cos(ang) * (q.r + r0 + gap), y: q.y + Math.sin(ang) * (q.r + r0 + gap), r: r0 };
+        if (!legal(c, [])) continue;
+        cands.push({ c, s: Math.min(...original.map((m) => Math.hypot(c.x - m.x, c.y - m.y))) });
+      }
+  cands.sort((a, b) => a.s - b.s);
+  const tried: Pos[] = [];
+  for (const { c } of cands) {
+    if (tried.length >= 15) break;
+    if (tried.some((t) => Math.hypot(t.x - c.x, t.y - c.y) < 1)) continue;
+    tried.push(c);
+    const res = attempt(c);
+    if (res) return res;
+  }
+  return null;
+}
+
+// ───────────── reagrupamiento (pile-in) y consolidación: cada miniatura mueve hasta 3" ─────────────
+
+/** ¿Cuántas miniaturas de `m` pegan a `target`? Las que están a su alcance y las que tocan a una de delante. */
+function meleeCount(g: Game, m: Unit, target: string, w: WeaponProfile): number {
+  const T = squadModels(g, target);
+  const squad = squadModels(g, m.id);
+  const front = squad.filter((c) => edge([c], T) <= 0.5);
+  const ok = (c: Circle) => edge([c], T) <= ENGAGE || front.some((f) => f !== c && Math.hypot(c.x - f.x, c.y - f.y) - c.r - f.r <= 0.5);
+  const ms = unitModels(m);
+  if (battle().infos[m.id]?.ovalMm || ms.length <= 1) return ms.some(ok) ? w.countInUnit : 0;
+  if (w.id.includes('leader')) return ok(ms[ms.length - 1]) ? w.countInUnit : 0;
+  const body = hasLeader(m) ? ms.slice(0, -1) : ms;
+  return Math.round((w.countInUnit * body.filter(ok).length) / Math.max(1, body.length));
+}
+
+/** Cuántas miniaturas de la escuadra pegarían ahora a `target` (para explicarlo). */
+export function fightersOf(g: Game, id: string, target: string): { n: number; total: number } {
+  const T = squadModels(g, target);
+  const squad = squadModels(g, id);
+  const front = squad.filter((c) => edge([c], T) <= 0.5);
+  const ok = (c: Circle) => edge([c], T) <= ENGAGE || front.some((f) => f !== c && Math.hypot(c.x - f.x, c.y - f.y) - c.r - f.r <= 0.5);
+  // un vehículo de peana ovalada es una sola miniatura (aunque se mida con varios círculos)
+  const models = members(g, id).flatMap((m) => (battle().infos[m.id]?.ovalMm ? [unitModels(m)] : unitModels(m).map((c) => [c])));
+  return { n: models.filter((cs) => cs.some(ok)).length, total: models.length };
+}
+
+/** Coherencia de 11ª: grupo único a 2" y todas a 9" o menos. */
+function coherent(cs: Circle[]): boolean {
+  if (cs.length <= 1) return true;
+  for (let a = 0; a < cs.length; a++) for (let b = a + 1; b < cs.length; b++) if (Math.hypot(cs[a].x - cs[b].x, cs[a].y - cs[b].y) - cs[a].r - cs[b].r > 9) return false;
+  const seen = new Set([0]);
+  const q = [0];
+  while (q.length) {
+    const a = q.pop()!;
+    for (let b = 0; b < cs.length; b++) if (!seen.has(b) && Math.hypot(cs[a].x - cs[b].x, cs[a].y - cs[b].y) - cs[a].r - cs[b].r <= 2) (seen.add(b), q.push(b));
+  }
+  return seen.size === cs.length;
+}
+
+interface StepOpts {
+  goal: (c: Circle) => number; // menos es mejor (distancia a lo que se busca)
+  allow: Set<string>; // escuadras enemigas a las que se puede pegar
+  stopAt?: number; // si ya está a esta distancia del objetivo, no se mueve
+  avoidEngage?: boolean; // consolidar a un objetivo: acaba sin trabar
+}
+
+/** Mueve cada miniatura hasta 3" hacia su meta, una a una, sin pisar a nadie ni ningún muro y sin romper la coherencia. */
+function stepModels(g: Game, id: string, o: StepOpts): number {
+  const head = g.units[squadOf(g, id)];
+  const mems = members(g, id);
+  const mine = new Set(mems.map((m) => m.id));
+  const bulky = tooBigForRuins(head.id);
+  const hardP = terrain().filter((t) => t.hard || bulky);
+  const foreign = Object.values(g.units)
+    .filter((u) => onTable(u) && !mine.has(u.id))
+    .map((u) => ({ cs: unitModels(u), foe: u.side !== head.side, ok: o.allow.has(squadOf(g, u.id)) }));
+  // cada miniatura (los óvalos, enteros) con su posición actual
+  const models: { u: Unit; i: number; cs: Circle[] }[] = [];
+  for (const u of mems) {
+    if (battle().infos[u.id]?.ovalMm) models.push({ u, i: -1, cs: unitModels(u) });
+    else unitModels(u).forEach((c, i) => models.push({ u, i, cs: [c] }));
+  }
+  const all = () => models.flatMap((m) => m.cs);
+  const fits = (cs: Circle[], self: number) =>
+    cs.every((c) => {
+      if (c.x - c.r < 0 || c.y - c.r < 0 || c.x + c.r > W || c.y + c.r > H) return false;
+      if (hitsWall(c) || hardP.some(({ P }) => circleHitsPoly(c, P))) return false;
+      for (const [j, m] of models.entries()) if (j !== self) for (const q of m.cs) if (Math.hypot(c.x - q.x, c.y - q.y) < c.r + q.r + 0.03) return false;
+      for (const f of foreign) {
+        const lim = f.foe && !(f.ok && !o.avoidEngage) ? ENGAGE : 0.03;
+        for (const q of f.cs) if (Math.hypot(c.x - q.x, c.y - q.y) - c.r - q.r < lim) return false;
+      }
+      return true;
+    });
+  const gOf = (cs: Circle[]) => Math.min(...cs.map(o.goal));
+  let moved = 0;
+  const order = models.map((m, j) => ({ j, d: gOf(m.cs) })).sort((a, b) => a.d - b.d);
+  for (const { j } of order) {
+    const m = models[j];
+    const now = gOf(m.cs);
+    if (o.stopAt !== undefined && now <= o.stopAt) continue;
+    let best: Circle[] | null = null;
+    let bestG = now - 0.05; // tiene que acabar más cerca que antes
+    for (let a = 0; a < 24; a++)
+      for (const d of [3, 2.4, 1.8, 1.2, 0.6]) {
+        const dx = Math.cos((a * Math.PI) / 12) * d;
+        const dy = Math.sin((a * Math.PI) / 12) * d;
+        const cs = m.cs.map((c) => ({ x: c.x + dx, y: c.y + dy, r: c.r }));
+        const gg = gOf(cs);
+        if (gg >= bestG || !fits(cs, j)) continue;
+        // sin romper la coherencia de la unidad
+        const prev = m.cs;
+        m.cs = cs;
+        const okC = coherent(all());
+        m.cs = prev;
+        if (!okC) continue;
+        [best, bestG] = [cs, gg];
+      }
+    if (best) {
+      m.cs = best;
+      moved++;
+    }
+  }
+  if (!moved) return 0;
+  // escribir las nuevas posiciones en cada unidad
+  for (const u of mems) {
+    const mine2 = models.filter((m) => m.u === u);
+    if (battle().infos[u.id]?.ovalMm) {
+      const d = { x: mine2[0].cs[0].x - unitModels(u)[0].x, y: mine2[0].cs[0].y - unitModels(u)[0].y };
+      u.x += d.x;
+      u.y += d.y;
+      continue;
+    }
+    const old = formOf(u).map((f) => ({ x: u.x + f.x, y: u.y + f.y }));
+    const pos = mine2.map((m) => ({ x: m.cs[0].x, y: m.cs[0].y }));
+    const at = pos[0];
+    const form = old.map((p, i) => (i < pos.length ? { x: pos[i].x - at.x, y: pos[i].y - at.y } : { x: p.x - at.x, y: p.y - at.y }));
+    u.x = at.x;
+    u.y = at.y;
+    u.form = form;
+    u.formAlive = u.alive;
+  }
+  LAYOUT_CACHE.clear();
+  updateControl(g);
+  return moved;
+}
+
+/** Reagrupamiento (pile-in) antes de pegar: cada miniatura se acerca hasta 3" a quien la traba, para que peguen las máximas. */
+export function pileIn(g: Game, id: string): number {
+  if (!battle().cfg.freeForm) return 0;
+  const foes = engagedWith(g, id);
+  if (!foes.length) return 0;
+  const T = foes.flatMap((t) => squadModels(g, t));
+  return stepModels(g, id, { goal: (c) => Math.max(0, Math.min(...T.map((q) => Math.hypot(c.x - q.x, c.y - q.y) - c.r - q.r))), allow: new Set(foes), stopAt: 0.1 });
+}
+
+/** Las consolidaciones posibles tras pegar (para DeepSeek o el jugador). */
+export function consolOptions(g: Game, id: string): { id: string; label: string }[] {
+  const engaged = isEngaged(g, id);
+  const out = [{ id: 'pegarse', label: engaged ? 'seguir en combate: cada miniatura se pega hasta 3" a quien la traba (pegarán más en el próximo combate)' : 'quedarse donde está' }];
+  const ms = squadModels(g, id);
+  const side = g.units[squadOf(g, id)].side;
+  for (const o of g.objs) {
+    const d = Math.min(...ms.map((m) => Math.hypot(m.x - o.x, m.y - o.y) - m.r - o.radiusInches));
+    if (d > 0 && d <= 3) out.push({ id: `obj:${o.id}`, label: `si su rival cae: consolidar hasta 3" para tomar el objetivo ${o.label} (acaba sin trabar)` });
+  }
+  for (const t of squads(g, other(side))) {
+    if (engagedWith(g, id).includes(t)) continue;
+    const d = squadEdge(g, id, t);
+    if (d <= 3 + ENGAGE) out.push({ id: `foe:${t}`, label: `si su rival cae: consolidar hasta 3" para trabar a ${unitName(t)} (no podrá dispararle ni huir sin retirarse)` });
+  }
+  return out;
+}
+
+/** Consolidación tras pegar (hasta 3" cada miniatura). Trabada, siempre sigue pegada; libre, hace lo elegido. */
+export function consolidate(g: Game, id: string, mode: string): { moved: number; what: string } {
+  if (!battle().cfg.freeForm || g.units[squadOf(g, id)].alive <= 0) return { moved: 0, what: '' };
+  if (isEngaged(g, id)) return { moved: pileIn(g, id), what: 'se pega más a quien la traba' };
+  const ms = () => squadModels(g, id);
+  if (mode.startsWith('obj:')) {
+    const o = g.objs.find((x) => x.id === mode.slice(4));
+    if (o && Math.min(...ms().map((m) => Math.hypot(m.x - o.x, m.y - o.y) - m.r - o.radiusInches)) <= 3)
+      return { moved: stepModels(g, id, { goal: (c) => Math.max(0, Math.hypot(c.x - o.x, c.y - o.y) - c.r - o.radiusInches), allow: new Set(), avoidEngage: true }), what: `va a por el objetivo ${o.label}` };
+  }
+  if (mode.startsWith('foe:')) {
+    const t = mode.slice(4);
+    if (g.units[t]?.alive > 0 && squadEdge(g, id, t) <= 3 + ENGAGE) {
+      const T = squadModels(g, t);
+      const n = stepModels(g, id, { goal: (c) => Math.max(0, Math.min(...T.map((q) => Math.hypot(c.x - q.x, c.y - q.y) - c.r - q.r))), allow: new Set([t]), stopAt: 0.1 });
+      return { moved: n, what: engagedWith(g, id).includes(t) ? `traba a ${unitName(t)}` : `se acerca a ${unitName(t)}` };
+    }
+  }
+  return { moved: 0, what: '' };
 }
 
 /** Despliegue automático: cada escuadra en el mejor hueco libre de su zona, hacia el centro. */
@@ -721,6 +1225,10 @@ export function autoDeploy(g: Game, side: Side) {
     }
     placed.add(u.id);
     chars.forEach((c) => placed.add(c.id));
+    if (battle().cfg.freeForm) {
+      const lay = layoutFor(g, u.id, { x: u.x, y: u.y }, { zone: side, fresh: true });
+      if (lay) applyLayout(lay);
+    }
   }
 }
 
@@ -741,7 +1249,25 @@ function checkTerrain(id: string, ms: Circle[]): string | null {
 
 /** Coloca la escuadra que carga en contacto con su objetivo. */
 export function placeInContact(g: Game, id: string, target: string, maxMove = Infinity) {
+  const lay = chargeLayout(g, id, target, maxMove);
+  if (lay) {
+    const head = g.units[squadOf(g, id)];
+    emit(g, { k: 'move', side: head.side, unit: head.id, d: Math.hypot(lay[0].at.x - head.x, lay[0].at.y - head.y), adv: head.advanced, fb: head.fellBack });
+    applyLayout(lay);
+    LAYOUT_CACHE.clear();
+    updateControl(g);
+    return;
+  }
   moveSquad(g, id, contactSpot(g, id, target, maxMove));
+}
+
+/** Colocación libre al cargar: las miniaturas se pegan al blanco rodeándolo, sin pasarse de la tirada. Null si no queda trabada. */
+export function chargeLayout(g: Game, id: string, target: string, maxMove: number): LayoutPart[] | null {
+  if (!battle().cfg.freeForm) return null;
+  const spot = contactSpot(g, id, target, maxMove);
+  const lay = layoutFor(g, id, spot, { target, maxMove: Number.isFinite(maxMove) ? maxMove : undefined });
+  if (!lay) return null;
+  return edge(layoutCircles(lay), squadModels(g, target)) <= ENGAGE ? lay : null;
 }
 
 /** Dónde acaba una carga: en línea recta hasta el contacto o, si está tapado, rodeando al blanco. */
@@ -879,6 +1405,12 @@ export function weaponsInRange(g: Game, id: string, target: string, type: 'RANGE
         let mw = m.charged ? w : { ...w, abilities: w.abilities.filter((a) => a !== 'LANCE') };
         // Vanguard Assault (11ª): +1 A en el turno en que cargan
         if (m.charged && m.side === 'E' && smArmy() && m.id === 'en_sm_vanguard' && typeof mw.attacks === 'number') mw = { ...mw, attacks: mw.attacks + 1, name: `${mw.name} (+1 A Vanguard Assault)` };
+        if (battle().cfg.freeForm && engagedWith(g, id).includes(squadOf(g, target))) {
+          // colocación libre: solo pegan las miniaturas a su alcance (las de delante y las que tocan a una de delante)
+          const n = meleeCount(g, m, target, mw);
+          if (n <= 0) continue;
+          if (n < mw.countInUnit) mw = { ...withCount(mw, n), name: `${mw.name.replace(/\s*\(×\d+\)/, '')} (×${n} en alcance)` };
+        }
         out.push(mw);
         continue;
       }

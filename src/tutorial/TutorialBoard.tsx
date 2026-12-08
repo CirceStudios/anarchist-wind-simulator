@@ -15,8 +15,14 @@ function modelRadius(u: BoardUnitInfo): number {
   return u.baseMm / 25.4 / 2;
 }
 
+/** Colocación libre: la forma real de cada unidad (posición de cada miniatura respecto a su centro). La fija el tablero al dibujarse. */
+let FORMS: Record<string, Pos[]> = {};
+function offsOf(u: BoardUnitInfo): Pos[] {
+  return FORMS[u.id] ?? generateCoherentClusterOffsets(u.models, u.baseMm);
+}
+
 export function unitRadius(u: BoardUnitInfo): number {
-  const offs = generateCoherentClusterOffsets(u.models, u.baseMm);
+  const offs = offsOf(u);
   const r = modelRadius(u);
   return Math.max(...offs.map((o) => Math.hypot(o.x, o.y))) + r;
 }
@@ -71,6 +77,7 @@ interface Props {
   onUnitHover?: (id: string | null) => void;
   marks?: BoardMark[]; // marcas de misión (verde nuclear): unidades y objetivos elegidos
   fx?: BoardFx[]; // secuelas de la última tirada: heridas, bajas, escudo, cargas
+  forms?: Record<string, Pos[]>; // colocación libre: forma real de cada unidad
 }
 
 /** Efecto pasajero sobre una unidad tras volver de la Sala de Resolución. */
@@ -131,7 +138,9 @@ export default function TutorialBoard({
   overlay,
   onUnitHover,
   fx,
+  forms,
 }: Props) {
+  FORMS = forms ?? {};
   const fxOn = (id: string, kind: BoardFx['kind']) => fx?.find((f) => f.unit === id && f.kind === kind);
   const UNIT_BY_ID = Object.fromEntries(units.map((u) => [u.id, u]));
   const leaderOf: Record<string, BoardUnitInfo> = Object.fromEntries(units.filter((u) => u.attachedTo).map((u) => [u.attachedTo!, u]));
@@ -332,7 +341,7 @@ export default function TutorialBoard({
           if (!p) return null;
           const visible = !p.hidden && !p.reserve;
           const n = Math.max(0, alive[u.id] ?? u.models);
-          const offs = generateCoherentClusterOffsets(u.models, u.baseMm);
+          const offs = offsOf(u);
           const r = modelRadius(u);
           const focused = !focus || focus.length === 0 || focus.includes(u.id);
           const isTarget = targets?.includes(u.id);
@@ -548,7 +557,7 @@ const AMBER = '#F59E0B';
 /** Lo que le pasa a una unidad al volver de la Sala: tinte rojo y temblor, bajas tachadas una a una y el daño
  *  flotando; un escudo si resiste; un estallido si la cargan; un aviso gris si su carga falla. */
 function UnitFx({ f, u, n }: { f: BoardFx; u: BoardUnitInfo; n: number }) {
-  const offs = generateCoherentClusterOffsets(u.models, u.baseMm);
+  const offs = offsOf(u);
   const r = modelRadius(u);
   const R = unitRadius(u);
   const dur = { animationDuration: `${f.ms}ms` };

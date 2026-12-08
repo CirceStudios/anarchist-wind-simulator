@@ -56,6 +56,12 @@ import {
   PHASE_NAME,
   placeInContact,
   contactSpot,
+  pileIn,
+  type FormStyle,
+  consolidate,
+  consolOptions,
+  fightersOf,
+  chargeLayout,
   resetTurnFlags,
   rollD3,
   ROUNDS,
@@ -897,7 +903,8 @@ function* chargeRoll(g: Game, side: Side, id: string, t: string, haste: boolean)
   if (r.success && battle().cfg.chargeWrap) {
     // hay que acabar trabado con el blanco: si no queda ningún hueco al alcance, la carga falla y no se mueve
     const spot = contactSpot(g, id, t, r.total ?? Infinity);
-    if (edge(squadModels(g, id, spot), squadModels(g, t)) > ENGAGE + 0.05) {
+    const free = battle().cfg.freeForm && !!chargeLayout(g, id, t, r.total ?? Infinity);
+    if (!free && edge(squadModels(g, id, spot), squadModels(g, t)) > ENGAGE + 0.05) {
       r = { ...r, success: false };
       yield { say: `${unitName(id)} llega con ${r.total}", pero no queda ningún hueco libre junto a ${unitName(t)} a su alcance: la carga falla y se queda donde estaba.`, focus: [id, t], mood: mine ? 'preocupado' : 'emocionado' };
     }
@@ -1029,6 +1036,13 @@ function* fightOne(g: Game, id: string): Generator<Step, void, Answer> {
   const targets = engagedWith(g, id);
   if (!targets.length) return;
   for (const m of members(g, id)) m.fought = true;
+  if (battle().cfg.freeForm) {
+    const n = pileIn(g, id);
+    if (n) {
+      const f = fightersOf(g, id, targets[0]);
+      yield { say: `${unitName(id)} se reagrupa (pile-in): ${n} miniatura${n === 1 ? '' : 's'} se acerca${n === 1 ? '' : 'n'} hasta 3" sin romper la coherencia. Ahora pegan ${f.n} de ${f.total}.`, focus: [id, ...targets], mood: u.side === 'P' ? 'emocionado' : 'preocupado' };
+    }
+  }
   let t: string;
   let pact: PactChoice = { pact: null, bloodshed: false };
   let penalty = false;
@@ -1096,6 +1110,53 @@ function* fightOne(g: Game, id: string): Generator<Step, void, Answer> {
   if (pact.harbored && g.units[id].alive > 0) {
     for (const m of members(g, id)) for (const w of weaponsOf(m, 'MELEE')) if (g.units[m.id].alive > 0) yield* hazardousCheck(g, m.id, w);
   } else if (!codex11() && pact.pact && g.units[id].alive > 0) yield* pactTest(g, id);
+  if (battle().cfg.freeForm && g.units[id].alive > 0) yield* consolStep(g, id);
+}
+
+/** Consolidación tras pegar: hasta 3" cada miniatura. La decide DeepSeek (o el jugador, o el motor). */
+function* consolStep(g: Game, id: string): Generator<Step, void, Answer> {
+  const side = g.units[id].side;
+  const opts = consolOptions(g, id);
+  let mode = 'pegarse';
+  if (Mi.aiDrives(g, side)) mode = orderOf(g, side, `__consol:${id}`) ?? motorConsol(g, id, opts);
+  else if (side === 'P' && opts.length > 1) {
+    const a = yield {
+      say: `${unitName(id)} consolida (hasta 3" cada miniatura). ¿Qué hace?`,
+      choice: opts.map((o) => ({ id: o.id, label: o.label.replace(/^si su rival cae: /, ''), tone: o.id === 'pegarse' ? ('gray' as const) : ('gold' as const) })),
+      focus: [id],
+      mood: 'pensando',
+    };
+    mode = typeof a === 'string' ? a : 'pegarse';
+  } else mode = motorConsol(g, id, opts);
+  const r = consolidate(g, id, mode);
+  if (r.moved) yield { say: `${unitName(id)} consolida: ${r.moved} miniatura${r.moved === 1 ? '' : 's'} mueve${r.moved === 1 ? '' : 'n'} hasta 3" y ${r.what}.`, focus: [id], mood: side === 'P' ? 'feliz' : 'preocupado' };
+}
+
+/** Sin DeepSeek: un objetivo que no es suyo, si no un enemigo al que trabar, si no quedarse. */
+function motorConsol(g: Game, id: string, opts: { id: string }[]): string {
+  const side = g.units[id].side;
+  const obj = opts.find((o) => o.id.startsWith('obj:') && g.control[o.id.slice(4)] !== side);
+  return obj?.id ?? opts.find((o) => o.id.startsWith('foe:'))?.id ?? 'pegarse';
+}
+
+/** Lo que se le explica a DeepSeek de la colocación libre. */
+const CONSOL_NOTE =
+  'CONSOLIDACIÓN: las claves "__consol:<unidad>" deciden qué hace cada unidad tras pegar (cada miniatura mueve hasta 3"). Si sigue trabada, siempre se pega más a su rival; si su rival cae, puede tomar un objetivo cercano o trabar a otra unidad enemiga (así le impides disparar).';
+const FORMA_NOTE =
+  'FORMA: las claves "__forma:<unidad>" deciden cómo se colocan sus miniaturas al mover: "abierta" (línea de cara al enemigo: cubre más terreno y más objetivo), "compacta" (piña: cabe entre ruinas y muros) o "cubierto" (busca huecos donde el enemigo no la vea). Ninguna miniatura puede quedar encima de un muro, y la unidad siempre mantiene la coherencia.';
+const formaEntry = (g: Game, id: string): AiAsk['units'][number] => ({
+  id: `__forma:${id}`,
+  name: `${unitName(id)} · FORMA al mover (ahora: ${g.units[id].style ?? 'abierta'})`,
+  options: [
+    { id: 'abierta', label: 'abierta: línea de cara al enemigo, cubre más terreno y objetivo' },
+    { id: 'compacta', label: 'compacta: piña apretada, cabe en huecos estrechos' },
+    { id: 'cubierto', label: 'a cubierto: se coloca donde el enemigo no la vea' },
+  ],
+});
+/** Aplica las formas decididas por DeepSeek. */
+function applyFormas(g: Game, o: Record<string, string> | undefined) {
+  if (!o || !battle().cfg.freeForm) return;
+  for (const [k, v] of Object.entries(o)) if (k.startsWith('__forma:') && g.units[k.slice(8)] && ['abierta', 'compacta', 'cubierto'].includes(v)) g.units[k.slice(8)].style = v as FormStyle;
 }
 
 /** Counter-Offensive (2 PM): tras pegar una unidad rival, una tuya interrumpe y pega ya. */
@@ -1940,12 +2001,17 @@ function* fightOrders(g: Game): Flow {
       });
     }
     if (s === 'P') units.push(...pactEntries(g, mine));
+    if (battle().cfg.freeForm)
+      for (const id of mine) {
+        const opts = consolOptions(g, id);
+        if (opts.length > 1) units.push({ id: `__consol:${id}`, name: `${unitName(id)} · CONSOLIDACIÓN tras pegar`, options: opts });
+      }
     if (!units.length) continue;
     const plan = yield* askBrain(g, {
       phase: 'COMBATE',
       side: s === 'P' ? 'P' : undefined,
       units,
-      note: `FASE DE COMBATE: primero pegan las unidades que cargaron; luego, alternando, las demás trabadas. Para cada unidad trabada con varias, elige a quién pega.${s === 'P' ? ` ${PACT_NOTE}` : ''}`,
+      note: `FASE DE COMBATE: primero pegan las unidades que cargaron; luego, alternando, las demás trabadas. Antes de pegar, cada unidad se reagrupa sola (hasta 3" por miniatura) para que peguen las máximas: solo pegan las miniaturas a 1" de su rival o tocando a una que lo está. Para cada unidad trabada con varias, elige a quién pega.${s === 'P' ? ` ${PACT_NOTE}` : ''}${battle().cfg.freeForm ? ` ${CONSOL_NOTE}` : ''}`,
     });
     if (plan) setOrders(g, s, plan.o);
   }
@@ -2295,8 +2361,10 @@ function* circePhase(g: Game, phase: AiAsk['phase'], only?: string[]): Flow {
     if (options.length > 1) units.push({ id, name: unitName(id), options });
   }
   if (!units.length) return;
-  const extra = phase === 'DISPARO' ? [...units.flatMap((u) => splitEntries(g, u.id, 'P')), ...pactEntries(g, units.map((u) => u.id))] : [];
-  const plan = yield* askBrain(g, { phase, side: 'P', units: [...units, ...extra], note: extra.length ? `${SPLIT_NOTE} ${PACT_NOTE}` : undefined });
+  const formas = phase === 'MOVIMIENTO' && battle().cfg.freeForm ? units.filter((u) => dests[u.id]).map((u) => formaEntry(g, u.id)) : [];
+  const extra = phase === 'DISPARO' ? [...units.flatMap((u) => splitEntries(g, u.id, 'P')), ...pactEntries(g, units.map((u) => u.id))] : formas;
+  const plan = yield* askBrain(g, { phase, side: 'P', units: [...units, ...extra], note: phase === 'DISPARO' && extra.length ? `${SPLIT_NOTE} ${PACT_NOTE}` : formas.length ? FORMA_NOTE : undefined });
+  applyFormas(g, plan?.o);
   if (plan && Mi.aiDrives(g, 'P')) setOrders(g, 'P', plan.o);
   if (plan?.arenga) yield { title: `Circe · ${PHASE_NAME[phase]}`, radio: `Circe: «${say1(plan.arenga)}»`, say: `Circe da sus órdenes para la fase de ${PHASE_NAME[phase]}.`, mood: 'malvado' };
   for (const u of units) {
@@ -2434,7 +2502,9 @@ function* enemyTurn(g: Game): Flow {
       ],
     });
   }
-  const mPlan = brain ? yield* askBrain(g, { phase: 'MOVIMIENTO', units: askUnits }) : null;
+  if (brain && battle().cfg.freeForm) for (const id of squads(g, 'E')) if (!isEngaged(g, id) && askUnits.some((x) => x.id === id)) askUnits.push(formaEntry(g, id));
+  const mPlan = brain ? yield* askBrain(g, { phase: 'MOVIMIENTO', units: askUnits, note: battle().cfg.freeForm ? FORMA_NOTE : undefined }) : null;
+  applyFormas(g, mPlan?.o);
   if (docs.length) {
     const pick = mPlan?.o.__doctrina as Doctrine | undefined;
     const d = mPlan ? (pick && docs.includes(pick) ? pick : null) : classicDoctrine(g, docs);
@@ -3057,14 +3127,51 @@ export function surrenderOdds(g: Game, side: Side): { give: boolean; deficit: nu
   return { give, deficit, ratio };
 }
 
+/** Miniaturas vivas de un bando (en la mesa o en la Reserva). */
+const modelsOf = (g: Game, side: Side) => Object.values(g.units).filter((u) => u.side === side && u.alive > 0).reduce((n, u) => n + u.alive, 0);
+
+/** DeepSeek decide si se rinde (al empezar las rondas 4 y 5), con el marcador y las fuerzas delante. Null = no hace falta preguntar. */
+function* aiSurrender(g: Game, side: Side): Generator<Step, { give: boolean; why: string } | null, Answer> {
+  const o = surrenderOdds(g, side);
+  const foe: Side = side === 'P' ? 'E' : 'P';
+  const mine = modelsOf(g, side);
+  const theirs = modelsOf(g, foe);
+  if (g.round < 3 || g.round >= ROUNDS) return null;
+  // solo se plantea cuando la cosa pinta mal de verdad
+  if (o.deficit < 5 || !(o.deficit >= 10 || o.ratio < 0.5 || mine * 2 < theirs)) return null;
+  const left = ROUNDS - g.round;
+  const plan = yield* askBrain(g, {
+    phase: 'MANDO',
+    side: side === 'P' ? 'P' : undefined,
+    units: [
+      {
+        id: '__rendicion',
+        name: `¿RENDIRSE? Empieza la ronda ${g.round + 1} de ${ROUNDS}. Marcador: tú ${g.vp[side]}, rival ${g.vp[foe]} (${o.deficit > 0 ? `${o.deficit} por detrás` : o.deficit < 0 ? `${-o.deficit} por delante` : 'empate'}). Miniaturas: tú ${mine}, rival ${theirs}. Heridas que te quedan: el ${Math.round(o.ratio * 100)}% de las del rival. Quedan ${left} ronda${left === 1 ? '' : 's'}.`,
+        options: [
+          { id: 'seguir', label: 'seguir luchando: aún se puede ganar o empatar' },
+          { id: 'rendirse', label: 'rendirse: la partida está perdida sin remedio (cuenta como derrota, pero no se malgastan más tropas)' },
+        ],
+      },
+    ],
+    note: `RENDICIÓN: piensa si todavía puedes ganar o empatar. En cada ronda se suman como mucho unos 20-25 puntos entre primaria y secundarias, y el rival también puntúa. Ríndete solo si la partida es imposible de ganar (mucha desventaja en puntos Y en miniaturas, sin tiempo para remontar); si hay una posibilidad real, sigue. Explica tu decisión en "why".`,
+  });
+  if (!plan) return { give: o.give, why: '' }; // DeepSeek caído: la regla de siempre
+  return { give: plan.o.__rendicion === 'rendirse', why: say1(plan.why.__rendicion ?? '') };
+}
+
 function* checkSurrender(g: Game): Generator<Step, boolean, Answer> {
   // en la película las dos son IAs; en partida libre solo el rival decide solo (tú tienes el botón 🏳)
   for (const side of (g.cfg.film ? ['P', 'E'] : ['E']) as Side[]) {
     const o = surrenderOdds(g, side);
-    if (!o.give) continue;
+    let why = '';
+    if (g.cfg.aiSurrender && Mi.aiDrives(g, side)) {
+      const d = yield* aiSurrender(g, side);
+      if (!d?.give) continue;
+      why = d.why;
+    } else if (!o.give) continue;
     const foe: Side = side === 'P' ? 'E' : 'P';
     const who = side === 'E' ? (g.cfg.film ? 'El Cogitador' : boss()) : 'Circe';
-    g.over = { winner: foe, reason: `${who} se rinde en la ronda ${g.round}: ${o.deficit} puntos por detrás y con solo el ${Math.round(o.ratio * 100)}% de las fuerzas del rival.` };
+    g.over = { winner: foe, reason: `${who} se rinde ${why || g.cfg.aiSurrender ? `al empezar la ronda ${g.round + 1}` : `en la ronda ${g.round}`}: ${o.deficit > 0 ? `${o.deficit} puntos por detrás` : `marcador ${g.vp[side]}-${g.vp[foe]}`}, con ${modelsOf(g, side)} miniaturas contra ${modelsOf(g, foe)} y el ${Math.round(o.ratio * 100)}% de las fuerzas del rival.${why ? ` «${why}»` : ''}` };
     const text =
       side === 'E' ? 'Retirada. Hoy el campo es vuestro; guardaré lo que queda de mis hermanos para otra guerra.' : 'Me retiro. No voy a malgastar a mis guerreros en una batalla perdida… esta vez.';
     yield {
