@@ -1,0 +1,44 @@
+# 09 · Política y gobierno del Rey Anarquista
+
+## 9.1 Módulos
+
+`galaxia/politica.ts` (lógica, `pol(g)`) y `GobiernoPanel.tsx` (interfaz).
+
+## 9.2 Asambleas y gobernadores
+
+- Cada mundo con colonia tiene una **asamblea anarquista** que elige gobernador, con agenda propia y lealtad.
+- La lealtad baja con agendas incumplidas (suavizado en la fase B de depuración) y puede acabar en **rebelión**.
+
+## 9.3 Respeto al Rey
+
+- Sube con conquistas, victorias y agendas cumplidas; baja con derrotas y pérdidas.
+- Es rey de por vida, pero sin respeto las tropas desertan, la gente se va y los gobernadores se pasan al Imperio.
+- Más respeto significa más producción entregada por los gobernadores y más contagio anarquista en los mundos
+  rivales vecinos (ver capítulo 12, D3).
+
+## 9.4 Presupuestos
+
+Deslizadores por categoría de edificio y para el mantenimiento de flotas civiles, militares y tropas. El oro paga
+sueldos, mantenimiento y ejércitos.
+
+## 9.5 Sindicatos del Caos, misiones de gremio y pactos ruinosos
+
+- **Sindicatos:** exigencias con plazo; cumplidas, dan población gratis y mejores armas.
+- **Misiones de gremio** y **pactos ruinosos**: tratos tentadores con un precio a largo plazo.
+- **Gran Asamblea**: escena con las voces de DeepSeek y Polly (`writeAssembly`) donde se debaten las grandes
+  decisiones del imperio.
+
+## 9.6 Posibles actualizaciones
+
+- **Leyes del Rey** al estilo de las de los rivales (mano dura, pan, propaganda), pero anarquistas: autogestión,
+  milicias populares, consejos obreros, con efectos y tensiones.
+- **Facciones internas** (veteranos de la Legión, sindicatos, cultos de cada dios) con influencia que cambia.
+- **Elecciones periódicas** de gobernadores con candidatos que el jugador puede apoyar.
+
+## 9.7 Ideas nuevas
+
+- **El trono vacío**: un evento en el que la asamblea pide al Rey que abdique; si acepta, cambia el modo de juego
+  (consejo colegiado) con bonus de moral.
+- **Herejes dentro de la herejía**: un culto que quiere volver a adorar a un dios y rompe el pacto anarquista.
+- **Prensa clandestina**: hojas de propaganda generadas por DeepSeek que circulan por tus mundos y por los rivales.
+- **Juicios populares** a gobernadores corruptos, con el jugador como testigo.

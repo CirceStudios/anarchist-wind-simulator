@@ -1,0 +1,56 @@
+# 14 · Datos, persistencia, convenciones y pruebas
+
+## 14.1 Dónde vive cada cosa
+
+| Dato | Ubicación |
+|------|-----------|
+| Campaña activa (Cruzada, Templo, legión, favor) | `data/cruzada.json` (con `rev`) |
+| Ranuras de Cruzada | `data/cruzadas/` |
+| Archivo Táctico | `data/archivo.json` |
+| Sello de borrón | `data/reset.json` |
+| Partida libre en curso, repeticiones, crónica, memoria del Cogitador, películas | `localStorage` (`aw-*`) |
+| Claves (DeepSeek, AWS) | `.env.local` (fuera de git, nunca en el navegador) |
+
+**`data/` es la partida real del jugador**: no son datos de prueba. Una pestaña abierta vuelve a subir su documento,
+así que borrar el archivo no limpia nada.
+
+## 14.2 Borrón total (`reset.ts`)
+
+El servidor guarda un sello; las escrituras sin el sello vigente (pestañas antiguas) devuelven 409 e `index.html`
+vacía las claves `aw-*` del navegador si el sello cambió. Para repetirlo: copia de seguridad, borrar `data/` y escribir
+un sello nuevo.
+
+## 14.3 Convenciones de código
+
+- TypeScript estricto: `npx tsc --noEmit -p .` siempre limpio.
+- Formato: `npx prettier --single-quote --print-width 200` (no hay `.prettierrc`; sin opciones reformatea archivos
+  enteros).
+- Comentario de cabecera en cada módulo explicando qué es y por qué, en español.
+- Nombres de reglas en inglés (como en el juego); textos de interfaz en español.
+- Cambios de reglas que afecten al RNG: siempre tras bandera de `BattleConfig` activada en `loadConfig`.
+- Azar de la Cruzada: hash propio por subsistema (`>>>` para evitar índices negativos).
+- Commits en español, descriptivos; se suben al terminar y comprobar.
+
+## 14.4 Cómo probar sin tocar la partida real
+
+- Simulaciones de N turnos con `endTurn` real y la API interceptada (Playwright o scripts con `jiti`).
+- Pruebas en navegador con Vite en un puerto aparte (3123) y **toda `/api` interceptada**.
+- Si una prueba toca el Archivo, limpiar después.
+- Repeticiones: comparar el *digest* de partidas guardadas con el código viejo y el nuevo; las películas se
+  verifican repitiéndolas sin interfaz.
+- Ojo: `pkill -f vite` mata también el propio shell (código 144).
+
+## 14.5 Posibles actualizaciones
+
+- **Batería de pruebas automática** en el repo (`npm test`): simulación de 60 turnos con varias semillas y
+  comprobaciones de invariantes (nadie con tesoro negativo, ninguna capital del Rey conquistada por legión…).
+- **Migraciones de versión** del estado (`v: 2 → 3`) con funciones explícitas.
+- **Copias de seguridad automáticas** de `data/` por fecha.
+- **Integración continua** en GitHub Actions: tipos, build y simulación corta.
+
+## 14.6 Ideas nuevas
+
+- **Semillas de referencia** («galdet») con *snapshot* del estado tras 50 turnos, que alerten si un cambio altera el
+  determinismo sin querer.
+- **Modo replay de Cruzada**: volver a ver la campaña turno a turno a partir de las decisiones guardadas.
+- **Telemetría local** (nunca enviada fuera): qué paneles se usan más, para saber qué pulir.
