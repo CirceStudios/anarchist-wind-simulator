@@ -56,7 +56,7 @@ export default function EnclaveCanal({ g, onNotes }: { g: GState; onNotes: (n: s
   const box = useRef<HTMLDivElement>(null);
   const e = en(g);
   const gal = galaxy(g);
-  useEffect(() => box.current?.scrollTo({ top: 1e6 }));
+  useEffect(() => void box.current?.scrollTo({ top: 1e6 }));
   const act = (r: string | null, ok: string) => {
     setMsg(r ?? ok);
     if (!r) onNotes([ok]);

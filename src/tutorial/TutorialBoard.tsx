@@ -69,6 +69,17 @@ interface Props {
   layers?: ReactNode; // capas didácticas en pulgadas (alcances, amenaza, Deep Strike…), bajo las unidades
   overlay?: ReactNode; // encima de todo (líneas de visión)
   onUnitHover?: (id: string | null) => void;
+  fx?: BoardFx[]; // secuelas de la última tirada: heridas, bajas, escudo, cargas
+}
+
+/** Efecto pasajero sobre una unidad tras volver de la Sala de Resolución. */
+export interface BoardFx {
+  key: number;
+  unit: string;
+  kind: 'hurt' | 'shield' | 'charge' | 'nocharge';
+  damage?: number;
+  kills?: number;
+  ms: number; // duración
 }
 
 export const MINI_PHOTOS: Record<string, string> = Object.fromEntries(
@@ -109,7 +120,9 @@ export default function TutorialBoard({
   layers,
   overlay,
   onUnitHover,
+  fx,
 }: Props) {
+  const fxOn = (id: string, kind: BoardFx['kind']) => fx?.find((f) => f.unit === id && f.kind === kind);
   const UNIT_BY_ID = Object.fromEntries(units.map((u) => [u.id, u]));
   const leaderOf: Record<string, BoardUnitInfo> = Object.fromEntries(units.filter((u) => u.attachedTo).map((u) => [u.attachedTo!, u]));
   const zone = ZONES[map];
@@ -328,6 +341,7 @@ export default function TutorialBoard({
               {selected === u.id && visible && <circle r={unitRadius(u) + 1} fill="#fbbf24" fillOpacity={0.12} stroke="#fbbf24" strokeWidth={0.3} />}
               {isTarget && visible && !destroyed && <circle r={unitRadius(u) + 1} fill="#ef4444" fillOpacity={0.1} stroke="#f87171" strokeWidth={0.3} strokeDasharray="0.7 0.4" className="tb-pulse" />}
               {focus?.includes(u.id) && visible && <circle r={unitRadius(u) + 0.8} fill="none" stroke={friendly ? '#f87171' : '#60a5fa'} strokeWidth={0.25} className="tb-pulse" />}
+              <g key={fxOn(u.id, 'hurt')?.key ?? 'calm'} className={fxOn(u.id, 'hurt') ? 'tb-tremble' : undefined}>
               {offs.map((o, i) => {
                 if (i >= n && !destroyed) return null;
                 const isLeader = u.leader && i === n - 1;
@@ -339,6 +353,7 @@ export default function TutorialBoard({
                 };
                 return u.ovalMm ? <ellipse key={i} cx={o.x} cy={o.y} rx={u.ovalMm[0] / 25.4 / 2} ry={u.ovalMm[1] / 25.4 / 2} {...common} /> : <circle key={i} cx={o.x} cy={o.y} r={r} {...common} />;
               })}
+              </g>
               {!(u.attachedTo && !placements[u.attachedTo]?.hidden) && (
                 <text
                   y={p.y + unitRadius(u) + 1.6 > H ? -unitRadius(u) - 0.6 : unitRadius(u) + 1.3}
@@ -367,7 +382,9 @@ export default function TutorialBoard({
             if (!p || !h || p.hidden || p.reserve || (alive[u.id] ?? u.models) <= 0) return null;
             return (
               <g key={`hp-${u.id}`} style={{ transform: `translate(${p.x}px, ${p.y}px)`, transition: 'transform 1.8s cubic-bezier(.45,.05,.25,1)' }}>
-                <WoundBadge u={u} left={h[0]} full={h[1]} />
+                <g key={fxOn(u.id, 'hurt')?.key ?? 'calm'} className={fxOn(u.id, 'hurt') ? 'tb-badge-hit' : undefined}>
+                  <WoundBadge u={u} left={h[0]} full={h[1]} />
+                </g>
               </g>
             );
           })}
@@ -399,6 +416,17 @@ export default function TutorialBoard({
               markerEnd={`url(#tb-arrow-${a.kind})`}
               className="tb-arrow"
             />
+          );
+        })}
+        {/* secuelas de la última tirada */}
+        {fx?.map((f) => {
+          const u = units.find((x) => x.id === f.unit);
+          const p = placements[f.unit];
+          if (!u || !p || p.reserve) return null;
+          return (
+            <g key={`fx-${f.key}-${f.unit}`} pointerEvents="none" style={{ transform: `translate(${p.x}px, ${p.y}px)` }}>
+              <UnitFx f={f} u={u} n={Math.max(0, alive[u.id] ?? u.models)} />
+            </g>
           );
         })}
         {overlay}
@@ -482,6 +510,66 @@ export default function TutorialBoard({
 const AMBER = '#F59E0B';
 
 /** Contador de heridas: aparece en cuanto la unidad pierde una y se queda hasta que muere. */
+/** Lo que le pasa a una unidad al volver de la Sala: tinte rojo y temblor, bajas tachadas una a una y el daño
+ *  flotando; un escudo si resiste; un estallido si la cargan; un aviso gris si su carga falla. */
+function UnitFx({ f, u, n }: { f: BoardFx; u: BoardUnitInfo; n: number }) {
+  const offs = generateCoherentClusterOffsets(u.models, u.baseMm);
+  const r = modelRadius(u);
+  const R = unitRadius(u);
+  const dur = { animationDuration: `${f.ms}ms` };
+  const shape = (o: { x: number; y: number }, i: number, props: Record<string, unknown>) =>
+    u.ovalMm ? <ellipse key={i} cx={o.x} cy={o.y} rx={u.ovalMm[0] / 25.4 / 2} ry={u.ovalMm[1] / 25.4 / 2} {...props} /> : <circle key={i} cx={o.x} cy={o.y} r={r} {...props} />;
+  const label = (txt: string, color: string, y: number, size = 1.5) => (
+    <text className="tb-float" style={dur} y={y} textAnchor="middle" fontSize={size} fontWeight="900" fill={color} stroke="#0E0708" strokeWidth="0.5" paintOrder="stroke" fontFamily="JetBrains Mono, monospace">
+      {txt}
+    </text>
+  );
+  if (f.kind === 'hurt') {
+    const kills = Math.min(f.kills ?? 0, Math.max(0, offs.length - n));
+    const ghosts = offs.slice(n, n + kills);
+    const step = Math.min(260, (f.ms * 0.45) / Math.max(1, kills)); // las bajas caen una tras otra: así se ve el reparto del daño
+    return (
+      <g className="tb-tremble" style={{ animationDuration: `${Math.min(900, f.ms * 0.5)}ms` }}>
+        {offs.slice(0, n).map((o, i) => shape(o, i, { className: 'tb-tint', style: dur, fill: '#ef4444', stroke: '#fecaca', strokeWidth: 0.15 }))}
+        {ghosts.map((o, i) => (
+          <g key={`k${i}`} className="tb-ghost" style={{ ...dur, animationDelay: `${i * step}ms` }}>
+            {shape(o, i, { fill: '#7f1d1d', stroke: '#fca5a5', strokeWidth: 0.15 })}
+            <path d={`M ${o.x - r * 0.6} ${o.y - r * 0.6} L ${o.x + r * 0.6} ${o.y + r * 0.6} M ${o.x + r * 0.6} ${o.y - r * 0.6} L ${o.x - r * 0.6} ${o.y + r * 0.6}`} stroke="#fecaca" strokeWidth={0.22} strokeLinecap="round" />
+          </g>
+        ))}
+        {label(`−${f.damage ?? 0} ♥`, '#fecaca', 0.2, 2.6)}
+        {kills > 0 && label(kills === 1 ? '✝ 1 baja' : `✝ ${kills} bajas`, '#fca5a5', 2.4, 1.6)}
+      </g>
+    );
+  }
+  if (f.kind === 'shield') {
+    const s = R + 1.8;
+    return (
+      <g>
+        <g className="tb-shield" style={dur}>
+          <path
+            d={`M 0 ${-s} L ${s * 0.85} ${-s * 0.62} L ${s * 0.78} ${s * 0.2} Q ${s * 0.55} ${s * 0.8} 0 ${s} Q ${-s * 0.55} ${s * 0.8} ${-s * 0.78} ${s * 0.2} L ${-s * 0.85} ${-s * 0.62} Z`}
+            fill="rgba(56,189,248,0.22)"
+            stroke="#7dd3fc"
+            strokeWidth={0.3}
+          />
+          <path d={`M 0 ${-s * 0.7} L 0 ${s * 0.7} M ${-s * 0.5} ${-s * 0.15} L ${s * 0.5} ${-s * 0.15}`} stroke="#e0f2fe" strokeWidth={0.22} strokeOpacity={0.7} />
+        </g>
+        {label('¡RESISTEN!', '#bae6fd', -s - 1.4, 1.9)}
+      </g>
+    );
+  }
+  if (f.kind === 'charge')
+    return (
+      <g>
+        <circle r={R + 0.5} fill="none" stroke="#fb923c" strokeWidth={0.5} className="tb-burst" style={{ animationDuration: `${Math.min(900, f.ms * 0.5)}ms` }} />
+        <circle r={R + 0.5} fill="none" stroke="#fde68a" strokeWidth={0.3} className="tb-burst" style={{ animationDuration: `${Math.min(900, f.ms * 0.5)}ms`, animationDelay: '220ms' }} />
+        {label('¡CARGA!', '#fdba74', -R - 3, 2.4)}
+      </g>
+    );
+  return label('Carga fallida', '#cbd5e1', -R - 3, 1.8);
+}
+
 function WoundBadge({ u, left, full }: { u: BoardUnitInfo; left: number; full: number }) {
   const rad = unitRadius(u);
   const txt = `♥ ${left}/${full}`;

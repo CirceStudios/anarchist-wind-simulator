@@ -2893,7 +2893,7 @@ function CirceChat() {
   const g = gstate()!;
   const chat = consejo(g as never);
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => end.current?.scrollIntoView({ block: 'end' }), [chat.length, busy]);
+  useEffect(() => void end.current?.scrollIntoView({ block: 'end' }), [chat.length, busy]);
   const send = async (q?: string) => {
     const t = (q ?? txt).trim();
     if (!t || busy) return;

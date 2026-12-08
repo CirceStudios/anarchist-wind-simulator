@@ -132,7 +132,7 @@ export default function CogitatorPanel({ g, selected, mood, mem }: Props) {
   const [typing, setTyping] = useState(false);
   const [watching, setWatching] = useState(false);
   const bottom = useRef<HTMLDivElement | null>(null);
-  useEffect(() => bottom.current?.scrollIntoView({ block: 'end' }), [msgs, typing, watching]);
+  useEffect(() => void bottom.current?.scrollIntoView({ block: 'end' }), [msgs, typing, watching]);
   // Voz: dice cada mensaje suyo cuando ya ha llegado entero y le toca escribirse
   const voiced = useRef(-1);
   useEffect(() => {

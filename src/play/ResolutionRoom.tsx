@@ -75,11 +75,12 @@ interface Props {
   onImpact: () => void; // explosiones y gritos, al revelar el resultado
   onBusy: (busy: boolean) => void;
   replay?: boolean;
+  leaving?: boolean; // copia que se desvanece hacia el tablero al salir: sin teclado ni efectos
 }
 
 type Stage = { kind: 'hit' | 'wound' | 'save' | 'dmg'; w: number } | { kind: 'dice' } | { kind: 'result' };
 
-export default function ResolutionRoom({ g, step, nameOf, speed, onSpeed, onContinue, onUndo, canUndo, onImpact, onBusy, replay }: Props) {
+export default function ResolutionRoom({ g, step, nameOf, speed, onSpeed, onContinue, onUndo, canUndo, onImpact, onBusy, replay, leaving }: Props) {
   const roll = step.roll!;
   const r = roll.result;
   const ctx = r.ctx;
@@ -129,6 +130,7 @@ export default function ResolutionRoom({ g, step, nameOf, speed, onSpeed, onCont
 
   // teclado: espacio = terminar la animación o continuar
   useEffect(() => {
+    if (leaving) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== ' ' && e.key !== 'Enter' && e.key !== 'ArrowRight') return;
       e.preventDefault();
@@ -138,7 +140,7 @@ export default function ResolutionRoom({ g, step, nameOf, speed, onSpeed, onCont
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [done, stages.length, step.choice, onContinue]);
+  }, [done, stages.length, step.choice, onContinue, leaving]);
 
   const title =
     ctx?.kind === 'attack'
@@ -153,7 +155,7 @@ export default function ResolutionRoom({ g, step, nameOf, speed, onSpeed, onCont
   const art = attacker && g.units[attacker]?.side === 'P' ? artOf(attacker) : defender && g.units[defender]?.side === 'P' ? artOf(defender) : undefined;
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#07090c] text-slate-100">
+    <div className={`fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#07090c] text-slate-100 ${leaving ? 'rr-leave pointer-events-none' : ''}`}>
       {art && <img src={art} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-[0.12] blur-sm" />}
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/30 via-transparent to-black/70" />
 

@@ -121,6 +121,51 @@
 @keyframes pl-breath { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
 .pl-breath { animation: pl-breath 0.9s ease-in-out infinite; }
 
+/* Secuelas de cada tirada en el tablero: heridas, bajas, escudo y cargas (la duración la pone cada efecto) */
+@keyframes tb-tremble {
+  0%, 100% { transform: translate(0, 0); }
+  10% { transform: translate(-0.35px, 0.2px); }
+  20% { transform: translate(0.35px, -0.25px); }
+  30% { transform: translate(-0.3px, -0.2px); }
+  40% { transform: translate(0.3px, 0.25px); }
+  50% { transform: translate(-0.2px, 0.15px); }
+  60% { transform: translate(0.2px, -0.15px); }
+  75% { transform: translate(-0.1px, 0.08px); }
+}
+.tb-tremble { animation: tb-tremble 0.9s linear both; }
+@keyframes tb-tint { 0% { opacity: 0.95; } 55% { opacity: 0.7; } 100% { opacity: 0; } }
+.tb-tint { animation: tb-tint 1.8s ease-out both; }
+@keyframes tb-ghost {
+  0% { opacity: 0; transform: scale(1.5); }
+  12% { opacity: 1; transform: scale(1); }
+  70% { opacity: 0.9; transform: scale(1); }
+  100% { opacity: 0; transform: scale(0.6); }
+}
+.tb-ghost { animation: tb-ghost 1.8s ease-out both; transform-box: fill-box; transform-origin: center; }
+@keyframes tb-float {
+  0% { opacity: 0; transform: translateY(0.8px) scale(0.6); }
+  15% { opacity: 1; transform: translateY(0) scale(1.15); }
+  25% { transform: translateY(0) scale(1); }
+  80% { opacity: 1; transform: translateY(-1.6px); }
+  100% { opacity: 0; transform: translateY(-2.4px); }
+}
+.tb-float { animation: tb-float 1.8s ease-out both; transform-box: fill-box; transform-origin: center; }
+@keyframes tb-shield {
+  0% { opacity: 0; transform: scale(0.3); }
+  18% { opacity: 1; transform: scale(1.18); }
+  30% { transform: scale(1); }
+  75% { opacity: 0.95; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.35); }
+}
+.tb-shield { animation: tb-shield 1.4s ease-out both; transform-box: fill-box; transform-origin: center; }
+@keyframes tb-burst { 0% { opacity: 0.9; transform: scale(0.4); } 100% { opacity: 0; transform: scale(2.2); } }
+.tb-burst { animation: tb-burst 0.9s ease-out both; transform-box: fill-box; transform-origin: center; }
+@keyframes tb-badge-hit { 0% { transform: scale(1); } 20% { transform: scale(1.7); } 45% { transform: scale(0.9); } 65% { transform: scale(1.2); } 100% { transform: scale(1); } }
+.tb-badge-hit { animation: tb-badge-hit 0.9s ease-out 0.25s both; transform-box: fill-box; transform-origin: center; }
+/* la Sala de Resolución se aleja hacia el tablero */
+@keyframes rr-leave { 0% { opacity: 1; transform: scale(1); filter: blur(0); } 100% { opacity: 0; transform: scale(1.06); filter: blur(6px); } }
+.rr-leave { animation: rr-leave 0.45s ease-in both; }
+
 /* bocadillos del Cogitador */
 @keyframes cog-pop { 0% { opacity: 0; transform: translateY(10px) scale(0.85); } 70% { opacity: 1; transform: translateY(-2px) scale(1.03); } 100% { opacity: 1; transform: none; } }
 .cog-bubble { animation: cog-pop 0.38s ease-out both; transform-origin: bottom right; }

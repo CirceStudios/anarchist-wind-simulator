@@ -14,7 +14,7 @@ export default function AliadoCanal({ g, onNotes }: { g: GState; onNotes: (n: st
   const box = useRef<HTMLDivElement>(null);
   const s = st(g);
   const chat = s.chat ?? [];
-  useEffect(() => box.current?.scrollTo({ top: 1e6 }));
+  useEffect(() => void box.current?.scrollTo({ top: 1e6 }));
   // primer saludo: si nunca habéis hablado, ella abre el canal
   useEffect(() => {
     if (chat.length) return;

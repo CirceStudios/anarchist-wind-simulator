@@ -44,7 +44,7 @@ export default function FilmPanel({ g, step, mem, vox, live, pace }: Props) {
   const instant = useCallback((i: number) => !!vox[i]?.quiet, [vox]); // órdenes de unidad: aparecen al momento
   const ink = useInkQueue(vox.length, instant, true); // cada una habla a su turno: nada se escribe mientras la otra habla
   const bottom = useRef<HTMLDivElement | null>(null);
-  useEffect(() => bottom.current?.scrollIntoView({ block: 'end' }), [vox.length, talking, ink.cursor]);
+  useEffect(() => void bottom.current?.scrollIntoView({ block: 'end' }), [vox.length, talking, ink.cursor]);
   // Voz: cada frase se dice cuando empieza a escribirse
   const spoken = useRef(-1);
   useEffect(() => {

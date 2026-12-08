@@ -37,7 +37,7 @@ export default function CogitadorGalaxia({
   const list = alerts(g);
   const hot = list.filter((x) => x.sev !== 'idea').length;
   const chat = ase(g).chat;
-  useEffect(() => end.current?.scrollIntoView({ block: 'end' }), [chat.length, busy, tab]);
+  useEffect(() => void end.current?.scrollIntoView({ block: 'end' }), [chat.length, busy, tab]);
   // un consejo nuevo aparece como bocadillo junto a ella
   useEffect(() => {
     if (!line) return;

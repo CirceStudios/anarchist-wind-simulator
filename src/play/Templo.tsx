@@ -152,7 +152,7 @@ export default function Templo({ onClose, hito, onGreeted }: { onClose: () => vo
     spoken.current.add(i);
     speak(m.text, m.who);
   }, [ink.cursor, chat, first]);
-  useEffect(() => bottom.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }), [ink.cursor, chat.length]);
+  useEffect(() => void bottom.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }), [ink.cursor, chat.length]);
 
   const pending = first !== null && ink.cursor < chat.length;
   const ask = async () => {

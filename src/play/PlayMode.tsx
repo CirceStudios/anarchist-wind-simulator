@@ -3,7 +3,7 @@ import { officialObjectives, officialTerrain } from '../data/officialMaps';
 import { DeploymentMapType } from '../types/warhammer';
 import { BOARD_UNITS, Placement, Pos, Ring } from '../tutorial/scenes';
 import { SIEGE_BOARD } from '../data/siegeLegion';
-import TutorialBoard, { MINI_PHOTOS, unitRadius } from '../tutorial/TutorialBoard';
+import TutorialBoard, { BoardFx, MINI_PHOTOS, unitRadius } from '../tutorial/TutorialBoard';
 import UnitPhoto from './UnitPhoto';
 import CogitatorPanel from './CogitatorPanel';
 import FilmPanel from './FilmPanel';
@@ -200,8 +200,14 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
   const g = session?.g ?? null;
   const busy = !!session?.busy;
   const running = !!session && !session.done;
-  // Las tiradas se resuelven en la Sala (salvo las que piden clic en el tablero, como Avanzar)
-  const inRoom = !!g && !!step?.roll && !step.pickPoint && !step.pickUnit && !step.free;
+  // Las tiradas se resuelven en la Sala (salvo las que piden clic en el tablero, como Avanzar).
+  // Al salir de cada una, el tablero se queda un momento a la vista con sus secuelas (heridas, escudo, carga)
+  // antes de que se abra la siguiente: así cada golpe se asimila.
+  const roomStep = !!g && isRoomStep(step);
+  const [fx, setFx] = useState<BoardFx[]>([]);
+  const [holdBoard, setHoldBoard] = useState(false);
+  const [exiting, setExiting] = useState<{ step: Step; n: number } | null>(null);
+  const inRoom = roomStep && !holdBoard;
   const stepCounter = useRef(0);
   const stepKey = useMemo(() => ({ n: ++stepCounter.current }), [step]); // remonta la Sala en cada paso
   const impact = useCallback(() => {
@@ -405,7 +411,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
 
   // Repetición automática
   useEffect(() => {
-    if (!replay?.playing || revealing || roomBusy) return;
+    if (!replay?.playing || revealing || roomBusy || holdBoard) return;
     const isFilm = !!sessionRef.current?.g.cfg.film;
     const t0 = Date.now();
     const wait = step?.roll ? 3800 : step?.free ? 800 : 2000;
@@ -415,7 +421,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
       replayForward();
     }, 250);
     return () => clearInterval(id);
-  }, [replay, revealing, roomBusy, step, replayForward]);
+  }, [replay, revealing, roomBusy, holdBoard, step, replayForward]);
 
   // El Cogitador al mando del rival: cuando la partida le pregunta, piensa con DeepSeek y responde.
   // Su respuesta entra en el registro como una decisión más (las repeticiones no vuelven a preguntar).
@@ -471,6 +477,43 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
     if (m.said.length > 40) m.said.splice(0, m.said.length - 40);
     if (m.rolls.length > 30) m.rolls.splice(0, m.rolls.length - 30);
   };
+
+  // Secuelas: al dejar una tirada de la Sala, la Sala se desvanece y el tablero enseña lo ocurrido.
+  const lastRoomStep = useRef<Step | null>(null);
+  const fxTimers = useRef<number[]>([]);
+  useEffect(() => {
+    const prev = lastRoomStep.current;
+    lastRoomStep.current = isRoomStep(step) ? (step ?? null) : null;
+    if (!prev || prev === step) return;
+    fxTimers.current.forEach((t) => clearTimeout(t));
+    fxTimers.current = [];
+    if (quiet.current) {
+      // deshacer o saltos: sin animaciones
+      setFx([]);
+      setHoldBoard(false);
+      setExiting(null);
+      return;
+    }
+    const n = Date.now();
+    setExiting({ step: prev, n });
+    fxTimers.current.push(window.setTimeout(() => setExiting((e) => (e?.n === n ? null : e)), 460));
+    // la misma tirada se repite (Command Re-roll): aún no hay secuelas que enseñar
+    const a = prev.roll?.result.ctx;
+    const b = step?.roll?.result.ctx;
+    const again = a?.kind === 'charge' && b?.kind === 'charge' && b.attacker === a.attacker && b.defender === a.defender;
+    const f = again ? [] : aftermathFx(prev, speed);
+    if (!f.length) {
+      setFx([]);
+      setHoldBoard(false);
+      return;
+    }
+    setFx(f);
+    setHoldBoard(true);
+    const ms = Math.max(...f.map((x) => x.ms));
+    fxTimers.current.push(window.setTimeout(() => setHoldBoard(false), ms));
+    fxTimers.current.push(window.setTimeout(() => setFx((cur) => (cur === f ? [] : cur)), ms + 300));
+  }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => fxTimers.current.forEach((t) => clearTimeout(t)), []);
 
   // Efectos de cada paso: dados, momentos cinematográficos, explosiones, radio, música.
   useEffect(() => {
@@ -583,7 +626,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
   // Modo automático: los pasos sin decisiones avanzan solos.
   useEffect(() => setFrozen(false), [step]);
   useEffect(() => {
-    if (frozen || !auto || !step || interactive || revealing || roomBusy || !running) return;
+    if (frozen || !auto || !step || interactive || revealing || roomBusy || holdBoard || !running) return;
     if (!sessionRef.current?.g.cfg.film) {
       if (hoverSay) return; // estás leyendo con el ratón encima
       // tiempo justo para leerlo: según lo largo que sea; las tiradas, tras la Sala de Resolución
@@ -615,7 +658,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
       else advance();
     }, 200);
     return () => clearInterval(id);
-  }, [auto, step, interactive, revealing, roomBusy, advance, frozen, hoverSay]);
+  }, [auto, step, interactive, revealing, roomBusy, holdBoard, advance, frozen, hoverSay]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -887,6 +930,22 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
           onClose={() => setStratOpen(false)}
         />
       )}
+      {exiting && g && (
+        <ResolutionRoom
+          key={`salida-${exiting.n}`}
+          g={g}
+          step={exiting.step}
+          nameOf={unitName}
+          speed="saltar"
+          onSpeed={() => {}}
+          onContinue={() => {}}
+          canUndo={false}
+          onImpact={noop}
+          onBusy={noop}
+          replay={!!replay}
+          leaving
+        />
+      )}
       {inRoom && g && step && (
         <ResolutionRoom
           key={stepKey.n}
@@ -922,7 +981,8 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
                 <TutorialBoard
                   placements={placements}
                   alive={alive}
-                  focus={step?.focus}
+                  focus={holdBoard && fx.length ? fx.map((f) => f.unit) : step?.focus}
+                  fx={fx}
                   rings={rings}
                   arrows={step?.arrows}
                   guidePos={guidePos}
@@ -2148,4 +2208,27 @@ function FilmEnd({ rec, onAgain, onMenu }: { rec: FilmRecord | 'pending'; onAgai
       </div>
     </div>
   );
+}
+
+const noop = () => {};
+
+/** Paso que se resuelve en la Sala de Resolución. */
+function isRoomStep(step: Step | null | undefined): boolean {
+  return !!step?.roll && !step.pickPoint && !step.pickUnit && !step.free;
+}
+
+/** Qué enseña el tablero al salir de una tirada, y cuánto tiempo (más corto a más velocidad). */
+function aftermathFx(st: Step, speed: Speed): BoardFx[] {
+  const r = st.roll?.result;
+  const c = r?.ctx;
+  if (!r || !c) return [];
+  const k = speed === 'cine' ? 1 : speed === 'rapida' ? 0.7 : 0.5;
+  const key = Date.now();
+  if (c.kind === 'attack') {
+    if (r.damage > 0 || r.modelsKilled > 0) return [{ key, unit: c.defender, kind: 'hurt', damage: r.damage, kills: r.modelsKilled, ms: Math.round(1900 * k) }];
+    return [{ key, unit: c.defender, kind: 'shield', ms: Math.round(1400 * k) }];
+  }
+  if (c.kind === 'charge') return [{ key, unit: r.success ? c.defender : c.attacker, kind: r.success ? 'charge' : 'nocharge', ms: Math.round(2000 * k) }];
+  if (c.target && r.damage > 0) return [{ key, unit: c.target, kind: 'hurt', damage: r.damage, kills: r.modelsKilled, ms: Math.round(1900 * k) }];
+  return [];
 }
