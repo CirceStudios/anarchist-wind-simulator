@@ -26,7 +26,7 @@ import {
   checkWipe,
   DIFFICULTY,
   edge,
-  ENGAGE,
+  engageRange,
   engagedWith,
   expected,
   codex11,
@@ -904,7 +904,7 @@ function* chargeRoll(g: Game, side: Side, id: string, t: string, haste: boolean)
     // hay que acabar trabado con el blanco: si no queda ningún hueco al alcance, la carga falla y no se mueve
     const spot = contactSpot(g, id, t, r.total ?? Infinity);
     const free = battle().cfg.freeForm && !!chargeLayout(g, id, t, r.total ?? Infinity);
-    if (!free && edge(squadModels(g, id, spot), squadModels(g, t)) > ENGAGE + 0.05) {
+    if (!free && edge(squadModels(g, id, spot), squadModels(g, t)) > engageRange() + 0.05) {
       r = { ...r, success: false };
       yield { say: `${unitName(id)} llega con ${r.total}", pero no queda ningún hueco libre junto a ${unitName(t)} a su alcance: la carga falla y se queda donde estaba.`, focus: [id, t], mood: mine ? 'preocupado' : 'emocionado' };
     }
@@ -2011,7 +2011,7 @@ function* fightOrders(g: Game): Flow {
       phase: 'COMBATE',
       side: s === 'P' ? 'P' : undefined,
       units,
-      note: `FASE DE COMBATE: primero pegan las unidades que cargaron; luego, alternando, las demás trabadas. Antes de pegar, cada unidad se reagrupa sola (hasta 3" por miniatura) para que peguen las máximas: solo pegan las miniaturas a 1" de su rival o tocando a una que lo está. Para cada unidad trabada con varias, elige a quién pega.${s === 'P' ? ` ${PACT_NOTE}` : ''}${battle().cfg.freeForm ? ` ${CONSOL_NOTE}` : ''}`,
+      note: `FASE DE COMBATE: primero pegan las unidades que cargaron; luego, alternando, las demás trabadas. Antes de pegar, cada unidad se reagrupa sola (hasta 3" por miniatura) para que peguen las máximas: solo pegan las miniaturas a ${engageRange()}" de su rival o tocando a una que lo está. Para cada unidad trabada con varias, elige a quién pega.${s === 'P' ? ` ${PACT_NOTE}` : ''}${battle().cfg.freeForm ? ` ${CONSOL_NOTE}` : ''}`,
     });
     if (plan) setOrders(g, s, plan.o);
   }

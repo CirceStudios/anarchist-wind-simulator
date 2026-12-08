@@ -319,7 +319,7 @@ const PHASE_GUIDE: Partial<Record<Phase, string[]>> = {
   MANDO: ['+1 PM para cada bando.', 'Se roban/puntúan secundarias y se puntúa la primaria (desde la ronda 2).'],
   MOVIMIENTO: ['Mover (M), Avanzar (M + D6: luego no carga ni dispara salvo Assault) o quedarse quieto.', 'Retirarse del combate: luego no dispara ni carga.', 'Desde la ronda 2, las Reservas bajan al final de este movimiento (a más de 9" del enemigo).'],
   DISPARO: ['Cada unidad elige blancos arma por arma (con visión y a alcance).', 'Pactos Oscuros: Lethal Hits o Sustained Hits a cambio de un test de Liderazgo.', 'Heavy: +1 a impactar si no se ha movido. Pistolas: se pueden usar trabado.'],
-  CARGA: ['Declara a quién y tira 2D6: necesitas llegar a 1" (engagement).', 'No cargan las que han Avanzado o se han Retirado (salvo Reavers\' Haste).'],
+  CARGA: ['Declara a quién y tira 2D6: necesitas quedar al alcance de trabado (2" en 11ª).', 'No cargan las que han Avanzado o se han Retirado (salvo Reavers\' Haste).'],
   COMBATE: ['Pelean primero las que cargaron; luego se alterna empezando por el que no tiene el turno.', 'Pile in y consolidar: 3" hacia el enemigo.', 'Pactos Oscuros también en cuerpo a cuerpo.'],
 };
 

@@ -1,6 +1,6 @@
 // Partida libre: reglas simplificadas (10ª/11ª) para jugar de verdad contra la IA.
 // Todo es geometría sobre un mapa oficial: distancias borde a borde, línea de visión
-// a través de ruinas, cobertura, objetivos y zona de amenaza de 1".
+// a través de ruinas, cobertura, objetivos y zona de amenaza (alcance de trabado).
 import { generateCoherentClusterOffsets, resolveDiceExpr } from '../engine/combatEngine';
 import { getEnemyUnitWeapons, isPositionInDeploymentZone } from '../engine/opponentAi';
 import { DiceExpr, ObjectiveMarker, TerrainZone, UnitKeyword, UnitStats, WeaponProfile } from '../types/warhammer';
@@ -28,7 +28,10 @@ export const PHASE_NAME: Record<Phase, string> = {
 export const ROUNDS = 5;
 export const W = 60;
 export const H = 44;
-export const ENGAGE = 1; // zona de amenaza (pulgadas)
+/** Alcance de trabado (pulgadas): 2" en 11ª; las partidas antiguas siguen con 1". */
+export function engageRange(): number {
+  return battle().cfg.engage2 ? 2 : 1;
+}
 
 export interface Unit {
   id: string;
@@ -655,7 +658,7 @@ export function updateControl(g: Game) {
 export function engagedWith(g: Game, id: string): string[] {
   const side = g.units[id].side;
   const A = squadModels(g, id);
-  return squads(g, other(side)).filter((e) => edge(A, squadModels(g, e)) <= ENGAGE + 0.05);
+  return squads(g, other(side)).filter((e) => edge(A, squadModels(g, e)) <= engageRange() + 0.05);
 }
 
 export const isEngaged = (g: Game, id: string) => engagedWith(g, id).length > 0;
@@ -673,7 +676,7 @@ export function checkDestination(g: Game, id: string, dest: Pos, max: number, mo
     return `Demasiado lejos: ahí hay ${Math.hypot(dest.x - head.x, dest.y - head.y).toFixed(1)}" y solo puedes mover ${max}".`;
   }
   const lay = battle().cfg.freeForm
-    ? layoutFor(g, id, dest, { minEnemy: mode === 'deep' || mode === 'edge' || mode === 'scout' ? 9.05 : ENGAGE, zone: mode === 'deploy' ? head.side : undefined, style: head.style })
+    ? layoutFor(g, id, dest, { minEnemy: mode === 'deep' || mode === 'edge' || mode === 'scout' ? 9.05 : engageRange(), zone: mode === 'deploy' ? head.side : undefined, style: head.style })
     : null;
   const ms = lay ? layoutCircles(lay) : squadModels(g, id, dest);
   if (ms.some((m) => m.x - m.r < 0 || m.y - m.r < 0 || m.x + m.r > W || m.y + m.r > H)) return 'Te sales de la mesa.';
@@ -692,7 +695,7 @@ export function checkDestination(g: Game, id: string, dest: Pos, max: number, mo
     if (!onTable(u) || mine.has(u.id)) continue;
     const d = edge(ms, unitModels(u));
     if (d < 0) return `Ahí ya está ${u.name}: las peanas no se pueden pisar.`;
-    if (u.side !== head.side && d < ENGAGE) {
+    if (u.side !== head.side && d < engageRange()) {
       return 'No puedes acabar a menos de 1" de un enemigo moviendo: eso solo se hace CARGANDO.';
     }
     // 9": contra cualquier miniatura enemiga (también los personajes unidos; las partidas antiguas medían solo a la cabeza)
@@ -718,7 +721,7 @@ export function moveSquad(g: Game, id: string, dest: Pos) {
   const dx = dest.x - head.x;
   const dy = dest.y - head.y;
   if (battle().cfg.freeForm) {
-    const lay = layoutFor(g, id, dest, { minEnemy: head.reserve ? 9.05 : ENGAGE, style: head.style });
+    const lay = layoutFor(g, id, dest, { minEnemy: head.reserve ? 9.05 : engageRange(), style: head.style });
     LAYOUT_CACHE.clear();
     if (lay) {
       if (g.phase !== 'DESPLIEGUE' && !head.reserve && Math.hypot(dx, dy) <= 30) emit(g, { k: 'move', side: head.side, unit: head.id, d: Math.hypot(dx, dy), adv: head.advanced, fb: head.fellBack });
@@ -809,7 +812,7 @@ function jitter(s: string, k: number): number {
 
 /** Dónde quedan las miniaturas de la escuadra si su centro va a `dest`: con su forma actual si cabe; si no, colocadas una a una. */
 export function layoutFor(g: Game, id: string, dest: Pos, o: LayoutOpts = {}): LayoutPart[] | null {
-  const key = `${squadOf(g, id)}|${dest.x.toFixed(3)}|${dest.y.toFixed(3)}|${o.minEnemy ?? ENGAGE}|${o.zone ?? ''}|${o.target ?? ''}|${o.maxMove ?? ''}|${o.fresh ? 1 : 0}|${o.style ?? ''}`;
+  const key = `${squadOf(g, id)}|${dest.x.toFixed(3)}|${dest.y.toFixed(3)}|${o.minEnemy ?? engageRange()}|${o.zone ?? ''}|${o.target ?? ''}|${o.maxMove ?? ''}|${o.fresh ? 1 : 0}|${o.style ?? ''}`;
   if (LAYOUT_CACHE.has(key)) return LAYOUT_CACHE.get(key)!;
   const res = computeLayout(g, id, dest, o);
   if (LAYOUT_CACHE.size > 400) LAYOUT_CACHE.clear();
@@ -822,7 +825,7 @@ function computeLayout(g: Game, id: string, dest: Pos, o: LayoutOpts): LayoutPar
   const mems = members(g, id);
   const mine = new Set(mems.map((m) => m.id));
   const side = head.side;
-  const minEnemy = o.minEnemy ?? ENGAGE;
+  const minEnemy = o.minEnemy ?? engageRange();
   const bulky = tooBigForRuins(head.id);
   const hardP = terrain().filter((t) => t.hard || bulky);
   const others = Object.values(g.units).filter((u) => onTable(u) && !mine.has(u.id));
@@ -895,7 +898,7 @@ function computeLayout(g: Game, id: string, dest: Pos, o: LayoutOpts): LayoutPar
             for (let a = 0; a < 48; a++) {
               const at = { x: tc.x + Math.cos((a * Math.PI) / 24) * rr, y: tc.y + Math.sin((a * Math.PI) / 24) * rr };
               const cs = unitModels(u, at);
-              if (edge(cs, T) > ENGAGE || !cs.every((c) => legal(c, placed))) continue;
+              if (edge(cs, T) > engageRange() || !cs.every((c) => legal(c, placed))) continue;
               const sc = Math.hypot(at.x - u.x, at.y - u.y);
               if (!best || sc < best.s) best = { at, cs, s: sc };
             }
@@ -1010,7 +1013,7 @@ function meleeCount(g: Game, m: Unit, target: string, w: WeaponProfile): number 
   const T = squadModels(g, target);
   const squad = squadModels(g, m.id);
   const front = squad.filter((c) => edge([c], T) <= 0.5);
-  const ok = (c: Circle) => edge([c], T) <= ENGAGE || front.some((f) => f !== c && Math.hypot(c.x - f.x, c.y - f.y) - c.r - f.r <= 0.5);
+  const ok = (c: Circle) => edge([c], T) <= engageRange() || front.some((f) => f !== c && Math.hypot(c.x - f.x, c.y - f.y) - c.r - f.r <= 0.5);
   const ms = unitModels(m);
   if (battle().infos[m.id]?.ovalMm || ms.length <= 1) return ms.some(ok) ? w.countInUnit : 0;
   if (w.id.includes('leader')) return ok(ms[ms.length - 1]) ? w.countInUnit : 0;
@@ -1023,7 +1026,7 @@ export function fightersOf(g: Game, id: string, target: string): { n: number; to
   const T = squadModels(g, target);
   const squad = squadModels(g, id);
   const front = squad.filter((c) => edge([c], T) <= 0.5);
-  const ok = (c: Circle) => edge([c], T) <= ENGAGE || front.some((f) => f !== c && Math.hypot(c.x - f.x, c.y - f.y) - c.r - f.r <= 0.5);
+  const ok = (c: Circle) => edge([c], T) <= engageRange() || front.some((f) => f !== c && Math.hypot(c.x - f.x, c.y - f.y) - c.r - f.r <= 0.5);
   // un vehículo de peana ovalada es una sola miniatura (aunque se mida con varios círculos)
   const models = members(g, id).flatMap((m) => (battle().infos[m.id]?.ovalMm ? [unitModels(m)] : unitModels(m).map((c) => [c])));
   return { n: models.filter((cs) => cs.some(ok)).length, total: models.length };
@@ -1072,7 +1075,7 @@ function stepModels(g: Game, id: string, o: StepOpts): number {
       if (hitsWall(c) || hardP.some(({ P }) => circleHitsPoly(c, P))) return false;
       for (const [j, m] of models.entries()) if (j !== self) for (const q of m.cs) if (Math.hypot(c.x - q.x, c.y - q.y) < c.r + q.r + 0.03) return false;
       for (const f of foreign) {
-        const lim = f.foe && !(f.ok && !o.avoidEngage) ? ENGAGE : 0.03;
+        const lim = f.foe && !(f.ok && !o.avoidEngage) ? engageRange() : 0.03;
         for (const q of f.cs) if (Math.hypot(c.x - q.x, c.y - q.y) - c.r - q.r < lim) return false;
       }
       return true;
@@ -1152,7 +1155,7 @@ export function consolOptions(g: Game, id: string): { id: string; label: string 
   for (const t of squads(g, other(side))) {
     if (engagedWith(g, id).includes(t)) continue;
     const d = squadEdge(g, id, t);
-    if (d <= 3 + ENGAGE) out.push({ id: `foe:${t}`, label: `si su rival cae: consolidar hasta 3" para trabar a ${unitName(t)} (no podrá dispararle ni huir sin retirarse)` });
+    if (d <= 3 + engageRange()) out.push({ id: `foe:${t}`, label: `si su rival cae: consolidar hasta 3" para trabar a ${unitName(t)} (no podrá dispararle ni huir sin retirarse)` });
   }
   return out;
 }
@@ -1169,7 +1172,7 @@ export function consolidate(g: Game, id: string, mode: string): { moved: number;
   }
   if (mode.startsWith('foe:')) {
     const t = mode.slice(4);
-    if (g.units[t]?.alive > 0 && squadEdge(g, id, t) <= 3 + ENGAGE) {
+    if (g.units[t]?.alive > 0 && squadEdge(g, id, t) <= 3 + engageRange()) {
       const T = squadModels(g, t);
       const n = stepModels(g, id, { goal: (c) => Math.max(0, Math.min(...T.map((q) => Math.hypot(c.x - q.x, c.y - q.y) - c.r - q.r))), allow: new Set([t]), stopAt: 0.1 });
       return { moved: n, what: engagedWith(g, id).includes(t) ? `traba a ${unitName(t)}` : `se acerca a ${unitName(t)}` };
@@ -1267,7 +1270,7 @@ export function chargeLayout(g: Game, id: string, target: string, maxMove: numbe
   const spot = contactSpot(g, id, target, maxMove);
   const lay = layoutFor(g, id, spot, { target, maxMove: Number.isFinite(maxMove) ? maxMove : undefined });
   if (!lay) return null;
-  return edge(layoutCircles(lay), squadModels(g, target)) <= ENGAGE ? lay : null;
+  return edge(layoutCircles(lay), squadModels(g, target)) <= engageRange() ? lay : null;
 }
 
 /** Dónde acaba una carga: en línea recta hasta el contacto o, si está tapado, rodeando al blanco. */
@@ -1293,7 +1296,7 @@ export function contactSpot(g: Game, id: string, target: string, maxMove = Infin
   let best = { x: start.x + (tc.x - start.x) * lo, y: start.y + (tc.y - start.y) * lo };
   // Si el camino recto está tapado (p. ej. por otra unidad que ya cargó), rodea al blanco:
   // el hueco trabado más cercano, sin solaparse con nadie y sin pasarse de lo que sacó en la carga.
-  if (battle().cfg.chargeWrap && edge(squadModels(g, id, best), T) > ENGAGE) {
+  if (battle().cfg.chargeWrap && edge(squadModels(g, id, best), T) > engageRange()) {
     const R0 = Math.hypot(start.x - tc.x, start.y - tc.y);
     const a0 = Math.atan2(start.y - tc.y, start.x - tc.x);
     const inBoard = (p: Pos) => squadModels(g, id, p).every((c) => c.x - c.r >= 0 && c.x + c.r <= W && c.y - c.r >= 0 && c.y + c.r <= H);
@@ -1321,19 +1324,19 @@ export function contactSpot(g: Game, id: string, target: string, maxMove = Infin
         if (okAt(mid)) l = mid;
         else h = mid;
       }
-      // basta con quedar trabada (a 1"): no hace falta pegarse del todo, así gasta menos movimiento
+      // basta con quedar trabada (al alcance de trabado): no hace falta pegarse del todo, así gasta menos movimiento
       const at = (t: number) => ({ x: from.x + (tc.x - from.x) * t, y: from.y + (tc.y - from.y) * t });
-      if (edge(squadModels(g, id, at(l)), T) > ENGAGE) continue;
+      if (edge(squadModels(g, id, at(l)), T) > engageRange()) continue;
       let lo2 = 0;
       let hi2 = l;
       for (let i = 0; i < 30; i++) {
         const mid = (lo2 + hi2) / 2;
-        if (okAt(mid) && edge(squadModels(g, id, at(mid)), T) <= ENGAGE - 0.05) hi2 = mid;
+        if (okAt(mid) && edge(squadModels(g, id, at(mid)), T) <= engageRange() - 0.05) hi2 = mid;
         else lo2 = mid;
       }
-      const p = okAt(hi2) && edge(squadModels(g, id, at(hi2)), T) <= ENGAGE ? at(hi2) : at(l);
+      const p = okAt(hi2) && edge(squadModels(g, id, at(hi2)), T) <= engageRange() ? at(hi2) : at(l);
       const d = Math.hypot(p.x - start.x, p.y - start.y);
-      if (d <= maxMove + 0.05 && d < pickD && inBoard(p) && edge(squadModels(g, id, p), T) <= ENGAGE) [pick, pickD] = [p, d];
+      if (d <= maxMove + 0.05 && d < pickD && inBoard(p) && edge(squadModels(g, id, p), T) <= engageRange()) [pick, pickD] = [p, d];
     }
     if (pick) best = pick;
   }
@@ -1710,7 +1713,7 @@ export function expected(g: Game, id: string, target: string, type: 'RANGED' | '
 }
 
 export function chargeNeeded(g: Game, id: string, target: string): number {
-  return Math.max(2, Math.ceil(squadEdge(g, id, target) - ENGAGE - 1e-6));
+  return Math.max(2, Math.ceil(squadEdge(g, id, target) - engageRange() - 1e-6));
 }
 
 export function chargeBonus(g: Game, id: string, target: string, haste: boolean): { bonus: number; why: string[] } {
