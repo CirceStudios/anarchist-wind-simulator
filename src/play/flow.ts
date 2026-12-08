@@ -26,6 +26,7 @@ import {
   checkWipe,
   DIFFICULTY,
   edge,
+  ENGAGE,
   engagedWith,
   expected,
   codex11,
@@ -54,6 +55,7 @@ import {
   Phase,
   PHASE_NAME,
   placeInContact,
+  contactSpot,
   resetTurnFlags,
   rollD3,
   ROUNDS,
@@ -892,11 +894,19 @@ function* chargeRoll(g: Game, side: Side, id: string, t: string, haste: boolean)
       };
     }
   }
+  if (r.success && battle().cfg.chargeWrap) {
+    // hay que acabar trabado con el blanco: si no queda ningún hueco al alcance, la carga falla y no se mueve
+    const spot = contactSpot(g, id, t, r.total ?? Infinity);
+    if (edge(squadModels(g, id, spot), squadModels(g, t)) > ENGAGE + 0.05) {
+      r = { ...r, success: false };
+      yield { say: `${unitName(id)} llega con ${r.total}", pero no queda ningún hueco libre junto a ${unitName(t)} a su alcance: la carga falla y se queda donde estaba.`, focus: [id, t], mood: mine ? 'preocupado' : 'emocionado' };
+    }
+  }
   g.stats.charges.push({ unit: id, target: t, p, ok: !!r.success, round: g.round, side });
   emit(g, { k: 'charge', side, unit: id, target: t, p, ok: !!r.success });
   if (r.success) {
     Mi.cancelActionsOf(g, id);
-    placeInContact(g, id, t);
+    placeInContact(g, id, t, r.total ?? Infinity);
     for (const m of members(g, id)) m.charged = true;
     const n = mine ? null : armouredImpact(g, id, rollD6);
     if (n !== null) {

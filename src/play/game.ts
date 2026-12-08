@@ -740,7 +740,12 @@ function checkTerrain(id: string, ms: Circle[]): string | null {
 }
 
 /** Coloca la escuadra que carga en contacto con su objetivo. */
-export function placeInContact(g: Game, id: string, target: string) {
+export function placeInContact(g: Game, id: string, target: string, maxMove = Infinity) {
+  moveSquad(g, id, contactSpot(g, id, target, maxMove));
+}
+
+/** Dónde acaba una carga: en línea recta hasta el contacto o, si está tapado, rodeando al blanco. */
+export function contactSpot(g: Game, id: string, target: string, maxMove = Infinity): Pos {
   const head = g.units[squadOf(g, id)];
   const start = { x: head.x, y: head.y };
   const tc = centerOf(g, target);
@@ -759,7 +764,54 @@ export function placeInContact(g: Game, id: string, target: string) {
     if (ok(mid)) lo = mid;
     else hi = mid;
   }
-  moveSquad(g, id, { x: start.x + (tc.x - start.x) * lo, y: start.y + (tc.y - start.y) * lo });
+  let best = { x: start.x + (tc.x - start.x) * lo, y: start.y + (tc.y - start.y) * lo };
+  // Si el camino recto está tapado (p. ej. por otra unidad que ya cargó), rodea al blanco:
+  // el hueco trabado más cercano, sin solaparse con nadie y sin pasarse de lo que sacó en la carga.
+  if (battle().cfg.chargeWrap && edge(squadModels(g, id, best), T) > ENGAGE) {
+    const R0 = Math.hypot(start.x - tc.x, start.y - tc.y);
+    const a0 = Math.atan2(start.y - tc.y, start.x - tc.x);
+    const inBoard = (p: Pos) => squadModels(g, id, p).every((c) => c.x - c.r >= 0 && c.x + c.r <= W && c.y - c.r >= 0 && c.y + c.r <= H);
+    let pick: Pos | null = null;
+    let pickD = Infinity;
+    for (let k = 1; k <= 36; k++) {
+      const a = a0 + Math.ceil(k / 2) * (Math.PI / 18) * (k % 2 ? 1 : -1); // alterna a izquierda y derecha, 10° cada vez
+      const from = { x: tc.x + Math.cos(a) * R0, y: tc.y + Math.sin(a) * R0 };
+      const okAt = (t: number) => {
+        const p = { x: from.x + (tc.x - from.x) * t, y: from.y + (tc.y - from.y) * t };
+        const ms = squadModels(g, id, p);
+        return edge(ms, T) >= 0.2 && others.every((u) => edge(ms, unitModels(u)) >= 0);
+      };
+      let l = 0;
+      let h = 1;
+      if (!okAt(0)) {
+        // el punto de partida está ocupado: busca dónde deja de estarlo
+        let t0 = 0.05;
+        while (t0 < 1 && !okAt(t0)) t0 += 0.05;
+        if (t0 >= 1) continue;
+        l = t0;
+      }
+      for (let i = 0; i < 30; i++) {
+        const mid = (l + h) / 2;
+        if (okAt(mid)) l = mid;
+        else h = mid;
+      }
+      // basta con quedar trabada (a 1"): no hace falta pegarse del todo, así gasta menos movimiento
+      const at = (t: number) => ({ x: from.x + (tc.x - from.x) * t, y: from.y + (tc.y - from.y) * t });
+      if (edge(squadModels(g, id, at(l)), T) > ENGAGE) continue;
+      let lo2 = 0;
+      let hi2 = l;
+      for (let i = 0; i < 30; i++) {
+        const mid = (lo2 + hi2) / 2;
+        if (okAt(mid) && edge(squadModels(g, id, at(mid)), T) <= ENGAGE - 0.05) hi2 = mid;
+        else lo2 = mid;
+      }
+      const p = okAt(hi2) && edge(squadModels(g, id, at(hi2)), T) <= ENGAGE ? at(hi2) : at(l);
+      const d = Math.hypot(p.x - start.x, p.y - start.y);
+      if (d <= maxMove + 0.05 && d < pickD && inBoard(p) && edge(squadModels(g, id, p), T) <= ENGAGE) [pick, pickD] = [p, d];
+    }
+    if (pick) best = pick;
+  }
+  return best;
 }
 
 // ───────────── estratagemas ─────────────
