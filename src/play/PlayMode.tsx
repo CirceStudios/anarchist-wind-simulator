@@ -1787,7 +1787,7 @@ function Setup({
                           onBlur={(e) => e.target.value.trim() && onRename(id, e.target.value.trim())}
                           className="w-full bg-transparent text-sm font-bold text-slate-100 outline-none focus:text-amber-200"
                         />
-                        <div className="text-[11px] text-slate-500">{FRIENDLY_INFO[id]?.label}</div>
+                        <div className="text-[11px] text-slate-500">{FRIENDLY_INFO[id]?.label ?? battle().infos[id]?.label}</div>
                         <div className="text-[11px] text-amber-300/90">{fame(r)}</div>
                         <div className="text-[11px] text-slate-400">
                           {r.kills} bajas · {r.vehicles} vehículos · {r.battles} batallas{r.falls ? ` · caídos ${r.falls} vez/veces` : ''}

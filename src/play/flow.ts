@@ -9,7 +9,8 @@ import { attackOdds } from '../tutorial/odds';
 import { Arrow, Mood, Pos, Ring } from '../tutorial/scenes';
 import { battle, boon, FRIENDLY_TEMPLATES } from './battle';
 
-const FRIENDLY_POINTS: Record<string, number> = Object.fromEntries(Object.values(FRIENDLY_TEMPLATES).map((u) => [u.id, u.points]));
+/** Puntos de cada unidad tuya (las plantillas del creador de ejércitos se crean al empezar la batalla). */
+const FRIENDLY_POINTS: Record<string, number> = new Proxy({} as Record<string, number>, { get: (_, id) => (typeof id === 'string' ? FRIENDLY_TEMPLATES[id]?.points : undefined) });
 import * as Mi from './missions';
 import { afterEnemyMove, afterEnemyShot, armouredImpact, commandStrats, gunshipExtraction, hasContempt, smOptions, SM_STRATS } from './smStrats';
 import { emit, tap } from './tap';
@@ -1790,7 +1791,9 @@ function* chooseDetachments(g: Game): Flow {
   let why = '';
   let arenga = '';
   const who = film() ? 'El Cogitador' : boss();
-  if (deepseek()) {
+  // creador de ejércitos: la lista ya trae sus destacamentos
+  if (g.cfg.listaE) ids = legalDetachments(g.cfg.listaE.detachments);
+  if (!ids.length && deepseek()) {
     const options = PLAYABLE_SM.map((id) => {
       const d = detachmentDoc(id)!;
       return { id, label: `${d.name} · ${d.dp} DP · ${d.disposition} · ${d.rule[0]}: ${d.rule[1]} · En la simulación: ${d.engine}` };
@@ -1815,7 +1818,9 @@ function* chooseDetachments(g: Game): Flow {
   // Terminator Storm Force: la mejora del sargento de sus Terminators
   if (g.cfg.tsfFull && ids.includes('terminator_sf')) {
     let pick: string | undefined;
-    if (deepseek())
+    const enh = g.cfg.listaE?.units.map((u) => u.enhancement) ?? [];
+    if (g.cfg.listaE) pick = enh.includes('corporeum_reliquary') ? 'reliquary' : enh.includes('champion_of_the_first_company') ? 'champion' : 'none';
+    else if (deepseek())
       pick = (yield* Mi.askAi(g, 'E', 'Mejora de Terminator Storm Force', [
         {
           id: '__mejora',
@@ -1826,7 +1831,7 @@ function* chooseDetachments(g: Game): Flow {
           ],
         },
       ], 'Elige la mejora pensando en el ejército de tu rival y en tu plan para los Terminators.'))?.__mejora;
-    g.enhancement = pick === 'reliquary' ? 'reliquary' : 'champion';
+    if (pick !== 'none') g.enhancement = pick === 'reliquary' ? 'reliquary' : 'champion';
   }
   g.doctrineUsed = {};
   const docs = ids.map((id) => detachmentDoc(id)!);

@@ -2,9 +2,11 @@
 // Todo el motor de la partida libre lee de aquí el terreno, los objetivos y las unidades.
 import { ANARCHIST_WIND_UNITS } from '../data/anarchistWindArmy';
 import { SIEGE_BOARD, SIEGE_IDS, SIEGE_UNITS } from '../data/siegeLegion';
+import type { Lista } from '../data/catalogo/listas';
+import { ejercitoE, ejercitoP } from './listaBattle';
 import { officialObjectives, officialTerrain } from '../data/officialMaps';
 import { TRAINING_SCENARIOS } from '../data/scenarios';
-import { DeploymentMapType, EnemyUnitInScenario, ObjectiveMarker, TerrainZone, TrainingScenario } from '../types/warhammer';
+import { DeploymentMapType, EnemyUnitInScenario, FriendlyUnitTemplate, ObjectiveMarker, TerrainZone, TrainingScenario } from '../types/warhammer';
 import { BOARD_UNITS, BoardUnitInfo } from '../tutorial/scenes';
 import { DEFAULT_MISSION, MissionConfig } from './missions';
 
@@ -71,6 +73,8 @@ export interface BattleConfig {
   heavyInRuins?: boolean; // 11ª: todas las unidades pueden atravesar ruinas y quedarse dentro (partidas guardadas antiguas: no)
   crusade?: string; // Cruzada: la batalla preparada en la campaña a la que pertenece
   army?: string[]; // Cruzada: solo estas unidades tuyas (las demás están caídas o en otra parte)
+  listaP?: Lista; // creador de ejércitos: tu ejército (o el de Circe) sale de esta lista
+  listaE?: Lista; // creador de ejércitos: el del Cogitador (solo contra Space Marines)
   foes?: string[]; // Cruzada: solo estas unidades rivales (escoltas de convoy, guarniciones pequeñas)
   vets?: Record<string, string[]>; // tu legión: mejoras del árbol y secuelas de cada unidad (claves de vetFx)
   boons?: string[]; // Templo de la Herejía: bendiciones (k+ t+ n+ s+) y maldiciones (k- t- n- s-) de los dioses para el Caos
@@ -346,6 +350,7 @@ export interface Battle {
   units: BoardUnitInfo[];
   commander: Commander;
   warlord: string | null; // unidad rival cuyo líder es el señor de la guerra
+  warlordP: string; // tu señor de la guerra (el Lord Discordant salvo que tu lista diga otro)
 }
 
 function shortName(n: string): string {
@@ -366,15 +371,20 @@ export function setBattle(raw: BattleConfig): Battle {
   const own = cfg.foes?.length ? base.enemies.filter((e) => cfg.foes!.includes(e.id)) : base.enemies;
   // 2 contra 2: la facción aliada del rival aporta sus unidades (solo si la Cruzada lo pide)
   const allied = cfg.allies ? (SCENARIOS[cfg.allies.scenario]?.enemies ?? []).filter((e) => cfg.allies!.foes.includes(e.id) && !own.some((o) => o.id === e.id)) : [];
-  const scenario = cfg.foes?.length || allied.length ? { ...base, enemies: [...own, ...allied] } : base;
+  let scenario = cfg.foes?.length || allied.length ? { ...base, enemies: [...own, ...allied] } : base;
+  // creador de ejércitos: el Cogitador juega la lista que ha formado (solo en el escenario de Space Marines)
+  const listE = cfg.listaE && base.faction === 'Space Marines' ? ejercitoE(cfg.listaE) : null;
+  if (listE) scenario = { ...base, enemies: listE.enemies, totalEnemyPoints: listE.enemies.reduce((s, e) => s + e.points + (e.leaderProfile?.points ?? 0), 0) };
   const tutorialLabels = Object.fromEntries(BOARD_UNITS.map((u) => [u.id, u.label]));
   // la legión de asedio de Circe solo entra cuando la Cruzada la lleva en cfg.army
-  const friendly = [...BOARD_UNITS.filter((u) => u.side === 'FRIENDLY'), ...SIEGE_BOARD]
+  const listP = cfg.listaP ? ejercitoP(cfg.listaP) : null;
+  for (const t of listP?.templates ?? []) FRIENDLY_TEMPLATES[t.id] = t; // plantillas creadas al vuelo para esta batalla
+  const friendly = listP ? listP.board : [...BOARD_UNITS.filter((u) => u.side === 'FRIENDLY'), ...SIEGE_BOARD]
     .filter((u) => (cfg.army?.length ? cfg.army.includes(u.id) : !SIEGE_IDS.includes(u.id)))
     .map((u) => (u.attachedTo && cfg.army?.length && !cfg.army.includes(u.attachedTo) ? { ...u, attachedTo: undefined } : u));
   const enemies: BoardUnitInfo[] = scenario.enemies.map((e) => ({
     id: e.id,
-    label: tutorialLabels[e.id] ?? shortName(e.name),
+    label: listE?.labels[e.id] ?? tutorialLabels[e.id] ?? shortName(e.name),
     side: 'ENEMY' as const,
     models: e.modelsCount + (e.leaderProfile ? 1 : 0),
     baseMm: e.baseMm,
@@ -391,7 +401,8 @@ export function setBattle(raw: BattleConfig): Battle {
     infos: Object.fromEntries(units.map((u) => [u.id, u])),
     units,
     commander: commanderFor(scenario.faction),
-    warlord: scenario.enemies.find((e) => e.leaderProfile)?.id ?? null,
+    warlordP: listP?.warlord ?? 'lord_discordant',
+    warlord: listE ? listE.warlord : (scenario.enemies.find((e) => e.leaderProfile)?.id ?? null),
   };
   return current;
 }
@@ -400,4 +411,4 @@ export function battle(): Battle {
   return current ?? setBattle(DEFAULT_CONFIG);
 }
 
-export const FRIENDLY_TEMPLATES = Object.fromEntries([...ANARCHIST_WIND_UNITS, ...SIEGE_UNITS].map((u) => [u.id, u]));
+export const FRIENDLY_TEMPLATES: Record<string, FriendlyUnitTemplate> = Object.fromEntries([...ANARCHIST_WIND_UNITS, ...SIEGE_UNITS].map((u) => [u.id, u]));

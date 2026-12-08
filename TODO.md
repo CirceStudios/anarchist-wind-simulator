@@ -62,12 +62,27 @@ Pendientes que salieron en la fase B:
 - [ ] Límite de mejoras (3) y de copias tomados de 10ª: confirmar en las reglas de 11ª.
 - [ ] Personajes épicos (nombre propio): el catálogo aún no tiene ninguno.
 
-### Fase C · Motor con listas libres
-- [ ] Crear las unidades de la partida desde una lista (`cfg.lista`) en vez del escenario o de `FRIENDLY_TEMPLATES`.
-- [ ] Habilidades genéricas en el motor (Deep Strike, Leader, FNP, invulnerable, Stealth, Lone Operative, Scouts, Infiltrators…).
-- [ ] Mantener las reglas propias de las unidades actuales (pactos, Lord Discordant, Possessed, Terminators…).
-- [ ] Ficha genérica en el tablero y en la Sala de Resolución para las unidades sin foto.
-- [ ] Despliegue automático y la IA del motor válidos para cualquier lista.
+### Fase C · Motor con listas libres (base hecha, 2026-12-08 · `src/play/listaBattle.ts`)
+- [x] `cfg.listaP` (tu ejército o el de Circe) y `cfg.listaE` (el del Cogitador) crean las unidades de la partida.
+      Sin lista, todo sigue igual (la película antigua repite 43-0).
+- [x] Las unidades que ya existían (simId, tamaño y equipo de serie) conservan su id: fotos, nombres de crónica y reglas
+      propias (pactos, Lord Discordant, Possessed…). Las demás son plantillas nuevas `p_…` / `e_…`.
+- [x] Líderes del Cogitador fundidos con su escuadra (como el Capitán de siempre); los tuyos, unidos con `attachedTo`.
+- [x] Destacamentos y mejora de Terminator Storm Force del Cogitador salen de su lista (no se le preguntan).
+- [x] Señor de la Guerra de tu lista para Lords of War (`battle().warlordP`); puntos del rival con sus personajes.
+- [x] Partidas guardadas y repeticiones guardan la lista en su configuración y la reconstruyen al cargarse.
+- [x] Deep Strike, invulnerable y FNP de las fichas; armas con varios perfiles disparan con el principal.
+- [x] Probado en el motor: listas base y dos listas inventadas (Cultists, Helbrute, Forgefiend, Raptors, Redemptor,
+      Ballistus, Inceptors, Scouts…) de principio a fin, sin fallos de coherencia, solapes ni muros.
+
+Pendientes que salieron en la fase C:
+- [ ] SUPPORT del Cogitador (Teniente, Apotecario): de momento van como unidad suelta, no se funden con la escuadra.
+- [ ] Armas con varios perfiles: elegir perfil al disparar (frag/krak, normal/supercargado) en las unidades nuevas.
+- [ ] Habilidades de ficha sin efecto aún: Stealth, Lone Operative, Scouts, Infiltrators, Fights First, auras…
+      (las reglas de cada ficha se ven como texto).
+- [ ] Mejoras de destacamento del bando P y de Renegade Raiders sin efecto en el motor (solo puntos).
+- [ ] Ficha genérica: el tablero ya oculta la foto que falta; revisar la Sala de Resolución y el panel de unidad.
+- [ ] La IA del motor tiene preferencias por id (Possessed, Lord Discordant, Terminators): generalizarlas por rol.
 
 ### Fase D · Pantalla de creación (jugador)
 - [ ] Elegir facción, destacamento y límite de puntos; añadir fichas, tamaños, equipo, líderes y mejoras.

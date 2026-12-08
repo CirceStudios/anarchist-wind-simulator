@@ -83,6 +83,8 @@ export interface FriendlyUnitTemplate {
   hasStabilisationTalons?: boolean;
   specialRules: { name: string; summary: string }[];
   weapons: WeaponProfile[];
+  /** Creada al vuelo desde una lista del creador de ejércitos. */
+  fromList?: boolean;
 }
 
 export interface Enhancement {
@@ -254,6 +256,8 @@ export interface EnemyUnitInScenario {
   specialAbility?: string;
   /** Armas explícitas (datasheets inventados, como los piratas): si están, mandan sobre las deducidas por el nombre. */
   weapons?: { ranged: WeaponProfile[]; melee: WeaponProfile[] };
+  /** Viene de una lista del creador de ejércitos: sus perfiles mandan sobre los de 11ª por id. */
+  fromList?: boolean;
 }
 
 export type RuinWallStyle = 'L_TOP_LEFT' | 'L_TOP_RIGHT' | 'L_BOTTOM_LEFT' | 'L_BOTTOM_RIGHT' | 'U_SHAPE' | 'BAR_H' | 'BAR_V' | 'OPEN' | 'CONTAINER';

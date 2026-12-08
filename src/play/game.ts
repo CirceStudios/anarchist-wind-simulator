@@ -158,7 +158,7 @@ export function leaderName(id: string): string {
 export function statsOf(u: Unit, part: 'auto' | 'leader' = 'auto'): UnitStats {
   if (u.side === 'P') return friendStats(u.id);
   const e = enemyOf(u.id);
-  if (e.leaderProfile && u.leaderAlive && (part === 'leader' || bodyguards(u) <= 0)) return (smArmy() && SM11_LEADER[u.id]) || e.leaderProfile.stats;
+  if (e.leaderProfile && u.leaderAlive && (part === 'leader' || bodyguards(u) <= 0)) return (smArmy() && !e.fromList && SM11_LEADER[u.id]) || e.leaderProfile.stats;
   return foeStats(u.id);
 }
 
@@ -171,7 +171,8 @@ function friendStats(id: string): UnitStats {
   return { ...base, oc: base.oc + (boon('n+') ? 1 : 0), movement: Math.max(1, base.movement - (boon('n-') ? 1 : 0)) };
 }
 function foeStats(id: string): UnitStats {
-  return (smArmy() && SM11_STATS[id]) || enemyOf(id).stats;
+  const e = enemyOf(id);
+  return (smArmy() && !e.fromList && SM11_STATS[id]) || e.stats;
 }
 
 export function keywordsOf(id: string): UnitKeyword[] {
@@ -215,6 +216,9 @@ function termBolterKit(ws: WeaponProfile[]): WeaponProfile[] {
 }
 
 /** Cambia cuántas copias del arma disparan y, si el nombre lleva «(×4)», lo pone al día («(×3)»). */
+/** Armas con varios perfiles (frag/krak, normal/supercargado) del creador de ejércitos: el principal es el que da nombre al grupo. */
+const mainProfile = (w: WeaponProfile) => !w.optionGroup || w.id.endsWith(w.optionGroup);
+
 function withCount(w: WeaponProfile, n: number): WeaponProfile {
   return { ...w, countInUnit: n, name: w.name.replace(/\(×\d+\)/, `(×${n})`) };
 }
@@ -228,17 +232,20 @@ export function weaponsOf(u: Unit, type: 'RANGED' | 'MELEE', o: WeaponOpts = {})
     const c11 = codex11();
     const vk = battle().cfg.vets?.[u.id];
     const base = u.id === 'chaos_terminators' && battle().cfg.termBolters ? termBolterKit(FRIENDLY[u.id].weapons) : FRIENDLY[u.id].weapons;
+    const fromList = !!FRIENDLY[u.id].fromList;
     list = base.map((w) => applyWeapon(c11 && CSM11_WEAPONS[w.id] ? { ...w, ...CSM11_WEAPONS[w.id] } : w, vk)).filter((w) => {
       const grp = w.optionGroup;
       if (!grp) return true;
+      if (fromList) return mainProfile(w); // unidad del creador de ejércitos: perfil principal
       if (o.all && SHOT_CHOICE.has(grp)) return true;
       const pick = grp === 'fleshmetal' && o.fleshmetal ? o.fleshmetal : loadout[grp] ?? SHOT_DEFAULT[grp];
       return w.id === pick;
     });
   } else {
     const e = enemyOf(u.id);
-    const ws = (smArmy() && sm11Weapons(e.id, e.modelsCount, !!battle().cfg.smKit)) || getEnemyUnitWeapons(e);
+    const ws = (smArmy() && !e.fromList && sm11Weapons(e.id, e.modelsCount, !!battle().cfg.smKit)) || getEnemyUnitWeapons(e);
     list = [...ws.ranged, ...ws.melee].filter((w) => !w.id.includes('leader') || u.leaderAlive);
+    if (e.fromList) list = list.filter(mainProfile); // armas con varios perfiles: dispara el principal
     if (e.leaderProfile) {
       body = bodyguards(u);
       maxBody = u.max - 1;
@@ -269,7 +276,7 @@ export function setLordsOfWar(on: boolean) {
 }
 function lordsOfWar(u: Unit): boolean {
   if (!lordsActive || isVehicle(u.id)) return false;
-  return u.id === 'lord_discordant' || (u.side === 'E' && battle().warlord === u.id && !!u.leaderAlive);
+  return u.id === battle().warlordP || (u.side === 'E' && battle().warlord === u.id && !!u.leaderAlive);
 }
 function isWarlordWeapon(u: Unit, w: WeaponProfile): boolean {
   return u.side === 'P' || w.id.includes('leader');
