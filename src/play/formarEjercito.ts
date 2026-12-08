@@ -3,7 +3,7 @@
 // repeticiones salen idénticas. Si DeepSeek no contesta o se equivoca, la lista se repara; si no tiene arreglo, se
 // juega la lista base.
 import { CATALOGO, cuantas, etiquetaES, fichasDe, validarEquipo } from '../data/catalogo/catalogo';
-import { DESTACAMENTOS, destacamento, dpLista, FORMATOS, LISTAS_BASE, mejoras, puedeLlevar, puntosLista, validarLista, type Formato, type Lista, type UnidadLista } from '../data/catalogo/listas';
+import { DESTACAMENTOS, destacamento, dpLista, FORMATOS, listaBase, maxCopias, mejoras, puedeLlevar, puntosLista, validarLista, type Formato, type Lista, type UnidadLista } from '../data/catalogo/listas';
 import type { ArmaFicha, Eleccion, Faccion, Ficha } from '../data/catalogo/tipos';
 
 export type Autora = 'circe' | 'cogitador';
@@ -118,7 +118,7 @@ export function repararLista(raw: Respuesta, autora: Autora, formato: Formato = 
       continue;
     }
     const n = (copies.get(f.id) ?? 0) + 1;
-    if (n > (f.maxCopies ?? 3)) {
+    if (n > maxCopias(f, formato)) {
       arreglos.push(`${f.name}: demasiadas copias`);
       continue;
     }
@@ -167,7 +167,7 @@ export function repararLista(raw: Respuesta, autora: Autora, formato: Formato = 
     dets = keep.length ? keep : [dets[0]];
   }
   if (!dets.length) {
-    dets = [...LISTAS_BASE[autora].detachments];
+    dets = [...listaBase(autora, formato).detachments];
     arreglos.push('sin destacamento válido: el de siempre');
   }
 
@@ -236,7 +236,7 @@ export function repararLista(raw: Respuesta, autora: Autora, formato: Formato = 
 
   const errs = validarLista(l);
   if (errs.length || l.units.length < 3) {
-    return { lista: { ...structuredClone(LISTAS_BASE[autora]), why: `Su propuesta no tenía arreglo (${(errs[0] ?? 'muy pocas unidades').slice(0, 140)}): juega la lista de siempre.` }, origen: 'respaldo', arreglos: [...arreglos, ...errs] };
+    return { lista: { ...structuredClone(listaBase(autora, formato)), why: `Su propuesta no tenía arreglo (${(errs[0] ?? 'muy pocas unidades').slice(0, 140)}): juega la lista de siempre.` }, origen: 'respaldo', arreglos: [...arreglos, ...errs] };
   }
   return { lista: l, origen: 'deepseek', arreglos };
 }
@@ -263,7 +263,7 @@ export function resumenLista(l: Lista): string {
 
 const REGLAS = (autora: Autora, formato: Formato) => `Antes de la batalla FORMAS TU PROPIO EJÉRCITO con el catálogo de ${autora === 'circe' ? 'Chaos Space Marines' : 'Space Marines'} que te paso (datos de 11ª edición; el simulador juega estas fichas). Reglas de construcción:
 - Como mucho ${formato} puntos (suma de los tamaños elegidos, más el equipo con puntos y las mejoras). Apura el presupuesto.
-- Hasta 3 copias por ficha (6 en línea de batalla). Al menos 3 unidades.
+- Hasta ${formato === 3000 ? '6 copias por ficha (12 en línea de batalla)' : '3 copias por ficha (6 en línea de batalla)'}. Al menos ${formato === 1000 ? 3 : formato === 2000 ? 6 : 9} unidades.
 - Un Señor de la Guerra, que debe ser un personaje.
 - Un personaje LEADER puede unirse a UNA unidad de su lista "se_une_a", y cada unidad admite UN SOLO LEADER (más, si quieres, un SUPPORT). Pon en "se_une_a" el "id" que tú le das a esa unidad en tu lista.
 - Las mejoras con «solo VEHICLE» van en un vehículo; las demás, en personajes.
@@ -313,6 +313,6 @@ export async function formarLista(
     best.lista = { ...best.lista, arenga: best.arenga, origen: best.origen };
     return best;
   } catch (e) {
-    return best ?? { lista: { ...structuredClone(LISTAS_BASE[autora]), why: 'DeepSeek no contestó a tiempo: juega la lista de siempre.' }, origen: 'respaldo', arreglos: [String(e).slice(0, 120)], arenga: '' };
+    return best ?? { lista: { ...structuredClone(listaBase(autora, formato)), why: 'DeepSeek no contestó a tiempo: juega la lista de siempre.' }, origen: 'respaldo', arreglos: [String(e).slice(0, 120)], arenga: '' };
   }
 }

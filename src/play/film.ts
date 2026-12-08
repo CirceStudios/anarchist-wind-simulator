@@ -3,7 +3,7 @@
 // · EL COGITADOR, la comisaria, dirige al Imperio (el ejército rival del escenario).
 // Se hablan y se maldicen por el canal de vox, aprenden entre películas y cada batalla queda en el registro
 // (con su grabación: se puede volver a ver sin llamar a DeepSeek).
-import type { Lista } from '../data/catalogo/listas';
+import type { Formato, Lista } from '../data/catalogo/listas';
 import { formarLista, resumenLista } from './formarEjercito';
 import { battle } from './battle';
 import { BattleMemory, unitLine } from './cogitatorAI';
@@ -345,16 +345,16 @@ export function memoriaListas(me: Voice, map: string) {
 }
 
 /** Circe y el Cogitador forman sus ejércitos a la vez (cada una sin ver la del rival). */
-export async function formarEjercitos(map: string, cogitador: boolean): Promise<{ listaP: Lista; listaE?: Lista }> {
+export async function formarEjercitos(map: string, cogitador: boolean, formato: Formato = 1000): Promise<{ listaP: Lista; listaE?: Lista }> {
   const r = rencillas();
-  const [p, e] = await Promise.all([formarLista('circe', CIRCE, { ...memoriaListas('circe', map), rencillas: r }, call), cogitador ? formarLista('cogitador', COGITADOR, { ...memoriaListas('cogitador', map), rencillas: r }, call) : Promise.resolve(null)]);
+  const [p, e] = await Promise.all([formarLista('circe', CIRCE, { ...memoriaListas('circe', map), rencillas: r }, call, formato), cogitador ? formarLista('cogitador', COGITADOR, { ...memoriaListas('cogitador', map), rencillas: r }, call, formato) : Promise.resolve(null)]);
   return { listaP: p.lista, ...(e ? { listaE: e.lista } : {}) };
 }
 
 /** Partida libre contra el Cogitador con DeepSeek: forma su ejército contra el tuyo. */
-export async function formarRival(map: string, persona: string, tuLista?: Lista): Promise<Lista> {
+export async function formarRival(map: string, persona: string, tuLista?: Lista, formato: Formato = 1000): Promise<Lista> {
   const mem = { ...memoriaListas('cogitador', map), ejercito_del_cadete: tuLista ? resumenLista(tuLista) : 'The Anarchist Wind de serie: Lord Discordant, Legionaries, Possessed, Chaos Terminators, Havocs y Obliterators con sus personajes' };
-  return (await formarLista('cogitador', `${persona}\nHoy luchas CONTRA tu cadete: conoces su ejército y formas el tuyo para enseñarle a ganar… derrotándole.`, mem, call)).lista;
+  return (await formarLista('cogitador', `${persona}\nHoy luchas CONTRA tu cadete: conoces su ejército y formas el tuyo para enseñarle a ganar… derrotándole.`, mem, call, formato)).lista;
 }
 
 export { NAME as VOICE_NAME };

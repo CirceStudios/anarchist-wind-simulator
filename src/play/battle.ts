@@ -2,7 +2,7 @@
 // Todo el motor de la partida libre lee de aquí el terreno, los objetivos y las unidades.
 import { ANARCHIST_WIND_UNITS } from '../data/anarchistWindArmy';
 import { SIEGE_BOARD, SIEGE_IDS, SIEGE_UNITS } from '../data/siegeLegion';
-import type { Lista } from '../data/catalogo/listas';
+import type { Formato, Lista } from '../data/catalogo/listas';
 import { ejercitoE, ejercitoP } from './listaBattle';
 import { officialObjectives, officialTerrain } from '../data/officialMaps';
 import { TRAINING_SCENARIOS } from '../data/scenarios';
@@ -75,6 +75,7 @@ export interface BattleConfig {
   army?: string[]; // Cruzada: solo estas unidades tuyas (las demás están caídas o en otra parte)
   listaP?: Lista; // creador de ejércitos: tu ejército (o el de Circe) sale de esta lista
   listaE?: Lista; // creador de ejércitos: el del Cogitador (solo contra Space Marines)
+  formato?: Formato; // tamaño de la batalla elegido en la partida libre (1000 por defecto; 2000 y 3000 solo con listas)
   foes?: string[]; // Cruzada: solo estas unidades rivales (escoltas de convoy, guarniciones pequeñas)
   vets?: Record<string, string[]>; // tu legión: mejoras del árbol y secuelas de cada unidad (claves de vetFx)
   boons?: string[]; // Templo de la Herejía: bendiciones (k+ t+ n+ s+) y maldiciones (k- t- n- s-) de los dioses para el Caos

@@ -5,11 +5,17 @@ import { CSM_DOC, DP_BUDGET, PLAYABLE_SM, SM_DOC, type DetachmentDoc } from '../
 import { CATALOGO, costeUnidad, validarEquipo } from './catalogo';
 import type { Eleccion, Faccion, Ficha } from './tipos';
 
-export type Formato = 1000 | 2000;
-export const FORMATOS: Record<Formato, { label: string; dp: number }> = {
-  1000: { label: 'Incursión (1000 pts)', dp: DP_BUDGET },
-  2000: { label: 'Strike Force (2000 pts)', dp: DP_BUDGET + 1 },
+export type Formato = 1000 | 2000 | 3000;
+/** Tamaños de batalla. Los DP de 2000 y 3000 son del simulador (pendientes de confirmar en el faction pack de 11ª). */
+export const FORMATOS: Record<Formato, { label: string; corto: string; dp: number }> = {
+  1000: { label: 'Incursión (1000 pts)', corto: 'Incursión', dp: DP_BUDGET },
+  2000: { label: 'Strike Force (2000 pts)', corto: 'Strike Force', dp: DP_BUDGET + 1 },
+  3000: { label: 'Onslaught (3000 pts)', corto: 'Onslaught', dp: DP_BUDGET + 2 },
 };
+export const FORMATO_LISTA = [1000, 2000, 3000] as const;
+
+/** Copias permitidas de una ficha: las de su ficha (3, o 6 en línea de batalla y transportes), el doble en Onslaught. */
+export const maxCopias = (f: Ficha, formato: Formato) => (f.maxCopies ?? 3) * (formato === 3000 ? 2 : 1);
 
 export interface UnidadLista {
   uid: string; // único en la lista
@@ -132,8 +138,8 @@ export function validarLista(l: Lista): string[] {
   }
   for (const [id, n] of copies) {
     const fi = CATALOGO[id];
-    const max = fi.maxCopies ?? 3;
-    if (n > max) out.push(`${fi.name}: ${n} copias y el máximo es ${max}.`);
+    const max = maxCopias(fi, l.format);
+    if (n > max) out.push(`${fi.name}: ${n} copias y el máximo en ${fmt.corto} es ${max}.`);
   }
 
   // Señor de la Guerra
@@ -200,6 +206,7 @@ export const LISTAS_BASE: Record<'cogitador' | 'circe', Lista> = {
       U('vanguard', 'sm_vanguard_veteran_squad_with_jump_packs', 5),
       U('lancer', 'sm_gladiator_lancer', 1),
       U('hellblasters', 'sm_hellblaster_squad', 5),
+      U('scouts', 'sm_scout_squad', 5), // 1000 justos: en la batería de equilibrio sube del 10 % al 35 % de victorias contra Circe
     ],
   },
   circe: {
@@ -221,3 +228,63 @@ export const LISTAS_BASE: Record<'cogitador' | 'circe', Lista> = {
     ],
   },
 };
+
+// ───────────── listas base de 2000 y 3000 puntos ─────────────
+
+const crece = (l: Lista, id: string, name: string, format: Formato, detachments: string[], extra: UnidadLista[], tweak: (u: UnidadLista) => UnidadLista = (u) => u): Lista => ({
+  ...l,
+  id,
+  name,
+  format,
+  detachments,
+  units: [...l.units.map((u) => tweak({ ...u })), ...extra],
+});
+
+const CIRCE_2000 = crece(LISTAS_BASE.circe, 'base_circe_2000', 'The Anarchist Wind · Hueste de la Tormenta', 2000, ['renegade_raiders'], [
+  U('chaos_lord', 'csm_chaos_lord', 1, { joins: 'chosen', enhancement: 'dread_reaver' }),
+  U('chosen', 'csm_chosen', 10),
+  U('cultists', 'csm_cultist_mob', 20),
+  U('forgefiend', 'csm_forgefiend', 1),
+  U('raptors', 'csm_raptors', 5),
+  U('helbrute', 'csm_helbrute', 1),
+  U('venomcrawler', 'csm_venomcrawler', 1),
+]);
+const COG_2000 = crece(LISTAS_BASE.cogitador, 'base_cogitador_2000', 'Fuerza de Choque Ultramarines · Strike Force', 2000, ['devastator_b', 'terminator_sf', 'ironstorm'], [
+  U('redemptor', 'sm_redemptor_dreadnought', 1),
+  U('chaplain', 'sm_chaplain', 1, { joins: 'bladeguard' }),
+  U('bladeguard', 'sm_bladeguard_veteran_squad', 6),
+  U('ballistus', 'sm_ballistus_dreadnought', 1),
+  U('infernus', 'sm_infernus_squad', 5),
+  U('inceptors', 'sm_inceptor_squad', 3),
+  U('predator', 'sm_predator_destructor', 1),
+  U('librarian', 'sm_librarian', 1, { joins: 'hellblasters' }),
+]);
+
+/** Listas base por tamaño: respaldo cuando DeepSeek no contesta y ejército «de serie» a 2000 y 3000. */
+export const LISTAS_BASE_FORMATO: Record<Formato, Record<'cogitador' | 'circe', Lista>> = {
+  1000: LISTAS_BASE,
+  2000: { circe: CIRCE_2000, cogitador: COG_2000 },
+  3000: {
+    circe: crece(CIRCE_2000, 'base_circe_3000', 'The Anarchist Wind · Cruzada Negra', 3000, ['renegade_raiders'], [
+      U('defiler', 'csm_defiler', 1),
+      U('warp_talons', 'csm_warp_talons', 5),
+      U('possessed2', 'csm_possessed', 5),
+      U('sorcerer', 'csm_sorcerer', 1, { joins: 'legionaries2' }),
+      U('legionaries2', 'csm_legionaries', 10),
+      U('bikers', 'csm_chaos_bikers', 3),
+      U('accursed', 'csm_accursed_cultists', 8),
+    ], (u) => (u.uid === 'master_of_executions' ? { ...u, enhancement: 'mark_of_the_hound' } : u)),
+    cogitador: crece(COG_2000, 'base_cogitador_3000', 'Fuerza de Choque Ultramarines · Onslaught', 3000, ['devastator_b', 'terminator_sf', 'ironstorm', 'tactical_b'], [
+      U('captain_terminator', 'sm_captain_in_terminator_armour', 1, { joins: 'assault_terminators' }),
+      U('assault_terminators', 'sm_terminator_assault_squad', 5),
+      U('lancer2', 'sm_gladiator_lancer', 1),
+      U('sternguard', 'sm_sternguard_veteran_squad', 5),
+      U('aggressors', 'sm_aggressor_squad', 3),
+      U('heavy_intercessors', 'sm_heavy_intercessor_squad', 5),
+      U('outriders', 'sm_outrider_squad', 3),
+      U('assault_intercessors', 'sm_assault_intercessor_squad', 5),
+      U('eradicators2', 'sm_eradicator_squad', 3),
+    ]),
+  },
+};
+export const listaBase = (autora: 'cogitador' | 'circe', formato: Formato = 1000): Lista => LISTAS_BASE_FORMATO[formato]?.[autora] ?? LISTAS_BASE[autora];

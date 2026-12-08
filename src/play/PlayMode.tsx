@@ -31,7 +31,11 @@ import { DiceTray } from '../tutorial/TutorialMode';
 import { BattleConfig, battle, commanderFor, DEFAULT_CONFIG, LOADOUT_OPTIONS, MAPS, SCENARIOS } from './battle';
 import { ArmyBuilder } from './ArmyBuilder';
 import { cargarListas } from './listasGuardadas';
-import { LISTAS_BASE, puntosLista, validarLista, type Lista } from '../data/catalogo/listas';
+import { FORMATO_LISTA, FORMATOS, LISTAS_BASE, listaBase, puntosLista, validarLista, type Formato, type Lista } from '../data/catalogo/listas';
+
+/** Índice del escenario de Space Marines (el único rival que juega listas, y por tanto 2000 y 3000 puntos). */
+const SM_SCENARIO = Math.max(0, SCENARIOS.findIndex((x) => x.faction === 'Space Marines'));
+const FILM_FORMAT_KEY = 'aw-pelicula-formato';
 import { Chronicle, DEFAULT_NAMES, fame, loadChronicle, nextMission, recordBattle, saveChronicle, BattleRecord } from './chronicle';
 import { actionsFor, analysis, Answer, Step, whyNoShot } from './flow';
 import { BoardLayers, Datasheet, ExamCard, Heatmap, LayerBar, LayerKey, PhaseBar, SightLines, Timeline } from './Teach';
@@ -364,7 +368,16 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
       if (cfg.film && over.listaP) cfg.listaP = over.listaP; // las que acaban de formar Circe y el Cogitador
       if (cfg.film && over.listaE) cfg.listaE = over.listaE;
     }
-    if (cfg.listaE?.id === LISTAS_BASE.cogitador.id) cfg.listaE = LISTAS_BASE.cogitador; // la base, siempre al día
+    // tamaño de la batalla: a 2000 y 3000 cada bando juega una lista de ese tamaño (la base, si no has elegido otra)
+    const fmt: Formato = cfg.crusade ? 1000 : (cfg.formato ?? 1000);
+    if (fmt > 1000 && !cfg.crusade) {
+      cfg.scenario = SM_SCENARIO;
+      if (cfg.listaP?.format !== fmt) cfg.listaP = listaBase('circe', fmt);
+      if (cfg.listaE?.format !== fmt) cfg.listaE = listaBase('cogitador', fmt);
+    }
+    // las listas base, siempre al día con el código
+    if (cfg.listaP?.id.startsWith('base_')) cfg.listaP = listaBase('circe', cfg.listaP.format);
+    if (cfg.listaE?.id.startsWith('base_')) cfg.listaE = listaBase('cogitador', cfg.listaE.format);
     if (cfg.listaP && validarLista(cfg.listaP).length) delete cfg.listaP;
     if (cfg.listaE && validarLista(cfg.listaE).length) delete cfg.listaE;
     setVerdict(null);
@@ -392,12 +405,13 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
   /** Modo película: Circe (Caos) contra el Cogitador (Imperio), las dos con DeepSeek. */
   const [forming, setForming] = useState<false | 'film' | 'rival'>(false);
   const startFilm = async () => {
-    const film = { film: true, brain: 'deepseek' as const, aiStyle: 'beligerante' as const, deploy: false };
-    if (localStorage.getItem(FILM_LISTS_KEY) === 'no') return start(film);
+    const fmt = (Number(localStorage.getItem(FILM_FORMAT_KEY)) || 1000) as Formato;
+    const film = { film: true, brain: 'deepseek' as const, aiStyle: 'beligerante' as const, deploy: false, formato: fmt, ...(fmt > 1000 ? { scenario: SM_SCENARIO } : {}) };
+    if (localStorage.getItem(FILM_LISTS_KEY) === 'no') return start(fmt > 1000 ? { ...film, listaP: listaBase('circe', fmt), listaE: listaBase('cogitador', fmt) } : film);
     setForming('film');
     try {
-      const sm = SCENARIOS[config.scenario]?.faction === 'Space Marines';
-      start({ ...film, ...(await formarEjercitos(urlConfig(config).map, sm)) });
+      const sm = fmt > 1000 || SCENARIOS[config.scenario]?.faction === 'Space Marines';
+      start({ ...film, ...(await formarEjercitos(urlConfig(config).map, sm, fmt)) });
     } finally {
       setForming(false);
     }
@@ -889,10 +903,12 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
             onWatch={watch}
             onStart={async () => {
               // contra el Cogitador con DeepSeek, si se lo has pedido, forma su propio ejército
-              if (config.brain === 'deepseek' && SCENARIOS[config.scenario]?.faction === 'Space Marines' && localStorage.getItem(RIVAL_FORMA_KEY) === 'si') {
+              if (config.brain === 'deepseek' && (SCENARIOS[config.scenario]?.faction === 'Space Marines' || (config.formato ?? 1000) > 1000) && localStorage.getItem(RIVAL_FORMA_KEY) === 'si') {
                 setForming('rival');
                 try {
-                  start({ listaE: await formarRival(urlConfig(config).map, PERSONA, config.listaP) });
+                  const fmt = config.formato ?? 1000;
+                  const mine = config.listaP?.format === fmt ? config.listaP : fmt > 1000 ? listaBase('circe', fmt) : undefined;
+                  start({ listaE: await formarRival(urlConfig(config).map, PERSONA, mine, fmt) });
                 } finally {
                   setForming(false);
                 }
@@ -1622,7 +1638,15 @@ function Setup({
   const [expediente, setExpediente] = useState(false);
   const [builder, setBuilder] = useState<{ initial?: Lista } | null>(null);
   const [listas, setListas] = useState<Lista[]>(cargarListas);
+  const fmt: Formato = config.formato ?? 1000;
   const smRival = sc.faction === 'Space Marines';
+  const setFormato = (f: Formato) => {
+    const c: BattleConfig = { ...config, formato: f };
+    if (f > 1000) c.scenario = SM_SCENARIO;
+    if (c.listaP && c.listaP.format !== f) delete c.listaP;
+    if (c.listaE && c.listaE.format !== f) delete c.listaE;
+    setConfig(c);
+  };
   const [rivalForma, setRivalForma] = useState(() => localStorage.getItem(RIVAL_FORMA_KEY) === 'si');
   const closeBuilder = () => {
     const ls = cargarListas();
@@ -1726,8 +1750,8 @@ function Setup({
               <div className="mb-2 animate-pulse font-display text-2xl font-bold uppercase tracking-wider text-red-300">🛠 Formando {forming === 'film' ? 'ejércitos' : 'su ejército'}…</div>
               <div className="text-sm text-slate-300">
                 {forming === 'film'
-                  ? 'Circe repasa el catálogo del Caos y el Cogitador el de los Space Marines. Cada una monta su lista de 1000 puntos sin ver la de la otra, con lo aprendido en las películas anteriores.'
-                  : 'El Cogitador repasa el catálogo de los Space Marines y monta 1000 puntos pensados contra tu ejército.'}
+                  ? 'Circe repasa el catálogo del Caos y el Cogitador el de los Space Marines. Cada una monta su lista sin ver la de la otra, con lo aprendido en las películas anteriores.'
+                  : `El Cogitador repasa el catálogo de los Space Marines y monta ${fmt} puntos pensados contra tu ejército.`}
               </div>
             </div>
           </div>
@@ -1761,13 +1785,35 @@ function Setup({
             </div>
 
             <div className="rounded-xl border border-white/10 bg-black/30 p-4">
+              <div className={section}>Tamaño de la batalla</div>
+              <div className="mb-3 grid grid-cols-3 gap-1.5">
+                {FORMATO_LISTA.map((f) => (
+                  <button
+                    key={f}
+                    onClick={() => setFormato(f)}
+                    className={`rounded-lg border px-3 py-1.5 text-left ${fmt === f ? 'border-red-500 bg-red-950/50' : 'border-white/10 hover:bg-white/5'}`}
+                  >
+                    <div className="text-sm font-bold">{f} puntos</div>
+                    <div className="text-[11px] text-slate-400">
+                      {FORMATOS[f].corto} · {FORMATOS[f].dp} DP{f > 1000 ? ' · contra Space Marines' : ''}
+                    </div>
+                  </button>
+                ))}
+              </div>
+              {fmt > 1000 && (
+                <div className="mb-3 text-xs text-slate-400">
+                  A {fmt} puntos los dos bandos juegan listas: la base de ese tamaño o una tuya del creador. Los demás rivales tienen un ejército fijo de 1000, así que solo se juega contra Space Marines (en el mismo tablero de 60"×44").
+                </div>
+              )}
               <div className={section}>Ejército rival</div>
               <div className="grid gap-1.5 sm:grid-cols-2">
                 {SCENARIOS.map((x, i) => (
                   <button
                     key={x.id}
+                    disabled={fmt > 1000 && x.faction !== 'Space Marines'}
+                    title={fmt > 1000 && x.faction !== 'Space Marines' ? 'Solo a 1000 puntos: su ejército es fijo' : undefined}
                     onClick={() => setConfig({ ...config, scenario: i, map: x.deploymentMap })}
-                    className={`rounded-lg border px-3 py-1.5 text-left ${config.scenario === i ? 'border-red-500 bg-red-950/50' : 'border-white/10 hover:bg-white/5'}`}
+                    className={`rounded-lg border px-3 py-1.5 text-left disabled:opacity-30 ${config.scenario === i ? 'border-red-500 bg-red-950/50' : 'border-white/10 hover:bg-white/5'}`}
                   >
                     <div className="text-sm font-bold">{x.faction}</div>
                     <div className="truncate text-[11px] text-slate-400">
@@ -1780,9 +1826,15 @@ function Setup({
                 <div className="mt-3">
                   <div className="mb-1 text-xs text-slate-400">Lista del Cogitador</div>
                   <div className="grid gap-1.5 sm:grid-cols-2">
-                    {listBtn('listaE', undefined, 'La del escenario', 'Su ejército de siempre, con el equipo pesado de 11ª')}
-                    {listBtn('listaE', LISTAS_BASE.cogitador, 'Lista base 11ª', `${LISTAS_BASE.cogitador.name} · ${puntosLista(LISTAS_BASE.cogitador)} pts · con Hellblasters`)}
-                    {listas.filter((x) => x.faction === 'sm').map((x) => listBtn('listaE', x, x.name, `Tu lista · ${puntosLista(x)} pts`))}
+                    {fmt === 1000 ? (
+                      <>
+                        {listBtn('listaE', undefined, 'La del escenario', 'Su ejército de siempre, con el equipo pesado de 11ª')}
+                        {listBtn('listaE', LISTAS_BASE.cogitador, 'Lista base 11ª', `${LISTAS_BASE.cogitador.name} · ${puntosLista(LISTAS_BASE.cogitador)} pts · con Hellblasters`)}
+                      </>
+                    ) : (
+                      listBtn('listaE', undefined, `Lista base de ${fmt}`, `${listaBase('cogitador', fmt).name} · ${puntosLista(listaBase('cogitador', fmt))} pts · ${listaBase('cogitador', fmt).units.length} unidades`)
+                    )}
+                    {listas.filter((x) => x.faction === 'sm' && x.format === fmt).map((x) => listBtn('listaE', x, x.name, `Tu lista · ${puntosLista(x)} pts`))}
                   </div>
                   <label className={`mt-2 flex cursor-pointer items-center gap-2 text-sm ${config.brain === 'deepseek' ? '' : 'opacity-40'}`} title={config.brain === 'deepseek' ? '' : 'Solo con el Cogitador (DeepSeek) como contrincante'}>
                     <input type="checkbox" disabled={config.brain !== 'deepseek'} checked={rivalForma} onChange={(e) => { setRivalForma(e.target.checked); localStorage.setItem(RIVAL_FORMA_KEY, e.target.checked ? 'si' : 'no'); }} className="h-4 w-4 accent-red-600" />
@@ -1790,7 +1842,7 @@ function Setup({
                   </label>
                 </div>
               )}
-              <div className="mt-2 text-xs text-slate-400">{config.listaE && smRival ? `Juega «${config.listaE.name}» (${puntosLista(config.listaE)} pts).` : sc.tacticalBrief}</div>
+              <div className="mt-2 text-xs text-slate-400">{config.listaE && smRival ? `Juega «${config.listaE.name}» (${puntosLista(config.listaE)} pts).` : fmt > 1000 ? `Juega «${listaBase('cogitador', fmt).name}» (${puntosLista(listaBase('cogitador', fmt))} pts).` : sc.tacticalBrief}</div>
             </div>
 
             <BrainSetup config={config} setConfig={setConfig} />
@@ -1823,11 +1875,13 @@ function Setup({
                 </button>
               </div>
               <div className="mb-3 grid gap-1.5 sm:grid-cols-2">
-                {listBtn('listaP', undefined, 'The Anarchist Wind (de serie)', 'Tu ejército de siempre, con el equipo que elijas abajo')}
-                {listas.filter((x) => x.faction === 'csm').map((x) => listBtn('listaP', x, x.name, `Tu lista · ${puntosLista(x)} pts · ${x.units.length} unidades`))}
+                {fmt === 1000
+                  ? listBtn('listaP', undefined, 'The Anarchist Wind (de serie)', 'Tu ejército de siempre, con el equipo que elijas abajo')
+                  : listBtn('listaP', undefined, `${listaBase('circe', fmt).name} (de serie)`, `Tu Anarchist Wind ampliado a ${puntosLista(listaBase('circe', fmt))} pts · ${listaBase('circe', fmt).units.length} unidades`)}
+                {listas.filter((x) => x.faction === 'csm' && x.format === fmt).map((x) => listBtn('listaP', x, x.name, `Tu lista · ${puntosLista(x)} pts · ${x.units.length} unidades`))}
               </div>
-              {config.listaP && <div className="mb-2 text-xs text-slate-400">El equipo de cada unidad sale de la lista: las opciones de abajo solo valen para el ejército de serie.</div>}
-              {!config.listaP && LOADOUT_OPTIONS.map((grp) => (
+              {(config.listaP || fmt > 1000) && <div className="mb-2 text-xs text-slate-400">El equipo de cada unidad sale de la lista: las opciones de abajo solo valen para el ejército de serie de 1000 puntos.</div>}
+              {!config.listaP && fmt === 1000 && LOADOUT_OPTIONS.map((grp) => (
                 <div key={grp.group} className="mb-2">
                   <div className="mb-1 text-xs text-slate-400">{grp.label}</div>
                   <div className="flex flex-wrap gap-1.5">
@@ -2272,6 +2326,7 @@ function FilmCard({
 }) {
   const [open, setOpen] = useState<number | null>(null);
   const [lists, setLists] = useState(() => localStorage.getItem(FILM_LISTS_KEY) !== 'no');
+  const [fmt, setFmt] = useState<Formato>(() => (Number(localStorage.getItem(FILM_FORMAT_KEY)) || 1000) as Formato);
   const fs = films.films;
   const cw = fs.filter((f) => f.winner === 'circe').length;
   const kw = fs.filter((f) => f.winner === 'cogitador').length;
@@ -2284,10 +2339,25 @@ function FilmCard({
         Modo película: tu hija IA, forjada con magia oscura y código binario, dirige a The Anarchist Wind (Caos); el Cogitador dirige al Imperio ({faction}, {map}). Las dos piensan con DeepSeek, se
         hablan y se maldicen por el vox, y aprenden de cada película.
       </div>
+      <div className="mb-1.5 flex gap-1.5 text-xs">
+        {FORMATO_LISTA.map((f) => (
+          <button
+            key={f}
+            title={f > 1000 ? `${FORMATOS[f].label}: siempre contra Space Marines` : FORMATOS[f].label}
+            onClick={() => {
+              setFmt(f);
+              localStorage.setItem(FILM_FORMAT_KEY, String(f));
+            }}
+            className={`flex-1 rounded-lg border px-2 py-1 ${fmt === f ? 'border-red-500 bg-red-950/50 font-bold text-red-100' : 'border-white/10 text-slate-400 hover:bg-white/5'}`}
+          >
+            {f} pts
+          </button>
+        ))}
+      </div>
       <div className="mb-2 flex gap-1.5 text-xs">
         {[
-          [true, '🛠 Forman su propio ejército', 'Cada una monta su lista de 1000 pts con el catálogo de 11ª y aprende qué listas ganan'],
-          [false, 'Los ejércitos de siempre', 'The Anarchist Wind contra el ejército del escenario'],
+          [true, '🛠 Forman su propio ejército', 'Cada una monta su lista con el catálogo de 11ª y aprende qué listas ganan'],
+          [false, fmt === 1000 ? 'Los ejércitos de siempre' : `Las listas base de ${fmt}`, fmt === 1000 ? 'The Anarchist Wind contra el ejército del escenario' : 'Las listas base de ese tamaño de los dos bandos'],
         ].map(([v, label, hint]) => (
           <button
             key={String(v)}

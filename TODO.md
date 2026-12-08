@@ -125,6 +125,20 @@ Pendientes que salieron en la fase E (la Cruzada sigue con el ejército real, de
 - [ ] El proxy corta a los 30 s: si alguna vez tarda más, subir el límite solo para la pregunta de formación.
 
 
+### Partidas a 2000 y 3000 puntos (hecho, 2026-12-08)
+- [x] Formatos Incursión 1000 / Strike Force 2000 / Onslaught 3000 en el creador, la partida libre, la película y el
+      rival que forma su ejército con DeepSeek. Copias por ficha ×2 en Onslaught.
+- [x] Listas base de 2000 y 3000 para Circe (tu Anarchist Wind ampliado) y para el Cogitador (respaldo y «de serie»).
+- [x] Selector de tamaño en la partida libre y en la tarjeta de la película; a 2000 y 3000, siempre contra Space Marines.
+- [x] Probado: partidas completas a 2000 y 3000 sin solapes ni muros (≈2 min sin interfaz a 3000).
+
+Pendientes de los formatos grandes:
+- [ ] DP de 2000 (3) y 3000 (4), límite de mejoras (3) y copias en Onslaught: cifras del simulador, confirmar en 11ª.
+- [ ] Onslaught se juega en una mesa de 90"×44": el simulador usa la de 60"×44" para todo (mapas, terreno, geometría).
+- [ ] Los rivales que no son Space Marines solo tienen su ejército fijo de 1000 (sin catálogo propio).
+- [ ] A 3000 las etiquetas del tablero se pisan: agruparlas o mostrarlas al pasar el ratón.
+- [ ] La Cruzada sigue con el ejército real (sus legiones de 1000/2000/3000 no cambian la batalla).
+
 ### Fase F · Equilibrio, pruebas y documentación
 - [ ] Batería de partidas motor contra motor con listas variadas: vigilar que ningún bando gane siempre.
 - [ ] PDFs de datasheets (Diseño/) y `docs/` al día con el catálogo nuevo.
