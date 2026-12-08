@@ -103,14 +103,23 @@ export default function ResolutionRoom({ g, step, nameOf, speed, onSpeed, onCont
   const [si, setSi] = useState(speed === 'cine' ? 0 : stages.length - 1);
   const done = si >= stages.length - 1;
   const impacted = useRef(false);
+  // con el resultado ya a la vista, la partida sigue parada un rato para leerlo (más si hubo varias armas)
+  const [settled, setSettled] = useState(false);
+  const weapons = stages.filter((x) => x.kind === 'hit').length;
+  useEffect(() => {
+    if (!done || leaving) return;
+    const hold = speed === 'saltar' ? 0 : speed === 'rapida' ? 1800 : Math.min(6500, 3200 + Math.max(0, weapons - 1) * 700);
+    const t = setTimeout(() => setSettled(true), hold);
+    return () => clearTimeout(t);
+  }, [done, speed, weapons, leaving]);
 
   useEffect(() => {
-    onBusy(!done);
+    onBusy(!done || !settled);
     if (done && !impacted.current) {
       impacted.current = true;
       onImpact();
     }
-  }, [done, onBusy, onImpact]);
+  }, [done, settled, onBusy, onImpact]);
   useEffect(() => () => onBusy(false), [onBusy]);
 
   // cinemática: cada fase se revela sola
@@ -118,7 +127,10 @@ export default function ResolutionRoom({ g, step, nameOf, speed, onSpeed, onCont
     if (done || speed !== 'cine') return;
     const st = stages[si];
     const n = st.kind === 'result' ? 0 : diceOf(r, st).length;
-    const ms = st.kind === 'dmg' ? 1400 : st.kind === 'dice' ? 1700 : Math.min(2200, 800 + n * 80); // pausado, pero sin eternizarse
+    // cada fase espera a que caiga el último dado (cascada de DieFace + 0,65 s de animación) y deja leerlos
+    const landed = n ? Math.min(90, 1300 / n) * (n - 1) + 650 : 0;
+    const read = Math.min(2200, 1100 + n * 30);
+    const ms = st.kind === 'dmg' ? 2000 : landed + read;
     if (st.kind !== 'dmg') sfx.dice();
     const t = setTimeout(() => setSi((x) => x + 1), ms);
     return () => clearTimeout(t);
