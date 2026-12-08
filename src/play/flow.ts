@@ -196,7 +196,9 @@ function* askPact(g: Game, id: string): Generator<Step, { pact: 'LETHAL' | 'SUST
   ];
   const possessed = members(g, id).some((m) => m.id === 'possessed');
   if (possessed && !g.bloodshedUsed) {
-    opts.push({ id: 'BLOOD', label: 'Sustained + Unholy Bloodshed', hint: '1 vez por batalla: además, los críticos al herir son mortales', tone: 'red' });
+    opts.push({ id: 'BLOOD', label: 'Sustained + Unholy Bloodshed', hint: '1 vez por batalla: además, Devastating Wounds (los críticos al herir son mortales)', tone: 'red' });
+    // el Bloodshed va con cualquier pacto (partidas antiguas: solo con Sustained)
+    if (battle().cfg.bloodAny) opts.push({ id: 'BLOODL', label: 'Lethal + Unholy Bloodshed', hint: '1 vez por batalla: Lethal Hits y además Devastating Wounds', tone: 'red' });
   }
   const ld = statsOf(g.units[id]).leadership;
   const a = yield {
@@ -205,9 +207,9 @@ function* askPact(g: Game, id: string): Generator<Step, { pact: 'LETHAL' | 'SUST
     choice: opts,
     focus: [id],
   };
-  if (a === 'BLOOD') {
+  if (a === 'BLOOD' || a === 'BLOODL') {
     g.bloodshedUsed = true;
-    return { pact: 'SUSTAINED', bloodshed: true };
+    return { pact: a === 'BLOODL' ? 'LETHAL' : 'SUSTAINED', bloodshed: true };
   }
   return { pact: a === 'LETHAL' || a === 'SUSTAINED' ? a : null, bloodshed: false };
 }
@@ -1897,6 +1899,7 @@ function pactEntries(g: Game, ids: string[]): AiAsk['units'] {
         { id: 'LETHAL', label: 'Lethal Hits: cada 6 al impactar hiere solo (contra R alta: vehículos, Terminators)' },
         { id: 'SUSTAINED', label: 'Sustained Hits 1: cada 6 al impactar da un impacto extra (contra infantería, muchos ataques)' },
       ];
+      if (members(g, id).some((m) => m.id === 'possessed') && !g.bloodshedUsed && battle().cfg.bloodAny) opts.push({ id: 'BLOODL', label: 'Lethal + Unholy Bloodshed (UNA vez por batalla): Lethal Hits y además Devastating Wounds (los críticos al herir son mortales)' });
       if (members(g, id).some((m) => m.id === 'possessed') && !g.bloodshedUsed) opts.push({ id: 'BLOOD', label: 'Sustained + Unholy Bloodshed (UNA vez por batalla): además los críticos al herir son mortales' });
       return { id: `__pacto:${id}`, name: `${unitName(id)} · PACTO OSCURO (luego chequea 2D6 ≥ ${ld}: ${Math.round(p2d6(ld) * 100)}%; si falla, sufre mortales${members(g, id).some((m) => m.id === 'chaos_terminators') ? '; los Terminators con pacto REPITEN los impactos fallados' : ''})`, options: opts };
     });
@@ -2170,6 +2173,10 @@ function autoAnswer(g: Game, st: Step): Answer {
   if (ids.includes('LETHAL')) {
     const pact = st.focus?.[0] ? orderOf(g, 'P', `__pacto:${st.focus[0]}`) : undefined;
     if (pact && ids.includes(pact)) return pact;
+    if (ids.includes('BLOODL') && g.round >= 2) {
+      const t = intent?.target && g.units[intent.target] ? intent.target : null;
+      return t && statsOf(g.units[t]).toughness >= 8 ? 'BLOODL' : 'BLOOD';
+    }
     if (ids.includes('BLOOD') && g.round >= 2) return 'BLOOD';
     const t = intent?.target && g.units[intent.target] ? intent.target : null;
     return t && statsOf(g.units[t]).toughness >= 8 ? 'LETHAL' : 'SUSTAINED';
