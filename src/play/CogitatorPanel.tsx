@@ -346,6 +346,16 @@ export default function CogitatorPanel({ g, selected, mood, mem }: Props) {
       })
       .finally(() => setTyping(false));
   };
+  // plegado: una línea con su último mensaje y el tablero gana alto; si te pregunta algo, se despliega sola
+  const [folded, setFolded] = useState(() => localStorage.getItem('aw-chat-plegado') === 'si');
+  const fold = (v: boolean) => {
+    setFolded(v);
+    localStorage.setItem('aw-chat-plegado', v ? 'si' : 'no');
+  };
+  useEffect(() => {
+    if (question) setFolded(false);
+  }, [question]);
+  const lastSaid = [...msgs].reverse().find((m) => m.role === 'assistant' && m.content)?.content.replace(/[*_#>`]/g, '');
   const toggleAi = () => {
     const v = !aiOn;
     setAiOn(v);
@@ -353,11 +363,19 @@ export default function CogitatorPanel({ g, selected, mood, mem }: Props) {
   };
 
   return (
-    <section className="flex h-[34vh] min-h-[180px] flex-col overflow-hidden rounded-xl border border-fuchsia-400/50 bg-gradient-to-b from-[#1a0b24] to-[#0f0716] text-white lg:h-[24vh]">
-      <div className="flex items-center gap-2 border-b border-fuchsia-400/30 bg-fuchsia-950/50 px-2 py-0.5">
-        <Avatar mood={mood} talking={typing || watching} d={34} ring="ring-2 ring-fuchsia-300" />
-        <div className="font-display text-sm font-bold uppercase tracking-widest text-white">Comisaria Cogitador</div>
-        <div className="text-[11px] text-fuchsia-200/70">{typing ? 'escribiendo…' : watching ? 'observando la partida…' : ai ? 'en línea · comenta la partida' : avail === false ? 'sin IA · consejos fijos' : 'IA en pausa'}</div>
+    <section
+      className={`flex flex-col overflow-hidden rounded-xl border border-fuchsia-400/50 bg-gradient-to-b from-[#1a0b24] to-[#0f0716] text-white ${folded ? '' : 'h-[34vh] min-h-[180px] lg:h-[24vh]'}`}
+    >
+      <div className={`flex items-center gap-2 bg-fuchsia-950/50 px-2 py-0.5 ${folded ? '' : 'border-b border-fuchsia-400/30'}`}>
+        <Avatar mood={mood} talking={typing || watching} d={folded ? 26 : 34} ring="ring-2 ring-fuchsia-300" />
+        <div className="shrink-0 font-display text-sm font-bold uppercase tracking-widest text-white">Comisaria Cogitador</div>
+        {folded ? (
+          <div className="min-w-0 flex-1 truncate text-[13px] text-fuchsia-100/90" title={lastSaid}>
+            {typing ? 'escribiendo…' : (lastSaid ?? 'observando la partida…')}
+          </div>
+        ) : (
+          <div className="text-[11px] text-fuchsia-200/70">{typing ? 'escribiendo…' : watching ? 'observando la partida…' : ai ? 'en línea · comenta la partida' : avail === false ? 'sin IA · consejos fijos' : 'IA en pausa'}</div>
+        )}
         {!g.cfg.film && (
           <select
             value={freq}
@@ -368,14 +386,14 @@ export default function CogitatorPanel({ g, selected, mood, mem }: Props) {
               if (f === 'off') setQuestion(null);
             }}
             title="Cuántas preguntas te hace la profesora durante la partida"
-            className="ml-auto rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-fuchsia-100 outline-none"
+            className={`${folded ? 'hidden ' : ''}ml-auto rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-fuchsia-100 outline-none`}
           >
             <option value="off">❓ sin preguntas</option>
             <option value="pocas">❓ pocas preguntas</option>
             <option value="muchas">❓ muchas preguntas</option>
           </select>
         )}
-        {!g.cfg.film && freq !== 'off' && (
+        {!g.cfg.film && freq !== 'off' && !folded && (
           <button
             onClick={() => {
               setExamS(!exam);
@@ -387,13 +405,20 @@ export default function CogitatorPanel({ g, selected, mood, mem }: Props) {
             🎓 Examen {exam ? 'ON' : 'OFF'}
           </button>
         )}
-        {avail && (
+        {avail && !folded && (
           <button onClick={toggleAi} title={aiOn ? 'Comenta y contesta con DeepSeek: clic para pausarla' : 'Activar la IA (DeepSeek)'} className={`${g.cfg.film ? 'ml-auto ' : ''}rounded-full px-2 py-0.5 text-[11px] font-bold ${aiOn ? 'bg-fuchsia-500 text-white' : 'bg-white/10 text-fuchsia-200/60'}`}>
             🧠 IA {aiOn ? 'ON' : 'OFF'}
           </button>
         )}
+        <button
+          onClick={() => fold(!folded)}
+          className={`${folded ? 'ml-auto ' : ''}shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-bold text-fuchsia-100 hover:bg-white/20`}
+          title={folded ? 'Desplegar el chat' : 'Plegar el chat: el tablero se hace más grande'}
+        >
+          {folded ? '▴ Desplegar' : '▾ Plegar'}
+        </button>
       </div>
-      <div lang="es" className="min-h-0 flex-1 space-y-2 overflow-y-auto px-4 py-2.5 text-[14px] leading-[1.6] tracking-[0.005em]">
+      <div lang="es" hidden={folded} className="min-h-0 flex-1 space-y-2 overflow-y-auto px-4 py-2.5 text-[14px] leading-[1.6] tracking-[0.005em]">
         {!msgs.length && (
           <Bubble mood={mood}>
             Aquí me tienes, cadete. Comentaré la partida cuando haya algo que merezca la pena, y puedes preguntarme lo que quieras: reglas, qué hacer ahora o que te simule un choque.
@@ -417,7 +442,7 @@ export default function CogitatorPanel({ g, selected, mood, mem }: Props) {
         )}
         <div ref={bottom} />
       </div>
-      {question && (
+      {question && !folded && (
         <div className="flex items-center gap-2 border-t border-amber-400/40 bg-amber-500/10 px-3 py-1 text-[12px] text-amber-100">
           <span className="pl-breath">❓ Te ha hecho una pregunta: contéstale aquí abajo</span>
           <button onClick={skipQuestion} className="ml-auto rounded-full bg-white/10 px-2 py-0.5 text-[11px] hover:bg-white/20">
@@ -430,7 +455,7 @@ export default function CogitatorPanel({ g, selected, mood, mem }: Props) {
           e.preventDefault();
           send();
         }}
-        className="flex gap-1.5 border-t border-fuchsia-400/30 bg-black/20 p-1.5"
+        className={`${folded ? 'hidden' : 'flex'} gap-1.5 border-t border-fuchsia-400/30 bg-black/20 p-1.5`}
       >
         <input
           value={draft}

@@ -41,6 +41,12 @@ export default function FilmPanel({ g, step, mem, vox, live, pace }: Props) {
     bump();
   };
   const [talking, setTalking] = useState<Voice | null>(null);
+  // plegado: una sola línea con la última frase, y el tablero gana alto (se recuerda entre partidas)
+  const [folded, setFolded] = useState(() => localStorage.getItem('aw-vox-plegado') === 'si');
+  const fold = (v: boolean) => {
+    setFolded(v);
+    localStorage.setItem('aw-vox-plegado', v ? 'si' : 'no');
+  };
   const instant = useCallback((i: number) => !!vox[i]?.quiet, [vox]); // órdenes de unidad: aparecen al momento
   const ink = useInkQueue(vox.length, instant, true); // cada una habla a su turno: nada se escribe mientras la otra habla
   const bottom = useRef<HTMLDivElement | null>(null);
@@ -120,12 +126,19 @@ export default function FilmPanel({ g, step, mem, vox, live, pace }: Props) {
 
   const moodFor = (l: VoxLine): Mood => (l.kind === 'orden' ? 'pensando' : 'malvado');
   return (
-    <section className="flex h-[34vh] min-h-[180px] flex-col overflow-hidden rounded-xl border border-white/15 bg-gradient-to-r from-[#1f0608] via-[#0d0a12] to-[#160a22] text-white lg:h-[24vh]">
-      <div className="flex items-center gap-3 border-b border-white/10 bg-black/40 px-3 py-1">
+    <section
+      className={`flex flex-col overflow-hidden rounded-xl border border-white/15 bg-gradient-to-r from-[#1f0608] via-[#0d0a12] to-[#160a22] text-white ${folded ? '' : 'h-[34vh] min-h-[180px] lg:h-[24vh]'}`}
+    >
+      <div className={`flex items-center gap-3 bg-black/40 px-3 py-1 ${folded ? '' : 'border-b border-white/10'}`}>
         <Foto dir="retratos" k="circe" sign={<CirceSigil d={28} pulse={talking === 'circe'} />} name="Circe" className="h-7 w-7" round icon />
         <div className="font-display text-sm font-bold uppercase tracking-widest text-red-300">Circe · Caos</div>
-        <div className="mx-auto flex items-center gap-3 font-display text-xs uppercase tracking-[0.3em] text-slate-400">
-          🎬 canal de vox interceptado · {g.vp.P} – {g.vp.E}
+        <div className="mx-auto flex min-w-0 items-center gap-3 font-display text-xs uppercase tracking-[0.3em] text-slate-400">
+          <span className="shrink-0">🎬 {folded ? 'vox' : 'canal de vox interceptado'} · {g.vp.P} – {g.vp.E}</span>
+          {folded && vox[Math.min(ink.cursor, vox.length - 1)] && (
+            <span className={`truncate font-sans text-[13px] normal-case tracking-normal ${vox[Math.min(ink.cursor, vox.length - 1)].who === 'circe' ? 'text-red-200' : 'text-fuchsia-200'}`}>
+              {VOICE_NAME[vox[Math.min(ink.cursor, vox.length - 1)].who]}: {vox[Math.min(ink.cursor, vox.length - 1)].text}
+            </span>
+          )}
           {pending && (
             <button
               onClick={skip}
@@ -135,11 +148,18 @@ export default function FilmPanel({ g, step, mem, vox, live, pace }: Props) {
               ⏭ Saltar
             </button>
           )}
+          <button
+            onClick={() => fold(!folded)}
+            className="shrink-0 rounded-md border border-white/20 bg-white/10 px-2 py-0.5 text-[10px] tracking-widest text-slate-200 hover:bg-white/20"
+            title={folded ? 'Desplegar el canal de vox' : 'Plegar el canal de vox: el tablero se hace más grande'}
+          >
+            {folded ? '▴ Desplegar' : '▾ Plegar'}
+          </button>
         </div>
         <div className="font-display text-sm font-bold uppercase tracking-widest text-fuchsia-200">Imperio · El Cogitador</div>
         <Avatar mood="malvado" talking={talking === 'cogitador'} d={28} ring="ring-1 ring-fuchsia-300" />
       </div>
-      <div lang="es" className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-4 py-2.5 text-[14px] leading-[1.6]">
+      <div lang="es" hidden={folded} className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-4 py-2.5 text-[14px] leading-[1.6]">
         {!vox.length && <div className="text-center text-slate-500">Las dos IAs abren el canal de vox… (sus órdenes y sus maldiciones aparecerán aquí)</div>}
         {vox.map((l, i) =>
           i > ink.cursor ? null : l.who === 'circe' ? (

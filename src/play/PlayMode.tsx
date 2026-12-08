@@ -1205,8 +1205,8 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
             </div>
           </div>
 
-          {/* diálogo */}
-          <div onMouseEnter={() => setHoverSay(true)} onMouseLeave={() => setHoverSay(false)} className="relative mt-1 rounded-lg border border-emerald-500/40 bg-[#0d1a12] px-3 pb-1.5 pt-2.5">
+          {/* diálogo (en la película sobra: lo cuentan Circe y el Cogitador en su canal de vox) */}
+          <div hidden={!!g?.cfg.film} onMouseEnter={() => setHoverSay(true)} onMouseLeave={() => setHoverSay(false)} className="relative mt-1 rounded-lg border border-emerald-500/40 bg-[#0d1a12] px-3 pb-1.5 pt-2.5">
             <div className="absolute -top-2 left-3 rounded bg-emerald-600 px-1.5 font-display text-[10px] font-bold uppercase tracking-widest text-black">Campo de batalla</div>
             {auto && !interactive && running && !g?.cfg.film && (
               <div className="absolute -top-2 right-3 rounded bg-black/80 px-1.5 text-[10px] text-emerald-300">{hoverSay ? '⏸ leyendo…' : '▶▶ avanza solo'}</div>
