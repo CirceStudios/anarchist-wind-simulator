@@ -56,6 +56,7 @@ export interface BattleConfig {
   modelRange?: boolean; // cada miniatura mide su alcance: las armas de las que no llegan no disparan (partidas antiguas: no)
   eFallback?: boolean; // el Cogitador no pierde disparos ni cargas si su blanco ya ha caído (partidas antiguas: se quedaba quieto)
   engage2?: boolean; // alcance de trabado de 11ª: 2" (partidas antiguas: 1")
+  splitLeader?: boolean; // unidades con líder: cada miniatura pega por separado y sus reglas van con quien lleva el arma; reglas por tipo de ficha también en las listas
   coverLOS?: boolean; // toda cobertura tapa la visión salvo que una de las dos peanas esté en ella (partidas antiguas: solo las ruinas opacas)
   voxAgil?: boolean; // película: en el despliegue solo habla por el vox la última unidad de cada bando (partidas antiguas: todas)
   deployGap?: boolean; // despliegue: 1" libre entre unidades amigas (sin colarse unas entre otras); partidas antiguas: solo no pisarse

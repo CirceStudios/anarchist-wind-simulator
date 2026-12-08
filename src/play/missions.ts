@@ -23,6 +23,7 @@ import {
   W,
   ROUNDS,
   objectiveOf,
+  kindOf,
 } from './game';
 import type { Pos } from '../tutorial/scenes';
 
@@ -408,7 +409,7 @@ function quarters(g: Game, side: Side): number {
 
 /** BATTLELINE: tu línea de batalla son los Legionaries; del rival, sus tropas de línea. */
 export function isBattleline(id: string): boolean {
-  return id === 'legionaries' || /intercessor|boyz|gretchin|cadian|guardsm|kasrkin|gaunt|termagant|warriors|guardian_def|strike|breacher|plague_marine|poxwalker|custodian_guard/i.test(id);
+  return kindOf(id) === 'legionaries' || /intercessor|boyz|gretchin|cadian|guardsm|kasrkin|gaunt|termagant|warriors|guardian_def|strike|breacher|plague_marine|poxwalker|custodian_guard/i.test(id);
 }
 
 export function isCharacterUnit(id: string): boolean {

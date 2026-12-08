@@ -642,7 +642,14 @@ export function objectiveOf(g: Game, id: string): string | null {
 }
 
 /** Unidades con objetivos pegajosos (Sticky): en el ejército de Circe, solo los Cultists. */
-export const isStickyUnit = (u: Unit) => u.side === 'P' && u.id === 'cultists';
+/**
+ * Tipo de unidad para sus reglas especiales: el id del simulador, o el de la ficha si la unidad viene de una lista
+ * (una segunda copia de Legionaries, o una de otro tamaño, tiene otro id pero las mismas reglas). cfg.splitLeader.
+ */
+export const kindOf = (id: string): string => (battle().cfg.splitLeader ? (FRIENDLY[id]?.kind ?? id) : id);
+const isKind = (u: { id: string }, k: string) => kindOf(u.id) === k;
+
+export const isStickyUnit = (u: Unit) => u.side === 'P' && isKind(u, 'cultists');
 
 export function updateControl(g: Game) {
   for (const o of g.objs) {
@@ -1403,6 +1410,7 @@ export interface AttackOpts {
   precisionAll?: boolean; // Scour and Seize / Epic Challenge: todas las armas ganan Precision
   allWeapons?: boolean; // incluir alternativas (sobrecarga del plasma)
   commit?: boolean; // ataque de verdad: las estratagemas preparadas se pagan (en cálculos y etiquetas, no)
+  who?: string; // cfg.splitLeader: la miniatura de la escuadra que pega (su líder o sus guardaespaldas), para la Sala
 }
 
 export interface AttackPlan {
@@ -1469,10 +1477,18 @@ export function planAttack(g: Game, id: string, target: string, type: 'RANGED' |
   const mods: AttackMods = {};
   const notes: string[] = [];
   const onObj = objectiveOf(g, target);
+  // quién lleva las armas de este ataque: con cfg.splitLeader las reglas de una miniatura (Veterans of the Long War)
+  // solo valen para sus armas, no para las del líder unido; sin la bandera, toda la escuadra
+  const bearers = battle().cfg.splitLeader
+    ? (() => {
+        const own = members(g, id).filter((m) => weaponsOf(m, type, { all: true }).some((w) => weapons.some((x) => x.id === w.id)));
+        return own.length ? own : members(g, id);
+      })()
+    : members(g, id);
   if (attacker.side === 'P' && onObj) {
     mods.apBonus = 1;
     notes.push('Asalto a Objetivos: +1 FP (el rival pisa un objetivo)');
-    if (members(g, id).some((m) => m.id === 'legionaries') && !battle().cfg.legionHits && (!battle().cfg.rerolls || type === 'MELEE')) {
+    if (members(g, id).some((m) => isKind(m, 'legionaries')) && !battle().cfg.legionHits && (!battle().cfg.rerolls || type === 'MELEE')) {
       mods.rerollWounds = true;
       notes.push('Veterans of the Long War: repites TODAS las heridas');
     }
@@ -1481,12 +1497,12 @@ export function planAttack(g: Game, id: string, target: string, type: 'RANGED' |
   if (full && attacker.side === 'P' && type === 'MELEE') {
     const crew = members(g, id);
     // Veterans of the Long War: en CaC repiten los 1 al herir (todas si el rival pisa objetivo, arriba)
-    if (!onObj && !battle().cfg.legionHits && crew.some((m) => m.id === 'legionaries')) {
+    if (!onObj && !battle().cfg.legionHits && crew.some((m) => isKind(m, 'legionaries'))) {
       mods.rerollWoundOnes = true;
       notes.push('Veterans of the Long War: repites los 1 al herir en combate');
     }
     // Warp-sighted Butcher (Master of Executions y su unidad): rival tocado → repite impactos; bajo la mitad → también heridas
-    if (crew.some((m) => m.id === 'master_of_executions')) {
+    if (crew.some((m) => isKind(m, 'master_of_executions'))) {
       const T = g.units[target];
       const tw = statsOf(T).woundsPerModel;
       const hurt = T.alive < T.max || T.wounds < tw || (hasLeader(T) && (T.leaderWounds ?? 0) < (statsOf(T, 'leader').woundsPerModel ?? 0));
@@ -1502,7 +1518,7 @@ export function planAttack(g: Game, id: string, target: string, type: 'RANGED' |
     }
   }
   // Veterans of the Long War (como en la mesa de Circe): repiten los 1 al impactar; TODOS los impactos fallados si el blanco pisa un objetivo
-  if (battle().cfg.legionHits && attacker.side === 'P' && members(g, id).some((m) => m.id === 'legionaries')) {
+  if (battle().cfg.legionHits && attacker.side === 'P' && bearers.some((m) => isKind(m, 'legionaries'))) {
     if (onObj) {
       mods.rerollHits = true;
       notes.push('Veterans of the Long War: el blanco pisa un objetivo, repites TODOS los impactos fallados');
@@ -1552,7 +1568,7 @@ export function planAttack(g: Game, id: string, target: string, type: 'RANGED' |
     mods.apPenalty = 1;
     notes.push(attacker.side === 'E' ? 'Unfailingly Obdurate: su FP empeora en 1' : `${battle().commander.defense}: tu FP empeora en 1`);
   }
-  if (o.pact && attacker.side === 'P' && battle().cfg.rerolls && members(g, id).some((m) => m.id === 'chaos_terminators')) {
+  if (o.pact && attacker.side === 'P' && battle().cfg.rerolls && members(g, id).some((m) => isKind(m, 'chaos_terminators'))) {
     mods.rerollHits = true;
     notes.push('Despoilers: con Pacto Oscuro los Terminators repiten los impactos fallados');
   }
@@ -1611,7 +1627,7 @@ export function attack(g: Game, id: string, target: string, type: 'RANGED' | 'ME
   // quién empuña cada arma (para la Sala de Resolución); no toca los dados
   const crew = members(g, id);
   const owners = plan.weapons.map((w) => (crew.find((m) => weaponsOf(m, type, { all: true }).some((x) => x.id === w.id)) ?? crew[0])?.id ?? id);
-  result.ctx = { kind: 'attack', attacker: id, defender: target, type, weapons: plan.weapons, owners, target: tp, mods: plan.mods, notes: plan.notes, precision: toLeader, before };
+  result.ctx = { kind: 'attack', attacker: o.who && g.units[o.who] ? o.who : id, defender: target, type, weapons: plan.weapons, owners, target: tp, mods: plan.mods, notes: plan.notes, precision: toLeader, before };
   const outcome = applyResult(g, target, result, id, toLeader);
   emit(g, { k: type === 'RANGED' ? 'shoot' : 'melee', side: g.units[id].side, unit: squadOf(g, id), target, dmg: result.damage, kills: before.alive - t.alive, ok: outcome.destroyed });
   return { plan, result, outcome };
@@ -1746,7 +1762,7 @@ export function chargeNeeded(g: Game, id: string, target: string): number {
 export function chargeBonus(g: Game, id: string, target: string, haste: boolean): { bonus: number; why: string[] } {
   const why: string[] = [];
   let bonus = 0;
-  if (members(g, id).some((m) => m.id === 'master_of_possession')) {
+  if (members(g, id).some((m) => isKind(m, 'master_of_possession'))) {
     bonus++;
     why.push('+1 Master of Possession');
   }

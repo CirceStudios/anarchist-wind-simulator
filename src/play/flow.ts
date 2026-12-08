@@ -86,6 +86,7 @@ import {
   weaponsInRange,
   weaponsOf,
   woundsLeft,
+  kindOf,
 } from './game';
 
 export type Answer = string | Pos | null | undefined;
@@ -209,7 +210,7 @@ function* askPact(g: Game, id: string): Generator<Step, { pact: 'LETHAL' | 'SUST
     { id: 'LETHAL', label: 'Lethal Hits', hint: 'los 6 al impactar hieren solos: contra blindados', tone: 'purple' },
     { id: 'SUSTAINED', label: 'Sustained Hits', hint: 'los 6 al impactar dan otro impacto: contra infantería', tone: 'purple' },
   ];
-  const possessed = members(g, id).some((m) => m.id === 'possessed');
+  const possessed = members(g, id).some((m) => kindOf(m.id) === 'possessed');
   if (possessed && !g.bloodshedUsed) {
     opts.push({ id: 'BLOOD', label: 'Sustained + Unholy Bloodshed', hint: '1 vez por batalla: además, Devastating Wounds (los críticos al herir son mortales)', tone: 'red' });
     // el Bloodshed va con cualquier pacto (partidas antiguas: solo con Sustained)
@@ -522,7 +523,7 @@ function* moveFlow(g: Game, id: string, mode: 'move' | 'advance' | 'fallback'): 
       }
     }
     if (!fixed) {
-      const bonus = members(g, id).some((m) => m.id === 'master_of_possession') ? 1 : 0;
+      const bonus = members(g, id).some((m) => kindOf(m.id) === 'master_of_possession') ? 1 : 0;
       roll = resolveRoll({ kind: 'advance', baseMove: M, bonus });
       max = roll.total ?? M;
     }
@@ -1015,14 +1016,17 @@ function* askPrecision(g: Game, id: string, t: string): Generator<Step, string[]
   return [];
 }
 
-function* meleeRoll(g: Game, id: string, t: string, opts: { pact: PactChoice; penalty: boolean; only?: string[]; precision?: boolean; radio?: string }): Generator<Step, void, Answer> {
+type MeleeOpts = { pact: PactChoice; penalty: boolean; only?: string[]; precision?: boolean; radio?: string; who?: string };
+
+function* meleeRoll(g: Game, id: string, t: string, opts: MeleeOpts): Generator<Step, void, Answer> {
   const u = g.units[id];
   if (g.units[t].alive <= 0) return;
   const before = woundsLeft(g, t);
-  const { plan, result, outcome } = attack(g, id, t, 'MELEE', { ...opts.pact, apPenalty: opts.penalty, only: opts.only, precision: opts.precision });
+  const { plan, result, outcome } = attack(g, id, t, 'MELEE', { ...opts.pact, apPenalty: opts.penalty, only: opts.only, precision: opts.precision, who: opts.who });
   if (!plan.weapons.length) return;
+  const name = opts.who && opts.who !== id ? (battle().infos[opts.who]?.label ?? g.units[opts.who].name) : unitName(id);
   yield {
-    title: `Combate: ${unitName(id)} → ${opts.precision ? leaderName(t) : unitName(t)}`,
+    title: `Combate: ${name} → ${opts.precision ? leaderName(t) : unitName(t)}`,
     roll: { result, enemy: u.side === 'E', cinematic: outcome.destroyed || outcome.leaderKilled || before <= 6 || isVehicle(t) || !!opts.precision },
     say: `${damageText(unitName(id), result, outcome, t)}${plan.notes.length ? `\nModificadores: ${plan.notes.join(' · ')}.` : ''}`,
     radio: opts.radio,
@@ -1033,6 +1037,26 @@ function* meleeRoll(g: Game, id: string, t: string, opts: { pact: PactChoice; pe
     mood: (u.side === 'P') === result.damage > 0 ? 'emocionado' : 'preocupado',
   };
   yield* reactToLoss(g, t, outcome);
+}
+
+/**
+ * Unidad con líder (cfg.splitLeader): cada miniatura resuelve sus ataques por separado, primero el personaje y luego
+ * sus guardaespaldas, cada una con sus armas y sus reglas. Sin la bandera, un solo lote como antes.
+ */
+function* meleeBy(g: Game, id: string, t: string, opts: MeleeOpts): Generator<Step, void, Answer> {
+  const crew = members(g, id);
+  if (!battle().cfg.splitLeader || crew.length < 2) return yield* meleeRoll(g, id, t, opts);
+  const order = [...crew.filter((m) => m.id !== id), ...crew.filter((m) => m.id === id)];
+  let radio = opts.radio;
+  for (const m of order) {
+    if (m.alive <= 0 || g.units[t].alive <= 0) continue;
+    const own = weaponsOf(m, 'MELEE', { all: true })
+      .map((w) => w.id)
+      .filter((w) => !opts.only || opts.only.includes(w));
+    if (!own.length) continue;
+    yield* meleeRoll(g, id, t, { ...opts, only: own, who: m.id, radio });
+    radio = undefined;
+  }
 }
 
 function* fightOne(g: Game, id: string): Generator<Step, void, Answer> {
@@ -1100,7 +1124,7 @@ function* fightOne(g: Game, id: string): Generator<Step, void, Answer> {
   if (toLeader.length) {
     const leaderWas = !!g.units[t].leaderAlive;
     yield* meleeRoll(g, id, t, { pact, penalty, only: toLeader, precision: true, radio });
-    if (leaderWas && !g.units[t].leaderAlive && members(g, id).some((m) => m.id === 'master_of_executions')) {
+    if (leaderWas && !g.units[t].leaderAlive && members(g, id).some((m) => kindOf(m.id) === 'master_of_executions')) {
       g.cp.P += 1;
       yield { title: 'Trophy Taker', say: `El Master of Executions se cobra la cabeza de ${leaderName(t)}: TROPHY TAKER te da +1 PM (tienes ${g.cp.P}).`, mood: 'malvado' };
     }
@@ -1108,9 +1132,9 @@ function* fightOne(g: Game, id: string): Generator<Step, void, Answer> {
       .flatMap((m) => weaponsOf(m, 'MELEE'))
       .map((w) => w.id)
       .filter((w) => !toLeader.includes(w));
-    if (rest.length) yield* meleeRoll(g, id, t, { pact, penalty, only: rest });
+    if (rest.length) yield* meleeBy(g, id, t, { pact, penalty, only: rest });
   } else {
-    yield* meleeRoll(g, id, t, { pact, penalty, radio });
+    yield* meleeBy(g, id, t, { pact, penalty, radio });
   }
   if (pact.harbored && g.units[id].alive > 0) {
     for (const m of members(g, id)) for (const w of weaponsOf(m, 'MELEE')) if (g.units[m.id].alive > 0) yield* hazardousCheck(g, m.id, w);
@@ -1987,8 +2011,8 @@ function pactEntries(g: Game, ids: string[]): AiAsk['units'] {
         { id: 'LETHAL', label: 'Lethal Hits: cada 6 al impactar hiere solo (contra R alta: vehículos, Terminators)' },
         { id: 'SUSTAINED', label: 'Sustained Hits 1: cada 6 al impactar da un impacto extra (contra infantería, muchos ataques)' },
       ];
-      if (members(g, id).some((m) => m.id === 'possessed') && !g.bloodshedUsed && battle().cfg.bloodAny) opts.push({ id: 'BLOODL', label: 'Lethal + Unholy Bloodshed (UNA vez por batalla): Lethal Hits y además Devastating Wounds (los críticos al herir son mortales)' });
-      if (members(g, id).some((m) => m.id === 'possessed') && !g.bloodshedUsed) opts.push({ id: 'BLOOD', label: 'Sustained + Unholy Bloodshed (UNA vez por batalla): además los críticos al herir son mortales' });
+      if (members(g, id).some((m) => kindOf(m.id) === 'possessed') && !g.bloodshedUsed && battle().cfg.bloodAny) opts.push({ id: 'BLOODL', label: 'Lethal + Unholy Bloodshed (UNA vez por batalla): Lethal Hits y además Devastating Wounds (los críticos al herir son mortales)' });
+      if (members(g, id).some((m) => kindOf(m.id) === 'possessed') && !g.bloodshedUsed) opts.push({ id: 'BLOOD', label: 'Sustained + Unholy Bloodshed (UNA vez por batalla): además los críticos al herir son mortales' });
       return { id: `__pacto:${id}`, name: `${unitName(id)} · PACTO OSCURO (luego chequea 2D6 ≥ ${ld}: ${Math.round(p2d6(ld) * 100)}%; si falla, sufre mortales${members(g, id).some((m) => m.id === 'chaos_terminators') ? '; los Terminators con pacto REPITEN los impactos fallados' : ''})`, options: opts };
     });
 }

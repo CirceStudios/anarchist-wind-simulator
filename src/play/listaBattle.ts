@@ -95,6 +95,7 @@ export function ejercitoP(l: Lista): EjercitoP {
       specialRules: f.rules.map(([name, summary]) => ({ name, summary })),
       weapons: equipar(f, u.models, u.picks).map((w) => ({ ...w, id: `${id}_${w.id}` })),
       fromList: true,
+      ...(f.simId ? { kind: f.simId } : {}),
     });
     board.push({ id, label: nombreCorto(f), side: 'FRIENDLY', models: u.models, baseMm: f.baseMm, ovalMm: f.ovalMm, ...(host ? { attachedTo: host } : {}) });
   }

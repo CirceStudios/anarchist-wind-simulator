@@ -85,6 +85,7 @@ export interface FriendlyUnitTemplate {
   weapons: WeaponProfile[];
   /** Creada al vuelo desde una lista del creador de ejércitos. */
   fromList?: boolean;
+  kind?: string; // creador de ejércitos: id de la unidad del simulador de su ficha (para sus reglas especiales)
 }
 
 export interface Enhancement {
@@ -258,6 +259,7 @@ export interface EnemyUnitInScenario {
   weapons?: { ranged: WeaponProfile[]; melee: WeaponProfile[] };
   /** Viene de una lista del creador de ejércitos: sus perfiles mandan sobre los de 11ª por id. */
   fromList?: boolean;
+  kind?: string; // creador de ejércitos: id de la unidad del simulador de su ficha (para sus reglas especiales)
 }
 
 export type RuinWallStyle = 'L_TOP_LEFT' | 'L_TOP_RIGHT' | 'L_BOTTOM_LEFT' | 'L_BOTTOM_RIGHT' | 'U_SHAPE' | 'BAR_H' | 'BAR_V' | 'OPEN' | 'CONTAINER';
