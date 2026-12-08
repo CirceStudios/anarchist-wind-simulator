@@ -53,6 +53,24 @@ Responde SOLO con JSON válido:
 
 const r1 = (x: number) => Math.round(x * 10) / 10;
 
+/** Puntos cardinales del tablero, los mismos que se dibujan en él: norte arriba, sur abajo, oeste a la izquierda, este a la derecha. */
+export const ORIENTACION =
+  'Puntos cardinales (los que se ven dibujados en el tablero): NORTE = borde de ARRIBA (y = 0), SUR = borde de ABAJO (y = 44), OESTE = borde IZQUIERDO (x = 0), ESTE = borde DERECHO (x = 60). Cada unidad trae su "rumbo" ya calculado: úsalo tal cual y nunca deduzcas ni cambies el norte y el sur por tu cuenta.';
+
+/** La regla de visión de las coberturas (cfg.coverLOS), tal como se explica a las IAs. */
+export const VISION_COBERTURAS =
+  'LÍNEA DE VISIÓN: cualquier cobertura (ruinas, muros, barricadas, contenedores) entre dos unidades TAPA la visión: no se ven ni pueden dispararse. Solo se ve a través de una pieza si una de las dos tiene la peana EN ella (encima o tocándola: se asoma por encima). Así, esconderse DETRÁS de una cobertura sin tocarla protege de todos los disparos; para disparar por encima de una barricada hay que pegarse a ella, y entonces también te ven.';
+
+/** Dónde cae un punto de la mesa: noroeste, norte, noreste, oeste, centro, este, suroeste, sur o sureste (tercios de 60"×44"). */
+export function rumbo(p: { x: number; y: number }): string {
+  const ns = p.y < 44 / 3 ? 'nor' : p.y > (44 * 2) / 3 ? 'sur' : '';
+  const eo = p.x < 20 ? 'oeste' : p.x > 40 ? 'este' : '';
+  if (!ns && !eo) return 'centro';
+  if (!eo) return ns === 'nor' ? 'norte' : 'sur';
+  if (!ns) return eo;
+  return ns === 'nor' ? `nor${eo}` : `sur${eo}`;
+}
+
 export function unitLine(g: Game, id: string) {
   const u = g.units[id];
   const s = statsOf(u);
@@ -67,6 +85,7 @@ export function unitLine(g: Game, id: string) {
     reserva: (u.reserve && !g.pendingDeploy?.[u.side].includes(id)) || undefined,
     por_desplegar: g.pendingDeploy?.[u.side].includes(id) || undefined, // despliegue alterno: aún no se ha colocado (NO está en la Reserva)
     pos: u.reserve ? undefined : [r1(u.x), r1(u.y)],
+    rumbo: u.reserve || u.x < 0 ? undefined : rumbo(u),
     perfil: `M${s.movement} R${s.toughness} Sv${s.save}+${s.invuln ? ` inv${s.invuln}+` : ''} H${s.woundsPerModel} OC${s.oc}`,
     claves: keywordsOf(id).join(','),
     en_objetivo: objectiveOf(g, id) ? Mi.objLabel(g, objectiveOf(g, id)!) : undefined,

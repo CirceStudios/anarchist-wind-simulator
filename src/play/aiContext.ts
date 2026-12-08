@@ -6,6 +6,7 @@ import { DOCTRINE_NAME, DOCTRINE_TEXT, detachmentDoc } from '../data/codex11';
 import { battle } from './battle';
 import { Game, other, Side, squads, unitName } from './game';
 import * as Mi from './missions';
+import { ORIENTACION, VISION_COBERTURAS } from './cogitatorAI';
 import { SM_STRATS } from './smStrats';
 
 const STRAT_NAME: Record<string, string> = {
@@ -92,6 +93,8 @@ function scored(g: Game, side: Side) {
 /** El bloque común: se añade al estado de cada decisión de DeepSeek. */
 export function sharedState(g: Game, side: Side) {
   return {
+    orientacion: ORIENTACION,
+    vision: battle().cfg.coverLOS ? VISION_COBERTURAS : undefined,
     ejercitos: armies(g, side),
     giro_de_mision: g.ms.twist ? `${Mi.TWISTS[g.ms.twist].name}: ${Mi.TWISTS[g.ms.twist].text}` : undefined,
     cuando_puntua_cada_cosa: Mi.scoringGuide(g, side),

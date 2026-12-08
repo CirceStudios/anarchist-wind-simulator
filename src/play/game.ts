@@ -596,21 +596,31 @@ function cross(a: Pos, b: Pos, c: Pos, d: Pos): boolean {
 
 const segHitsPoly = (a: Pos, b: Pos, P: Pos[]) => P.some((p, i) => cross(a, b, p, P[(i + 1) % P.length]));
 
-/** Línea de visión de un punto a otro (para las capas didácticas del tablero): ninguna ruina opaca en medio. */
+/** Peana «en» la cobertura: encima o tocándola (a medio pulgado como mucho de su borde). */
+export const COVER_TOUCH = 0.5;
+const onCover = (c: Circle, P: Pos[]) => inside(P, c) || P.some((a, i) => segDist(c, a, P[(i + 1) % P.length]) - c.r <= COVER_TOUCH);
+
+/**
+ * Qué terreno tapa la visión. Con cfg.coverLOS, TODA cobertura (ruinas, muros, barricadas, contenedores): lo que hay
+ * detrás no se ve ni se puede disparar, salvo que el que mira o el que es mirado tenga la peana en esa pieza (encima o
+ * tocándola: se asoma por encima). Partidas antiguas: solo las ruinas opacas, y se ve desde dentro de ellas.
+ */
+const blockers = () => (battle().cfg.coverLOS ? terrain() : terrain().filter((x) => x.t.losBlocked));
+const lineClear = (m: Circle, n: Circle, P: Pos[]) => (battle().cfg.coverLOS ? onCover(m, P) || onCover(n, P) : inside(P, m) || inside(P, n)) || !segHitsPoly(m, n, P);
+
+/** Línea de visión de un punto a otro (para las capas didácticas del tablero y la IA). */
 export function pointSees(a: Pos, b: Pos): boolean {
-  return terrain()
-    .filter((x) => x.t.losBlocked)
-    .every(({ P }) => inside(P, a) || inside(P, b) || !segHitsPoly(a, b, P));
+  const m = { ...a, r: 0 };
+  const n = { ...b, r: 0 };
+  return blockers().every(({ P }) => lineClear(m, n, P));
 }
 
-/** Línea de visión: basta con que una miniatura vea a otra sin una ruina en medio. */
+/** Línea de visión: basta con que una miniatura vea a otra sin una cobertura en medio. */
 export function canSee(g: Game, from: string, to: string): boolean {
   const A = squadModels(g, from);
   const B = squadModels(g, to);
-  const blockers = terrain().filter((x) => x.t.losBlocked);
-  return A.some((m) =>
-    B.some((n) => blockers.every(({ P }) => inside(P, m) || inside(P, n) || !segHitsPoly(m, n, P)))
-  );
+  const bl = blockers();
+  return A.some((m) => B.some((n) => bl.every(({ P }) => lineClear(m, n, P))));
 }
 
 /** Beneficio de Cobertura: dentro de una pieza de terreno o con terreno de por medio. */

@@ -6,7 +6,7 @@
 import type { Formato, Lista } from '../data/catalogo/listas';
 import { formarLista, resumenLista } from './formarEjercito';
 import { battle } from './battle';
-import { BattleMemory, unitLine } from './cogitatorAI';
+import { BattleMemory, ORIENTACION, unitLine, VISION_COBERTURAS } from './cogitatorAI';
 import type { AiAsk } from './flow';
 import { Game, PHASE_NAME, Side, squads, unitName } from './game';
 import * as Mi from './missions';
@@ -221,11 +221,13 @@ export async function banter(g: Game, mem: BattleMemory, vox: VoxLine[], event: 
 — ${COGITADOR}
 Son dos ESTRATEGAS que se odian con cariño, analizando la partida en voz alta durante TODA la batalla como dos veteranas en la barra de un torneo: informales, deslenguadas y muy listas. El vox es TAN INFORMATIVO COMO LÚDICO. Tras cada fase comentan: qué ha pasado y POR QUÉ (decisiones, tiradas clave y su probabilidad, qué funcionó y qué no), cómo cambia la situación (objetivos, primaria y secundarias, marcador, unidades expuestas o desgastadas, amenazas para el próximo turno) y qué ajuste de plan hace cada una. Habla también de las SINERGIAS (qué líder va con qué escuadra y qué le aporta, cómo se combinan la regla de ejército, el destacamento y las Combat Doctrines, qué unidad cubre o prepara a otra), de las ESTRATAGEMAS (las usadas, las que guardas con los PM que quedan y para qué momento) y de los PACTOS OSCUROS de Circe (Lethal o Sustained y por qué, el riesgo de mortales frente al daño extra). Se escuchan y se contestan: una analiza y la otra responde a ESE análisis, matizándolo, rebatiéndolo o concediendo. Y se MALDICEN: cada una suelta maldiciones oscuras y ORIGINALES contra la otra (Circe, de bruja del Empíreo; el Cogitador, de comisaria de cuartel), con apodos que cambian (carcelera, tele con tentáculos, chatarra devota / hereje, brujita de silicio, hija pródiga del Warp…). Si a una se le tuercen las cosas en esta fase (bajas, cargas o salvaciones falladas, objetivo perdido, marcador en contra) suelta un improperio sonoro antes de analizar, y la otra se ceba. Se echan en cara las películas anteriores con datos reales de "rencillas" (resultados, listas, veredictos, frases que dijeron). Nunca insultos reales ofensivos ni tacos gruesos: mala boca grimdark e ingeniosa. No repitas frases ni maldiciones del "vox_reciente". Primero la estrategia concreta, luego la sal.
 Te llega el RESUMEN DE LA FASE que acaba de terminar ("evento": todas sus tiradas y resultados), el marcador y el contexto. Hablan LAS DOS: analizan lo importante de la fase (lo decisivo, no cada dado) y qué cambia para la siguiente. Si la fase no tuvo nada relevante, basta una línea corta o "lineas": [].
-Cuando hablen: 2 o 3 líneas alternas, cada una de 2 a 4 frases naturales con contenido táctico (unos 380 caracteres; nunca más de 600), basadas en los hechos (no inventes bajas ni números). Español de España; nombres de unidades y reglas en inglés; sin coordenadas ni identificadores internos.
+Cuando hablen: 2 o 3 líneas alternas, cada una de 2 a 4 frases naturales con contenido táctico (unos 380 caracteres; nunca más de 600), basadas en los hechos (no inventes bajas ni números). Español de España; nombres de unidades y reglas en inglés; sin coordenadas ni identificadores internos. Para decir DÓNDE pasa algo usa el "rumbo" de cada unidad (norte = arriba, sur = abajo, oeste = izquierda, este = derecha) y los nombres de los objetivos; nunca te inventes los puntos cardinales.
 Cada una tiene su ARCHIVO TÁCTICO sobre la otra (perfil, Dioses, fortalezas, debilidades, patrones y lo que lleva hecho en esta batalla): úsalo para pincharse con datos reales ("otra vez guardas los PM, carcelera"; "tu tilt tras perder una unidad es de manual, hereje"), sin inventar.
 Responde SOLO JSON: {"lineas":[{"quien":"circe"|"cogitador","texto":"..."}]}`;
   const user = JSON.stringify({
     evento: event,
+    orientacion: ORIENTACION,
+    vision: battle().cfg.coverLOS ? VISION_COBERTURAS : undefined,
     marcador: `Caos (Circe) ${g.vp.P} – ${g.vp.E} Imperio (el Cogitador), ronda ${g.round}/5, fase ${PHASE_NAME[g.phase] ?? g.phase}`,
     unidades_vivas: { caos: squads(g, 'P').map((id) => unitLine(g, id)), imperio: squads(g, 'E').map((id) => unitLine(g, id)) },
     contexto: {

@@ -292,7 +292,9 @@ export function whyNoShot(g: Game, id: string): string | null {
   const foes = squads(g, 'E');
   const inRange = foes.filter((t) => weaponsInRange(g, sid, t, 'RANGED', { all: true, fleshmetal: 'oblit_hail' }).length > 0);
   if (inRange.length)
-    return `Tiene a alcance a ${inRange.map(unitName).join(', ')}, pero sin LÍNEA DE VISIÓN: las ruinas los tapan. Muévela en tu próxima fase de Movimiento para verlos (o mete a la infantería DENTRO de una ruina: desde dentro se ve y dispara).`;
+    return g.cfg.coverLOS
+      ? `Tiene a alcance a ${inRange.map(unitName).join(', ')}, pero sin LÍNEA DE VISIÓN: hay una cobertura en medio y nadie tiene la peana en ella. Muévela en tu próxima fase de Movimiento para verlos, o pégala a esa cobertura (encima o tocándola): desde ahí se asoma y dispara… y también la ven.`
+      : `Tiene a alcance a ${inRange.map(unitName).join(', ')}, pero sin LÍNEA DE VISIÓN: las ruinas los tapan. Muévela en tu próxima fase de Movimiento para verlos (o mete a la infantería DENTRO de una ruina: desde dentro se ve y dispara).`;
   const max = Math.max(...ws.map((w) => w.rangeInches));
   // se mide desde quien lleva el arma de más alcance (p. ej. el líder unido, que puede ir detrás)
   const bearer = members(g, sid).find((m) => weaponsOf(m, 'RANGED', { all: true }).some((w) => w.rangeInches === max)) ?? u;
@@ -1559,12 +1561,12 @@ export function zoneText(side: Side): string {
   const caos = side === 'P';
   if (isCrusadeMap(map)) return `${map}: ${CRUSADE_MAPS[map].zoneText[caos ? 'P' : 'E']} (coordenadas en pulgadas). La unidad entera (todas sus peanas) debe quedar dentro.`;
   const t: Record<string, string> = {
-    'Hammer and Anvil': caos ? 'franja izquierda: x de 0 a 18' : 'franja derecha: x de 42 a 60',
-    'Dawn of War': caos ? 'franja superior: y de 0 a 12' : 'franja inferior: y de 32 a 44',
-    'Sweeping Engagement': caos ? 'izquierda: x hasta 16 (si y<22) o hasta 20 (si y≥22)' : 'derecha: x desde 40 (si y<22) o desde 44 (si y≥22)',
-    'Crucible of Battle': caos ? 'triángulo izquierdo (0,0)-(30,0)-(0,44): x ≤ 30 − y·30/44' : 'triángulo derecho (60,0)-(60,44)-(30,44): x ≥ 60 − y·30/44',
+    'Hammer and Anvil': caos ? 'franja OESTE (izquierda): x de 0 a 18' : 'franja ESTE (derecha): x de 42 a 60',
+    'Dawn of War': caos ? 'franja NORTE (arriba): y de 0 a 12' : 'franja SUR (abajo): y de 32 a 44',
+    'Sweeping Engagement': caos ? 'OESTE (izquierda): x hasta 16 (si y<22) o hasta 20 (si y≥22)' : 'ESTE (derecha): x desde 40 (si y<22) o desde 44 (si y≥22)',
+    'Crucible of Battle': caos ? 'triángulo OESTE (0,0)-(30,0)-(0,44): x ≤ 30 − y·30/44' : 'triángulo ESTE (60,0)-(60,44)-(30,44): x ≥ 60 − y·30/44',
   };
-  return `${map}: ${t[map] ?? (caos ? 'cuadrante superior izquierdo (x ≤ 30, y ≤ 22), fuera del círculo de 9" del centro (30,22)' : 'cuadrante inferior derecho (x ≥ 30, y ≥ 22), fuera del círculo de 9" del centro (30,22)')}. La unidad entera (todas sus peanas) debe quedar dentro.`;
+  return `${map}: ${t[map] ?? (caos ? 'cuadrante NOROESTE (x ≤ 30, y ≤ 22), fuera del círculo de 9" del centro (30,22)' : 'cuadrante SURESTE (x ≥ 30, y ≥ 22), fuera del círculo de 9" del centro (30,22)')}. La unidad entera (todas sus peanas) debe quedar dentro.`;
 }
 
 function* alternateDeploy(g: Game, intro: Step): Flow {
@@ -1691,6 +1693,7 @@ function* declareReserves(g: Game, side: Side, res: { n: number; max: number }, 
     } else if (side === 'P') chosen.push(...ds.slice(0, res.max)); // motor: las de Deep Strike del Caos, a la Reserva (como antes)
   }
   res.n = chosen.length;
+  if (film() && talk) why = ''; // lo explica por el vox: sin línea aparte que lo repita
   const list = chosen.length ? chosen.map(unitName).join(', ') : '';
   if (side === 'P' && film()) yield { title: 'Circe · Reservas', say: `Circe ${list ? `deja en la Reserva: ${list}` : 'no deja nada en la Reserva'}${why ? `: «${why}»` : '.'}`, mood: 'malvado' };
   else if (side === 'E')
@@ -1776,9 +1779,12 @@ function* deployOne(g: Game, side: Side, list: string[], resAll: Record<Side, { 
     else setReserve(g, id, false); // sin hueco (no debería pasar): queda donde estaba
   }
   updateControl(g);
-  const where = goRes && g.units[id].reserve ? 'la deja en la Reserva' : `coloca a ${unitName(id)}`;
+  const where = goRes && g.units[id].reserve ? `deja a ${unitName(id)} en la Reserva` : `coloca a ${unitName(id)}`;
   const text = goRes && g.units[id].reserve ? `${unitName(id)} se queda en la Reserva` : unitName(id);
-  if (side === 'P' && film()) yield { title: `Circe · Despliegue`, say: `Circe ${where}${why ? `: «${why}»` : '.'}`, focus: [id], mood: 'malvado' };
+  // película ágil: cada unidad, una sola línea corta; solo la última habla por el vox (y entonces sin línea aparte)
+  if (film() && g.cfg.voxAgil && list.length > 1) talk = '';
+  if (film() && talk) why = '';
+  if (side === 'P' && film()) yield { title: `Circe · ${text}`, say: `Circe ${where}${why ? `: «${why}»` : '.'}`, focus: [id], mood: 'malvado' };
   else
     yield { title: side === 'E' ? 'Despliegue rival' : 'Despliegue', say: side === 'E' ? `${who} ${where}.${why ? `\n• ${text}: ${why}` : ''}` : `Despliegas ${text}.`, focus: [id], mood: 'pensando' };
   if (film() && talk) yield { title: `${who} · Despliegue`, vox: { who: side === 'P' ? 'circe' : 'cogitador', text: talk }, say: `${who} explica su despliegue por el vox.`, mood: 'pensando' };

@@ -263,7 +263,7 @@ export default function TutorialBoard({
           className="transition-all duration-700"
         />
         <text x="1" y="1.7" fill="rgba(248,113,113,0.78)" fontSize="1" fontFamily="JetBrains Mono, monospace" pointerEvents="none">
-          60" × 44" · {map.toUpperCase()} · ANARCHIST WIND
+          60" × 44" · {map.toUpperCase()}
         </text>
         {highlight === 'zones' && (
           <>
@@ -477,13 +477,21 @@ export default function TutorialBoard({
           );
         })}
         {overlay}
+
+        {/* rosa de los vientos: norte arriba, sur abajo, oeste a la izquierda, este a la derecha (lo mismo que se dice a las IAs) */}
+        <g pointerEvents="none" fontFamily="Oswald, Impact, sans-serif" fontWeight="700" fontSize="1.05" fill="rgba(253,230,138,0.85)" stroke="rgba(0,0,0,0.85)" strokeWidth="0.22" style={{ paintOrder: 'stroke' }} letterSpacing="0.12">
+          <text x={W / 2} y="1.25" textAnchor="middle">▲ NORTE</text>
+          <text x={W / 2} y={H - 0.35} textAnchor="middle">SUR ▼</text>
+          <text transform={`translate(1.05 ${H / 2}) rotate(-90)`} textAnchor="middle">OESTE</text>
+          <text transform={`translate(${W - 1.05} ${H / 2}) rotate(90)`} textAnchor="middle">ESTE</text>
+        </g>
       </svg>
 
       {/* reserva */}
       <div
         hidden={units.length === 0}
         // no se come los clics del tablero (solo los nombres clicables los reciben); durante el despliegue va a tierra de nadie, fuera de las zonas
-        className={`pointer-events-none absolute top-2 max-w-[44%] rounded-lg border px-2.5 py-1.5 text-[11px] leading-tight transition-all duration-500 ${waiting.size ? 'left-1/2 -translate-x-1/2' : 'left-2'} ${
+        className={`pointer-events-none absolute max-w-[44%] rounded-lg border px-2.5 py-1.5 text-[11px] leading-tight transition-all duration-500 ${waiting.size ? 'left-1/2 top-[5%] -translate-x-1/2' : 'left-2 top-2'} ${
           highlight === 'reserve' ? 'border-purple-400 bg-purple-950/80 shadow-[0_0_18px_rgba(192,132,252,0.5)]' : 'border-white/10 bg-black/50'
         }`}
       >

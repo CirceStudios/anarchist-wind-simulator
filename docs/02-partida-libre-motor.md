@@ -60,6 +60,16 @@ se juega aquí) y como escenario del modo película.
 - Códice 11ª (`cfg.codex11`): perfiles actualizados, Combat Doctrines del rival y destacamentos elegidos por el
   Cogitador (2 DP en Incursión), como Terminator Storm Force.
 
+- Visión y coberturas (`cfg.coverLOS`): cualquier cobertura (ruinas, muros, barricadas, contenedores) entre dos
+  miniaturas tapa la visión. Solo se ve a través de una pieza si una de las dos tiene la peana en ella (encima o a
+  medio pulgado como mucho, `COVER_TOUCH`). Lo que se esconde detrás sin tocarla no se ve ni recibe disparos; para
+  disparar por encima de una barricada hay que pegarse a ella, y entonces también te ven. Las IAs reciben la regla
+  (`VISION_COBERTURAS`).
+- Despliegue (`cfg.deployGap`): 1" libre entre unidades amigas, para que ninguna se cuele entre las miniaturas de
+  otra.
+- Orientación: el tablero dibuja NORTE (arriba), SUR (abajo), OESTE (izquierda) y ESTE (derecha). Las IAs reciben
+  la misma convención (`ORIENTACION`) y el `rumbo` de cada unidad.
+
 **No implementado (a propósito, de momento):** Battle-shock (se muestra como recordatorio), movimientos de reacción,
 «combatir al morir».
 

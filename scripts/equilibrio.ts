@@ -24,7 +24,7 @@ for (const [f, ls] of Object.entries(LISTAS_BASE_FORMATO))
 const { CATALOGO } = await import('../src/data/catalogo/catalogo');
 
 // las mismas reglas que una partida libre nueva (ver loadConfig en PlayMode.tsx)
-const FLAGS = { heavyInRuins: true, aiSecondaries: true, scouts: true, rerolls: true, modelRange: true, codex11: true, altDeploy: true, secFill: true, surrender: true, stickyCultists: true, termBolters: true, stratCheck: true, smStrats: true, missionMarks: true, legionHits: true, aiFull: true, tsfFull: true, bloodAny: true, bigGuns: true, chargeWrap: true, freeForm: true, aiSurrender: true, eFallback: true, engage2: true, smKit: true, deployGap: true };
+const FLAGS = { heavyInRuins: true, aiSecondaries: true, scouts: true, rerolls: true, modelRange: true, codex11: true, altDeploy: true, secFill: true, surrender: true, stickyCultists: true, termBolters: true, stratCheck: true, smStrats: true, missionMarks: true, legionHits: true, aiFull: true, tsfFull: true, bloodAny: true, bigGuns: true, chargeWrap: true, freeForm: true, aiSurrender: true, eFallback: true, engage2: true, smKit: true, deployGap: true, voxAgil: true, coverLOS: true };
 
 const [desde, hasta] = [Number(process.argv[2] ?? 1), Number(process.argv[3] ?? 10)];
 const conBase = process.argv[4] === 'base';

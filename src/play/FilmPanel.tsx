@@ -98,7 +98,7 @@ export default function FilmPanel({ g, step, mem, vox, live, pace }: Props) {
       const fresh = mem.rolls.length > prev.current.rolls ? mem.rolls.slice(prev.current.rolls - mem.rolls.length) : [];
       if (key !== prev.current.key && prev.current.key.endsWith('|DESPLIEGUE'))
         parts.push(
-          'Termina el DESPLIEGUE ALTERNO. Analizad cómo han quedado los dos ejércitos: quién llega antes a cada objetivo, qué unidades están a cubierto y cuáles expuestas, las líneas de fuego y las amenazas de carga de la ronda 1, qué hay en la Reserva y qué plan de partida deja ver cada despliegue',
+          'Termina el DESPLIEGUE ALTERNO. Cada una ya ha explicado su despliegue: NO lo repitáis. Como mucho 2 líneas cortas y picantes con lo que de verdad decide la ronda 1 (el objetivo al que llega antes cada una, la amenaza de carga o la línea de fuego más peligrosa), usando los rumbos (norte, sur, este, oeste)',
         );
       else if (fresh.length) parts.push(`Termina la fase de ${prevPhase.current || 'la fase anterior'}. Resultados: ${fresh.join(' | ')}`);
       else if (key !== prev.current.key && g.phase === 'MANDO') parts.push(`Empieza la ronda ${g.round}, turno del ${g.turn === 'P' ? 'Caos' : 'Imperio'}`);

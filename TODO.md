@@ -139,6 +139,12 @@ Pendientes de los formatos grandes:
 - [ ] A 3000 las etiquetas del tablero se pisan: agruparlas o mostrarlas al pasar el ratón.
 - [x] Despliegue: ninguna unidad se cuela entre las miniaturas de otra (1" libre entre amigas, cfg.deployGap) y la
       formación que se coloca es la misma que se comprobó.
+- [x] Película ágil en el despliegue (cfg.voxAgil): una línea corta por unidad; solo hablan las reservas y la última
+      unidad de cada bando.
+- [x] Rosa de los vientos en el tablero y la misma convención para las IAs (rumbo de cada unidad).
+- [x] Visión de las coberturas (cfg.coverLOS): tapan la visión salvo que una de las dos peanas esté en la pieza.
+- [ ] Tutorial: alguna escena dice que «una barricada no tapa la visión» (regla antigua); revisar textos y capas.
+- [ ] Capa «Visión» del tablero: dibujar en qué piezas tiene la peana cada unidad (quién puede asomarse).
 - [ ] Al mover (no al desplegar) dos unidades amigas aún pueden acabar pegadas; valorar impedir que una entre en el
       contorno de otra también moviendo.
 - [ ] La Cruzada sigue con el ejército real (sus legiones de 1000/2000/3000 no cambian la batalla).

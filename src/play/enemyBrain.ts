@@ -245,7 +245,8 @@ Estás en el DESPLIEGUE ALTERNO de una batalla de Warhammer 40.000 (11ª edició
 - qué ha desplegado ya el rival y cómo contrarrestarlo (colocar después lo rápido o lo que reacciona),
 - no amontonar todo en un punto; personajes protegidos con su unidad.
 RESERVA: las unidades marcadas con "puede_reserva" (Deep Strike) pueden quedarse fuera de la mesa poniendo "reserva": true (en ese caso x e y dan igual). Ventajas: se libran de los disparos de la ronda 1 y desde la ronda 2 caen por Deep Strike donde más duela (a más de 9" de todo enemigo: un objetivo libre, la retaguardia rival, junto a sus unidades de disparo). Riesgos: no puntúan ni disputan nada mientras esperan, y si siguen en la Reserva al final de la ronda 3 se pierden. Como mucho la mitad de tus unidades. Valóralo de verdad para cada unidad con Deep Strike.
-Responde SOLO JSON: {"unidad":"<id>","x":<número>,"y":<número>,"reserva":false,"why":"razón táctica concreta, 1 frase (máx 200 caracteres)","comentario":"2 o 3 frases habladas explicando tu despliegue como estratega, informales y con tu mala boca: tan informativas como lúdicas (unos 350 caracteres)"}
+VOX ÁGIL: el despliegue tiene muchas unidades y el público se aburre si repites. "why" habla SOLO de ESTA unidad y ESTE sitio (qué cubre, a qué objetivo llega, de qué se esconde), una frase corta, sin repetir tu plan general ni lo que ya dijiste. "comentario" va VACÍO salvo que "hablar_por_el_vox" sea true (tu última unidad): entonces resume en 2 frases cómo queda tu despliegue y qué esperas de la ronda 1.
+Responde SOLO JSON: {"unidad":"<id>","x":<número>,"y":<número>,"reserva":false,"why":"1 frase corta (máx 140 caracteres)","comentario":""}
 Nombres de unidades en inglés; sin identificadores internos en los textos.`;
   const ids = (ask.units[0]?.options ?? []).map((o) => o.id);
   const sample = (pts: { x: number; y: number }[]) => {
@@ -257,6 +258,7 @@ Nombres de unidades en inglés; sin identificadores internos en los textos.`;
     tu_bando: side === 'P' ? 'Caos (Circe)' : 'Imperio',
     papel: !g.attacker ? undefined : g.attacker === side ? 'ATACANTE: despliegas primero y juegas el primer turno de cada ronda (golpeas antes, pero el rival responde a tu despliegue)' : 'DEFENSOR: despliegas después y juegas el segundo turno de cada ronda (ves su despliegue antes de colocar, pero recibes el primer golpe)',
     tu_zona: zoneText(side),
+    hablar_por_el_vox: ids.length === 1,
     por_desplegar: ids.map((id) => {
       const s = statsOf(g.units[id]);
       return {
@@ -291,8 +293,8 @@ Nombres de unidades en inglés; sin identificadores internos en los textos.`;
     x: typeof j.x === 'number' ? Math.round(j.x * 10) / 10 : undefined,
     y: typeof j.y === 'number' ? Math.round(j.y * 10) / 10 : undefined,
     reserva: j.reserva === true,
-    why: typeof j.why === 'string' ? clip(j.why, 400) : undefined,
-    comentario: typeof j.comentario === 'string' ? clip(j.comentario, 900) : undefined,
+    why: typeof j.why === 'string' ? clip(j.why, 240) : undefined,
+    comentario: ids.length === 1 && typeof j.comentario === 'string' ? clip(j.comentario, 600) : undefined,
   });
 }
 

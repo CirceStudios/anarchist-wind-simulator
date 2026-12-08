@@ -104,11 +104,13 @@ function loadConfig(): BattleConfig {
         engage2: true,
         smKit: true,
         deployGap: true,
+        voxAgil: true,
+        coverLOS: true,
       }; // giros y Challenger desactivados; vehículos en ruinas
   } catch {
     /* config por defecto */
   }
-  return { ...DEFAULT_CONFIG, heavyInRuins: true, aiSecondaries: true, scouts: true, rerolls: true, modelRange: true, codex11: true, altDeploy: true, secFill: true, surrender: true, stickyCultists: true, termBolters: true, stratCheck: true, smStrats: true, missionMarks: true, legionHits: true, aiFull: true, tsfFull: true, bloodAny: true, bigGuns: true, chargeWrap: true, freeForm: true, aiSurrender: true, eFallback: true, engage2: true, smKit: true, deployGap: true };
+  return { ...DEFAULT_CONFIG, heavyInRuins: true, aiSecondaries: true, scouts: true, rerolls: true, modelRange: true, codex11: true, altDeploy: true, secFill: true, surrender: true, stickyCultists: true, termBolters: true, stratCheck: true, smStrats: true, missionMarks: true, legionHits: true, aiFull: true, tsfFull: true, bloodAny: true, bigGuns: true, chargeWrap: true, freeForm: true, aiSurrender: true, eFallback: true, engage2: true, smKit: true, deployGap: true, voxAgil: true, coverLOS: true };
 }
 
 /** Configuración pedida por la URL (?rival=N&mapa=...&despliegue=0), para probar. */
@@ -515,7 +517,10 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
           : decide(s.g, step.aiAsk, memRef.current, s.g.cfg.aiStyle ?? 'beligerante')
     )
       .then(answer)
-      .catch(() => answer('')); // sin conexión: decide el motor clásico
+      .catch((e: unknown) => {
+        console.warn('La IA no contestó; decide el motor clásico.', e); // sin conexión o respuesta rota
+        answer('');
+      });
   }, [step, replay, refresh]);
 
   /** Memoria del Cogitador: lo narrado y cada tirada frente a lo esperado. No toca la partida. */
