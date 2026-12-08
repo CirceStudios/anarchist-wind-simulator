@@ -288,7 +288,7 @@ Responde SOLO JSON: {"circe":{"lecciones":["..."],"veredicto":"..."},"cogitador"
         }),
         max: 900,
       },
-      undefined,
+      AbortSignal.timeout(60_000), // sin respuesta en un minuto: la película acaba igual, sin lecciones
     );
     const j = JSON.parse(raw) as Partial<Record<Voice, { lecciones?: unknown; veredicto?: unknown }>>;
     for (const v of ['circe', 'cogitador'] as Voice[]) {

@@ -1086,7 +1086,18 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
                   </div>
                 </div>
               )}
-              {filmEnd && g?.over && !replay && <FilmEnd rec={filmEnd} onAgain={startFilm} onMenu={() => setScreen('setup')} />}
+              {filmEnd && g?.over && !replay && (
+                <FilmEnd
+                  rec={filmEnd}
+                  g={g}
+                  onAgain={startFilm}
+                  onMenu={() => setScreen('setup')}
+                  onHome={() => {
+                    setScreen('setup');
+                    setHome(true);
+                  }}
+                />
+              )}
               {g?.over && !replay && g.cfg.film && g.cfg.crusade && crusadeNotes.length > 0 && (
                 <div className="fixed bottom-4 left-4 z-[80] max-h-[45vh] w-[420px] overflow-y-auto rounded-xl border border-red-700/60 bg-black/90 p-3 shadow-2xl">
                   <div className="mb-1 font-display text-sm font-bold uppercase tracking-wider text-red-300">🌌 La Cruzada · misión dirigida por Circe</div>
@@ -2227,12 +2238,131 @@ function FilmCard({
 }
 
 /** Final de la película: ganadora, veredictos y lo que aprenden. */
-function FilmEnd({ rec, onAgain, onMenu }: { rec: FilmRecord | 'pending'; onAgain: () => void; onMenu: () => void }) {
+/** Estadísticas de la película: lo que hizo cada bando, unidad a unidad. */
+function FilmStats({ g }: { g: Game }) {
+  const st = g.stats;
+  const side = (s: 'P' | 'E') => {
+    const us = Object.values(g.units).filter((u) => u.side === s && !u.attachedTo);
+    const all = Object.values(g.units).filter((u) => u.side === s);
+    const charges = st.charges.filter((c) => c.side === s);
+    return {
+      models: [all.reduce((n, u) => n + u.alive, 0), all.reduce((n, u) => n + u.max, 0)],
+      units: [us.filter((u) => u.alive > 0).length, us.length],
+      dealt: all.reduce((n, u) => n + (st.dealt[u.id] ?? 0), 0),
+      kills: all.reduce((n, u) => n + u.kills, 0),
+      charges: `${charges.filter((c) => c.ok).length}/${charges.length}`,
+      best: [...all].sort((a, b) => (st.dealt[b.id] ?? 0) - (st.dealt[a.id] ?? 0))[0],
+      list: [...all].sort((a, b) => (st.dealt[b.id] ?? 0) - (st.dealt[a.id] ?? 0)),
+    };
+  };
+  const cols = [
+    { s: 'P' as const, name: 'Circe', tone: 'text-red-300', d: side('P') },
+    { s: 'E' as const, name: 'El Cogitador', tone: 'text-fuchsia-200', d: side('E') },
+  ];
+  const tl = st.timeline ?? [];
+  const top = Math.max(1, ...tl.flatMap((t) => [t.P, t.E]));
   return (
-    <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/75 p-4">
-      <div className="w-full max-w-xl rounded-2xl border border-white/15 bg-gradient-to-br from-[#200608] via-[#0e0a12] to-[#1a0a26] p-5 text-center">
+    <div className="mb-3 text-left text-xs">
+      <div className="grid grid-cols-2 gap-2">
+        {cols.map(({ s, name, tone, d }) => (
+          <div key={s} className="rounded-lg bg-black/30 p-2">
+            <div className={`mb-1 flex items-baseline justify-between font-display text-sm font-bold uppercase ${tone}`}>
+              <span>{name}</span>
+              <span className="text-2xl">{g.vp[s]}</span>
+            </div>
+            <div className="grid grid-cols-2 gap-x-2 text-slate-300">
+              <span>Miniaturas en pie</span>
+              <b className="text-right">
+                {d.models[0]}/{d.models[1]}
+              </b>
+              <span>Unidades en pie</span>
+              <b className="text-right">
+                {d.units[0]}/{d.units[1]}
+              </b>
+              <span>Daño causado</span>
+              <b className="text-right">{d.dealt}</b>
+              <span>Bajas causadas</span>
+              <b className="text-right">{d.kills}</b>
+              <span>Cargas logradas</span>
+              <b className="text-right">{d.charges}</b>
+              <span>PM al final</span>
+              <b className="text-right">{g.cp[s]}</b>
+            </div>
+            <div className="mt-1.5 border-t border-white/10 pt-1">
+              {d.list.map((u) => (
+                <div key={u.id} className={`flex justify-between ${u.alive === 0 ? 'text-slate-500 line-through' : 'text-slate-300'}`}>
+                  <span className="truncate">
+                    {u.id === d.best?.id && (st.dealt[u.id] ?? 0) > 0 ? '★ ' : ''}
+                    {unitName(u.id)}
+                  </span>
+                  <span className="shrink-0 pl-1 text-slate-400">
+                    {st.dealt[u.id] ?? 0} daño · {u.kills} bajas
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+      {tl.length > 1 && (
+        <div className="mt-2 rounded-lg bg-black/30 p-2">
+          <div className="mb-1 font-bold uppercase text-slate-400">Marcador turno a turno</div>
+          <div className="flex h-16 items-end gap-0.5">
+            {tl.map((t, i) => (
+              <div key={i} className="flex h-full flex-1 items-end justify-center gap-px" title={`Ronda ${t.round} · turno ${t.turn === 'P' ? 'de Circe' : 'del Cogitador'}: ${t.P}–${t.E}`}>
+                <div className="w-1/2 rounded-t bg-red-500" style={{ height: `${(t.P / top) * 100}%` }} />
+                <div className="w-1/2 rounded-t bg-fuchsia-400" style={{ height: `${(t.E / top) * 100}%` }} />
+              </div>
+            ))}
+          </div>
+          <div className="flex gap-0.5 text-center text-[10px] text-slate-500">
+            {tl.map((t, i) => (
+              <div key={i} className="flex-1">
+                R{t.round}
+                {t.turn === 'P' ? 'C' : 'G'}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const FILM_HOME_S = 60; // segundos hasta volver solo al inicio
+
+function FilmEnd({ rec, g, onAgain, onMenu, onHome }: { rec: FilmRecord | 'pending'; g: Game; onAgain: () => void; onMenu: () => void; onHome: () => void }) {
+  // al acabar la película vuelve sola a la pantalla de inicio, salvo que te quedes a leer
+  const [left, setLeft] = useState<number | null>(FILM_HOME_S);
+  useEffect(() => {
+    if (rec === 'pending' || left === null) return;
+    if (left <= 0) {
+      onHome();
+      return;
+    }
+    const t = setTimeout(() => setLeft(left - 1), 1000);
+    return () => clearTimeout(t);
+  }, [rec, left, onHome]);
+  return (
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 p-4">
+      <div className="max-h-full w-full max-w-3xl overflow-y-auto rounded-2xl border border-white/15 bg-gradient-to-br from-[#200608] via-[#0e0a12] to-[#1a0a26] p-5 text-center">
         {rec === 'pending' ? (
-          <div className="pl-breath py-6 font-display text-xl uppercase tracking-widest text-slate-300">Fin del rodaje · Circe y el Cogitador escriben sus lecciones…</div>
+          <>
+            <div className="font-display text-3xl font-bold uppercase tracking-widest text-slate-200">
+              {g.over?.winner === 'P' ? '✷ Gana Circe' : g.over?.winner === 'E' ? '📺 Gana el Cogitador' : 'Empate'} · {g.vp.P}–{g.vp.E}
+            </div>
+            <div className="mb-3 text-sm text-slate-400">{g.over?.reason}</div>
+            <FilmStats g={g} />
+            <div className="pl-breath py-2 text-sm uppercase tracking-widest text-slate-300">Circe y el Cogitador escriben sus lecciones…</div>
+            <div className="mt-2 flex justify-center gap-2">
+              <button onClick={onMenu} className="rounded-lg bg-white/10 px-4 py-2 font-bold hover:bg-white/15">
+                Menú
+              </button>
+              <button onClick={onHome} className="rounded-lg bg-white/10 px-4 py-2 font-bold hover:bg-white/15">
+                ← Volver al inicio
+              </button>
+            </div>
+          </>
         ) : (
           <>
             <div
@@ -2241,6 +2371,7 @@ function FilmEnd({ rec, onAgain, onMenu }: { rec: FilmRecord | 'pending'; onAgai
               {rec.winner === 'circe' ? '✷ Gana Circe' : rec.winner === 'cogitador' ? '📺 Gana el Cogitador' : 'Empate'} · {rec.score}
             </div>
             <div className="mb-3 text-sm text-slate-400">{rec.reason}</div>
+            <FilmStats g={g} />
             {rec.verdict.circe && <div className="mb-1 text-sm text-red-200">Circe: «{rec.verdict.circe}»</div>}
             {rec.verdict.cogitador && <div className="mb-3 text-sm text-fuchsia-200">El Cogitador: «{rec.verdict.cogitador}»</div>}
             <div className="grid gap-2 text-left text-xs sm:grid-cols-2">
@@ -2258,7 +2389,18 @@ function FilmEnd({ rec, onAgain, onMenu }: { rec: FilmRecord | 'pending'; onAgai
               <button onClick={onMenu} className="rounded-lg bg-white/10 px-4 py-2 font-bold hover:bg-white/15">
                 Menú
               </button>
+              <button onClick={onHome} className="rounded-lg bg-white/10 px-4 py-2 font-bold hover:bg-white/15">
+                ← Volver al inicio
+              </button>
             </div>
+            {left !== null && (
+              <div className="mt-2 text-xs text-slate-400">
+                Volviendo al inicio en {left} s ·{' '}
+                <button onClick={() => setLeft(null)} className="underline hover:text-slate-200">
+                  quedarme a leer
+                </button>
+              </div>
+            )}
           </>
         )}
       </div>
