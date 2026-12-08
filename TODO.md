@@ -17,10 +17,13 @@ Decisiones tomadas:
 - El creador sirve para **Escaramuza y películas**. La **Cruzada conserva el ejército real fijo** del Rey Anarquista.
 - Toda regla nueva va tras una bandera de `BattleConfig` puesta solo en `loadConfig` (las repeticiones antiguas no cambian).
 
-### Fase A · Catálogo de datos
-- [ ] Modelo único `Datasheet` (`src/data/catalogo/`): facción, rol, puntos por tamaño, miniaturas mín./máx., perfil,
-      peana, armas por defecto, opciones de equipo, palabras clave, habilidades como claves del motor, si puede liderar y a quién.
-- [ ] Traducir al modelo las unidades que ya existen (5 Space Marines, 8 del Anarchist Wind, 5 de la Legión de asedio).
+### Fase A · Catálogo de datos (hecha, 2026-12-08)
+- [x] Modelo único `Ficha` (`src/data/catalogo/tipos.ts`): facción, rol, puntos por tamaño, perfil, peana, armas por
+      defecto, opciones de equipo (cupos compartidos, una o todas las armas), palabras clave, habilidades, a quién lidera.
+- [x] Datos tal como se leyeron (`sm.ts`, `csm.ts`) y conversor único (`catalogo.ts`) con `revisarCatalogo()`.
+- [x] `equipar()`, `validarEquipo()` y `costeUnidad()`: armas con recuentos para el motor según tamaño y opciones.
+- [x] Las unidades que ya existían quedan enlazadas por `simId` (5 Space Marines y 8 del Anarchist Wind).
+- [x] Tiradas nuevas en el motor: D3+2, D3+3, D6+6 y 2D6.
 - [ ] Space Marines (propuesta): Captain, Captain in Terminator Armour, Lieutenant, Librarian, Chaplain, Apothecary;
       Intercessors, Assault Intercessors, Heavy Intercessors, Infernus, Hellblasters, Sternguard, Bladeguard,
       Terminators, Assault Terminators, Aggressors, Eradicators, Inceptors, Vanguard Veterans con retrorreactores,
@@ -29,7 +32,18 @@ Decisiones tomadas:
       Master of Possession, Lord Discordant; Legionaries, Cultist Mob, Chosen, Possessed, Chaos Terminators, Havocs,
       Obliterators, Raptors, Warp Talons, Chaos Bikers, Accursed Cultists, Helbrute, Forgefiend, Maulerfiend,
       Venomcrawler, Defiler, Chaos Predator, Chaos Rhino.
-- [ ] Comprobar cada ficha contra Wahapedia 11ª (perfiles, armas, opciones, puntos) y anotar la fuente.
+- [x] Las 50 fichas leídas de Wahapedia 11ª (perfiles, armas, opciones, puntos del primer tramo), con su URL.
+
+Pendientes que salieron en la fase A:
+- [ ] Habilidades de arma que el motor aún no aplica: Sustained Hits 2, Rapid Fire 4, Blast 2, Anti-Fly 2+, One Shot,
+      Hunter (Chainfist), y las condicionales «solo contra no MONSTER/VEHICLE» (Redemptor, Relic Blade).
+- [ ] Accursed Cultists: Torments y Mutants tienen perfiles y peanas distintos; el catálogo usa uno común.
+- [ ] Dark Apostle: los 2 Dark Disciples tienen su propio perfil (W1, Sv 6+, peana 25 mm).
+- [ ] Equipo sin perfil de arma (Relic Shield +1 W, Storm Shield, Combat Shield 5++): solo aparece como texto.
+- [ ] Puntos de 3ª copia en adelante (en 11ª suben): hoy se usa siempre el primer tramo.
+- [ ] Lieutenant, Apothecary y Master of Executions son SUPPORT (no LEADER): decidir cómo se unen en la fase B.
+- [ ] Huella de casco aproximada para Predators y Rhino (Wahapedia dice «usa el modelo»).
+- [ ] Unidades de la Legión de asedio (Cruzada) fuera del catálogo: siguen como están.
 
 ### Fase B · Reglas de construcción
 - [ ] Límite de puntos (1000 / 2000), límite de copias por ficha, Señor de la Guerra obligatorio.
