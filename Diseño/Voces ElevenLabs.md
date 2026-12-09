@@ -169,4 +169,5 @@ Guardadas en la cuenta; sus identificadores están en `scripts/voces-elegidas.js
 - **Circe:** la muestra 3 de la Cogitadora original, en los dos idiomas.
 - **Khorne, Nurgle, Slaanesh, Brandt, Bombast, Grakkuz, Vhorska y Morvax:** la muestra 3, en los dos idiomas.
 - **La Cogitadora:** rediseñada como máquina (cogitador de guerra que habla); muestras nuevas pendientes de elegir.
-- **Rival, Tzeentch, Varn y Austral:** siguen con la voz de catálogo.
+- **Tzeentch y Austral:** la muestra 3, en los dos idiomas.
+- **Rival y Varn:** se eliminan.
