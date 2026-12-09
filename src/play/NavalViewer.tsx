@@ -20,10 +20,12 @@ const OURS = '#ef4444';
 const SWEEP = 70; // grados por segundo del barrido
 const ZOOM = 1.9; // las siluetas se dibujan más grandes que su tamaño de combate, para que se lean
 
-export default function NavalViewer({ rec, onClose }: { rec: NavalRecord; onClose: () => void }) {
+/** Cómo se libra un asalto en plena batalla: en el tablero (tú eliges unidades y modo) o lo libra Circe al instante. */
+export type AsaltoHow = 'tablero' | 'circe';
+export default function NavalViewer({ rec, onClose, from, onAsalto }: { rec: NavalRecord; onClose: () => void; from?: number; onAsalto?: (how: AsaltoHow, salto: boolean) => void }) {
   useLang();
   if (rec.v !== 3) return <OldBattle rec={rec} onClose={onClose} />;
-  return <Radar rec={rec} onClose={onClose} />;
+  return <Radar rec={rec} onClose={onClose} from={from} onAsalto={onAsalto} />;
 }
 
 /** Las batallas libradas con el motor anterior no se pueden volver a ver: queda su parte. */
@@ -46,10 +48,12 @@ function OldBattle({ rec, onClose }: { rec: NavalRecord; onClose: () => void }) 
   );
 }
 
-function Radar({ rec, onClose }: { rec: NavalRecord; onClose: () => void }) {
-  const sim = useMemo(() => simulate(rec, true), [rec]);
+function Radar({ rec, onClose, from, onAsalto }: { rec: NavalRecord; onClose: () => void; from?: number; onAsalto?: (how: AsaltoHow, salto: boolean) => void }) {
+  // con un asalto pendiente, la batalla se reproduce hasta la masa crítica y espera la orden
+  const sim = useMemo(() => simulate(rec, true, { pause: !!rec.pausa }), [rec]);
   const end = sim.frames[sim.frames.length - 1].t;
-  const [t, setT] = useState(0);
+  const [t, setT] = useState(() => Math.min(from ?? 0, end));
+  const [salto, setSalto] = useState(() => !!rec.pausa && rec.pausa.hp < 0.2);
   const [speed, setSpeed] = useState(1);
   const [play, setPlay] = useState(true);
   const [sel, setSel] = useState<number | null>(null);
@@ -137,7 +141,7 @@ function Radar({ rec, onClose }: { rec: NavalRecord; onClose: () => void }) {
   const done = t >= end;
   const mods = Object.entries(rec.ours.mods).filter(([, v]) => v);
   const fleetAlive = rec.ours.fid && gstate() ? fl(gstate()!).fleets.find((x) => x.id === rec.ours.fid) : undefined;
-  const recent = sim.evs.filter((e) => e.t <= t && ['board', 'capture', 'repel', 'boom', 'shDown', 'abandon', 'rescue'].includes(e.k)).slice(-5);
+  const recent = sim.evs.filter((e) => e.t <= t && ['board', 'capture', 'repel', 'boom', 'shDown', 'abandon', 'rescue', 'asalto', 'jumpStart', 'salto'].includes(e.k)).slice(-5);
 
   // 🔊 sonido: motores y puente en bucle; cada disparo, impacto, escudo, lancha y explosión con su efecto
   useEffect(() => {
@@ -201,6 +205,8 @@ function Radar({ rec, onClose }: { rec: NavalRecord; onClose: () => void }) {
         if ((en?.hull.size ?? 0) >= 13) setTimeout(() => void sfx.sample('choque', { vol: 0.5, pan: panOf(e.x) }), 700);
       } else if (e.k === 'capture') fire('alarma', e.x, 0.35, 3000);
       else if (e.k === 'abandon') fire('alarma', e.x, 0.4, 2500);
+      else if (e.k === 'asalto') fire('abordaje', e.x, 0.8, 800);
+      else if (e.k === 'salto') fire('lanza_naval', e.x, 0.7, 600);
     }
     // ping del radar en cada vuelta del barrido
     if (Math.floor((t * SWEEP) / 360) > Math.floor((t0 * SWEEP) / 360)) fire('radar', vb.cx, 0.18, 1000);
@@ -364,6 +370,19 @@ function Radar({ rec, onClose }: { rec: NavalRecord; onClose: () => void }) {
               }
               return <Blip key={e.id} e={e} p={p} col={col} t={t} sel={sel === e.id} evs={sim.evs} onSel={setSel} />;
             })}
+            {/* saltos al hiperespacio: un destello y una estela */}
+            {sim.evs
+              .filter((x) => x.k === 'salto' && t >= x.t && t <= x.t + 0.9)
+              .map((x, i) => {
+                const k = (t - x.t) / 0.9;
+                const z = ents[x.id].hull.size * ZOOM;
+                return (
+                  <g key={`j${i}`} transform={`translate(${x.x} ${x.y})`} opacity={1 - k}>
+                    <circle r={z * (0.5 + k * 2.5)} fill="none" stroke="#a5f3fc" strokeWidth={2} />
+                    <line x1={0} y1={0} x2={(ents[x.id].orig === 'P' ? -1 : 1) * 260 * k} y2={0} stroke="#e0f2fe" strokeWidth={3 * (1 - k)} />
+                  </g>
+                );
+              })}
             {/* capturas */}
             {sim.evs
               .filter((x) => x.k === 'capture' && t >= x.t && t <= x.t + 2)
@@ -402,12 +421,43 @@ function Radar({ rec, onClose }: { rec: NavalRecord; onClose: () => void }) {
             >
               <div className="h-1.5 rounded bg-red-500" style={{ width: `${(t / end) * 100}%` }} />
             </div>
-            {done && (
+            {done && sim.pausa && (
+              <div className="mt-2 rounded-lg border border-amber-400/70 bg-black/90 px-3 py-2 text-center text-sm">
+                <div className="font-display text-base font-bold uppercase tracking-widest text-amber-200">⚔ {L('¡Masa crítica!', 'Critical mass!')}</div>
+                <div className="mt-0.5 text-[12px] text-slate-200">
+                  {L(
+                    `Tus escuadras (${Math.round(sim.pausa.troops)}, hacían falta ${Math.round(sim.pausa.need)}${sim.pausa.elite ? ', de élite' : ''}) están dentro de ${sim.pausa.name} (casco ${Math.round(sim.pausa.hp * 100)} %). La batalla espera: ¿se asalta el puente?`,
+                    `Your squads (${Math.round(sim.pausa.troops)}, ${Math.round(sim.pausa.need)} were needed${sim.pausa.elite ? ', elite' : ''}) are inside the ${sim.pausa.name} (hull ${Math.round(sim.pausa.hp * 100)}%). The battle waits: storm the bridge?`,
+                  )}
+                </div>
+                {sim.pausa.hp < 0.35 && (
+                  <label className="mt-1 flex cursor-pointer items-center justify-center gap-1.5 text-[12px] text-sky-200" title={L('La nave está muy dañada: si se gana, salta al hiperespacio y sale de la batalla. No vuelve, ni las escuadras que la tomaron, pero el enemigo la pierde.', 'The ship is badly damaged: if won, she jumps to warp and leaves the battle. Neither she nor the squads that took her return, but the enemy loses her.')}>
+                    <input type="checkbox" checked={salto} onChange={(e) => setSalto(e.target.checked)} />
+                    🌀 {L('Si se gana, saltar al hiperespacio con ella (no vuelve)', 'If won, jump to warp with her (she won’t return)')}
+                  </label>
+                )}
+                {onAsalto ? (
+                  <div className="mt-2 flex flex-wrap justify-center gap-2">
+                    <button onClick={() => onAsalto('tablero', salto)} className="rounded border border-red-500/70 bg-red-900/60 px-3 py-1 font-bold text-red-50 hover:bg-red-800/70">
+                      ⚔ {L('Librar el asalto en el tablero', 'Fight the assault on the board')}
+                    </button>
+                    <button onClick={() => onAsalto('circe', salto)} className="rounded border border-fuchsia-500/60 bg-fuchsia-950/60 px-3 py-1 font-bold text-fuchsia-100 hover:bg-fuchsia-900/60" title={L('Circe lo libra al instante con tus unidades; su moral sube o baja con el resultado.', 'Circe fights it instantly with your units; her morale rises or falls with the result.')}>
+                      🜏 {L('Que lo resuelva Circe', 'Let Circe resolve it')}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="mt-1 text-[11px] text-slate-400">{L('Exhibición: aquí no hay tablero.', 'Exhibition: no board here.')}</div>
+                )}
+              </div>
+            )}
+            {done && !sim.pausa && (
               <div className={`mt-2 rounded-lg border px-3 py-2 text-center text-sm font-bold ${res.winner === 'P' ? 'border-emerald-500/60 bg-emerald-950/80 text-emerald-200' : 'border-red-500/60 bg-red-950/80 text-red-200'}`}>
                 {res.winner === 'P' ? L('⚓ VICTORIA', '⚓ VICTORY') : L('💀 DERROTA', '💀 DEFEAT')} · {L('bajas propias:', 'own losses:')} {Object.values(res.lostP).reduce((x, y) => x + y, 0)}
                 {res.captured ? L(` · ⚑ ${res.captured} capturadas`, ` · ⚑ ${res.captured} captured`) : ''}
                 {res.troopsLost ? L(` · ${res.troopsLost} escuadras caídas`, ` · ${res.troopsLost} squads lost`) : ''}
                 {res.rescued ? L(` · 🛟 ${res.rescued} recogidas de las cápsulas`, ` · 🛟 ${res.rescued} picked up from pods`) : ''}
+                {res.jumpedP ? L(` · 🌀 ${res.jumpedP} se salvan saltando`, ` · 🌀 ${res.jumpedP} saved by jumping`) : ''}
+                {res.jumpedE ? L(` · 🌀 ${res.jumpedE} enemigas huyen saltando`, ` · 🌀 ${res.jumpedE} enemy jumped away`) : ''}
                 {res.fled ? L(` · ${res.fled} civiles escapan`, ` · ${res.fled} civilians fled`) : ''} · {L('fuerza enemiga destruida:', 'enemy strength destroyed:')} {res.killedE}
                 {res.taken?.length ? (
                   <div className="mt-1 text-[12px] font-normal text-amber-200">
@@ -456,6 +506,12 @@ function evText(x: NavalEv, ents: Ent[]): string {
       return `${who(x.id)} 🛟 ${L(`${n(x.id)}: ¡abandonad la nave!`, `${n(x.id)}: abandon ship!`)}`;
     case 'rescue':
       return `${who(x.id)} 🛟 ${L(`${n(x.id)} recoge una cápsula`, `${n(x.id)} picks up a pod`)}`;
+    case 'asalto':
+      return `⚔ ${L(`¡masa crítica en ${n(x.id)}: asalto al puente!`, `critical mass aboard ${n(x.id)}: storming the bridge!`)}`;
+    case 'jumpStart':
+      return `${who(x.id)} 🌀 ${L(`${n(x.id)} carga el salto al hiperespacio`, `${n(x.id)} charges its warp jump`)}`;
+    case 'salto':
+      return `${who(x.id)} 🌀 ${L(`${n(x.id)} salta al hiperespacio`, `${n(x.id)} jumps to warp`)}`;
     default:
       return '';
   }
@@ -534,6 +590,7 @@ function Blip({ e, p, col, t, sel, evs, onSel }: { e: Ent; p: FrameEnt; col: str
   const up = evs.find((x) => x.k === 'shUp' && x.id === e.id && t >= x.t && t <= x.t + 0.8);
   const down = evs.find((x) => x.k === 'shDown' && x.id === e.id && t >= x.t && t <= x.t + 0.9);
   const ab = evs.find((x) => x.k === 'abandon' && x.id === e.id && t >= x.t);
+  const capNow = evs.some((x) => x.k === 'capture' && x.id === e.id && t >= x.t);
   const shk = e.maxSh ? p.sh / e.maxSh : 0;
   return (
     <g transform={`translate(${p.x} ${p.y})`} onClick={(ev) => (ev.stopPropagation(), onSel(e.id))} style={{ cursor: 'pointer' }}>
@@ -559,7 +616,15 @@ function Blip({ e, p, col, t, sel, evs, onSel }: { e: Ent; p: FrameEnt; col: str
           {L('¡ABANDONAD LA NAVE!', 'ABANDON SHIP!')}
         </text>
       )}
-      {e.captured && (
+      {p.j >= 0 && (
+        <>
+          <circle r={z * (1.9 - p.j * 0.6)} fill="none" stroke="#a5f3fc" strokeOpacity={0.3 + p.j * 0.6} strokeWidth={1.5} strokeDasharray="6 5" transform={`rotate(${t * 240})`} />
+          <text y={-z * 1.6 - 6} textAnchor="middle" fontSize={9} fill="#a5f3fc">
+            🌀 {L('SALTO', 'JUMP')} {Math.round(p.j * 100)} %
+          </text>
+        </>
+      )}
+      {capNow && (
         <text y={-z - 4} textAnchor="middle" fontSize={10}>
           ⚑
         </text>
@@ -626,13 +691,19 @@ function Roster({
           const st = dead
             ? L('✝ destruida', '✝ destroyed')
             : fled
-              ? L('↩ huye', '↩ fled')
+              ? evs.some((x) => x.k === 'salto' && x.id === e.id)
+                ? L('🌀 saltó al hiperespacio', '🌀 jumped to warp')
+                : L('↩ huye', '↩ fled')
               : theirsNow
                 ? e.orig === 'P'
                   ? L('⚑ abordada: perdida', '⚑ boarded: lost')
                   : L('⚑ capturada', '⚑ captured')
                 : p && p.b >= 0
-                  ? L(`⚔ abordaje ${Math.round(p.b * 100)} %`, `⚔ boarding ${Math.round(p.b * 100)}%`)
+                  ? p.b >= 0.5
+                    ? L(`⚔ tomada al ${Math.round(p.b * 100)} %: sin fuego ni motores`, `⚔ ${Math.round(p.b * 100)}% taken: no guns, no engines`)
+                    : L(`⚔ abordada ${Math.round(p.b * 100)} %: fuego lento`, `⚔ boarded ${Math.round(p.b * 100)}%: slow fire`)
+                  : p && p.j >= 0
+                    ? L(`🌀 cargando salto ${Math.round(p.j * 100)} %`, `🌀 jump charging ${Math.round(p.j * 100)}%`)
                   : e.maxSh && !p?.on
                     ? L('⚠ escudos caídos', '⚠ shields down')
                     : raising

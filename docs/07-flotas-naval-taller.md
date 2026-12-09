@@ -57,6 +57,32 @@ astilleros se construyen en mundos forja, volcánicos, mineros o asteroides rico
   - La IA se acerca de proa y, a su distancia de andanada, se pone de costado y orbita al blanco.
   - Cada arma dispara al blanco si lo tiene en su arco; si no, al enemigo más cercano que sí tenga.
 - **Ritmo:** cada disparo hace el 70 % del daño y una batalla puede durar hasta 150 s, para que dé tiempo a ver a los capitanes.
+- **IA de combate:**
+  - **Formaciones** (panel de órdenes de la flota):
+    - Pantalla de escoltas: corbetas delante, grandes en línea, portanaves y civiles detrás.
+    - Línea de batalla.
+    - Cuña: la mayor en punta.
+    - Pinza: escoltas abiertas por las alas.
+    - Formaciones enemigas: Imperio en línea, t'au y piratas en pinza, orkos en cuña.
+  - **Corbetas de pantalla:** por defecto (orden «Cubrir la flota») se pegan a la nave grande más cercana, entre ella y el enemigo. Derriban primero cazas, bombarderos y lanchas de abordaje, con +30 % de puntería contra ellos. Solo las escoltas, las lanzas en torreta y los cazas pueden disparar a cazas y lanchas. Las corbetas orkas se lanzan a quemarropa.
+  - **Elección de blanco:** las naves de línea prefieren lo que pueden rematar, los portanaves y las naves de asalto, y lo que intenta huir. Mantienen el blanco salvo que haya algo claramente mejor y no persiguen cazas.
+  - **Retirada al hiperespacio** (panel de órdenes): hasta el final, salvar las muy dañadas (25 %) o salvar las dañadas (50 %).
+    - El salto tarda 4 s + 0,25 s por tamaño. Mientras carga, la nave se aleja y dispara más despacio; si la derriban antes, se pierde.
+    - El Imperio salta al 25 %, t'au y piratas al 35 %; orkos y defensas, nunca.
+- **Abordajes coordinados:**
+  - Cada bando elige una sola presa que pueda tomar con todas las escuadras de sus naves de asalto juntas (dos fortalezas pueden asaltar otra).
+  - Solo se lanzan con la batalla madura: 45 % del casco enemigo destruido, o 20 % y la presa por debajo del 55 %, o si se tiene 1,4 veces su casco.
+  - Las lanchas atraviesan escudos, pero se las puede derribar en vuelo.
+  - La masa crítica son las escuadras que igualan a la dotación en pie (la dotación baja con el casco; la élite cuenta ×1,5); se reserva un 25 % de margen.
+  - Efecto acumulativo: pocas escuadras dentro frenan el fuego de la nave; a partir de la mitad no dispara, no lanza cazas y los motores apenas responden; con la masa crítica empieza el asalto al puente.
+  - El enemigo solo aborda pecios tuyos (≤40 %) y los resuelve al instante.
+- **Asalto en plena batalla:**
+  - Cuando tus escuadras alcanzan la masa crítica, la batalla naval se detiene (`simulate(rec, …, { pause: true })` devuelve `pausa`) y queda pendiente. El aviso sale en las notas del turno.
+  - En el radar sale el menú: librar el asalto en el tablero (unidades y modo: tú, 2 contra 2, película de Circe o al instante) o que lo resuelva Circe al instante.
+  - Si la presa tiene menos del 35 % de casco, puedes marcar «saltar al hiperespacio con ella»: si se gana, sale de la batalla y no vuelve, ni las escuadras.
+  - El resultado se guarda en `rec.asaltos` y la batalla se repite igual hasta ese segundo y sigue (determinista). Al volver del tablero, el radar continúa donde se quedó. Si llega otra masa crítica, se vuelve a pausar.
+  - Con «Circe los resuelve sola» marcado, Circe libra estos asaltos al acabar el turno.
+  - Si no se libra, se decide al instante al empezar el turno siguiente.
 - **Cápsulas de salvamento:**
   - Las escuadras van repartidas entre las naves de la flota (el triple en las de asalto).
   - Cuando una nave baja del 22 % de casco, su capitán ordena abandonarla. Tras 0,8 s salen cápsulas, una cada 0,7 s, hasta que la nave estalla.
@@ -75,7 +101,6 @@ astilleros se construyen en mundos forja, volcánicos, mineros o asteroides rico
   - Pesos medidos en combate: escolta 1, corbeta 2, destructor 3, fragata 9 y fortaleza/acorazado 18.
   - Las defensas orbitales son un caso aparte, porque sus plataformas no se mueven.
   - Por defecto todos pelean en avance. Orkos y piratas abordan desde su nave insignia, y solo naves tuyas ya destrozadas (casco ≤40 %); una nave que te saquean se pierde, pero no pelea para ellos.
-  - El abordaje propio cambia el panorama en un combate igualado si llevas suficientes escuadras: con 8 o 12 sube del 46 % al 81 o al 96 %; con 4 sale mal.
 - **Exhibición:** `?pelea` en la URL abre una gran batalla en el radar, espejo de una flota grande, sin tocar la Cruzada.
 - **Escudos:** se levantan al empezar la batalla. Si llegan a 0 caen, el generador tarda 5 s en volver a levantarlos (2,5 s con «Escudos al máximo») y recargarlos gasta reactor.
 - **Abordajes:**

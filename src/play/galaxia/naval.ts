@@ -28,6 +28,7 @@ export interface HullDef {
   weapons: Weapon[];
   hangar?: number; // cazas
   civil?: boolean; // huye en vez de luchar
+  escolta?: boolean; // nave ligera: su sitio es la pantalla antiaérea de la flota
   str: number; // cuánto pesa en la fuerza de una patrulla
 }
 const K = (dmg: number, range = 170, cd = 0.9): Weapon => ({ kind: 'cinetico', dmg, range, cd });
@@ -42,7 +43,7 @@ export const HULLS: Record<ShipCls, HullDef> = {
   lanzadera: { get name() { return L('Lanzadera de asalto', 'Assault Lander'); }, hp: 34, shield: 6, energy: 3, speed: 55, size: 6, weapons: [K(2, 120)], str: 0.5 },
   barcaza: { get name() { return L('Barcaza de desembarco', 'Landing Barge'); }, hp: 55, shield: 12, energy: 3, speed: 36, size: 10, weapons: [K(3, 140)], str: 1 },
   crucero: { get name() { return L('Crucero de asalto', 'Assault Cruiser'); }, hp: 120, shield: 30, energy: 5, speed: 32, size: 13, weapons: [K(4), E(5), M(6)], str: 3 },
-  corbeta: { get name() { return L('Corbeta', 'Corvette'); }, hp: 42, shield: 10, energy: 4, speed: 62, size: 7, weapons: [K(3, 150, 0.8), E(3, 220, 2), M(5)], str: 2 },
+  corbeta: { get name() { return L('Corbeta', 'Corvette'); }, hp: 42, shield: 10, energy: 4, speed: 62, size: 7, weapons: [K(3, 150, 0.8), E(3, 220, 2), M(5)], escolta: true, str: 2 },
   destructor: { get name() { return L('Destructor', 'Destroyer'); }, hp: 105, shield: 25, energy: 6, speed: 46, size: 10, weapons: [K(4), M(7, 320, 3), M(7, 320, 3.4)], str: 3 },
   constructora: { get name() { return L('Nave de construcción', 'Construction Ship'); }, hp: 40, shield: 4, energy: 2, speed: 40, size: 8, weapons: [], civil: true, str: 0 },
   colonia: { get name() { return L('Nave colonia', 'Colony Ship'); }, hp: 50, shield: 6, energy: 2, speed: 34, size: 9, weapons: [], civil: true, str: 0 },
@@ -98,6 +99,7 @@ function espejo(fac: EnemyFac, name: string | (() => string), base: HullDef, str
     size: half < 1 ? base.size - 1 : base.size,
     weapons,
     ...(base.hangar ? { hangar: base.hangar } : {}),
+    ...(base.escolta ? { escolta: true } : {}),
     str,
     ...extra,
   };
@@ -107,11 +109,11 @@ function espejo(fac: EnemyFac, name: string | (() => string), base: HullDef, str
 const H = () => HULLS;
 /** K de cada casco (calibrado): [escolta, corbeta, destructor, fragata, fortaleza]. */
 export const KCAL: Record<EnemyFac, number[]> = {
-  imperio: [1, 0.93, 1, 1, 1],
-  tau: [0.77, 0.82, 0.63, 0.87, 0.93],
-  orkos: [1, 1.07, 1, 1, 1],
-  piratas: [1.12, 1.16, 1.12],
-  defensa: [0.89, 0.82, 0.77],
+  imperio: [1.05, 1.07, 1, 1.05, 1],
+  tau: [1, 0.86, 0.73, 1, 0.93],
+  orkos: [0.93, 0.87, 1.07, 1, 1],
+  piratas: [1.39, 1.21, 1.2],
+  defensa: [0.93, 0.82, 0.83],
 };
 const tier = (fac: EnemyFac, names: (string | (() => string))[]): HullDef[] => {
   const bases = [H().corbeta, H().corbeta, H().destructor, H().fragata, H().fortaleza];
@@ -225,15 +227,16 @@ export function applyTpl(h: HullDef, slots: string[] | undefined, hullPct = 100)
 }
 
 // ───────── órdenes de combate ─────────
-export type Orden = 'avance' | 'distancia' | 'quemarropa' | 'abordar' | 'escolta' | 'concentrar' | 'escudos';
-export const ORDEN_LIST: Orden[] = ['avance', 'distancia', 'quemarropa', 'abordar', 'escolta', 'concentrar', 'escudos'];
+export type Orden = 'avance' | 'distancia' | 'quemarropa' | 'abordar' | 'escolta' | 'concentrar' | 'escudos' | 'pantalla';
+export const ORDEN_LIST: Orden[] = ['avance', 'pantalla', 'distancia', 'quemarropa', 'abordar', 'escolta', 'concentrar', 'escudos'];
 export const ORDEN_INFO: Record<Orden, { sign: string; readonly name: string; readonly text: string }> = {
   avance: { sign: '➤', get name() { return L('Atacar', 'Attack'); }, get text() { return L('Se acerca al alcance de sus armas y dispara a lo que tenga más cerca.', 'Closes to weapon range and fires at the nearest target.'); } },
   distancia: { sign: '↔', get name() { return L('Mantener la distancia', 'Keep distance'); }, get text() { return L('Se queda en el límite de su alcance y recula si se le echan encima: los macrocañones enemigos fallan más de lejos.', 'Holds at the edge of its range and backs off if rushed: enemy macrocannons miss more at long range.'); } },
   quemarropa: { sign: '⚡', get name() { return L('A quemarropa', 'Point blank'); }, get text() { return L('Se lanza al cuerpo a cuerpo: +25 % de daño cinético y de energía a corta distancia, pero lo recibe todo.', 'Dives into close quarters: +25% kinetic and energy damage at short range, but takes everything.'); } },
-  abordar: { sign: '⚔', get name() { return L('Asaltar con infantería de choque', 'Board with shock troops'); }, get text() { return L('Lanza lanchas de abordaje con las escuadras de la flota. Solo entran si los escudos del blanco han caído (con garfios piratas o cápsulas de abordaje, siempre). Una nave tomada lucha de tu lado.', 'Launches boarding craft with the fleet’s squads. They only get in once the target’s shields are down (always with pirate grapples or boarding pods). A captured ship fights for you.'); } },
+  abordar: { sign: '⚔', get name() { return L('Asaltar con infantería de choque', 'Board with shock troops'); }, get text() { return L('Tus naves de asalto se coordinan y eligen una presa que puedan tomar entre todas, ya avanzada la batalla. Las lanchas atraviesan escudos pero se las puede derribar. Pocas escuadras dentro frenan su fuego; más, lo paran y paran sus motores; con la masa crítica, la batalla se detiene y se libra el asalto en el tablero.', 'Your assault ships coordinate and pick a prey they can take together, once the battle is under way. Boarding craft pierce shields but can be shot down. A few squads inside slow its fire; more stop its guns and engines; at critical mass the battle pauses and the assault is fought on the board.'); } },
   escolta: { sign: '🛡', get name() { return L('Escoltar a los civiles', 'Escort civilians'); }, get text() { return L('Se interpone entre el enemigo y tus cargueros, colonos y científicas.', 'Places itself between the enemy and your freighters, colony and science ships.'); } },
   concentrar: { sign: '◎', get name() { return L('Fuego concentrado', 'Focus fire'); }, get text() { return L('Todas las naves con esta orden disparan al mismo blanco, el más tocado.', 'Every ship with this order fires at the same, most damaged target.'); } },
+  pantalla: { sign: '✦', get name() { return L('Cubrir la flota', 'Screen the fleet'); }, get text() { return L('Se pega a las naves grandes y derriba cazas, bombarderos y lanchas de abordaje antes de que lleguen. Es lo que hacen por defecto las corbetas (salvo las orkas, que se lanzan a lo loco).', 'Sticks to the capital ships and shoots down fighters, bombers and boarding craft before they arrive. Corvettes do this by default (except ork ones, which charge in).'); } },
   escudos: { sign: '🔰', get name() { return L('Escudos al máximo', 'Max shields'); }, get text() { return L('Desvía el reactor a los escudos: +35 % de escudo y recarga mucho más rápida, pero dispara más despacio.', 'Diverts the reactor to shields: +35% shields and much faster recharge, but slower fire.'); } },
 };
 /** Cómo pelea cada facción enemiga. */
@@ -246,6 +249,42 @@ const DOCTRINA: Record<EnemyFac, (i: number) => Orden> = {
   piratas: (i) => (i === 0 ? 'abordar' : 'avance'),
   defensa: () => 'avance',
 };
+/** Formación inicial de la flota. */
+export type Formacion = 'pantalla' | 'linea' | 'cuna' | 'pinza';
+export const FORMACION_LIST: Formacion[] = ['pantalla', 'linea', 'cuna', 'pinza'];
+export const FORMACION_INFO: Record<Formacion, { sign: string; readonly name: string; readonly text: string }> = {
+  pantalla: { sign: '⛨', get name() { return L('Pantalla de escoltas', 'Escort screen'); }, get text() { return L('Las naves grandes en línea, las corbetas delante cubriéndolas y los portanaves y civiles detrás. Equilibrada.', 'Capital ships in line, corvettes in front covering them, carriers and civilians behind. Balanced.'); } },
+  linea: { sign: '☰', get name() { return L('Línea de batalla', 'Line of battle'); }, get text() { return L('Todas en una sola línea, de costado: el máximo de andanadas desde el primer momento, pero sin reservas.', 'Everyone in a single line, broadside on: maximum broadsides from the start, but no reserves.'); } },
+  cuna: { sign: '▶', get name() { return L('Cuña', 'Wedge'); }, get text() { return L('La nave mayor en punta y las demás escalonadas detrás: entra de proa con los torpedos y rompe la línea enemiga.', 'The largest ship at the tip, the rest staggered behind: goes in prow-first with torpedoes and breaks the enemy line.'); } },
+  pinza: { sign: '⋔', get name() { return L('Pinza', 'Pincer'); }, get text() { return L('El grueso en el centro y las escoltas abiertas por las alas para envolver al enemigo y cogerle de costado.', 'The main body in the centre and the escorts spread on the wings to envelop the enemy and catch it broadside.'); } },
+};
+/** Cuándo salta al hiperespacio una nave dañada (fracción de casco). */
+export type Retirada = 'nunca' | 'muy' | 'tocadas';
+export const RETIRADA_LIST: Retirada[] = ['nunca', 'muy', 'tocadas'];
+export const RETIRADA_INFO: Record<Retirada, { sign: string; at: number; readonly name: string; readonly text: string }> = {
+  nunca: { sign: '⚓', at: 0, get name() { return L('Hasta el final', 'To the end'); }, get text() { return L('Nadie se retira.', 'Nobody retreats.'); } },
+  muy: { sign: '🌀', at: 0.25, get name() { return L('Salvar las muy dañadas', 'Save the crippled'); }, get text() { return L('Por debajo del 25 % de casco la nave carga el salto al hiperespacio. Tarda unos segundos: a veces la derriban antes.', 'Below 25% hull the ship charges its warp jump. It takes a few seconds: sometimes it is shot down first.'); } },
+  tocadas: { sign: '🌀🌀', at: 0.4, get name() { return L('Salvar las dañadas', 'Save the damaged'); }, get text() { return L('Por debajo del 40 % de casco saltan al hiperespacio: se salvan más naves, pero la flota pierde fuerza antes.', 'Below 40% hull they jump to warp: more ships are saved, but the fleet loses strength sooner.'); } },
+};
+/** La IA de cada facción: formación y cuándo se retira. */
+const FORM_E: Record<EnemyFac, Formacion> = { imperio: 'linea', tau: 'pinza', orkos: 'cuna', piratas: 'pinza', defensa: 'linea' };
+const RET_E: Record<EnemyFac, number> = { imperio: 0.25, tau: 0.35, orkos: 0, piratas: 0.35, defensa: 0 };
+/** Un asalto ya resuelto (en el tablero, por Circe o al instante): quién se quedó la nave, o si saltó al hiperespacio. */
+export interface Asalto {
+  e: number;
+  r: 'P' | 'E' | 'salto';
+}
+/** La batalla se detiene: tus escuadras han reunido la masa crítica para tomar una nave. */
+export interface Pausa {
+  e: number;
+  t: number;
+  name: string;
+  str: number;
+  hp: number; // fracción de casco de la presa
+  troops: number;
+  need: number;
+  elite: boolean;
+}
 /** Escuadras que lleva cada lancha de abordaje. */
 const BOAT_TROOPS = 4;
 
@@ -276,8 +315,14 @@ export interface NavalRecord {
     ordenes?: Partial<Record<ShipCls, Orden>>; // órdenes por clase
     troops?: number; // escuadras a bordo (para los abordajes)
     legion?: boolean; // lleva una legión: abordajes de élite
-    garfios?: boolean; // garfios magnéticos piratas: las lanchas entran aunque haya escudos
+    garfios?: boolean; // garfios magnéticos piratas: lanchas más rápidas y duras
+    formacion?: Formacion;
+    retirada?: Retirada;
   };
+  asaltos?: Asalto[]; // asaltos resueltos (la batalla se repite igual hasta cada uno y sigue con su resultado)
+  pausa?: Pausa; // pendiente de librar el asalto
+  resumeAt?: number; // segundo desde el que reanudar el visor tras el último asalto
+  ctx?: { k: 'patrulla' | 'defensa'; id: string }; // qué cambia en la galaxia al acabar
   theirs: { name: string; fac: EnemyFac; hulls: number[]; lvl?: number; doc?: string[]; rank?: number }; // doc: doctrinas de su facción (fase G) // lvl: nivel tecnológico enemigo (+10 % de casco cada uno)
   result?: NavalResult;
 }
@@ -313,6 +358,11 @@ export interface Ent {
   pods: boolean; // cápsulas de abordaje del taller
   crew: number; // defensa contra abordajes
   boarders?: { side: 'P' | 'E'; troops: number; elite: boolean; start: number; crew0: number };
+  press?: number; // presión de los abordadores: <0,5 frena el fuego, ≥0,5 lo para y para los motores, 1 = masa crítica
+  jump?: number; // segundo en que completa el salto al hiperespacio
+  jump0?: number; // cuándo empezó a cargarlo
+  jumped?: boolean;
+  tg?: number; // blanco que mantiene (no cambia por cualquier cosa)
   captured?: boolean;
   alive: boolean;
   fled: boolean;
@@ -340,7 +390,7 @@ export interface Shot {
   ty: number;
   dur: number;
 }
-export type EvKind = 'shUp' | 'shDown' | 'launch' | 'board' | 'bounce' | 'capture' | 'repel' | 'boom' | 'intercept' | 'abandon' | 'rescue';
+export type EvKind = 'shUp' | 'shDown' | 'launch' | 'board' | 'bounce' | 'capture' | 'repel' | 'boom' | 'intercept' | 'abandon' | 'rescue' | 'asalto' | 'jumpStart' | 'salto';
 export interface NavalEv {
   t: number;
   k: EvKind;
@@ -360,7 +410,8 @@ export interface FrameEnt {
   fled: boolean;
   side: 'P' | 'E';
   on: boolean; // escudo activo
-  b: number; // abordaje en curso: progreso 0..1 (−1 si no)
+  b: number; // abordaje en curso: presión 0..1 (1 = masa crítica; −1 si no)
+  j: number; // carga del salto al hiperespacio 0..1 (−1 si no)
   a: number; // rumbo (grados)
 }
 export interface Frame {
@@ -378,6 +429,9 @@ export interface NavalResult {
   taken?: { name: string; str: number; mobile: boolean }[]; // las capturadas que siguen a flote al acabar
   troopsLost?: number; // escuadras perdidas (abordajes y naves que estallaron con gente dentro)
   rescued?: number; // escuadras recogidas de las cápsulas a la deriva al acabar
+  jumpedP?: number; // naves tuyas que se salvaron saltando al hiperespacio
+  jumpedE?: number;
+  asaltos?: number; // asaltos librados
 }
 const DT = 0.1;
 const MAX_T = 150;
@@ -398,7 +452,48 @@ function enArco(arco: Arco, rel: number): boolean {
   return true;
 }
 /** Peso de escuadras que lleva cada casco (los de asalto, el triple). */
-const troopW = (cls: string, h: HullDef) => h.size * (cls === 'crucero' || cls === 'barcaza' || cls === 'lanzadera' ? 3 : 1);
+/** Puestos de salida (lado izquierdo; el enemigo es el reflejo con un giro de 180°). */
+function place(hulls: HullDef[], form: Formacion, back: boolean[] = []): { x: number; y: number; flank: number }[] {
+  const out: { x: number; y: number; flank: number }[] = hulls.map(() => ({ x: -450, y: 0, flank: 1 }));
+  const idx = hulls.map((h, i) => ({ h, i }));
+  const civ = idx.filter((o) => o.h.civil);
+  const esc = idx.filter((o) => !o.h.civil && o.h.escolta);
+  // segunda línea: las naves de asalto (esperan su momento) y los portanaves ligeros
+  const car = idx.filter((o) => !o.h.civil && !o.h.escolta && (back[o.i] || (o.h.hangar && o.h.size < 14)));
+  const cap = idx.filter((o) => !o.h.civil && !o.h.escolta && !car.includes(o)).sort((a, b) => b.h.str - a.h.str || a.i - b.i);
+  // del centro hacia fuera: 0, +1, −1, +2, −2…
+  const centre = <T,>(l: T[]) => l.map((o, k) => ({ o, off: k === 0 ? 0 : (k % 2 ? 1 : -1) * Math.ceil(k / 2) }));
+  const line = (l: { h: HullDef; i: number }[], x: number, gap: number, y0 = 0) => {
+    const g = Math.min(gap, 620 / Math.max(1, l.length));
+    for (const { o, off } of centre(l)) out[o.i] = { x, y: y0 + off * g, flank: 1 };
+  };
+  line(civ, -585, 46);
+  if (form === 'linea') line(centre([...cap, ...car]).map((c) => c.o).concat(esc), -450, 54);
+  else if (form === 'cuna') {
+    const all = [...cap, ...car, ...esc];
+    all.forEach((o, k) => {
+      const row = Math.ceil(k / 2);
+      out[o.i] = { x: -395 - row * 34, y: (k % 2 ? 1 : -1) * row * 44 * (k ? 1 : 0), flank: 1 };
+    });
+  } else if (form === 'pinza') {
+    line(cap, -470, 62);
+    line(car, -530, 62);
+    const half = Math.ceil(esc.length / 2);
+    line(esc.slice(0, half), -405, 50, 235);
+    line(esc.slice(half), -405, 50, -235);
+  } else {
+    line(cap, -465, 66);
+    line(car, -540, 66);
+    line(esc, -425, 70);
+  }
+  out.forEach((o, i) => {
+    o.y = Math.max(-325, Math.min(325, o.y));
+    o.flank = o.y > 0.5 ? 1 : o.y < -0.5 ? -1 : (i % 2) * 2 - 1;
+  });
+  return out;
+}
+/** Bodega de escuadras de cada clase (como en el astillero: crucero 10, barcaza 5, lanzadera 2; las cápsulas del taller, +1). */
+const troopW = (cls: string, pods: boolean) => (cls === 'crucero' ? 10 : cls === 'barcaza' ? 5 : cls === 'lanzadera' ? 2 : 0) + (pods ? 1 : 0);
 
 function build(rec: NavalRecord): Ent[] {
   const ents: Ent[] = [];
@@ -408,11 +503,19 @@ function build(rec: NavalRecord): Ent[] {
   const vE = vetBonus(rec.theirs.rank ?? 0);
   let id = 0;
   const ours = Object.entries(rec.ours.ships).flatMap(([c, n]) => Array.from({ length: n ?? 0 }, () => c as ShipCls));
+  const hullOf = (c: ShipCls) => {
+    const slots = rec.ours.tpl?.[c];
+    return slots || rec.ours.hull !== undefined ? applyTpl(HULLS[c], slots, rec.ours.hull ?? 100) : HULLS[c];
+  };
+  const ordOf = (c: ShipCls) => rec.ours.ordenes?.[c] ?? rec.ours.orden;
+  const posP = place(ours.map(hullOf), rec.ours.formacion ?? 'pantalla', ours.map((c) => ordOf(c) === 'abordar' && !HULLS[c].escolta));
   ours.forEach((c, i) => {
     const slots = rec.ours.tpl?.[c];
-    const h = slots || rec.ours.hull !== undefined ? applyTpl(HULLS[c], slots, rec.ours.hull ?? 100) : HULLS[c];
+    const h = hullOf(c);
     const combat = !h.civil;
-    const orden: Orden = h.civil ? 'avance' : (rec.ours.ordenes?.[c] ?? rec.ours.orden ?? 'avance');
+    // las corbetas cubren la flota salvo que les mandes otra cosa (una orden de flota «Atacar» no las saca de la pantalla)
+    const gen = rec.ours.orden && rec.ours.orden !== 'avance' ? rec.ours.orden : h.escolta ? 'pantalla' : 'avance';
+    const orden: Orden = h.civil ? 'avance' : (rec.ours.ordenes?.[c] ?? gen);
     const slow = (orden === 'escudos' ? 1.2 : 1) / vP.rate;
     const ws: (Weapon & { t: number })[] = h.weapons.map((w) => ({
       ...w,
@@ -439,16 +542,16 @@ function build(rec: NavalRecord): Ent[] {
       shCd: 0,
       en,
       maxEn: en,
-      x: -440 - (h.civil ? 90 : 0) - (i % 3) * 28,
-      y: ((i % 7) - 3) * 60 + (i > 6 ? 22 : 0),
+      x: posP[i].x,
+      y: posP[i].y,
       vx: 0,
       vy: 0,
       speed: h.speed * (1 + 0.25 * (m.postquemadores ?? 0)) * vP.speed,
       agil: vP.agil,
-      flank: (i % 2) * 2 - 1,
+      flank: posP[i].flank,
       h: 0,
       sq: 0,
-      cap: troopW(c, h),
+      cap: troopW(c, !!slots?.includes('abordaje')),
       ev: 0.06 * (m.postquemadores ?? 0) + (h.size <= 7 ? 0.08 : 0),
       weapons: ws,
       orden,
@@ -465,9 +568,16 @@ function build(rec: NavalRecord): Ent[] {
   // las escuadras de la flota van repartidas entre sus naves (más en las de asalto)
   const wsum = ents.reduce((a, e) => a + e.cap, 0);
   for (const e of ents) e.sq = wsum ? ((rec.ours.troops ?? 0) * e.cap) / wsum : 0;
-  for (const e of ents) e.cap = Math.max(2, (e.cap / Math.max(1, wsum)) * Math.max(6, (rec.ours.troops ?? 0) * 1.6));
+  for (const e of ents) e.cap = Math.max(2, e.cap * 1.3); // algo de sitio de más para recoger cápsulas
   const pool = ENEMY_HULLS[rec.theirs.fac];
   const dn = (k: string) => (rec.theirs.doc ?? []).filter((x) => x === k).length;
+  const posE = place(rec.theirs.hulls.map((hi) => pool[hi]), FORM_E[rec.theirs.fac], rec.theirs.hulls.map((_, i) => DOCTRINA[rec.theirs.fac](i) === 'abordar' && i > 0));
+  const docE = (h: HullDef, i: number): Orden => {
+    const d = DOCTRINA[rec.theirs.fac](i);
+    if (d === 'abordar') return 'avance';
+    if (h.escolta) return rec.theirs.fac === 'orkos' ? 'quemarropa' : 'pantalla'; // los orkos se lanzan; los demás cubren
+    return d;
+  };
   rec.theirs.hulls.forEach((hi, i) => {
     const h = pool[hi];
     const hp = h.hp * (1 + 0.1 * (rec.theirs.lvl ?? 0) + 0.15 * dn('blindaje'));
@@ -488,19 +598,19 @@ function build(rec: NavalRecord): Ent[] {
       shCd: 0,
       en,
       maxEn: en,
-      x: 440 + (i % 3) * 28,
-      y: -(((i % 7) - 3) * 60 + (i > 6 ? 22 : 0)), // reflejo exacto de tu formación (giro de 180°): nadie empieza con ventaja
+      x: -posE[i].x,
+      y: -posE[i].y, // reflejo con giro de 180°: con la misma formación, nadie empieza con ventaja
       vx: 0,
       vy: 0,
       speed: h.speed * vE.speed,
       agil: vE.agil,
-      flank: (i % 2) * 2 - 1,
+      flank: posE[i].flank,
       h: Math.PI,
       sq: DOCTRINA[rec.theirs.fac](i) === 'abordar' ? h.str * 1.5 : 0,
       cap: h.size,
       ev: (h.size <= 7 ? 0.08 : 0) + 0.06 * dn('sigilo'),
       weapons: h.weapons.map((w) => ({ ...w, cd: w.cd / vE.rate, dmg: w.dmg * (1 + 0.15 * dn('artilleria')) * (ARCO[w.kind] === 'costado' ? BROADSIDE : 1), t: 0.5 + (i % 5) * 0.3 })),
-      orden: DOCTRINA[rec.theirs.fac](i) === 'abordar' ? 'avance' : DOCTRINA[rec.theirs.fac](i),
+      orden: docE(h, i),
       raider: DOCTRINA[rec.theirs.fac](i) === 'abordar',
       hangar: h.hangar ?? 0,
       launchT: 2,
@@ -516,7 +626,9 @@ function build(rec: NavalRecord): Ent[] {
 }
 
 /** Simula la batalla entera. Con `record` guarda fotogramas, disparos y sucesos para el visor. */
-export function simulate(rec: NavalRecord, record = false): { result: NavalResult; frames: Frame[]; shots: Shot[]; evs: NavalEv[]; ents: Ent[] } {
+/** Simula la batalla. Con `pause`, se detiene en el primer asalto sin resolver (masa crítica de tus escuadras dentro
+ *  de una nave enemiga) y lo devuelve en `pausa`; sin él, los asaltos sin resolver se deciden al instante. */
+export function simulate(rec: NavalRecord, record = false, opts: { pause?: boolean } = {}): { result: NavalResult; frames: Frame[]; shots: Shot[]; evs: NavalEv[]; ents: Ent[]; pausa?: Pausa } {
   const r = rng(rec.seed);
   const ents = build(rec);
   const shots: Shot[] = [];
@@ -542,7 +654,8 @@ export function simulate(rec: NavalRecord, record = false): { result: NavalResul
         fled: e.fled,
         side: e.side,
         on: e.shOn,
-        b: e.boarders ? Math.min(0.99, Math.max(0, 1 - e.crew / Math.max(0.1, e.boarders.crew0))) : -1,
+        b: e.boarders ? Math.round(Math.min(1, e.press ?? 0) * 100) / 100 : -1,
+        j: e.jump !== undefined && e.jump0 !== undefined ? Math.round(Math.min(1, (t - e.jump0) / Math.max(0.1, e.jump - e.jump0)) * 100) / 100 : -1,
         a: Math.round((e.h * 180) / Math.PI),
       })),
     });
@@ -573,13 +686,28 @@ export function simulate(rec: NavalRecord, record = false): { result: NavalResul
   };
   // fuego concentrado: el blanco común de cada bando (se revisa cada segundo)
   const focus: Record<'P' | 'E', number> = { P: -1, E: -1 };
+  // ABORDAJES COORDINADOS: cada bando elige UNA presa que pueda tomar de verdad con todas las escuadras de sus naves de
+  // asalto juntas (dos fortalezas pueden asaltar otra), y solo cuando la batalla va madura o la presa está tocada.
+  const plan: Record<'P' | 'E', number> = { P: -1, E: -1 };
+  const hp0 = { P: 0, E: 0 };
+  for (const e of ents) if (big(e) && !e.hull.civil) hp0[e.side] += e.maxHp;
+  const eliteK = (s: 'P' | 'E') => (elite[s] ? 1.5 : 1);
+  const crewEff = (f: Ent) => f.crew * (0.35 + 0.65 * Math.max(0, f.hp) / f.maxHp); // una nave destrozada tiene menos gente en pie
+  const need = (f: Ent, s: 'P' | 'E') => crewEff(f) / eliteK(s); // escuadras para la masa crítica
+  const boarderShips = (s: 'P' | 'E') => live(s).filter((x) => big(x) && x.sq >= 1 && x.evac === undefined && x.jump === undefined && (s === 'P' ? x.orden === 'abordar' : !!x.raider));
+  const flying = (s: 'P' | 'E', to: number) => ents.filter((x) => x.alive && x.boat && !x.boat.back && x.side === s && x.boat.to === to).reduce((a, x) => a + x.boat!.troops, 0);
+  const inside = (f: Ent, s: 'P' | 'E') => (f.boarders?.side === s ? f.boarders.troops : 0);
+  const winOdds = (press: number, el: boolean) => Math.max(0.2, Math.min(0.93, 0.6 + 0.7 * (press - 1) + (el ? 0.08 : 0)));
+  let pausa: Pausa | undefined;
+  let nAsaltos = 0;
+  const retAt = (e: Ent) => (e.side === 'P' && e.orig === 'P' ? RETIRADA_INFO[rec.ours.retirada ?? 'nunca'].at : e.orig === 'E' && e.side === 'E' ? RET_E[rec.theirs.fac] : 0);
   let t = 0;
   if (record) snap(0);
   for (const e of ents) if (e.shOn) ev('shUp', e);
   for (let step = 0; t < MAX_T; step++) {
     t = step * DT;
     // termina cuando a un bando no le quedan naves grandes (los cazas sueltos no sostienen la batalla, de ningún lado)
-    if (!live('E').some((e) => big(e)) || !live('P').some((e) => big(e))) break;
+    if (pausa || !live('E').some((e) => big(e)) || !live('P').some((e) => big(e))) break;
     // proyectiles que llegan
     for (let i = pending.length - 1; i >= 0; i--)
       if (pending[i].at <= t) {
@@ -598,6 +726,32 @@ export function simulate(rec: NavalRecord, record = false): { result: NavalResul
         const cy = mine.reduce((a, e) => a + e.y, 0) / mine.length;
         const score = (f: Ent) => (f.hp + f.sh) / Math.max(1, f.maxHp + f.maxSh) + Math.hypot(f.x - cx, f.y - cy) / 900 + (f.boarders?.side === s ? 9 : 0);
         focus[s] = foes.reduce((a, f) => (score(f) < score(a) ? f : a)).id;
+        // plan de abordaje
+        const bs = boarderShips(s);
+        const avail = bs.reduce((a, x) => a + Math.floor(x.sq), 0);
+        const cur = plan[s] >= 0 ? ents[plan[s]] : undefined;
+        const engaged = cur && cur.alive && !cur.fled && cur.side !== s && (inside(cur, s) > 0 || flying(s, cur.id) > 0);
+        if (engaged) continue; // no se abandona a los que ya están dentro
+        plan[s] = -1;
+        if (!avail) continue;
+        const hpNow = (x: 'P' | 'E') => live(x).filter((f) => big(f) && !f.hull.civil).reduce((a, f) => a + f.hp, 0);
+        const stage = 1 - hpNow(s === 'P' ? 'E' : 'P') / Math.max(1, hp0[s === 'P' ? 'E' : 'P']);
+        const strong = hpNow(s) >= 1.4 * hpNow(s === 'P' ? 'E' : 'P');
+        const bx = bs.reduce((a, x) => a + x.x, 0) / bs.length;
+        const by = bs.reduce((a, x) => a + x.y, 0) / bs.length;
+        let best: Ent | undefined;
+        let bsc = Infinity;
+        for (const f of foes) {
+          if (f.hull.civil || f.jumped) continue;
+          if (s === 'E' && f.hp > f.maxHp * 0.4) continue; // el enemigo solo remata pecios
+          if (s === 'P' && f.hp < f.maxHp * 0.12 && f.hull.str < 3) continue; // una escolta a punto de estallar no vale el riesgo
+          const late = stage >= 0.45 || (stage >= 0.2 && f.hp <= f.maxHp * 0.55) || strong;
+          const left = need(f, s) * 1.25 - inside(f, s) - flying(s, f.id); // un 25 % de margen por las que caigan
+          if (!late || left > avail) continue;
+          const sc = Math.hypot(f.x - bx, f.y - by) / 300 - f.hull.str / 2.5 + left / avail; // lo más gordo que se pueda tomar
+          if (sc < bsc) ((bsc = sc), (best = f));
+        }
+        if (best) plan[s] = best.id;
       }
     // un paso empiezan unos y el siguiente los otros: ningún bando dispara siempre primero
     for (const e of step % 2 ? [...ents].reverse() : [...ents]) {
@@ -651,7 +805,9 @@ export function simulate(rec: NavalRecord, record = false): { result: NavalResul
         continue;
       }
       // a punto de estallar: el capitán ordena abandonar la nave; las cápsulas salen mientras haya tiempo
-      if (big(e) && !e.hull.civil && e.evac === undefined && e.hp <= e.maxHp * 0.22 && !e.boarders) {
+      // (si su doctrina es retirarse, primero intenta el salto; si ya lo está cargando, solo abandona en el último momento)
+      const tryJump = retAt(e) > 0 && e.speed > 0 && !e.captured && (e.press ?? 0) < 0.5;
+      if (big(e) && !e.hull.civil && e.evac === undefined && e.hp <= e.maxHp * (e.jump !== undefined || tryJump ? 0.08 : 0.22) && !e.boarders) {
         e.evac = t;
         e.podT = t + 0.8; // lo que tardan en llegar a las cápsulas
         ev('abandon', e);
@@ -685,66 +841,103 @@ export function simulate(rec: NavalRecord, record = false): { result: NavalResul
           continue;
         }
         const to = ents[e.boat.to];
-        if (!to?.alive || to.side === e.side) {
+        if (!to?.alive || to.fled || to.side === e.side) {
           e.boat.back = true;
           continue;
         }
         const d = Math.hypot(to.x - e.x, to.y - e.y);
         if (d < to.hull.size + 4) {
-          const garfio = e.side === 'P' && (rec.ours.garfios || home?.pods);
-          if (to.sh > to.maxSh * 0.25 && !garfio) {
-            ev('bounce', to, { by: e.id });
-            e.boat.back = true;
-            continue;
-          }
+          // las lanchas de abordaje atraviesan los escudos: se clavan en el casco
           if (to.boarders && to.boarders.side === e.side) to.boarders.troops += e.boat.troops;
           else if (!to.boarders) {
             to.boarders = { side: e.side, troops: e.boat.troops, elite: e.boat.elite, start: t, crew0: to.crew };
-            to.shOn = false;
-            to.sh = 0;
             ev('board', to, { by: e.parent });
+          } else {
+            // ya hay abordadores del otro bando dentro: se matan entre ellos
+            to.boarders.troops -= e.boat.troops;
+            if (to.boarders.troops < 0) to.boarders = { side: e.side, troops: -to.boarders.troops, elite: e.boat.elite, start: t, crew0: to.crew };
           }
           e.alive = false; // la lancha se queda dentro (no cuenta como baja)
           continue;
         }
         e.x += ((to.x - e.x) / d) * e.speed * DT;
         e.y += ((to.y - e.y) / d) * e.speed * DT;
+        e.h = Math.atan2(to.y - e.y, to.x - e.x);
         continue;
       }
-      // combate a bordo
+      // combate a bordo: la dotación caza a los abordadores poco a poco; mientras, cuantos más hay, menos dispara y se
+      // mueve la nave. Al reunir la masa crítica empieza el asalto al puente.
+      e.press = undefined;
       if (e.boarders) {
         const b = e.boarders;
-        const atk = b.troops * (b.elite ? 1.5 : 1);
-        e.crew -= atk * 0.3 * DT * (0.6 + r() * 0.8);
-        const lost = Math.min(b.troops, Math.max(0, e.crew) * 0.065 * DT * (0.6 + r() * 0.8));
-        b.troops -= lost;
-        if (e.crew <= 0 && b.side === 'E' && e.orig === 'P') {
-          // el enemigo saquea la nave y la deja a la deriva: la pierdes, pero no pelea para ellos
-          e.boarders = undefined;
-          ev('capture', e, { side: 'E' });
-          e.alive = false;
-          continue;
-        }
-        if (e.crew <= 0) {
-          e.side = b.side;
-          e.captured = e.side !== e.orig;
-          e.crew = b.troops * 1.5 + 1;
-          e.sq = b.troops; // los supervivientes se quedan a bordo como dotación de presa
-          e.cap = Math.max(e.cap, e.hull.size * 0.4);
-          e.boarders = undefined;
-          e.orden = 'avance';
-          // destrozada por dentro y con una dotación de presa: medio casco y armas a medio gas
-          e.hp = Math.min(e.hp, e.maxHp * 0.5);
-          for (const w of e.weapons) w.dmg *= 0.55;
-          e.shCd = 3;
-          ev('capture', e, { side: e.side });
-          continue;
-        }
+        b.troops -= crewEff(e) * 0.012 * DT * (0.6 + r() * 0.8);
         if (b.troops <= 0.05) {
           e.boarders = undefined;
-          e.shCd = 2;
           ev('repel', e);
+        } else {
+          const p = b.troops / Math.max(0.5, need(e, b.side));
+          e.press = p;
+          if (p >= 1) {
+            const done = rec.asaltos?.find((a) => a.e === e.id);
+            if (b.side === 'P' && !done && opts.pause) {
+              pausa = { e: e.id, t: Math.round(t * 10) / 10, name: e.name, str: e.hull.str, hp: Math.round((e.hp / e.maxHp) * 100) / 100, troops: Math.round(b.troops * 10) / 10, need: Math.round(need(e, 'P') * 10) / 10, elite: b.elite };
+              ev('asalto', e);
+              break;
+            }
+            const roll = r();
+            nAsaltos++;
+            ev('asalto', e);
+            const won = done ? done.r !== 'E' : roll < winOdds(p, b.elite);
+            if (b.side === 'E' && e.orig === 'P') {
+              if (won) {
+                // el enemigo saquea la nave y la deja a la deriva: la pierdes, pero no pelea para ellos
+                e.boarders = undefined;
+                ev('capture', e, { side: 'E' });
+                e.alive = false;
+                continue;
+              }
+            } else if (won) {
+              const salto = done ? done.r === 'salto' : e.hp < e.maxHp * 0.2; // muy dañada: mejor sacarla de aquí
+              e.side = b.side;
+              e.captured = e.side !== e.orig;
+              e.boarders = undefined;
+              ev('capture', e, { side: e.side });
+              if (salto) {
+                // salto interestelar: la nave sale de la batalla y no vuelve, ni las escuadras que la tomaron
+                e.fled = true;
+                e.jumped = true;
+                e.sq = 0;
+                ev('salto', e);
+                continue;
+              }
+              e.crew = b.troops * 1.5 + 1;
+              e.sq = b.troops * 0.6; // dotación de presa
+              e.cap = Math.max(e.cap, e.hull.size * 0.4);
+              e.orden = 'avance';
+              e.jump = undefined;
+              e.hp = Math.min(e.hp, e.maxHp * 0.5);
+              for (const w of e.weapons) w.dmg *= 0.55;
+              e.shCd = 3;
+              continue;
+            }
+            // el asalto fracasa: los abordadores caen y la dotación queda mermada
+            e.boarders = undefined;
+            e.crew *= 0.75;
+            ev('repel', e);
+          }
         }
+      }
+      // retirada: por debajo del umbral, la nave carga el salto al hiperespacio (si la derriban antes, mala suerte)
+      if (big(e) && !e.hull.civil && e.speed > 0 && e.jump === undefined && e.evac === undefined && !e.captured && retAt(e) > 0 && e.hp <= e.maxHp * retAt(e) && (e.press ?? 0) < 0.5) {
+        e.jump0 = t;
+        e.jump = t + 4 + e.hull.size * 0.25;
+        ev('jumpStart', e);
+      }
+      if (e.jump !== undefined && t >= e.jump) {
+        e.fled = true;
+        e.jumped = true;
+        ev('salto', e);
+        continue;
       }
       const foes = live(enemy).filter((f) => !f.pod);
       // los civiles huyen hacia su borde
@@ -769,21 +962,43 @@ export function simulate(rec: NavalRecord, record = false): { result: NavalResul
         }
       };
       const civ = live(e.side).filter((x) => x.hull.civil);
+      const mineBig = live(e.side).filter((x) => big(x) && !x.hull.civil && !x.hull.escolta && x !== e);
       const abordar = e.orden === 'abordar' && e.sq >= 1 && !e.fighter && e.evac === undefined;
-      const asalto = (abordar || (e.raider && e.sq >= 1 && e.evac === undefined)) && !e.fighter;
+      const asalto = (abordar || (e.raider && e.sq >= 1 && e.evac === undefined)) && !e.fighter && e.jump === undefined;
+      const presaP = asalto && plan[e.side] >= 0 ? ents[plan[e.side]] : undefined;
       const fc = focus[e.side] >= 0 ? ents[focus[e.side]] : undefined;
-      if (e.orden === 'concentrar' && fc?.alive && !fc.fled && fc.side === enemy && fc.boarders?.side !== e.side) tgt = fc;
+      // pantalla: la escolta que tiene asignada (la nave grande propia más cercana)
+      const lineBig = mineBig.filter((x) => x.orden !== 'abordar' && !x.raider);
+      const nearest = (l: Ent[]) => (l.length ? l.reduce((a, x) => (Math.hypot(x.x - e.x, x.y - e.y) < Math.hypot(a.x - e.x, a.y - e.y) ? x : a)) : undefined);
+      const guard = e.orden === 'pantalla' ? nearest(mineBig) : undefined;
+      // naves de asalto sin presa todavía: esperan detrás de la línea, a cubierto, disparando a lo que llegue
+      const shelter = asalto && e.orden === 'abordar' && plan[e.side] < 0 ? nearest(lineBig) : undefined;
+      const dps = e.weapons.reduce((a, w) => a + w.dmg / w.cd, 0) || 1;
+      if (presaP?.alive && !presaP.fled && presaP.side === enemy) tgt = presaP;
+      else if (e.orden === 'concentrar' && fc?.alive && !fc.fled && fc.side === enemy && fc.boarders?.side !== e.side) tgt = fc;
       else if (e.orden === 'escolta' && civ.length) pickFrom(foes, civ.reduce((a, x) => a + x.x, 0) / civ.length, civ.reduce((a, x) => a + x.y, 0) / civ.length);
-      else if (abordar) {
-        // presa: la que de verdad se puede tomar (dotación pequeña para las escuadras que lleva, tocada, cerca);
-        // si ya hay escuadras propias dentro, refuerzos
+      else if (e.orden === 'pantalla') {
+        // primero los cazas, bombarderos y lanchas que se acercan a la flota; si no hay, lo que tenga más cerca
+        const ox = guard?.x ?? e.x;
+        const oy = guard?.y ?? e.y;
+        const air = foes.filter((f) => (f.fighter || f.boat) && Math.hypot(f.x - ox, f.y - oy) < 320);
+        if (air.length) tgt = air.reduce((a, f) => (Math.hypot(f.x - e.x, f.y - e.y) < Math.hypot(a.x - e.x, a.y - e.y) ? f : a));
+        else pickFrom(foes.filter(big), e.x, e.y);
+      } else if (!e.fighter) {
+        // naves de línea: lo que pueden rematar, los portanaves y naves de asalto, lo que huye; sin perseguir cazas
         const score = (f: Ent) =>
-          Math.hypot(f.x - e.x, f.y - e.y) / 120 + (f.crew / (e.sq * 1.5 + 1)) * 2.5 - (1 - f.hp / f.maxHp) * 2 - (f.boarders?.side === e.side ? 3 : 0);
-        const cands = foes.filter(big);
-        if (cands.length) tgt = cands.reduce((a2, f) => (score(f) < score(a2) ? f : a2));
+          Math.hypot(f.x - e.x, f.y - e.y) / 260 +
+          (f.hp + f.sh) / (dps * 10) -
+          (f.hangar > 0 ? 0.25 : 0) -
+          (f.jump !== undefined ? 0.5 : 0) +
+          (f.fighter || f.boat ? 6 : 0) +
+          (f.boarders?.side === e.side ? 50 : 0) -
+          (f.id === e.tg ? 0.3 : 0); // no cambia de blanco por poca cosa
+        if (foes.length) tgt = foes.reduce((a, f) => (score(f) < score(a) ? f : a));
       }
       if (!tgt) pickFrom(foes, e.x, e.y);
       if (!tgt) continue;
+      e.tg = (tgt as Ent).id;
       tgt = tgt as Ent;
       const dist = Math.hypot(tgt.x - e.x, tgt.y - e.y);
       // a qué distancia quiere pelear: la de sus andanadas (si no tiene, la de sus otras armas)
@@ -793,7 +1008,7 @@ export function simulate(rec: NavalRecord, record = false): { result: NavalResul
       let want = e.fighter ? 25 : Math.min(...rs) * 0.8;
       if (e.orden === 'distancia') want = Math.max(...rs) * 0.95;
       else if (e.orden === 'quemarropa') want = 55;
-      else if (abordar) want = 120;
+      else if (presaP) want = 140;
       if (e.speed > 0 && e.fighter) {
         // los cazas persiguen como siempre
         const dx = (tgt.x - e.x) / (dist || 1);
@@ -812,7 +1027,35 @@ export function simulate(rec: NavalRecord, record = false): { result: NavalResul
         const fl = e.flank ?? 1;
         let des: number;
         let thr = 1;
-        if (e.orden === 'escolta' && civ.length) {
+        if (e.jump !== undefined) {
+          // cargando el salto: se aleja de la pelea
+          const nf = foes.filter(big).reduce((a2, f) => (Math.hypot(f.x - e.x, f.y - e.y) < Math.hypot(a2.x - e.x, a2.y - e.y) ? f : a2), tgt);
+          des = Math.atan2(e.y - nf.y, e.x - nf.x);
+          thr = 0.8;
+        } else if (e.orden === 'pantalla' && guard) {
+          // pantalla: por delante de su nave grande, entre ella y el enemigo, un poco abierta
+          const ecx = foes.reduce((a2, f) => a2 + f.x, 0) / foes.length;
+          const ecy = foes.reduce((a2, f) => a2 + f.y, 0) / foes.length;
+          const gd0 = Math.hypot(ecx - guard.x, ecy - guard.y) || 1;
+          const ux = (ecx - guard.x) / gd0;
+          const uy = (ecy - guard.y) / gd0;
+          const gx = guard.x + ux * 35 - uy * fl * 62 - e.x;
+          const gy = guard.y + uy * 35 + ux * fl * 62 - e.y;
+          const gd = Math.hypot(gx, gy);
+          des = gd > 30 ? Math.atan2(gy, gx) : dist < 260 ? brg + (fl * Math.PI) / 2 : Math.atan2(uy, ux);
+          thr = gd > 30 ? Math.min(1, gd / 60) : 0.35;
+        } else if (shelter) {
+          const ecx = foes.reduce((a2, f) => a2 + f.x, 0) / foes.length;
+          const ecy = foes.reduce((a2, f) => a2 + f.y, 0) / foes.length;
+          const gd0 = Math.hypot(ecx - shelter.x, ecy - shelter.y) || 1;
+          const ux = (ecx - shelter.x) / gd0;
+          const uy = (ecy - shelter.y) / gd0;
+          const gx = shelter.x - ux * 130 - uy * fl * 30 - e.x;
+          const gy = shelter.y - uy * 130 + ux * fl * 30 - e.y;
+          const gd = Math.hypot(gx, gy);
+          des = gd > 30 ? Math.atan2(gy, gx) : Math.atan2(uy, ux) + (fl * Math.PI) / 2;
+          thr = gd > 30 ? Math.min(1, gd / 60) : 0.3;
+        } else if (e.orden === 'escolta' && civ.length) {
           const cx = civ.reduce((a2, x) => a2 + x.x, 0) / civ.length;
           const cy = civ.reduce((a2, x) => a2 + x.y, 0) / civ.length;
           const gx = cx + (tgt.x - cx) * 0.35 - e.x;
@@ -830,7 +1073,8 @@ export function simulate(rec: NavalRecord, record = false): { result: NavalResul
         const turnRate = Math.max(0.35, Math.min(1.5, 2.1 - e.hull.size * 0.09)) * e.agil;
         const dh = wrapA(des - e.h);
         e.h = wrapA(e.h + Math.max(-turnRate * DT, Math.min(turnRate * DT, dh)));
-        const v = e.speed * thr;
+        // abordada: con muchos intrusos dentro, los motores apenas responden
+        const v = e.speed * thr * ((e.press ?? 0) >= 0.5 ? 0.2 : 1);
         e.vx += (Math.cos(e.h) * v - e.vx) * 0.25;
         e.vy += (Math.sin(e.h) * v - e.vy) * 0.25;
         e.x += e.vx * DT;
@@ -838,28 +1082,31 @@ export function simulate(rec: NavalRecord, record = false): { result: NavalResul
       } else e.h = Math.atan2(tgt.y - e.y, tgt.x - e.x) + (e.flank ?? 1) * (Math.PI / 2); // plataformas: de costado al blanco
       e.y = Math.max(-340, Math.min(340, e.y));
       e.x = Math.max(-780, Math.min(780, e.x));
-      // lanchas de abordaje
+      // lanchas de abordaje: solo hacia la presa del plan, y sin mandar más de las que hacen falta
       e.boardCd -= DT;
-      const garfioYa = e.side === 'P' && (rec.ours.garfios || e.pods);
-      // el enemigo solo aborda naves ya destrozadas (remata pecios): así un combate igualado sigue igualado
-      const presa = e.side === 'P' || tgt.hp <= tgt.maxHp * 0.4;
-      if (asalto && presa && big(tgt) && dist < 280 && e.boardCd <= 0 && (garfioYa || tgt.sh <= tgt.maxSh * 0.4 || tgt.boarders?.side === e.side)) {
-        const n = Math.min(BOAT_TROOPS, Math.floor(e.sq));
-        e.sq -= n;
-        e.boardCd = e.pods ? 3.5 : 5;
-        const bh: HullDef = { get name() { return L('Lancha de abordaje', 'Boarding craft'); }, hp: 8, shield: 0, energy: 0, speed: 150, size: 3, weapons: [], str: 0 };
-        ents.push({ id: nextId++, side: e.side, orig: e.side, name: bh.name, cls: 'lancha', hull: bh, hp: 8, maxHp: 8, sh: 0, maxSh: 0, shOn: false, shCd: 0, en: 0, maxEn: 0, x: e.x, y: e.y, vx: 0, vy: 0, speed: 150, ev: 0.35, weapons: [], orden: 'avance', boat: { to: tgt.id, troops: n, elite: elite[e.side] }, parent: e.id, hangar: 0, launchT: 0, boardCd: 0, pods: false, crew: 0, alive: true, fled: false, dmgK: 1, agil: 2, flank: e.flank, h: e.h, sq: 0, cap: 0 });
-        ev('launch', e, { by: tgt.id });
+      if (asalto && presaP && tgt === presaP && dist < 300 && e.boardCd <= 0) {
+        const left = need(presaP, e.side) * 1.25 - inside(presaP, e.side) - flying(e.side, presaP.id);
+        const n = Math.min(BOAT_TROOPS, Math.floor(e.sq), Math.max(1, Math.ceil(left)));
+        if (left > 0 && n >= 1) {
+          e.sq -= n;
+          e.boardCd = 2.5;
+          const tough = e.side === 'P' && (rec.ours.garfios || e.pods);
+          const bh: HullDef = { get name() { return L('Lancha de abordaje', 'Boarding craft'); }, hp: tough ? 12 : 8, shield: 0, energy: 0, speed: tough ? 140 : 110, size: 3, weapons: [], str: 0 };
+          ents.push({ id: nextId++, side: e.side, orig: e.side, name: bh.name, cls: 'lancha', hull: bh, hp: bh.hp, maxHp: bh.hp, sh: 0, maxSh: 0, shOn: false, shCd: 0, en: 0, maxEn: 0, x: e.x, y: e.y, vx: 0, vy: 0, speed: bh.speed, ev: 0.3, weapons: [], orden: 'avance', boat: { to: presaP.id, troops: n, elite: elite[e.side] }, parent: e.id, hangar: 0, launchT: 0, boardCd: 0, pods: false, crew: 0, alive: true, fled: false, dmgK: 1, agil: 2, flank: e.flank, h: e.h, sq: 0, cap: 0 });
+          ev('launch', e, { by: presaP.id });
+        }
       }
       // hangar: lanza cazas
-      if (e.hangar > 0 && t >= e.launchT) {
+      const jammed = (e.press ?? 0) >= 0.5; // con media nave tomada no se dispara ni se lanza nada
+      if (e.hangar > 0 && t >= e.launchT && !jammed) {
         e.hangar -= 1;
         e.launchT = t + 1.5;
         const fh: HullDef = { get name() { return L('Caza', 'Fighter'); }, hp: 7, shield: 0, energy: 0, speed: 120, size: 3, weapons: [{ kind: 'caza', dmg: 1.6, range: 40, cd: 0.6 }], str: 0 };
         ents.push({ id: nextId++, side: e.side, orig: e.side, name: fh.name, cls: 'caza', hull: fh, hp: 7, maxHp: 7, sh: 0, maxSh: 0, shOn: false, shCd: 0, en: 0, maxEn: 0, x: e.x, y: e.y, vx: 0, vy: 0, speed: 120, ev: 0.3, weapons: fh.weapons.map((w) => ({ ...w, t: 0.3 })), orden: 'avance', fighter: true, parent: e.id, hangar: 0, launchT: 0, boardCd: 0, pods: false, crew: 0, alive: true, fled: false, dmgK: 1, agil: e.agil, flank: (e.hangar % 2) * 2 - 1, h: e.h, sq: 0, cap: 0 });
       }
       // armas (a bordo hay tiros por los pasillos: disparan más despacio)
-      const chaos = e.boarders ? 1.5 : 1;
+      if (jammed) continue;
+      const chaos = (1 + 2 * (e.press ?? 0)) * (e.jump !== undefined ? 1.5 : 1);
       // FUEGO PROHIBIDO: nadie dispara a una nave en la que luchan sus propias escuadras. Cada arma dispara al blanco
       // si lo tiene en su arco; si no, al enemigo más cercano que sí tenga en su arco y a tiro.
       const ok = (f: Ent) => f.alive && f.boarders?.side !== e.side;
@@ -873,7 +1120,8 @@ export function simulate(rec: NavalRecord, record = false): { result: NavalResul
         let dist = 0;
         if (ok(tgt) && fits(tgt, Math.hypot(tgt.x - e.x, tgt.y - e.y))) ((wt = tgt), (dist = Math.hypot(tgt.x - e.x, tgt.y - e.y)));
         else {
-          const c = near.find((x) => (x.f.fighter || x.f.boat ? !!e.fighter || w.kind === 'lanza' : true) && fits(x.f, x.d));
+          // a cazas y lanchas solo les tiran los cazas, las torretas de energía y las escoltas (defensa de punto)
+          const c = near.find((x) => (x.f.fighter || x.f.boat ? !!e.fighter || !!e.hull.escolta || w.kind === 'lanza' : true) && fits(x.f, x.d));
           if (c) ((wt = c.f), (dist = c.d));
         }
         if (!wt) {
@@ -887,7 +1135,8 @@ export function simulate(rec: NavalRecord, record = false): { result: NavalResul
         }
         w.t = w.cd * chaos * (0.9 + r() * 0.2);
         const far = w.kind === 'cinetico' ? (dist / w.range) * 0.3 : w.kind === 'misil' ? 0 : (dist / w.range) * 0.12;
-        const hit = r() < Math.max(0.15, 0.8 + (e.side === 'P' ? (rec.ours.tech?.hit ?? 0) / 100 : 0) - tgt2.ev - far);
+        const pd = e.hull.escolta && (tgt2.fighter || tgt2.boat) ? 0.3 : 0; // las escoltas están hechas para esto
+        const hit = r() < Math.max(0.15, 0.8 + pd + (e.side === 'P' ? (rec.ours.tech?.hit ?? 0) / 100 : 0) - tgt2.ev - far);
         const close = e.orden === 'quemarropa' && dist < 140 && (w.kind === 'cinetico' || w.kind === 'lanza') ? 1.25 : 1;
         const dmg = w.dmg * close;
         const v = SPEED[w.kind];
@@ -909,8 +1158,8 @@ export function simulate(rec: NavalRecord, record = false): { result: NavalResul
   if (record) snap(t + DT);
   const origP = ents.filter((e) => e.orig === 'P' && big(e));
   const origE = ents.filter((e) => e.orig === 'E' && big(e));
-  const pAlive = ents.filter((e) => e.side === 'P' && big(e) && e.alive && !e.hull.civil);
-  const eAlive = ents.filter((e) => e.side === 'E' && big(e) && e.alive);
+  const pAlive = ents.filter((e) => e.side === 'P' && big(e) && e.alive && !e.fled && !e.hull.civil);
+  const eAlive = ents.filter((e) => e.side === 'E' && big(e) && e.alive && !e.fled);
   let winner: NavalResult['winner'] = null;
   if (!eAlive.length) winner = 'P';
   else if (!pAlive.length) winner = 'E';
@@ -918,19 +1167,20 @@ export function simulate(rec: NavalRecord, record = false): { result: NavalResul
     // tiempo agotado: se retira quien ha perdido más
     const frac = (s: 'P' | 'E') => {
       const l = ents.filter((e) => e.orig === s && big(e));
-      return l.reduce((a, e) => a + (e.alive && e.side === s ? e.hp : 0), 0) / Math.max(1, l.reduce((a, e) => a + e.maxHp, 0));
+      return l.reduce((a, e) => a + (e.alive && !e.fled && e.side === s ? e.hp : 0), 0) / Math.max(1, l.reduce((a, e) => a + e.maxHp, 0));
     };
     winner = frac('P') >= frac('E') ? 'P' : 'E';
   }
   // escuadras: siguen vivas las de tus naves a flote (y las capturadas); si ganas, recoges las cápsulas a la deriva y
   // las lanchas en vuelo. Las que estaban a bordo de una nave que estalló, o abordando cuando acabó, se pierden.
-  const aboard = ents.filter((e) => e.alive && e.side === 'P' && big(e)).reduce((a, e) => a + e.sq, 0);
+  const aboard = ents.filter((e) => e.alive && e.side === 'P' && big(e) && !(e.captured && e.jumped)).reduce((a, e) => a + e.sq, 0);
   const floating = ents.filter((e) => e.alive && e.side === 'P' && (e.pod || e.boat)).reduce((a, e) => a + (e.pod?.troops ?? (e.boat?.back ? e.boat.troops : 0)), 0);
   const rescued = winner === 'P' ? ents.filter((e) => e.alive && e.side === 'P' && e.pod?.drift).reduce((a, e) => a + e.pod!.troops, 0) : 0;
   const troopsLostP = Math.max(0, (rec.ours.troops ?? 0) - aboard - (winner === 'P' ? floating : 0));
   const lostP: Record<string, number> = {};
   for (const e of origP) if (!e.alive || e.side !== 'P') lostP[e.cls] = (lostP[e.cls] ?? 0) + 1;
   const takenE = origE.filter((e) => e.side === 'P');
+  const taken = takenE.filter((e) => e.alive && !e.fled);
   const result: NavalResult = {
     winner,
     lostP,
@@ -938,9 +1188,12 @@ export function simulate(rec: NavalRecord, record = false): { result: NavalResul
     fled: origP.filter((e) => e.fled).length,
     survivorsE: origE.filter((e) => e.alive && e.side === 'E').length,
     ...(takenE.length ? { captured: takenE.length, capturedStr: takenE.reduce((a, e) => a + e.hull.str, 0) } : {}),
-    ...(takenE.some((e) => e.alive) ? { taken: takenE.filter((e) => e.alive).map((e) => ({ name: e.name, str: e.hull.str, mobile: e.hull.speed > 0 })) } : {}),
+    ...(taken.length ? { taken: taken.map((e) => ({ name: e.name, str: e.hull.str, mobile: e.hull.speed > 0 })) } : {}),
+    ...(origP.some((e) => e.jumped && e.side === 'P') ? { jumpedP: origP.filter((e) => e.jumped && e.side === 'P').length } : {}),
+    ...(origE.some((e) => e.jumped && e.side === 'E') ? { jumpedE: origE.filter((e) => e.jumped && e.side === 'E').length } : {}),
+    ...(nAsaltos ? { asaltos: nAsaltos } : {}),
     ...(troopsLostP >= 0.5 ? { troopsLost: Math.min(rec.ours.troops ?? 0, Math.round(troopsLostP)) } : {}),
     ...(rescued >= 0.5 ? { rescued: Math.round(rescued) } : {}),
   };
-  return { result, frames, shots, evs, ents };
+  return { result, frames, shots, evs, ents, ...(pausa ? { pausa } : {}) };
 }

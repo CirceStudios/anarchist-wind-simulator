@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { L, useLang } from '../i18n';
 import { save, type GState } from './galaxia/estado';
 import { fl, type Fleet, type ShipCls } from './galaxia/flotas';
-import { HULLS, ORDEN_INFO, ORDEN_LIST, type Orden } from './galaxia/naval';
+import { FORMACION_INFO, FORMACION_LIST, HULLS, ORDEN_INFO, ORDEN_LIST, RETIRADA_INFO, RETIRADA_LIST, type Orden } from './galaxia/naval';
 
 export default function OrdenesNaval({ g, f, compact = false }: { g: GState; f: Fleet; compact?: boolean }) {
   useLang();
@@ -14,20 +14,22 @@ export default function OrdenesNaval({ g, f, compact = false }: { g: GState; f: 
   const combat = (Object.entries(live.ships) as [ShipCls, number][]).filter(([c, n]) => n && !HULLS[c].civil);
   if (!combat.length) return null;
   const all = live.orden ?? 'avance';
+  // con «Atacar» para toda la flota, las corbetas cubren a las grandes (pantalla) salvo que les mandes otra cosa
+  const def = (c: ShipCls): Orden => (all === 'avance' && HULLS[c].escolta ? 'pantalla' : all);
   const set = (o: Orden, c?: ShipCls) => {
     if (c) {
       const next = { ...(live.ordenes ?? {}) };
-      if (o === all) delete next[c];
+      if (o === def(c)) delete next[c];
       else next[c] = o;
       live.ordenes = next;
     } else {
       live.orden = o;
-      if (live.ordenes) for (const k of Object.keys(live.ordenes) as ShipCls[]) if (live.ordenes[k] === o) delete live.ordenes[k];
+      if (live.ordenes) for (const k of Object.keys(live.ordenes) as ShipCls[]) if (live.ordenes[k] === def(k)) delete live.ordenes[k];
     }
     save();
     bump((x) => x + 1);
   };
-  const boarders = combat.some(([c]) => (live.ordenes?.[c] ?? all) === 'abordar');
+  const boarders = combat.some(([c]) => (live.ordenes?.[c] ?? def(c)) === 'abordar');
   return (
     <div className="space-y-1 rounded-lg border border-red-700/40 bg-red-950/20 p-1.5 text-[12px]">
       <button onClick={() => setOpen((x) => !x)} className="flex w-full items-center gap-2 text-left">
@@ -54,7 +56,7 @@ export default function OrdenesNaval({ g, f, compact = false }: { g: GState; f: 
           {combat.length > 1 && (
             <div className="space-y-0.5 pt-0.5">
               {combat.map(([c, n]) => {
-                const o = live.ordenes?.[c] ?? all;
+                const o = live.ordenes?.[c] ?? def(c);
                 return (
                   <div key={c} className="flex items-center gap-1.5 text-[11px]">
                     <span className="flex-1 truncate text-slate-300">
@@ -72,10 +74,35 @@ export default function OrdenesNaval({ g, f, compact = false }: { g: GState; f: 
               })}
             </div>
           )}
+          <div className="grid grid-cols-2 gap-1 pt-1 text-[11px]">
+            <label className="flex flex-col gap-0.5" title={FORMACION_INFO[live.formacion ?? 'pantalla'].text}>
+              <span className="text-[10px] uppercase tracking-wider text-slate-400">{L('Formación', 'Formation')}</span>
+              <select value={live.formacion ?? 'pantalla'} onChange={(e) => ((live.formacion = e.target.value as typeof live.formacion), save(), bump((x) => x + 1))} className="rounded border border-white/10 bg-black/60 px-1 text-slate-100">
+                {FORMACION_LIST.map((x) => (
+                  <option key={x} value={x}>
+                    {FORMACION_INFO[x].sign} {FORMACION_INFO[x].name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-0.5" title={RETIRADA_INFO[live.retirada ?? 'nunca'].text}>
+              <span className="text-[10px] uppercase tracking-wider text-slate-400">{L('Retirada al hiperespacio', 'Warp retreat')}</span>
+              <select value={live.retirada ?? 'nunca'} onChange={(e) => ((live.retirada = e.target.value as typeof live.retirada), save(), bump((x) => x + 1))} className="rounded border border-white/10 bg-black/60 px-1 text-slate-100">
+                {RETIRADA_LIST.map((x) => (
+                  <option key={x} value={x}>
+                    {RETIRADA_INFO[x].sign} {RETIRADA_INFO[x].name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="text-[10px] text-slate-500">
+            {FORMACION_INFO[live.formacion ?? 'pantalla'].text} {RETIRADA_INFO[live.retirada ?? 'nunca'].text}
+          </div>
           {boarders && (
             <div className={`text-[11px] ${live.troops ? 'text-amber-200' : 'text-red-300'}`}>
               {live.troops
-                ? L(`⚔ ${live.troops} escuadras listas para el abordaje${live.legion ? ' (con la legión: élite)' : ''}${live.pir?.includes('garfios') ? ' · garfios: entran aunque haya escudos' : ''}.`, `⚔ ${live.troops} squads ready to board${live.legion ? ' (with the legion: elite)' : ''}${live.pir?.includes('garfios') ? ' · grapples: they get in through shields' : ''}.`)
+                ? L(`⚔ ${live.troops} escuadras listas para el abordaje${live.legion ? ' (con la legión: élite)' : ''}${live.pir?.includes('garfios') ? ' · garfios: lanchas más rápidas y duras' : ''}. Atraviesan escudos, pero la defensa enemiga las derriba en vuelo; las naves se coordinan y solo asaltan lo que pueden tomar.`, `⚔ ${live.troops} squads ready to board${live.legion ? ' (with the legion: elite)' : ''}${live.pir?.includes('garfios') ? ' · grapples: faster, tougher craft' : ''}. They pierce shields but enemy defences shoot them down in flight; ships coordinate and only assault what they can take.`)
                 : L('⚠ Sin escuadras a bordo: no podrán abordar y atacarán sin más. Embarca tropas.', '⚠ No squads aboard: they cannot board and will simply attack. Embark troops.')}
             </div>
           )}

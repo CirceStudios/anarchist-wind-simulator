@@ -188,6 +188,8 @@ import {
   prizeOf,
   patrolFor,
   BOTIN,
+  NAVAL,
+  navalOf,
   circeBoardings,
   type BKind,
   type BMode,
@@ -3002,7 +3004,7 @@ function BattlePrep({
       <div className="max-h-[90vh] w-[min(640px,100%)] overflow-y-auto rounded-xl border border-red-700/50 bg-[#140A0B] p-4 text-[13px]" onClick={(e) => e.stopPropagation()}>
         <div className="font-display text-lg font-bold uppercase tracking-wider text-red-300">{battleTitle(kind)}</div>
         <div className="text-slate-400">
-          {kind === 'asalto' ? galaxy(g).byId[f.at].name : cap ? cap.name : p ? PATROL_NAME[p.fac] : ''} · {FAC_LABEL[force.faction] ?? force.faction} · {L('mapa:', 'map:')} {force.map}
+          {kind === 'asalto' ? galaxy(g).byId[f.at].name : cap ? cap.name : navalOf(g, patrol)?.pausa ? `${navalOf(g, patrol)!.pausa!.name} · ${L('en plena batalla naval', 'mid-battle')}` : p ? PATROL_NAME[p.fac] : ''} · {FAC_LABEL[force.faction] ?? force.faction} · {L('mapa:', 'map:')} {force.map}
         </div>
         {force.tier && (
           <div className="mt-1 flex flex-wrap gap-1 text-[11px]">
@@ -3307,6 +3309,15 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
   const [aim, setAim] = useState<{ id: string; kind: 'move' | 'convoy'; a?: string } | null>(null);
   const [prep, setPrep] = useState<{ kind: BKind; fleet: string; patrol?: string } | null>(null);
   const [viewNaval, setViewNaval] = useState<NavalRecord | null>(null);
+  const [navFrom, setNavFrom] = useState<number | undefined>(undefined);
+  // al volver del tablero tras un asalto en plena batalla naval, la batalla sigue donde se quedó
+  useEffect(() => {
+    const id = fl(g).navalReplay;
+    if (!id) return;
+    fl(g).navalReplay = undefined;
+    const r = fl(g).naval?.find((x) => x.id === id);
+    if (r) (setNavFrom(r.resumeAt), setViewNaval({ ...r }));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [intro, setIntro] = useState(false);
   const [empireo, setEmpireo] = useState(false);
   const [gobierno, setGobierno] = useState(false);
@@ -3638,13 +3649,37 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
       )}
       {viewNaval && (
         <NavalViewer
-          key={viewNaval.id}
+          key={`${viewNaval.id}-${viewNaval.asaltos?.length ?? 0}`}
           rec={viewNaval}
+          from={navFrom}
           onClose={() => {
             const [next, ...rest] = navQ;
             setNavQ(rest);
+            setNavFrom(undefined);
             setViewNaval(next ?? null);
           }}
+          onAsalto={
+            viewNaval.pausa && viewNaval.ours.fid && fleetById(g, viewNaval.ours.fid)
+              ? (how, salto) => {
+                  const r = viewNaval;
+                  const fid = r.ours.fid!;
+                  const key = NAVAL + r.id + (salto ? '!' : '');
+                  if (how === 'tablero') {
+                    // a elegir unidades y modo (tú, 2 contra 2, película de Circe o al instante); la batalla espera
+                    setViewNaval(null);
+                    setPrep({ kind: 'abordaje', fleet: fid, patrol: key });
+                    return;
+                  }
+                  const f = fleetById(g, fid)!;
+                  const army = legionArmy(g, f).filter((id) => !isFallen(id)).concat(armyPool().filter((id) => !isFallen(id))).filter((id, i, a) => a.indexOf(id) === i).slice(0, maxArmy(f));
+                  const res = prepareBattle('abordaje', fid, army, 'instante', key);
+                  setNotes([...(res.notes ?? []), ...(res.error ? [res.error] : [])]);
+                  fl(g).navalReplay = undefined;
+                  const nr = fl(g).naval?.find((x) => x.id === r.id);
+                  if (nr) (setNavFrom(nr.resumeAt), setViewNaval({ ...nr }));
+                }
+              : undefined
+          }
         />
       )}
       {!tour && !sys && !fleet && !lane && <PrimerosPasos g={g} onNotes={(n) => setNotes(n)} />}

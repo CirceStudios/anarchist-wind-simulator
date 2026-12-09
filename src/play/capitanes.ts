@@ -39,9 +39,11 @@ export function moments(rec: NavalRecord, evs: NavalEv[], ents: Ent[]): Mom[] {
     else if (e.k === 'repel') out.push({ t: e.t, side: ours ? 'P' : 'E', kind: 'rechazo', ship: name(e.id) });
     else if (e.k === 'boom') out.push({ t: e.t, side: ours ? 'P' : 'E', kind: 'perdida', ship: name(e.id) });
     else if (e.k === 'abandon') out.push({ t: e.t, side: ents[e.id]?.side === 'P' ? 'P' : 'E', kind: 'abandonar', ship: name(e.id) });
+    else if (e.k === 'asalto') out.push({ t: e.t, side: ours ? 'E' : 'P', kind: 'asalto', ship: name(e.id) });
+    else if (e.k === 'jumpStart') out.push({ t: e.t, side: ours ? 'P' : 'E', kind: 'salto', ship: name(e.id) });
   }
   // prioridad: capturas y pérdidas antes que escudos; como mucho uno cada 3 s
-  const pri = (k: string) => (k.startsWith('inicio') ? 0 : k === 'abandonar' || k === 'captura' ? 1 : k === 'perdida' ? 1.5 : k === 'lanchas' || k === 'intrusos' ? 2 : 3);
+  const pri = (k: string) => (k.startsWith('inicio') ? 0 : k === 'abandonar' || k === 'captura' || k === 'asalto' ? 1 : k === 'perdida' ? 1.5 : k === 'lanchas' || k === 'intrusos' ? 2 : 3);
   const pick: Mom[] = [];
   for (const m of [...out].sort((a, b) => pri(a.kind) - pri(b.kind) || a.t - b.t)) {
     if (pick.length >= 10) break;
@@ -59,6 +61,7 @@ const INICIO: Record<Orden, () => string> = {
   abordar: () => L('¡Preparad las cápsulas de abordaje! ¡Que la infantería de choque se gane el botín!', 'Ready the boarding pods! Let the shock troops earn their plunder!'),
   escolta: () => L('Cerrad filas alrededor de los civiles. Ni un disparo llega a los cargueros.', 'Close ranks around the civilians. Not one shot reaches the freighters.'),
   concentrar: () => L('Todas las baterías sobre el blanco marcado. Fuego concentrado, ¡ya!', 'All batteries on the marked target. Concentrated fire, now!'),
+  pantalla: () => L('Corbetas, cerrad la pantalla. Ni un caza ni una lancha toca a las naves grandes.', 'Corvettes, close the screen. Not one fighter or boat touches the capital ships.'),
   escudos: () => L('¡Toda la energía a los escudos principales! Aguantamos y luego mordemos.', 'All power to the main shields! We hold, then we bite.'),
 };
 const FOE_INICIO: Record<string, () => string> = {
@@ -86,6 +89,14 @@ function reserva(m: Mom, fac: string): string {
       return P ? L(`¡El puente de la ${s} es nuestro! ¡Izad la bandera negra!`, `The bridge of the ${s} is ours! Raise the black flag!`) : L(`¡La ${s} es nuestra! ¡Que no quede uno de esos piratas vivo!`, `The ${s} is ours! Leave none of those pirates alive!`);
     case 'rechazo':
       return P ? L(`Abordaje rechazado en la ${s}. Limpiad los pasillos.`, `Boarding repelled on the ${s}. Clear the corridors.`) : L('¡Nos han echado a patadas! ¡Reagrupad las escuadras!', 'They’ve kicked us out! Regroup the squads!');
+    case 'asalto':
+      return P
+        ? L(`¡Masa crítica a bordo de la ${s}! ¡Al puente, sin piedad!`, `Critical mass aboard the ${s}! To the bridge, no mercy!`)
+        : L(`¡Están por todas partes en la ${s}! ¡Defended el puente!`, `They’re everywhere aboard the ${s}! Defend the bridge!`);
+    case 'salto':
+      return P
+        ? L(`Aquí la ${s}: no aguantamos más. ¡Cargando el salto, cubridnos!`, `This is the ${s}: we can’t hold. Charging the jump, cover us!`)
+        : L(`¡La ${s} intenta huir al hiperespacio! ¡Que no escape!`, `The ${s} is trying to jump to warp! Don’t let her escape!`);
     case 'abandonar':
       return P
         ? L(`¡Aquí la ${s}! ¡El reactor se desboca! ¡Abandonad la nave, todos a las cápsulas!`, `This is the ${s}! The reactor is going critical! Abandon ship, everyone to the pods!`)
@@ -127,7 +138,7 @@ export function gritosBase(rec: NavalRecord, ms: Mom[]): Grito[] {
 
 /** DeepSeek escribe los gritos de esta batalla (una vez; se guardan). */
 export async function gritosIA(rec: NavalRecord, ms: Mom[]): Promise<Grito[] | null> {
-  const ck = `${rec.id}-${L('es', 'en')}`;
+  const ck = `${rec.id}-${rec.asaltos?.length ?? 0}${rec.pausa ? 'p' : ''}-${L('es', 'en')}`;
   const have = cache.get(ck) ?? stored(ck);
   if (have) return have;
   const fac = rec.theirs.fac;

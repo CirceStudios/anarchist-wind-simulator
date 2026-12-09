@@ -18,7 +18,7 @@ import { bagText, canPay, canPayAt, FAC_NAME, galaxy, GRES, lackAt, payAt, stock
 import { eco, hasColony, network, putAt, spareOf, wantOf } from './economia';
 /** Amenaza máxima de una ruta por la que un convoy zarpa sin escolta. */
 export const SAFE_DANGER = 3;
-import { enemyFleet, epithet, MOD_MAX, MODS, navalRank, NAVAL_RANKS, simulate, type EnemyFac, type ModKind, type NavalRecord, type Orden, HULLS } from './naval';
+import { enemyFleet, epithet, MOD_MAX, MODS, navalRank, NAVAL_RANKS, simulate, type EnemyFac, type ModKind, type NavalRecord, type Orden, type Formacion, type Retirada, HULLS } from './naval';
 
 type Bag = Partial<Record<GRes, number>>;
 export type ShipKind = 'civil' | 'transporte' | 'combate';
@@ -306,6 +306,8 @@ export interface Fleet {
   pir?: PirMod[]; // mejoras compradas en el enclave pirata (enclave.ts)
   merc?: number; // flota mercenaria: turno en que acaba su contrato
   orden?: Orden; // orden de combate de toda la flota (combate naval)
+  formacion?: Formacion; // formación inicial en combate naval
+  retirada?: Retirada; // cuándo saltan al hiperespacio las naves dañadas
   ordenes?: Partial<Record<ShipCls, Orden>>; // órdenes por clase de nave
 }
 export type PirMod = 'baliza' | 'chatarra' | 'canones' | 'garfios';
@@ -399,7 +401,8 @@ interface FlState {
   next: number;
   naval?: NavalRecord[]; // las últimas batallas navales (para verlas)
   botin?: Captura[]; // naves tomadas al abordaje: desguazar o (tras ganar el abordaje en el tablero) quedárselas
-  circeAborda?: boolean; // Circe libra sola (al instante) los abordajes del botín al acabar cada turno
+  circeAborda?: boolean; // Circe libra sola (al instante) los abordajes del botín y los asaltos navales al acabar cada turno
+  navalReplay?: string; // batalla naval que se reanuda en el visor al volver del tablero
   orbit?: Record<string, number>; // órbitas enemigas dominadas: sistema → turno
 }
 export function fl(g: GState): FlState {
@@ -1025,6 +1028,8 @@ export function fleetsTurn(g: GState): string[] {
   const s = fl(g);
   const gal = galaxy(g);
   const net = network(g);
+  // asaltos navales que se quedaron sin librar: se deciden al instante antes de nada
+  for (const r_ of (s.naval ?? []).filter((x) => x.pausa)) notes.push(...resumeNaval(g, r_.id));
   // botín sin decidir: si la flota ya no existe o pasan 3 turnos, la tripulación de presa lo desguaza
   for (const c of [...(s.botin ?? [])])
     if (!s.fleets.some((x) => x.id === c.fid) || g.turn - c.turn >= 3) {
@@ -1228,15 +1233,7 @@ export function fleetsTurn(g: GState): string[] {
           PATROL_NAME[p.fac],
           p.fac === 'libre' || p.fac === 'anarquia' ? 'piratas' : (p.fac as EnemyFac),
           p.str,
-          (res) => {
-            if (res.winner === 'P') {
-              s.patrols = s.patrols.filter((x) => x !== p);
-              if (p.fac !== 'piratas') g.threat += 3;
-            } else {
-              p.str = Math.max(1, p.str - res.killedE);
-              if (p.hulls) p.hulls = enemyFleet(p.fac as EnemyFac, p.str);
-            }
-          },
+          { k: 'patrulla', id: p.id },
           p.hulls,
         ),
       );
@@ -1245,12 +1242,7 @@ export function fleetsTurn(g: GState): string[] {
     const own = ownerOf(g, f.at);
     if (shipCount(f) && HOSTILE.includes(own) && !atPeace(own, g) && orbitalDefense(g, f.at) > 0 && (s.orbit?.[f.at] ?? -9) < g.turn - 1 && armada(f) > 0) {
       notes.push(
-        ...navalBattle(g, f, L(`Defensas orbitales de ${gal.byId[f.at].name}`, `Orbital defenses of ${gal.byId[f.at].name}`), 'defensa', orbitalDefense(g, f.at), (res) => {
-          if (res.winner === 'P') {
-            (s.orbit ??= {})[f.at] = g.turn;
-            g.threat += 2;
-          }
-        }),
+        ...navalBattle(g, f, L(`Defensas orbitales de ${gal.byId[f.at].name}`, `Orbital defenses of ${gal.byId[f.at].name}`), 'defensa', orbitalDefense(g, f.at), { k: 'defensa', id: f.at }),
       );
     }
   }
@@ -1288,7 +1280,52 @@ export const orbitHeld = (g: GState, sys: string) => orbitalDefense(g, sys) === 
 
 /** Veteranía de las tripulaciones enemigas: crece con la guerra (los piratas nunca pasan de novatos). */
 export const enemyVet = (g: GState, fac: EnemyFac) => (fac === 'piratas' ? 0 : Math.min(3, Math.floor(g.turn / 60)));
-function navalBattle(g: GState, f: Fleet, name: string, fac: EnemyFac, str: number, apply: (r: NonNullable<NavalRecord['result']>) => void, hulls?: number[]): string[] {
+/** Lo que cambia en la galaxia al acabar una batalla naval (se guarda en el registro por si la batalla se pausa). */
+function applyCtx(g: GState, ctx: NavalRecord['ctx'], res: NonNullable<NavalRecord['result']>) {
+  const s = fl(g);
+  if (ctx?.k === 'patrulla') {
+    const p = s.patrols.find((x) => x.id === ctx.id);
+    if (!p) return;
+    if (res.winner === 'P') {
+      s.patrols = s.patrols.filter((x) => x !== p);
+      if (p.fac !== 'piratas') g.threat += 3;
+    } else {
+      p.str = Math.max(1, p.str - res.killedE);
+      if (p.hulls) p.hulls = enemyFleet(p.fac as EnemyFac, p.str);
+    }
+  } else if (ctx?.k === 'defensa' && res.winner === 'P') {
+    (s.orbit ??= {})[ctx.id] = g.turn;
+    g.threat += 2;
+  }
+}
+const pauseNote = (rec: NavalRecord) =>
+  L(
+    `⚔ ¡Masa crítica en ${rec.pausa!.name}! En plena batalla de ${rec.where}, tus escuadras (${Math.round(rec.pausa!.troops)}) ya pueden tomar el puente. La batalla espera tu orden de asalto: ábrela.`,
+    `⚔ Critical mass aboard the ${rec.pausa!.name}! Mid-battle at ${rec.where}, your squads (${Math.round(rec.pausa!.troops)}) can now storm the bridge. The battle awaits your order to assault: open it.`,
+  );
+/** Reanuda una batalla naval pausada con el resultado del asalto (sin resultado: se decide al instante). Si llega otra
+ *  masa crítica, se vuelve a pausar; si no, se cierra y se aplica. */
+export function resumeNaval(g: GState, id: string, r?: 'P' | 'E' | 'salto'): string[] {
+  const s = fl(g);
+  const rec = s.naval?.find((x) => x.id === id);
+  if (!rec?.pausa) return [];
+  if (r) rec.asaltos = [...(rec.asaltos ?? []), { e: rec.pausa.e, r }];
+  rec.resumeAt = rec.pausa.t;
+  delete rec.pausa;
+  const f = rec.ours.fid ? fleetById(g, rec.ours.fid) : undefined;
+  const sim = simulate(rec, false, { pause: !!r && !!f });
+  if (sim.pausa) {
+    rec.pausa = sim.pausa;
+    save();
+    return [pauseNote(rec)];
+  }
+  if (!f) {
+    rec.result = sim.result;
+    return [];
+  }
+  return finishNaval(g, f, rec, sim);
+}
+function navalBattle(g: GState, f: Fleet, name: string, fac: EnemyFac, str: number, ctx: NavalRecord['ctx'], hulls?: number[]): string[] {
   const s = fl(g);
   const gal = galaxy(g);
   const rec: NavalRecord = {
@@ -1306,6 +1343,8 @@ function navalBattle(g: GState, f: Fleet, name: string, fac: EnemyFac, str: numb
       ...(f.troops ? { troops: f.troops } : {}),
       ...(f.legion ? { legion: true } : {}),
       ...(f.pir?.includes('garfios') ? { garfios: true } : {}),
+      ...(f.formacion && f.formacion !== 'pantalla' ? { formacion: f.formacion } : {}),
+      ...(f.retirada && f.retirada !== 'nunca' ? { retirada: f.retirada } : {}),
       mods: { ...(f.mods ?? {}) },
       rank: navalRank(f.xp),
       tech: { ...navalBonus(g), hp: navalBonus(g).hp + batteryHp(g, f.at) + (f.pir?.includes('chatarra') ? 15 : 0) },
@@ -1315,7 +1354,22 @@ function navalBattle(g: GState, f: Fleet, name: string, fac: EnemyFac, str: numb
     },
     theirs: { name, fac, hulls: hulls?.length ? [...hulls] : enemyFleet(fac, Math.round(str * swarmMult(fac, g))), lvl: foeLevel(fac, g), doc: docsOf(fac, g), ...(enemyVet(g, fac) ? { rank: enemyVet(g, fac) } : {}) },
   };
-  const { result, ents } = simulate(rec);
+  rec.ctx = ctx;
+  const sim = simulate(rec, false, { pause: true });
+  if (sim.pausa) {
+    // tus escuadras han reunido la masa crítica dentro de una nave: la batalla espera a que se libre el asalto
+    rec.pausa = sim.pausa;
+    s.naval = [...(s.naval ?? []), rec].slice(-30);
+    log(g, 'flota', pauseNote(rec));
+    return [pauseNote(rec)];
+  }
+  return finishNaval(g, f, rec, sim);
+}
+function finishNaval(g: GState, f: Fleet, rec: NavalRecord, sim: ReturnType<typeof simulate>): string[] {
+  const s = fl(g);
+  const fac = rec.theirs.fac;
+  const name = rec.theirs.name;
+  const { result, ents } = sim;
   rec.result = result;
   const mine = ents.filter((e) => e.side === 'P' && !e.fighter && e.alive);
   const integ = mine.length
@@ -1326,7 +1380,7 @@ function navalBattle(g: GState, f: Fleet, name: string, fac: EnemyFac, str: numb
       )
     : 1;
   afterNaval(g, f, (f.hull ?? 100) * integ, result.winner === 'P', fac, result.killedE);
-  s.naval = [...(s.naval ?? []), rec].slice(-30);
+  if (!s.naval?.includes(rec)) s.naval = [...(s.naval ?? []), rec].slice(-30);
   // bajas
   const lostText: string[] = [];
   for (const [c, n] of Object.entries(result.lostP)) {
@@ -1362,7 +1416,7 @@ function navalBattle(g: GState, f: Fleet, name: string, fac: EnemyFac, str: numb
   // veteranía: cuesta ganarla (umbrales en NAVAL_XP: 10, 30, 70, 150)
   f.xp = (f.xp ?? 0) + 1 + result.killedE + (result.winner === 'P' ? 2 : 0) + (result.captured ?? 0);
   const after = navalRank(f.xp);
-  apply(result);
+  applyCtx(g, rec.ctx, result);
   const out = [
     L(
       `${result.winner === 'P' ? '⚓ Victoria naval' : '💀 Derrota naval'} en ${rec.where}: ${f.name} contra ${name}${lostText.length ? ` · pierdes ${lostText.join(', ')}` : ' · sin bajas'}.`,
@@ -1376,7 +1430,8 @@ function navalBattle(g: GState, f: Fleet, name: string, fac: EnemyFac, str: numb
         `⚔ Your squads seize ${result.captured} ship${result.captured > 1 ? 's' : ''} by boarding${result.taken?.length ? `: ${result.taken.length} still afloat, in the fleet’s spoils (scrap it or fight the boarding to keep it)` : ''}${Object.keys(prize).length ? `; from the sunk ones you salvage ${bagText(prize)}` : ''}.${result.troopsLost ? ` ${result.troopsLost} squads fall.` : ''}`,
       ),
     );
-  else if (result.troopsLost) out.push(L(`⚔ Los abordajes fracasan: caen ${result.troopsLost} escuadras.`, `⚔ The boardings fail: ${result.troopsLost} squads fall.`));
+  else if (result.troopsLost) out.push(L(`⚔ Caen ${result.troopsLost} escuadras.`, `⚔ ${result.troopsLost} squads fall.`));
+  if (result.jumpedP) out.push(L(`🌀 ${result.jumpedP} nave${result.jumpedP > 1 ? 's' : ''} dañada${result.jumpedP > 1 ? 's' : ''} se salva${result.jumpedP > 1 ? 'n' : ''} saltando al hiperespacio.`, `🌀 ${result.jumpedP} damaged ship${result.jumpedP > 1 ? 's' : ''} escape${result.jumpedP > 1 ? '' : 's'} by jumping to warp.`));
   if (after > before)
     out.push(
       after === 4

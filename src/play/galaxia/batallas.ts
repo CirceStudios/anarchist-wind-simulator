@@ -20,7 +20,7 @@ import { SIEGE_IDS } from '../../data/siegeLegion';
 import { legion, rankOf, UNIT_IDS, unitName } from '../veteranos';
 import { saveTemple } from '../templo';
 import { galaxy, garrisonOf, gstate, log, ownerOf, refreshFog, save, type GState } from './estado';
-import { armada, botinOf, fl, fleetById, piratesAllied, pirateBoardNeed, orbitHeld, PATROL_NAME, SHIPS, shipCount, troopCap, una, type Fleet, type Patrol, type ShipCls } from './flotas';
+import { armada, botinOf, fl, fleetById, resumeNaval, piratesAllied, pirateBoardNeed, orbitHeld, PATROL_NAME, SHIPS, shipCount, troopCap, una, type Fleet, type Patrol, type ShipCls } from './flotas';
 import { L } from '../../i18n';
 
 export type BKind = 'asalto' | 'abordaje';
@@ -41,6 +41,7 @@ export interface Pending {
   allies?: { scenario: number; foes: string[] };
   primary?: PrimKey;
   botin?: string; // abordaje de una nave tomada en una batalla naval (fl.botin)
+  naval?: { rec: string; salto: boolean }; // asalto en plena batalla naval (la batalla espera el resultado)
 }
 /** Escala de una batalla terrestre según el objetivo (fase H). */
 export type Tier = 'escaramuza' | 'guarnicion' | 'fortaleza' | 'capital';
@@ -197,8 +198,15 @@ export function boardingBlock(g: GState, f: Fleet, p: Patrol): string | null {
 
 /** El abordaje de una nave del botín se libra como el de una patrulla de su misma fuerza. */
 export const BOTIN = 'botin:';
+/** Asalto en plena batalla naval: «naval:<registro>» (con «!» al final: si se gana, la nave salta al hiperespacio). */
+export const NAVAL = 'naval:';
+export const navalOf = (g: GState, id: string | undefined) => (id?.startsWith(NAVAL) ? fl(g).naval?.find((r) => r.id === id.slice(NAVAL.length).replace(/!$/, '') && r.pausa) : undefined);
 export function patrolFor(g: GState, id: string | undefined, at: string): Patrol | undefined {
   if (!id) return undefined;
+  if (id.startsWith(NAVAL)) {
+    const r = navalOf(g, id);
+    return r?.pausa ? ({ id, fac: r.theirs.fac === 'defensa' ? 'imperio' : r.theirs.fac, at, str: Math.max(1, Math.round(r.pausa.str * 1.5 * (0.5 + r.pausa.hp / 2))) } as Patrol) : undefined;
+  }
   if (id.startsWith(BOTIN)) {
     const c = botinOf(g).find((x) => x.id === id.slice(BOTIN.length) && x.estado === 'abordada');
     return c ? { id, fac: c.fac === 'defensa' ? 'imperio' : c.fac, at, str: Math.max(1, Math.round(c.str * 1.5)) } as Patrol : undefined;
@@ -212,6 +220,20 @@ export function circeBoardings(armyOf: (f: Fleet) => string[]): string[] {
   const g = gstate();
   if (!g || !fl(g).circeAborda) return [];
   const out: string[] = [];
+  // asaltos en plena batalla naval: Circe los libra uno tras otro (cada uno puede traer el siguiente)
+  for (let guard = 0; guard < 12; guard++) {
+    const r = (fl(g).naval ?? []).find((x) => x.pausa && x.ours.fid && fleetById(g, x.ours.fid));
+    if (!r || pendingBattle(g)) break;
+    const f = fleetById(g, r.ours.fid!)!;
+    const army = armyOf(f).slice(0, maxArmy(f));
+    if (!army.length) {
+      out.push(...resumeNaval(g, r.id));
+      continue;
+    }
+    out.push(L(`🜏 Circe dirige el asalto a ${r.pausa!.name} en plena batalla de ${r.where}:`, `🜏 Circe leads the assault on the ${r.pausa!.name} mid-battle at ${r.where}:`));
+    const res = prepareBattle('abordaje', f.id, army, 'instante', NAVAL + r.id + (r.pausa!.hp < 0.2 ? '!' : ''));
+    out.push(...(res.notes ?? (res.error ? [res.error] : [])));
+  }
   for (const c of botinOf(g).filter((x) => x.estado === 'abordada' && x.mobile)) {
     if (pendingBattle(g)) break;
     const f = fleetById(g, c.fid);
@@ -235,7 +257,8 @@ export function prepareBattle(kind: BKind, fleetId: string, army: string[], mode
   if (!army.length) return { error: L('Elige al menos una unidad.', 'Choose at least one unit.') };
   if (army.length > maxArmy(f)) return { error: L(`Tus escuadras solo llevan ${maxArmy(f)} unidades.`, `Your squads can only carry ${maxArmy(f)} units.`) };
   const p = patrolFor(g, patrolId, f.at);
-  const isBotin = !!patrolId?.startsWith(BOTIN);
+  const isBotin = !!patrolId?.startsWith(BOTIN) || !!patrolId?.startsWith(NAVAL);
+  const nav = navalOf(g, patrolId);
   const why =
     kind === 'asalto'
       ? assaultBlock(g, f)
@@ -257,7 +280,8 @@ export function prepareBattle(kind: BKind, fleetId: string, army: string[], mode
     sys: f.at,
     fleet: f.id,
     patrol: isBotin ? undefined : p?.id,
-    ...(isBotin ? { botin: patrolId!.slice(BOTIN.length) } : {}),
+    ...(patrolId?.startsWith(BOTIN) ? { botin: patrolId.slice(BOTIN.length) } : {}),
+    ...(nav ? { naval: { rec: nav.id, salto: patrolId!.endsWith('!') } } : {}),
     faction: force.faction,
     foes: force.foes,
     map: force.map,
@@ -275,8 +299,13 @@ export function prepareBattle(kind: BKind, fleetId: string, army: string[], mode
 }
 function cfgOf(g: GState, pend: Pending): Partial<BattleConfig> {
   const p = pend.patrol ? fl(g).patrols.find((x) => x.id === pend.patrol) : undefined;
-  const cap = pend.botin ? botinOf(g).find((x) => x.id === pend.botin) : undefined;
-  const orders = cap
+  const cap = pend.botin ? botinOf(g).find((x) => x.id === pend.botin) : pend.naval ? { name: fl(g).naval?.find((r) => r.id === pend.naval!.rec)?.pausa?.name ?? '?' } : undefined;
+  const orders = pend.naval
+    ? L(
+        `Asalto a ${cap!.name} en plena batalla naval: tus lanchas se han clavado en su casco y ya hay escuadras de sobra dentro. Ahí fuera la batalla espera: tomad el puente${pend.naval.salto ? ' y saltad al hiperespacio con ella' : ' y la nave luchará de nuestro lado'}.`,
+        `Assault on the ${cap!.name} mid-battle: your craft are lodged in its hull and there are squads enough inside. Out there the battle waits: seize the bridge${pend.naval.salto ? ' and jump to warp with her' : ' and the ship will fight on our side'}.`,
+      )
+    : cap
     ? L(
         `Abordaje de ${cap.name}: las lanchas ya están clavadas en su casco y su tripulación resiste. Limpiad los pasillos y tomad el puente: si ganamos, la nave es nuestra.`,
         `Boarding the ${cap.name}: our craft are already lodged in its hull and its crew is holding out. Clear the corridors and seize the bridge: if we win, the ship is ours.`,
@@ -352,6 +381,20 @@ function apply(g: GState, pend: Pending, won: boolean, draw: boolean): string[] 
       );
       log(g, 'sistema', L(`💀 Asalto fallido a ${where}.`, `💀 Failed assault on ${where}.`));
     }
+  } else if (pend.naval) {
+    // el asalto en plena batalla naval: su resultado vuelve a la batalla, que sigue donde se quedó
+    const r = fl(g).naval?.find((x) => x.id === pend.naval!.rec);
+    const nm = r?.pausa?.name ?? '?';
+    notes.push(
+      won
+        ? pend.naval.salto
+          ? L(`🪝 ¡Puente tomado! ${nm} salta al hiperespacio con tus escuadras: no volverán, pero el enemigo la pierde.`, `🪝 Bridge taken! The ${nm} jumps to warp with your squads: they won't return, but the enemy loses her.`)
+          : L(`🪝 ¡Puente tomado! ${nm} vuelve sus cañones contra los suyos.`, `🪝 Bridge taken! The ${nm} turns her guns on her own.`)
+        : L(`💀 El asalto a ${nm} fracasa: la tripulación aguanta y tus escuadras caen dentro.`, `💀 The assault on the ${nm} fails: the crew holds and your squads fall inside.`),
+    );
+    ext(g).pending = undefined;
+    fl(g).navalReplay = pend.naval.rec;
+    notes.push(...resumeNaval(g, pend.naval.rec, won ? (pend.naval.salto ? 'salto' : 'P') : 'E'));
   } else if (pend.botin) {
     const cap = botinOf(g).find((x) => x.id === pend.botin);
     if (cap && won) {
@@ -453,7 +496,7 @@ export function briefing(map: string): string | null {
   if (!g || !pend) return null;
   const where = galaxy(g).byId[pend.sys].name;
   const p = pend.patrol ? fl(g).patrols.find((x) => x.id === pend.patrol) : undefined;
-  const cap = pend.botin ? botinOf(g).find((x) => x.id === pend.botin) : undefined;
+  const cap = pend.botin ? botinOf(g).find((x) => x.id === pend.botin) : pend.naval ? { name: fl(g).naval?.find((r) => r.id === pend.naval!.rec)?.pausa?.name ?? '?' } : undefined;
   const intro = cap
     ? L(
         `Turno ${g.turn} de la Gran Cruzada. En plena batalla naval en ${where}, las lanchas de abordaje han perforado el casco de ${cap.name}. Sus defensores se atrincheran en los pasillos: tomad el puente.`,
