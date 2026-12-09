@@ -19,3 +19,6 @@ reglamento/
 
 # frases ya dichas por ElevenLabs (caché local de audio)
 /.voz-cache/
+
+# muestras de voz de ElevenLabs (se regeneran con scripts/voces-elevenlabs.mjs)
+/Diseño/Muestras de voz/

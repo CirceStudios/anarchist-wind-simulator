@@ -224,9 +224,21 @@ async function polly(cfg: { keyId: string; secret: string; region: string; engin
   }
 }
 
-async function eleven(env: ElevenEnv, model: string, r: Role, clean: string): Promise<Buffer> {
+// Voces diseñadas para el juego (scripts/voces-elevenlabs.mjs guardar …): { papel: { es: id, en: id } }.
+const ELEGIDAS = join(process.cwd(), 'scripts', 'voces-elegidas.json');
+function designed(r: Role, lang: string): string | undefined {
+  try {
+    const all = JSON.parse(readFileSync(ELEGIDAS, 'utf8')) as Record<string, { es?: string; en?: string }>;
+    return all[r]?.[lang === 'en' ? 'en' : 'es'];
+  } catch {
+    return undefined;
+  }
+}
+
+async function eleven(env: ElevenEnv, model: string, r: Role, clean: string, lang = 'es'): Promise<Buffer> {
   const v = ELEVEN[r];
-  const id = env.voices?.[r]?.trim() || v.id;
+  // prioridad: ELEVENLABS_VOZ_<PAPEL> de .env.local → la voz diseñada para ese idioma → la de serie
+  const id = env.voices?.[r]?.trim() || designed(r, lang) || v.id;
   const file = join(CACHE_DIR, `${sha256(`${id}|${model}|${v.speed}|${v.stability}|${v.style}|${clean}`)}.mp3`);
   if (existsSync(file)) return readFileSync(file);
   const ctrl = new AbortController();
@@ -285,7 +297,7 @@ export function vozProxy(env: PollyEnv, el: ElevenEnv = {}): Plugin {
       let fail = '';
       if (cfg.elevenReady && Date.now() >= elevenDownUntil) {
         try {
-          audio = await eleven({ ...el, key: cfg.elKey }, cfg.model, r, clean);
+          audio = await eleven({ ...el, key: cfg.elKey }, cfg.model, r, clean, lang);
         } catch (e) {
           fail = e instanceof Error ? e.message : 'ElevenLabs falló';
           // sin créditos o clave mala: no insistir durante 10 minutos; otro fallo: solo esta frase

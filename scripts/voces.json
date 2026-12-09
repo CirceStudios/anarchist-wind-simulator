@@ -1,0 +1,170 @@
+[
+  {
+    "papel": "cogitador",
+    "nombre": "La Cogitadora",
+    "es": {
+      "descripcion": "A woman in her early forties with a low, controlled, razor-sharp voice and a Castilian Spanish accent. A military commissar and merciless teacher: every word precise and clipped, dry sarcasm, cold authority that never needs to shout. A faint metallic, cogitator-like edge to her timbre, as if part machine. Steady medium-slow pace, crisp consonants, studio quality.",
+      "texto": "Otra vez has dejado a tus Legionarios al descubierto, Majestad. Fascinante. Si lo que buscas es perder con estilo, vas por muy buen camino."
+    },
+    "en": {
+      "descripcion": "A woman in her early forties with a low, controlled, razor-sharp voice and a British (RP) English accent. A military commissar and merciless teacher: every word precise and clipped, dry sarcasm, cold authority that never needs to shout. A faint metallic, cogitator-like edge to her timbre, as if part machine. Steady medium-slow pace, crisp consonants, studio quality.",
+      "texto": "Again you left your Legionaries in the open, Majesty. Fascinating. If you are trying to lose with style, you are doing splendidly."
+    }
+  },
+  {
+    "papel": "circe",
+    "nombre": "Circe",
+    "es": {
+      "descripcion": "A young woman in her early twenties with a bright, quick, playful voice and a Castilian Spanish accent. Confident and mischievous, a commander who enjoys winning far too much: teasing, laughs in the middle of sentences, sudden drops into a cold, cruel whisper. Fast lively pace, expressive, clear and close to the microphone, studio quality.",
+      "texto": "¿Eso era tu flanco? Qué mono. Mis Terminators ya están dentro, Cogitadora, y te prometo que no van a llamar a la puerta."
+    },
+    "en": {
+      "descripcion": "A young woman in her early twenties with a bright, quick, playful voice and a light British English accent. Confident and mischievous, a commander who enjoys winning far too much: teasing, laughs in the middle of sentences, sudden drops into a cold, cruel whisper. Fast lively pace, expressive, clear and close to the microphone, studio quality.",
+      "texto": "Was that your flank? How sweet. My Terminators are already inside, Cogitator, and I promise you they won't be knocking."
+    }
+  },
+  {
+    "papel": "rival",
+    "nombre": "El comandante rival",
+    "es": {
+      "descripcion": "A man in his fifties with a deep, cold, measured voice and a Castilian Spanish accent. An enemy field commander giving orders over a war table: disciplined, contemptuous of his foe, calm even when losing. Slightly gravelly from years of shouting on battlefields. Medium pace, firm, studio quality.",
+      "texto": "Vuestro avance es previsible, herejes. Escuadras, mantened la posición. Dejad que se acerquen; luego no dejéis ni las cenizas."
+    },
+    "en": {
+      "descripcion": "A man in his fifties with a deep, cold, measured voice and a British English accent. An enemy field commander giving orders over a war table: disciplined, contemptuous of his foe, calm even when losing. Slightly gravelly from years of shouting on battlefields. Medium pace, firm, studio quality.",
+      "texto": "Your advance is predictable, heretics. Squads, hold position. Let them come closer; then leave not even the ashes."
+    }
+  },
+  {
+    "papel": "khorne",
+    "nombre": "Khorne",
+    "es": {
+      "descripcion": "An enormous, ancient male voice, impossibly deep and guttural, like a war god speaking through boiling blood and clashing iron. Speaks in short, brutal sentences, each one landing like an axe blow; barely restrained fury that erupts into roars. Castilian Spanish accent. Very slow and heavy pace, huge chest resonance, studio quality.",
+      "texto": "¡SANGRE! No me hables de planes, gusano. Tráeme cráneos. Carga, mata, muere si hace falta… pero que la tierra quede ROJA."
+    },
+    "en": {
+      "descripcion": "An enormous, ancient male voice, impossibly deep and guttural, like a war god speaking through boiling blood and clashing iron. Speaks in short, brutal sentences, each one landing like an axe blow; barely restrained fury that erupts into roars. British English accent. Very slow and heavy pace, huge chest resonance, studio quality.",
+      "texto": "BLOOD! Do not speak to me of plans, worm. Bring me skulls. Charge, kill, die if you must... but let the earth run RED."
+    }
+  },
+  {
+    "papel": "tzeentch",
+    "nombre": "Tzeentch",
+    "es": {
+      "descripcion": "An androgynous, ageless voice that seems to shift as it speaks: smooth and amused, sliding between a soft whisper and a sly, knowing tone, as if several minds were speaking in turn. Riddling, elegant, faintly mocking, never in a hurry yet never still. Castilian Spanish accent. Medium-fast pace with unexpected pauses, airy and intimate, studio quality.",
+      "texto": "Crees que elegiste ese camino, pequeño rey. Qué tierno. Yo lo tejí hace siglos… y aún me queda un hilo que no has visto."
+    },
+    "en": {
+      "descripcion": "An androgynous, ageless voice that seems to shift as it speaks: smooth and amused, sliding between a soft whisper and a sly, knowing tone, as if several minds were speaking in turn. Riddling, elegant, faintly mocking, never in a hurry yet never still. Refined British English accent. Medium-fast pace with unexpected pauses, airy and intimate, studio quality.",
+      "texto": "You think you chose that path, little king. How touching. I wove it centuries ago... and there is still a thread you have not seen."
+    }
+  },
+  {
+    "papel": "nurgle",
+    "nombre": "Nurgle",
+    "es": {
+      "descripcion": "An old, jovial, grandfatherly male voice, warm and affectionate, but wet and phlegmy, with a bubbling chuckle and the occasional rattling cough. He speaks to everyone like a beloved grandchild, delighted by decay. Castilian Spanish accent. Slow, comfortable pace, round and thick timbre, studio quality.",
+      "texto": "Ay, mi niño, mírate, tan cansado… Ven, siéntate con el Abuelo. Todo se pudre al final; lo bonito es pudrirse acompañado."
+    },
+    "en": {
+      "descripcion": "An old, jovial, grandfatherly male voice, warm and affectionate, but wet and phlegmy, with a bubbling chuckle and the occasional rattling cough. He speaks to everyone like a beloved grandchild, delighted by decay. Warm West Country English accent. Slow, comfortable pace, round and thick timbre, studio quality.",
+      "texto": "Oh, my child, look at you, so tired... Come, sit with Grandfather. Everything rots in the end; the lovely part is rotting together."
+    }
+  },
+  {
+    "papel": "slaanesh",
+    "nombre": "Slaanesh",
+    "es": {
+      "descripcion": "A sensual, velvety voice of indeterminate gender, leaning feminine: an intimate whisper far too close to the ear, savouring every word, purring and languid, with sudden flashes of bored cruelty. Castilian Spanish accent. Slow, lingering pace, breathy and soft, studio quality.",
+      "texto": "Mmm… más. Siempre más. Esa victoria tuya ha sido deliciosa, mi rey, pero ya me aburre. Sorpréndeme… o te olvidaré."
+    },
+    "en": {
+      "descripcion": "A sensual, velvety voice of indeterminate gender, leaning feminine: an intimate whisper far too close to the ear, savouring every word, purring and languid, with sudden flashes of bored cruelty. Smooth British English accent. Slow, lingering pace, breathy and soft, studio quality.",
+      "texto": "Mmm... more. Always more. That victory of yours was delicious, my king, but it already bores me. Surprise me... or I shall forget you."
+    }
+  },
+  {
+    "papel": "varn",
+    "nombre": "Capitán Severus Varn",
+    "es": {
+      "descripcion": "A man in his forties with a powerful, noble baritone and a Castilian Spanish accent. A superhuman space knight captain: unshakeable, solemn, devout, speaking with absolute certainty and controlled contempt for traitors. Resonant chest voice, like a commander addressing his brothers in a cathedral. Medium-slow pace, studio quality.",
+      "texto": "Hermanos, el Emperador observa. Que ningún hereje cruce esta línea. Hoy no defendemos un mundo: defendemos la luz misma."
+    },
+    "en": {
+      "descripcion": "A man in his forties with a powerful, noble baritone and a noble British (RP) English accent. A superhuman space knight captain: unshakeable, solemn, devout, speaking with absolute certainty and controlled contempt for traitors. Resonant chest voice, like a commander addressing his brothers in a cathedral. Medium-slow pace, studio quality.",
+      "texto": "Brothers, the Emperor watches. Let no heretic cross this line. Today we do not defend a world: we defend the light itself."
+    }
+  },
+  {
+    "papel": "brandt",
+    "nombre": "Coronel Ilse Brandt",
+    "es": {
+      "descripcion": "A woman in her late forties with a firm, clipped, no-nonsense voice and a Castilian Spanish accent. A veteran artillery colonel: disciplined, efficient, dry, giving orders over the noise of guns without ever losing composure. Slightly hoarse from years of shouting. Brisk pace, precise diction, studio quality.",
+      "texto": "Coordenadas confirmadas. Todas las baterías, fuego a discreción. Primera línea, preparada. Cadia resiste, y vosotros también."
+    },
+    "en": {
+      "descripcion": "A woman in her late forties with a firm, clipped, no-nonsense voice and a crisp Northern English accent. A veteran artillery colonel: disciplined, efficient, dry, giving orders over the noise of guns without ever losing composure. Slightly hoarse from years of shouting. Brisk pace, precise diction, studio quality.",
+      "texto": "Coordinates confirmed. All batteries, fire at will. First rank, ready. Cadia stands, and so will you."
+    }
+  },
+  {
+    "papel": "bombast",
+    "nombre": "Lord Gobernador Augustus Bombast",
+    "es": {
+      "descripcion": "An original voice: a pompous, blustering aristocrat in his late sixties, delighted to hear himself talk. Booming, self-satisfied, theatrical, speaking in grand superlatives, repeating himself, wandering off topic and always circling back to his own greatness; quick to sound deeply offended. Castilian Spanish accent. Lively, uneven pace with dramatic pauses, rich and nasal, studio quality. Not an imitation of any real person.",
+      "texto": "Escúchame bien, Pequeño Rey de la Roca: yo hago los mejores tratos. Los mejores. Nadie ha visto nunca un trato como este. Créeme. Tremendo."
+    },
+    "en": {
+      "descripcion": "An original voice: a pompous, blustering aristocrat in his late sixties, delighted to hear himself talk. Booming, self-satisfied, theatrical, speaking in grand superlatives, repeating himself, wandering off topic and always circling back to his own greatness; quick to sound deeply offended. Plummy upper-class British English accent. Lively, uneven pace with dramatic pauses, rich and nasal, studio quality. Not an imitation of any real person.",
+      "texto": "Listen to me, Little Rock King: I make the best deals. The best. Nobody has ever seen a deal like this one. Believe me. Tremendous."
+    }
+  },
+  {
+    "papel": "austral",
+    "nombre": "Comandante Fuego Austral",
+    "es": {
+      "descripcion": "A calm, polite, cultured male voice in his thirties with a Castilian Spanish accent. A calculating alien commander devoted to a higher cause: measured, courteous, faintly condescending, every sentence logical and exact, never raising his voice. Smooth, clean and slightly airy timbre. Even, unhurried pace, studio quality.",
+      "texto": "Su propuesta es interesante, Rey Anarquista. Mis cálculos le dan un sesenta y dos por ciento de éxito… con nosotros. Sin nosotros, bastante menos."
+    },
+    "en": {
+      "descripcion": "A calm, polite, cultured male voice in his thirties with a neutral, polished English accent. A calculating alien commander devoted to a higher cause: measured, courteous, faintly condescending, every sentence logical and exact, never raising his voice. Smooth, clean and slightly airy timbre. Even, unhurried pace, studio quality.",
+      "texto": "Your proposal is interesting, Anarchist King. My calculations give you a sixty-two percent chance of success... with us. Without us, considerably less."
+    }
+  },
+  {
+    "papel": "grakkuz",
+    "nombre": "Kaudillo Grakkuz",
+    "es": {
+      "descripcion": "A massive, brutish, gravelly male voice, booming and rough, like a giant green warlord shouting over engines and gunfire. Coarse, loud, laughing at everything with a big belly laugh, impatient and hungry for a fight. Castilian Spanish accent mangled into a thick, lisping slang. Fast, chaotic pace, very loud and raspy, studio quality.",
+      "texto": "¡WAAAGH! ¿Pakto? ¡Ezo ez bueno zi hay pelea y dientez pa mí! ¡Loz umiez del Imperio van a zaber lo que ez una buena paliza!"
+    },
+    "en": {
+      "descripcion": "A massive, brutish, gravelly male voice, booming and rough, like a giant green warlord shouting over engines and gunfire. Coarse, loud, laughing at everything with a big belly laugh, impatient and hungry for a fight. Thick Cockney English accent, mangled into crude orkish slang. Fast, chaotic pace, very loud and raspy, studio quality.",
+      "texto": "WAAAGH! A pakt? Dat's good if dere's a fight an' teef for me! Da umiez of da Imperium is gonna learn wot a proper krumpin' is!"
+    }
+  },
+  {
+    "papel": "vhorska",
+    "nombre": "Señora de la Pira Vhorska",
+    "es": {
+      "descripcion": "A woman in her forties with a deep, smoky, commanding voice and a Castilian Spanish accent. A proud, fiery chaos warlord: theatrical and intense, short powerful sentences, a dangerous warmth like embers that could flare at any moment. Slightly husky, as if from breathing smoke. Medium-slow pace with dramatic weight, studio quality.",
+      "texto": "Mis hogueras arden en tres mundos, Rey. Dame naves y te daré ceniza imperial hasta el horizonte. La Llama Negra no pide permiso."
+    },
+    "en": {
+      "descripcion": "A woman in her forties with a deep, smoky, commanding voice and a dark British English accent. A proud, fiery chaos warlord: theatrical and intense, short powerful sentences, a dangerous warmth like embers that could flare at any moment. Slightly husky, as if from breathing smoke. Medium-slow pace with dramatic weight, studio quality.",
+      "texto": "My pyres burn on three worlds, King. Give me ships and I will give you Imperial ash to the horizon. The Black Flame asks no permission."
+    }
+  },
+  {
+    "papel": "morvax",
+    "nombre": "Morvax Corona-de-Óxido",
+    "es": {
+      "descripcion": "An old male voice in his sixties, raspy and rusty, with a slight mechanical crackle from old augmetic implants and a Castilian Spanish accent. A greedy, mocking pirate lord with a strange elegance: amused, sly, chuckling through scrap-iron teeth, always weighing the price of everything. Medium pace, lazy and confident, studio quality.",
+      "texto": "Ah, el Rey Anarquista en mi bahía. Qué honor… y qué caro. Aquí todo tiene precio, amigo, hasta el aire que estás respirando."
+    },
+    "en": {
+      "descripcion": "An old male voice in his sixties, raspy and rusty, with a slight mechanical crackle from old augmetic implants and a raspy East London English accent. A greedy, mocking pirate lord with a strange elegance: amused, sly, chuckling through scrap-iron teeth, always weighing the price of everything. Medium pace, lazy and confident, studio quality.",
+      "texto": "Ah, the Anarchist King in my bay. What an honour... and how expensive. Everything here has a price, friend, even the air you are breathing."
+    }
+  }
+]
