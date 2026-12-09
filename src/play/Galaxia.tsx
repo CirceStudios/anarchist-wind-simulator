@@ -129,6 +129,7 @@ import {
   type Fleet,
 } from './galaxia/flotas';
 import NavalViewer from './NavalViewer';
+import OrdenesNaval from './OrdenesNaval';
 import IntroCruzada from './IntroCruzada';
 import EmpireoPanel from './EmpireoPanel';
 import ComunicadorPanel from './ComunicadorPanel';
@@ -2734,6 +2735,7 @@ function FleetPanel({
       <FleetBattles g={g} f={f} onBattle={onBattle} />
       <FleetPirate g={g} f={f} />
       <FleetMods g={g} f={f} />
+      <OrdenesNaval g={g} f={f} compact />
       <FleetBomb g={g} f={f} />
       {mates.length > 0 && (
         <div className="space-y-0.5">

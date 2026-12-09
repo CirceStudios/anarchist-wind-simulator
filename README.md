@@ -98,7 +98,12 @@ Detalle: [capítulo 06](docs/06-economia-logistica.md).
 Detalle: [capítulo 07](docs/07-flotas-naval-taller.md).
 - 12 clases de nave: cargueros, naves de construcción, colonia y científicas; lanzaderas, barcazas y cruceros de asalto; corbetas, destructores, fragatas y fortalezas móviles.
 - Flotas visibles en el mapa que viajan salto a salto; patrullas rivales y bandas piratas en la niebla.
-- **Combate naval en tiempo real** que se mira pero no se controla, determinista (se guarda la foto y se vuelve a simular para verlo). Las flotas ganan rango y legendariedad.
+- **Combate naval «radar»:** se resuelve solo y se ve en una pantalla de radar.
+  - Cada flota lleva órdenes de combate: mantener la distancia, a quemarropa, asaltar con infantería de choque, escoltar a los civiles, fuego concentrado o escudos al máximo.
+  - Hay armas cinéticas con proyectil, lanzas de energía, cañones de riel, torpedos que la defensa de punto derriba y cazas.
+  - Los escudos se levantan y caen. Las lanchas de abordaje toman naves enemigas, que cambian de bando.
+  - Cada nave aparece en su recuadro con foto y clase.
+  - Es determinista: se guarda la foto y se vuelve a simular para verlo. Las flotas ganan rango y legendariedad.
 - Taller: reparaciones, daños y chatarra. **Abordajes** que se juegan en el simulador.
 
 ### Guerra terrestre y legiones

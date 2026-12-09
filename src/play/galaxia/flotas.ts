@@ -18,7 +18,7 @@ import { bagText, canPay, canPayAt, FAC_NAME, galaxy, GRES, lackAt, payAt, stock
 import { eco, hasColony, network, putAt, spareOf, wantOf } from './economia';
 /** Amenaza máxima de una ruta por la que un convoy zarpa sin escolta. */
 export const SAFE_DANGER = 3;
-import { enemyFleet, epithet, MOD_MAX, MODS, navalRank, NAVAL_RANKS, simulate, type EnemyFac, type ModKind, type NavalRecord, HULLS } from './naval';
+import { enemyFleet, epithet, MOD_MAX, MODS, navalRank, NAVAL_RANKS, simulate, type EnemyFac, type ModKind, type NavalRecord, type Orden, HULLS } from './naval';
 
 type Bag = Partial<Record<GRes, number>>;
 export type ShipKind = 'civil' | 'transporte' | 'combate';
@@ -305,6 +305,8 @@ export interface Fleet {
   mods?: Partial<Record<ModKind, number>>; // módulos instalados (para toda la flota)
   pir?: PirMod[]; // mejoras compradas en el enclave pirata (enclave.ts)
   merc?: number; // flota mercenaria: turno en que acaba su contrato
+  orden?: Orden; // orden de combate de toda la flota (combate naval)
+  ordenes?: Partial<Record<ShipCls, Orden>>; // órdenes por clase de nave
 }
 export type PirMod = 'baliza' | 'chatarra' | 'canones' | 'garfios';
 /** Lo que saqueas de un convoy rival (en lo que produce su facción). */
@@ -1240,12 +1242,19 @@ function navalBattle(g: GState, f: Fleet, name: string, fac: EnemyFac, str: numb
   const gal = galaxy(g);
   const rec: NavalRecord = {
     id: `n${g.turn}-${f.id}-${(s.naval?.length ?? 0) + 1}`,
+    v: 2,
     turn: g.turn,
     where: gal.byId[f.at].name,
     seed: (g.seed ^ Math.imul(g.turn, 104729) ^ hash(f.id + name)) >>> 0,
     ours: {
       name: f.name,
+      fid: f.id,
       ships: { ...f.ships },
+      ...(f.orden && f.orden !== 'avance' ? { orden: f.orden } : {}),
+      ...(f.ordenes && Object.keys(f.ordenes).length ? { ordenes: { ...f.ordenes } } : {}),
+      ...(f.troops ? { troops: f.troops } : {}),
+      ...(f.legion ? { legion: true } : {}),
+      ...(f.pir?.includes('garfios') ? { garfios: true } : {}),
       mods: { ...(f.mods ?? {}) },
       rank: navalRank(f.xp),
       tech: { ...navalBonus(g), hp: navalBonus(g).hp + batteryHp(g, f.at) + (f.pir?.includes('chatarra') ? 15 : 0) },
@@ -1274,7 +1283,15 @@ function navalBattle(g: GState, f: Fleet, name: string, fac: EnemyFac, str: numb
     if (!f.ships[c as ShipCls]) delete f.ships[c as ShipCls];
     lostText.push(`${n} ${HULLS[c as ShipCls].name.toLowerCase()}`);
   }
+  if (result.troopsLost) f.troops = Math.max(0, f.troops - result.troopsLost);
   f.troops = Math.min(f.troops, troopCap(f));
+  // naves tomadas al abordaje: se desguazan y su bodega pasa a la tuya
+  const prize: Partial<Record<GRes, number>> = {};
+  if (result.capturedStr) {
+    const mix = CIVIL_MIX[fac] ?? { oro: 0.5, adamantium: 0.3, armas: 0.2 };
+    for (const [k, v] of Object.entries(mix)) prize[k as GRes] = Math.round((v ?? 0) * result.capturedStr * 3 * ECO);
+    for (const [k, v] of Object.entries(prize)) g.res[k as GRes] = (g.res[k as GRes] ?? 0) + (v ?? 0);
+  }
   if (result.winner !== 'P') f.cargo = {};
   else if (cargoOf(f) > cargoCap(f)) {
     const k_ = cargoCap(f) / Math.max(1, cargoOf(f));
@@ -1282,7 +1299,7 @@ function navalBattle(g: GState, f: Fleet, name: string, fac: EnemyFac, str: numb
   }
   // experiencia
   const before = navalRank(f.xp);
-  f.xp = (f.xp ?? 0) + 2 + result.killedE * 2 + (result.winner === 'P' ? 3 : 0);
+  f.xp = (f.xp ?? 0) + 2 + result.killedE * 2 + (result.winner === 'P' ? 3 : 0) + (result.captured ?? 0) * 2;
   const after = navalRank(f.xp);
   apply(result);
   const out = [
@@ -1291,6 +1308,14 @@ function navalBattle(g: GState, f: Fleet, name: string, fac: EnemyFac, str: numb
       `${result.winner === 'P' ? '⚓ Naval victory' : '💀 Naval defeat'} at ${rec.where}: ${f.name} vs ${name}${lostText.length ? ` · lost ${lostText.join(', ')}` : ' · no losses'}.`,
     ),
   ];
+  if (result.captured)
+    out.push(
+      L(
+        `⚔ Tus escuadras toman ${result.captured} nave${result.captured > 1 ? 's' : ''} al abordaje: desguazadas, dejan ${bagText(prize)}.${result.troopsLost ? ` Caen ${result.troopsLost} escuadras.` : ''}`,
+        `⚔ Your squads seize ${result.captured} ship${result.captured > 1 ? 's' : ''} by boarding: scrapped, they yield ${bagText(prize)}.${result.troopsLost ? ` ${result.troopsLost} squads fall.` : ''}`,
+      ),
+    );
+  else if (result.troopsLost) out.push(L(`⚔ Los abordajes fracasan: caen ${result.troopsLost} escuadras.`, `⚔ The boardings fail: ${result.troopsLost} squads fall.`));
   if (after > before)
     out.push(
       after === 4

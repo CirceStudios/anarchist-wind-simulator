@@ -28,15 +28,45 @@ astilleros se construyen en mundos forja, volcánicos, mineros o asteroides rico
   (`nest`, 4 incursores) alrededor de la zona del Rey, con icono ☠ y nivel de amenaza.
 - Mejoras piratas (`Fleet.pir`) y mercenarios (`Fleet.merc`) desde la Bahía Sin Estrellas.
 
-## 7.3 Combate naval (`galaxia/naval.ts`, `NavalViewer.tsx`)
+## 7.3 Combate naval «radar» (`galaxia/naval.ts`, `NavalViewer.tsx`, `OrdenesNaval.tsx`)
 
-- Simulación **en tiempo real que se mira pero no se controla**: cada nave con casco, escudos, energía y armas
-  (cinéticas, misiles, cañones de riel, cazas).
-- **Determinista:** con la misma semilla y la misma «foto» de las flotas sale la misma batalla. Solo se guarda la foto
-  y se vuelve a simular para verla.
-- Naves rivales con nombre propio por facción: Escolta Cobra, Fragata Sword, Crucero Lunar (Imperio); Orca, Castellan
-  (T'au); Savage, Brute (orkos)…
-- **Experiencia:** las flotas suben de rango y, al final, ganan legendariedad.
+- **Se resuelve solo**, al pasar turno, pero cada flota lleva sus **órdenes de combate** (panel de la flota, o «⚔ Órdenes» en el radar). Hay una orden para toda la flota y otra opcional por clase de nave:
+  - **Atacar:** se acerca a su alcance y dispara a lo más cercano.
+  - **Mantener la distancia:** se queda en su alcance máximo y recula; los macrocañones enemigos fallan más de lejos.
+  - **A quemarropa:** +25 % de daño cinético y de energía de cerca.
+  - **Asaltar con infantería de choque:** lanchas de abordaje con 3 escuadras cada una.
+  - **Escoltar a los civiles:** se interpone entre el enemigo y tus naves civiles.
+  - **Fuego concentrado:** todas al blanco más tocado.
+  - **Escudos al máximo:** +35 % de escudo y recarga ×2,5, pero dispara un 20 % más lento.
+- Cada facción enemiga tiene doctrina propia:
+  - Imperio: fuego concentrado.
+  - T'au: mantener la distancia.
+  - Orkos: a quemarropa, y abordan.
+  - Piratas: a quemarropa, y abordan.
+  - Defensas: atacar.
+- **Armas:**
+  - **Cinéticas:** macrocañones con proyectil que tarda en llegar; fallan más cuanto más lejos.
+  - **De energía:** lanzas de rayo instantáneo que gastan reactor y hacen ×1,6 a los escudos. El hueco «laser» del taller es una lanza.
+  - **Cañones de riel:** atraviesan los escudos.
+  - **Torpedos:** la defensa de punto puede derribarlos (más en las naves grandes).
+  - **Cazas.**
+- **Escudos:** se levantan al empezar la batalla. Si llegan a 0 caen, el generador tarda 5 s en volver a levantarlos (2,5 s con «Escudos al máximo») y recargarlos gasta reactor.
+- **Abordajes:**
+  - Las lanchas salen cuando los escudos del blanco han bajado del 40 %, y solo entran si siguen por debajo del 25 %. Si no, rebotan y vuelven a su nave.
+  - Los garfios piratas o las cápsulas de abordaje del taller las dejan entrar siempre.
+  - Dentro, las escuadras luchan contra la dotación, que crece con el tamaño de la nave. Una legión a bordo duplica la fuerza de asalto, y los orkos asaltan como élite.
+  - Una nave tomada cambia de bando con medio casco y armas a medio gas. Nadie dispara a una nave que su propio bando está abordando.
+  - Al acabar, las naves capturadas se desguazan y dan botín. Las escuadras caídas se restan de la flota.
+  - El enemigo también aborda: una nave tuya tomada cuenta como perdida.
+- **Visor de radar:**
+  - Una pantalla de radar con barrido, encuadrada en la zona de combate.
+  - A cada lado, cada nave en su recuadro con su foto, su clase, casco, escudo y estado (levantando escudos, escudos caídos, abordaje en curso, capturada, destruida).
+  - En el radar se ven los disparos de cada tipo, los impactos (azul en el escudo, naranja en el casco), los escudos que se levantan y caen, las lanchas, el progreso del abordaje y las capturas.
+  - Debajo, un registro de sucesos.
+  - Al hacer clic en una nave se ve su alcance.
+- **Determinista:** con la misma semilla y la misma «foto» de las flotas sale la misma batalla; solo se guarda la foto. Las batallas libradas con el motor anterior (sin `v: 2`) solo conservan su parte.
+- Naves rivales con nombre propio por facción: Escolta Cobra, Fragata Sword, Crucero Lunar (Imperio); Orca, Castellan (T'au); Savage, Brute (orkos)…
+- **Experiencia:** las flotas suben de rango y, al final, ganan legendariedad (+2 de experiencia por cada captura).
 - Las baterías orbitales dan +20 % de casco por nivel.
 
 ## 7.4 Taller naval (`galaxia/taller.ts`, `GuerraBits.tsx`)
