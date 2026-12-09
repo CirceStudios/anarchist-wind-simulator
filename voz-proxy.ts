@@ -1,6 +1,6 @@
 // Puente local hacia las voces: ElevenLabs (si hay ELEVENLABS_API_KEY) y Amazon Polly como respaldo.
 // Las claves (.env.local) solo viven en el servidor de Vite: el navegador pide /api/voz con un papel
-// ('cogitador' | 'circe' | 'rival' | …) y recibe el MP3. Si ElevenLabs falla (sin créditos, caído), habla Polly.
+// ('cogitador' | 'circe' | …) y recibe el MP3. Si ElevenLabs falla (sin créditos, caído), habla Polly.
 // Lo que dice ElevenLabs se guarda en .voz-cache/ (fuera del repo) para no pagar dos veces la misma frase.
 // La petición a Polly se firma con AWS Signature V4 a mano (sin dependencias).
 import { createHash, createHmac } from 'crypto';
@@ -22,23 +22,21 @@ export interface ElevenEnv {
   voices?: Record<string, string | undefined>; // ELEVENLABS_VOZ_<PAPEL>: id de voz que sustituye a la de serie
 }
 
-type Role = 'cogitador' | 'circe' | 'rival' | 'khorne' | 'tzeentch' | 'nurgle' | 'slaanesh' | 'varn' | 'brandt' | 'bombast' | 'austral' | 'grakkuz' | 'vhorska' | 'morvax';
-const ROLES: Role[] = ['cogitador', 'circe', 'rival', 'khorne', 'tzeentch', 'nurgle', 'slaanesh', 'varn', 'brandt', 'bombast', 'austral', 'grakkuz', 'vhorska', 'morvax'];
+type Role = 'cogitador' | 'circe' | 'khorne' | 'tzeentch' | 'nurgle' | 'slaanesh' | 'brandt' | 'bombast' | 'austral' | 'grakkuz' | 'vhorska' | 'morvax';
+const ROLES: Role[] = ['cogitador', 'circe', 'khorne', 'tzeentch', 'nurgle', 'slaanesh', 'brandt', 'bombast', 'austral', 'grakkuz', 'vhorska', 'morvax'];
 
-// Voces: el Cogitador habla con Enrique (es-ES), Circe con Lucía (aguda, de chica), el comandante rival con Miguel (es-US) y los dioses con voces deformadas
+// Voces: el Cogitador habla con Enrique (es-ES), Circe con Lucía (aguda, de chica) y los dioses con voces deformadas
 type Engine = 'standard' | 'neural' | 'generative';
 const VOICES: Record<Engine, Record<Role, { id: string; pitch?: string; rate?: string }>> = {
   standard: {
     cogitador: { id: 'Enrique', pitch: '-4%', rate: '104%' },
     circe: { id: 'Lucia', pitch: '+22%', rate: '110%' }, // una chica: voz joven y aguda
-    rival: { id: 'Miguel', pitch: '-6%', rate: '102%' },
     // los cuatro dioses del Templo
     khorne: { id: 'Enrique', pitch: '-30%', rate: '84%' },
     tzeentch: { id: 'Penelope', pitch: '-12%', rate: '112%' },
     nurgle: { id: 'Miguel', pitch: '-22%', rate: '88%' },
     slaanesh: { id: 'Mia', pitch: '+4%', rate: '92%' },
     // los líderes de facción de la Cruzada
-    varn: { id: 'Enrique', pitch: '-14%', rate: '92%' },
     brandt: { id: 'Conchita', pitch: '-6%', rate: '106%' },
     bombast: { id: 'Enrique', pitch: '-10%', rate: '114%' }, // el Lord Gobernador: grave, atropellado, encantado de oírse
     austral: { id: 'Miguel', pitch: '+6%', rate: '94%' },
@@ -49,12 +47,10 @@ const VOICES: Record<Engine, Record<Role, { id: string; pitch?: string; rate?: s
   neural: {
     cogitador: { id: 'Sergio', rate: '104%' },
     circe: { id: 'Lucia', rate: '112%' },
-    rival: { id: 'Pedro', rate: '102%' },
     khorne: { id: 'Sergio', rate: '84%' },
     tzeentch: { id: 'Andres', rate: '112%' },
     nurgle: { id: 'Pedro', rate: '88%' },
     slaanesh: { id: 'Mia', rate: '92%' },
-    varn: { id: 'Sergio', rate: '92%' },
     brandt: { id: 'Lupe', rate: '106%' },
     bombast: { id: 'Sergio', rate: '114%' },
     austral: { id: 'Andres', rate: '94%' },
@@ -66,12 +62,10 @@ const VOICES: Record<Engine, Record<Role, { id: string; pitch?: string; rate?: s
   generative: {
     cogitador: { id: 'Sergio' },
     circe: { id: 'Lucia' },
-    rival: { id: 'Pedro' },
     khorne: { id: 'Sergio' },
     tzeentch: { id: 'Andres' },
     nurgle: { id: 'Pedro' },
     slaanesh: { id: 'Mia' },
-    varn: { id: 'Sergio' },
     brandt: { id: 'Lupe' },
     bombast: { id: 'Sergio' },
     austral: { id: 'Andres' },
@@ -85,12 +79,10 @@ const VOICES_EN: Record<Engine, Record<Role, { id: string; pitch?: string; rate?
   standard: {
     cogitador: { id: 'Amy', pitch: '-4%', rate: '104%' },
     circe: { id: 'Salli', pitch: '+18%', rate: '108%' },
-    rival: { id: 'Brian', pitch: '-6%', rate: '102%' },
     khorne: { id: 'Russell', pitch: '-28%', rate: '84%' },
     tzeentch: { id: 'Emma', pitch: '-10%', rate: '110%' },
     nurgle: { id: 'Geraint', pitch: '-22%', rate: '88%' },
     slaanesh: { id: 'Kimberly', pitch: '+4%', rate: '92%' },
-    varn: { id: 'Brian', pitch: '-14%', rate: '92%' },
     brandt: { id: 'Joanna', pitch: '-6%', rate: '106%' },
     bombast: { id: 'Matthew', pitch: '-10%', rate: '114%' },
     austral: { id: 'Joey', pitch: '+6%', rate: '94%' },
@@ -101,12 +93,10 @@ const VOICES_EN: Record<Engine, Record<Role, { id: string; pitch?: string; rate?
   neural: {
     cogitador: { id: 'Amy', rate: '104%' },
     circe: { id: 'Salli', rate: '110%' },
-    rival: { id: 'Brian', rate: '102%' },
     khorne: { id: 'Matthew', rate: '84%' },
     tzeentch: { id: 'Arthur', rate: '112%' },
     nurgle: { id: 'Gregory', rate: '88%' },
     slaanesh: { id: 'Danielle', rate: '92%' },
-    varn: { id: 'Brian', rate: '92%' },
     brandt: { id: 'Joanna', rate: '106%' },
     bombast: { id: 'Stephen', rate: '114%' },
     austral: { id: 'Joey', rate: '94%' },
@@ -117,12 +107,10 @@ const VOICES_EN: Record<Engine, Record<Role, { id: string; pitch?: string; rate?
   generative: {
     cogitador: { id: 'Amy' },
     circe: { id: 'Ruth' },
-    rival: { id: 'Matthew' },
     khorne: { id: 'Stephen' },
     tzeentch: { id: 'Brian' },
     nurgle: { id: 'Matthew' },
     slaanesh: { id: 'Danielle' },
-    varn: { id: 'Brian' },
     brandt: { id: 'Joanna' },
     bombast: { id: 'Stephen' },
     austral: { id: 'Matthew' },
@@ -138,12 +126,10 @@ const VOICES_EN: Record<Engine, Record<Role, { id: string; pitch?: string; rate?
 const ELEVEN: Record<Role, { id: string; speed?: number; stability?: number; style?: number }> = {
   cogitador: { id: 'XB0fDUnXU5powFXDhCwa', speed: 1.02, stability: 0.5, style: 0.35 }, // Charlotte: la comisaria, fría y segura
   circe: { id: 'jBpfuIE2acCO8z3wKNLl', speed: 1.08, stability: 0.35, style: 0.55 }, // Gigi: una chica, viva y burlona
-  rival: { id: 'TxGEqnHWrfWFTfGW9XjX', speed: 1.0, stability: 0.45, style: 0.4 }, // Josh
   khorne: { id: 'VR6AewLTigWG4xSOukaG', speed: 0.85, stability: 0.3, style: 0.8 }, // Arnold: rugido grave
   tzeentch: { id: 'pMsXgVXv3BLzUgSXRplE', speed: 1.1, stability: 0.3, style: 0.7 }, // Serena: susurros que cambian
   nurgle: { id: 'N2lVS1w4EtoT3dr4eOWO', speed: 0.88, stability: 0.35, style: 0.6 }, // Callum: ronco, paternal
   slaanesh: { id: 'piTKgcLEGmPE4e6mEKli', speed: 0.92, stability: 0.35, style: 0.7 }, // Nicole: susurro seductor
-  varn: { id: 'onwK4e9ZLuTAKqWW03F9', speed: 0.92, stability: 0.55, style: 0.35 }, // Daniel: autoridad
   brandt: { id: 'XrExE9yKIg1WjnnlVkGL', speed: 1.05, stability: 0.5, style: 0.35 }, // Matilda
   bombast: { id: 'JBFqnCBsd6RMkjVDRZzb', speed: 1.12, stability: 0.3, style: 0.75 }, // George: encantado de oírse
   austral: { id: 'nPczCjzI2devNBz1zQrb', speed: 0.95, stability: 0.5, style: 0.3 }, // Brian

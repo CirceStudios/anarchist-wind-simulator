@@ -131,12 +131,11 @@ export interface Step {
 
 export type Flow = Generator<Step, void, Answer>;
 
-// ───────────── el comandante rival (personalidad) ─────────────
-
-function line(k: string): string {
-  const c = battle().commander;
-  const l = c.lines[k] ?? c.lines.start;
-  return `${c.name}: «${l[Math.floor(Math.random() * l.length)]}»`;
+// Las frases de radio del comandante rival se quitaron, pero cada una gastaba un número del generador con
+// semilla: se sigue gastando para que las partidas guardadas y las repeticiones no cambien.
+function line(_k: string): undefined {
+  Math.random();
+  return undefined;
 }
 
 const boss = () => battle().commander.name;
@@ -843,7 +842,6 @@ function* shootFlow(g: Game, id: string): Flow {
       title: `${unitName(id)}: ${weaponLabel(weapon)}`,
       roll: { result, cinematic: cinematicFor(g, t, 0) || outcome.destroyed || outcome.leaderKilled || before <= 6 },
       say: `${damageText(unitName(id), result, outcome, t)}${plan.notes.length ? L(`\nModificadores: ${plan.notes.join(' · ')}.`, `\nModifiers: ${plan.notes.join(' · ')}.`) : ''}`,
-      radio: newContempt ? L(`${boss()}: «¡${battle().commander.defense}!» (su FP empeora en 1 contra esa unidad)`, `${boss()}: "${battle().commander.defense}!" (your AP is worsened by 1 against that unit)`) : undefined,
       arrows: [{ from: id, to: t, kind: 'shoot' }],
       focus: [id, t],
       boom: outcome.destroyed ? t : undefined,
@@ -1165,7 +1163,6 @@ function* fightOne(g: Game, id: string): Generator<Step, void, Answer> {
     if (hasContempt(g) && canUse(g, 'E', 'contempt') && (saysM === false ? false : expected(g, id, t, 'MELEE', pact, 16).dmg >= (saysM ? 1 : Math.min(5, woundsLeft(g, t) * 0.5)))) {
       useStrat(g, 'E', 'contempt');
       penalty = true;
-      radio = L(`${boss()}: «¡${battle().commander.defense}!» (tu FP empeora en 1)`, `${boss()}: "${battle().commander.defense}!" (your AP is worsened by 1)`);
     }
   } else {
     t = aiMeleeTarget(g, id);
@@ -2655,7 +2652,6 @@ function* enemyTurn(g: Game): Flow {
       g.oath = pick;
       yield {
         title: cmd.mark,
-        radio: `${boss()}: «${cmd.markLine.replace('{u}', unitName(pick))}»`,
         say: L(
           `${cmd.mark.toUpperCase()}, la regla de su ejército: el rival marca a ${unitName(pick)}. REPITE los impactos fallados contra esa unidad${DIFFICULTY[g.difficulty].oathWounds ? ' y los 1 al herir' : ''} hasta que marque a otra. Escóndela o acepta el golpe.`,
           `${cmd.mark.toUpperCase()}, army rule: the enemy marks ${unitName(pick)}. RE-ROLL failed hits against that unit${DIFFICULTY[g.difficulty].oathWounds ? ' and wound rolls of 1' : ''} until they mark another. Hide it or brace for impact.`,
@@ -3489,7 +3485,7 @@ function* checkSurrender(g: Game): Generator<Step, boolean, Answer> {
         `${g.over.reason} Rendirse a tiempo también es estrategia: salva unidades para la campaña, pero la partida cuenta como derrota.`,
         `${g.over.reason} Surrendering in time is also strategy: it spares units for the campaign, though the battle counts as a defeat.`,
       ),
-      ...(g.cfg.film ? { vox: { who: side === 'P' ? ('circe' as const) : ('cogitador' as const), text } } : { radio: `${boss()}: «${text}»` }),
+      ...(g.cfg.film ? { vox: { who: side === 'P' ? ('circe' as const) : ('cogitador' as const), text } } : {}),
       mood: side === 'E' ? 'emocionado' : 'preocupado',
     };
     return true;

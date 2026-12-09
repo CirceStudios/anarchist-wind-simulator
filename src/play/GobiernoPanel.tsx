@@ -38,7 +38,7 @@ export default function GobiernoPanel({ g, onClose, onSys }: { g: GState; onClos
     if (!a) return;
     p.seen = a.turn;
     speak(`${L('Gran Asamblea de gobernadores.', 'Grand Assembly of governors.')} ${a.summary}`, 'cogitador');
-    a.lines.forEach((l, i) => speak(`${l.who}, ${L('de', 'from')} ${gal.byId[l.sys]?.name ?? ''}: ${l.text}`, (['varn', 'brandt', 'austral'] as const)[i % 3]));
+    a.lines.forEach((l, i) => speak(`${l.who}, ${L('de', 'from')} ${gal.byId[l.sys]?.name ?? ''}: ${l.text}`, (['brandt', 'austral'] as const)[i % 2]));
   };
   return (
     <div className="fixed inset-0 z-[160] flex items-center justify-center bg-black/70 p-3" onClick={onClose}>
@@ -267,7 +267,7 @@ export default function GobiernoPanel({ g, onClose, onSys }: { g: GState; onClos
                   <div className="text-[13px] text-slate-200">{p.assembly.last.summary}</div>
                   {p.assembly.last.lines.map((l, i) => (
                     <div key={l.sys} className="flex gap-2 rounded border border-white/10 bg-white/[0.03] px-3 py-2">
-                      <Foto dir="retratos" k={(['varn', 'brandt', 'austral'] as const)[i % 3]} sign="🗣" name={l.who} className="h-12 w-12" round />
+                      <Foto dir="retratos" k={(['brandt', 'austral'] as const)[i % 2]} sign="🗣" name={l.who} className="h-12 w-12" round />
                       <div className="min-w-0">
                         <b>{l.who}</b> <span className="text-slate-500">· {gal.byId[l.sys]?.name}</span>{' '}
                         <span className={`text-[12px] font-bold uppercase ${STANCE[l.stance]}`}>{stanceLabel(l.stance)}</span>

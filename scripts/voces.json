@@ -24,18 +24,6 @@
     }
   },
   {
-    "papel": "rival",
-    "nombre": "El comandante rival",
-    "es": {
-      "descripcion": "A man in his fifties with a deep, cold, measured voice and a Castilian Spanish accent. An enemy field commander giving orders over a war table: disciplined, contemptuous of his foe, calm even when losing. Slightly gravelly from years of shouting on battlefields. Medium pace, firm, studio quality.",
-      "texto": "Vuestro avance es previsible, herejes. Escuadras, mantened la posición. Dejad que se acerquen; luego no dejéis ni las cenizas."
-    },
-    "en": {
-      "descripcion": "A man in his fifties with a deep, cold, measured voice and a British English accent. An enemy field commander giving orders over a war table: disciplined, contemptuous of his foe, calm even when losing. Slightly gravelly from years of shouting on battlefields. Medium pace, firm, studio quality.",
-      "texto": "Your advance is predictable, heretics. Squads, hold position. Let them come closer; then leave not even the ashes."
-    }
-  },
-  {
     "papel": "khorne",
     "nombre": "Khorne",
     "es": {
@@ -81,18 +69,6 @@
     "en": {
       "descripcion": "A sensual, velvety voice of indeterminate gender, leaning feminine: an intimate whisper far too close to the ear, savouring every word, purring and languid, with sudden flashes of bored cruelty. Smooth British English accent. Slow, lingering pace, breathy and soft, studio quality.",
       "texto": "Mmm... more. Always more. That victory of yours was delicious, my king, but it already bores me. Surprise me... or I shall forget you."
-    }
-  },
-  {
-    "papel": "varn",
-    "nombre": "Capitán Severus Varn",
-    "es": {
-      "descripcion": "A man in his forties with a powerful, noble baritone and a Castilian Spanish accent. A superhuman space knight captain: unshakeable, solemn, devout, speaking with absolute certainty and controlled contempt for traitors. Resonant chest voice, like a commander addressing his brothers in a cathedral. Medium-slow pace, studio quality.",
-      "texto": "Hermanos, el Emperador observa. Que ningún hereje cruce esta línea. Hoy no defendemos un mundo: defendemos la luz misma."
-    },
-    "en": {
-      "descripcion": "A man in his forties with a powerful, noble baritone and a noble British (RP) English accent. A superhuman space knight captain: unshakeable, solemn, devout, speaking with absolute certainty and controlled contempt for traitors. Resonant chest voice, like a commander addressing his brothers in a cathedral. Medium-slow pace, studio quality.",
-      "texto": "Brothers, the Emperor watches. Let no heretic cross this line. Today we do not defend a world: we defend the light itself."
     }
   },
   {

@@ -1481,7 +1481,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
                 <button
                   onClick={() => setVoiceEnabled(!voiceOn)}
                   className={`rounded-lg px-3 py-1.5 font-semibold ${voiceOn ? 'bg-fuchsia-700 text-white' : 'bg-white/5 hover:bg-white/10'}`}
-                  title={L('Voces de Amazon Polly: el Cogitador, Circe y el comandante rival', 'Amazon Polly voices: the Cogitator, Circe, and enemy commander')}
+                  title={L('Voces de los personajes (ElevenLabs, con Amazon Polly de respaldo)', 'Character voices (ElevenLabs, with Amazon Polly as backup)')}
                 >
                   {voiceOn ? L('🔊 Voces', '🔊 Voices') : L('🔇 Voces', '🔇 Voices')}
                 </button>

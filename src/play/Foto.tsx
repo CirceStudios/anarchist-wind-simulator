@@ -211,7 +211,7 @@ export const FOTO_KEYS: Record<FotoDir, { readonly title: string; keys: string[]
     get title() {
       return L('Retratos', 'Portraits');
     },
-    keys: ['imperio', 'tau', 'orkos', 'llama', 'morvax', 'rey', 'cogitadora', 'circe', 'varn', 'brandt', 'austral', 'khorne_dios', 'tzeentch_dios', 'nurgle_dios', 'slaanesh_dios'],
+    keys: ['imperio', 'tau', 'orkos', 'llama', 'morvax', 'rey', 'cogitadora', 'circe', 'brandt', 'austral', 'khorne_dios', 'tzeentch_dios', 'nurgle_dios', 'slaanesh_dios'],
   },
   recursos: {
     get title() {

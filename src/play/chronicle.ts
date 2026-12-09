@@ -83,12 +83,12 @@ const MISSIONS = [
 ];
 
 /** Informe de la próxima batalla contra `army` (facción) dirigida por `boss`. */
-export function nextMission(ch: Chronicle, army = 'Space Marines', boss = 'Captain Severus Varn'): string {
+export function nextMission(ch: Chronicle, army = 'Space Marines', boss = L('Capitán de los Ultramarines', 'Ultramarines Captain')): string {
   const n = ch.battles.length + 1;
   const last = ch.battles[ch.battles.length - 1];
   const base = MISSIONS[(n - 1) % MISSIONS.length]().replace('{army}', L(`Los ${army}`, `The ${army}`)).replace('{boss}', boss);
   const rematch = !!last && (last.rival ?? 'Space Marines') === army;
-  const lastBoss = last?.boss ?? 'Varn';
+  const lastBoss = last?.boss ?? L('Capitán de los Ultramarines', 'Ultramarines Captain');
   if (last && !rematch) {
     return L(
       `Batalla ${n}. Nuevo enemigo: ${army}, a las órdenes de ${boss}.${last.result === 'derrota' ? ` La herida de la última derrota (${last.vp[0]}-${last.vp[1]}) aún escuece: descárgala aquí.` : ''} ${base}`,
