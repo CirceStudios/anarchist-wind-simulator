@@ -1,8 +1,11 @@
-// Puente local hacia Amazon Polly: las voces del Cogitador, de Circe y del comandante rival.
-// Las credenciales (AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY en .env.local) solo viven en el servidor de Vite:
-// el navegador pide /api/voz con un papel ('cogitador' | 'circe' | 'rival') y recibe el MP3.
-// La petición se firma con AWS Signature V4 a mano (sin dependencias).
+// Puente local hacia las voces: ElevenLabs (si hay ELEVENLABS_API_KEY) y Amazon Polly como respaldo.
+// Las claves (.env.local) solo viven en el servidor de Vite: el navegador pide /api/voz con un papel
+// ('cogitador' | 'circe' | 'rival' | …) y recibe el MP3. Si ElevenLabs falla (sin créditos, caído), habla Polly.
+// Lo que dice ElevenLabs se guarda en .voz-cache/ (fuera del repo) para no pagar dos veces la misma frase.
+// La petición a Polly se firma con AWS Signature V4 a mano (sin dependencias).
 import { createHash, createHmac } from 'crypto';
+import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'fs';
+import { join } from 'path';
 import type { IncomingMessage, ServerResponse } from 'http';
 import type { Plugin } from 'vite';
 
@@ -11,6 +14,12 @@ export interface PollyEnv {
   secret?: string;
   region?: string;
   engine?: string; // 'standard' (el más barato), 'neural' o 'generative' (la más natural; no en todas las regiones)
+}
+
+export interface ElevenEnv {
+  key?: string;
+  model?: string; // eleven_multilingual_v2 (por defecto), eleven_flash_v2_5 (mitad de créditos), eleven_v3…
+  voices?: Record<string, string | undefined>; // ELEVENLABS_VOZ_<PAPEL>: id de voz que sustituye a la de serie
 }
 
 type Role = 'cogitador' | 'circe' | 'rival' | 'khorne' | 'tzeentch' | 'nurgle' | 'slaanesh' | 'varn' | 'brandt' | 'bombast' | 'austral' | 'grakkuz' | 'vhorska' | 'morvax';
@@ -72,6 +81,27 @@ const VOICES: Record<Engine, Record<Role, { id: string; pitch?: string; rate?: s
   },
 };
 
+// ElevenLabs: voces de serie (hablan español con el modelo multilingüe). Cada una se cambia con ELEVENLABS_VOZ_<PAPEL>.
+// speed 0,7–1,2; stability baja = más teatral; style alto = más carácter.
+const ELEVEN: Record<Role, { id: string; speed?: number; stability?: number; style?: number }> = {
+  cogitador: { id: 'XB0fDUnXU5powFXDhCwa', speed: 1.02, stability: 0.5, style: 0.35 }, // Charlotte: la comisaria, fría y segura
+  circe: { id: 'jBpfuIE2acCO8z3wKNLl', speed: 1.08, stability: 0.35, style: 0.55 }, // Gigi: una chica, viva y burlona
+  rival: { id: 'TxGEqnHWrfWFTfGW9XjX', speed: 1.0, stability: 0.45, style: 0.4 }, // Josh
+  khorne: { id: 'VR6AewLTigWG4xSOukaG', speed: 0.85, stability: 0.3, style: 0.8 }, // Arnold: rugido grave
+  tzeentch: { id: 'pMsXgVXv3BLzUgSXRplE', speed: 1.1, stability: 0.3, style: 0.7 }, // Serena: susurros que cambian
+  nurgle: { id: 'N2lVS1w4EtoT3dr4eOWO', speed: 0.88, stability: 0.35, style: 0.6 }, // Callum: ronco, paternal
+  slaanesh: { id: 'piTKgcLEGmPE4e6mEKli', speed: 0.92, stability: 0.35, style: 0.7 }, // Nicole: susurro seductor
+  varn: { id: 'onwK4e9ZLuTAKqWW03F9', speed: 0.92, stability: 0.55, style: 0.35 }, // Daniel: autoridad
+  brandt: { id: 'XrExE9yKIg1WjnnlVkGL', speed: 1.05, stability: 0.5, style: 0.35 }, // Matilda
+  bombast: { id: 'JBFqnCBsd6RMkjVDRZzb', speed: 1.12, stability: 0.3, style: 0.75 }, // George: encantado de oírse
+  austral: { id: 'nPczCjzI2devNBz1zQrb', speed: 0.95, stability: 0.5, style: 0.3 }, // Brian
+  grakkuz: { id: '2EiwWnXFnvU5JabPnv8n', speed: 0.85, stability: 0.3, style: 0.7 }, // Clyde: veterano bronco
+  vhorska: { id: 'z9fAnlkpzviPz146aGWa', speed: 0.88, stability: 0.35, style: 0.65 }, // Glinda: la Señora de la Pira
+  morvax: { id: 'CYw3kZ02Hs0563khs1Fj', speed: 0.95, stability: 0.3, style: 0.7 }, // Dave: ronco, burlón
+};
+
+const CACHE_DIR = join(process.cwd(), '.voz-cache');
+
 const MAX_CHARS = 1500;
 
 function readBody(req: IncomingMessage, limit = 20_000): Promise<string> {
@@ -119,45 +149,98 @@ function signedHeaders(env: Required<Pick<PollyEnv, 'keyId' | 'secret' | 'region
   };
 }
 
-export function vozProxy(env: PollyEnv): Plugin {
-  const ready = !!(env.keyId && env.secret);
+async function polly(env: PollyEnv, region: string, engine: Engine, r: Role, clean: string): Promise<Buffer> {
+  const v = VOICES[engine][r];
+  const prosody = [v.pitch && engine === 'standard' ? `pitch="${v.pitch}"` : '', v.rate ? `rate="${v.rate}"` : ''].filter(Boolean).join(' ');
+  const ssml = `<speak>${prosody ? `<prosody ${prosody}>` : ''}${escapeXml(clean)}${prosody ? '</prosody>' : ''}</speak>`;
+  const host = `polly.${region}.amazonaws.com`;
+  const path = '/v1/speech';
+  const body = JSON.stringify(
+    engine === 'generative'
+      ? { Text: clean, TextType: 'text', VoiceId: v.id, Engine: engine, OutputFormat: 'mp3', SampleRate: '24000' }
+      : { Text: ssml, TextType: 'ssml', VoiceId: v.id, Engine: engine, OutputFormat: 'mp3', SampleRate: engine === 'neural' ? '24000' : '22050' },
+  );
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 20_000);
+  try {
+    const out = await fetch(`https://${host}${path}`, { method: 'POST', signal: ctrl.signal, headers: signedHeaders({ keyId: env.keyId!, secret: env.secret!, region }, host, path, body), body });
+    if (!out.ok) throw new Error(`Polly ${out.status}: ${(await out.text()).slice(0, 300)}`);
+    return Buffer.from(await out.arrayBuffer());
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function eleven(env: ElevenEnv, model: string, r: Role, clean: string): Promise<Buffer> {
+  const v = ELEVEN[r];
+  const id = env.voices?.[r]?.trim() || v.id;
+  const file = join(CACHE_DIR, `${sha256(`${id}|${model}|${v.speed}|${v.stability}|${v.style}|${clean}`)}.mp3`);
+  if (existsSync(file)) return readFileSync(file);
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 30_000);
+  try {
+    const out = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(id)}?output_format=mp3_44100_128`, {
+      method: 'POST',
+      signal: ctrl.signal,
+      headers: { 'xi-api-key': env.key!, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
+      body: JSON.stringify({
+        text: clean,
+        model_id: model,
+        voice_settings: { stability: v.stability ?? 0.5, similarity_boost: 0.75, style: v.style ?? 0, use_speaker_boost: true, speed: v.speed ?? 1 },
+      }),
+    });
+    if (!out.ok) throw new Error(`ElevenLabs ${out.status}: ${(await out.text()).slice(0, 300)}`);
+    const audio = Buffer.from(await out.arrayBuffer());
+    try {
+      mkdirSync(CACHE_DIR, { recursive: true });
+      writeFileSync(file, audio);
+    } catch {
+      /* sin caché en disco: no pasa nada */
+    }
+    return audio;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export function vozProxy(env: PollyEnv, el: ElevenEnv = {}): Plugin {
+  const pollyReady = !!(env.keyId && env.secret);
+  const elevenReady = !!el.key;
+  const ready = pollyReady || elevenReady;
   const region = env.region || 'eu-west-1';
   const engine: Engine = env.engine === 'neural' || env.engine === 'generative' ? env.engine : 'standard';
+  const model = el.model || 'eleven_multilingual_v2';
+  let elevenDownUntil = 0; // tras un fallo de ElevenLabs (sin créditos…), un rato solo con Polly
   const handler = async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
     if (!req.url?.startsWith('/api/voz')) return next();
-    if (req.method === 'GET') return sendJson(res, 200, { ok: ready, engine });
+    if (req.method === 'GET') return sendJson(res, 200, { ok: ready, provider: elevenReady ? 'elevenlabs' : 'polly', engine: elevenReady ? model : engine, respaldo: elevenReady && pollyReady });
     if (req.method !== 'POST') return sendJson(res, 405, { error: 'método no permitido' });
-    if (!ready) return sendJson(res, 503, { error: 'Faltan AWS_ACCESS_KEY_ID y AWS_SECRET_ACCESS_KEY en .env.local' });
+    if (!ready) return sendJson(res, 503, { error: 'Faltan ELEVENLABS_API_KEY o AWS_ACCESS_KEY_ID y AWS_SECRET_ACCESS_KEY en .env.local' });
     try {
       const { text, role } = JSON.parse(await readBody(req)) as { text?: string; role?: string };
       const r = ROLES.find((x) => x === role);
       const clean = typeof text === 'string' ? text.replace(/\s+/g, ' ').trim().slice(0, MAX_CHARS) : '';
       if (!r || !clean) return sendJson(res, 400, { error: 'petición inválida' });
-      const v = VOICES[engine][r];
-      const prosody = [v.pitch && engine === 'standard' ? `pitch="${v.pitch}"` : '', v.rate ? `rate="${v.rate}"` : ''].filter(Boolean).join(' ');
-      const ssml = `<speak>${prosody ? `<prosody ${prosody}>` : ''}${escapeXml(clean)}${prosody ? '</prosody>' : ''}</speak>`;
-      const host = `polly.${region}.amazonaws.com`;
-      const path = '/v1/speech';
-      const body = JSON.stringify(
-        engine === 'generative'
-          ? { Text: clean, TextType: 'text', VoiceId: v.id, Engine: engine, OutputFormat: 'mp3', SampleRate: '24000' }
-          : { Text: ssml, TextType: 'ssml', VoiceId: v.id, Engine: engine, OutputFormat: 'mp3', SampleRate: engine === 'neural' ? '24000' : '22050' },
-      );
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 20_000);
-      const out = await fetch(`https://${host}${path}`, { method: 'POST', signal: ctrl.signal, headers: signedHeaders({ keyId: env.keyId!, secret: env.secret!, region }, host, path, body), body });
-      clearTimeout(timer);
-      if (!out.ok) {
-        const msg = (await out.text()).slice(0, 300);
-        return sendJson(res, 502, { error: `Polly ${out.status}: ${msg}` });
+      let audio: Buffer | null = null;
+      let fail = '';
+      if (elevenReady && Date.now() >= elevenDownUntil) {
+        try {
+          audio = await eleven(el, model, r, clean);
+        } catch (e) {
+          fail = e instanceof Error ? e.message : 'ElevenLabs falló';
+          // sin créditos o clave mala: no insistir durante 10 minutos; otro fallo: solo esta frase
+          if (/ 40[12]:|quota/i.test(fail)) elevenDownUntil = Date.now() + 10 * 60_000;
+          console.warn(`[voz] ${fail}${pollyReady ? ' → Polly' : ''}`);
+        }
       }
-      const audio = Buffer.from(await out.arrayBuffer());
+      if (!audio && pollyReady) audio = await polly(env, region, engine, r, clean);
+      if (!audio) return sendJson(res, 502, { error: fail || 'sin voz' });
       res.statusCode = 200;
       res.setHeader('Content-Type', 'audio/mpeg');
       res.setHeader('Cache-Control', 'no-store');
       res.end(audio);
     } catch (e) {
-      sendJson(res, 500, { error: e instanceof Error ? e.message : 'error' });
+      sendJson(res, 502, { error: e instanceof Error ? e.message : 'error' });
     }
   };
   return { name: 'voz-proxy', configureServer: (server) => void server.middlewares.use(handler), configurePreviewServer: (server) => void server.middlewares.use(handler) };

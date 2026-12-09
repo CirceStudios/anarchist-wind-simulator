@@ -1,4 +1,4 @@
-// Voces (Amazon Polly a través de /api/voz): cola ordenada, una frase tras otra, con caché en memoria.
+// Voces (ElevenLabs o Amazon Polly a través de /api/voz): cola ordenada, una frase tras otra, con caché en memoria.
 // Se activa/desactiva con el botón 🔊 (localStorage 'aw-voz'); si el servidor no tiene credenciales, calla.
 import { useEffect, useState } from 'react';
 import { setVoicing } from './sfx';
