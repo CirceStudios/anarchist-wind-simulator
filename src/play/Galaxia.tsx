@@ -188,6 +188,7 @@ import {
   prizeOf,
   patrolFor,
   BOTIN,
+  circeBoardings,
   type BKind,
   type BMode,
 } from './galaxia/batallas';
@@ -2820,7 +2821,13 @@ function BotinNaval({ g, f, onBattle }: { g: GState; f: Fleet; onBattle: (kind: 
   const busy = !!pendingBattle(g);
   return (
     <div className="space-y-1 rounded-lg border border-amber-600/50 bg-amber-950/20 p-1.5">
-      <div className="text-[11px] uppercase tracking-wider text-amber-300">🪝 {L('Botín de abordaje', 'Boarding spoils')}</div>
+      <div className="flex items-center justify-between gap-2">
+        <div className="text-[11px] uppercase tracking-wider text-amber-300">🪝 {L('Botín de abordaje', 'Boarding spoils')}</div>
+        <label className="flex cursor-pointer items-center gap-1 text-[10px] text-slate-300" title={L('Al acabar cada turno, Circe libra sola (al instante) los abordajes pendientes con tus unidades. Su moral sube o baja con el resultado.', 'At the end of each turn, Circe fights pending boardings herself (instantly) with your units. Her morale rises or falls with the result.')}>
+          <input type="checkbox" checked={!!fl(g).circeAborda} onChange={(e) => ((fl(g).circeAborda = e.target.checked), saveG(), bump((x) => x + 1))} />
+          🜏 {L('Circe los resuelve sola', 'Circe resolves them')}
+        </label>
+      </div>
       {list.map((c) => (
         <div key={c.id} className="flex items-center gap-2 rounded border border-white/10 bg-black/30 p-1.5 text-[12px]">
           <Foto dir="naves" k={`nave_${c.fac}`} sign="🪝" name={c.name} className="h-10 w-14 shrink-0" label={false} />
@@ -3799,7 +3806,9 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                 );
                 const before = fl(g).naval?.length ?? 0;
                 const last = fl(g).naval?.[before - 1]?.id;
-                const n = endTurn();
+                const n = [...endTurn()];
+                // si se lo has encargado, Circe libra al instante los abordajes del botín
+                n.push(...circeBoardings((fl_) => legionArmy(g, fl_).filter((id) => !isFallen(id)).concat(armyPool().filter((id) => !isFallen(id))).filter((id, i, a) => a.indexOf(id) === i)));
                 const all = fl(g).naval ?? [];
                 const from = last ? all.findIndex((r) => r.id === last) + 1 : 0;
                 const fresh = all.slice(from);

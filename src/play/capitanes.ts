@@ -38,9 +38,10 @@ export function moments(rec: NavalRecord, evs: NavalEv[], ents: Ent[]): Mom[] {
     else if (e.k === 'capture') out.push({ t: e.t, side: e.side === 'P' ? 'P' : 'E', kind: 'captura', ship: name(e.id) });
     else if (e.k === 'repel') out.push({ t: e.t, side: ours ? 'P' : 'E', kind: 'rechazo', ship: name(e.id) });
     else if (e.k === 'boom') out.push({ t: e.t, side: ours ? 'P' : 'E', kind: 'perdida', ship: name(e.id) });
+    else if (e.k === 'abandon') out.push({ t: e.t, side: ents[e.id]?.side === 'P' ? 'P' : 'E', kind: 'abandonar', ship: name(e.id) });
   }
   // prioridad: capturas y pérdidas antes que escudos; como mucho uno cada 3 s
-  const pri = (k: string) => (k.startsWith('inicio') ? 0 : k === 'captura' || k === 'perdida' ? 1 : k === 'lanchas' || k === 'intrusos' ? 2 : 3);
+  const pri = (k: string) => (k.startsWith('inicio') ? 0 : k === 'abandonar' || k === 'captura' ? 1 : k === 'perdida' ? 1.5 : k === 'lanchas' || k === 'intrusos' ? 2 : 3);
   const pick: Mom[] = [];
   for (const m of [...out].sort((a, b) => pri(a.kind) - pri(b.kind) || a.t - b.t)) {
     if (pick.length >= 10) break;
@@ -85,6 +86,10 @@ function reserva(m: Mom, fac: string): string {
       return P ? L(`¡El puente de la ${s} es nuestro! ¡Izad la bandera negra!`, `The bridge of the ${s} is ours! Raise the black flag!`) : L(`¡La ${s} es nuestra! ¡Que no quede uno de esos piratas vivo!`, `The ${s} is ours! Leave none of those pirates alive!`);
     case 'rechazo':
       return P ? L(`Abordaje rechazado en la ${s}. Limpiad los pasillos.`, `Boarding repelled on the ${s}. Clear the corridors.`) : L('¡Nos han echado a patadas! ¡Reagrupad las escuadras!', 'They’ve kicked us out! Regroup the squads!');
+    case 'abandonar':
+      return P
+        ? L(`¡Aquí la ${s}! ¡El reactor se desboca! ¡Abandonad la nave, todos a las cápsulas!`, `This is the ${s}! The reactor is going critical! Abandon ship, everyone to the pods!`)
+        : L(`¡La ${s} está perdida! ¡A las cápsulas, rápido!`, `The ${s} is lost! To the pods, quickly!`);
     case 'perdida':
       return P ? L(`¡Hemos perdido la ${s}! ¡Vengadla!`, `We’ve lost the ${s}! Avenge her!`) : L(`¡La ${s} se parte en dos! ¡Mantened la línea!`, `The ${s} is breaking apart! Hold the line!`);
     default:

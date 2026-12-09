@@ -22,7 +22,7 @@ const ZOOM = 1.9; // las siluetas se dibujan más grandes que su tamaño de comb
 
 export default function NavalViewer({ rec, onClose }: { rec: NavalRecord; onClose: () => void }) {
   useLang();
-  if (rec.v !== 2) return <OldBattle rec={rec} onClose={onClose} />;
+  if (rec.v !== 3) return <OldBattle rec={rec} onClose={onClose} />;
   return <Radar rec={rec} onClose={onClose} />;
 }
 
@@ -107,7 +107,7 @@ function Radar({ rec, onClose }: { rec: NavalRecord; onClose: () => void }) {
     for (const fr of sim.frames)
       for (const e of fr.e) {
         const en = sim.ents[e.id];
-        if (!e.alive || e.fled || en.fighter || en.boat) continue;
+        if (!e.alive || e.fled || en.fighter || en.boat || en.pod) continue;
         x0 = Math.min(x0, e.x);
         x1 = Math.max(x1, e.x);
         y0 = Math.min(y0, e.y);
@@ -126,17 +126,18 @@ function Radar({ rec, onClose }: { rec: NavalRecord; onClose: () => void }) {
     const q = f1.e[id];
     if (!p) return null;
     if (!q) return p;
-    return { ...p, x: p.x + (q.x - p.x) * a, y: p.y + (q.y - p.y) * a };
+    const da = ((((q.a - p.a) % 360) + 540) % 360) - 180;
+    return { ...p, x: p.x + (q.x - p.x) * a, y: p.y + (q.y - p.y) * a, a: p.a + da * a };
   };
   const ents = sim.ents;
-  const ships = (s: 'P' | 'E') => ents.filter((e) => e.orig === s && !e.fighter && !e.boat);
+  const ships = (s: 'P' | 'E') => ents.filter((e) => e.orig === s && !e.fighter && !e.boat && !e.pod);
   const fac = rec.theirs.fac;
   const colOf = (side: 'P' | 'E', e?: Ent) => (side === 'P' ? (e?.hull.civil ? '#facc15' : OURS) : FAC_COL[fac]);
   const res = sim.result;
   const done = t >= end;
   const mods = Object.entries(rec.ours.mods).filter(([, v]) => v);
   const fleetAlive = rec.ours.fid && gstate() ? fl(gstate()!).fleets.find((x) => x.id === rec.ours.fid) : undefined;
-  const recent = sim.evs.filter((e) => e.t <= t && ['board', 'capture', 'repel', 'boom', 'shDown'].includes(e.k)).slice(-5);
+  const recent = sim.evs.filter((e) => e.t <= t && ['board', 'capture', 'repel', 'boom', 'shDown', 'abandon', 'rescue'].includes(e.k)).slice(-5);
 
   // 🔊 sonido: motores y puente en bucle; cada disparo, impacto, escudo, lancha y explosión con su efecto
   useEffect(() => {
@@ -187,7 +188,7 @@ function Radar({ rec, onClose }: { rec: NavalRecord; onClose: () => void }) {
     for (const e of sim.evs) {
       if (e.t <= t0 || e.t > t) continue;
       const en = sim.ents[e.id];
-      if (en?.fighter || (en?.boat && e.k !== 'board')) continue;
+      if (en?.fighter || en?.pod || (en?.boat && e.k !== 'board')) continue;
       if (e.k === 'shUp') fire('escudo_arriba', e.x, 0.35, 900);
       else if (e.k === 'shDown') {
         fire('escudo_abajo', e.x, 0.6, 500);
@@ -199,6 +200,7 @@ function Radar({ rec, onClose }: { rec: NavalRecord; onClose: () => void }) {
         fire('explosion_nave', e.x, 0.85, 300);
         if ((en?.hull.size ?? 0) >= 13) setTimeout(() => void sfx.sample('choque', { vol: 0.5, pan: panOf(e.x) }), 700);
       } else if (e.k === 'capture') fire('alarma', e.x, 0.35, 3000);
+      else if (e.k === 'abandon') fire('alarma', e.x, 0.4, 2500);
     }
     // ping del radar en cada vuelta del barrido
     if (Math.floor((t * SWEEP) / 360) > Math.floor((t0 * SWEEP) / 360)) fire('radar', vb.cx, 0.18, 1000);
@@ -325,7 +327,7 @@ function Radar({ rec, onClose }: { rec: NavalRecord; onClose: () => void }) {
               if (!p) return null;
               const d = deaths[e.id];
               if (d && t >= d.t) {
-                if (e.boat) return null; // las lanchas que llegan desaparecen dentro del blanco
+                if (e.boat || e.pod) return null; // las lanchas y cápsulas que llegan desaparecen dentro de su nave
                 const k = (t - d.t) / 1.1;
                 if (k > 1) return null;
                 const z = e.hull.size * ZOOM;
@@ -343,6 +345,13 @@ function Radar({ rec, onClose }: { rec: NavalRecord; onClose: () => void }) {
               if (p.fled) return null;
               const col = colOf(p.side, e);
               if (e.fighter) return <circle key={e.id} cx={p.x} cy={p.y} r={3.2} fill={col} />;
+              if (e.pod)
+                return (
+                  <g key={e.id}>
+                    <circle cx={p.x} cy={p.y} r={2.6} fill="#f8fafc" stroke={col} strokeWidth={1} />
+                    {e.pod.troops > 0 && <circle cx={p.x} cy={p.y} r={5 + Math.sin(t * 8 + e.id) * 1.2} fill="none" stroke="#f8fafc" strokeOpacity={0.35} />}
+                  </g>
+                );
               if (e.boat) {
                 const to = pos(e.boat.to);
                 const ang = to ? Math.atan2(to.y - p.y, to.x - p.x) : 0;
@@ -398,6 +407,7 @@ function Radar({ rec, onClose }: { rec: NavalRecord; onClose: () => void }) {
                 {res.winner === 'P' ? L('⚓ VICTORIA', '⚓ VICTORY') : L('💀 DERROTA', '💀 DEFEAT')} · {L('bajas propias:', 'own losses:')} {Object.values(res.lostP).reduce((x, y) => x + y, 0)}
                 {res.captured ? L(` · ⚑ ${res.captured} capturadas`, ` · ⚑ ${res.captured} captured`) : ''}
                 {res.troopsLost ? L(` · ${res.troopsLost} escuadras caídas`, ` · ${res.troopsLost} squads lost`) : ''}
+                {res.rescued ? L(` · 🛟 ${res.rescued} recogidas de las cápsulas`, ` · 🛟 ${res.rescued} picked up from pods`) : ''}
                 {res.fled ? L(` · ${res.fled} civiles escapan`, ` · ${res.fled} civilians fled`) : ''} · {L('fuerza enemiga destruida:', 'enemy strength destroyed:')} {res.killedE}
                 {res.taken?.length ? (
                   <div className="mt-1 text-[12px] font-normal text-amber-200">
@@ -442,6 +452,10 @@ function evText(x: NavalEv, ents: Ent[]): string {
       return `${who(x.id)} 💥 ${L(`${n(x.id)} destruida`, `${n(x.id)} destroyed`)}`;
     case 'shDown':
       return `${who(x.id)} ⚠ ${L(`escudos caídos en ${n(x.id)}`, `shields down on ${n(x.id)}`)}`;
+    case 'abandon':
+      return `${who(x.id)} 🛟 ${L(`${n(x.id)}: ¡abandonad la nave!`, `${n(x.id)}: abandon ship!`)}`;
+    case 'rescue':
+      return `${who(x.id)} 🛟 ${L(`${n(x.id)} recoge una cápsula`, `${n(x.id)} picks up a pod`)}`;
     default:
       return '';
   }
@@ -516,9 +530,10 @@ function ShotFx({ s, t, frameAt }: { s: Shot; t: number; frameAt: (t: number) =>
 /** Una nave en el radar: silueta, escudo (que se levanta, cae y se vuelve a levantar), vida y abordajes. */
 function Blip({ e, p, col, t, sel, evs, onSel }: { e: Ent; p: FrameEnt; col: string; t: number; sel: boolean; evs: NavalEv[]; onSel: (id: number) => void }) {
   const z = e.hull.size * ZOOM;
-  const dir = p.side === 'P' ? 1 : -1;
+  const dir = e.orig === 'P' ? 1 : -1;
   const up = evs.find((x) => x.k === 'shUp' && x.id === e.id && t >= x.t && t <= x.t + 0.8);
   const down = evs.find((x) => x.k === 'shDown' && x.id === e.id && t >= x.t && t <= x.t + 0.9);
+  const ab = evs.find((x) => x.k === 'abandon' && x.id === e.id && t >= x.t);
   const shk = e.maxSh ? p.sh / e.maxSh : 0;
   return (
     <g transform={`translate(${p.x} ${p.y})`} onClick={(ev) => (ev.stopPropagation(), onSel(e.id))} style={{ cursor: 'pointer' }}>
@@ -533,7 +548,17 @@ function Blip({ e, p, col, t, sel, evs, onSel }: { e: Ent; p: FrameEnt; col: str
           </text>
         </>
       )}
-      <path d={`M${dir * z * 1.3} 0 L${-dir * z} ${z * 0.7} L${-dir * z * 0.5} 0 L${-dir * z} ${-z * 0.7} Z`} fill={col} stroke="#070304" strokeWidth={1} />
+      <g transform={`rotate(${p.a ?? (dir > 0 ? 0 : 180)})`}>
+        <path d={`M${z * 1.3} 0 L${-z} ${z * 0.7} L${-z * 0.5} 0 L${-z} ${-z * 0.7} Z`} fill={col} stroke="#070304" strokeWidth={1} />
+        {/* baterías de los costados */}
+        <line x1={-z * 0.5} y1={z * 0.42} x2={z * 0.5} y2={z * 0.25} stroke="#070304" strokeWidth={1.2} strokeOpacity={0.6} />
+        <line x1={-z * 0.5} y1={-z * 0.42} x2={z * 0.5} y2={-z * 0.25} stroke="#070304" strokeWidth={1.2} strokeOpacity={0.6} />
+      </g>
+      {ab && (
+        <text y={-z * 1.6 - 6} textAnchor="middle" fontSize={9} fill="#fecaca" opacity={0.6 + Math.sin(t * 9) * 0.4}>
+          {L('¡ABANDONAD LA NAVE!', 'ABANDON SHIP!')}
+        </text>
+      )}
       {e.captured && (
         <text y={-z - 4} textAnchor="middle" fontSize={10}>
           ⚑

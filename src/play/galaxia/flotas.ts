@@ -365,7 +365,7 @@ export interface Captura {
   turn: number;
 }
 /** En qué clase propia se convierte un casco enemigo capturado. */
-export const keepCls = (str: number): ShipCls => (str >= 4 ? 'fragata' : str >= 2 ? 'destructor' : 'corbeta');
+export const keepCls = (str: number): ShipCls => (str >= 9 ? 'fragata' : str >= 3 ? 'destructor' : 'corbeta');
 export const botinOf = (g: GState) => fl(g).botin ?? [];
 export function scrapCapture(g: GState, id: string): string | null {
   const s = fl(g);
@@ -399,6 +399,7 @@ interface FlState {
   next: number;
   naval?: NavalRecord[]; // las últimas batallas navales (para verlas)
   botin?: Captura[]; // naves tomadas al abordaje: desguazar o (tras ganar el abordaje en el tablero) quedárselas
+  circeAborda?: boolean; // Circe libra sola (al instante) los abordajes del botín al acabar cada turno
   orbit?: Record<string, number>; // órbitas enemigas dominadas: sistema → turno
 }
 export function fl(g: GState): FlState {
@@ -1285,12 +1286,14 @@ export const orbitalDefense = (g: GState, sys: string) => {
 /** Órbita dominada (este turno o el anterior): se puede desembarcar. */
 export const orbitHeld = (g: GState, sys: string) => orbitalDefense(g, sys) === 0 || (fl(g).orbit?.[sys] ?? -9) >= g.turn - 1;
 
+/** Veteranía de las tripulaciones enemigas: crece con la guerra (los piratas nunca pasan de novatos). */
+export const enemyVet = (g: GState, fac: EnemyFac) => (fac === 'piratas' ? 0 : Math.min(3, Math.floor(g.turn / 60)));
 function navalBattle(g: GState, f: Fleet, name: string, fac: EnemyFac, str: number, apply: (r: NonNullable<NavalRecord['result']>) => void, hulls?: number[]): string[] {
   const s = fl(g);
   const gal = galaxy(g);
   const rec: NavalRecord = {
     id: `n${g.turn}-${f.id}-${(s.naval?.length ?? 0) + 1}`,
-    v: 2,
+    v: 3,
     turn: g.turn,
     where: gal.byId[f.at].name,
     seed: (g.seed ^ Math.imul(g.turn, 104729) ^ hash(f.id + name)) >>> 0,
@@ -1310,7 +1313,7 @@ function navalBattle(g: GState, f: Fleet, name: string, fac: EnemyFac, str: numb
       ...((f.hull ?? 100) < 100 ? { hull: f.hull } : {}),
       ...(xenoEdge(g, fac) * (f.pir?.includes('canones') ? 1.15 : 1) > 1 ? { edge: xenoEdge(g, fac) * (f.pir?.includes('canones') ? 1.15 : 1) } : {}),
     },
-    theirs: { name, fac, hulls: hulls?.length ? [...hulls] : enemyFleet(fac, Math.round(str * swarmMult(fac, g))), lvl: foeLevel(fac, g), doc: docsOf(fac, g) },
+    theirs: { name, fac, hulls: hulls?.length ? [...hulls] : enemyFleet(fac, Math.round(str * swarmMult(fac, g))), lvl: foeLevel(fac, g), doc: docsOf(fac, g), ...(enemyVet(g, fac) ? { rank: enemyVet(g, fac) } : {}) },
   };
   const { result, ents } = simulate(rec);
   rec.result = result;
@@ -1356,7 +1359,8 @@ function navalBattle(g: GState, f: Fleet, name: string, fac: EnemyFac, str: numb
   }
   // experiencia
   const before = navalRank(f.xp);
-  f.xp = (f.xp ?? 0) + 2 + result.killedE * 2 + (result.winner === 'P' ? 3 : 0) + (result.captured ?? 0) * 2;
+  // veteranía: cuesta ganarla (umbrales en NAVAL_XP: 10, 30, 70, 150)
+  f.xp = (f.xp ?? 0) + 1 + result.killedE + (result.winner === 'P' ? 2 : 0) + (result.captured ?? 0);
   const after = navalRank(f.xp);
   apply(result);
   const out = [

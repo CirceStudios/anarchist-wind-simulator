@@ -50,6 +50,33 @@ astilleros se construyen en mundos forja, volcánicos, mineros o asteroides rico
   - **Cañones de riel:** atraviesan los escudos.
   - **Torpedos:** la defensa de punto puede derribarlos (más en las naves grandes).
   - **Cazas.**
+- **Andanadas (estilo W40K):** cada nave tiene rumbo y gira más despacio cuanto más grande es.
+  - Los torpedos salen por la **proa**.
+  - Los macrocañones y el riel disparan en **andanada por los costados**, que llevan más cañones (×1,4).
+  - Las lanzas van en **torretas giratorias** y disparan en todas direcciones.
+  - La IA se acerca de proa y, a su distancia de andanada, se pone de costado y orbita al blanco.
+  - Cada arma dispara al blanco si lo tiene en su arco; si no, al enemigo más cercano que sí tenga.
+- **Ritmo:** cada disparo hace el 70 % del daño y una batalla puede durar hasta 150 s, para que dé tiempo a ver a los capitanes.
+- **Cápsulas de salvamento:**
+  - Las escuadras van repartidas entre las naves de la flota (el triple en las de asalto).
+  - Cuando una nave baja del 22 % de casco, su capitán ordena abandonarla. Tras 0,8 s salen cápsulas, una cada 0,7 s, hasta que la nave estalla.
+  - Cada cápsula va a la nave propia más cercana que tenga sitio o se queda a la deriva; las que van a la deriva se recogen al final si ganas.
+  - Lo que sigue a bordo al estallar se pierde.
+  - Las naves enemigas también sueltan cápsulas.
+- **Veteranía de la tripulación:**
+  - 5 niveles: Novata, Curtida, Veterana, De élite y Legendaria, con umbrales de experiencia 10, 30, 70 y 150.
+  - Experiencia por batalla: 1 + fuerza destruida, +2 si gana y +1 por captura.
+  - Cada nivel da +7 % de velocidad, +25 % de giro y +9 % de cadencia en todas las armas.
+  - Las tripulaciones enemigas ganan veteranía con la guerra (1 nivel cada 60 turnos, máximo 3). Los piratas no.
+- **Equilibrio:**
+  - Cada casco enemigo es el espejo de uno tuyo del mismo peso, con un sabor moderado por facción: t'au con más escudo, alcance y riel; orkos con más casco, menos escudo y corto alcance.
+  - El motor es simétrico: formación reflejada, el orden de actuación se alterna cada paso, el flanco lo decide el puesto en la flota y la batalla acaba igual para los dos bandos.
+  - `KCAL` se calibró simulando cientos de batallas espejo, sueltas y mixtas, también con veteranía igualada. Igual contra igual da alrededor del 50 %; contra los piratas, en torno al 70 % para ti.
+  - Pesos medidos en combate: escolta 1, corbeta 2, destructor 3, fragata 9 y fortaleza/acorazado 18.
+  - Las defensas orbitales son un caso aparte, porque sus plataformas no se mueven.
+  - Por defecto todos pelean en avance. Orkos y piratas abordan desde su nave insignia, y solo naves tuyas ya destrozadas (casco ≤40 %); una nave que te saquean se pierde, pero no pelea para ellos.
+  - El abordaje propio cambia el panorama en un combate igualado si llevas suficientes escuadras: con 8 o 12 sube del 46 % al 81 o al 96 %; con 4 sale mal.
+- **Exhibición:** `?pelea` en la URL abre una gran batalla en el radar, espejo de una flota grande, sin tocar la Cruzada.
 - **Escudos:** se levantan al empezar la batalla. Si llegan a 0 caen, el generador tarda 5 s en volver a levantarlos (2,5 s con «Escudos al máximo») y recargarlos gasta reactor.
 - **Abordajes:**
   - Las lanchas salen cuando los escudos del blanco han bajado del 40 %, y solo entran si siguen por debajo del 25 %. Si no, rebotan y vuelven a su nave.
@@ -64,6 +91,7 @@ astilleros se construyen en mundos forja, volcánicos, mineros o asteroides rico
     - Si ganas, pasa a «tomada» y entra en la flota como corbeta, destructor o fragata, según su peso. Si pierdes, la nave huye y pierdes la mitad de las escuadras.
     - Las plataformas de defensa solo se desguazan.
     - El botín sin decidir se desguaza solo a los 3 turnos o si la flota desaparece.
+    - **Circe los resuelve sola:** con la casilla del panel del botín, al acabar cada turno Circe libra al instante los abordajes pendientes con las unidades de la flota. El resultado le pesa en la moral.
   - Las capturadas que se hunden después dejan la mitad de su botín. Las escuadras caídas se restan de la flota.
   - El enemigo también aborda: una nave tuya tomada cuenta como perdida.
 - **Visor de radar:**

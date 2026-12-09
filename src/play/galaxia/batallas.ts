@@ -206,6 +206,25 @@ export function patrolFor(g: GState, id: string | undefined, at: string): Patrol
   return fl(g).patrols.find((x) => x.id === id);
 }
 
+/** Circe libra sola los abordajes pendientes del botín (si se lo has encargado): al instante, con las unidades de la
+ *  flota, y el resultado le pesa en la moral como cualquier batalla que dirige. */
+export function circeBoardings(armyOf: (f: Fleet) => string[]): string[] {
+  const g = gstate();
+  if (!g || !fl(g).circeAborda) return [];
+  const out: string[] = [];
+  for (const c of botinOf(g).filter((x) => x.estado === 'abordada' && x.mobile)) {
+    if (pendingBattle(g)) break;
+    const f = fleetById(g, c.fid);
+    if (!f) continue;
+    const army = armyOf(f).slice(0, maxArmy(f));
+    if (!army.length) continue;
+    out.push(L(`🜏 Circe dirige el abordaje de ${c.name}:`, `🜏 Circe leads the boarding of ${c.name}:`));
+    const r = prepareBattle('abordaje', f.id, army, 'instante', BOTIN + c.id);
+    out.push(...(r.notes ?? (r.error ? [r.error] : [])));
+  }
+  return out;
+}
+
 // ───────── preparar y lanzar ─────────
 let tagN = 0;
 export function prepareBattle(kind: BKind, fleetId: string, army: string[], mode: BMode, patrolId?: string): { cfg?: Partial<BattleConfig>; notes?: string[]; error?: string } {

@@ -103,6 +103,7 @@ Detalle: [capítulo 07](docs/07-flotas-naval-taller.md).
   - Hay armas cinéticas con proyectil, lanzas de energía, cañones de riel, torpedos que la defensa de punto derriba y cazas.
   - Los escudos se levantan y caen. Las lanchas de abordaje toman naves enemigas, que cambian de bando. Nadie dispara a una nave que sus escuadras están abordando.
   - Las naves tomadas se desguazan o, si ganas su abordaje en el tablero (tus escuadras contra su tripulación), se quedan en tu flota.
+  - Andanadas al estilo W40K: torpedos por la proa, macrocañones y riel por los costados, lanzas en torretas. Cápsulas de salvamento cuando una nave va a estallar. Cinco niveles de veteranía (maniobra y cadencia). Igual contra igual está equilibrado; los piratas, más flojos. Circe puede librar sola los abordajes. `?pelea` abre una batalla de exhibición.
   - Motores, disparos, impactos, escudos y explosiones suenan con efectos de ElevenLabs. Los capitanes gritan por el vox con frases de DeepSeek y voz propia.
   - Cada nave aparece en su recuadro con foto y clase.
   - Es determinista: se guarda la foto y se vuelve a simular para verlo. Las flotas ganan rango y legendariedad.
