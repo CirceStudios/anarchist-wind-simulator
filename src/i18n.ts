@@ -55,8 +55,8 @@ export function useLang(): Lang {
   return useSyncExternalStore(subscribeLang, getLang, () => 'en');
 }
 
-/** Returns Spanish or English string based on the active language. */
-export function L(es: string, en: string): string {
+/** Returns Spanish or English text (or JSX, or a list) based on the active language. */
+export function L<T = string>(es: T, en: T): T {
   return current === 'es' ? es : en;
 }
 
