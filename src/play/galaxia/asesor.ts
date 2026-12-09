@@ -509,59 +509,6 @@ const doneRule = () =>
     'IMPORTANT: "ya_hecho" is what the King has already done. Do not tell him to repeat it (unless claiming an unclaimed reward).',
   );
 
-/** ¿Toca consejo este turno? Exhaustiva al principio; luego solo si hay algo urgente nuevo o cada 8 turnos. */
-export function wantsAdvice(g: GState): boolean {
-  const a = ase(g);
-  if (a.lastAdvice === g.turn) return false;
-  if (exhaustive(g)) return true;
-  const fresh = alerts(g).filter((x) => x.sev === 'urgente' && (a.said[x.id] ?? -99) < g.turn - 4);
-  return fresh.length > 0 || g.turn - a.lastAdvice >= 8;
-}
-/** Consejo del turno (DeepSeek). Si no contesta, un resumen hecho a mano con los asuntos. */
-export async function adviseTurn(notes: string[]): Promise<string> {
-  const g0 = gstate();
-  if (!g0) return '';
-  const full = exhaustive(g0);
-  const list = alerts(g0);
-  const text = await ask(
-    {
-      modo: full
-        ? L(
-            'PRINCIPIO DE CAMPAÑA: máximo 3 frases cortas y 50 palabras en total. Lo más importante que hacer este turno y por qué, concreto y con números. Nada de repasar todo: el Rey deja de escuchar al minuto.',
-            'EARLY CAMPAIGN: maximum 3 short sentences and 50 words total. The single most important thing to do this turn and why, concrete and with numbers. Never recap everything: the King stops listening after a minute.',
-          )
-        : L('BREVE: una sola frase de máximo 25 palabras con lo más urgente o lo más rentable ahora mismo.', 'BRIEF: one single sentence of at most 25 words covering the most urgent or profitable move right now.'),
-      asuntos: alertLines(g0).slice(0, full ? 10 : 4),
-      ya_hecho: doneList(g0),
-      regla: doneRule(),
-      lo_que_acaba_de_pasar: notes.slice(0, 12),
-      estado_de_la_cruzada: galaxySnapshot(),
-    },
-    full ? 220 : 120,
-  );
-  const g = gstate();
-  if (!g) return '';
-  const a = ase(g);
-  const out =
-    text ||
-    (list.length
-      ? L(
-          `Mi Rey, atiende esto: ${list
-            .slice(0, full ? 3 : 1)
-            .map((x) => x.text)
-            .join(' ')}`,
-          `My King, attend to this: ${list
-            .slice(0, full ? 3 : 1)
-            .map((x) => x.text)
-            .join(' ')}`,
-        )
-      : L('Todo en orden, mi Rey. Que el Viento sople.', 'All in order, my King. Let the Wind blow.'));
-  a.lastAdvice = g.turn;
-  for (const x of list) if (x.sev !== 'idea') a.said[x.id] = g.turn;
-  a.advice = [...a.advice, { turn: g.turn, text: out }].slice(-30);
-  save();
-  return out;
-}
 /** Pregunta directa a la Cogitadora. */
 export async function askCog(q: string): Promise<string> {
   const g0 = gstate();

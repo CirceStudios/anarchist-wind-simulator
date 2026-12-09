@@ -164,7 +164,7 @@ import { councilTurn, fleetDesc, pendingCouncils } from './galaxia/rivales';
 import { LAW_NAME, loyaltyPush, REBEL_MAX as RIVAL_REBEL_MAX, rgov, rivalGov, rivalRebel } from './galaxia/rivgob';
 import { rleg } from './galaxia/rivleg';
 import { DecisionModals, type Delib } from './TurnoModals';
-import { adviseTurn, turboDone, wantsAdvice } from './galaxia/asesor';
+import { turboDone } from './galaxia/asesor';
 import TurboTutorial from './TurboTutorial';
 import CogitadorGalaxia from './CogitadorGalaxia';
 import { emp, pendingRevelations, researchNow, researchSources } from './galaxia/empireo';
@@ -3870,13 +3870,6 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                 setNotes(n);
                 const won = pol(g).missions.filter((m) => m.state === 'cumplida' && activeBefore.has(m.id));
                 if (won.length) setWon(won);
-                // la Cogitadora aconseja (exhaustiva al principio, breve después) y lo dice en voz alta
-                if (wantsAdvice(g))
-                  void adviseTurn(n).then((t) => {
-                    if (!t) return;
-                    setCogLine(t);
-                    speak(t, 'cogitador');
-                  });
                 const pend = pendingAgents(g);
                 const st: Delib = {
                   calls: unwritten(g).length ? 'run' : 'ok',
