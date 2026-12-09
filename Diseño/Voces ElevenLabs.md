@@ -19,7 +19,7 @@ Reglas comunes:
 **Quién es:** la Cogitadora Maldita, comisaria y maestra del Rey. Te tutea, te enseña y te humilla con el mismo tono. Fría, segura, sarcástica; en el modo película es el mando del Imperio.
 
 **Descripción para Voice Design:**
-> A woman in her early forties with a low, controlled, razor-sharp voice and a Castilian Spanish accent. A military commissar and merciless teacher: every word precise and clipped, dry sarcasm, cold authority that never needs to shout. A faint metallic, cogitator-like edge to her timbre, as if part machine. Steady medium-slow pace, crisp consonants, studio quality.
+> A synthetic female machine voice: a war cogitator, an ancient battle computer that has learned to speak. Clearly robotic and artificial, metallic and slightly vocoded, with a faint electronic buzz and digital resonance; flat, precise, emotionless intonation broken only by cold machine sarcasm. Clipped mechanical diction, evenly spaced syllables, medium-slow pace. Castilian Spanish accent, studio quality.
 
 **Frase de prueba:** «Otra vez has dejado a tus Legionarios al descubierto, Majestad. Fascinante. Si lo que buscas es perder con estilo, vas por muy buen camino.»
 
@@ -161,3 +161,12 @@ Reglas comunes:
 1. Un script pide a ElevenLabs 3 muestras de cada voz y las guarda como MP3 para escucharlas, sin crear nada todavía en la cuenta.
 2. Eliges una muestra por personaje (o se retoca la descripción y se repite).
 3. Se guardan las elegidas como voces de la cuenta y sus identificadores pasan a `voz-proxy.ts`. Los `ELEVENLABS_VOZ_<PAPEL>` de `.env.local` siguen pudiendo cambiar cualquiera.
+
+---
+
+## Elección (2026-12-09)
+Guardadas en la cuenta; sus identificadores están en `scripts/voces-elegidas.json`.
+- **Circe:** la muestra 3 de la Cogitadora original, en los dos idiomas.
+- **Khorne, Nurgle, Slaanesh, Brandt, Bombast, Grakkuz, Vhorska y Morvax:** la muestra 3, en los dos idiomas.
+- **La Cogitadora:** rediseñada como máquina (cogitador de guerra que habla); muestras nuevas pendientes de elegir.
+- **Rival, Tzeentch, Varn y Austral:** siguen con la voz de catálogo.

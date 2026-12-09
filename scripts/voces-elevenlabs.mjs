@@ -4,7 +4,7 @@
 //     Pide 3 muestras de cada voz y las guarda en «Diseño/Muestras de voz/<papel>-<idioma>-<n>.mp3».
 //     No crea nada en la cuenta. Se puede relanzar: salta lo que ya existe (con --otra-vez lo repite).
 //
-//   node scripts/voces-elevenlabs.mjs guardar cogitador-es=2 cogitador-en=1 ...
+//   node scripts/voces-elevenlabs.mjs guardar cogitador-es=2 cogitador-en=1 circe-es=cogitador-es-3 ...
 //     Guarda en la cuenta la muestra elegida de cada voz y anota su voice_id en scripts/voces-elegidas.json.
 //
 // La clave se lee de ELEVENLABS_API_KEY (entorno o .env.local) y nunca se imprime.
@@ -79,10 +79,14 @@ if (orden === 'muestras') {
   const reg = leer(MUESTRAS, {});
   const eleg = leer(ELEGIDAS, {});
   for (const par of resto) {
-    const [k, n] = par.split('=');
+    // «papel-idioma=n» o «papel-idioma=otro-idioma-n» (usar la muestra de otro personaje)
+    const [k, sel] = par.split('=');
+    const ms = sel.match(/^(?:(\w+-\w+)-)?(\d+)$/) ?? [];
+    const src = ms[1] ?? k;
+    const n = ms[2];
     const [papel, lang] = k.split('-');
     const v = voces.find((x) => x.papel === papel);
-    const m = reg[k]?.find((x) => x.n === Number(n));
+    const m = reg[src]?.find((x) => x.n === Number(n));
     if (!v || !m || !['es', 'en'].includes(lang)) { console.error(`✗ ${par}: no existe esa muestra`); continue; }
     try {
       const res = await post('/text-to-voice', {
@@ -93,7 +97,7 @@ if (orden === 'muestras') {
       });
       eleg[papel] = { ...eleg[papel], [lang]: res.voice_id };
       escribir(ELEGIDAS, eleg);
-      console.log(`✓ ${k} guardada (muestra ${n})`);
+      console.log(`✓ ${k} guardada (muestra ${src}-${n})`);
     } catch (e) {
       console.error(`✗ ${k}: ${e.message}`);
     }
