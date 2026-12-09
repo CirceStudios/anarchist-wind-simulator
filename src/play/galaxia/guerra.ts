@@ -32,7 +32,7 @@ export const DEFS: Record<DefKind, { name: string; sign: string; text: string; c
   antiaerea: {
     get name() { return L('Misiles antiaéreos', 'Anti-air missiles'); },
     sign: '🚀',
-    get text() { return L('Baterías de misiles tierra-aire: derriban lanzaderas y cazas del invasor.', 'Surface-to-air missile batteries: shoot down invader shuttles and fighters.'); },
+    get text() { return L('Baterías de misiles tierra-aire: derriban lanzaderas y cazas del invasor. En las batallas navales del sistema, una plataforma antiaérea por nivel derriba cazas, bombarderos y lanchas.', 'Surface-to-air missile batteries: shoot down invader shuttles and fighters. In the system’s naval battles, one flak platform per level shoots down fighters, bombers and boarding craft.'); },
     cost: x100({ ceramita: 8, explosivos: 6 }),
     labor: ECO,
     value: 1.5,
@@ -40,7 +40,7 @@ export const DEFS: Record<DefKind, { name: string; sign: string; text: string; c
   escudo: {
     get name() { return L('Escudo planetario', 'Planetary shield'); },
     sign: '🔰',
-    get text() { return L('Generador de escudo de vacío: el bombardeo orbital rebota.', 'Void shield generator: orbital bombardment bounces off.'); },
+    get text() { return L('Generador de escudo de vacío: el bombardeo orbital rebota. En las batallas navales, +50 % de escudo por nivel para tus plataformas orbitales.', 'Void shield generator: orbital bombardment bounces off. In naval battles, +50% shields per level for your orbital platforms.'); },
     cost: x100({ ceramita: 15, diamantes: 3, materia: 2 }),
     labor: 2 * ECO,
     value: 3,
@@ -48,7 +48,7 @@ export const DEFS: Record<DefKind, { name: string; sign: string; text: string; c
   minas: {
     get name() { return L('Campos de minas', 'Minefields'); },
     sign: '💣',
-    get text() { return L('Minas orbitales y terrestres: cada desembarco cuesta caro.', 'Orbital and ground mines: every landing pays a heavy price.'); },
+    get text() { return L('Minas orbitales y terrestres: cada desembarco cuesta caro. En las batallas navales, un campo de minas cubre el mundo por donde llega el enemigo.', 'Orbital and ground mines: every landing pays a heavy price. In naval battles, a minefield covers the world where the enemy comes in.'); },
     cost: x100({ explosivos: 8, armas: 2 }),
     labor: ECO,
     value: 1,

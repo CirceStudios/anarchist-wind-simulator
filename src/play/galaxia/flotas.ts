@@ -1347,7 +1347,8 @@ function navalBattle(g: GState, f: Fleet, name: string, fac: EnemyFac, str: numb
       ...(f.retirada && f.retirada !== 'nunca' ? { retirada: f.retirada } : {}),
       mods: { ...(f.mods ?? {}) },
       rank: navalRank(f.xp),
-      tech: { ...navalBonus(g), hp: navalBonus(g).hp + batteryHp(g, f.at) + (f.pir?.includes('chatarra') ? 15 : 0) },
+      // la batería orbital ya no da casco: sus plataformas luchan en la batalla (ver planet)
+      tech: { ...navalBonus(g), hp: navalBonus(g).hp + (f.pir?.includes('chatarra') ? 15 : 0) },
       ...(fleetTpl(g, f) ? { tpl: fleetTpl(g, f) } : {}),
       ...((f.hull ?? 100) < 100 ? { hull: f.hull } : {}),
       ...(xenoEdge(g, fac) * (f.pir?.includes('canones') ? 1.15 : 1) > 1 ? { edge: xenoEdge(g, fac) * (f.pir?.includes('canones') ? 1.15 : 1) } : {}),
@@ -1356,7 +1357,14 @@ function navalBattle(g: GState, f: Fleet, name: string, fac: EnemyFac, str: numb
   };
   rec.ctx = ctx;
   // se libra en el sistema solar donde está la flota, con sus planetas (si hay defensas orbitales, junto a ellas)
-  rec.map = systemMap(gal.byId[f.at], rec.seed, { defended: fac === 'defensa' });
+  const mine = ownerOf(g, f.at) === 'anarquia' && fac !== 'defensa';
+  rec.map = systemMap(gal.byId[f.at], rec.seed, { defended: fac === 'defensa', ours: mine });
+  if (mine) {
+    // tus defensas orbitales de la Cruzada: batería orbital (Obras) y misiles antiaéreos, escudo y minas (guarnición)
+    const d = (g as GState & { gu?: { def?: Record<string, Partial<Record<string, number>>> } }).gu?.def?.[f.at] ?? {};
+    const pl = { bateria: batteryHp(g, f.at) / 20, antiaerea: d.antiaerea ?? 0, escudo: d.escudo ?? 0, minas: d.minas ?? 0 };
+    if (pl.bateria || pl.antiaerea || pl.minas) rec.ours.planet = pl;
+  }
   const sim = simulate(rec, false, { pause: true });
   if (sim.pausa) {
     // tus escuadras han reunido la masa crítica dentro de una nave: la batalla espera a que se libre el asalto

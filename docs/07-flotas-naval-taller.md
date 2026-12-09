@@ -28,6 +28,8 @@ astilleros se construyen en mundos forja, volcánicos, mineros o asteroides rico
   (`nest`, 4 incursores) alrededor de la zona del Rey, con icono ☠ y nivel de amenaza.
 - Mejoras piratas (`Fleet.pir`) y mercenarios (`Fleet.merc`) desde la Bahía Sin Estrellas.
 
+- En el mapa de campaña cada flota tuya lleva un distintivo: ⚔ (rojo) si lleva naves de guerra, 📦 (dorado) si es civil.
+
 ## 7.3 Combate naval «radar» (`galaxia/naval.ts`, `NavalViewer.tsx`, `OrdenesNaval.tsx`)
 
 - **Se resuelve solo**, al pasar turno, pero cada flota lleva sus **órdenes de combate** (panel de la flota, o «⚔ Órdenes» en el radar). Hay una orden para toda la flota y otra opcional por clase de nave:
@@ -145,7 +147,21 @@ astilleros se construyen en mundos forja, volcánicos, mineros o asteroides rico
 - **Determinista:** con la misma semilla y la misma «foto» de las flotas sale la misma batalla; solo se guarda la foto. Las batallas libradas con el motor anterior (sin `v: 2`) solo conservan su parte.
 - Naves rivales con nombre propio por facción: Escolta Cobra, Fragata Sword, Crucero Lunar (Imperio); Orca, Castellan (T'au); Savage, Brute (orkos)…
 - **Experiencia:** las flotas suben de rango y, al final, ganan legendariedad (+2 de experiencia por cada captura).
-- Las baterías orbitales dan +20 % de casco por nivel.
+- **Defensas orbitales de la Cruzada en las batallas navales** (cuando luchas en un sistema tuyo, tu flota defiende junto al mundo más poblado y el enemigo llega de fuera):
+  - Batería orbital (Obras): una plataforma de batería por nivel (ya no da +20 % de casco).
+  - Misiles antiaéreos (guarnición): una plataforma antiaérea por nivel que derriba cazas, bombarderos y lanchas.
+  - Escudo planetario: +50 % de escudo por nivel para tus plataformas.
+  - Campos de minas: un campo frente al mundo, por donde entra el enemigo.
+  - Las defensas enemigas: plataformas y fortalezas orbitales apiñadas que se cubren; con la doctrina de fortificación, también minas.
+  - Las plataformas y señuelos no cuentan como naves perdidas en el parte.
+- **Mejoras navales nuevas** (módulos de flota, en el astillero):
+  - ✦ Defensa de punto: todas tus naves tiran a cazas y lanchas (+10 % de puntería contra ellos por nivel) y derriban un 5 % más de torpedos por nivel.
+  - 🌀 Motores de salto rápido: el salto de retirada carga un 17 % más deprisa por nivel.
+  - ✨ Teleportarium: cada nave de asalto mete 2 escuadras por nivel en la presa, una vez por batalla, sin lancha.
+  - 🛶 Lanchas blindadas: +6 de casco y +20 de velocidad por nivel (se suma a cápsulas y garfios).
+  - 🎭 Señuelos: 2 por nivel junto a los planetas; el enemigo les dispara como si fueran naves.
+  - 💣 Minador: siembra un campo de minas en el camino del enemigo antes del choque.
+- **Reagruparse:** tras el choque inicial, una nave o un grupo aislado en clara desventaja (fuerza enemiga cercana más de 1,6 veces la suya) se repliega hacia el grueso de su flota durante unos segundos.
 
 ## 7.4 Taller naval (`galaxia/taller.ts`, `GuerraBits.tsx`)
 
@@ -169,7 +185,6 @@ Vacío» con datasheets piratas inventados y débiles.
 - **Reparto de energía** entre escudos, armas y motores antes del combate (previsto en el diseño original).
 - **Postquemadores y retirada**: elegir huir a mitad de batalla con penalización.
 - **Colores de disparo por rama de mejora**, como pedía el documento maestro.
-- **Formaciones** (línea, cuña, pantalla de escoltas) con efecto en la simulación.
 - **Nombres propios para tus naves** y su historial de batallas, como los veteranos.
 
 ## 7.7 Ideas nuevas

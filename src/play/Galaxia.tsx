@@ -841,6 +841,21 @@ function GalaxyMap({
                 ⏸
               </text>
             )}
+            {/* distintivo: ⚔ flota militar (lleva naves de guerra) · 📦 flota civil */}
+            {(() => {
+              const mil = armada(f) > 0;
+              const bx = -R * 0.78;
+              const by = -R * 0.78;
+              const br = 4.6 * m;
+              return (
+                <g style={{ pointerEvents: 'none' }}>
+                  <circle cx={bx} cy={by} r={br} fill={mil ? '#7f1d1d' : '#422006'} stroke={mil ? '#ef4444' : '#facc15'} strokeWidth={0.8 * k} />
+                  <text x={bx} y={by + br * 0.42} fontSize={br * 1.25} textAnchor="middle" fill="#fecaca" fontWeight={700}>
+                    {mil ? '⚔' : '📦'}
+                  </text>
+                </g>
+              );
+            })()}
           </g>
         );
       })}

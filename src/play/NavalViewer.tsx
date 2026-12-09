@@ -164,14 +164,14 @@ function Radar({ rec, onClose, from, onAsalto }: { rec: NavalRecord; onClose: ()
     return { ...p, x: p.x + (q.x - p.x) * a, y: p.y + (q.y - p.y) * a, a: p.a + da * a };
   };
   const ents = sim.ents;
-  const ships = (s: 'P' | 'E') => ents.filter((e) => e.orig === s && !e.fighter && !e.boat && !e.pod);
+  const ships = (s: 'P' | 'E') => ents.filter((e) => e.orig === s && !e.fighter && !e.boat && !e.pod && !e.decoy);
   const fac = rec.theirs.fac;
   const colOf = (side: 'P' | 'E', e?: Ent) => (side === 'P' ? (e?.hull.civil ? '#facc15' : OURS) : FAC_COL[fac]);
   const res = sim.result;
   const done = t >= end;
   const mods = Object.entries(rec.ours.mods).filter(([, v]) => v);
   const fleetAlive = rec.ours.fid && gstate() ? fl(gstate()!).fleets.find((x) => x.id === rec.ours.fid) : undefined;
-  const recent = sim.evs.filter((e) => e.t <= t && ['board', 'capture', 'repel', 'boom', 'shDown', 'abandon', 'rescue', 'asalto', 'jumpStart', 'salto'].includes(e.k)).slice(-5);
+  const recent = sim.evs.filter((e) => e.t <= t && ['board', 'capture', 'repel', 'boom', 'shDown', 'abandon', 'rescue', 'asalto', 'jumpStart', 'salto', 'regroup', 'tele'].includes(e.k)).slice(-5);
 
   // 🔊 sonido: motores y puente en bucle; cada disparo, impacto, escudo, lancha y explosión con su efecto
   useEffect(() => {
@@ -237,6 +237,8 @@ function Radar({ rec, onClose, from, onAsalto }: { rec: NavalRecord; onClose: ()
       else if (e.k === 'abandon') fire('alarma', e.x, 0.4, 2500);
       else if (e.k === 'asalto') fire('abordaje', e.x, 0.8, 800);
       else if (e.k === 'salto') fire('lanza_naval', e.x, 0.7, 600);
+      else if (e.k === 'mina') fire('impacto_casco', e.x, 0.5, 400);
+      else if (e.k === 'tele') fire('escudo_arriba', e.x, 0.7, 800);
     }
     // ping del radar en cada vuelta del barrido
     if (Math.floor((t * SWEEP) / 360) > Math.floor((t0 * SWEEP) / 360)) fire('radar', vb.cx, 0.18, 1000);
@@ -351,6 +353,23 @@ function Radar({ rec, onClose, from, onAsalto }: { rec: NavalRecord; onClose: ()
                 return [...new Set(e.weapons.map((w) => w.range))].map((r) => <circle key={r} cx={p.x} cy={p.y} r={r} fill="none" stroke="#fca5a5" strokeOpacity={0.35} strokeDasharray="3 5" />);
               })()}
 
+            {/* campos de minas */}
+            {sim.mines.map((m, i) => (
+              <g key={`m${i}`} pointerEvents="none">
+                <circle cx={m.x} cy={m.y} r={m.r} fill={m.side === 'P' ? '#ef4444' : FAC_COL[fac]} fillOpacity={0.06} stroke={m.side === 'P' ? '#ef4444' : FAC_COL[fac]} strokeOpacity={0.45} strokeDasharray="4 10" strokeWidth={2 * zk} />
+                {Array.from({ length: 14 }, (_, j) => (
+                  <circle key={j} cx={m.x + Math.cos(j * 2.4) * m.r * (0.2 + ((j * 37) % 10) / 12)} cy={m.y + Math.sin(j * 2.4) * m.r * (0.2 + ((j * 37) % 10) / 12)} r={2.5 * zk} fill={m.side === 'P' ? '#fca5a5' : FAC_COL[fac]} opacity={0.6} />
+                ))}
+                <text x={m.x} y={m.y - m.r - 8 * zk} textAnchor="middle" fontSize={11 * zk} fill={m.side === 'P' ? '#fca5a5' : FAC_COL[fac]} opacity={0.7}>
+                  💣 {L('campo de minas', 'minefield')}
+                </text>
+              </g>
+            ))}
+            {sim.evs
+              .filter((x) => x.k === 'mina' && t >= x.t && t <= x.t + 0.5)
+              .map((x, i) => (
+                <circle key={`mx${i}`} cx={x.x} cy={x.y} r={(6 + (t - x.t) * 40) * zk} fill="#fdba74" opacity={1 - (t - x.t) * 2} />
+              ))}
             {/* disparos */}
             {sim.shots.filter((s) => t >= s.t && t <= s.t + s.dur + 0.3).map((s, i) => (
               <ShotFx key={i} s={s} t={t} frameAt={frameAt} />
@@ -492,6 +511,7 @@ function Radar({ rec, onClose, from, onAsalto }: { rec: NavalRecord; onClose: ()
                 {res.captured ? L(` · ⚑ ${res.captured} capturadas`, ` · ⚑ ${res.captured} captured`) : ''}
                 {res.troopsLost ? L(` · ${res.troopsLost} escuadras caídas`, ` · ${res.troopsLost} squads lost`) : ''}
                 {res.rescued ? L(` · 🛟 ${res.rescued} recogidas de las cápsulas`, ` · 🛟 ${res.rescued} picked up from pods`) : ''}
+                {res.minas ? L(` · 💣 tus minas: ${res.minas} de daño`, ` · 💣 your mines: ${res.minas} damage`) : ''}
                 {res.jumpedP ? L(` · 🌀 ${res.jumpedP} se salvan saltando`, ` · 🌀 ${res.jumpedP} saved by jumping`) : ''}
                 {res.jumpedE ? L(` · 🌀 ${res.jumpedE} enemigas huyen saltando`, ` · 🌀 ${res.jumpedE} enemy jumped away`) : ''}
                 {res.fled ? L(` · ${res.fled} civiles escapan`, ` · ${res.fled} civilians fled`) : ''} · {L('fuerza enemiga destruida:', 'enemy strength destroyed:')} {res.killedE}
@@ -609,6 +629,10 @@ function evText(x: NavalEv, ents: Ent[]): string {
       return `${who(x.id)} 🛟 ${L(`${n(x.id)}: ¡abandonad la nave!`, `${n(x.id)}: abandon ship!`)}`;
     case 'rescue':
       return `${who(x.id)} 🛟 ${L(`${n(x.id)} recoge una cápsula`, `${n(x.id)} picks up a pod`)}`;
+    case 'regroup':
+      return `${who(x.id)} ↺ ${L(`${n(x.id)} se repliega hacia ${n(x.by)}`, `${n(x.id)} falls back towards ${n(x.by)}`)}`;
+    case 'tele':
+      return `${who(x.by ?? x.id)} ✨ ${L(`escuadras teletransportadas dentro de ${n(x.id)}`, `squads teleported inside ${n(x.id)}`)}`;
     case 'asalto':
       return `⚔ ${L(`¡masa crítica en ${n(x.id)}: asalto al puente!`, `critical mass aboard ${n(x.id)}: storming the bridge!`)}`;
     case 'jumpStart':
@@ -694,6 +718,17 @@ function Blip({ e, p, col, t, sel, evs, onSel, zk = 1 }: { e: Ent; p: FrameEnt; 
   const down = evs.find((x) => x.k === 'shDown' && x.id === e.id && t >= x.t && t <= x.t + 0.9);
   const ab = evs.find((x) => x.k === 'abandon' && x.id === e.id && t >= x.t);
   const capNow = evs.some((x) => x.k === 'capture' && x.id === e.id && t >= x.t);
+  if (e.decoy)
+    return (
+      <g transform={`translate(${p.x} ${p.y}) scale(${zk})`} opacity={0.75}>
+        <g transform={`rotate(${p.a})`}>
+          <path d={`M${z * 1.3} 0 L${-z} ${z * 0.7} L${-z * 0.5} 0 L${-z} ${-z * 0.7} Z`} fill="none" stroke={col} strokeDasharray="3 3" strokeWidth={1.4} />
+        </g>
+        <text y={z + 14} textAnchor="middle" fontSize={10} fill={col} opacity={0.8}>
+          🎭 {L('señuelo', 'decoy')}
+        </text>
+      </g>
+    );
   const shk = e.maxSh ? p.sh / e.maxSh : 0;
   return (
     <g transform={`translate(${p.x} ${p.y}) scale(${zk})`} onClick={(ev) => (ev.stopPropagation(), onSel(e.id))} style={{ cursor: 'pointer' }}>

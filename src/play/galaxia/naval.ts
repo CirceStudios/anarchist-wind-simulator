@@ -113,7 +113,7 @@ export const KCAL: Record<EnemyFac, number[]> = {
   tau: [1, 0.86, 0.73, 1, 0.93],
   orkos: [0.93, 0.87, 1.07, 1, 1],
   piratas: [1.39, 1.21, 1.2],
-  defensa: [0.93, 0.82, 0.83],
+  defensa: [0.93, 0.95, 1.02],
 };
 const tier = (fac: EnemyFac, names: (string | (() => string))[]): HullDef[] => {
   const bases = [H().corbeta, H().corbeta, H().destructor, H().fragata, H().fortaleza];
@@ -150,7 +150,7 @@ export function enemyFleet(fac: EnemyFac, str: number): number[] {
 }
 
 // ───────── módulos de flota ─────────
-export type ModKind = 'postquemadores' | 'riel' | 'misiles' | 'escudos' | 'reactor';
+export type ModKind = 'postquemadores' | 'riel' | 'misiles' | 'escudos' | 'reactor' | 'defensa' | 'salto' | 'teleporte' | 'lanchas' | 'senuelos' | 'minas';
 export const MODS: Record<ModKind, { name: string; sign: string; text: string; energy: number; cost: Partial<Record<string, number>> }> = {
   postquemadores: {
     get name() { return L('Postquemadores', 'Afterburners'); },
@@ -180,6 +180,48 @@ export const MODS: Record<ModKind, { name: string; sign: string; text: string; e
     energy: 2,
     cost: { diamantes: 1, materia: 1 },
   },
+  defensa: {
+    get name() { return L('Defensa de punto', 'Point Defence'); },
+    sign: '✦',
+    get text() { return L('Torretas automáticas: todas tus naves pueden tirar a cazas y lanchas (+10 % de puntería contra ellos por nivel) y derriban un 5 % más de torpedos por nivel.', 'Automated turrets: all your ships can fire at fighters and boarding craft (+10% accuracy against them per level) and shoot down 5% more torpedoes per level.'); },
+    energy: 1,
+    cost: { armas: 2, adamantium: 1 },
+  },
+  salto: {
+    get name() { return L('Motores de salto rápido', 'Rapid Warp Drives'); },
+    sign: '🌀',
+    get text() { return L('El salto al hiperespacio de la retirada carga un 17 % más deprisa por nivel (a nivel 3, en la mitad de tiempo).', 'The warp jump for retreating charges 17% faster per level (at level 3, in half the time).'); },
+    energy: 1,
+    cost: { materia: 2, diamantes: 1 },
+  },
+  teleporte: {
+    get name() { return L('Teleportarium', 'Teleportarium'); },
+    sign: '✨',
+    get text() { return L('Cada nave de asalto teletransporta 2 escuadras por nivel directamente a la presa (una vez por batalla), sin lancha que derribar.', 'Each assault ship teleports 2 squads per level straight into the prey (once per battle), with no craft to shoot down.'); },
+    energy: 2,
+    cost: { materia: 3, diamantes: 2 },
+  },
+  lanchas: {
+    get name() { return L('Lanchas blindadas', 'Armoured Boarding Craft'); },
+    sign: '🛶',
+    get text() { return L('+6 de casco y +20 de velocidad por nivel para las lanchas de abordaje (se suma a las cápsulas del taller y a los garfios).', '+6 hull and +20 speed per level for boarding craft (stacks with workshop pods and grapples).'); },
+    energy: 0,
+    cost: { ceramita: 2, adamantium: 1 },
+  },
+  senuelos: {
+    get name() { return L('Señuelos', 'Decoys'); },
+    sign: '🎭',
+    get text() { return L('2 señuelos por nivel junto a los planetas del campo de batalla: el enemigo los toma por naves y gasta fuego en ellos.', '2 decoys per level next to the battlefield’s planets: the enemy takes them for ships and wastes fire on them.'); },
+    energy: 0,
+    cost: { materia: 1, armas: 1 },
+  },
+  minas: {
+    get name() { return L('Minador', 'Minelayer'); },
+    sign: '💣',
+    get text() { return L('Antes del choque, la flota siembra un campo de minas en el camino del enemigo (más grande y letal por nivel).', 'Before contact, the fleet sows a minefield in the enemy’s path (bigger and deadlier per level).'); },
+    energy: 1,
+    cost: { explosivos: 3, armas: 1 },
+  },
   reactor: {
     get name() { return L('Reactor sobrealimentado', 'Overcharged Reactor'); },
     sign: '⚛',
@@ -188,7 +230,7 @@ export const MODS: Record<ModKind, { name: string; sign: string; text: string; e
     cost: { materia: 2, adamantium: 1 },
   },
 };
-export const MOD_ORDER: ModKind[] = ['reactor', 'escudos', 'misiles', 'riel', 'postquemadores'];
+export const MOD_ORDER: ModKind[] = ['reactor', 'escudos', 'misiles', 'riel', 'postquemadores', 'defensa', 'salto', 'teleporte', 'lanchas', 'senuelos', 'minas'];
 export const MOD_MAX = 3;
 
 // ───────── rangos ─────────
@@ -311,11 +353,12 @@ export interface NavalMap {
   anchor: number; // índice del cuerpo junto al que se pelea
   enter: number; // dirección (radianes) por la que llega el atacante
   defE?: boolean; // el defensor tiene defensas orbitales en ese cuerpo: no se aleja de él
+  defP?: boolean; // eres tú quien defiende ese mundo (tu sistema): tu flota está junto a él y el enemigo llega de fuera
 }
 /** Escala: unidades del mapa orbital → unidades de combate. */
 const SYS_K = 8;
 /** Monta el campo de batalla a partir del sistema generado (las mismas órbitas y planetas que se ven en el mapa). */
-export function systemMap(sys: Sys, seed: number, opts: { defended?: boolean } = {}): NavalMap {
+export function systemMap(sys: Sys, seed: number, opts: { defended?: boolean; ours?: boolean } = {}): NavalMap {
   const r = rng(seed ^ 0x5eed);
   const bodies: MapBody[] = [{ id: 'star', name: sys.star.kind, kind: 'estrella', x: 0, y: 0, r: sys.star.size * 1.6 * SYS_K * 0.8, orbit: 0, col: sys.star.color, obst: true }];
   for (const b of sys.bodies) {
@@ -333,12 +376,12 @@ export function systemMap(sys: Sys, seed: number, opts: { defended?: boolean } =
   const cands = bodies.map((b, i) => ({ b, i })).filter(({ b }) => b.kind === 'planeta' || b.kind === 'gigante' || b.kind === 'estacion');
   const popOf = (id: string) => sys.bodies.find((x) => x.id === id)?.pop ?? 0;
   let anchor = 0;
-  if (cands.length) anchor = opts.defended ? cands.reduce((a, c) => (popOf(c.b.id) > popOf(a.b.id) || (popOf(c.b.id) === popOf(a.b.id) && c.b.r > a.b.r) ? c : a)).i : cands[Math.floor(r() * cands.length)].i;
+  if (cands.length) anchor = opts.defended || opts.ours ? cands.reduce((a, c) => (popOf(c.b.id) > popOf(a.b.id) || (popOf(c.b.id) === popOf(a.b.id) && c.b.r > a.b.r) ? c : a)).i : cands[Math.floor(r() * cands.length)].i;
   const an = bodies[anchor];
   // el atacante llega desde fuera del sistema (por el lado contrario a la estrella, más o menos)
   const out = Math.hypot(an.x, an.y) > 1 ? Math.atan2(an.y, an.x) : r() * Math.PI * 2;
   const enter = out + (r() - 0.5) * 1.6;
-  return { sys: sys.id, name: sys.name, star: { kind: sys.star.kind, color: sys.star.color }, bodies, R, anchor, enter, ...(opts.defended ? { defE: true } : {}) };
+  return { sys: sys.id, name: sys.name, star: { kind: sys.star.kind, color: sys.star.color }, bodies, R, anchor, enter, ...(opts.defended ? { defE: true } : {}), ...(opts.ours ? { defP: true } : {}) };
 }
 /** ¿Tapa algún cuerpo la línea entre dos puntos? */
 export function blocked(map: NavalMap | undefined, ax: number, ay: number, bx: number, by: number): boolean {
@@ -386,6 +429,7 @@ export interface NavalRecord {
     garfios?: boolean; // garfios magnéticos piratas: lanchas más rápidas y duras
     formacion?: Formacion;
     retirada?: Retirada;
+    planet?: { bateria: number; antiaerea: number; escudo: number; minas: number }; // tus defensas orbitales (si se pelea en un sistema tuyo)
   };
   asaltos?: Asalto[]; // asaltos resueltos (la batalla se repite igual hasta cada uno y sigue con su resultado)
   pausa?: Pausa; // pendiente de librar el asalto
@@ -431,6 +475,10 @@ export interface Ent {
   jump?: number; // segundo en que completa el salto al hiperespacio
   jump0?: number; // cuándo empezó a cargarlo
   jumped?: boolean;
+  decoy?: boolean; // señuelo: parece una nave, pero no lo es
+  tele?: boolean; // ya usó el teleportarium
+  regroup?: number; // se repliega hacia el grueso de su flota hasta este segundo
+  pdx?: boolean; // plataforma antiaérea
   tg?: number; // blanco que mantiene (no cambia por cualquier cosa)
   captured?: boolean;
   alive: boolean;
@@ -459,7 +507,7 @@ export interface Shot {
   ty: number;
   dur: number;
 }
-export type EvKind = 'shUp' | 'shDown' | 'launch' | 'board' | 'bounce' | 'capture' | 'repel' | 'boom' | 'intercept' | 'abandon' | 'rescue' | 'asalto' | 'jumpStart' | 'salto';
+export type EvKind = 'shUp' | 'shDown' | 'launch' | 'board' | 'bounce' | 'capture' | 'repel' | 'boom' | 'intercept' | 'abandon' | 'rescue' | 'asalto' | 'jumpStart' | 'salto' | 'regroup' | 'mina' | 'tele' | 'decoy';
 export interface NavalEv {
   t: number;
   k: EvKind;
@@ -501,6 +549,7 @@ export interface NavalResult {
   jumpedP?: number; // naves tuyas que se salvaron saltando al hiperespacio
   jumpedE?: number;
   asaltos?: number; // asaltos librados
+  minas?: number; // daño causado por tus minas
 }
 const DT = 0.1;
 const MAX_T = 150;
@@ -695,23 +744,71 @@ function build(rec: NavalRecord): Ent[] {
       dmgK: 1,
     });
   });
+  // tus defensas orbitales (las de la Cruzada: batería orbital de Obras, misiles antiaéreos, escudo planetario)
+  const pl = rec.map?.defP ? rec.ours.planet : undefined;
+  if (pl) {
+    const base = ENEMY_HULLS.defensa[1];
+    const shK = 1 + 0.5 * pl.escudo;
+    for (let i = 0; i < pl.bateria; i++) {
+      const hp = base.hp;
+      ents.push({ id: id++, side: 'P', orig: 'P', name: L('Batería orbital', 'Orbital Battery'), cls: 'bateria', hull: { ...base, name: L('Batería orbital', 'Orbital Battery') }, hp, maxHp: hp, sh: 0, maxSh: base.shield * shK, shOn: true, shCd: 0, en: 40, maxEn: 40, x: -450, y: 0, vx: 0, vy: 0, speed: 0, ev: 0, weapons: base.weapons.map((w) => ({ ...w, dmg: w.dmg * (ARCO[w.kind] === 'costado' ? BROADSIDE : 1), t: 1 + i * 0.4 })), orden: 'avance', hangar: 0, launchT: 0, boardCd: 9, pods: false, crew: base.size ** 1.25 * 0.6, alive: true, fled: false, dmgK: 1, agil: 1, flank: 1, h: 0, sq: 0, cap: 0 });
+    }
+    for (let i = 0; i < pl.antiaerea; i++) {
+      const hd: HullDef = { name: L('Plataforma antiaérea', 'Flak Platform'), hp: 60, shield: 20, energy: 4, speed: 0, size: 7, weapons: [E(2.5, 280, 0.9), K(2, 200, 0.5)], escolta: true, str: 0 };
+      ents.push({ id: id++, side: 'P', orig: 'P', name: hd.name, cls: 'antiaerea', hull: hd, hp: 60, maxHp: 60, sh: 0, maxSh: 20 * shK, shOn: true, shCd: 0, en: 40, maxEn: 40, x: -450, y: 0, vx: 0, vy: 0, speed: 0, ev: 0, weapons: hd.weapons.map((w) => ({ ...w, t: 0.5 + i * 0.3 })), orden: 'pantalla', hangar: 0, launchT: 0, boardCd: 9, pods: false, crew: 6, alive: true, fled: false, dmgK: 1, agil: 1, flank: 1, h: 0, sq: 0, cap: 0, pdx: true });
+    }
+  }
+  // señuelos: parecen naves (para el enemigo) y se quedan junto a los planetas
+  const nDec = 2 * (m.senuelos ?? 0);
+  for (let i = 0; i < nDec; i++) {
+    const hd: HullDef = { name: L('Señuelo', 'Decoy'), hp: 26, shield: 0, energy: 0, speed: 0, size: 9, weapons: [], str: 0 };
+    ents.push({ id: id++, side: 'P', orig: 'P', name: hd.name, cls: 'senuelo', hull: hd, hp: 26, maxHp: 26, sh: 0, maxSh: 0, shOn: false, shCd: 0, en: 0, maxEn: 0, x: -330, y: (i - (nDec - 1) / 2) * 90, vx: 0, vy: 0, speed: 0, ev: 0, weapons: [], orden: 'avance', hangar: 0, launchT: 0, boardCd: 99, pods: false, crew: 1, alive: true, fled: false, dmgK: 1, agil: 1, flank: 1, h: 0, sq: 0, cap: 0, decoy: true });
+  }
   if (rec.map) {
-    // al sistema: tu flota llega de fuera hacia el mundo junto al que se pelea; la suya lo cubre
+    // al sistema: el atacante llega de fuera hacia el mundo junto al que se pelea; el defensor lo cubre
     const an = rec.map.bodies[rec.map.anchor];
     const ux = Math.cos(rec.map.enter);
     const uy = Math.sin(rec.map.enter);
-    const eD = an.r + (rec.map.defE ? 160 : 260);
-    const ec = { x: an.x + ux * eD, y: an.y + uy * eD };
-    const pc = { x: an.x + ux * (eD + 1500), y: an.y + uy * (eD + 1500) };
-    const thP = Math.atan2(-uy, -ux); // hacia el mundo
-    const thE = rec.map.enter; // hacia fuera
+    const defP = !!rec.map.defP;
+    const eD = an.r + (rec.map.defE || defP ? 160 : 260);
+    const near_ = { x: an.x + ux * eD, y: an.y + uy * eD };
+    const far_ = { x: an.x + ux * (eD + 1500), y: an.y + uy * (eD + 1500) };
+    const ec = defP ? far_ : near_;
+    const pc = defP ? near_ : far_;
+    const inward = Math.atan2(-uy, -ux); // hacia el mundo
+    const thP = defP ? rec.map.enter : inward;
+    const thE = defP ? inward : rec.map.enter;
     let k = 0;
-    const plat = ents.filter((e) => e.side === 'E' && e.speed === 0);
+    let kp = 0;
+    const plat = ents.filter((e) => e.side === 'E' && e.speed === 0 && !e.decoy);
+    const platP = ents.filter((e) => e.side === 'P' && e.speed === 0 && !e.decoy);
+    // los planetas que quedan entre las dos flotas (donde se esconden los señuelos)
+    const mid = { x: (pc.x + ec.x) / 2, y: (pc.y + ec.y) / 2 };
+    const hides = rec.map.bodies.filter((b) => b.obst && b.kind !== 'estrella').sort((a, b) => Math.hypot(a.x - mid.x, a.y - mid.y) - Math.hypot(b.x - mid.x, b.y - mid.y));
+    let kd = 0;
     for (const e of ents) {
       const P = e.side === 'P';
+      if (e.decoy) {
+        const b = hides[kd % Math.max(1, hides.length)] ?? an;
+        const a = Math.atan2(ec.y - b.y, ec.x - b.x) + ((kd >> 1) % 2 ? 0.5 : -0.5) * (1 + Math.floor(kd / Math.max(1, hides.length)));
+        kd++;
+        e.x = b.x + Math.cos(a) * (b.r + 45);
+        e.y = b.y + Math.sin(a) * (b.r + 45);
+        e.h = a;
+        continue;
+      }
+      if (P && e.speed === 0) {
+        // tus plataformas: en órbita de tu mundo, del lado por el que llega el enemigo
+        const sp = platP.length > 1 ? (kp++ / (platP.length - 1) - 0.5) * 2.4 : 0;
+        const a = rec.map.enter + sp;
+        e.x = an.x + Math.cos(a) * (an.r + 70);
+        e.y = an.y + Math.sin(a) * (an.r + 70);
+        e.h = a + Math.PI / 2;
+        continue;
+      }
       if (!P && e.speed === 0) {
         // plataformas fijas: en órbita del mundo, del lado por el que llega el atacante
-        const sp = plat.length > 1 ? (k++ / (plat.length - 1) - 0.5) * 2.2 : 0;
+        const sp = plat.length > 1 ? (k++ / (plat.length - 1) - 0.5) * Math.min(1.2, 0.25 * plat.length) : 0; // apiñadas: se cubren unas a otras
         const a = thE + sp;
         e.x = an.x + Math.cos(a) * (an.r + 70);
         e.y = an.y + Math.sin(a) * (an.r + 70);
@@ -734,7 +831,15 @@ function build(rec: NavalRecord): Ent[] {
 /** Simula la batalla entera. Con `record` guarda fotogramas, disparos y sucesos para el visor. */
 /** Simula la batalla. Con `pause`, se detiene en el primer asalto sin resolver (masa crítica de tus escuadras dentro
  *  de una nave enemiga) y lo devuelve en `pausa`; sin él, los asaltos sin resolver se deciden al instante. */
-export function simulate(rec: NavalRecord, record = false, opts: { pause?: boolean } = {}): { result: NavalResult; frames: Frame[]; shots: Shot[]; evs: NavalEv[]; ents: Ent[]; pausa?: Pausa } {
+export interface Minefield {
+  x: number;
+  y: number;
+  r: number;
+  side: 'P' | 'E';
+  dmg: number;
+  left: number;
+}
+export function simulate(rec: NavalRecord, record = false, opts: { pause?: boolean } = {}): { result: NavalResult; frames: Frame[]; shots: Shot[]; evs: NavalEv[]; ents: Ent[]; pausa?: Pausa; mines: Minefield[] } {
   const r = rng(rec.seed);
   const ents = build(rec);
   const shots: Shot[] = [];
@@ -747,6 +852,7 @@ export function simulate(rec: NavalRecord, record = false, opts: { pause?: boole
   const live = (s: 'P' | 'E') => ents.filter((e) => e.side === s && e.alive && !e.fled);
   const armed = (s: 'P' | 'E') => live(s).some((e) => e.weapons.length && !e.boat);
   const big = (e: Ent) => !e.fighter && !e.boat && !e.pod;
+  const real = (e: Ent) => big(e) && !e.decoy; // los señuelos no sostienen la batalla
   const snap = (tt: number) =>
     frames.push({
       t: Math.round(tt * 100) / 100,
@@ -796,7 +902,7 @@ export function simulate(rec: NavalRecord, record = false, opts: { pause?: boole
   // asalto juntas (dos fortalezas pueden asaltar otra), y solo cuando la batalla va madura o la presa está tocada.
   const plan: Record<'P' | 'E', number> = { P: -1, E: -1 };
   const hp0 = { P: 0, E: 0 };
-  for (const e of ents) if (big(e) && !e.hull.civil) hp0[e.side] += e.maxHp;
+  for (const e of ents) if (real(e) && !e.hull.civil) hp0[e.side] += e.maxHp;
   const eliteK = (s: 'P' | 'E') => (elite[s] ? 1.5 : 1);
   const crewEff = (f: Ent) => f.crew * (0.35 + 0.65 * Math.max(0, f.hp) / f.maxHp); // una nave destrozada tiene menos gente en pie
   const need = (f: Ent, s: 'P' | 'E') => crewEff(f) / eliteK(s); // escuadras para la masa crítica
@@ -828,6 +934,28 @@ export function simulate(rec: NavalRecord, record = false, opts: { pause?: boole
     }
     return des;
   };
+  // campos de minas: los de tus mundos (guarnición), el de tu minador y los de las fortificaciones enemigas
+  const mines: Minefield[] = [];
+  let minasDmg = 0;
+  if (map && anchorB) {
+    const lvlP = rec.ours.planet?.minas ?? 0;
+    if (map.defP && lvlP) mines.push({ x: anchorB.x + Math.cos(map.enter) * (anchorB.r + 260), y: anchorB.y + Math.sin(map.enter) * (anchorB.r + 260), r: 160 + 50 * lvlP, side: 'P', dmg: 10 * lvlP, left: 70 * lvlP });
+    const lvlE = rec.theirs.fac === 'defensa' ? 1 + (rec.theirs.doc ?? []).filter((x) => x === 'fortificacion').length : 0;
+    if (map.defE && lvlE) mines.push({ x: anchorB.x + Math.cos(map.enter) * (anchorB.r + 300), y: anchorB.y + Math.sin(map.enter) * (anchorB.r + 300), r: 160 + 40 * lvlE, side: 'E', dmg: 8 * lvlE, left: 60 * lvlE });
+  }
+  const lvlM = rec.ours.mods.minas ?? 0;
+  if (lvlM) {
+    // el minador siembra a un 40 % del camino hacia el enemigo
+    const pr = ents.filter((e) => e.side === 'P' && e.speed > 0);
+    const er = ents.filter((e) => e.side === 'E');
+    if (pr.length && er.length) {
+      const px = pr.reduce((a, e) => a + e.x, 0) / pr.length;
+      const py = pr.reduce((a, e) => a + e.y, 0) / pr.length;
+      const qx = er.reduce((a, e) => a + e.x, 0) / er.length;
+      const qy = er.reduce((a, e) => a + e.y, 0) / er.length;
+      mines.push({ x: px + (qx - px) * 0.4, y: py + (qy - py) * 0.4, r: 130 + 40 * lvlM, side: 'P', dmg: 6 * lvlM, left: 45 * lvlM });
+    }
+  }
   /** Nadie atraviesa un cuerpo: si se mete, sale por la normal. */
   const pushOut = (e: Ent) => {
     for (const b of obst) {
@@ -845,7 +973,7 @@ export function simulate(rec: NavalRecord, record = false, opts: { pause?: boole
   for (let step = 0; t < maxT; step++) {
     t = step * DT;
     // termina cuando a un bando no le quedan naves grandes (los cazas sueltos no sostienen la batalla, de ningún lado)
-    if (pausa || !live('E').some((e) => big(e)) || !live('P').some((e) => big(e))) break;
+    if (pausa || !live('E').some((e) => real(e)) || !live('P').some((e) => real(e))) break;
     // proyectiles que llegan
     for (let i = pending.length - 1; i >= 0; i--)
       if (pending[i].at <= t) {
@@ -864,6 +992,31 @@ export function simulate(rec: NavalRecord, record = false, opts: { pause?: boole
         const cy = mine.reduce((a, e) => a + e.y, 0) / mine.length;
         const score = (f: Ent) => (f.hp + f.sh) / Math.max(1, f.maxHp + f.maxSh) + Math.hypot(f.x - cx, f.y - cy) / 900 + (f.boarders?.side === s ? 9 : 0);
         focus[s] = foes.reduce((a, f) => (score(f) < score(a) ? f : a)).id;
+        // REAGRUPARSE: una nave (o un grupo) aislada y en clara desventaja se repliega hacia el grueso de su flota
+        const pw = (x: Ent) => (x.hp + x.sh) * (x.weapons.reduce((a, w) => a + w.dmg / w.cd, 0) + 1);
+        const rad = 480;
+        const local = (x: Ent, l: Ent[]) => l.filter((o) => (o.x - x.x) ** 2 + (o.y - x.y) ** 2 < rad * rad).reduce((a, o) => a + pw(o), 0);
+        const mob = mine.filter((x) => real(x) && !x.hull.civil);
+        if (mob.length > 1) {
+          // el punto de reunión: donde más fuerza propia hay junta (y menos enemiga)
+          let hub = mob[0];
+          let hs = -Infinity;
+          for (const x of mob) {
+            const v = local(x, mob) - 0.5 * local(x, foes);
+            if (v > hs) ((hs = v), (hub = x));
+          }
+          for (const x of mob) {
+            if (x.speed === 0 || x === hub || x.jump !== undefined || x.orden === 'pantalla' || (x.regroup ?? 0) > t) continue;
+            if (Math.hypot(x.x - hub.x, x.y - hub.y) < rad * 0.9) continue;
+            const mineL = local(x, mob);
+            const foeL = local(x, foes);
+            if (foeL > 1.6 * mineL && local(hub, mob) > mineL * 1.3) {
+              x.regroup = t + 6;
+              x.tg = hub.id; // reutiliza: hacia quién se repliega se calcula al moverse
+              ev('regroup', x, { by: hub.id });
+            }
+          }
+        }
         // plan de abordaje
         const bs = boarderShips(s);
         const avail = bs.reduce((a, x) => a + Math.floor(x.sq), 0);
@@ -880,7 +1033,7 @@ export function simulate(rec: NavalRecord, record = false, opts: { pause?: boole
         let best: Ent | undefined;
         let bsc = Infinity;
         for (const f of foes) {
-          if (f.hull.civil || f.jumped) continue;
+          if (f.hull.civil || f.jumped || f.decoy) continue;
           if (s === 'E' && f.hp > f.maxHp * 0.4) continue; // el enemigo solo remata pecios
           if (s === 'P' && f.hp < f.maxHp * 0.12 && f.hull.str < 3) continue; // una escolta a punto de estallar no vale el riesgo
           const late = stage >= 0.45 || (stage >= 0.2 && (f.hp <= f.maxHp * 0.55 || strong));
@@ -891,6 +1044,19 @@ export function simulate(rec: NavalRecord, record = false, opts: { pause?: boole
         }
         if (best) plan[s] = best.id;
       }
+    // minas: dañan a los enemigos que cruzan el campo hasta que se agotan
+    for (const mf of mines) {
+      if (mf.left <= 0) continue;
+      for (const e of ents) {
+        if (!e.alive || e.fled || e.side === mf.side || e.pod || (e.x - mf.x) ** 2 + (e.y - mf.y) ** 2 > mf.r * mf.r) continue;
+        const d = Math.min(mf.left, mf.dmg * DT * (e.fighter || e.boat ? 3 : 1));
+        mf.left -= d;
+        const hp0_ = e.hp;
+        damage(e, d / DMG, 'misil', -1);
+        if (mf.side === 'P') minasDmg += hp0_ - Math.max(0, e.hp);
+        if (r() < 0.02) ev('mina', e);
+      }
+    }
     // un paso empiezan unos y el siguiente los otros: ningún bando dispara siempre primero
     for (const e of step % 2 ? [...ents].reverse() : [...ents]) {
       if (!e.alive || e.fled) continue;
@@ -1068,7 +1234,7 @@ export function simulate(rec: NavalRecord, record = false, opts: { pause?: boole
       // retirada: por debajo del umbral, la nave carga el salto al hiperespacio (si la derriban antes, mala suerte)
       if (big(e) && !e.hull.civil && e.speed > 0 && e.jump === undefined && e.evac === undefined && !e.captured && retAt(e) > 0 && e.hp <= e.maxHp * retAt(e) && (e.press ?? 0) < 0.5) {
         e.jump0 = t;
-        e.jump = t + (4 + e.hull.size * 0.25) / Math.sqrt(TEMPO);
+        e.jump = t + ((4 + e.hull.size * 0.25) / Math.sqrt(TEMPO)) * (e.side === 'P' ? 1 - 0.17 * (rec.ours.mods.salto ?? 0) : 1);
         ev('jumpStart', e);
       }
       if (e.jump !== undefined && t >= e.jump) {
@@ -1176,7 +1342,16 @@ export function simulate(rec: NavalRecord, record = false, opts: { pause?: boole
         const fl = e.flank ?? 1;
         let des: number;
         let thr = 1;
-        if (e.jump !== undefined) {
+        const rg = (e.regroup ?? 0) > t ? live(e.side).filter((x) => real(x) && x !== e && x.speed > 0) : [];
+        if (rg.length && e.jump === undefined) {
+          // replegarse hacia el grueso: hacia el centro de la fuerza propia más cercana y numerosa
+          const w = (x: Ent) => (x.hp + x.sh) / (1 + Math.hypot(x.x - e.x, x.y - e.y) / 600);
+          const sw = rg.reduce((a2, x) => a2 + w(x), 0) || 1;
+          const gx = rg.reduce((a2, x) => a2 + x.x * w(x), 0) / sw;
+          const gy = rg.reduce((a2, x) => a2 + x.y * w(x), 0) / sw;
+          des = Math.atan2(gy - e.y, gx - e.x);
+          thr = 1;
+        } else if (e.jump !== undefined) {
           // cargando el salto: se aleja de la pelea
           const nf = foes.filter(big).reduce((a2, f) => (Math.hypot(f.x - e.x, f.y - e.y) < Math.hypot(a2.x - e.x, a2.y - e.y) ? f : a2), tgt);
           des = Math.atan2(e.y - nf.y, e.x - nf.x);
@@ -1220,7 +1395,7 @@ export function simulate(rec: NavalRecord, record = false, opts: { pause?: boole
           thr = 0.6;
         }
         // el defensor de un mundo con defensas orbitales no se aleja de ellas
-        if (map?.defE && anchorB && e.side === 'E' && e.orig === 'E' && e.jump === undefined && Math.hypot(e.x - anchorB.x, e.y - anchorB.y) > anchorB.r + 520) {
+        if (anchorB && e.side === e.orig && ((map?.defE && e.side === 'E') || (map?.defP && e.side === 'P')) && e.jump === undefined && Math.hypot(e.x - anchorB.x, e.y - anchorB.y) > anchorB.r + 520) {
           des = Math.atan2(anchorB.y - e.y, anchorB.x - e.x);
           thr = 0.8;
         }
@@ -1243,6 +1418,18 @@ export function simulate(rec: NavalRecord, record = false, opts: { pause?: boole
         e.y = Math.max(-340, Math.min(340, e.y));
         e.x = Math.max(-780, Math.min(780, e.x));
       }
+      // teleportarium: un primer grupo aparece dentro de la presa, sin lancha
+      if (asalto && presaP && e.side === 'P' && !e.tele && (rec.ours.mods.teleporte ?? 0) > 0 && dist < 520) {
+        e.tele = true;
+        const n = Math.min(Math.floor(e.sq), 2 * (rec.ours.mods.teleporte ?? 0));
+        if (n >= 1) {
+          e.sq -= n;
+          if (presaP.boarders?.side === 'P') presaP.boarders.troops += n;
+          else if (!presaP.boarders) presaP.boarders = { side: 'P', troops: n, elite: elite.P, start: t, crew0: presaP.crew };
+          else presaP.boarders.troops -= n;
+          ev('tele', presaP, { by: e.id });
+        }
+      }
       // lanchas de abordaje: solo hacia la presa del plan, y sin mandar más de las que hacen falta
       e.boardCd -= DT;
       if (asalto && presaP && tgt === presaP && dist < 300 && e.boardCd <= 0) {
@@ -1252,7 +1439,8 @@ export function simulate(rec: NavalRecord, record = false, opts: { pause?: boole
           e.sq -= n;
           e.boardCd = 2.5;
           const tough = e.side === 'P' && (rec.ours.garfios || e.pods);
-          const bh: HullDef = { get name() { return L('Lancha de abordaje', 'Boarding craft'); }, hp: tough ? 12 : 8, shield: 0, energy: 0, speed: tough ? 140 : 110, size: 3, weapons: [], str: 0 };
+          const arm = e.side === 'P' ? (rec.ours.mods.lanchas ?? 0) : 0;
+          const bh: HullDef = { get name() { return L('Lancha de abordaje', 'Boarding craft'); }, hp: (tough ? 12 : 8) + 6 * arm, shield: 0, energy: 0, speed: (tough ? 140 : 110) + 20 * arm, size: 3, weapons: [], str: 0 };
           ents.push({ id: nextId++, side: e.side, orig: e.side, name: bh.name, cls: 'lancha', hull: bh, hp: bh.hp, maxHp: bh.hp, sh: 0, maxSh: 0, shOn: false, shCd: 0, en: 0, maxEn: 0, x: e.x, y: e.y, vx: 0, vy: 0, speed: bh.speed, ev: 0.3, weapons: [], orden: 'avance', boat: { to: presaP.id, troops: n, elite: elite[e.side] }, parent: e.id, hangar: 0, launchT: 0, boardCd: 0, pods: false, crew: 0, alive: true, fled: false, dmgK: 1, agil: 2, flank: e.flank, h: e.h, sq: 0, cap: 0 });
           ev('launch', e, { by: presaP.id });
         }
@@ -1283,7 +1471,8 @@ export function simulate(rec: NavalRecord, record = false, opts: { pause?: boole
         if (ok(tgt) && fits(tgt, Math.hypot(tgt.x - e.x, tgt.y - e.y))) ((wt = tgt), (dist = Math.hypot(tgt.x - e.x, tgt.y - e.y)));
         else {
           // a cazas y lanchas solo les tiran los cazas, las torretas de energía y las escoltas (defensa de punto)
-          const c = near.find((x) => (x.f.fighter || x.f.boat ? !!e.fighter || !!e.hull.escolta || w.kind === 'lanza' : true) && fits(x.f, x.d));
+          const pdOk = !!e.fighter || !!e.hull.escolta || w.kind === 'lanza' || (e.side === 'P' && (rec.ours.mods.defensa ?? 0) > 0);
+          const c = near.find((x) => (x.f.fighter || x.f.boat ? pdOk : true) && fits(x.f, x.d));
           if (c) ((wt = c.f), (dist = c.d));
         }
         if (!wt) {
@@ -1297,14 +1486,14 @@ export function simulate(rec: NavalRecord, record = false, opts: { pause?: boole
         }
         w.t = w.cd * chaos * (0.9 + r() * 0.2);
         const far = w.kind === 'cinetico' ? (dist / w.range) * 0.3 : w.kind === 'misil' ? 0 : (dist / w.range) * 0.12;
-        const pd = e.hull.escolta && (tgt2.fighter || tgt2.boat) ? 0.3 : 0; // las escoltas están hechas para esto
+        const pd = (tgt2.fighter || tgt2.boat ? (e.hull.escolta ? 0.3 : 0) + (e.side === 'P' ? 0.1 * (rec.ours.mods.defensa ?? 0) : 0) : 0); // las escoltas (y la defensa de punto) están hechas para esto
         const hit = r() < Math.max(0.15, 0.8 + pd + (e.side === 'P' ? (rec.ours.tech?.hit ?? 0) / 100 : 0) - tgt2.ev - far);
         const close = e.orden === 'quemarropa' && dist < 140 && (w.kind === 'cinetico' || w.kind === 'lanza') ? 1.25 : 1;
         const dmg = w.dmg * close;
         const v = SPEED[w.kind];
         const dur = v ? dist / v : 0.25;
         // defensa de punto: los torpedos pueden caer antes de llegar
-        const icpt = w.kind === 'misil' && hit && r() < 0.12 + (tgt2.hull.size >= 13 ? 0.15 : 0) + (tgt2.orden === 'escudos' ? 0.05 : 0);
+        const icpt = w.kind === 'misil' && hit && r() < 0.12 + (tgt2.hull.size >= 13 ? 0.15 : 0) + (tgt2.orden === 'escudos' ? 0.05 : 0) + (tgt2.side === 'P' ? 0.05 * (rec.ours.mods.defensa ?? 0) : 0);
         if (record) shots.push({ t: Math.round(t * 100) / 100, from: e.id, to: tgt2.id, kind: w.kind, hit, ...(icpt ? { icpt } : {}), fx: Math.round(e.x), fy: Math.round(e.y), tx: Math.round(tgt2.x), ty: Math.round(tgt2.y), dur: Math.round(dur * 100) / 100 });
         if (icpt) {
           if (record) evs.push({ t: Math.round((t + dur * 0.8) * 10) / 10, k: 'intercept', id: tgt2.id, by: e.id, x: Math.round(e.x + (tgt2.x - e.x) * 0.8), y: Math.round(e.y + (tgt2.y - e.y) * 0.8) });
@@ -1318,10 +1507,11 @@ export function simulate(rec: NavalRecord, record = false, opts: { pause?: boole
     if (record && step % (map ? 3 : 2) === (map ? 2 : 1)) snap(t);
   }
   if (record) snap(t + DT);
-  const origP = ents.filter((e) => e.orig === 'P' && big(e));
+  // en el parte no cuentan los señuelos ni tus plataformas orbitales (no son naves de la flota)
+  const origP = ents.filter((e) => e.orig === 'P' && real(e) && !(e.speed === 0 && (e.cls === 'bateria' || e.cls === 'antiaerea')));
   const origE = ents.filter((e) => e.orig === 'E' && big(e));
-  const pAlive = ents.filter((e) => e.side === 'P' && big(e) && e.alive && !e.fled && !e.hull.civil);
-  const eAlive = ents.filter((e) => e.side === 'E' && big(e) && e.alive && !e.fled);
+  const pAlive = ents.filter((e) => e.side === 'P' && real(e) && e.alive && !e.fled && !e.hull.civil);
+  const eAlive = ents.filter((e) => e.side === 'E' && real(e) && e.alive && !e.fled);
   let winner: NavalResult['winner'] = null;
   if (!eAlive.length) winner = 'P';
   else if (!pAlive.length) winner = 'E';
@@ -1354,8 +1544,9 @@ export function simulate(rec: NavalRecord, record = false, opts: { pause?: boole
     ...(origP.some((e) => e.jumped && e.side === 'P') ? { jumpedP: origP.filter((e) => e.jumped && e.side === 'P').length } : {}),
     ...(origE.some((e) => e.jumped && e.side === 'E') ? { jumpedE: origE.filter((e) => e.jumped && e.side === 'E').length } : {}),
     ...(nAsaltos ? { asaltos: nAsaltos } : {}),
+    ...(minasDmg >= 1 ? { minas: Math.round(minasDmg) } : {}),
     ...(troopsLostP >= 0.5 ? { troopsLost: Math.min(rec.ours.troops ?? 0, Math.round(troopsLostP)) } : {}),
     ...(rescued >= 0.5 ? { rescued: Math.round(rescued) } : {}),
   };
-  return { result, frames, shots, evs, ents, ...(pausa ? { pausa } : {}) };
+  return { result, frames, shots, evs, ents, mines: mines.map((m) => ({ ...m })), ...(pausa ? { pausa } : {}) };
 }

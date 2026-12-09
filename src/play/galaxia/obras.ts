@@ -1,6 +1,6 @@
 // 🏰 OBRAS MILITARES, MONUMENTOS Y BOMBAS DE VACÍO (fase H).
 //  · Cuartel (por sistema, nv 1–2): escuadras más baratas y más fuerza en las batallas al instante.
-//  · Batería orbital (nv 1–3): tus flotas que luchan en ese sistema tienen +20 % de casco por nivel.
+//  · Batería orbital (nv 1–3): una plataforma por nivel que lucha en las batallas navales de ese sistema.
 //  · Monumento a la disformidad (uno por sistema, a uno de los cuatro dioses): bonus en tu territorio a 2 saltos
 //    y favor de su dios en el Templo.
 //      Khorne: +10 % en batallas cuyo objetivo esté en su radio · Tzeentch: +2 🔮 por sistema tuyo en su radio
@@ -32,7 +32,7 @@ export const OBRAS: Record<Obra, { name: string; sign: string; text: string; cos
   bateria: {
     get name() { return L('Batería orbital', 'Orbital Battery'); },
     sign: '🛡',
-    get text() { return L('Tus flotas que luchan en este sistema tienen +20 % de casco por nivel.', 'Your fleets fighting in this system gain +20% hull per level.'); },
+    get text() { return L('Una plataforma de batería en órbita por nivel: lucha a tu lado en las batallas navales de este sistema (tu flota defiende junto a ella) y castiga a las flotas que lo asedian.', 'One battery platform in orbit per level: it fights beside you in this system’s naval battles (your fleet defends next to it) and punishes fleets besieging it.'); },
     cost: { ceramita: 25, adamantium: 6, armas: 12, explosivos: 6 },
     labor: 3,
     max: 3,
