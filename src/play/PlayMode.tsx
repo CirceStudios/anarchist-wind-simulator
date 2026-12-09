@@ -49,6 +49,7 @@ import { clearCurrent, loadCurrent, loadReplays, SavedGame, saveCurrent, Session
 import { bodyguards, DIFFICULTY, Difficulty, Game, hasLeader, isEngaged, leaderName, maxWounds, objectiveOf, objectivesHeld, PHASE_NAME, ROUNDS, squadOf, statsOf, unitName, woundsLeft } from './game';
 import { stratCard } from './smStrats';
 import * as sfx from './sfx';
+import { chargeCry, playVolley, volleyOf } from './disparos';
 import { L } from '../i18n';
 
 interface Props {
@@ -268,6 +269,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
   screenRef.current = screen;
   useEffect(() => {
     setLiveSession(() => sessionRef.current);
+    sfx.preload('bolter', 'combi_bolter', 'pistola', 'espada_sierra', 'puno', 'arma_maldita', 'rebote', 'explosion', 'grito_muerte', 'grito_carga');
     void loadArchive();
     void loadTemple();
   }, []);
@@ -661,16 +663,32 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
     const b = step?.roll?.result.ctx;
     const again = a?.kind === 'charge' && b?.kind === 'charge' && b.attacker === a.attacker && b.defender === a.defender;
     const f = again ? [] : aftermathFx(prev, speed);
-    if (!f.length) {
+    // antes de las secuelas, las balas: salen del atacante y llegan al blanco (con el sonido de cada arma)
+    const r0 = prev.roll?.result;
+    const vol = !again && r0 ? volleyOf(r0) : null;
+    const c0 = r0?.ctx;
+    if (c0?.kind === 'charge' && r0?.success && !again) chargeCry(sessionRef.current?.g.units[c0.attacker]?.side === 'P' ? 'Chaos' : battle().scenario.faction);
+    if (!f.length && !vol) {
       setFx([]);
       setHoldBoard(false);
       return;
     }
-    setFx(f);
     setHoldBoard(true);
-    const ms = Math.max(...f.map((x) => x.ms));
+    let lead = 0;
+    if (vol && c0?.kind === 'attack') {
+      lead = speed === 'saltar' ? 0 : vol.ms;
+      if (lead) {
+        const shot: BoardFx = { key: n, unit: c0.defender, from: c0.attacker, kind: 'shot', guns: vol.guns, melee: vol.melee, ms: lead };
+        setFx([shot]);
+      }
+      playVolley(vol, (r0?.damage ?? 0) > 0);
+    }
+    const show = () => setFx(f);
+    if (lead) fxTimers.current.push(window.setTimeout(show, lead));
+    else show();
+    const ms = lead + (f.length ? Math.max(...f.map((x) => x.ms)) : 0);
     fxTimers.current.push(window.setTimeout(() => setHoldBoard(false), ms));
-    fxTimers.current.push(window.setTimeout(() => setFx((cur) => (cur === f ? [] : cur)), ms + 300));
+    fxTimers.current.push(window.setTimeout(() => setFx((cur) => (cur === f || cur.some((x) => x.kind === 'shot') ? [] : cur)), ms + 300));
   }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => fxTimers.current.forEach((t) => clearTimeout(t)), []);
 

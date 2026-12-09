@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { getLang, L } from '../i18n';
 import { setVoicing } from './sfx';
 
-export type VoiceRole = 'cogitador' | 'circe' | 'khorne' | 'tzeentch' | 'nurgle' | 'slaanesh' | 'brandt' | 'bombast' | 'austral' | 'grakkuz' | 'vhorska' | 'morvax';
+export type VoiceRole = 'cogitador' | 'circe' | 'khorne' | 'tzeentch' | 'nurgle' | 'slaanesh' | 'brandt' | 'bombast' | 'austral' | 'grakkuz' | 'vhorska' | 'morvax' | 'capitan';
 
 const KEY = 'aw-voz';
 let enabled = typeof localStorage !== 'undefined' ? localStorage.getItem(KEY) !== '0' : false;

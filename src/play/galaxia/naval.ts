@@ -305,6 +305,7 @@ export interface NavalResult {
   survivorsE: number;
   captured?: number; // naves enemigas tomadas al abordaje
   capturedStr?: number;
+  taken?: { name: string; str: number; mobile: boolean }[]; // las capturadas que siguen a flote al acabar
   troopsLost?: number; // escuadras perdidas en los abordajes
 }
 const DT = 0.1;
@@ -606,7 +607,7 @@ export function simulate(rec: NavalRecord, record = false): { result: NavalResul
       let bd = Infinity;
       const pickFrom = (list: Ent[], ox: number, oy: number) => {
         for (const f of list) {
-          // no se dispara a una nave que tus escuadras están tomando (si hay otro blanco)
+          // una nave que tus escuadras están tomando solo se elige si no queda otra (y entonces no se le dispara)
           const d = (f.x - ox) ** 2 + (f.y - oy) ** 2 + ((f.fighter || f.boat) && !e.fighter ? 40000 : 0) + (f.boarders?.side === e.side ? 4e6 : 0);
           if (d < bd) {
             bd = d;
@@ -617,7 +618,7 @@ export function simulate(rec: NavalRecord, record = false): { result: NavalResul
       const civ = live(e.side).filter((x) => x.hull.civil);
       const abordar = e.orden === 'abordar' && troops[e.side] >= 1 && !e.fighter;
       const fc = focus[e.side] >= 0 ? ents[focus[e.side]] : undefined;
-      if (e.orden === 'concentrar' && fc?.alive && !fc.fled && fc.side === enemy) tgt = fc;
+      if (e.orden === 'concentrar' && fc?.alive && !fc.fled && fc.side === enemy && fc.boarders?.side !== e.side) tgt = fc;
       else if (e.orden === 'escolta' && civ.length) pickFrom(foes, civ.reduce((a, x) => a + x.x, 0) / civ.length, civ.reduce((a, x) => a + x.y, 0) / civ.length);
       else if (abordar) pickFrom(foes.filter(big), e.x, e.y);
       if (!tgt) pickFrom(foes, e.x, e.y);
@@ -674,7 +675,13 @@ export function simulate(rec: NavalRecord, record = false): { result: NavalResul
       }
       // armas (a bordo hay tiros por los pasillos: disparan más despacio)
       const chaos = e.boarders ? 1.5 : 1;
+      // FUEGO PROHIBIDO: nadie dispara a una nave en la que luchan sus propias escuadras
+      const veto = tgt.boarders?.side === e.side;
       for (const w of e.weapons) {
+        if (veto) {
+          w.t = Math.max(w.t - DT, 0);
+          continue;
+        }
         w.t -= DT;
         if (w.t > 0 || dist > w.range) continue;
         if (w.kind === 'lanza') {
@@ -730,6 +737,7 @@ export function simulate(rec: NavalRecord, record = false): { result: NavalResul
     fled: origP.filter((e) => e.fled).length,
     survivorsE: origE.filter((e) => e.alive && e.side === 'E').length,
     ...(takenE.length ? { captured: takenE.length, capturedStr: takenE.reduce((a, e) => a + e.hull.str, 0) } : {}),
+    ...(takenE.some((e) => e.alive) ? { taken: takenE.filter((e) => e.alive).map((e) => ({ name: e.name, str: e.hull.str, mobile: e.hull.speed > 0 })) } : {}),
     ...(troopsLostP >= 0.5 ? { troopsLost: Math.min(rec.ours.troops ?? 0, Math.round(troopsLostP)) } : {}),
   };
   return { result, frames, shots, evs, ents };

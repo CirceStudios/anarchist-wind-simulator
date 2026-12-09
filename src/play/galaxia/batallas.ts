@@ -20,7 +20,7 @@ import { SIEGE_IDS } from '../../data/siegeLegion';
 import { legion, rankOf, UNIT_IDS, unitName } from '../veteranos';
 import { saveTemple } from '../templo';
 import { galaxy, garrisonOf, gstate, log, ownerOf, refreshFog, save, type GState } from './estado';
-import { armada, fl, fleetById, piratesAllied, pirateBoardNeed, orbitHeld, PATROL_NAME, SHIPS, shipCount, troopCap, una, type Fleet, type Patrol, type ShipCls } from './flotas';
+import { armada, botinOf, fl, fleetById, piratesAllied, pirateBoardNeed, orbitHeld, PATROL_NAME, SHIPS, shipCount, troopCap, una, type Fleet, type Patrol, type ShipCls } from './flotas';
 import { L } from '../../i18n';
 
 export type BKind = 'asalto' | 'abordaje';
@@ -40,6 +40,7 @@ export interface Pending {
   formation?: Formation;
   allies?: { scenario: number; foes: string[] };
   primary?: PrimKey;
+  botin?: string; // abordaje de una nave tomada en una batalla naval (fl.botin)
 }
 /** Escala de una batalla terrestre según el objetivo (fase H). */
 export type Tier = 'escaramuza' | 'guarnicion' | 'fortaleza' | 'capital';
@@ -194,6 +195,17 @@ export function boardingBlock(g: GState, f: Fleet, p: Patrol): string | null {
   return null;
 }
 
+/** El abordaje de una nave del botín se libra como el de una patrulla de su misma fuerza. */
+export const BOTIN = 'botin:';
+export function patrolFor(g: GState, id: string | undefined, at: string): Patrol | undefined {
+  if (!id) return undefined;
+  if (id.startsWith(BOTIN)) {
+    const c = botinOf(g).find((x) => x.id === id.slice(BOTIN.length) && x.estado === 'abordada');
+    return c ? { id, fac: c.fac === 'defensa' ? 'imperio' : c.fac, at, str: Math.max(1, Math.round(c.str * 1.5)) } as Patrol : undefined;
+  }
+  return fl(g).patrols.find((x) => x.id === id);
+}
+
 // ───────── preparar y lanzar ─────────
 let tagN = 0;
 export function prepareBattle(kind: BKind, fleetId: string, army: string[], mode: BMode, patrolId?: string): { cfg?: Partial<BattleConfig>; notes?: string[]; error?: string } {
@@ -203,10 +215,20 @@ export function prepareBattle(kind: BKind, fleetId: string, army: string[], mode
   if (!f) return { error: L('Esa flota ya no existe.', 'That fleet no longer exists.') };
   if (!army.length) return { error: L('Elige al menos una unidad.', 'Choose at least one unit.') };
   if (army.length > maxArmy(f)) return { error: L(`Tus escuadras solo llevan ${maxArmy(f)} unidades.`, `Your squads can only carry ${maxArmy(f)} units.`) };
-  const p = patrolId ? fl(g).patrols.find((x) => x.id === patrolId) : undefined;
-  const why = kind === 'asalto' ? assaultBlock(g, f) : p ? boardingBlock(g, f, p) : L('Esa patrulla ya no está.', 'That patrol is gone.');
+  const p = patrolFor(g, patrolId, f.at);
+  const isBotin = !!patrolId?.startsWith(BOTIN);
+  const why =
+    kind === 'asalto'
+      ? assaultBlock(g, f)
+      : !p
+        ? L('Esa nave ya no está.', 'That ship is gone.')
+        : isBotin
+          ? pendingBattle(g)
+            ? L('Ya hay una batalla preparada.', 'A battle is already prepared.')
+            : null
+          : boardingBlock(g, f, p);
   if (why) return { error: why };
-  const pact = treatyBlock(kind === 'asalto' ? ownerOf(g, f.at) : p!.fac, g);
+  const pact = isBotin ? null : treatyBlock(kind === 'asalto' ? ownerOf(g, f.at) : p!.fac, g);
   if (pact) return { error: pact };
   const force = kind === 'asalto' ? assaultForce(g, f.at) : boardingForce(p!);
   const tag = `gc${g.turn}-${f.id}-${Date.now().toString(36)}${tagN++}`;
@@ -215,7 +237,8 @@ export function prepareBattle(kind: BKind, fleetId: string, army: string[], mode
     kind,
     sys: f.at,
     fleet: f.id,
-    patrol: p?.id,
+    patrol: isBotin ? undefined : p?.id,
+    ...(isBotin ? { botin: patrolId!.slice(BOTIN.length) } : {}),
     faction: force.faction,
     foes: force.foes,
     map: force.map,
@@ -233,8 +256,13 @@ export function prepareBattle(kind: BKind, fleetId: string, army: string[], mode
 }
 function cfgOf(g: GState, pend: Pending): Partial<BattleConfig> {
   const p = pend.patrol ? fl(g).patrols.find((x) => x.id === pend.patrol) : undefined;
-  const orders =
-    pend.kind === 'asalto'
+  const cap = pend.botin ? botinOf(g).find((x) => x.id === pend.botin) : undefined;
+  const orders = cap
+    ? L(
+        `Abordaje de ${cap.name}: las lanchas ya están clavadas en su casco y su tripulación resiste. Limpiad los pasillos y tomad el puente: si ganamos, la nave es nuestra.`,
+        `Boarding the ${cap.name}: our craft are already lodged in its hull and its crew is holding out. Clear the corridors and seize the bridge: if we win, the ship is ours.`,
+      )
+    : pend.kind === 'asalto'
       ? L(
           `Asalto planetario a ${galaxy(g).byId[pend.sys].name}: aniquilad la guarnición o dominad los objetivos. Si ganamos, el sistema es nuestro.`,
           `Planetary assault on ${galaxy(g).byId[pend.sys].name}: wipe out the garrison or hold the objectives. If we win, the system is ours.`,
@@ -304,6 +332,26 @@ function apply(g: GState, pend: Pending, won: boolean, draw: boolean): string[] 
           : L(`💀 El asalto a ${where} fracasa. Pierdes la mitad de las escuadras.`, `💀 The assault on ${where} fails. You lose half your squads.`),
       );
       log(g, 'sistema', L(`💀 Asalto fallido a ${where}.`, `💀 Failed assault on ${where}.`));
+    }
+  } else if (pend.botin) {
+    const cap = botinOf(g).find((x) => x.id === pend.botin);
+    if (cap && won) {
+      cap.estado = 'tomada';
+      notes.push(
+        L(
+          `🪝 ¡Abordaje ganado! El puente de ${cap.name} es vuestro.${cap.mobile ? ' Decide en el botín de la flota: quedártela o desguazarla.' : ' Es una plataforma fija: solo queda desguazarla.'}`,
+          `🪝 Boarding won! The bridge of the ${cap.name} is yours.${cap.mobile ? ' Decide in the fleet’s spoils: keep it or scrap it.' : ' It is a fixed platform: it can only be scrapped.'}`,
+        ),
+      );
+      log(g, 'flota', L(`🪝 Tomado el puente de ${cap.name} en ${where}.`, `🪝 Seized the bridge of the ${cap.name} at ${where}.`));
+    } else if (cap) {
+      fl(g).botin = botinOf(g).filter((x) => x !== cap);
+      if (f && !draw) f.troops = Math.max(0, f.troops - Math.max(1, Math.ceil(f.troops / 2)));
+      notes.push(
+        draw
+          ? L(`⚖ El abordaje de ${cap.name} se estanca: la tripulación sella las compuertas y escapa al vacío.`, `⚖ The boarding of the ${cap.name} stalls: the crew seals the hatches and escapes into the void.`)
+          : L(`💀 La tripulación de ${cap.name} rechaza el abordaje y huye con su nave.`, `💀 The crew of the ${cap.name} repels the boarding and escapes with their ship.`),
+      );
     }
   } else {
     const p = fl(g).patrols.find((x) => x.id === pend.patrol);
@@ -386,8 +434,13 @@ export function briefing(map: string): string | null {
   if (!g || !pend) return null;
   const where = galaxy(g).byId[pend.sys].name;
   const p = pend.patrol ? fl(g).patrols.find((x) => x.id === pend.patrol) : undefined;
-  const intro =
-    pend.kind === 'asalto'
+  const cap = pend.botin ? botinOf(g).find((x) => x.id === pend.botin) : undefined;
+  const intro = cap
+    ? L(
+        `Turno ${g.turn} de la Gran Cruzada. En plena batalla naval en ${where}, las lanchas de abordaje han perforado el casco de ${cap.name}. Sus defensores se atrincheran en los pasillos: tomad el puente.`,
+        `Turn ${g.turn} of the Great Crusade. In the middle of the naval battle at ${where}, the boarding craft have breached the hull of the ${cap.name}. Its defenders dig in along the corridors: seize the bridge.`,
+      )
+    : pend.kind === 'asalto'
       ? L(
           `Turno ${g.turn} de la Gran Cruzada. Asalto planetario a ${where} contra ${FAC_LABEL[pend.faction] ?? pend.faction}${pend.allies ? ' y la Guardia Imperial' : ''}${pend.tier ? ` (${TIER_INFO[pend.tier].name.toLowerCase()}${pend.formation ? `, formación ${FORMATION_INFO[pend.formation].name.toLowerCase()}` : ''})` : ''}. Si cae, será un mundo libre.`,
           `Turn ${g.turn} of the Great Crusade. Planetary assault on ${where} against ${FAC_LABEL[pend.faction] ?? pend.faction}${pend.allies ? ' and the Imperial Guard' : ''}${pend.tier ? ` (${TIER_INFO[pend.tier].name.toLowerCase()}${pend.formation ? `, ${FORMATION_INFO[pend.formation].name.toLowerCase()} formation` : ''})` : ''}. If it falls, it becomes a free world.`,

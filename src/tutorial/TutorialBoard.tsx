@@ -93,10 +93,35 @@ export const NUKE = '#39ff14';
 export interface BoardFx {
   key: number;
   unit: string;
-  kind: 'hurt' | 'shield' | 'charge' | 'nocharge';
+  kind: 'hurt' | 'shield' | 'charge' | 'nocharge' | 'shot';
   damage?: number;
+  from?: string; // disparo: quién dispara (unit es el blanco)
+  guns?: ShotGun[]; // disparo: cada arma y cuántos proyectiles
+  melee?: boolean; // cuerpo a cuerpo: tajos en vez de balas
+  delay?: number; // ms antes de empezar (las secuelas esperan a que lleguen las balas)
   kills?: number;
   ms: number; // duración
+}
+
+/** Un arma del disparo: estilo visual y número de proyectiles que se dibujan. */
+export interface ShotGun {
+  style: 'bala' | 'pesada' | 'plasma' | 'laser' | 'fuego' | 'misil' | 'melta';
+  n: number;
+}
+const SHOT_LOOK: Record<ShotGun['style'], { c: string; glow: string; w: number; len: number; ms: number }> = {
+  bala: { c: '#fde68a', glow: '#f59e0b', w: 0.16, len: 1.6, ms: 260 },
+  pesada: { c: '#fef3c7', glow: '#f97316', w: 0.26, len: 2.2, ms: 300 },
+  plasma: { c: '#e0f2fe', glow: '#38bdf8', w: 0.42, len: 1.2, ms: 360 },
+  laser: { c: '#fecaca', glow: '#ef4444', w: 0.3, len: 0, ms: 380 },
+  melta: { c: '#ffedd5', glow: '#fb923c', w: 0.5, len: 0, ms: 420 },
+  fuego: { c: '#fdba74', glow: '#ea580c', w: 0.9, len: 0, ms: 520 },
+  misil: { c: '#f1f5f9', glow: '#f97316', w: 0.34, len: 1.0, ms: 620 },
+};
+/** Duración del disparo entero (ráfagas escalonadas + vuelo). */
+export function shotMs(guns: ShotGun[]): number {
+  let t = 0;
+  guns.forEach((g, gi) => (t = Math.max(t, gi * 160 + Math.min(g.n, 10) * 70 + SHOT_LOOK[g.style].ms)));
+  return t + 120;
 }
 
 export const MINI_PHOTOS: Record<string, string> = Object.fromEntries(
@@ -473,6 +498,12 @@ export default function TutorialBoard({
           const u = units.find((x) => x.id === f.unit);
           const p = placements[f.unit];
           if (!u || !p || p.reserve) return null;
+          if (f.kind === 'shot') {
+            const a = f.from ? units.find((x) => x.id === f.from) : undefined;
+            const q = f.from ? placements[f.from] : undefined;
+            if (!a || !q || q.reserve) return null;
+            return <ShotFx key={`fx-${f.key}-${f.unit}`} f={f} a={a} q={q} u={u} p={p} nA={Math.max(1, alive[a.id] ?? a.models)} nU={Math.max(1, alive[u.id] ?? u.models)} />;
+          }
           return (
             <g key={`fx-${f.key}-${f.unit}`} pointerEvents="none" style={{ transform: `translate(${p.x}px, ${p.y}px)` }}>
               <UnitFx f={f} u={u} n={Math.max(0, alive[u.id] ?? u.models)} />
@@ -645,6 +676,74 @@ function UnitFx({ f, u, n }: { f: BoardFx; u: BoardUnitInfo; n: number }) {
       </g>
     );
   return label(L('Carga fallida', 'Charge failed'), '#cbd5e1', -R - 3, 1.8);
+}
+
+/** Las balas de una tirada: salen de cada miniatura viva del atacante y llegan a las del blanco, con su fogonazo y
+ *  su impacto. Cada arma con su estilo (trazadora, plasma, láser, llamarada, misil). En cuerpo a cuerpo, tajos. */
+function ShotFx({ f, a, q, u, p, nA, nU }: { f: BoardFx; a: BoardUnitInfo; q: { x: number; y: number }; u: BoardUnitInfo; p: { x: number; y: number }; nA: number; nU: number }) {
+  const from = offsOf(a).slice(0, nA).map((o) => ({ x: q.x + o.x, y: q.y + o.y }));
+  const to = offsOf(u).slice(0, nU).map((o) => ({ x: p.x + o.x, y: p.y + o.y }));
+  const d0 = f.delay ?? 0;
+  if (f.melee || !f.guns?.length) {
+    const R = unitRadius(u);
+    return (
+      <g pointerEvents="none" transform={`translate(${p.x} ${p.y})`}>
+        {[0, 1, 2, 3, 4].map((i) => {
+          const ang = -40 + i * 47;
+          const rad = (ang * Math.PI) / 180;
+          const dx = Math.cos(rad) * R * 0.9;
+          const dy = Math.sin(rad) * R * 0.9;
+          return <line key={i} x1={-dx} y1={-dy} x2={dx} y2={dy} stroke={i % 2 ? '#fecaca' : '#f87171'} strokeWidth={0.32} strokeLinecap="round" className="tb-slash" style={{ animationDelay: `${d0 + i * 140}ms` }} />;
+        })}
+      </g>
+    );
+  }
+  const out: ReactNode[] = [];
+  let k = 0;
+  f.guns.forEach((g, gi) => {
+    const L0 = SHOT_LOOK[g.style];
+    for (let i = 0; i < Math.min(g.n, 10); i++) {
+      const s = from[(i + gi) % from.length];
+      const t0 = to[(i * 3 + gi) % to.length];
+      // dispersión pequeña: no todas las balas al mismo punto
+      const jx = (((k * 37) % 11) / 11 - 0.5) * 0.9;
+      const jy = (((k * 53) % 13) / 13 - 0.5) * 0.9;
+      const t = { x: t0.x + jx, y: t0.y + jy };
+      const dx = t.x - s.x;
+      const dy = t.y - s.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const ang = (Math.atan2(dy, dx) * 180) / Math.PI;
+      const delay = d0 + gi * 160 + i * 70;
+      const sty = { animationDelay: `${delay}ms`, animationDuration: `${L0.ms}ms` };
+      const beam = g.style === 'laser' || g.style === 'melta' || g.style === 'fuego';
+      out.push(
+        <g key={k++}>
+          <circle cx={s.x} cy={s.y} r={0.55} fill={L0.glow} className="tb-muzzle" style={{ animationDelay: `${delay}ms` }} />
+          {beam ? (
+            g.style === 'fuego' ? (
+              <path d={`M ${s.x} ${s.y} L ${t.x - (dy / dist) * 1.2} ${t.y + (dx / dist) * 1.2} L ${t.x + (dy / dist) * 1.2} ${t.y - (dx / dist) * 1.2} Z`} fill={L0.glow} fillOpacity={0.55} stroke={L0.c} strokeWidth={0.12} className="tb-beam" style={sty} />
+            ) : (
+              <g className="tb-beam" style={sty}>
+                <line x1={s.x} y1={s.y} x2={t.x} y2={t.y} stroke={L0.glow} strokeWidth={L0.w * 2.6} strokeOpacity={0.45} strokeLinecap="round" />
+                <line x1={s.x} y1={s.y} x2={t.x} y2={t.y} stroke={L0.c} strokeWidth={L0.w} strokeLinecap="round" />
+              </g>
+            )
+          ) : (
+            <g transform={`translate(${s.x} ${s.y}) rotate(${ang})`}>
+              <g className="tb-bullet" style={{ ...sty, ['--d' as string]: `${dist}px` }}>
+                {g.style === 'misil' && <line x1={-2.4} y1={0} x2={0} y2={0} stroke="#cbd5e1" strokeOpacity={0.5} strokeWidth={0.5} strokeLinecap="round" />}
+                <line x1={-L0.len} y1={0} x2={0} y2={0} stroke={L0.glow} strokeWidth={L0.w * 2.2} strokeOpacity={0.5} strokeLinecap="round" />
+                <line x1={-L0.len * 0.7} y1={0} x2={0} y2={0} stroke={L0.c} strokeWidth={L0.w} strokeLinecap="round" />
+                {g.style === 'plasma' && <circle r={L0.w * 1.1} fill={L0.c} />}
+              </g>
+            </g>
+          )}
+          <circle cx={t.x} cy={t.y} r={g.style === 'misil' ? 1.4 : g.style === 'pesada' || g.style === 'plasma' || g.style === 'melta' ? 0.9 : 0.55} fill={L0.glow} className="tb-impact" style={{ animationDelay: `${delay + L0.ms * (beam ? 0.3 : 0.92)}ms` }} />
+        </g>,
+      );
+    }
+  });
+  return <g pointerEvents="none">{out}</g>;
 }
 
 function WoundBadge({ u, left, full }: { u: BoardUnitInfo; left: number; full: number }) {

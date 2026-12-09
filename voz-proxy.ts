@@ -23,8 +23,8 @@ export interface ElevenEnv {
   modelVivo?: string; // ELEVENLABS_MODEL_VIVO: modelo para las frases con marcas de voz (por defecto eleven_v3; «no» = sin marcas)
 }
 
-type Role = 'cogitador' | 'circe' | 'khorne' | 'tzeentch' | 'nurgle' | 'slaanesh' | 'brandt' | 'bombast' | 'austral' | 'grakkuz' | 'vhorska' | 'morvax';
-const ROLES: Role[] = ['cogitador', 'circe', 'khorne', 'tzeentch', 'nurgle', 'slaanesh', 'brandt', 'bombast', 'austral', 'grakkuz', 'vhorska', 'morvax'];
+type Role = 'cogitador' | 'circe' | 'khorne' | 'tzeentch' | 'nurgle' | 'slaanesh' | 'brandt' | 'bombast' | 'austral' | 'grakkuz' | 'vhorska' | 'morvax' | 'capitan';
+const ROLES: Role[] = ['cogitador', 'circe', 'khorne', 'tzeentch', 'nurgle', 'slaanesh', 'brandt', 'bombast', 'austral', 'grakkuz', 'vhorska', 'morvax', 'capitan'];
 
 // Voces: el Cogitador habla con Enrique (es-ES), Circe con Lucía (aguda, de chica) y los dioses con voces deformadas
 type Engine = 'standard' | 'neural' | 'generative';
@@ -44,6 +44,7 @@ const VOICES: Record<Engine, Record<Role, { id: string; pitch?: string; rate?: s
     grakkuz: { id: 'Miguel', pitch: '-35%', rate: '82%' },
     vhorska: { id: 'Lucia', pitch: '-18%', rate: '88%' }, // la Señora de la Pira: grave, lenta, ardiente
     morvax: { id: 'Miguel', pitch: '-20%', rate: '94%' }, // el Dios Pirata: ronco, burlón
+    capitan: { id: 'Enrique', pitch: '-8%', rate: '104%' }, // capitán de tu flota: órdenes por el vox
   },
   neural: {
     cogitador: { id: 'Sergio', rate: '104%' },
@@ -58,6 +59,7 @@ const VOICES: Record<Engine, Record<Role, { id: string; pitch?: string; rate?: s
     grakkuz: { id: 'Pedro', rate: '82%' },
     vhorska: { id: 'Lucia', rate: '86%' },
     morvax: { id: 'Andres', rate: '94%' },
+    capitan: { id: 'Sergio', rate: '104%' },
   },
   // generativas: texto plano (sin SSML de tono ni velocidad)
   generative: {
@@ -73,6 +75,7 @@ const VOICES: Record<Engine, Record<Role, { id: string; pitch?: string; rate?: s
     grakkuz: { id: 'Pedro' },
     vhorska: { id: 'Lucia' },
     morvax: { id: 'Andres' },
+    capitan: { id: 'Sergio' },
   },
 };
 
@@ -90,6 +93,7 @@ const VOICES_EN: Record<Engine, Record<Role, { id: string; pitch?: string; rate?
     grakkuz: { id: 'Russell', pitch: '-32%', rate: '82%' },
     vhorska: { id: 'Kendra', pitch: '-16%', rate: '88%' },
     morvax: { id: 'Geraint', pitch: '-18%', rate: '94%' },
+    capitan: { id: 'Brian', pitch: '-8%', rate: '104%' },
   },
   neural: {
     cogitador: { id: 'Amy', rate: '104%' },
@@ -104,6 +108,7 @@ const VOICES_EN: Record<Engine, Record<Role, { id: string; pitch?: string; rate?
     grakkuz: { id: 'Gregory', rate: '82%' },
     vhorska: { id: 'Ruth', rate: '86%' },
     morvax: { id: 'Kevin', rate: '94%' },
+    capitan: { id: 'Matthew', rate: '104%' },
   },
   generative: {
     cogitador: { id: 'Amy' },
@@ -118,6 +123,7 @@ const VOICES_EN: Record<Engine, Record<Role, { id: string; pitch?: string; rate?
     grakkuz: { id: 'Stephen' },
     vhorska: { id: 'Ruth' },
     morvax: { id: 'Brian' },
+    capitan: { id: 'Matthew' },
   },
 };
 
@@ -137,6 +143,7 @@ const ELEVEN: Record<Role, { id: string; speed?: number; stability?: number; sty
   grakkuz: { id: '2EiwWnXFnvU5JabPnv8n', speed: 0.85, stability: 0.3, style: 0.7 }, // Clyde: veterano bronco
   vhorska: { id: 'z9fAnlkpzviPz146aGWa', speed: 0.88, stability: 0.35, style: 0.65 }, // Glinda: la Señora de la Pira
   morvax: { id: 'CYw3kZ02Hs0563khs1Fj', speed: 0.95, stability: 0.3, style: 0.7 }, // Dave: ronco, burlón
+  capitan: { id: 'pNInz6obpgDQGcFmaJgB', speed: 1.08, stability: 0.35, style: 0.6 }, // Adam: capitán de tu flota, grave y urgente
 };
 
 const CACHE_DIR = join(process.cwd(), '.voz-cache');

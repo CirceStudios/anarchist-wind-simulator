@@ -9,6 +9,9 @@ import Foto from './Foto';
 import OrdenesNaval from './OrdenesNaval';
 import { gstate } from './galaxia/estado';
 import { fl, PATROL_COLOR } from './galaxia/flotas';
+import * as sfx from './sfx';
+import { speak, hush } from './voice';
+import { gritosBase, gritosIA, moments, type Grito } from './capitanes';
 import { simulate, MODS, NAVAL_RANKS, ORDEN_INFO, type Ent, type FrameEnt, type ModKind, type NavalEv, type NavalRecord, type Shot } from './galaxia/naval';
 
 const SHOT_COLOR = { cinetico: '#fde68a', lanza: '#c084fc', misil: '#fb923c', riel: '#e0f2fe', caza: '#f9a8d4' } as const;
@@ -135,6 +138,84 @@ function Radar({ rec, onClose }: { rec: NavalRecord; onClose: () => void }) {
   const fleetAlive = rec.ours.fid && gstate() ? fl(gstate()!).fleets.find((x) => x.id === rec.ours.fid) : undefined;
   const recent = sim.evs.filter((e) => e.t <= t && ['board', 'capture', 'repel', 'boom', 'shDown'].includes(e.k)).slice(-5);
 
+  // 🔊 sonido: motores y puente en bucle; cada disparo, impacto, escudo, lancha y explosión con su efecto
+  useEffect(() => {
+    sfx.preload('macrocanon', 'lanza_naval', 'riel_naval', 'torpedo', 'impacto_casco', 'impacto_escudo', 'escudo_arriba', 'escudo_abajo', 'explosion_nave', 'lancha', 'abordaje', 'torpedo_derribado', 'choque', 'alarma', 'cazas', 'radar');
+    const stops = [sfx.loop('motor_capital', 0.32), sfx.loop('puente', 0.18), sfx.loop('motor_enemigo', 0.12)];
+    return () => {
+      stops.forEach((x) => x());
+      hush();
+    };
+  }, []);
+  // 📻 gritos de los capitanes: los de reserva al momento, los de DeepSeek en cuanto llegan
+  const moms = useMemo(() => moments(rec, sim.evs, sim.ents), [rec, sim]);
+  const [gritos, setGritos] = useState<Grito[]>(() => gritosBase(rec, moms));
+  useEffect(() => {
+    let live = true;
+    void gritosIA(rec, moms).then((g) => live && g && setGritos(g));
+    return () => {
+      live = false;
+    };
+  }, [rec, moms]);
+  const [vox, setVox] = useState<Grito | null>(null);
+  const prevT = useRef(0);
+  const cool = useRef<Record<string, number>>({});
+  useEffect(() => {
+    const t0 = prevT.current;
+    prevT.current = t;
+    // solo hacia delante y sin saltos (al arrastrar la línea de tiempo no suena todo de golpe)
+    if (!play || t <= t0 || t - t0 > 0.5) return;
+    const now = performance.now();
+    const panOf = (x: number) => Math.max(-0.8, Math.min(0.8, (x - vb.cx) / (vb.w / 2)));
+    const fire = (name: string, x: number, vol: number, gap: number) => {
+      if ((cool.current[name] ?? 0) > now) return;
+      cool.current[name] = now + gap;
+      void sfx.sample(name, { vol, pan: panOf(x) });
+    };
+    const SHOT_SFX = { cinetico: 'macrocanon', lanza: 'lanza_naval', riel: 'riel_naval', misil: 'torpedo', caza: 'cazas' } as const;
+    for (const s of sim.shots) {
+      if (s.t > t0 && s.t <= t) {
+        const mine = sim.ents[s.from]?.side === 'P';
+        fire(SHOT_SFX[s.kind], s.fx, mine ? 0.55 : 0.4, s.kind === 'caza' ? 2500 : s.kind === 'cinetico' ? 260 : 420);
+      }
+      const at = s.t + s.dur;
+      if (s.hit && !s.icpt && at > t0 && at <= t) {
+        const fr = frameAt(at).e[s.to];
+        fire(fr && fr.sh > 0.5 ? 'impacto_escudo' : 'impacto_casco', s.tx, 0.45, 180);
+      }
+    }
+    for (const e of sim.evs) {
+      if (e.t <= t0 || e.t > t) continue;
+      const en = sim.ents[e.id];
+      if (en?.fighter || (en?.boat && e.k !== 'board')) continue;
+      if (e.k === 'shUp') fire('escudo_arriba', e.x, 0.35, 900);
+      else if (e.k === 'shDown') {
+        fire('escudo_abajo', e.x, 0.6, 500);
+        if (en?.orig === 'P') fire('alarma', e.x, 0.3, 6000);
+      } else if (e.k === 'launch') fire('lancha', e.x, 0.55, 700);
+      else if (e.k === 'board') fire('abordaje', e.x, 0.7, 500);
+      else if (e.k === 'intercept') fire('torpedo_derribado', e.x, 0.45, 400);
+      else if (e.k === 'boom') {
+        fire('explosion_nave', e.x, 0.85, 300);
+        if ((en?.hull.size ?? 0) >= 13) setTimeout(() => void sfx.sample('choque', { vol: 0.5, pan: panOf(e.x) }), 700);
+      } else if (e.k === 'capture') fire('alarma', e.x, 0.35, 3000);
+    }
+    // ping del radar en cada vuelta del barrido
+    if (Math.floor((t * SWEEP) / 360) > Math.floor((t0 * SWEEP) / 360)) fire('radar', vb.cx, 0.18, 1000);
+    // gritos por el vox (a velocidad ×1 y ×2; a más, solo subtítulo)
+    for (const g of gritos)
+      if (g.t > t0 && g.t <= t) {
+        setVox(g);
+        sfx.radio();
+        if (speed <= 2) speak(g.text, g.role);
+      }
+  }, [t]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!vox) return;
+    const k = setTimeout(() => setVox((v) => (v === vox ? null : v)), 5200);
+    return () => clearTimeout(k);
+  }, [vox]);
+
   return (
     <div className="fixed inset-0 z-[200] flex flex-col bg-black text-slate-100">
       {/* cabecera */}
@@ -173,6 +254,14 @@ function Radar({ rec, onClose }: { rec: NavalRecord; onClose: () => void }) {
 
         {/* el radar */}
         <div className="relative min-w-0 flex-1">
+          {vox && (
+            <div key={vox.t} className="pointer-events-none absolute left-1/2 top-3 z-10 max-w-[80%] -translate-x-1/2 rounded-lg border px-3 py-1.5 text-center text-[13px] shadow-lg" style={{ borderColor: vox.side === 'P' ? '#ef4444' : FAC_COL[fac], background: 'rgba(0,0,0,0.85)' }}>
+              <span className="mr-1 font-mono text-[10px] uppercase tracking-widest" style={{ color: vox.side === 'P' ? '#fca5a5' : FAC_COL[fac] }}>
+                📻 {vox.side === 'P' ? L('Tu capitán', 'Your captain') : L('Vox enemigo', 'Enemy vox')}
+              </span>
+              <span className="italic text-slate-100">«{vox.text}»</span>
+            </div>
+          )}
           <svg viewBox={`${vb.cx - vb.w / 2} ${vb.cy - vb.h / 2} ${vb.w} ${vb.h}`} preserveAspectRatio="xMidYMid meet" className="h-full w-full" onClick={() => setSel(null)}>
             <defs>
               <radialGradient id="rbg" cx="50%" cy="50%" r="60%">
@@ -310,6 +399,14 @@ function Radar({ rec, onClose }: { rec: NavalRecord; onClose: () => void }) {
                 {res.captured ? L(` · ⚑ ${res.captured} capturadas`, ` · ⚑ ${res.captured} captured`) : ''}
                 {res.troopsLost ? L(` · ${res.troopsLost} escuadras caídas`, ` · ${res.troopsLost} squads lost`) : ''}
                 {res.fled ? L(` · ${res.fled} civiles escapan`, ` · ${res.fled} civilians fled`) : ''} · {L('fuerza enemiga destruida:', 'enemy strength destroyed:')} {res.killedE}
+                {res.taken?.length ? (
+                  <div className="mt-1 text-[12px] font-normal text-amber-200">
+                    🪝 {L(
+                      `Botín: ${res.taken.map((x) => x.name).join(', ')}. En el panel de la flota: desguázala ya o libra el abordaje en el tablero para quedártela.`,
+                      `Spoils: ${res.taken.map((x) => x.name).join(', ')}. In the fleet panel: scrap it now or fight the boarding on the table to keep it.`,
+                    )}
+                  </div>
+                ) : null}
               </div>
             )}
             <div className="mt-1 flex flex-wrap justify-center gap-3 text-[10px] text-slate-500">

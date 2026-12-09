@@ -350,6 +350,47 @@ interface Build {
   left: number;
   tpl?: string; // plantilla del taller naval
 }
+/** Una nave enemiga tomada al abordaje en una batalla naval. «abordada»: tus escuadras luchan dentro (se puede
+ *  desguazar ya o librar el abordaje en el tablero para quedársela); «tomada»: abordaje ganado, decide tú. */
+export interface Captura {
+  id: string;
+  fid: string; // flota que la abordó
+  name: string;
+  fac: EnemyFac;
+  str: number;
+  cls: ShipCls; // en qué se convierte si te la quedas
+  mobile: boolean; // las plataformas de defensa no navegan: solo se desguazan
+  prize: Partial<Record<GRes, number>>;
+  estado: 'abordada' | 'tomada';
+  turn: number;
+}
+/** En qué clase propia se convierte un casco enemigo capturado. */
+export const keepCls = (str: number): ShipCls => (str >= 4 ? 'fragata' : str >= 2 ? 'destructor' : 'corbeta');
+export const botinOf = (g: GState) => fl(g).botin ?? [];
+export function scrapCapture(g: GState, id: string): string | null {
+  const s = fl(g);
+  const c = s.botin?.find((x) => x.id === id);
+  if (!c) return null;
+  for (const [k, v] of Object.entries(c.prize)) g.res[k as GRes] = (g.res[k as GRes] ?? 0) + (v ?? 0);
+  s.botin = s.botin!.filter((x) => x !== c);
+  const t = L(`♻ ${c.name} desguazada: su bodega y su chatarra dejan ${bagText(c.prize)}.`, `♻ ${c.name} scrapped: its hold and salvage yield ${bagText(c.prize)}.`);
+  log(g, 'flota', t);
+  save();
+  return t;
+}
+export function keepCapture(g: GState, id: string): string | null {
+  const s = fl(g);
+  const c = s.botin?.find((x) => x.id === id);
+  if (!c || c.estado !== 'tomada' || !c.mobile) return null;
+  const f = s.fleets.find((x) => x.id === c.fid);
+  if (!f) return L('La flota que la tomó ya no existe: solo queda desguazarla.', 'The fleet that took it no longer exists: it can only be scrapped.');
+  f.ships[c.cls] = (f.ships[c.cls] ?? 0) + 1;
+  s.botin = s.botin!.filter((x) => x !== c);
+  const t = L(`⚓ ${c.name} iza la bandera negra: se une a ${f.name} como ${SHIPS[c.cls].name.toLowerCase()}.`, `⚓ ${c.name} raises the black flag: it joins ${f.name} as a ${SHIPS[c.cls].name.toLowerCase()}.`);
+  log(g, 'flota', t);
+  save();
+  return t;
+}
 interface FlState {
   fleets: Fleet[];
   yards: Record<string, { lvl: number; queue: Build[] }>;
@@ -357,6 +398,7 @@ interface FlState {
   patrols: Patrol[];
   next: number;
   naval?: NavalRecord[]; // las últimas batallas navales (para verlas)
+  botin?: Captura[]; // naves tomadas al abordaje: desguazar o (tras ganar el abordaje en el tablero) quedárselas
   orbit?: Record<string, number>; // órbitas enemigas dominadas: sistema → turno
 }
 export function fl(g: GState): FlState {
@@ -982,6 +1024,12 @@ export function fleetsTurn(g: GState): string[] {
   const s = fl(g);
   const gal = galaxy(g);
   const net = network(g);
+  // botín sin decidir: si la flota ya no existe o pasan 3 turnos, la tripulación de presa lo desguaza
+  for (const c of [...(s.botin ?? [])])
+    if (!s.fleets.some((x) => x.id === c.fid) || g.turn - c.turn >= 3) {
+      const t = scrapCapture(g, c.id);
+      if (t) notes.push(t);
+    }
   // astilleros
   for (const [sys, y] of Object.entries(s.yards)) {
     if (ownerOf(g, sys) !== 'anarquia') continue;
@@ -1285,11 +1333,20 @@ function navalBattle(g: GState, f: Fleet, name: string, fac: EnemyFac, str: numb
   }
   if (result.troopsLost) f.troops = Math.max(0, f.troops - result.troopsLost);
   f.troops = Math.min(f.troops, troopCap(f));
-  // naves tomadas al abordaje: se desguazan y su bodega pasa a la tuya
+  // naves tomadas al abordaje: quedan como botín (desguazar ya, o ganar el abordaje en el tablero y quedártela)
   const prize: Partial<Record<GRes, number>> = {};
-  if (result.capturedStr) {
-    const mix = CIVIL_MIX[fac] ?? { oro: 0.5, adamantium: 0.3, armas: 0.2 };
-    for (const [k, v] of Object.entries(mix)) prize[k as GRes] = Math.round((v ?? 0) * result.capturedStr * 3 * ECO);
+  const mix = CIVIL_MIX[fac] ?? { oro: 0.5, adamantium: 0.3, armas: 0.2 };
+  const bag = (str: number) => Object.fromEntries(Object.entries(mix).map(([k, v]) => [k, Math.round((v ?? 0) * str * 3 * ECO)])) as Partial<Record<GRes, number>>;
+  if (result.taken?.length) {
+    s.botin = [
+      ...(s.botin ?? []),
+      ...result.taken.map((t, i) => ({ id: `${rec.id}-b${i}`, fid: f.id, name: t.name, fac, str: t.str, cls: keepCls(t.str), mobile: t.mobile, prize: bag(t.str), estado: 'abordada' as const, turn: g.turn })),
+    ];
+  }
+  // las que se hundieron después de tomarlas solo dejan lo que se pudo sacar a tiempo
+  const sunk = (result.capturedStr ?? 0) - (result.taken ?? []).reduce((a, t) => a + t.str, 0);
+  if (sunk > 0) {
+    Object.assign(prize, bag(sunk / 2));
     for (const [k, v] of Object.entries(prize)) g.res[k as GRes] = (g.res[k as GRes] ?? 0) + (v ?? 0);
   }
   if (result.winner !== 'P') f.cargo = {};
@@ -1311,8 +1368,8 @@ function navalBattle(g: GState, f: Fleet, name: string, fac: EnemyFac, str: numb
   if (result.captured)
     out.push(
       L(
-        `⚔ Tus escuadras toman ${result.captured} nave${result.captured > 1 ? 's' : ''} al abordaje: desguazadas, dejan ${bagText(prize)}.${result.troopsLost ? ` Caen ${result.troopsLost} escuadras.` : ''}`,
-        `⚔ Your squads seize ${result.captured} ship${result.captured > 1 ? 's' : ''} by boarding: scrapped, they yield ${bagText(prize)}.${result.troopsLost ? ` ${result.troopsLost} squads fall.` : ''}`,
+        `⚔ Tus escuadras toman ${result.captured} nave${result.captured > 1 ? 's' : ''} al abordaje${result.taken?.length ? `: ${result.taken.length} a flote, en el botín de la flota (desguázala o libra el abordaje para quedártela)` : ''}${Object.keys(prize).length ? `; de las hundidas se salva ${bagText(prize)}` : ''}.${result.troopsLost ? ` Caen ${result.troopsLost} escuadras.` : ''}`,
+        `⚔ Your squads seize ${result.captured} ship${result.captured > 1 ? 's' : ''} by boarding${result.taken?.length ? `: ${result.taken.length} still afloat, in the fleet’s spoils (scrap it or fight the boarding to keep it)` : ''}${Object.keys(prize).length ? `; from the sunk ones you salvage ${bagText(prize)}` : ''}.${result.troopsLost ? ` ${result.troopsLost} squads fall.` : ''}`,
       ),
     );
   else if (result.troopsLost) out.push(L(`⚔ Los abordajes fracasan: caen ${result.troopsLost} escuadras.`, `⚔ The boardings fail: ${result.troopsLost} squads fall.`));

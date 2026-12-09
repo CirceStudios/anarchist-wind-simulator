@@ -189,3 +189,15 @@
 /* tinta viva: la plumilla parpadea donde escribe */
 @keyframes ink-nib { 0%, 100% { opacity: 0.85; } 50% { opacity: 0.15; } }
 .ink-nib { display: inline-block; margin-left: 1px; animation: ink-nib 0.9s ease-in-out infinite; color: rgba(255,255,255,0.7); }
+
+/* disparos en el tablero (TutorialBoard ShotFx) */
+@keyframes tb-bullet { 0% { transform: translateX(0); opacity: 1; } 92% { opacity: 1; } 100% { transform: translateX(var(--d)); opacity: 0; } }
+.tb-bullet { opacity: 0; animation: tb-bullet 280ms linear both; }
+@keyframes tb-beam { 0% { opacity: 0; } 12% { opacity: 1; } 70% { opacity: 0.9; } 100% { opacity: 0; } }
+.tb-beam { opacity: 0; animation: tb-beam 380ms ease-out both; }
+@keyframes tb-muzzle { 0% { opacity: 0; transform: scale(0.3); } 25% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.4); } }
+.tb-muzzle { opacity: 0; transform-box: fill-box; transform-origin: center; animation: tb-muzzle 200ms ease-out both; }
+@keyframes tb-impact { 0% { opacity: 0; transform: scale(0.2); } 20% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(2.2); } }
+.tb-impact { opacity: 0; transform-box: fill-box; transform-origin: center; animation: tb-impact 420ms ease-out both; }
+@keyframes tb-slash { 0% { opacity: 0; stroke-dasharray: 0 40; } 30% { opacity: 1; } 100% { opacity: 0; stroke-dasharray: 40 0; } }
+.tb-slash { opacity: 0; animation: tb-slash 380ms ease-out both; }

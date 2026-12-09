@@ -169,7 +169,7 @@ import TurboTutorial from './TurboTutorial';
 import CogitadorGalaxia from './CogitadorGalaxia';
 import { emp, pendingRevelations, researchNow, researchSources } from './galaxia/empireo';
 import { shipCost } from './galaxia/flotas';
-import { energyCap, energyUse, fleetTitle, installMod, modBlock, modCost } from './galaxia/flotas';
+import { botinOf, energyCap, energyUse, fleetTitle, installMod, keepCapture, modBlock, modCost, scrapCapture } from './galaxia/flotas';
 import { MOD_MAX, MOD_ORDER, MODS, navalRank, NAVAL_RANKS, NAVAL_XP, type NavalRecord } from './galaxia/naval';
 import {
   armyPool,
@@ -186,6 +186,8 @@ import {
   pendingCfg,
   prepareBattle,
   prizeOf,
+  patrolFor,
+  BOTIN,
   type BKind,
   type BMode,
 } from './galaxia/batallas';
@@ -2732,6 +2734,7 @@ function FleetPanel({
         </div>
       )}
       <FleetWar g={g} f={f} onAssault={() => onBattle('asalto')} onWar={() => window.dispatchEvent(new Event('aw-guerra'))} />
+      <BotinNaval g={g} f={f} onBattle={onBattle} />
       <FleetBattles g={g} f={f} onBattle={onBattle} />
       <FleetPirate g={g} f={f} />
       <FleetMods g={g} f={f} />
@@ -2803,6 +2806,51 @@ function FleetPirate({ g, f }: { g: GState; f: Fleet }) {
         </button>
       )}
       {msg && <div className="text-purple-200">{msg}</div>}
+    </div>
+  );
+}
+
+/** Botín de la flota: naves tomadas al abordaje en sus batallas navales. Desguazar ya, o librar el abordaje en el
+ *  tablero (tus escuadras contra lo que queda de su tripulación) para quedártela. */
+function BotinNaval({ g, f, onBattle }: { g: GState; f: Fleet; onBattle: (kind: BKind, patrol?: string) => void }) {
+  const [, bump] = useState(0);
+  const [msg, setMsg] = useState('');
+  const list = botinOf(g).filter((c) => c.fid === f.id);
+  if (!list.length && !msg) return null;
+  const busy = !!pendingBattle(g);
+  return (
+    <div className="space-y-1 rounded-lg border border-amber-600/50 bg-amber-950/20 p-1.5">
+      <div className="text-[11px] uppercase tracking-wider text-amber-300">🪝 {L('Botín de abordaje', 'Boarding spoils')}</div>
+      {list.map((c) => (
+        <div key={c.id} className="flex items-center gap-2 rounded border border-white/10 bg-black/30 p-1.5 text-[12px]">
+          <Foto dir="naves" k={`nave_${c.fac}`} sign="🪝" name={c.name} className="h-10 w-14 shrink-0" label={false} />
+          <div className="min-w-0 flex-1">
+            <div className="font-bold text-amber-100">{c.name}</div>
+            <div className="text-[10px] text-slate-400">
+              {c.estado === 'abordada'
+                ? L('Tus escuadras luchan dentro: su tripulación resiste en los pasillos.', 'Your squads fight inside: its crew holds the corridors.')
+                : L('Puente tomado: es tuya.', 'Bridge taken: it is yours.')}
+              {c.mobile ? ` · ${L('serviría como', 'would serve as')} ${SHIPS[c.cls].name.toLowerCase()}` : ` · ${L('plataforma fija', 'fixed platform')}`}
+            </div>
+            <div className="mt-1 flex flex-wrap gap-1">
+              {c.estado === 'abordada' && c.mobile && (
+                <button disabled={busy} onClick={() => onBattle('abordaje', BOTIN + c.id)} className="rounded border border-red-500/60 bg-red-900/40 px-2 py-0.5 font-bold text-red-100 hover:bg-red-800/60 disabled:opacity-40" title={L('Se abre un tablero: tus escuadras contra su tripulación. Si ganas, te la puedes quedar.', 'A board opens: your squads against its crew. Win and you can keep it.')}>
+                  ⚔ {L('Librar el abordaje', 'Fight the boarding')}
+                </button>
+              )}
+              {c.estado === 'tomada' && c.mobile && (
+                <button onClick={() => (setMsg(keepCapture(g, c.id) ?? ''), bump((x) => x + 1))} className="rounded border border-emerald-500/60 bg-emerald-900/30 px-2 py-0.5 font-bold text-emerald-100 hover:bg-emerald-800/50">
+                  ⚓ {L('Quedárnosla', 'Keep it')}
+                </button>
+              )}
+              <button onClick={() => (setMsg(scrapCapture(g, c.id) ?? ''), bump((x) => x + 1))} className="rounded border border-amber-500/60 px-2 py-0.5 font-bold text-amber-100 hover:bg-amber-900/40" title={bagText(c.prize)}>
+                ♻ {L('Desguazar', 'Scrap')} (+{bagText(c.prize)})
+              </button>
+            </div>
+          </div>
+        </div>
+      ))}
+      {msg && <div className="text-[11px] text-amber-200">{msg}</div>}
     </div>
   );
 }
@@ -2921,7 +2969,8 @@ function BattlePrep({
   onLaunch: (c: Partial<BattleConfig>) => void;
   onNotes: (n: string[]) => void;
 }) {
-  const p = patrol ? fl(g).patrols.find((x) => x.id === patrol) : undefined;
+  const p = patrolFor(g, patrol, f.at);
+  const cap = patrol?.startsWith(BOTIN) ? botinOf(g).find((x) => x.id === patrol.slice(BOTIN.length)) : undefined;
   const force = kind === 'asalto' ? assaultForce(g, f.at) : p ? boardingForce(p) : null;
   const leg = legionArmy(g, f).filter((id) => !isFallen(id));
   const max = Math.max(maxArmy(f), leg.length);
@@ -2946,7 +2995,7 @@ function BattlePrep({
       <div className="max-h-[90vh] w-[min(640px,100%)] overflow-y-auto rounded-xl border border-red-700/50 bg-[#140A0B] p-4 text-[13px]" onClick={(e) => e.stopPropagation()}>
         <div className="font-display text-lg font-bold uppercase tracking-wider text-red-300">{battleTitle(kind)}</div>
         <div className="text-slate-400">
-          {kind === 'asalto' ? galaxy(g).byId[f.at].name : p ? PATROL_NAME[p.fac] : ''} · {FAC_LABEL[force.faction] ?? force.faction} · {L('mapa:', 'map:')} {force.map}
+          {kind === 'asalto' ? galaxy(g).byId[f.at].name : cap ? cap.name : p ? PATROL_NAME[p.fac] : ''} · {FAC_LABEL[force.faction] ?? force.faction} · {L('mapa:', 'map:')} {force.map}
         </div>
         {force.tier && (
           <div className="mt-1 flex flex-wrap gap-1 text-[11px]">

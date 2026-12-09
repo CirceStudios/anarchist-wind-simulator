@@ -101,7 +101,9 @@ Detalle: [capítulo 07](docs/07-flotas-naval-taller.md).
 - **Combate naval «radar»:** se resuelve solo y se ve en una pantalla de radar.
   - Cada flota lleva órdenes de combate: mantener la distancia, a quemarropa, asaltar con infantería de choque, escoltar a los civiles, fuego concentrado o escudos al máximo.
   - Hay armas cinéticas con proyectil, lanzas de energía, cañones de riel, torpedos que la defensa de punto derriba y cazas.
-  - Los escudos se levantan y caen. Las lanchas de abordaje toman naves enemigas, que cambian de bando.
+  - Los escudos se levantan y caen. Las lanchas de abordaje toman naves enemigas, que cambian de bando. Nadie dispara a una nave que sus escuadras están abordando.
+  - Las naves tomadas se desguazan o, si ganas su abordaje en el tablero (tus escuadras contra su tripulación), se quedan en tu flota.
+  - Motores, disparos, impactos, escudos y explosiones suenan con efectos de ElevenLabs. Los capitanes gritan por el vox con frases de DeepSeek y voz propia.
   - Cada nave aparece en su recuadro con foto y clase.
   - Es determinista: se guarda la foto y se vuelve a simular para verlo. Las flotas ganan rango y legendariedad.
 - Taller: reparaciones, daños y chatarra. **Abordajes** que se juegan en el simulador.
@@ -180,7 +182,8 @@ Los cuatro Poderes Ruinosos (Khorne, Tzeentch, Nurgle y Slaanesh) juzgan cada ba
 ## 4. Música, sonido e interfaz
 
 - **Banda sonora original** hecha por el autor con Suno (`public/music/`): Wind of Anarchy, Veterans of the Long War, Chaos, Entropy Will Win, Chaotic Details, Dark Ceremony, Octopus Rage y Winds of Anarchic Change. La Cruzada reproduce toda la banda sonora en lista.
-- Efectos de dados, disparos, explosiones y redobles sintetizados en el navegador.
+- **Efectos de sonido de ElevenLabs** (`public/sfx/`, 113 muestras de 42 efectos con varias variantes cada uno): bólteres, bólteres pesados, combi-bólteres, pistolas, espadas sierra, puños de combate, armas malditas, plasma, melta, lanzallamas, lanzagranadas, misiles, autocañones, láseres, gritos de carga (marines, guardias, orkos, t'au), gritos de muerte, motores en bucle, macrocañones, lanzas, torpedos, impactos, escudos, abordajes y explosiones de naves. Se generan con `node scripts/sfx-elevenlabs.mjs` a partir de `scripts/sfx.json`. Los dados y redobles se sintetizan en el navegador.
+- **Disparos en el tablero:** al resolver un ataque, las balas de cada arma vuelan de las miniaturas del atacante a las del blanco (trazadoras, plasma, láser, llamaradas, misiles; tajos en cuerpo a cuerpo), con su sonido, antes de ver las heridas.
 - **Estética rojinegra** en toda la interfaz, intro cinemática de la Cruzada, fotos de las miniaturas pintadas, arte de unidades, naves, planetas, edificios y retratos.
 - Detalle: [capítulo 13](docs/13-interfaz-estetica-sonido.md).
 

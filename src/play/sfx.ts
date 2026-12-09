@@ -1,4 +1,5 @@
-// Sonido de la partida libre: la BSO de fondo (sube en combate) y efectos sintetizados.
+// Sonido de la partida libre: la BSO de fondo (sube en combate), efectos sintetizados y la batería de efectos de
+// ElevenLabs (public/sfx: bólteres, espadas sierra, gritos de carga, macrocañones, escudos…; scripts/sfx-elevenlabs.mjs).
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let music: HTMLAudioElement | null = null;
@@ -197,7 +198,107 @@ export function duck(ms: number) {
   }, ms);
 }
 
-// ───────────── efectos ─────────────
+// ───────────── efectos de ElevenLabs (muestras) ─────────────
+// public/sfx/index.json dice cuántas variantes hay de cada efecto; se elige una distinta cada vez (con su propio
+// generador: nunca toca Math.random, que en la partida va con semilla).
+let index: Record<string, number> | null = null;
+let indexP: Promise<Record<string, number>> | null = null;
+const buffers = new Map<string, Promise<AudioBuffer | null>>();
+const lastPick = new Map<string, number>();
+let seed = 0x9e3779b9;
+const rnd = () => ((seed = (Math.imul(seed ^ (seed >>> 15), 2246822519) + 0x632be59b) >>> 0) / 4294967296);
+function loadIndex(): Promise<Record<string, number>> {
+  if (index) return Promise.resolve(index);
+  indexP ??= fetch(`${import.meta.env.BASE_URL}sfx/index.json`)
+    .then((r) => (r.ok ? r.json() : {}))
+    .catch(() => ({}))
+    .then((j: Record<string, number>) => (index = j));
+  return indexP;
+}
+function buffer(file: string): Promise<AudioBuffer | null> {
+  let p = buffers.get(file);
+  if (!p) {
+    const c = ac();
+    p = c
+      ? fetch(`${import.meta.env.BASE_URL}sfx/${file}.mp3`)
+          .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject()))
+          .then((b) => c.decodeAudioData(b))
+          .catch(() => null)
+      : Promise.resolve(null);
+    buffers.set(file, p);
+  }
+  return p;
+}
+/** ¿Hay muestras de este efecto? (para caer en el sintetizado si aún no se han generado). */
+export const hasSample = (name: string) => !!index?.[name];
+/** Precarga unos efectos (para que el primer disparo no llegue tarde). */
+export function preload(...names: string[]) {
+  void loadIndex().then((ix) => names.forEach((n) => Array.from({ length: ix[n] ?? 0 }, (_, i) => buffer(`${n}-${i + 1}`))));
+}
+export interface SampleOpts {
+  vol?: number;
+  delay?: number; // segundos
+  rate?: number; // velocidad de reproducción (tono)
+  pan?: number; // −1 izquierda · 1 derecha
+}
+/** Suena una variante del efecto. Devuelve false si no hay muestras (el que llama puede sintetizar algo). */
+export async function sample(name: string, o: SampleOpts = {}): Promise<boolean> {
+  if (!sfxOn) return true;
+  const ix = await loadIndex();
+  const n = ix[name] ?? 0;
+  const c = ac();
+  if (!n || !c || !master) return false;
+  let i = 1 + Math.floor(rnd() * n);
+  if (n > 1 && i === lastPick.get(name)) i = (i % n) + 1;
+  lastPick.set(name, i);
+  const b = await buffer(`${name}-${i}`);
+  if (!b) return false;
+  const src = c.createBufferSource();
+  src.buffer = b;
+  src.playbackRate.value = (o.rate ?? 1) * (0.94 + rnd() * 0.12);
+  const g = c.createGain();
+  g.gain.value = o.vol ?? 0.8;
+  let out: AudioNode = src.connect(g);
+  if (o.pan) {
+    const pn = c.createStereoPanner();
+    pn.pan.value = Math.max(-1, Math.min(1, o.pan));
+    out = out.connect(pn);
+  }
+  out.connect(master);
+  src.start(c.currentTime + (o.delay ?? 0));
+  return true;
+}
+/** Un efecto en bucle (motores, ambiente del puente). Devuelve con qué pararlo. */
+export function loop(name: string, vol = 0.35): () => void {
+  let stopped = false;
+  let src: AudioBufferSourceNode | null = null;
+  let g: GainNode | null = null;
+  void loadIndex().then(async (ix) => {
+    const c = ac();
+    if (!ix[name] || !c || !master || stopped || !sfxOn) return;
+    const b = await buffer(`${name}-1`);
+    if (!b || stopped) return;
+    src = c.createBufferSource();
+    src.buffer = b;
+    src.loop = true;
+    g = c.createGain();
+    g.gain.setValueAtTime(0.0001, c.currentTime);
+    g.gain.exponentialRampToValueAtTime(vol, c.currentTime + 1.2);
+    src.connect(g).connect(master);
+    src.start();
+  });
+  return () => {
+    stopped = true;
+    const c = ctx;
+    if (src && g && c) {
+      g.gain.setTargetAtTime(0.0001, c.currentTime, 0.3);
+      const s0 = src;
+      setTimeout(() => s0.stop(), 1200);
+    }
+  };
+}
+
+// ───────────── efectos sintetizados ─────────────
 
 export function dice() {
   const c = ac();
@@ -237,6 +338,7 @@ export function drumroll(seconds = 1.6) {
 }
 
 export function boom() {
+  if (hasSample('explosion')) return void sample('explosion', { vol: 0.9 });
   const c = ac();
   if (!c || !sfxOn || !master) return;
   const t = c.currentTime;
@@ -290,6 +392,7 @@ export function chant() {
 
 /** Grito distorsionado: cae una de tus unidades. */
 export function scream() {
+  if (hasSample('grito_muerte')) return void sample('grito_muerte', { vol: 0.8 });
   const c = ac();
   if (!c || !sfxOn || !master) return;
   const t = c.currentTime;
