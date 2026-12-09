@@ -5,6 +5,8 @@ import { getLang, L, useLang } from '../i18n';
 import Foto from './Foto';
 import { speak } from './voice';
 import { gstate, mineSys, type GState } from './galaxia/estado';
+import { actitud, MEDIDORES, NOMBRE_MEDIDOR, TONO_INFO } from './alma/alma';
+import { VHORSKA } from './alma/fichas';
 import { AID_COOLDOWN, aidBlock, askAid, GIFT_GOLD, giftBlock, giftLlama, llamaLeader, llamaName, llamaSystems, st, talkLlama } from './galaxia/llama';
 
 export default function AliadoCanal({ g, onNotes }: { g: GState; onNotes: (n: string[]) => void }) {
@@ -13,6 +15,7 @@ export default function AliadoCanal({ g, onNotes }: { g: GState; onNotes: (n: st
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [, bump] = useState(0);
+  const [dosier, setDosier] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const s = st(g);
   const chat = s.chat ?? [];
@@ -41,6 +44,9 @@ export default function AliadoCanal({ g, onNotes }: { g: GState; onNotes: (n: st
     if (out) speak(out.replace(/[«»]/g, ''), 'vhorska');
     bump((x) => x + 1);
   };
+  const alma = s.alma!;
+  const act = actitud(alma, true);
+  const sabidos = VHORSKA.secretos.filter((x) => alma.revelados?.includes(x.id));
   const gb = giftBlock(g);
   const ab = aidBlock(g);
   return (
@@ -60,6 +66,37 @@ export default function AliadoCanal({ g, onNotes }: { g: GState; onNotes: (n: st
             <span className="font-mono text-orange-200">{s.favor}</span>
             <span className="text-slate-500">· {L('a más favor, tributos más generosos (cada 5 turnos)', 'higher favor yields more generous tributes (every 5 turns)')}</span>
           </div>
+          {/* Turbopepino: cómo se siente ahora hacia el Rey */}
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+            <span className="rounded-full border px-2 py-0.5 font-bold" style={{ borderColor: `${act.color}88`, color: act.color }} title={L('Su actitud hacia ti ahora mismo', 'Her attitude toward you right now')}>
+              {act.e} {act.n}
+            </span>
+            {MEDIDORES.map((k) => (
+              <span key={k} className="flex items-center gap-1 text-slate-400" title={`${NOMBRE_MEDIDOR[k]()}: ${alma.m[k]}`}>
+                {NOMBRE_MEDIDOR[k]()}
+                <span className="inline-block h-1 w-10 rounded bg-white/10">
+                  <span className={`block h-1 rounded ${k === 'irritacion' ? 'bg-red-500' : 'bg-orange-400'}`} style={{ width: `${alma.m[k]}%` }} />
+                </span>
+              </span>
+            ))}
+            <button onClick={() => setDosier((x) => !x)} className="rounded border border-purple-500/40 px-1.5 text-purple-200 hover:bg-purple-900/40">
+              🗝 {L('Secretos', 'Secrets')} {sabidos.length}/{VHORSKA.secretos.length}
+              {alma.pistas?.length ? ` · ${alma.pistas.length} ${L('rumores', 'rumours')}` : ''}
+            </button>
+          </div>
+          {dosier && (
+            <div className="mt-1 max-h-32 space-y-1 overflow-y-auto rounded border border-purple-500/30 bg-purple-950/30 p-2 text-[11px] text-purple-100">
+              {sabidos.map((x) => (
+                <div key={x.id}>🗝 {x.texto}</div>
+              ))}
+              {(alma.pistas ?? []).map((p, i) => (
+                <div key={i} className="text-purple-300/80">
+                  💭 {p}
+                </div>
+              ))}
+              {!sabidos.length && !alma.pistas?.length && <div className="italic text-purple-300/70">{L('Aún no te ha contado nada. Gánate su confianza.', 'She has told you nothing yet. Earn her trust.')}</div>}
+            </div>
+          )}
         </div>
       </div>
       <div ref={box} className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3 text-[13px]">
@@ -69,12 +106,22 @@ export default function AliadoCanal({ g, onNotes }: { g: GState; onNotes: (n: st
               {m.who === 'ella' && (
                 <div className="flex items-center gap-1 text-[10px] font-bold text-orange-300">
                   <Foto dir="retratos" k="llama" sign="🔥" name={llamaLeader()} className="h-5 w-5" round icon /> Vhorska
+                  {m.tono && m.tono !== 'neutral' && (
+                    <span className="font-normal text-slate-400" title={TONO_INFO[m.tono].n()}>
+                      {TONO_INFO[m.tono].e} {TONO_INFO[m.tono].n()}
+                    </span>
+                  )}
                   <button onClick={() => speak(m.text.replace(/[«»]/g, ''), 'vhorska')} className="ml-1 text-slate-500 hover:text-orange-200" title={L('Escuchar', 'Listen')}>
                     🔊
                   </button>
                 </div>
               )}
               {m.text}
+              {m.secreto && (
+                <div className="mt-1 rounded border border-purple-500/40 bg-purple-950/40 px-2 py-1 text-[11px] text-purple-100">
+                  🗝 {L('Te ha confiado un secreto', 'She has confided a secret')}: {VHORSKA.secretos.find((x) => x.id === m.secreto)?.texto}
+                </div>
+              )}
             </div>
           </div>
         ))}

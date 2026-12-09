@@ -6,6 +6,8 @@ import { CLOSE_PROMPT, freshBond, MEM_PROMPT, remember, settle, trivialPenalty, 
 import { galaxy, GRES_INFO, gstate, log, ownerOf, save, type GState, type GRes } from './estado';
 import { other } from './gen';
 import { ECO } from './escala';
+import { almaPrompt, aplicar, freshAlma, type Alma, type Tono } from '../alma/alma';
+import { VHORSKA } from '../alma/fichas';
 
 export const llamaName = () => L('La Legión de la Llama Negra', 'The Black Flame Legion');
 export const llamaLeader = () => L('Señora de la Pira Vhorska', 'Pyre-Mistress Vhorska');
@@ -13,6 +15,8 @@ export interface LlamaMsg {
   who: 'tu' | 'ella';
   text: string;
   turn: number;
+  tono?: Tono; // Turbopepino: el tono con que lo dijo
+  secreto?: string; // id del secreto que contó en este mensaje
 }
 interface LlamaState {
   gifts: number; // tributos enviados
@@ -22,6 +26,7 @@ interface LlamaState {
   bond?: Bond;
   mem?: string[];
   closed?: number; // turno en que cortó la charla
+  alma?: Alma; // Turbopepino: confianza, afecto, irritación, comodidad, respeto y secretos contados
   aid?: number; // último turno en que pediste ayuda
   fleets?: AllyFleet[]; // sus flotas en el mapa (comparte visión contigo)
 }
@@ -29,6 +34,7 @@ export const st = (g: GState) => {
   const s = ((g as GState & { llama?: LlamaState }).llama ??= { gifts: 0, grown: 0 });
   s.favor ??= 50;
   s.chat ??= [];
+  s.alma ??= freshAlma(s.favor);
   return s;
 };
 const rnd = (g: GState, salt: number) => {
@@ -256,7 +262,12 @@ export function giftLlama(): string | null {
   g.res.oro -= GIFT_GOLD;
   const s = st(g);
   s.favor = Math.min(100, (s.favor ?? 50) + 10);
-  s.chat!.push({ who: 'ella', text: L('«Oro. Arderá bien en mis piras. La Llama recuerda a quien la alimenta.»', '"Gold. It will burn brightly in my pyres. The Flame remembers who feeds it."'), turn: g.turn });
+  // Turbopepino: un regalo calma y agrada (sin pasar por DeepSeek)
+  const m = s.alma!.m;
+  m.afecto = Math.min(100, m.afecto + 3);
+  m.respeto = Math.min(100, m.respeto + 1);
+  m.irritacion = Math.max(0, m.irritacion - 6);
+  s.chat!.push({ who: 'ella', tono: 'comodo', text: L('«Oro. Arderá bien en mis piras. La Llama recuerda a quien la alimenta.»', '"Gold. It will burn brightly in my pyres. The Flame remembers who feeds it."'), turn: g.turn });
   save();
   return null;
 }
@@ -300,7 +311,7 @@ async function ask(system: string, user: unknown): Promise<Record<string, unknow
     const r = await fetch('/api/cogitador', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ system, user: JSON.stringify(user), max: 500 }),
+      body: JSON.stringify({ system, user: JSON.stringify(user), max: 800 }),
       signal: AbortSignal.timeout(60000),
     });
     const d = (await r.json()) as { content?: string };
@@ -317,24 +328,26 @@ export async function talkLlama(text: string, context: unknown): Promise<string 
   if (s0.closed === g0.turn) return L(`«${llamaLeader()} ha cerrado el canal. Hablaremos el próximo turno, Rey.»`, `"${llamaLeader()} has closed the channel. We will speak next turn, King."`);
   s0.chat!.push({ who: 'tu', text: text.slice(0, 400), turn: g0.turn });
   save();
-  const j = await ask(
-    `${persona()} ${L(
-      'Responde SOLO con JSON: {"texto": "tu respuesta (máximo 70 palabras)", "favor": número entre -5 y 5 según te haya agradado o molestado (las trivialidades y la insistencia te aburren), "recuerdo": "", "cerrar": false}.',
-      'Reply ONLY with JSON (keep all JSON keys in Spanish, write "texto" and "recuerdo" in English): {"texto": "your reply (max 70 words)", "favor": number from -5 to 5 depending on whether you were pleased or annoyed (trivialities and pestering bore you), "recuerdo": "", "cerrar": false}.',
-    )} ${MEM_PROMPT} ${CLOSE_PROMPT}`,
-    { vinculo_0_100: s0.bond?.depth ?? 0, lo_que_sabes_del_rey: s0.mem ?? [], historial: s0.chat!.slice(-8), tu_favor_hacia_el_rey: s0.favor, tus_mundos: llamaSystems(g0).length, situacion: context },
-  );
+  const j = await ask(`${persona()} ${L('Respuestas de 70 palabras como mucho.', 'Replies of 70 words at most.')}\n${almaPrompt(VHORSKA, s0.alma!)}\n${MEM_PROMPT()} ${CLOSE_PROMPT()}`, {
+    vinculo_0_100: s0.bond?.depth ?? 0,
+    lo_que_sabes_del_rey: s0.mem ?? [],
+    historial: s0.chat!.slice(-8).map((m) => ({ who: m.who, text: m.text, ...(m.tono ? { tono: m.tono } : {}) })),
+    tu_favor_hacia_el_rey: s0.favor,
+    tus_mundos: llamaSystems(g0).length,
+    situacion: context,
+  });
   const g = gstate();
   if (!g) return null;
   const s = st(g);
-  const out = j?.texto
-    ? String(j.texto).slice(0, 600)
-    : L('«La vox chisporrotea… Habla luego, Rey: la disformidad ruge entre nosotros.»', '"The vox crackles… Speak later, King: the warp roars between us."');
   const pen = trivialPenalty((s.bond ??= freshBond()), text, g.turn);
-  s.favor = Math.max(0, Math.min(100, (s.favor ?? 50) + settle(s.bond, (Number(j?.favor) || 0) + pen.pen, 5)));
+  const lect = aplicar(VHORSKA, s.alma!, j, g.turn, pen.pen);
+  const out = lect.texto
+    ? lect.texto.slice(0, 600)
+    : L('«La vox chisporrotea… Habla luego, Rey: la disformidad ruge entre nosotros.»', '"The vox crackles… Speak later, King: the warp roars between us."');
+  s.favor = Math.max(0, Math.min(100, (s.favor ?? 50) + settle(s.bond, lect.favor + pen.pen, 5)));
   s.mem = remember(s.mem, j?.recuerdo);
   if (j?.cerrar === true) s.closed = g.turn;
-  s.chat!.push({ who: 'ella', text: out, turn: g.turn });
+  s.chat!.push({ who: 'ella', text: out, turn: g.turn, ...(lect.texto ? { tono: lect.tono } : {}), ...(lect.secreto ? { secreto: lect.secreto.id } : {}) });
   if (s.chat!.length > 40) s.chat = s.chat!.slice(-40);
   save();
   return out;

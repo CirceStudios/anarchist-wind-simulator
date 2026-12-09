@@ -86,7 +86,7 @@ Y al revés: si cuentas a alguien lo que otro te confió, el otro puede enterars
 Todo con tono de videojuego para adultos, sin contenido explícito.
 
 ## Fases (con parada para revisar en cada una)
-1. **Núcleo y piloto:** estado del alma, etiquetado, límites, guardado y la actitud visible junto al retrato. Se prueba con **Vhorska**.
+1. **Núcleo y piloto** (hecha, 2026-12-09): estado del alma, etiquetado, límites, guardado y la actitud visible junto al retrato, en `src/play/alma/`. Piloto: **Vhorska** (5 secretos, medidores, tono por mensaje, dosier de secretos y rumores en su canal).
 2. **Fichas y secretos:** documento con la ficha y los secretos de los 11 personajes para que los revises; después, se conectan todos.
 3. **Secretos con efecto y Dosier:** efectos reales en la partida, panel de lo que sabes, rumores, y las consecuencias de divulgar.
 4. **Voz viva:** tono → ajustes de voz y marcas de ElevenLabs v3.
