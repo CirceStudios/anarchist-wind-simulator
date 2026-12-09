@@ -9,6 +9,7 @@ import { MINI_PHOTOS } from '../tutorial/TutorialBoard';
 import type { Answer, Step } from './flow';
 import { Game, keywordsOf, planAttack, squadModels, statsOf, weaponsOf, members, AttackOpts } from './game';
 import * as sfx from './sfx';
+import { L } from '../i18n';
 
 export type Speed = 'cine' | 'rapida' | 'saltar';
 const SPEED_KEY = 'aw-sala-velocidad';
@@ -31,32 +32,35 @@ const ART: Record<string, string> = Object.fromEntries(
 export const BANNER_ART = `${import.meta.env.BASE_URL}art/banda.jpg`;
 const artOf = (id: string) => ART[id] ?? MINI_PHOTOS[id];
 
-const ABILITY: Partial<Record<WeaponAbility, [string, string]>> = {
-  ASSAULT: ['Assault', 'Puede disparar aunque la unidad haya Avanzado.'],
-  CLOSE_QUARTERS: ['Pistol', 'Puede disparar estando trabada en combate.'],
-  HEAVY: ['Heavy', '+1 al impactar si la unidad no se ha movido.'],
-  RAPID_FIRE_1: ['Rapid Fire 1', '+1 ataque a media distancia.'],
-  RAPID_FIRE_2: ['Rapid Fire 2', '+2 ataques a media distancia.'],
-  BLAST: ['Blast', '+1 ataque por cada 5 miniaturas del objetivo; no se dispara a quien está trabado.'],
-  TORRENT: ['Torrent', 'Impacta solo: no se tira para impactar.'],
-  IGNORES_COVER: ['Ignora cobertura', 'El objetivo no gana el +1 a la salvación por cobertura.'],
-  IGNORES_HIT_MODS: ['Ignora modificadores', 'No le afectan los modificadores al impactar (ni el −1).'],
-  INDIRECT_FIRE: ['Indirect Fire', 'Puede disparar sin línea de visión (con penalización).'],
-  LETHAL_HITS: ['Lethal Hits', 'Cada 6 al impactar hiere automáticamente.'],
-  SUSTAINED_HITS_1: ['Sustained Hits 1', 'Cada 6 al impactar genera un impacto extra.'],
-  DEVASTATING_WOUNDS: ['Devastating Wounds', 'Cada 6 al herir es una herida mortal: no hay salvación.'],
-  PRECISION: ['Precision', 'Puede asignar los ataques al líder de la escuadra.'],
-  HAZARDOUS: ['Hazardous', 'Tras disparar, cada 1 en su dado mata a quien la empuña.'],
-  MELTA_2: ['Melta 2', '+2 al daño a media distancia.'],
-  LANCE: ['Lance', '+1 al herir si la unidad ha cargado.'],
-  EXTRA_ATTACKS: ['Extra Attacks', 'Sus ataques se suman a los de otras armas.'],
-  TWIN_LINKED: ['Twin-linked', 'Repite las tiradas para herir.'],
-  PSYCHIC: ['Psychic', 'Arma psíquica.'],
-  ANTI_VEHICLE_2: ['Anti-Vehículo 2+', 'Contra VEHÍCULOS, un 2+ al herir es crítico.'],
-  ANTI_VEHICLE_3: ['Anti-Vehículo 3+', 'Contra VEHÍCULOS, un 3+ al herir es crítico.'],
-  ANTI_INFANTRY_4: ['Anti-Infantería 4+', 'Contra INFANTERÍA, un 4+ al herir es crítico.'],
-  ANTI_PSYKER_2: ['Anti-Psíquico 2+', 'Contra PSÍQUICOS, un 2+ al herir es crítico.'],
-  CLEAVE_1: ['Cleave', 'Ataques extra contra unidades grandes.'],
+const abilityInfo = (a: WeaponAbility): [string, string] | undefined => {
+  switch (a) {
+    case 'ASSAULT': return ['Assault', L('Puede disparar aunque la unidad haya Avanzado.', 'Can shoot even if the unit Advanced.')];
+    case 'CLOSE_QUARTERS': return ['Pistol', L('Puede disparar estando trabada en combate.', 'Can shoot while within Engagement Range.')];
+    case 'HEAVY': return ['Heavy', L('+1 al impactar si la unidad no se ha movido.', '+1 to hit if the unit Remained Stationary.')];
+    case 'RAPID_FIRE_1': return ['Rapid Fire 1', L('+1 ataque a media distancia.', '+1 attack within half range.')];
+    case 'RAPID_FIRE_2': return ['Rapid Fire 2', L('+2 ataques a media distancia.', '+2 attacks within half range.')];
+    case 'BLAST': return ['Blast', L('+1 ataque por cada 5 miniaturas del objetivo; no se dispara a quien está trabado.', '+1 attack per 5 target models; cannot shoot units in Engagement Range.')];
+    case 'TORRENT': return ['Torrent', L('Impacta solo: no se tira para impactar.', 'Auto-hits: no Hit roll needed.')];
+    case 'IGNORES_COVER': return [L('Ignora cobertura', 'Ignores Cover'), L('El objetivo no gana el +1 a la salvación por cobertura.', 'Target does not gain the +1 saving throw from Cover.')];
+    case 'IGNORES_HIT_MODS': return [L('Ignora modificadores', 'Ignores Hit Mods'), L('No le afectan los modificadores al impactar (ni el −1).', 'Not affected by Hit modifiers (including −1 to hit).')];
+    case 'INDIRECT_FIRE': return ['Indirect Fire', L('Puede disparar sin línea de visión (con penalización).', 'Can shoot without line of sight (with penalty).')];
+    case 'LETHAL_HITS': return ['Lethal Hits', L('Cada 6 al impactar hiere automáticamente.', 'Each 6 to hit automatically wounds.')];
+    case 'SUSTAINED_HITS_1': return ['Sustained Hits 1', L('Cada 6 al impactar genera un impacto extra.', 'Each 6 to hit scores 1 additional hit.')];
+    case 'DEVASTATING_WOUNDS': return ['Devastating Wounds', L('Cada 6 al herir es una herida mortal: no hay salvación.', 'Each 6 to wound inflicts mortal wounds: no saving throw.')];
+    case 'PRECISION': return ['Precision', L('Puede asignar los ataques al líder de la escuadra.', 'Can allocate attacks directly to an attached Character.')];
+    case 'HAZARDOUS': return ['Hazardous', L('Tras disparar, cada 1 en su dado mata a quien la empuña.', 'After attacking, each 1 rolled destroys a bearer.')];
+    case 'MELTA_2': return ['Melta 2', L('+2 al daño a media distancia.', '+2 damage within half range.')];
+    case 'LANCE': return ['Lance', L('+1 al herir si la unidad ha cargado.', '+1 to wound if the unit Charged this turn.')];
+    case 'EXTRA_ATTACKS': return ['Extra Attacks', L('Sus ataques se suman a los de otras armas.', 'Its attacks are made in addition to other melee weapons.')];
+    case 'TWIN_LINKED': return ['Twin-linked', L('Repite las tiradas para herir.', 'Re-roll the Wound roll.')];
+    case 'PSYCHIC': return ['Psychic', L('Arma psíquica.', 'Psychic weapon.')];
+    case 'ANTI_VEHICLE_2': return [L('Anti-Vehículo 2+', 'Anti-Vehicle 2+'), L('Contra VEHÍCULOS, un 2+ al herir es crítico.', 'Against VEHICLES, an unmodified 2+ to wound is a Critical Wound.')];
+    case 'ANTI_VEHICLE_3': return [L('Anti-Vehículo 3+', 'Anti-Vehicle 3+'), L('Contra VEHÍCULOS, un 3+ al herir es crítico.', 'Against VEHICLES, an unmodified 3+ to wound is a Critical Wound.')];
+    case 'ANTI_INFANTRY_4': return [L('Anti-Infantería 4+', 'Anti-Infantry 4+'), L('Contra INFANTERÍA, un 4+ al herir es crítico.', 'Against INFANTRY, an unmodified 4+ to wound is a Critical Wound.')];
+    case 'ANTI_PSYKER_2': return [L('Anti-Psíquico 2+', 'Anti-Psyker 2+'), L('Contra PSÍQUICOS, un 2+ al herir es crítico.', 'Against PSYKERS, an unmodified 2+ to wound is a Critical Wound.')];
+    case 'CLEAVE_1': return ['Cleave', L('Ataques extra contra unidades grandes.', 'Extra attacks against large units.')];
+    default: return undefined;
+  }
 };
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -157,11 +161,11 @@ export default function ResolutionRoom({ g, step, nameOf, speed, onSpeed, onCont
   const title =
     ctx?.kind === 'attack'
       ? ctx.type === 'RANGED'
-        ? '🎯 Disparo'
-        : '⚔ Combate'
+        ? L('🎯 Disparo', '🎯 Shooting')
+        : L('⚔ Combate', '⚔ Melee')
       : ctx?.kind === 'charge'
-        ? '🏃 Carga'
-        : `🎲 ${ctx?.label ?? step.title ?? 'Tirada'}`;
+        ? L('🏃 Carga', '🏃 Charge')
+        : `🎲 ${ctx?.label ?? step.title ?? L('Tirada', 'Roll')}`;
   const attacker = ctx && ctx.kind !== 'other' ? ctx.attacker : ctx?.unit;
   const defender = ctx && ctx.kind !== 'other' ? ctx.defender : ctx?.target;
   const art = attacker && g.units[attacker]?.side === 'P' ? artOf(attacker) : defender && g.units[defender]?.side === 'P' ? artOf(defender) : undefined;
@@ -175,17 +179,17 @@ export default function ResolutionRoom({ g, step, nameOf, speed, onSpeed, onCont
         <div className="flex items-baseline gap-3">
           <div className="font-display text-2xl font-bold uppercase tracking-wider">{title}</div>
           <div className="text-sm text-slate-400">
-            Ronda {g.round} · {enemy ? 'tira el rival' : 'tiras tú'}
-            {step.title && !/^(Disparo|Combate)/.test(step.title) ? ` · ${step.title}` : ''}
+            {L('Ronda', 'Round')} {g.round} · {enemy ? L('tira el rival', 'enemy rolls') : L('tiras tú', 'you roll')}
+            {step.title && !/^(Disparo|Combate|Shooting|Melee)/.test(step.title) ? ` · ${step.title}` : ''}
           </div>
         </div>
         <div className="flex items-center gap-1.5">
-          <span className="mr-1 text-xs text-slate-500">Velocidad</span>
+          <span className="mr-1 text-xs text-slate-500">{L('Velocidad', 'Speed')}</span>
           {(
             [
-              ['cine', '🎬 Cinemática'],
-              ['rapida', '⚡ Rápida'],
-              ['saltar', '⏭ Saltar'],
+              ['cine', L('🎬 Cinemática', '🎬 Cinematic')],
+              ['rapida', L('⚡ Rápida', '⚡ Fast')],
+              ['saltar', L('⏭ Saltar', '⏭ Skip')],
             ] as [Speed, string][]
           ).map(([k, l]) => (
             <button key={k} onClick={() => onSpeed(k)} className={`rounded-md px-2.5 py-1 text-xs font-semibold ${speed === k ? 'bg-red-600 text-white' : 'bg-white/10 text-slate-300 hover:bg-white/15'}`}>
@@ -215,7 +219,7 @@ export default function ResolutionRoom({ g, step, nameOf, speed, onSpeed, onCont
         <div className="flex flex-wrap items-center gap-2">
           {!done && (
             <button onClick={() => setSi(stages.length - 1)} className="rounded-lg bg-white/10 px-4 py-2 font-semibold hover:bg-white/15">
-              ⏩ Ver resultado (espacio)
+              {L('⏩ Ver resultado (espacio)', '⏩ Show result (space)')}
             </button>
           )}
           {done &&
@@ -232,12 +236,12 @@ export default function ResolutionRoom({ g, step, nameOf, speed, onSpeed, onCont
             ))}
           {done && !step.choice && (
             <button onClick={() => onContinue()} className="rounded-lg bg-red-600 px-6 py-2.5 text-lg font-bold text-white hover:bg-red-500">
-              {replay ? 'Siguiente ▶' : 'Volver al campo de batalla ▶'}
+              {replay ? L('Siguiente ▶', 'Next ▶') : L('Volver al campo de batalla ▶', 'Back to Battlefield ▶')}
             </button>
           )}
           {onUndo && (
             <button onClick={onUndo} disabled={!canUndo} className="rounded-lg bg-white/10 px-4 py-2 font-semibold hover:bg-white/15 disabled:opacity-40">
-              ↶ Deshacer
+              {L('↶ Deshacer', '↶ Undo')}
             </button>
           )}
         </div>
@@ -251,9 +255,9 @@ export default function ResolutionRoom({ g, step, nameOf, speed, onSpeed, onCont
 function diceOf(r: RollResult, st: Stage): Die[] {
   if (st.kind === 'dice') return r.rows.flatMap((x) => x.dice);
   if (st.kind === 'result') return [];
-  const label = st.kind === 'hit' ? 'Impactar' : st.kind === 'wound' ? 'Herir' : st.kind === 'save' ? 'Salvar' : '';
-  if (!label) return [];
-  const row = r.rows.find((x) => x.label.startsWith(label));
+  const pat = st.kind === 'hit' ? /^(Impactar|Hit)/ : st.kind === 'wound' ? /^(Herir|Wound)/ : st.kind === 'save' ? /^(Salvar|Save)/ : null;
+  if (!pat) return [];
+  const row = r.rows.find((x) => pat.test(x.label));
   return row ? row.dice.filter((d) => d.weapon === st.w) : [];
 }
 
@@ -269,20 +273,20 @@ function DieFace({ d, enemy, i, n, big, animate }: { d: Die; enemy: boolean; i: 
     >
       {d.value || '?'}
       {d.rerolled && <span className="absolute -right-1 -top-1 text-[10px] text-amber-300">↻</span>}
-      {d.note === 'mortal' && <span className="absolute -bottom-1 -right-1 text-[10px]">💀</span>}
-      {d.note === 'automática' && <span className="absolute -bottom-1 -right-1 text-[10px]">⚡</span>}
-      {d.note === '+1 impacto' && <span className="absolute -bottom-1 -right-1 text-[10px] text-amber-200">+1</span>}
+      {(d.note === 'mortal' || d.note === 'mortal wound') && <span className="absolute -bottom-1 -right-1 text-[10px]">💀</span>}
+      {(d.note === 'automática' || d.note === 'auto-wound') && <span className="absolute -bottom-1 -right-1 text-[10px]">⚡</span>}
+      {(d.note === '+1 impacto' || d.note === '+1 hit') && <span className="absolute -bottom-1 -right-1 text-[10px] text-amber-200">+1</span>}
     </div>
   );
 }
 
 function Luck({ actual, expected, enemy }: { actual: number; expected: number; enemy: boolean }) {
   const d = actual - expected;
-  if (Math.abs(d) < 0.25) return <span className="rounded bg-white/10 px-1.5 py-0.5 text-[11px] text-slate-300">= lo esperado</span>;
+  if (Math.abs(d) < 0.25) return <span className="rounded bg-white/10 px-1.5 py-0.5 text-[11px] text-slate-300">{L('= lo esperado', '= as expected')}</span>;
   const goodForYou = enemy ? d < 0 : d > 0;
   return (
     <span className={`rounded px-1.5 py-0.5 text-[11px] font-bold ${goodForYou ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300'}`}>
-      {d > 0 ? '▲' : '▼'} {f1(Math.abs(d))} {d > 0 ? 'sobre' : 'bajo'} lo esperado
+      {d > 0 ? '▲' : '▼'} {f1(Math.abs(d))} {d > 0 ? L('sobre', 'above') : L('bajo', 'below')} {L('lo esperado', 'expected')}
     </span>
   );
 }
@@ -296,9 +300,11 @@ function AttackView({ g, r, ctx, odds, stages, si, enemy, speed, nameOf }: { g: 
   return (
     <>
       <div className="text-center text-sm text-slate-400">
-        <b className="text-slate-200">{nameOf(ctx.attacker)}</b> {ctx.type === 'RANGED' ? 'dispara a' : 'golpea a'} <b className="text-slate-200">{nameOf(ctx.defender)}</b>
-        {ctx.precision && <span className="ml-1 text-amber-300">· Precision: al líder</span>}
-        <span className="ml-2 text-[11px] text-slate-500">dado {enemy ? 'rojo' : 'verde'} = éxito {enemy ? 'del rival' : 'tuyo'} · ↻ repetido · 💀 mortal · ⚡ automática</span>
+        <b className="text-slate-200">{nameOf(ctx.attacker)}</b> {ctx.type === 'RANGED' ? L('dispara a', 'shoots at') : L('golpea a', 'fights')} <b className="text-slate-200">{nameOf(ctx.defender)}</b>
+        {ctx.precision && <span className="ml-1 text-amber-300">· Precision: {L('al líder', 'to leader')}</span>}
+        <span className="ml-2 text-[11px] text-slate-500">
+          {L(`dado ${enemy ? 'rojo' : 'verde'} = éxito ${enemy ? 'del rival' : 'tuyo'} · ↻ repetido · 💀 mortal · ⚡ automática`, `${enemy ? 'red' : 'green'} die = ${enemy ? 'enemy' : 'your'} success · ↻ re-roll · 💀 mortal · ⚡ auto-wound`)}
+        </span>
       </div>
       {tally.map((t, w) => {
         if (!t.attacks) return null;
@@ -314,43 +320,56 @@ function AttackView({ g, r, ctx, odds, stages, si, enemy, speed, nameOf }: { g: 
                 {wpn.countInUnit > 1 && !wpn.name.includes('×') && <span className="ml-1 text-sm text-slate-400">×{wpn.countInUnit}</span>}
               </div>
               <div className="text-[11px] text-slate-400">
-                A {dexpr(wpn.attacks)} · {wpn.skill === null ? 'auto' : `${wpn.type === 'MELEE' ? 'HA' : 'HP'} ${wpn.skill}+`} · F {wpn.strength} ·{' '}
+                A {dexpr(wpn.attacks)} · {wpn.skill === null ? 'auto' : `${wpn.type === 'MELEE' ? L('HA', 'WS') : L('HP', 'BS')} ${wpn.skill}+`} · {L('F', 'S')} {wpn.strength} ·{' '}
                 {(() => {
                   const ap = wpn.ap - (ctx.mods.apBonus ?? 0) + (ctx.mods.apPenalty ?? 0);
-                  return ap === wpn.ap ? `FP ${wpn.ap}` : <b className={ap < wpn.ap ? 'text-emerald-300' : 'text-red-300'}>FP {wpn.ap} → {ap}</b>;
+                  return ap === wpn.ap ? `${L('FP', 'AP')} ${wpn.ap}` : <b className={ap < wpn.ap ? 'text-emerald-300' : 'text-red-300'}>{L('FP', 'AP')} {wpn.ap} → {ap}</b>;
                 })()}{' '}
                 · D {String(wpn.damage)}
               </div>
             </div>
-            <StageRow label="🎯 Impactar" need={o.need.hit} dice={diceOf(r, { kind: 'hit', w })} enemy={enemy} animate={animate && isActive && active.kind === 'hit'}>
-              {wpn.skill === null ? `Torrent: ${t.hits} impactos automáticos` : `${t.hits} impactos de ${t.attacks} ataques (${pct(t.attacks ? Math.min(t.hits, t.attacks) / t.attacks : 0)})${t.critHits ? ` · ${t.critHits} seis` : ''}`}
-              <span className="text-slate-500"> · esperado {f1(o.hits)}</span>
+            <StageRow label={L('🎯 Impactar', '🎯 Hit')} need={o.need.hit} dice={diceOf(r, { kind: 'hit', w })} enemy={enemy} animate={animate && isActive && active.kind === 'hit'}>
+              {wpn.skill === null
+                ? `Torrent: ${t.hits} ${L('impactos automáticos', 'auto-hits')}`
+                : L(`${t.hits} impactos de ${t.attacks} ataques (${pct(t.attacks ? Math.min(t.hits, t.attacks) / t.attacks : 0)})${t.critHits ? ` · ${t.critHits} seis` : ''}`, `${t.hits} hits from ${t.attacks} attacks (${pct(t.attacks ? Math.min(t.hits, t.attacks) / t.attacks : 0)})${t.critHits ? ` · ${t.critHits} sixes` : ''}`)}
+              <span className="text-slate-500"> · {L('esperado', 'expected')} {f1(o.hits)}</span>
             </StageRow>
             {shown(w, 'wound') && (
-              <StageRow label="🩸 Herir" need={o.need.wound} dice={diceOf(r, { kind: 'wound', w })} enemy={enemy} animate={animate && isActive && active.kind === 'wound'}>
-                {t.wounds} heridas{t.critWounds ? ` (${t.critWounds} críticas)` : ''}
-                {t.mortalPackets ? <span className="text-fuchsia-300"> · {t.mortalPackets} mortales</span> : null}
-                <span className="text-slate-500"> · esperado {f1(o.wounds)} · {pct(o.pWound)} por impacto</span>
+              <StageRow label={L('🩸 Herir', '🩸 Wound')} need={o.need.wound} dice={diceOf(r, { kind: 'wound', w })} enemy={enemy} animate={animate && isActive && active.kind === 'wound'}>
+                {t.wounds} {L('heridas', 'wounds')}{t.critWounds ? ` (${t.critWounds} ${L('críticas', 'critical')})` : ''}
+                {t.mortalPackets ? <span className="text-fuchsia-300"> · {t.mortalPackets} {L('mortales', 'mortals')}</span> : null}
+                <span className="text-slate-500"> · {L('esperado', 'expected')} {f1(o.wounds)} · {pct(o.pWound)} {L('por impacto', 'per hit')}</span>
               </StageRow>
             )}
             {shown(w, 'save') && (
-              <StageRow label="🛡 Salvar" need={o.need.save} dice={diceOf(r, { kind: 'save', w })} enemy={enemy} animate={animate && isActive && active.kind === 'save'} defender>
-                {t.saved + t.unsaved === 0 ? 'Nada que salvar' : `${t.saved} salvada${t.saved === 1 ? '' : 's'} · ${t.unsaved} fallada${t.unsaved === 1 ? '' : 's'} (el 1 siempre falla): ${t.unsaved === 1 ? 'pasa' : 'pasan'} al daño`}
-                <span className="text-slate-500"> · falla el {pct(o.pUnsaved)}</span>
+              <StageRow label={L('🛡 Salvar', '🛡 Save')} need={o.need.save} dice={diceOf(r, { kind: 'save', w })} enemy={enemy} animate={animate && isActive && active.kind === 'save'} defender>
+                {t.saved + t.unsaved === 0
+                  ? L('Nada que salvar', 'Nothing to save')
+                  : L(
+                      `${t.saved} salvada${t.saved === 1 ? '' : 's'} · ${t.unsaved} fallada${t.unsaved === 1 ? '' : 's'} (el 1 siempre falla): ${t.unsaved === 1 ? 'pasa' : 'pasan'} al daño`,
+                      `${t.saved} saved · ${t.unsaved} failed (1 always fails): ${t.unsaved} through to damage`,
+                    )}
+                <span className="text-slate-500"> · {L(`falla el ${pct(o.pUnsaved)}`, `${pct(o.pUnsaved)} fail`)}</span>
               </StageRow>
             )}
             {shown(w, 'dmg') && (
               <div className="mt-2 flex flex-wrap items-center gap-3 rounded-lg bg-black/40 px-3 py-2">
-                <span className="text-lg font-bold text-orange-300">💥 {t.damage} daño</span>
-                <span className="text-lg font-bold text-red-300">☠ {t.kills} baja{t.kills === 1 ? '' : 's'}</span>
-                {t.mortalDamage > 0 && <span className="font-bold text-fuchsia-300">⚡ {t.mortalDamage} HM</span>}
+                <span className="text-lg font-bold text-orange-300">💥 {t.damage} {L('daño', 'damage')}</span>
+                <span className="text-lg font-bold text-red-300">☠ {t.kills} {L(`baja${t.kills === 1 ? '' : 's'}`, `kill${t.kills === 1 ? '' : 's'}`)}</span>
+                {t.mortalDamage > 0 && <span className="font-bold text-fuchsia-300">⚡ {t.mortalDamage} {L('HM', 'MW')}</span>}
                 {t.rawDamage > 0 && t.damage === 0 && t.mortalDamage === 0 ? (
-                  <span className="rounded bg-slate-700/60 px-2 py-0.5 text-sm font-bold text-slate-200">✝ El blanco ya había caído con las armas anteriores: estas {t.unsaved} herida{t.unsaved === 1 ? '' : 's'} no {t.unsaved === 1 ? 'tiene' : 'tienen'} a quién dañar</span>
+                  <span className="rounded bg-slate-700/60 px-2 py-0.5 text-sm font-bold text-slate-200">
+                    {L(`✝ El blanco ya había caído con las armas anteriores: estas ${t.unsaved} herida${t.unsaved === 1 ? '' : 's'} no ${t.unsaved === 1 ? 'tiene' : 'tienen'} a quién dañar`, `✝ Target already destroyed by earlier weapons: these ${t.unsaved} wound${t.unsaved === 1 ? '' : 's'} have no target left`)}
+                  </span>
                 ) : (
-                  t.rawDamage > t.damage && <span className="text-xs text-slate-400">({t.rawDamage - t.damage} de daño perdido: el sobrante de una miniatura no pasa a la siguiente, o el blanco ya había caído)</span>
+                  t.rawDamage > t.damage && (
+                    <span className="text-xs text-slate-400">
+                      ({t.rawDamage - t.damage} {L('de daño perdido: el sobrante de una miniatura no pasa a la siguiente, o el blanco ya había caído', 'excess damage lost: leftover damage does not spill over, or target already fell')})
+                    </span>
+                  )
                 )}
                 <span className="text-xs text-slate-500">
-                  esperado {f1(o.damage)} daño · {o.kills.toFixed(2)} bajas
+                  {L('esperado', 'expected')} {f1(o.damage)} {L('daño', 'dmg')} · {o.kills.toFixed(2)} {L('bajas', 'kills')}
                 </span>
                 <Luck actual={t.damage} expected={o.damage} enemy={enemy} />
               </div>
@@ -370,7 +389,7 @@ function StageRow({ label, need, dice, enemy, animate, defender, children }: { l
       <div className="mb-1 flex flex-wrap items-baseline gap-2 text-sm">
         <span className="font-bold uppercase text-slate-200">{label}</span>
         <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-xs">{need}</span>
-        {defender && <span className="text-[11px] text-slate-500">(tira el defensor)</span>}
+        {defender && <span className="text-[11px] text-slate-500">{L('(tira el defensor)', '(defender rolls)')}</span>}
         <span className="text-slate-300">{children}</span>
       </div>
       {dice.length > 0 && (
@@ -396,41 +415,41 @@ function AttackSummary({ r, ctx, odds, enemy, tally }: { r: RollResult; ctx: Ext
   const maxP = Math.max(...odds.killDist, 0.0001);
   return (
     <div className="tb-card rounded-2xl border border-amber-400/40 bg-gradient-to-b from-amber-500/10 to-transparent p-4 text-center">
-      <div className="text-xs font-bold uppercase tracking-[0.3em] text-amber-300">Resultado</div>
+      <div className="text-xs font-bold uppercase tracking-[0.3em] text-amber-300">{L('Resultado', 'Result')}</div>
       <div className="mt-1 flex flex-wrap items-end justify-center gap-6">
         <div>
           <div className="font-display text-6xl font-bold text-red-400">{r.modelsKilled}</div>
-          <div className="text-xs uppercase text-slate-400">baja{r.modelsKilled === 1 ? '' : 's'} de {odds.maxKills}</div>
+          <div className="text-xs uppercase text-slate-400">{L(`baja${r.modelsKilled === 1 ? '' : 's'} de`, `kill${r.modelsKilled === 1 ? '' : 's'} of`)} {odds.maxKills}</div>
         </div>
         <div>
           <div className="font-display text-6xl font-bold text-orange-300">{r.damage}</div>
-          <div className="text-xs uppercase text-slate-400">daño</div>
+          <div className="text-xs uppercase text-slate-400">{L('daño', 'damage')}</div>
         </div>
         {hm > 0 && (
           <div>
             <div className="font-display text-6xl font-bold text-fuchsia-300">{hm}</div>
-            <div className="text-xs uppercase text-slate-400">heridas mortales</div>
+            <div className="text-xs uppercase text-slate-400">{L('heridas mortales', 'mortal wounds')}</div>
           </div>
         )}
       </div>
       <div className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm text-slate-300">
         <span>
-          🎯 {hits}/{attacks} impactos ({attacks ? pct(Math.min(1, hits / attacks)) : '—'})
+          🎯 {hits}/{attacks} {L('impactos', 'hits')} ({attacks ? pct(Math.min(1, hits / attacks)) : '—'})
         </span>
-        <span>🩸 {wounds} heridas</span>
-        {lost > 0 && <span>♻ {lost} daño perdido</span>}
+        <span>🩸 {wounds} {L('heridas', 'wounds')}</span>
+        {lost > 0 && <span>♻ {lost} {L('daño perdido', 'lost dmg')}</span>}
         <span>
-          esperado {f1(odds.damage)} daño · {odds.kills.toFixed(2)} bajas
+          {L('esperado', 'expected')} {f1(odds.damage)} {L('daño', 'dmg')} · {odds.kills.toFixed(2)} {L('bajas', 'kills')}
         </span>
       </div>
       <div className="mt-2">
         <Luck actual={r.damage} expected={odds.damage} enemy={enemy} />
         <span className="ml-2 text-xs text-slate-400">
-          {enemy ? 'Su' : 'Tu'} tirada supera al {pct(percentile)} de las posibles
+          {L(`${enemy ? 'Su' : 'Tu'} tirada supera al ${pct(percentile)} de las posibles`, `${enemy ? 'Their' : 'Your'} roll beats ${pct(percentile)} of outcomes`)}
         </span>
       </div>
       <div className="mx-auto mt-3 max-w-xl">
-        <div className="mb-1 text-[11px] uppercase tracking-wider text-slate-500">Probabilidad de cada número de bajas</div>
+        <div className="mb-1 text-[11px] uppercase tracking-wider text-slate-500">{L('Probabilidad de cada número de bajas', 'Kill probability distribution')}</div>
         <div className="flex h-24 items-end gap-1">
           {odds.killDist.map((p, k) => (
             <div key={k} className="flex flex-1 flex-col items-center justify-end">
@@ -441,8 +460,8 @@ function AttackSummary({ r, ctx, odds, enemy, tally }: { r: RollResult; ctx: Ext
           ))}
         </div>
         <div className="mt-1 text-xs text-slate-400">
-          Aniquilar el perfil: {pct(odds.pWipe)} · Hacer algún daño: {pct(odds.pAnyDamage)}
-          {ctx.target.models > 0 && ` · objetivo: ${ctx.target.models} × ${ctx.target.woundsPerModel}H`}
+          {L('Aniquilar el perfil', 'Wipe unit')}: {pct(odds.pWipe)} · {L('Hacer algún daño', 'Deal any damage')}: {pct(odds.pAnyDamage)}
+          {ctx.target.models > 0 && ` · ${L('objetivo', 'target')}: ${ctx.target.models} × ${ctx.target.woundsPerModel}${L('H', 'W')}`}
         </div>
       </div>
     </div>
@@ -456,7 +475,7 @@ function ChargeView({ r, ctx, revealed, animate, enemy, nameOf }: { r: RollResul
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
       <div className="text-sm text-slate-400">
-        <b className="text-slate-200">{nameOf(ctx.attacker)}</b> carga contra <b className="text-slate-200">{nameOf(ctx.defender)}</b> · está a {ctx.distance.toFixed(1)}"
+        <b className="text-slate-200">{nameOf(ctx.attacker)}</b> {L('carga contra', 'charges')} <b className="text-slate-200">{nameOf(ctx.defender)}</b> · {L('está a', 'at')} {ctx.distance.toFixed(1)}"
       </div>
       <div className="flex gap-3">
         {dice.map((d, i) => (
@@ -466,21 +485,21 @@ function ChargeView({ r, ctx, revealed, animate, enemy, nameOf }: { r: RollResul
       <div className="w-full max-w-lg">
         <div className="relative h-5 overflow-hidden rounded-full bg-white/10">
           <div className={`h-full rounded-full transition-all duration-700 ${r.success ? 'bg-emerald-500' : 'bg-red-600'}`} style={{ width: revealed ? `${(Math.min(total, max) / max) * 100}%` : '0%' }} />
-          <div className="absolute inset-y-0 w-0.5 bg-amber-300" style={{ left: `${(ctx.needed / max) * 100}%` }} title="lo que necesita" />
+          <div className="absolute inset-y-0 w-0.5 bg-amber-300" style={{ left: `${(ctx.needed / max) * 100}%` }} title={L('lo que necesita', 'distance needed')} />
         </div>
         <div className="mt-1 flex justify-between text-[11px] text-slate-400">
           <span>0"</span>
-          <span className="text-amber-300">necesita {ctx.needed}"</span>
+          <span className="text-amber-300">{L('necesita', 'needs')} {ctx.needed}"</span>
           <span>{max}"</span>
         </div>
       </div>
       {revealed && (
         <div className="tb-card">
           <div className={`font-display text-5xl font-bold ${r.success !== enemy ? 'text-emerald-400' : 'text-red-400'}`}>
-            {total}" · {r.success ? '¡LLEGA!' : 'SE QUEDA CORTA'}
+            {total}" · {r.success ? L('¡LLEGA!', 'CHARGE MADE!') : L('SE QUEDA CORTA', 'FAILED CHARGE')}
           </div>
           <div className="mt-1 text-sm text-slate-300">
-            {ctx.dice}D6{ctx.bonus ? ` + ${ctx.bonus}` : ''} · probabilidad antes de tirar: <b>{pct(ctx.p)}</b>
+            {ctx.dice}D6{ctx.bonus ? ` + ${ctx.bonus}` : ''} · {L('probabilidad antes de tirar', 'odds before rolling')}: <b>{pct(ctx.p)}</b>
             {ctx.why.length ? ` · ${ctx.why.join(', ')}` : ''}
           </div>
         </div>
@@ -519,7 +538,7 @@ function UnitCard({ g, id, nameOf, role, ctx, r }: { g: Game; id: string; nameOf
   const weapons = role === 'attacker' && attack ? attack.weapons.map((w, i) => ({ w, owner: attack.owners[i] })) : [];
   return (
     <div className={`flex flex-col gap-2 rounded-xl border bg-black/50 p-3 backdrop-blur-sm ${mine ? 'border-red-500/40' : 'border-sky-500/40'}`}>
-      <div className="text-[10px] font-bold uppercase tracking-[0.25em] text-slate-500">{role === 'attacker' ? 'Atacante' : 'Defensor'}</div>
+      <div className="text-[10px] font-bold uppercase tracking-[0.25em] text-slate-500">{role === 'attacker' ? L('Atacante', 'Attacker') : L('Defensor', 'Defender')}</div>
       {art ? (
         <img src={art} alt="" className="h-36 w-full rounded-lg object-cover" />
       ) : (
@@ -534,17 +553,17 @@ function UnitCard({ g, id, nameOf, role, ctx, r }: { g: Game; id: string; nameOf
       <div>
         <div className={`font-display text-lg font-bold leading-tight ${mine ? 'text-red-200' : 'text-sky-200'}`}>{nameOf(id)}</div>
         <div className="text-[11px] text-slate-400">
-          {u.name} · {u.alive}/{u.max} miniaturas{u.leaderAlive ? ' · con líder' : ''}
+          {u.name} · {u.alive}/{u.max} {L('miniaturas', 'models')}{u.leaderAlive ? L(' · con líder', ' · with leader') : ''}
         </div>
       </div>
       <div className="grid grid-cols-6 gap-1 text-center">
         {(
           [
             ['M', `${s.movement}"`],
-            ['R', s.toughness],
+            [L('R', 'T'), s.toughness],
             ['Sv', `${s.save}+`],
-            ['H', s.woundsPerModel],
-            ['L', `${s.leadership}+`],
+            [L('H', 'W'), s.woundsPerModel],
+            [L('L', 'Ld'), `${s.leadership}+`],
             ['OC', s.oc],
           ] as [string, string | number][]
         ).map(([k, v]) => (
@@ -557,7 +576,7 @@ function UnitCard({ g, id, nameOf, role, ctx, r }: { g: Game; id: string; nameOf
       {(s.invuln || s.fnp) && (
         <div className="text-[11px] text-slate-300">
           {s.invuln ? `🛡 Invulnerable ${s.invuln}+ ` : ''}
-          {s.fnp ? `· No Hay Dolor ${s.fnp}+` : ''}
+          {s.fnp ? `· ${L('No Hay Dolor', 'Feel No Pain')} ${s.fnp}+` : ''}
         </div>
       )}
       <div className="flex flex-wrap gap-1">
@@ -570,24 +589,27 @@ function UnitCard({ g, id, nameOf, role, ctx, r }: { g: Game; id: string; nameOf
 
       {weapons.length > 0 && (
         <div className="mt-1">
-          <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">Armas en esta tirada</div>
+          <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">{L('Armas en esta tirada', 'Weapons in this roll')}</div>
           {weapons.map(({ w, owner }, i) => (
             <div key={i} className="mb-1.5 rounded-lg bg-white/[0.04] p-2">
               <div className="text-sm font-bold">
                 {w.name}
                 {w.countInUnit > 1 && !w.name.includes('×') && <span className="text-slate-400"> ×{w.countInUnit}</span>}
               </div>
-              <div className="text-[10px] text-slate-500">empuña: {owner === id ? nameOf(id) : nameOf(owner)}</div>
+              <div className="text-[10px] text-slate-500">{L('empuña', 'wielded by')}: {owner === id ? nameOf(id) : nameOf(owner)}</div>
               <div className="mt-0.5 font-mono text-[11px] text-slate-300">
-                {w.type === 'RANGED' ? `${w.rangeInches}" · ` : ''}A {String(w.attacks)} · {w.skill === null ? 'auto' : `${w.skill}+`} · F{w.strength} · FP{w.ap} · D{String(w.damage)}
+                {w.type === 'RANGED' ? `${w.rangeInches}" · ` : ''}A {String(w.attacks)} · {w.skill === null ? 'auto' : `${w.skill}+`} · {L('F', 'S')}{w.strength} · {L('FP', 'AP')}{w.ap} · D{String(w.damage)}
               </div>
               {w.abilities.length > 0 && (
                 <div className="mt-1 flex flex-wrap gap-1">
-                  {w.abilities.map((a) => (
-                    <span key={a} title={ABILITY[a]?.[1]} className="cursor-help rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] text-amber-200">
-                      {ABILITY[a]?.[0] ?? a}
-                    </span>
-                  ))}
+                  {w.abilities.map((a) => {
+                    const info = abilityInfo(a);
+                    return (
+                      <span key={a} title={info?.[1]} className="cursor-help rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] text-amber-200">
+                        {info?.[0] ?? a}
+                      </span>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -597,7 +619,7 @@ function UnitCard({ g, id, nameOf, role, ctx, r }: { g: Game; id: string; nameOf
 
       {role === 'attacker' && attack && attack.notes.length > 0 && (
         <div className="mt-1">
-          <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">Bonos y sinergias activos</div>
+          <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">{L('Bonos y sinergias activos', 'Active bonuses & synergies')}</div>
           {attack.notes.map((n) => (
             <div key={n} className="mb-1 rounded bg-purple-500/10 px-2 py-1 text-[11px] text-purple-200">
               ✦ {n}
@@ -608,14 +630,14 @@ function UnitCard({ g, id, nameOf, role, ctx, r }: { g: Game; id: string; nameOf
 
       {role === 'defender' && attack && (
         <div className="mt-1">
-          <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">Defensa</div>
+          <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">{L('Defensa', 'Defence')}</div>
           <div className="text-[11px] text-slate-300">
-            Perfil: {attack.target.models} × {attack.target.woundsPerModel}H · R{attack.target.toughness} · Sv {attack.target.save}+
+            {L('Perfil', 'Profile')}: {attack.target.models} × {attack.target.woundsPerModel}{L('H', 'W')} · {L('R', 'T')}{attack.target.toughness} · Sv {attack.target.save}+
             {attack.target.invuln ? ` · inv ${attack.target.invuln}+` : ''}
           </div>
-          {attack.mods.cover && <div className="text-[11px] text-emerald-300">🧱 En cobertura: +1 a la salvación</div>}
+          {attack.mods.cover && <div className="text-[11px] text-emerald-300">🧱 {L('En cobertura: +1 a la salvación', 'In cover: +1 to saving throw')}</div>}
           <ObjectiveLine g={g} attack={attack} id={id} />
-          {attack.mods.apPenalty ? <div className="text-[11px] text-emerald-300">🛡 FP del atacante empeorado en 1</div> : null}
+          {attack.mods.apPenalty ? <div className="text-[11px] text-emerald-300">🛡 {L('FP del atacante empeorado en 1', "Attacker's AP worsened by 1")}</div> : null}
           <ModelPips target={attack.target} r={r} />
         </div>
       )}
@@ -639,7 +661,7 @@ function ModelPips({ target, r }: { target: Extract<RollCtx, { kind: 'attack' }>
           return (
             <div
               key={i}
-              title={dead ? 'baja' : `${cur}/${W} heridas`}
+              title={dead ? L('baja', 'killed') : `${cur}/${W} ${L('heridas', 'wounds')}`}
               className={`relative flex h-7 w-7 items-center justify-center rounded-full border text-[11px] transition ${dead ? 'tb-die border-red-500 bg-red-900/70' : 'border-slate-500 bg-slate-800'}`}
             >
               {dead ? '☠' : W > 1 ? cur : ''}
@@ -648,7 +670,11 @@ function ModelPips({ target, r }: { target: Extract<RollCtx, { kind: 'attack' }>
           );
         })}
       </div>
-      {r && <div className="mt-1 text-[11px] text-slate-400">{killed ? `☠ ${killed} baja${killed > 1 ? 's' : ''} en esta tirada` : 'Sin bajas'}</div>}
+      {r && (
+        <div className="mt-1 text-[11px] text-slate-400">
+          {killed ? L(`☠ ${killed} baja${killed > 1 ? 's' : ''} en esta tirada`, `☠ ${killed} kill${killed > 1 ? 's' : ''} in this roll`) : L('Sin bajas', 'No kills')}
+        </div>
+      )}
     </div>
   );
 }
@@ -656,16 +682,25 @@ function ModelPips({ target, r }: { target: Extract<RollCtx, { kind: 'attack' }>
 /** ¿Está el objetivo en alcance de un marcador? (Asalto a Objetivos: +1 FP para tus ataques) */
 function ObjectiveLine({ g, attack, id }: { g: Game; attack: Extract<RollCtx, { kind: 'attack' }>; id: string }) {
   if (g.units[attack.attacker]?.side !== 'P') return null;
-  if (attack.mods.apBonus) return <div className="text-[11px] font-bold text-emerald-300">📍 En alcance de un objetivo: tus ataques ganan +1 FP (Asalto a Objetivos)</div>;
+  if (attack.mods.apBonus) return <div className="text-[11px] font-bold text-emerald-300">📍 {L('En alcance de un objetivo: tus ataques ganan +1 FP (Asalto a Objetivos)', 'Within objective range: your attacks gain +1 AP (Objectives Assault)')}</div>;
   const ms = squadModels(g, id);
   const d = Math.min(...g.objs.map((o) => Math.min(...ms.map((m) => Math.hypot(m.x - o.x, m.y - o.y) - m.r)) - o.radiusInches));
-  return <div className="text-[11px] text-slate-400">📍 Fuera del alcance de objetivos (el más cercano a {Math.max(0, d).toFixed(1)}"): sin el +1 FP de Asalto a Objetivos</div>;
+  return <div className="text-[11px] text-slate-400">📍 {L(`Fuera del alcance de objetivos (el más cercano a ${Math.max(0, d).toFixed(1)}"): sin el +1 FP de Asalto a Objetivos`, `Outside objective range (nearest ${Math.max(0, d).toFixed(1)}" away): no +1 AP from Objectives Assault`)}</div>;
 }
 
 
 // ───────────── V4 · Sala pedagógica: la fórmula, la lección y «¿y si…?» ─────────────
 
-const woundRule = (s: number, t: number) => (s >= 2 * t ? 'F ≥ 2×R' : s > t ? 'F mayor que R' : s === t ? 'F igual a R' : s * 2 <= t ? 'F ≤ R/2' : 'F menor que R');
+const woundRule = (s: number, t: number) =>
+  s >= 2 * t
+    ? L('F ≥ 2×R', 'S ≥ 2×T')
+    : s > t
+      ? L('F mayor que R', 'S > T')
+      : s === t
+        ? L('F igual a R', 'S = T')
+        : s * 2 <= t
+          ? L('F ≤ R/2', 'S ≤ T/2')
+          : L('F menor que R', 'S < T');
 
 function TeachBox({ g, r, ctx, odds, enemy, nameOf }: { g: Game; r: RollResult; ctx: Extract<RollCtx, { kind: 'attack' }>; odds: AttackOdds; enemy: boolean; nameOf: (id: string) => string }) {
   const [whatIf, setWhatIf] = useState(false);
@@ -679,13 +714,18 @@ function TeachBox({ g, r, ctx, odds, enemy, nameOf }: { g: Game; r: RollResult; 
   const tot = rows.reduce((s, x) => s + x.o.attacks, 0) || 1;
   const avg = (k: 'pHit' | 'pWound' | 'pUnsaved') => rows.reduce((s, x) => s + x.o[k] * x.o.attacks, 0) / tot;
   const stages = [
-    { k: 'impactar', p: avg('pHit'), fix: 'más disparos, repeticiones o +1 a impactar (Heavy quieto, Pactos con Sustained)' },
-    { k: 'herir', p: avg('pWound'), fix: 'armas de más Fuerza, Lance al cargar, Anti- o Lethal Hits (que hieren solos)' },
-    { k: 'pasar la salvación', p: avg('pUnsaved'), fix: 'más FP (Asalto a Objetivos, Devastating Wounds) o ir a por un blanco con peor salvación' },
+    { k: L('impactar', 'hitting'), p: avg('pHit'), fix: L('más disparos, repeticiones o +1 a impactar (Heavy quieto, Pactos con Sustained)', 'more shots, re-rolls, or +1 to hit (Heavy stationary, Pacts with Sustained)') },
+    { k: L('herir', 'wounding'), p: avg('pWound'), fix: L('armas de más Fuerza, Lance al cargar, Anti- o Lethal Hits (que hieren solos)', 'higher Strength weapons, Lance on charge, Anti-, or Lethal Hits (auto-wound)') },
+    { k: L('pasar la salvación', 'failing their saves'), p: avg('pUnsaved'), fix: L('más FP (Asalto a Objetivos, Devastating Wounds) o ir a por un blanco con peor salvación', 'better AP (Objectives Assault, Devastating Wounds) or targeting a worse save') },
   ];
   const neck = [...stages].sort((a, b) => a.p - b.p)[0];
   const ratio = odds.damage > 0 ? r.damage / odds.damage : 1;
-  const luck = ratio > 1.35 ? 'Ha salido por ENCIMA de la media: no planifiques contando con repetirlo.' : ratio < 0.65 ? 'Ha salido por DEBAJO de la media: una buena decisión puede salir mal con los dados; juzga la jugada por lo esperado, no por el resultado.' : 'Ha salido lo esperado: así es como se planifica, con la media.';
+  const luck =
+    ratio > 1.35
+      ? L('Ha salido por ENCIMA de la media: no planifiques contando con repetirlo.', 'Rolled ABOVE average: do not plan on repeating this luck.')
+      : ratio < 0.65
+        ? L('Ha salido por DEBAJO de la media: una buena decisión puede salir mal con los dados; juzga la jugada por lo esperado, no por el resultado.', 'Rolled BELOW average: a good play can still whiff on dice; judge the play by expected value, not luck.')
+        : L('Ha salido lo esperado: así es como se planifica, con la media.', 'Right on average: this is how you plan, by expected numbers.');
   // ¿y si…? (exacto, sin dados): cada arma por separado y, si eres tú, con los Pactos Oscuros
   const options = useMemo(() => {
     if (!whatIf) return [];
@@ -700,14 +740,14 @@ function TeachBox({ g, r, ctx, odds, enemy, nameOf }: { g: Game; r: RollResult; 
         /* sin datos */
       }
     };
-    out.push({ label: 'Lo que has hecho', dmg: odds.damage, kills: odds.kills, wipe: odds.pWipe, now: true });
+    out.push({ label: L('Lo que has hecho', 'What you did'), dmg: odds.damage, kills: odds.kills, wipe: odds.pWipe, now: true });
     const all = members(g, ctx.attacker).flatMap((m) => weaponsOf(m, ctx.type, { all: true }));
     const ids = [...new Set(all.map((w) => w.id))];
-    if (ids.length > 1) for (const id of ids) run(`Solo ${all.find((w) => w.id === id)!.name}`, { only: [id], allWeapons: true });
+    if (ids.length > 1) for (const id of ids) run(`${L('Solo', 'Only')} ${all.find((w) => w.id === id)!.name}`, { only: [id], allWeapons: true });
     if (g.units[ctx.attacker]?.side === 'P') {
-      run('Con Pacto: Lethal Hits', { pact: 'LETHAL' });
-      run('Con Pacto: Sustained Hits', { pact: 'SUSTAINED' });
-      run('Con Precision (al líder)', { precision: true });
+      run(L('Con Pacto: Lethal Hits', 'With Pact: Lethal Hits'), { pact: 'LETHAL' });
+      run(L('Con Pacto: Sustained Hits', 'With Pact: Sustained Hits'), { pact: 'SUSTAINED' });
+      run(L('Con Precision (al líder)', 'With Precision (to leader)'), { precision: true });
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -715,30 +755,34 @@ function TeachBox({ g, r, ctx, odds, enemy, nameOf }: { g: Game; r: RollResult; 
   const best = options.length ? Math.max(...options.map((o) => o.kills)) : 0;
   return (
     <div className="rounded-2xl border border-sky-400/30 bg-sky-500/5 p-3 text-sm">
-      <div className="mb-1 text-xs font-bold uppercase tracking-[0.25em] text-sky-300">📐 Cómo se calcula</div>
+      <div className="mb-1 text-xs font-bold uppercase tracking-[0.25em] text-sky-300">📐 {L('Cómo se calcula', 'How it is calculated')}</div>
       <ul className="space-y-1 text-[13px] text-slate-200">
         {rows.map(({ w, o, ap }, i) => (
           <li key={i}>
-            <b>{w.name}</b>: {w.skill === null ? 'Torrent: impacta solo' : `${w.type === 'MELEE' ? 'HA' : 'HP'} ${w.skill}+ → impacta a ${o.need.hit} (${pct(o.pHit)})`} · F{w.strength} contra R{t.toughness} ({woundRule(w.strength, t.toughness)}) → hiere a {o.need.wound} ({pct(o.pWound)}) · Sv {t.save}+{t.invuln ? `/${t.invuln}++` : ''} con FP {ap} → salva a {o.need.save} (falla el {pct(o.pUnsaved)}) · D {String(w.damage)} contra {t.woundsPerModel}H por miniatura
+            <b>{w.name}</b>:{' '}
+            {w.skill === null
+              ? L('Torrent: impacta solo', 'Torrent: auto-hits')
+              : `${w.type === 'MELEE' ? L('HA', 'WS') : L('HP', 'BS')} ${w.skill}+ → ${L('impacta a', 'hits on')} ${o.need.hit} (${pct(o.pHit)})`}{' '}
+            · {L('F', 'S')}{w.strength} {L('contra', 'vs')} {L('R', 'T')}{t.toughness} ({woundRule(w.strength, t.toughness)}) → {L('hiere a', 'wounds on')} {o.need.wound} ({pct(o.pWound)}) · Sv {t.save}+{t.invuln ? `/${t.invuln}++` : ''} {L('con FP', 'with AP')} {ap} → {L('salva a', 'saves on')} {o.need.save} ({L('falla el', 'fails')} {pct(o.pUnsaved)}) · D {String(w.damage)} {L('contra', 'vs')} {t.woundsPerModel}{L('H por miniatura', 'W per model')}
           </li>
         ))}
       </ul>
-      {ctx.notes.length > 0 && <div className="mt-1 text-[12px] text-amber-200">Bonos aplicados: {ctx.notes.join(' · ')}</div>}
+      {ctx.notes.length > 0 && <div className="mt-1 text-[12px] text-amber-200">{L('Bonos aplicados', 'Active modifiers')}: {ctx.notes.join(' · ')}</div>}
       <div className="mt-2 rounded-lg bg-black/30 px-3 py-2 text-[13px] text-slate-200">
-        <b className="text-sky-200">Qué aprendes:</b> {luck} El cuello de botella fue <b>{neck.k}</b> ({pct(neck.p)} de media)
-        {enemy ? '.' : `: para mejorarlo, ${neck.fix}.`}
+        <b className="text-sky-200">{L('Qué aprendes', 'Key takeaway')}:</b> {luck} {L('El cuello de botella fue', 'The bottleneck was')} <b>{neck.k}</b> ({pct(neck.p)} {L('de media', 'average')})
+        {enemy ? '.' : `: ${L('para mejorarlo', 'to improve it')}, ${neck.fix}.`}
       </div>
       <button onClick={() => setWhatIf((v) => !v)} className="mt-2 rounded-lg bg-sky-700 px-3 py-1 text-xs font-bold hover:bg-sky-600">
-        {whatIf ? 'Ocultar «¿y si…?»' : '🔮 ¿Y si…? (otra arma, un Pacto o Precision)'}
+        {whatIf ? L('Ocultar «¿y si…?»', 'Hide "What if...?"') : L('🔮 ¿Y si…? (otra arma, un Pacto o Precision)', '🔮 What if...? (other weapon, Pact, or Precision)')}
       </button>
       {whatIf && (
         <table className="mt-2 w-full text-[12px]">
           <thead className="text-[10px] uppercase text-slate-500">
             <tr>
-              <th className="text-left">Opción contra {nameOf(ctx.defender)}</th>
-              <th className="text-right">daño esp.</th>
-              <th className="text-right">bajas esp.</th>
-              <th className="text-right">aniquilar</th>
+              <th className="text-left">{L('Opción contra', 'Option vs')} {nameOf(ctx.defender)}</th>
+              <th className="text-right">{L('daño esp.', 'exp. dmg')}</th>
+              <th className="text-right">{L('bajas esp.', 'exp. kills')}</th>
+              <th className="text-right">{L('aniquilar', 'wipe %')}</th>
             </tr>
           </thead>
           <tbody>
@@ -757,7 +801,11 @@ function TeachBox({ g, r, ctx, odds, enemy, nameOf }: { g: Game; r: RollResult; 
           </tbody>
         </table>
       )}
-      {whatIf && <div className="mt-1 text-[10px] text-slate-500">Cifras exactas del motor contra el perfil que tenía antes de esta tirada (sin tirar dados). Los Pactos arriesgan D3 mortales si fallas el test de Liderazgo.</div>}
+      {whatIf && (
+        <div className="mt-1 text-[10px] text-slate-500">
+          {L('Cifras exactas del motor contra el perfil que tenía antes de esta tirada (sin tirar dados). Los Pactos arriesgan D3 mortales si fallas el test de Liderazgo.', 'Exact engine math against the target profile before this roll (no dice rolled). Dark Pacts risk D3 mortal wounds if you fail Leadership.')}
+        </div>
+      )}
     </div>
   );
 }

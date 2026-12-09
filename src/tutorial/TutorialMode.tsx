@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ANARCHIST_WIND_UNITS, RENEGADE_STRATAGEMS } from '../data/anarchistWindArmy';
+import { L, useLang } from '../i18n';
 import * as sfx from '../play/sfx';
 import { playDiceRollFx } from '../utils/soundFx';
 import { DiceRow, resolveRoll, RollResult, RollSpec } from './dice';
@@ -16,43 +17,63 @@ import {
 import TutorialBoard, { RESERVE_POS, unitRadius } from './TutorialBoard';
 
 const PHASE_LABEL: Record<string, string> = {
-  MOVEMENT: 'Movimiento',
-  SHOOTING: 'Disparo',
-  CHARGE: 'Carga',
-  FIGHT: 'Combate',
-  ENEMY_TURN: 'Turno rival',
-  ANY: 'Cualquier fase',
+  get MOVEMENT() { return L('Movimiento', 'Movement'); },
+  get SHOOTING() { return L('Disparo', 'Shooting'); },
+  get CHARGE() { return L('Carga', 'Charge'); },
+  get FIGHT() { return L('Combate', 'Fight'); },
+  get ENEMY_TURN() { return L('Turno rival', 'Enemy turn'); },
+  get ANY() { return L('Cualquier fase', 'Any phase'); },
 };
 
 const PHASE_ORDER = ['MOVEMENT', 'SHOOTING', 'CHARGE', 'FIGHT', 'ENEMY_TURN', 'ANY'];
 
-const CHEATSHEET: { phase: string; todo: string; strats: string[] }[] = [
-  { phase: 'Antes de empezar', todo: 'Terminators y Obliterators a la Reserva. Despliega tras las ruinas.', strats: [] },
-  { phase: 'Mando', todo: 'Ganas 1 PM (también en el turno del rival).', strats: [] },
+const cheatsheet = (): { phase: string; todo: string; strats: string[] }[] => [
   {
-    phase: 'Movimiento',
-    todo: 'Lord Discordant hacia los vehículos. Possessed avanzan. Legionaries a los objetivos. Deep Strike desde el turno 2 (a más de 9").',
-    strats: ['Warpcharged Engines', 'Rapid Ingress (en el turno rival)'],
+    phase: L('Antes de empezar', 'Before battle'),
+    todo: L('Terminators y Obliterators a la Reserva. Despliega tras las ruinas.', 'Put Terminators and Obliterators in Reserves. Deploy behind ruins.'),
+    strats: [],
   },
   {
-    phase: 'Disparo',
-    todo: 'Corrupt Machine Spirits y Spirit Thief contra vehículos. Havocs a tanques y élite. Todo dispara aunque haya avanzado.',
+    phase: L('Mando', 'Command'),
+    todo: L('Ganas 1 PM (también en el turno del rival).', 'Gain 1 CP (on both your turn and your opponent’s turn).'),
+    strats: [],
+  },
+  {
+    phase: L('Movimiento', 'Movement'),
+    todo: L(
+      'Lord Discordant hacia los vehículos. Possessed avanzan. Legionaries a los objetivos. Deep Strike desde el turno 2 (a más de 9").',
+      'Lord Discordant toward vehicles. Possessed advance. Legionaries onto objectives. Deep Strike from round 2 (>9" away).',
+    ),
+    strats: ['Warpcharged Engines', L('Rapid Ingress (en el turno rival)', 'Rapid Ingress (enemy turn)')],
+  },
+  {
+    phase: L('Disparo', 'Shooting'),
+    todo: L(
+      'Corrupt Machine Spirits y Spirit Thief contra vehículos. Havocs a tanques y élite. Todo dispara aunque haya avanzado.',
+      'Corrupt Machine Spirits & Spirit Thief vs vehicles. Havocs into tanks & elites. Everything shoots even after advancing.',
+    ),
     strats: ['Grenades', 'Command Re-roll'],
   },
   {
-    phase: 'Carga',
-    todo: 'Carga a quien pise un objetivo: tendrás +1 FP en el combate.',
+    phase: L('Carga', 'Charge'),
+    todo: L('Carga a quien pise un objetivo: tendrás +1 FP en el combate.', 'Charge enemies standing on objectives for +1 AP in melee.'),
     strats: ["Reavers' Haste", 'Command Re-roll'],
   },
   {
-    phase: 'Combate',
-    todo: 'Pacto Oscuro antes de pegar. Precision para cazar personajes. Retírate tras pegar.',
+    phase: L('Combate', 'Fight'),
+    todo: L(
+      'Pacto Oscuro antes de pegar. Precision para cazar personajes. Retírate tras pegar.',
+      'Dark Pact before fighting. Precision to snipe characters. Fall back after fighting.',
+    ),
     strats: ['Scour and Seize', 'Epic Challenge', 'Opportunistic Raiders'],
   },
   {
-    phase: 'Turno rival',
-    todo: 'Protege a la unidad que reciba disparos. Interrumpe su combate si te cargan.',
-    strats: ['Unfailingly Obdurate', 'Counter-Offensive (2 PM)'],
+    phase: L('Turno rival', 'Enemy turn'),
+    todo: L(
+      'Protege a la unidad que reciba disparos. Interrumpe su combate si te cargan.',
+      'Shield whichever unit gets targeted. Interrupt their fight if they charge you.',
+    ),
+    strats: ['Unfailingly Obdurate', 'Counter-Offensive (2 CP)'],
   },
 ];
 
@@ -62,6 +83,7 @@ interface Props {
 }
 
 export default function TutorialMode({ onExit, onPlay }: Props) {
+  useLang();
   const [idx, setIdx] = useState(() => {
     const n = Number(new URLSearchParams(window.location.search).get('escena'));
     return Number.isFinite(n) && n >= 1 && n <= SCENES.length ? n - 1 : 0;
@@ -205,7 +227,7 @@ export default function TutorialMode({ onExit, onPlay }: Props) {
 
   // Más intensa en la partida en vivo, y a tope en los combates.
   useEffect(() => {
-    sfx.setIntensity(scene.phase?.includes('Combate') || scene.phase?.includes('Carga') ? 1 : scene.chapter === 4 ? 0.55 : 0.15);
+    sfx.setIntensity(/Combate|Combat|Fight|Carga|Charge/i.test(scene.phase ?? '') ? 1 : scene.chapter === 4 ? 0.55 : 0.15);
   }, [scene]);
 
   const restart = () => {
@@ -248,8 +270,8 @@ export default function TutorialMode({ onExit, onPlay }: Props) {
           ))}
         </nav>
         <div className="flex items-center gap-2">
-          <div className="rounded-lg border border-amber-500/40 bg-amber-950/40 px-3 py-1 text-sm font-bold text-amber-300" title="Puntos de Mando">
-            ⚡ {cp} PM
+          <div className="rounded-lg border border-amber-500/40 bg-amber-950/40 px-3 py-1 text-sm font-bold text-amber-300" title={L('Puntos de Mando', 'Command Points')}>
+            ⚡ {cp} {L('PM', 'CP')}
           </div>
           <button
             onClick={() => {
@@ -257,20 +279,20 @@ export default function TutorialMode({ onExit, onPlay }: Props) {
               setMusic(!music);
             }}
             className="rounded-lg bg-white/5 px-2.5 py-1 text-sm hover:bg-white/10"
-            title="Música: Veterans of the Long War / Wind of Anarchy"
+            title={L('Música: Veterans of the Long War / Wind of Anarchy', 'Music: Veterans of the Long War / Wind of Anarchy')}
           >
             {music ? '🎵' : '🔕'}
           </button>
-          <button onClick={() => setSound((s) => !s)} className="rounded-lg bg-white/5 px-2.5 py-1 text-sm hover:bg-white/10" title="Efectos de sonido">
+          <button onClick={() => setSound((s) => !s)} className="rounded-lg bg-white/5 px-2.5 py-1 text-sm hover:bg-white/10" title={L('Efectos de sonido', 'Sound effects')}>
             {sound ? '🔊' : '🔇'}
           </button>
           {onPlay && (
             <button onClick={onPlay} className="rounded-lg bg-red-600 px-3 py-1 text-xs font-bold text-white hover:bg-red-500">
-              ← Inicio
+              ← {L('Inicio', 'Home')}
             </button>
           )}
           <button onClick={onExit} className="rounded-lg border border-white/15 px-3 py-1 text-xs text-slate-300 hover:bg-white/10">
-            Modo avanzado →
+            {L('Modo avanzado', 'Advanced mode')} →
           </button>
         </div>
       </header>
@@ -305,7 +327,7 @@ export default function TutorialMode({ onExit, onPlay }: Props) {
           {/* diálogo */}
           <div className="relative rounded-xl border-2 border-emerald-500/40 bg-[#0d1a12] p-4 shadow-[0_0_30px_rgba(16,185,129,0.12)]" onClick={() => setTyped(fullText.length)}>
             <div className="absolute -top-3 left-4 rounded bg-emerald-600 px-2 py-0.5 font-display text-xs font-bold uppercase tracking-widest text-black">
-              Cogitador
+              {L('Cogitador', 'Cogitator')}
             </div>
             <p className="min-h-[4.5rem] whitespace-pre-line font-mono text-[15px] leading-relaxed text-emerald-100">
               {fullText.slice(0, typed)}
@@ -316,20 +338,20 @@ export default function TutorialMode({ onExit, onPlay }: Props) {
           {/* controles */}
           <div className="flex flex-wrap items-center gap-2">
             <button onClick={back} disabled={idx === 0} className="rounded-lg bg-white/5 px-4 py-2.5 font-semibold hover:bg-white/10 disabled:opacity-30">
-              ↶ Atrás
+              ↶ {L('Atrás', 'Back')}
             </button>
             {isLast ? (
               <>
                 {onPlay && (
                   <button onClick={onPlay} className="animate-pulse rounded-lg bg-red-600 px-6 py-2.5 font-bold text-white hover:bg-red-500">
-                    ⚔ ¡Juega una partida de verdad!
+                    ⚔ {L('¡Juega una partida de verdad!', 'Play a real match!')}
                   </button>
                 )}
                 <button onClick={restart} className="rounded-lg bg-white/10 px-5 py-2.5 font-bold text-white hover:bg-white/15">
-                  ↻ Repetir tutorial
+                  ↻ {L('Repetir tutorial', 'Replay tutorial')}
                 </button>
                 <button onClick={onExit} className="rounded-lg border border-white/20 px-5 py-2.5 font-semibold hover:bg-white/10">
-                  Ir al modo avanzado
+                  {L('Ir al modo avanzado', 'Go to advanced mode')}
                 </button>
               </>
             ) : (
@@ -339,17 +361,17 @@ export default function TutorialMode({ onExit, onPlay }: Props) {
                   typingDone && needsRoll ? 'animate-pulse bg-amber-600 hover:bg-amber-500' : 'bg-red-600 hover:bg-red-500'
                 }`}
               >
-                {!typingDone ? 'Saltar texto ⏩' : needsRoll ? '🎲 Tirar dados' : 'Siguiente ▶'}
+                {!typingDone ? L('Saltar texto ⏩', 'Skip text ⏩') : needsRoll ? L('🎲 Tirar dados', '🎲 Roll dice') : L('Siguiente ▶', 'Next ▶')}
               </button>
             )}
             <button
               onClick={() => setAuto((a) => !a)}
               className={`rounded-lg px-4 py-2.5 font-semibold ${auto ? 'bg-emerald-600 text-black' : 'bg-white/5 hover:bg-white/10'}`}
             >
-              {auto ? '⏸ Pausa' : '▶▶ Auto'}
+              {auto ? L('⏸ Pausa', '⏸ Pause') : '▶▶ Auto'}
             </button>
             <div className="ml-auto text-xs text-slate-500">
-              Escena {idx + 1} / {SCENES.length} · ← → o espacio · Ctrl+Z vuelve atrás
+              {L('Escena', 'Scene')} {idx + 1} / {SCENES.length} · ← → {L('o espacio', 'or space')} · {L('Ctrl+Z vuelve atrás', 'Ctrl+Z goes back')}
             </div>
           </div>
         </div>
@@ -360,7 +382,7 @@ export default function TutorialMode({ onExit, onPlay }: Props) {
           {result && <DiceTray key={`${idx}-dice`} result={result} enemy={!!scene.roll?.enemyRoll} />}
           {!scene.card && !result && (
             <div className="rounded-xl border border-dashed border-white/10 p-4 text-sm text-slate-500">
-              Aquí aparecerán las fichas de unidades, las estratagemas y los dados.
+              {L('Aquí aparecerán las fichas de unidades, las estratagemas y los dados.', 'Unit datasheets, stratagems, and dice rolls will appear here.')}
             </div>
           )}
         </aside>
@@ -386,15 +408,15 @@ function CardView({ card }: { card: Card }) {
         <div className="text-[11px] font-bold uppercase tracking-wider text-red-300">{u.role}</div>
         <div className="font-display text-2xl font-bold">{u.name}</div>
         <div className="mt-3 grid grid-cols-3 gap-1.5">
-          <Stat label="Mueve" value={`${u.stats.movement}"`} />
-          <Stat label="Resist." value={u.stats.toughness} />
-          <Stat label="Salva" value={`${u.stats.save}+`} />
+          <Stat label={L('Mueve', 'Move')} value={`${u.stats.movement}"`} />
+          <Stat label={L('Resist.', 'Tough.')} value={u.stats.toughness} />
+          <Stat label={L('Salva', 'Save')} value={`${u.stats.save}+`} />
           <Stat label="Invuln." value={u.stats.invuln ? `${u.stats.invuln}++` : '—'} />
-          <Stat label="Heridas" value={u.stats.woundsPerModel} />
-          <Stat label="Control" value={u.stats.oc} />
+          <Stat label={L('Heridas', 'Wounds')} value={u.stats.woundsPerModel} />
+          <Stat label={L('Control', 'OC')} value={u.stats.oc} />
         </div>
         <div className="mt-3 text-xs text-slate-400">
-          {u.modelsCount} miniatura{u.modelsCount > 1 ? 's' : ''} · {u.points} pts
+          {u.modelsCount} {u.modelsCount > 1 ? L('miniaturas', 'models') : L('miniatura', 'model')} · {u.points} pts
         </div>
         {u.specialRules.length > 0 && (
           <ul className="mt-2 space-y-1 text-xs text-slate-300">
@@ -415,14 +437,14 @@ function CardView({ card }: { card: Card }) {
       <div className="tb-card rounded-xl border-2 border-amber-400/60 bg-gradient-to-b from-amber-950/60 to-black/40 p-4 shadow-[0_0_25px_rgba(251,191,36,0.2)]">
         <div className="flex items-start justify-between">
           <div>
-            <div className="text-[11px] font-bold uppercase tracking-wider text-amber-300">Estratagema · {PHASE_LABEL[s.phase] ?? s.phase}</div>
+            <div className="text-[11px] font-bold uppercase tracking-wider text-amber-300">{L('Estratagema', 'Stratagem')} · {PHASE_LABEL[s.phase] ?? s.phase}</div>
             <div className="font-display text-2xl font-bold">{s.name}</div>
           </div>
-          <div className="rounded-full bg-amber-500 px-3 py-1 text-sm font-black text-black">{s.cpCost} PM</div>
+          <div className="rounded-full bg-amber-500 px-3 py-1 text-sm font-black text-black">{s.cpCost} {L('PM', 'CP')}</div>
         </div>
-        <div className="mt-3 text-xs uppercase text-amber-200/80">Cuándo</div>
+        <div className="mt-3 text-xs uppercase text-amber-200/80">{L('Cuándo', 'When')}</div>
         <div className="text-sm text-slate-200">{s.whenText}</div>
-        <div className="mt-2 text-xs uppercase text-amber-200/80">Efecto</div>
+        <div className="mt-2 text-xs uppercase text-amber-200/80">{L('Efecto', 'Effect')}</div>
         <div className="text-sm text-slate-100">{s.summary}</div>
       </div>
     );
@@ -462,7 +484,7 @@ function CardView({ card }: { card: Card }) {
               {list.map((s) => (
                 <div key={s.id} className="mb-1 rounded-md bg-white/5 px-2 py-1.5 text-xs">
                   <span className="font-bold text-slate-100">{s.name}</span>{' '}
-                  <span className="text-amber-400">({s.cpCost} PM)</span>
+                  <span className="text-amber-400">({s.cpCost} {L('PM', 'CP')})</span>
                   <div className="text-slate-400">{s.summary}</div>
                 </div>
               ))}
@@ -475,7 +497,7 @@ function CardView({ card }: { card: Card }) {
 
   return (
     <div className="tb-card max-h-[75vh] overflow-y-auto rounded-xl border border-emerald-500/40 bg-black/40 p-3">
-      {CHEATSHEET.map((c) => (
+      {cheatsheet().map((c) => (
         <div key={c.phase} className="mb-3 border-b border-white/5 pb-2 last:border-0">
           <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-300">{c.phase}</div>
           <div className="text-sm text-slate-200">{c.todo}</div>
@@ -495,12 +517,13 @@ function CardView({ card }: { card: Card }) {
 }
 
 export function DiceTray({ result, enemy }: { result: RollResult; enemy: boolean }) {
+  useLang();
   let delay = 0;
   return (
     <div className="tb-card rounded-xl border border-white/15 bg-black/50 p-3">
       <div className="mb-2 flex items-center justify-between">
-        <div className="font-display text-lg font-bold uppercase">🎲 Dados</div>
-        {enemy && <div className="rounded bg-blue-600/30 px-2 py-0.5 text-[11px] font-bold text-blue-200">Tira el rival</div>}
+        <div className="font-display text-lg font-bold uppercase">🎲 {L('Dados', 'Dice')}</div>
+        {enemy && <div className="rounded bg-blue-600/30 px-2 py-0.5 text-[11px] font-bold text-blue-200">{L('Tira el rival', 'Enemy rolls')}</div>}
       </div>
       {result.rows.map((row: DiceRow) => (
         <div key={row.label} className="mb-2.5">
@@ -521,7 +544,7 @@ export function DiceTray({ result, enemy }: { result: RollResult; enemy: boolean
                 >
                   {d.value}
                   {d.rerolled && <span className="absolute -right-1 -top-1 text-[9px] text-amber-300">↻</span>}
-                  {d.note === 'mortal' && <span className="absolute -bottom-1 -right-1 text-[9px]">💀</span>}
+                  {d.note?.includes('mortal') && <span className="absolute -bottom-1 -right-1 text-[9px]">💀</span>}
                 </div>
               );
             })}
@@ -530,7 +553,7 @@ export function DiceTray({ result, enemy }: { result: RollResult; enemy: boolean
       ))}
       <div className="mt-1 rounded-md bg-white/5 px-2 py-1.5 text-sm font-semibold text-slate-100">{result.headline}</div>
       <div className="mt-1.5 text-[10px] text-slate-500">
-        Verde = bueno para ti · borde dorado = crítico · ↻ = repetido · 💀 = herida mortal
+        {L('Verde = bueno para ti · borde dorado = crítico · ↻ = repetido · 💀 = herida mortal', 'Green = good for you · gold ring = critical · ↻ = re-rolled · 💀 = mortal wound')}
       </div>
     </div>
   );

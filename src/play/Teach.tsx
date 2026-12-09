@@ -4,6 +4,7 @@
 //  V3 · barra de fases con lo que se puede hacer ahora y recordatorios de mesa
 // Nada de esto toca la partida: solo lee el estado (los dados y las repeticiones no cambian).
 import { ReactElement, useMemo, useState } from 'react';
+import { L } from '../i18n';
 import type { WeaponProfile } from '../types/warhammer';
 import { actionsFor, Step } from './flow';
 import { battle, FRIENDLY_TEMPLATES } from './battle';
@@ -31,13 +32,13 @@ import {
 
 export type LayerKey = 'alcance' | 'mov' | 'carga' | 'deep' | 'obj' | 'amenaza' | 'vision';
 export const LAYERS: { key: LayerKey; label: string; hint: string }[] = [
-  { key: 'alcance', label: '🎯 Alcance', hint: 'alcance de cada arma de la unidad seleccionada (o bajo el ratón)' },
-  { key: 'mov', label: '👣 Movimiento', hint: 'movimiento normal y hasta dónde llega avanzando (M + 6" como máximo)' },
-  { key: 'carga', label: '⚔ Carga 12"', hint: 'hasta dónde puede declarar una carga' },
-  { key: 'deep', label: '☄ Deep Strike', hint: 'en rojo, lo que está a 9" o menos del enemigo: ahí no puede caer nadie desde la Reserva' },
-  { key: 'obj', label: '◎ Objetivos', hint: 'radio de control de cada objetivo y OC de cada bando dentro' },
-  { key: 'amenaza', label: '☠ Amenaza', hint: 'dónde te puede cargar (rojo: su movimiento + 9" de carga) o disparar con visión desde donde está (naranja) el rival en su próximo turno' },
-  { key: 'vision', label: '👁 Visión', hint: 'al pasar el ratón por una unidad: verde la ve, amarillo la ve pero en cobertura, rojo una ruina la tapa' },
+  { key: 'alcance', get label() { return L('🎯 Alcance', '🎯 Range'); }, get hint() { return L('alcance de cada arma de la unidad seleccionada (o bajo el ratón)', 'range of every weapon on the selected or hovered unit'); } },
+  { key: 'mov', get label() { return L('👣 Movimiento', '👣 Movement'); }, get hint() { return L('movimiento normal y hasta dónde llega avanzando (M + 6" como máximo)', 'normal move and maximum Advance reach (M + 6")'); } },
+  { key: 'carga', get label() { return L('⚔ Carga 12"', '⚔ Charge 12"'); }, get hint() { return L('hasta dónde puede declarar una carga', 'maximum distance to declare a charge'); } },
+  { key: 'deep', get label() { return '☄ Deep Strike'; }, get hint() { return L('en rojo, lo que está a 9" o menos del enemigo: ahí no puede caer nadie desde la Reserva', 'red zones within 9" of enemies: no Reserves can deploy there'); } },
+  { key: 'obj', get label() { return L('◎ Objetivos', '◎ Objectives'); }, get hint() { return L('radio de control de cada objetivo y OC de cada bando dentro', 'control radius of each objective and OC per side inside'); } },
+  { key: 'amenaza', get label() { return L('☠ Amenaza', '☠ Threat'); }, get hint() { return L('dónde te puede cargar (rojo: su movimiento + 9" de carga) o disparar con visión desde donde está (naranja) el rival en su próximo turno', 'where the enemy can charge (red: M + 9") or shoot with LoS (orange) on their next turn'); } },
+  { key: 'vision', get label() { return L('👁 Visión', '👁 LoS'); }, get hint() { return L('al pasar el ratón por una unidad: verde la ve, amarillo la ve pero en cobertura, rojo una ruina la tapa', 'when hovering a unit: green = clear LoS, yellow = in cover, red = blocked by ruins'); } },
 ];
 
 const W = 60;
@@ -79,7 +80,7 @@ function threatCells(g: Game, side: 'P' | 'E') {
         const { c, r } = spread(g, f);
         const d = Math.hypot(c.x - x, c.y - y) - r;
         const M = statsOf(u).movement;
-        if (d <= M + 9 && weaponsOf(u, 'MELEE').length) charge++; // carga razonable: mueve M y luego 2D6 ≥ 9 (~28%)
+        if (d <= M + 9 && weaponsOf(u, 'MELEE').length) charge++;
         const reach = Math.max(0, ...members(g, f).flatMap((m) => weaponsOf(m, 'RANGED').map((w) => w.rangeInches)));
         if (reach > 0 && d <= reach && pointSees(c, { x, y })) fire++;
       }
@@ -93,7 +94,6 @@ export function BoardLayers({ g, on, focus }: { g: Game; on: Set<LayerKey>; focu
   const u = id ? g.units[id] : null;
   const showUnit = !!u && !u.reserve && u.alive > 0;
   const side = u?.side ?? 'P';
-  // la amenaza solo se recalcula cuando cambia algo en la mesa (no con cada render)
   const posKey = Object.values(g.units)
     .map((x) => `${x.x.toFixed(1)},${x.y.toFixed(1)},${x.alive}`)
     .join('|');
@@ -102,7 +102,6 @@ export function BoardLayers({ g, on, focus }: { g: Game; on: Set<LayerKey>; focu
   const out: ReactElement[] = [];
   if (on.has('amenaza'))
     for (const c of threat) {
-      // más unidades que te alcanzan = más oscuro; el disparo, suave (con alcances de 36-48" cubre media mesa)
       if (c.fire) out.push(<rect key={`tf${c.x},${c.y}`} x={c.x - 1} y={c.y - 1} width={2} height={2} fill="#f97316" fillOpacity={Math.min(0.18, 0.03 * c.fire)} className="pointer-events-none" />);
       if (c.charge) out.push(<rect key={`tc${c.x},${c.y}`} x={c.x - 1} y={c.y - 1} width={2} height={2} fill="#dc2626" fillOpacity={Math.min(0.38, 0.1 + 0.08 * c.charge)} className="pointer-events-none" />);
     }
@@ -125,7 +124,7 @@ export function BoardLayers({ g, on, focus }: { g: Game; on: Set<LayerKey>; focu
         <g key={`o${o.id}`} className="pointer-events-none">
           <circle cx={o.x} cy={o.y} r={o.radiusInches} fill="none" stroke="#fbbf24" strokeWidth={0.2} />
           <text x={o.x} y={o.y + o.radiusInches + 1.3} textAnchor="middle" fontSize="1.1" fontWeight="700" fill="#fde68a" stroke="#0E0708" strokeWidth="0.2" paintOrder="stroke">
-            OC Caos {oc.P} · Rival {oc.E}
+            {L(`OC Caos ${oc.P} · Rival ${oc.E}`, `OC Chaos ${oc.P} · Foe ${oc.E}`)}
           </text>
         </g>
       );
@@ -134,10 +133,10 @@ export function BoardLayers({ g, on, focus }: { g: Game; on: Set<LayerKey>; focu
     const { c, r } = spread(g, id!);
     if (on.has('mov')) {
       const M = statsOf(u).movement;
-      out.push(ring('mv', c.x, c.y, r + M, '#34d399', `mueve ${M}"`, false));
-      out.push(ring('adv', c.x, c.y, r + M + 6, '#a7f3d0', `avance ≤ ${M + 6}"`));
+      out.push(ring('mv', c.x, c.y, r + M, '#34d399', L(`mueve ${M}"`, `move ${M}"`), false));
+      out.push(ring('adv', c.x, c.y, r + M + 6, '#a7f3d0', L(`avance ≤ ${M + 6}"`, `advance ≤ ${M + 6}"`)));
     }
-    if (on.has('carga')) out.push(ring('ch', c.x, c.y, r + 12, '#f87171', 'carga 12"'));
+    if (on.has('carga')) out.push(ring('ch', c.x, c.y, r + 12, '#f87171', L('carga 12"', 'charge 12"')));
     if (on.has('alcance')) {
       const ranges = new Map<number, string[]>();
       for (const m of members(g, id!)) for (const w of weaponsOf(m, 'RANGED')) ranges.set(w.rangeInches, [...(ranges.get(w.rangeInches) ?? []), w.name]);
@@ -167,7 +166,7 @@ export function SightLines({ g, from }: { g: Game; from: string | null }) {
           <g key={t}>
             <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={col} strokeWidth={0.22} strokeDasharray={sees ? undefined : '0.6 0.5'} opacity={0.85} />
             <text x={(a.x + b.x) / 2} y={(a.y + b.y) / 2 - 0.3} textAnchor="middle" fontSize="1" fontWeight="700" fill={col} stroke="#0E0708" strokeWidth="0.2" paintOrder="stroke">
-              {!sees ? 'tapado' : cover ? 'cobertura' : 'a la vista'}
+              {!sees ? L('tapado', 'blocked') : cover ? L('cobertura', 'cover') : L('a la vista', 'clear LoS')}
             </text>
           </g>
         );
@@ -178,8 +177,8 @@ export function SightLines({ g, from }: { g: Game; from: string | null }) {
 
 export function LayerBar({ on, toggle }: { on: Set<LayerKey>; toggle: (k: LayerKey) => void }) {
   return (
-    <div className="flex flex-wrap items-center gap-1">
-      <span className="mr-1 text-[10px] uppercase tracking-widest text-slate-500">Capas</span>
+    <div data-tour="layer-bar" className="flex flex-wrap items-center gap-1">
+      <span className="mr-1 text-[10px] uppercase tracking-widest text-slate-500">{L('Capas', 'Layers')}</span>
       {LAYERS.map((l) => (
         <button
           key={l.key}
@@ -222,7 +221,7 @@ function WeaponRow({ w, who }: { w: WeaponProfile; who?: string }) {
         {who && <span className="text-slate-500"> · {who}</span>}
         {w.abilities.length > 0 && <div className="text-[10px] text-amber-200/80">{w.abilities.map(abilityName).join(', ')}</div>}
       </td>
-      <td className="px-1 text-center">{w.type === 'MELEE' ? 'CC' : `${w.rangeInches}"`}</td>
+      <td className="px-1 text-center">{w.type === 'MELEE' ? L('CC', 'Melee') : `${w.rangeInches}"`}</td>
       <td className="px-1 text-center">{String(w.attacks)}</td>
       <td className="px-1 text-center">{w.skill === null ? 'N/A' : `${w.skill}+`}</td>
       <td className="px-1 text-center">{w.strength}</td>
@@ -237,34 +236,42 @@ export function Datasheet({ g, id }: { g: Game; id: string }) {
   const sid = squadOf(g, id);
   const parts = members(g, sid).filter((m) => m.alive > 0 || m.id === sid);
   const u = g.units[sid];
-  const tokens = [u.moved && 'MOVIDA', u.advanced && 'AVANZÓ', u.fellBack && 'SE RETIRÓ', u.shot && 'DISPARÓ', u.charged && 'CARGÓ', u.fought && 'COMBATIÓ', u.reserve && 'EN RESERVA'].filter(Boolean) as string[];
+  const tokens = [
+    u.moved && L('MOVIDA', 'MOVED'),
+    u.advanced && L('AVANZÓ', 'ADVANCED'),
+    u.fellBack && L('SE RETIRÓ', 'FELL BACK'),
+    u.shot && L('DISPARÓ', 'SHOT'),
+    u.charged && L('CARGÓ', 'CHARGED'),
+    u.fought && L('COMBATIÓ', 'FOUGHT'),
+    u.reserve && L('EN RESERVA', 'IN RESERVES'),
+  ].filter(Boolean) as string[];
   return (
-    <details className="mt-2 rounded-lg border border-white/10 bg-black/30 text-[11px]" open>
+    <details data-tour="unit-datasheet" className="mt-2 rounded-lg border border-white/10 bg-black/30 text-[11px]" open>
       <summary className="cursor-pointer select-none px-2 py-1 font-display text-xs font-bold uppercase tracking-widest text-slate-300">📋 Datasheet</summary>
       <div className="px-2 pb-2">
         <div className="mb-1 flex flex-wrap gap-1">
-          {tokens.length ? tokens.map((t) => <span key={t} className="rounded bg-amber-500/90 px-1.5 py-0.5 text-[10px] font-bold text-black">{t}</span>) : <span className="text-[10px] text-slate-500">sin fichas: aún no ha hecho nada este turno</span>}
+          {tokens.length ? tokens.map((t) => <span key={t} className="rounded bg-amber-500/90 px-1.5 py-0.5 text-[10px] font-bold text-black">{t}</span>) : <span className="text-[10px] text-slate-500">{L('sin fichas: aún no ha hecho nada este turno', 'no tokens: has not acted yet this turn')}</span>}
         </div>
         {parts.map((m) => {
           const s = statsOf(m);
           const kw = keywordsOf(m.id);
-          const rules = m.side === 'P' ? FRIENDLY_TEMPLATES[m.id]?.specialRules ?? [] : battle().enemies[m.id]?.specialAbility ? [{ name: 'Habilidad', summary: battle().enemies[m.id].specialAbility! }] : [];
+          const rules = m.side === 'P' ? FRIENDLY_TEMPLATES[m.id]?.specialRules ?? [] : battle().enemies[m.id]?.specialAbility ? [{ name: L('Habilidad', 'Ability'), summary: battle().enemies[m.id].specialAbility! }] : [];
           const ws = [...weaponsOf(m, 'RANGED', { all: true }), ...weaponsOf(m, 'MELEE')];
           const perModel = s.woundsPerModel;
           const left = m.id === sid ? woundsLeft(g, sid) : null;
           return (
             <div key={m.id} className="mt-1.5 border-t border-white/10 pt-1.5 first:border-0 first:pt-0">
               <div className="font-bold text-slate-100">
-                {m.name} <span className="font-normal text-slate-400">· {m.alive}/{m.max} miniaturas · {perModel}H cada una{left !== null ? ` · ${left} heridas en total` : ''}</span>
+                {m.name} <span className="font-normal text-slate-400">· {m.alive}/{m.max} {L('miniaturas', 'models')} · {perModel}{L('H cada una', 'W each')}{left !== null ? L(` · ${left} heridas en total`, ` · ${left} wounds left`) : ''}</span>
               </div>
               <div className="mt-0.5 grid grid-cols-6 gap-1 text-center">
                 {(
                   [
                     ['M', `${s.movement}"`],
-                    ['R', s.toughness],
+                    [L('R', 'T'), s.toughness],
                     ['Sv', `${s.save}+${s.invuln ? ` / ${s.invuln}++` : ''}`],
-                    ['H', perModel],
-                    ['L', `${s.leadership}+`],
+                    [L('H', 'W'), perModel],
+                    [L('L', 'Ld'), `${s.leadership}+`],
                     ['OC', s.oc],
                   ] as const
                 ).map(([k, v]) => (
@@ -279,16 +286,16 @@ export function Datasheet({ g, id }: { g: Game; id: string }) {
                 <table className="mt-1 w-full text-[10.5px]">
                   <thead className="text-[9px] uppercase text-slate-500">
                     <tr>
-                      <th className="text-left">Arma</th>
-                      <th>Alc</th>
+                      <th className="text-left">{L('Arma', 'Weapon')}</th>
+                      <th>{L('Alc', 'Rng')}</th>
                       <th>A</th>
-                      <th>HP/HA</th>
-                      <th>F</th>
-                      <th>FP</th>
+                      <th>{L('HP/HA', 'BS/WS')}</th>
+                      <th>{L('F', 'S')}</th>
+                      <th>{L('FP', 'AP')}</th>
                       <th>D</th>
                     </tr>
                   </thead>
-                  <tbody>{ws.map((w) => <WeaponRow key={w.id} w={w} who={w.countInUnit < m.max && m.max > 1 ? `lo llevan ${w.countInUnit}` : undefined} />)}</tbody>
+                  <tbody>{ws.map((w) => <WeaponRow key={w.id} w={w} who={w.countInUnit < m.max && m.max > 1 ? L(`lo llevan ${w.countInUnit}`, `carried by ${w.countInUnit}`) : undefined} />)}</tbody>
                 </table>
               )}
               {rules.length > 0 && (
@@ -304,7 +311,7 @@ export function Datasheet({ g, id }: { g: Game; id: string }) {
             </div>
           );
         })}
-        <div className="mt-1 text-[10px] text-slate-500">Reparto de bajas: las heridas se asignan primero a la miniatura ya dañada; el líder unido solo cae cuando no quedan guardaespaldas (salvo Precision).</div>
+        <div className="mt-1 text-[10px] text-slate-500">{L('Reparto de bajas: las heridas se asignan primero a la miniatura ya dañada; el líder unido solo cae cuando no quedan guardaespaldas (salvo Precision).', 'Wound allocation: damage goes to the already wounded model first; attached leaders only fall once bodyguards are gone (unless Precision).')}</div>
       </div>
     </details>
   );
@@ -314,14 +321,38 @@ export function Datasheet({ g, id }: { g: Game; id: string }) {
 
 const ORDER: Phase[] = ['MANDO', 'MOVIMIENTO', 'DISPARO', 'CARGA', 'COMBATE'];
 
-const PHASE_GUIDE: Partial<Record<Phase, string[]>> = {
-  DESPLIEGUE: ['Alternáis unidad por unidad: quien ataca empieza.', 'Infantería tras las ruinas; lo que tenga Deep Strike puede quedarse en Reserva (máx. la mitad).'],
-  MANDO: ['+1 PM para cada bando.', 'Se roban/puntúan secundarias y se puntúa la primaria (desde la ronda 2).'],
-  MOVIMIENTO: ['Mover (M), Avanzar (M + D6: luego no carga ni dispara salvo Assault) o quedarse quieto.', 'Retirarse del combate: luego no dispara ni carga.', 'Desde la ronda 2, las Reservas bajan al final de este movimiento (a más de 9" del enemigo).'],
-  DISPARO: ['Cada unidad elige blancos arma por arma (con visión y a alcance).', 'Pactos Oscuros: Lethal Hits o Sustained Hits a cambio de un test de Liderazgo.', 'Heavy: +1 a impactar si no se ha movido. Pistolas: se pueden usar trabado.'],
-  CARGA: ['Declara a quién y tira 2D6: necesitas quedar al alcance de trabado (2" en 11ª).', 'No cargan las que han Avanzado o se han Retirado (salvo Reavers\' Haste).'],
-  COMBATE: ['Pelean primero las que cargaron; luego se alterna empezando por el que no tiene el turno.', 'Pile in y consolidar: 3" hacia el enemigo.', 'Pactos Oscuros también en cuerpo a cuerpo.'],
-};
+function phaseGuide(p: Phase): string[] {
+  const map: Partial<Record<Phase, string[]>> = {
+    DESPLIEGUE: [
+      L('Alternáis unidad por unidad: quien ataca empieza.', 'Alternate deploying unit by unit: the Attacker goes first.'),
+      L('Infantería tras las ruinas; lo que tenga Deep Strike puede quedarse en Reserva (máx. la mitad).', 'Keep infantry behind ruins; units with Deep Strike can stay in Reserves (max half).'),
+    ],
+    MANDO: [
+      L('+1 PM para cada bando.', '+1 CP for each side.'),
+      L('Se roban/puntúan secundarias y se puntúa la primaria (desde la ronda 2).', 'Draw/score Secondaries and score Primary (from round 2 onwards).'),
+    ],
+    MOVIMIENTO: [
+      L('Mover (M), Avanzar (M + D6: luego no carga ni dispara salvo Assault) o quedarse quieto.', 'Move (M), Advance (M + D6: cannot charge or shoot except Assault), or Remain Stationary.'),
+      L('Retirarse del combate: luego no dispara ni carga.', 'Fall Back from combat: cannot shoot or charge afterwards.'),
+      L('Desde la ronda 2, las Reservas bajan al final de este movimiento (a más de 9" del enemigo).', 'From round 2, Reserves arrive at the end of this Movement phase (>9" away from enemies).'),
+    ],
+    DISPARO: [
+      L('Cada unidad elige blancos arma por arma (con visión y a alcance).', 'Each unit picks targets weapon by weapon (within range and LoS).'),
+      L('Pactos Oscuros: Lethal Hits o Sustained Hits a cambio de un test de Liderazgo.', 'Dark Pacts: Lethal Hits or Sustained Hits in exchange for a Leadership test.'),
+      L('Heavy: +1 a impactar si no se ha movido. Pistolas: se pueden usar trabado.', 'Heavy: +1 to Hit if stationary. Pistols: usable while engaged.'),
+    ],
+    CARGA: [
+      L('Declara a quién y tira 2D6: necesitas quedar al alcance de trabado (2" en 11ª).', 'Declare targets and roll 2D6: you must reach Engagement Range (2" in 11th Ed.).'),
+      L('No cargan las que han Avanzado o se han Retirado (salvo Reavers\' Haste).', 'Units that Advanced or Fell Back cannot charge (unless using Reavers\' Haste).'),
+    ],
+    COMBATE: [
+      L('Pelean primero las que cargaron; luego se alterna empezando por el que no tiene el turno.', 'Charging units fight first; then alternate starting with the non-active player.'),
+      L('Pile in y consolidar: 3" hacia el enemigo.', 'Pile in and consolidate: 3" towards the nearest enemy.'),
+      L('Pactos Oscuros también en cuerpo a cuerpo.', 'Dark Pacts also apply in melee.'),
+    ],
+  };
+  return map[p] ?? [];
+}
 
 /** Recordatorios de mesa: lo que se olvida en una partida real. */
 function reminders(g: Game): string[] {
@@ -331,26 +362,26 @@ function reminders(g: Game): string[] {
     return u.alive > 0 && u.alive * 2 <= u.max;
   });
   if (g.phase === 'MANDO') {
-    out.push(g.round >= 2 ? '¿Has puntuado la primaria? (el simulador la apunta en el marcador)' : 'En la ronda 1 la primaria aún no puntúa.');
-    if (half.length) out.push(`Battle-shock (mesa real): ${half.map(unitName).join(', ')} ${half.length > 1 ? 'están' : 'está'} a media fuerza: tiraríais 2D6 contra su Liderazgo. Este simulador todavía no aplica el Battle-shock.`);
+    out.push(g.round >= 2 ? L('¿Has puntuado la primaria? (el simulador la apunta en el marcador)', 'Did you score Primary? (tracked automatically on the scoreboard)') : L('En la ronda 1 la primaria aún no puntúa.', 'Primary does not score in round 1.'));
+    if (half.length) out.push(L(`Battle-shock (mesa real): ${half.map(unitName).join(', ')} ${half.length > 1 ? 'están' : 'está'} a media fuerza: tiraríais 2D6 contra su Liderazgo. Este simulador todavía no aplica el Battle-shock.`, `Battle-shock (tabletop): ${half.map(unitName).join(', ')} ${half.length > 1 ? 'are' : 'is'} below half-strength: roll 2D6 vs Leadership on tabletop.`));
   }
   if (g.phase === 'MOVIMIENTO' && g.round >= 2 && Object.values(g.units).some((u) => u.side === 'P' && u.reserve && u.alive > 0 && !u.attachedTo))
-    out.push(g.round === 3 ? '¡Última ronda para bajar tus Reservas! Lo que siga fuera al final de la ronda 3 se pierde.' : 'Tienes unidades en Reserva: pueden bajar al final de este movimiento.');
-  if (g.phase === 'DISPARO' && squads(g, 'P').some((id) => g.units[id].advanced)) out.push('Las unidades que han Avanzado solo disparan armas Assault.');
-  if (g.phase === 'CARGA' && g.cp.P >= 1 && !g.cmdArmed) out.push('¿Command Re-roll preparado para la carga? (1 PM, menú de Estratagemas)');
-  if (g.phase === 'COMBATE') out.push('Recuerda el pile in y consolidar (3") y quién pelea primero.');
+    out.push(g.round === 3 ? L('¡Última ronda para bajar tus Reservas! Lo que siga fuera al final de la ronda 3 se pierde.', 'Last round to deploy Reserves! Anything still off-board at the end of round 3 is destroyed.') : L('Tienes unidades en Reserva: pueden bajar al final de este movimiento.', 'You have units in Reserves: they can arrive at the end of this Movement phase.'));
+  if (g.phase === 'DISPARO' && squads(g, 'P').some((id) => g.units[id].advanced)) out.push(L('Las unidades que han Avanzado solo disparan armas Assault.', 'Units that Advanced can only shoot Assault weapons.'));
+  if (g.phase === 'CARGA' && g.cp.P >= 1 && !g.cmdArmed) out.push(L('¿Command Re-roll preparado para la carga? (1 PM, menú de Estratagemas)', 'Command Re-roll armed for your charge? (1 CP, Stratagems menu)'));
+  if (g.phase === 'COMBATE') out.push(L('Recuerda el pile in y consolidar (3") y quién pelea primero.', 'Remember pile in & consolidate (3") and who fights first.'));
   return out;
 }
 
 export function PhaseBar({ g, step }: { g: Game; step: Step | null }) {
   const mine = g.turn === 'P';
   const doable = mine && step?.free ? squads(g, 'P').map((id) => ({ id, acts: actionsFor(g, id) })).filter((x) => x.acts.length) : [];
-  const strat = doable.flatMap((x) => x.acts.filter((a) => a.tone === 'gold' || /PM\)/.test(a.label)).map((a) => `${a.label.replace(/^[^\wÁÉÍÓÚ]+/, '')} (${unitName(x.id)})`));
+  const strat = doable.flatMap((x) => x.acts.filter((a) => a.tone === 'gold' || /PM\)|CP\)/.test(a.label)).map((a) => `${a.label.replace(/^[^\wÁÉÍÓÚ]+/, '')} (${unitName(x.id)})`));
   const pacts = mine && (g.phase === 'DISPARO' || g.phase === 'COMBATE');
   const rem = mine ? reminders(g) : [];
-  const guide = PHASE_GUIDE[g.phase] ?? [];
+  const guide = phaseGuide(g.phase);
   return (
-    <div className="rounded-lg border border-white/10 bg-black/30 px-2 py-1.5">
+    <div data-tour="phase-bar" className="rounded-lg border border-white/10 bg-black/30 px-2 py-1.5">
       <div className="flex flex-wrap items-center gap-1">
         {g.phase === 'DESPLIEGUE' || g.phase === 'DESTACAMENTO' ? (
           <span className="rounded bg-amber-500 px-2 py-0.5 text-[11px] font-bold uppercase text-black">{PHASE_NAME[g.phase]}</span>
@@ -362,19 +393,22 @@ export function PhaseBar({ g, step }: { g: Game; step: Step | null }) {
             </span>
           ))
         )}
-        <span className="ml-auto text-[10px] text-slate-500">Ronda {g.round}/5 · {g.cfg.film ? (mine ? 'turno de Circe' : 'turno del Cogitador') : mine ? 'tu turno' : 'turno rival'} · {g.cp.P} PM</span>
+        <span className="ml-auto text-[10px] text-slate-500">
+          {L('Ronda', 'Round')} {g.round}/5 · {g.cfg.film ? (mine ? L('turno de Circe', "Circe's turn") : L('turno del Cogitador', "Cogitator's turn")) : mine ? L('tu turno', 'your turn') : L('turno rival', 'enemy turn')} · {g.cp.P} {L('PM', 'CP')}
+        </span>
       </div>
       <details className="mt-1 text-[11px]">
         <summary className="cursor-pointer select-none text-slate-400">
-          Qué se hace en esta fase{doable.length ? ` · ${doable.length} unidad${doable.length > 1 ? 'es' : ''} pueden actuar` : ''}
-          {rem.length ? <span className="ml-1 rounded bg-amber-500/20 px-1 text-amber-200">⚠ {rem.length} recordatorio{rem.length > 1 ? 's' : ''}</span> : null}
+          {L('Qué se hace en esta fase', 'Phase guide')}
+          {doable.length ? L(` · ${doable.length} unidad${doable.length > 1 ? 'es' : ''} pueden actuar`, ` · ${doable.length} unit${doable.length > 1 ? 's' : ''} ready`) : ''}
+          {rem.length ? <span className="ml-1 rounded bg-amber-500/20 px-1 text-amber-200">⚠ {rem.length} {L(`recordatorio${rem.length > 1 ? 's' : ''}`, `reminder${rem.length > 1 ? 's' : ''}`)}</span> : null}
         </summary>
         <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-300">
           {guide.map((x) => <li key={x}>{x}</li>)}
-          {doable.length > 0 && <li>Pueden actuar: {doable.map((x) => unitName(x.id)).join(', ')}.</li>}
-          {strat.length > 0 && <li className="text-amber-200">Estratagemas/cartas ahora: {[...new Set(strat)].slice(0, 5).join(' · ')}</li>}
-          {pacts && <li className="text-purple-200">Pactos Oscuros disponibles al atacar (elige Lethal o Sustained; arriesgas el test de Liderazgo).</li>}
-          {(g.armed?.length || g.cmdArmed) ? <li className="text-emerald-300">Preparadas: {[...(g.cmdArmed ? ['Command Re-roll'] : []), ...(g.armed ?? [])].join(', ')}</li> : null}
+          {doable.length > 0 && <li>{L('Pueden actuar:', 'Ready to act:')} {doable.map((x) => unitName(x.id)).join(', ')}.</li>}
+          {strat.length > 0 && <li className="text-amber-200">{L('Estratagemas/cartas ahora:', 'Stratagems/cards available:')} {[...new Set(strat)].slice(0, 5).join(' · ')}</li>}
+          {pacts && <li className="text-purple-200">{L('Pactos Oscuros disponibles al atacar (elige Lethal o Sustained; arriesgas el test de Liderazgo).', 'Dark Pacts available when attacking (pick Lethal or Sustained; risk a Leadership test).')}</li>}
+          {(g.armed?.length || g.cmdArmed) ? <li className="text-emerald-300">{L('Preparadas:', 'Armed:')} {[...(g.cmdArmed ? ['Command Re-roll'] : []), ...(g.armed ?? [])].join(', ')}</li> : null}
           {rem.map((x) => <li key={x} className="text-amber-200">⚠ {x}</li>)}
         </ul>
       </details>
@@ -384,14 +418,14 @@ export function PhaseBar({ g, step }: { g: Game; step: Step | null }) {
 
 // ───────────── V6 · informe final ─────────────
 
-const SIDE_COLOR = { P: '#ef4444', E: '#3b82f6' } as const; // validados (modo oscuro, superficie #170C0E)
+const SIDE_COLOR = { P: '#ef4444', E: '#3b82f6' } as const;
 
 /** Marcador a lo largo de la partida, con las bajas de cada ronda como momentos clave. */
 export function Timeline({ g }: { g: Game }) {
   const [hover, setHover] = useState<number | null>(null);
   const tl: { round: number; turn: 'P' | 'E'; P: number; E: number }[] = [{ round: 0, turn: 'P', P: 0, E: 0 }, ...(g.stats.timeline ?? [])];
   const end = tl[tl.length - 1];
-  if (end.P !== g.vp.P || end.E !== g.vp.E) tl.push({ round: g.round, turn: g.turn, P: g.vp.P, E: g.vp.E }); // termina a mitad de turno (rendición, aniquilación)
+  if (end.P !== g.vp.P || end.E !== g.vp.E) tl.push({ round: g.round, turn: g.turn, P: g.vp.P, E: g.vp.E });
   if (tl.length < 2) return null;
   const Wd = 340;
   const Hd = 170;
@@ -406,10 +440,10 @@ export function Timeline({ g }: { g: Game }) {
   return (
     <div>
       <div className="mb-1 flex items-center gap-3 text-[11px] text-slate-300">
-        <span className="font-bold uppercase tracking-wider text-slate-400">Marcador por turno</span>
-        <span className="flex items-center gap-1"><span className="inline-block h-0.5 w-4" style={{ background: SIDE_COLOR.P }} /> Tú (Caos)</span>
-        <span className="flex items-center gap-1"><span className="inline-block h-0.5 w-4" style={{ background: SIDE_COLOR.E }} /> Rival</span>
-        <span>☠ = unidades destruidas en esa ronda</span>
+        <span className="font-bold uppercase tracking-wider text-slate-400">{L('Marcador por turno', 'Score by turn')}</span>
+        <span className="flex items-center gap-1"><span className="inline-block h-0.5 w-4" style={{ background: SIDE_COLOR.P }} /> {L('Tú (Caos)', 'You (Chaos)')}</span>
+        <span className="flex items-center gap-1"><span className="inline-block h-0.5 w-4" style={{ background: SIDE_COLOR.E }} /> {L('Rival', 'Enemy')}</span>
+        <span>{L('☠ = unidades destruidas en esa ronda', '☠ = units destroyed that round')}</span>
       </div>
       <svg viewBox={`0 0 ${Wd} ${Hd}`} className="w-full" onMouseLeave={() => setHover(null)}>
         {[0, 0.5, 1].map((f) => (
@@ -424,7 +458,7 @@ export function Timeline({ g }: { g: Game }) {
         <path d={path('P')} fill="none" stroke={SIDE_COLOR.P} strokeWidth={2} strokeLinejoin="round" />
         {(['P', 'E'] as const).map((k) => (
           <text key={k} x={X(tl.length - 1) + 6} y={Y(last[k]) + (last.P === last.E ? (k === 'P' ? -4 : 10) : 3)} fontSize="11" fill="#e2e8f0">
-            {k === 'P' ? 'Tú' : 'Rival'} {last[k]}
+            {k === 'P' ? L('Tú', 'You') : L('Rival', 'Foe')} {last[k]}
           </text>
         ))}
         {[...new Set(deaths.map((d) => d.round))].map((r) => {
@@ -442,7 +476,7 @@ export function Timeline({ g }: { g: Game }) {
         ))}
       </svg>
       <div className="h-4 text-[11px] text-slate-300">
-        {h && (h.round === 0 ? 'Inicio: 0 – 0' : `Ronda ${h.round}, fin del turno ${h.turn === 'P' ? 'tuyo' : 'rival'}: tú ${h.P} – ${h.E} rival${deaths.some((d) => d.round === h.round) ? ` · caen en la ronda: ${deaths.filter((d) => d.round === h.round).map((d) => unitName(d.id)).join(', ')}` : ''}`)}
+        {h && (h.round === 0 ? L('Inicio: 0 – 0', 'Start: 0 – 0') : L(`Ronda ${h.round}, fin del turno ${h.turn === 'P' ? 'tuyo' : 'rival'}: tú ${h.P} – ${h.E} rival${deaths.some((d) => d.round === h.round) ? ` · caen en la ronda: ${deaths.filter((d) => d.round === h.round).map((d) => unitName(d.id)).join(', ')}` : ''}`, `Round ${h.round}, end of ${h.turn === 'P' ? 'your' : 'enemy'} turn: you ${h.P} – ${h.E} enemy${deaths.some((d) => d.round === h.round) ? ` · fell this round: ${deaths.filter((d) => d.round === h.round).map((d) => unitName(d.id)).join(', ')}` : ''}`))}
       </div>
     </div>
   );
@@ -467,10 +501,10 @@ export function Heatmap({ g }: { g: Game }) {
   return (
     <div>
       <div className="mb-1 flex flex-wrap items-center gap-3 text-[11px] text-slate-300">
-        <span className="font-bold uppercase tracking-wider text-slate-400">Mapa de calor</span>
-        <span className="flex items-center gap-1"><span className="inline-block h-2.5 w-2.5" style={{ background: SIDE_COLOR.P }} /> por dónde pasaste</span>
-        <span className="flex items-center gap-1"><span className="inline-block h-2.5 w-2.5" style={{ background: SIDE_COLOR.E }} /> por dónde pasó el rival</span>
-        <span>✝ tus bajas · ☠ las suyas</span>
+        <span className="font-bold uppercase tracking-wider text-slate-400">{L('Mapa de calor', 'Heatmap')}</span>
+        <span className="flex items-center gap-1"><span className="inline-block h-2.5 w-2.5" style={{ background: SIDE_COLOR.P }} /> {L('por dónde pasaste', 'your path')}</span>
+        <span className="flex items-center gap-1"><span className="inline-block h-2.5 w-2.5" style={{ background: SIDE_COLOR.E }} /> {L('por dónde pasó el rival', 'enemy path')}</span>
+        <span>{L('✝ tus bajas · ☠ las suyas', '✝ your losses · ☠ enemy losses')}</span>
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full rounded-lg bg-[#2b3226]">
         {polys.map((p, i) => (
@@ -480,8 +514,8 @@ export function Heatmap({ g }: { g: Game }) {
           const [cx, cy] = k.split(',').map(Number);
           return (
             <g key={k}>
-              {c.E > 0 && <rect x={cx * cell + 0.15} y={cy * cell + 0.15} width={cell - 0.3} height={cell - 0.3} rx={0.3} fill={SIDE_COLOR.E} fillOpacity={0.15 + 0.6 * (c.E / maxE)}><title>Rival: {c.E} turnos aquí</title></rect>}
-              {c.P > 0 && <rect x={cx * cell + 0.15} y={cy * cell + 0.15} width={cell - 0.3} height={cell - 0.3} rx={0.3} fill={SIDE_COLOR.P} fillOpacity={0.15 + 0.6 * (c.P / maxP)}><title>Tú: {c.P} turnos aquí</title></rect>}
+              {c.E > 0 && <rect x={cx * cell + 0.15} y={cy * cell + 0.15} width={cell - 0.3} height={cell - 0.3} rx={0.3} fill={SIDE_COLOR.E} fillOpacity={0.15 + 0.6 * (c.E / maxE)}><title>{L(`Rival: ${c.E} turnos aquí`, `Enemy: ${c.E} turns here`)}</title></rect>}
+              {c.P > 0 && <rect x={cx * cell + 0.15} y={cy * cell + 0.15} width={cell - 0.3} height={cell - 0.3} rx={0.3} fill={SIDE_COLOR.P} fillOpacity={0.15 + 0.6 * (c.P / maxP)}><title>{L(`Tú: ${c.P} turnos aquí`, `You: ${c.P} turns here`)}</title></rect>}
             </g>
           );
         })}
@@ -496,7 +530,7 @@ export function Heatmap({ g }: { g: Game }) {
         {deaths.map((d, i) => (
           <text key={i} x={d.x} y={d.y + 0.8} textAnchor="middle" fontSize="2.4" fill="#f8fafc" stroke="#0E0708" strokeWidth="0.3" paintOrder="stroke">
             {d.side === 'P' ? '✝' : '☠'}
-            <title>{unitName(d.id)} cae en la ronda {d.round}</title>
+            <title>{L(`${unitName(d.id)} cae en la ronda ${d.round}`, `${unitName(d.id)} fell in round ${d.round}`)}</title>
           </text>
         ))}
       </svg>
@@ -505,21 +539,32 @@ export function Heatmap({ g }: { g: Game }) {
 }
 
 /** Nota del modo examen por áreas. */
+const areaLabel = (area: string) =>
+  ({
+    posicionamiento: L('Posicionamiento', 'Positioning'),
+    objetivos: L('Objetivos', 'Objectives'),
+    disparo: L('Disparo', 'Shooting'),
+    'carga y combate': L('Carga y combate', 'Charge & Fight'),
+    estratagemas: L('Estratagemas', 'Stratagems'),
+    'pactos y riesgo': L('Pactos y riesgo', 'Dark Pacts & Risk'),
+    reglas: L('Reglas', 'Rules'),
+  })[area] ?? area;
+
 export function ExamCard({ report }: { report: { areas: { area: string; n: number; avg: number }[]; total: number | null; n: number } }) {
   if (!report.n) return null;
   const col = (v: number) => (v >= 7 ? 'text-emerald-300' : v >= 5 ? 'text-amber-300' : 'text-red-300');
   return (
     <div className="rounded-xl border border-amber-400/40 bg-amber-500/5 p-3">
       <div className="flex items-baseline justify-between">
-        <div className="font-display text-sm font-bold uppercase tracking-widest text-amber-300">🎓 Examen de la comisaria</div>
+        <div className="font-display text-sm font-bold uppercase tracking-widest text-amber-300">{L('🎓 Examen de la comisaria', '🎓 Commissar Exam')}</div>
         <div className={`font-display text-2xl font-bold ${col(report.total ?? 0)}`}>{report.total?.toFixed(1)}/10</div>
       </div>
       <table className="mt-1 w-full text-xs">
         <tbody>
           {report.areas.map((a) => (
             <tr key={a.area} className="border-t border-white/5">
-              <td className="py-0.5 capitalize text-slate-300">{a.area}</td>
-              <td className="text-right text-slate-500">{a.n} pregunta{a.n > 1 ? 's' : ''}</td>
+              <td className="py-0.5 capitalize text-slate-300">{areaLabel(a.area)}</td>
+              <td className="text-right text-slate-500">{a.n} {L(`pregunta${a.n > 1 ? 's' : ''}`, `question${a.n > 1 ? 's' : ''}`)}</td>
               <td className={`w-12 text-right font-bold ${col(a.avg)}`}>{a.avg.toFixed(1)}</td>
             </tr>
           ))}

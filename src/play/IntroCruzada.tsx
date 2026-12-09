@@ -2,6 +2,7 @@
 // el vídeo del trono y cinco escenas en orden con el discurso. Fundidos, zoom lento (Ken Burns) y el discurso
 // entero subtitulado con su traducción. El reloj es el del audio: si se corta o se salta, todo va con él.
 import { useEffect, useRef, useState } from 'react';
+import { getLang, L, useLang } from '../i18n';
 import * as sfx from './sfx';
 
 const BASE = `${import.meta.env.BASE_URL}intro/`;
@@ -67,6 +68,7 @@ const END = 128.4;
 const FADE = 1.4;
 
 export default function IntroCruzada({ onDone }: { onDone: () => void }) {
+  useLang();
   const audio = useRef<HTMLAudioElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const [t, setT] = useState(0);
@@ -147,7 +149,7 @@ export default function IntroCruzada({ onDone }: { onDone: () => void }) {
           >
             {cap.en}
           </div>
-          <div className="mt-1 text-[min(1.8vw,17px)] italic text-slate-300 drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">{cap.es}</div>
+          <div className="mt-1 text-[min(1.8vw,17px)] italic text-slate-300 drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">{getLang() === 'en' ? '' : cap.es}</div>
         </div>
       )}
       {/* cartel final */}
@@ -155,21 +157,21 @@ export default function IntroCruzada({ onDone }: { onDone: () => void }) {
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-black/55 text-center" style={{ opacity: titleA }}>
           <div className="font-display text-[min(3vw,28px)] font-bold uppercase tracking-[0.5em] text-slate-300">Rise · Choose · Advance</div>
           <div className="mt-3 font-display text-[min(9vw,110px)] font-bold uppercase leading-none tracking-wider text-red-600 drop-shadow-[0_0_30px_rgba(220,38,38,0.6)]">The Anarchist Wind</div>
-          <div className="mt-3 font-display text-[min(3.4vw,34px)] font-bold uppercase tracking-[0.4em] text-slate-200">La Gran Cruzada</div>
+          <div className="mt-3 font-display text-[min(3.4vw,34px)] font-bold uppercase tracking-[0.4em] text-slate-200">{L('La Gran Cruzada', 'The Great Crusade')}</div>
         </div>
       )}
       <div className="pointer-events-none absolute inset-0 bg-black" style={{ opacity: black }} />
       {blocked && (
         <button onClick={start} className="absolute inset-0 flex items-center justify-center bg-black/70 font-display text-2xl font-bold uppercase tracking-widest text-red-400">
-          ▶ Pulsa para empezar
+          ▶ {L('Pulsa para empezar', 'Click to start')}
         </button>
       )}
       <button
         onClick={finish}
         className="absolute bottom-[8vh] right-4 z-10 rounded-lg border border-white/20 bg-black/60 px-3 py-1 text-[12px] text-slate-300 hover:bg-white/10"
-        title="Saltar la intro (Esc)"
+        title={L('Saltar la intro (Esc)', 'Skip intro (Esc)')}
       >
-        Saltar ⏭
+        {L('Saltar ⏭', 'Skip ⏭')}
       </button>
     </div>
   );

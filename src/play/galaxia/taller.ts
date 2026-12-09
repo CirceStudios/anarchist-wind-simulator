@@ -6,6 +6,7 @@
 //   cuesta cerámica) o con una nave de construcción en la flota o en el sistema (despacio, gratis).
 // · Chatarra: cada victoria deja restos. Una nave civil (carguero o de construcción) los remolca en 2 turnos: materiales
 //   y, si eran xenos, a veces tecnología interceptada.
+import { L } from '../../i18n';
 import { bagText, canPay, galaxy, gstate, log, ownerOf, pay, save, type GRes, type GState } from './estado';
 import { x100 } from './escala';
 import { fl, fleetById, SHIPS, type Fleet, type ShipCls } from './flotas';
@@ -15,12 +16,12 @@ import { lg } from './logistica';
 type Bag = Partial<Record<GRes, number>>;
 export type Slot = 'laser' | 'cinetico' | 'misiles' | 'abordaje' | 'escudo' | 'blindaje';
 export const SLOT_INFO: Record<Slot, { name: string; sign: string; text: string; cost: Bag; civil?: boolean }> = {
-  laser: { name: 'Arma de energía (láser)', sign: '🔆', text: 'Lanza de energía de largo alcance: ignora parte del escudo.', cost: x100({ ceramita: 4, diamantes: 1, oro: 2 }) },
-  cinetico: { name: 'Batería cinética', sign: '💥', text: 'Macrocañones de corto alcance y cadencia alta.', cost: x100({ ceramita: 4, armas: 3 }) },
-  misiles: { name: 'Bahía de misiles', sign: '🚀', text: 'Andanadas de torpedos de largo alcance y mucho daño.', cost: x100({ explosivos: 4, ceramita: 3 }) },
-  abordaje: { name: 'Cápsulas de abordaje', sign: '🪝', text: '+1 escuadra de bodega por nave: para abordajes y asaltos.', cost: x100({ ceramita: 3, armas: 2 }), civil: true },
-  escudo: { name: 'Generador de escudo', sign: '🔰', text: '+25 % de escudo.', cost: x100({ ceramita: 2, diamantes: 1, materia: 1 }), civil: true },
-  blindaje: { name: 'Blindaje de adamantio', sign: '🛡', text: '+20 % de casco.', cost: x100({ ceramita: 5, adamantium: 2 }), civil: true },
+  laser: { get name() { return L('Arma de energía (láser)', 'Energy weapon (laser)'); }, sign: '🔆', get text() { return L('Lanza de energía de largo alcance: ignora parte del escudo.', 'Long-range energy lance: ignores part of the shields.'); }, cost: x100({ ceramita: 4, diamantes: 1, oro: 2 }) },
+  cinetico: { get name() { return L('Batería cinética', 'Kinetic battery'); }, sign: '💥', get text() { return L('Macrocañones de corto alcance y cadencia alta.', 'Short-range, high-rate-of-fire macrocannons.'); }, cost: x100({ ceramita: 4, armas: 3 }) },
+  misiles: { get name() { return L('Bahía de misiles', 'Missile bay'); }, sign: '🚀', get text() { return L('Andanadas de torpedos de largo alcance y mucho daño.', 'Long-range, high-damage torpedo salvos.'); }, cost: x100({ explosivos: 4, ceramita: 3 }) },
+  abordaje: { get name() { return L('Cápsulas de abordaje', 'Boarding pods'); }, sign: '🪝', get text() { return L('+1 escuadra de bodega por nave: para abordajes y asaltos.', '+1 squad capacity per ship: for boarding and assaults.'); }, cost: x100({ ceramita: 3, armas: 2 }), civil: true },
+  escudo: { get name() { return L('Generador de escudo', 'Shield generator'); }, sign: '🔰', get text() { return L('+25 % de escudo.', '+25% shields.'); }, cost: x100({ ceramita: 2, diamantes: 1, materia: 1 }), civil: true },
+  blindaje: { get name() { return L('Blindaje de adamantio', 'Adamantium armor'); }, sign: '🛡', get text() { return L('+20 % de casco.', '+20% hull.'); }, cost: x100({ ceramita: 5, adamantium: 2 }), civil: true },
 };
 export const SLOT_ORDER: Slot[] = ['laser', 'cinetico', 'misiles', 'abordaje', 'escudo', 'blindaje'];
 /** Huecos de cada casco. */
@@ -75,7 +76,7 @@ export const sumBags = (a: Bag, b: Bag): Bag => {
 };
 const editT = (fn: (g: GState) => string | null | void): string | null => {
   const g = gstate();
-  if (!g) return 'No hay cruzada.';
+  if (!g) return L('No hay cruzada.', 'No active crusade.');
   const r = fn(g);
   save();
   return r ?? null;
@@ -83,17 +84,28 @@ const editT = (fn: (g: GState) => string | null | void): string | null => {
 export const newTpl = (hull: ShipCls) =>
   editT((g) => {
     const s = ta(g);
-    s.tpl.push({ id: `t${s.next++}`, name: `${SHIPS[hull].name} clase ${['Ira', 'Furia', 'Hambre', 'Grieta', 'Sal', 'Ceniza', 'Martillo', 'Herejía'][s.next % 8]}`, hull, slots: [] });
+    const clsWord = L('clase', 'class');
+    const names = [
+      L('Ira', 'Wrath'),
+      L('Furia', 'Fury'),
+      L('Hambre', 'Hunger'),
+      L('Grieta', 'Rift'),
+      L('Sal', 'Salt'),
+      L('Ceniza', 'Ash'),
+      L('Martillo', 'Hammer'),
+      L('Herejía', 'Heresy'),
+    ];
+    s.tpl.push({ id: `t${s.next++}`, name: `${SHIPS[hull].name} ${clsWord} ${names[s.next % 8]}`, hull, slots: [] });
   });
-export const renameTpl = (id: string, name: string) => editT((g) => void (tplById(g, id)!.name = name.slice(0, 40) || 'Plantilla'));
+export const renameTpl = (id: string, name: string) => editT((g) => void (tplById(g, id)!.name = name.slice(0, 40) || L('Plantilla', 'Template')));
 export const deleteTpl = (id: string) => editT((g) => void (ta(g).tpl = ta(g).tpl.filter((t) => t.id !== id)));
 export const setSlot = (id: string, i: number, s: Slot | null) =>
   editT((g) => {
     const t = tplById(g, id)!;
-    if (s && SHIPS[t.hull].kind === 'civil' && !SLOT_INFO[s].civil) return 'Un casco civil solo admite escudos, blindaje o cápsulas.';
+    if (s && SHIPS[t.hull].kind === 'civil' && !SLOT_INFO[s].civil) return L('Un casco civil solo admite escudos, blindaje o cápsulas.', 'A civilian hull only accepts shields, armor, or boarding pods.');
     if (s === null) t.slots.splice(i, 1);
     else if (i >= t.slots.length) {
-      if (t.slots.length >= HULL_SLOTS[t.hull]) return 'No quedan huecos en este casco.';
+      if (t.slots.length >= HULL_SLOTS[t.hull]) return L('No quedan huecos en este casco.', 'No slots left on this hull.');
       t.slots.push(s);
     } else t.slots[i] = s;
   });
@@ -113,23 +125,23 @@ export const podsOf = (g: GState, f: Fleet) =>
 
 /** Reacondiciona en un astillero tuyo las naves de una clase con una plantilla (pagas los módulos de cada nave). */
 export function refitBlock(g: GState, f: Fleet, t: Tpl): string | null {
-  if (!(f.ships[t.hull] ?? 0)) return `La flota no tiene ningún ${SHIPS[t.hull].name.toLowerCase()}.`;
-  if (f.prog || !fl(g).yards[f.at] || ownerOf(g, f.at) !== 'anarquia') return 'Tiene que estar en un astillero tuyo.';
-  if (f.tpl?.[t.hull] === t.id) return 'Ya lleva esa plantilla.';
+  if (!(f.ships[t.hull] ?? 0)) return L(`La flota no tiene ningún ${SHIPS[t.hull].name.toLowerCase()}.`, `The fleet has no ${SHIPS[t.hull].name.toLowerCase()}.`);
+  if (f.prog || !fl(g).yards[f.at] || ownerOf(g, f.at) !== 'anarquia') return L('Tiene que estar en un astillero tuyo.', 'Must be stationed at one of your shipyards.');
+  if (f.tpl?.[t.hull] === t.id) return L('Ya lleva esa plantilla.', 'Already using that template.');
   const c = refitCost(f, t);
-  return canPay(g, c) ? null : `Necesitas ${bagText(c)}.`;
+  return canPay(g, c) ? null : L(`Necesitas ${bagText(c)}.`, `You need ${bagText(c)}.`);
 }
 export const refitCost = (f: Fleet, t: Tpl): Bag => Object.fromEntries(Object.entries(tplCost(t)).map(([k, v]) => [k, (v ?? 0) * (f.ships[t.hull] ?? 0)]));
 export const refit = (fleetId: string, tplId: string) =>
   editT((g) => {
     const f = fleetById(g, fleetId);
     const t = tplById(g, tplId);
-    if (!f || !t) return 'Ya no existe.';
+    if (!f || !t) return L('Ya no existe.', 'No longer exists.');
     const why = refitBlock(g, f, t);
     if (why) return why;
     pay(g, refitCost(f, t));
     (f.tpl ??= {})[t.hull] = t.id;
-    log(g, 'flota', `🔧 ${f.name} reacondiciona sus ${SHIPS[t.hull].name.toLowerCase()} como «${t.name}».`);
+    log(g, 'flota', L(`🔧 ${f.name} reacondiciona sus ${SHIPS[t.hull].name.toLowerCase()} como «${t.name}».`, `🔧 ${f.name} refits its ${SHIPS[t.hull].name.toLowerCase()} to “${t.name}”.`));
   });
 
 // ───────── daños y chatarra (los llama el combate naval) ─────────
@@ -148,9 +160,9 @@ export const wrecksAt = (g: GState, sys: string) => ta(g).wrecks.filter((w) => w
 const towers = (f: Fleet) => (f.ships.carguero ?? 0) + (f.ships.granCarguero ?? 0) + (f.ships.constructora ?? 0);
 export function towBlock(g: GState, sys: string): string | null {
   const w = wrecksAt(g, sys)[0];
-  if (!w) return 'No hay restos aquí.';
-  if (w.tow) return 'Ya los están remolcando.';
-  if (!fl(g).fleets.some((f) => f.at === sys && !f.prog && towers(f) > 0)) return 'Necesitas un carguero o una nave de construcción parados aquí.';
+  if (!w) return L('No hay restos aquí.', 'No wreckage here.');
+  if (w.tow) return L('Ya los están remolcando.', 'Already being towed.');
+  if (!fl(g).fleets.some((f) => f.at === sys && !f.prog && towers(f) > 0)) return L('Necesitas un carguero o una nave de construcción parados aquí.', 'You need a freighter or construction ship stationed here.');
   return null;
 }
 export const towWreck = (sys: string) =>
@@ -179,7 +191,7 @@ export function tallerTurn(g: GState): string[] {
     else if (builders) gain = 10;
     if (!gain) continue;
     f.hull = Math.min(100, (f.hull ?? 100) + gain);
-    if (f.hull >= 100) notes.push(`🔧 La flota ${f.name} tiene los cascos reparados.`);
+    if (f.hull >= 100) notes.push(L(`🔧 La flota ${f.name} tiene los cascos reparados.`, `🔧 Fleet ${f.name} has finished hull repairs.`));
   }
   for (const w of [...s.wrecks]) {
     if (w.tow) {
@@ -197,13 +209,18 @@ export function tallerTurn(g: GState): string[] {
         if (h % 100 < 40) {
           s.xenoTech[w.xeno] = (s.xenoTech[w.xeno] ?? 0) + 1;
           lg(g).xeno += 1;
-          extra = ` ¡Tecnología ${w.xeno === 'tau' ? "t'au" : w.xeno} interceptada: +2 de conocimiento por turno y +5 % de daño contra ellos!`;
+          const facEs = w.xeno === 'tau' ? "t'au" : w.xeno;
+          const facEn = w.xeno === 'tau' ? "T'au" : w.xeno === 'imperio' ? 'Imperial' : w.xeno === 'orkos' ? 'Ork' : w.xeno;
+          extra = L(
+            ` ¡Tecnología ${facEs} interceptada: +2 de conocimiento por turno y +5 % de daño contra ellos!`,
+            ` ${facEn} technology salvaged: +2 lore per turn and +5% damage against them!`,
+          );
         }
       }
-      notes.push(`♻ Restos remolcados en ${gal.byId[w.sys].name}: ${bagText(w.value)}.${extra}`);
+      notes.push(L(`♻ Restos remolcados en ${gal.byId[w.sys].name}: ${bagText(w.value)}.${extra}`, `♻ Salvage towed at ${gal.byId[w.sys].name}: ${bagText(w.value)}.${extra}`));
     } else if (--w.left <= 0) {
       s.wrecks = s.wrecks.filter((x) => x !== w);
-      notes.push(`♻ Los restos de ${gal.byId[w.sys].name} se pierden en el vacío.`);
+      notes.push(L(`♻ Los restos de ${gal.byId[w.sys].name} se pierden en el vacío.`, `♻ Wreckage at ${gal.byId[w.sys].name} drifts into the void.`));
     }
   }
   return notes;

@@ -1,6 +1,7 @@
 // Creador de ejércitos, fase D: las listas del jugador, guardadas en el navegador.
 import { LISTAS_BASE, type Lista } from '../data/catalogo/listas';
 import type { Faccion } from '../data/catalogo/tipos';
+import { L } from '../i18n';
 
 const KEY = 'aw-listas-v1';
 
@@ -40,12 +41,12 @@ export function borrarLista(id: string): Lista[] {
 export const nuevoId = () => `lista_${Date.now().toString(36)}_${Math.floor(Math.random() * 1e4).toString(36)}`;
 
 export function duplicarLista(l: Lista): Lista {
-  return { ...structuredClone(l), id: nuevoId(), name: `${l.name} (copia)`, author: 'jugador', savedAt: undefined };
+  return { ...structuredClone(l), id: nuevoId(), name: `${l.name} ${L('(copia)', '(copy)')}`, author: 'jugador', savedAt: undefined };
 }
 
 export function listaVacia(faction: Faccion): Lista {
-  return { id: nuevoId(), name: faction === 'csm' ? 'Nueva banda del Caos' : 'Nueva fuerza Astartes', faction, format: 1000, detachments: [faction === 'csm' ? 'renegade_raiders' : 'devastator_b'], units: [], author: 'jugador' };
+  return { id: nuevoId(), name: faction === 'csm' ? L('Nueva banda del Caos', 'New Chaos Warband') : L('Nueva fuerza Astartes', 'New Astartes Force'), faction, format: 1000, detachments: [faction === 'csm' ? 'renegade_raiders' : 'devastator_b'], units: [], author: 'jugador' };
 }
 
 /** Punto de partida: copia editable de la lista base (tu Anarchist Wind o la del Cogitador). */
-export const desdeBase = (k: 'circe' | 'cogitador'): Lista => ({ ...structuredClone(LISTAS_BASE[k]), id: nuevoId(), name: `${LISTAS_BASE[k].name} (mi versión)`, author: 'jugador' });
+export const desdeBase = (k: 'circe' | 'cogitador'): Lista => ({ ...structuredClone(LISTAS_BASE[k]), id: nuevoId(), name: `${LISTAS_BASE[k].name} ${L('(mi versión)', '(my version)')}`, author: 'jugador' });

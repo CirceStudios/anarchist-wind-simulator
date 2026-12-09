@@ -1,5 +1,6 @@
 // ⚔ LA LEGIÓN: tus unidades con nombre, su rango, su Marca, el árbol de mejoras de cuatro ramas y los Caídos.
 import { useEffect, useState } from 'react';
+import { L, useLang } from '../i18n';
 import { GOD_INFO, GODS, onTemple, RIVAL } from './templo';
 import { FX, TREE } from './vetFx';
 import {
@@ -36,15 +37,17 @@ const STATE_STYLE: Record<ReturnType<typeof upState>, string> = {
   bloqueada: 'border-white/10 bg-black/30 text-slate-500',
   cerrada: 'border-white/5 bg-black/20 text-slate-600 opacity-50',
 };
-const STATE_HINT: Record<ReturnType<typeof upState>, string> = {
-  tiene: 'ya la tiene',
-  disponible: 'disponible: pulsa para tomarla',
-  rango: 'necesita más rango o un punto de mejora',
-  bloqueada: 'primero la mejora anterior de la rama',
-  cerrada: 'rama cerrada: no lleva la Marca de este dios',
-};
+const stateHint = (st: ReturnType<typeof upState>) =>
+  ({
+    tiene: L('ya la tiene', 'already owned'),
+    disponible: L('disponible: pulsa para tomarla', 'available: click to take'),
+    rango: L('necesita más rango o un punto de mejora', 'needs higher rank or an upgrade point'),
+    bloqueada: L('primero la mejora anterior de la rama', 'requires previous upgrade in this branch'),
+    cerrada: L('rama cerrada: no lleva la Marca de este dios', 'branch locked: does not bear this god’s Mark'),
+  })[st];
 
 function Tree({ id }: { id: string }) {
+  useLang();
   const u = legion()[id];
   return (
     <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
@@ -55,23 +58,23 @@ function Tree({ id }: { id: string }) {
           <div key={g} className={`rounded-lg border p-2 ${closed ? 'opacity-40' : ''}`} style={{ borderColor: `${i.color}55` }}>
             <div className="mb-1.5 flex items-center gap-1 font-display text-xs font-bold uppercase tracking-wider" style={{ color: i.color }}>
               {i.sign} {i.name}
-              {closed && <span className="ml-auto text-[9px] text-slate-500">{u.mark === RIVAL[g] ? 'rival: cerrada' : 'cerrada'}</span>}
+              {closed && <span className="ml-auto text-[9px] text-slate-500">{u.mark === RIVAL[g] ? L('rival: cerrada', 'rival: locked') : L('cerrada', 'locked')}</span>}
             </div>
             {canMark(u) && (
               <button
                 onClick={() => setMark(id, g)}
                 className="mb-1.5 w-full rounded-md border px-2 py-1 text-[11px] font-bold hover:bg-white/10"
                 style={{ borderColor: i.color, color: i.color }}
-                title={`+${MARK_FAVOR} favor de ${i.name}, −${MARK_FAVOR} de ${GOD_INFO[RIVAL[g]].name}`}
+                title={L(`+${MARK_FAVOR} favor de ${i.name}, −${MARK_FAVOR} de ${GOD_INFO[RIVAL[g]].name}`, `+${MARK_FAVOR} ${i.name} favor, −${MARK_FAVOR} ${GOD_INFO[RIVAL[g]].name}`)}
               >
-                Recibir su Marca
+                {L('Recibir su Marca', 'Receive Mark')}
               </button>
             )}
             <div className="space-y-1">
               {TREE[g].map((k, tier) => {
                 const st = upState(u, k);
                 return (
-                  <div key={k} onClick={() => st === 'disponible' && takeUp(id, k)} className={`rounded-md border px-2 py-1 text-[11px] ${STATE_STYLE[st]}`} title={STATE_HINT[st]}>
+                  <div key={k} onClick={() => st === 'disponible' && takeUp(id, k)} className={`rounded-md border px-2 py-1 text-[11px] ${STATE_STYLE[st]}`} title={stateHint(st)}>
                     <div className="flex items-baseline gap-1">
                       <span className="font-bold">{FX[k].name}</span>
                       <span className="ml-auto text-[9px] text-slate-500">{RANKS[tier + 1]}</span>
@@ -89,22 +92,25 @@ function Tree({ id }: { id: string }) {
 }
 
 export default function Legion() {
+  useLang();
   useTick();
-  const L = legion();
+  const leg = legion();
   const [sel, setSel] = useState<string>(UNIT_IDS[0]);
   const [msg, setMsg] = useState('');
-  const u = L[sel];
+  const u = leg[sel];
   const r = rankOf(u.xp);
   const nx = nextXp(u.xp);
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-3 rounded-xl border border-violet-500/30 bg-violet-950/20 px-3 py-2">
-        <div className="font-display text-sm font-bold uppercase tracking-wider text-violet-200">🌀 Disformidad: {warp()}</div>
-        <div className="text-[12px] text-slate-400">Se gana en cada batalla (más si vences o pactas). Resucita a tus Caídos; en la Cruzada, levantará estructuras.</div>
+        <div className="font-display text-sm font-bold uppercase tracking-wider text-violet-200">🌀 {L('Disformidad', 'Warp')}: {warp()}</div>
+        <div className="text-[12px] text-slate-400">
+          {L('Se gana en cada batalla (más si vences o pactas). Resucita a tus Caídos; en la Cruzada, levantará estructuras.', 'Earned every battle (more for victories or pacts). Revives your Fallen; in the Crusade, builds structures.')}
+        </div>
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {legionIds().map((id) => {
-          const v = L[id];
+          const v = leg[id];
           const rk = rankOf(v.xp);
           const n = nextXp(v.xp);
           const pts = freePoints(v);
@@ -119,12 +125,12 @@ export default function Legion() {
                 {v.mark && <span title={markLabel(v.mark)}>{GOD_INFO[v.mark].sign}</span>}
                 {pts > 0 && !v.fallen && <span className="ml-auto rounded bg-emerald-600 px-1 text-[10px] font-bold">+{pts}</span>}
               </div>
-              <div className="text-[11px] text-slate-400">{v.fallen ? '☠ Caído' : RANKS[rk]}</div>
+              <div className="text-[11px] text-slate-400">{v.fallen ? L('☠ Caído', '☠ Fallen') : RANKS[rk]}</div>
               <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
                 <div className="h-full rounded-full bg-amber-400" style={{ width: `${n ? ((v.xp - RANK_XP[rk]) / (n - RANK_XP[rk])) * 100 : 100}%` }} />
               </div>
               <div className="mt-0.5 font-mono text-[10px] text-slate-500">
-                {v.xp} PX{n ? ` / ${n}` : ' · máximo'} · {v.battles} batallas
+                {v.xp} {L('PX', 'XP')}{n ? ` / ${n}` : L(' · máximo', ' · max')} · {v.battles} {L('batallas', 'battles')}
               </div>
             </button>
           );
@@ -138,21 +144,21 @@ export default function Legion() {
             {RANKS[r]} · {markLabel(u.mark)}
           </div>
           <div className="text-[12px] text-slate-500">
-            {nx ? `${nx - u.xp} PX para ${RANKS[r + 1]}` : 'rango máximo'} · puntos de mejora: {Math.max(0, freePoints(u))} · muertes: {u.deaths}
+            {nx ? L(`${nx - u.xp} PX para ${RANKS[r + 1]}`, `${nx - u.xp} XP for ${RANKS[r + 1]}`) : L('rango máximo', 'max rank')} · {L('puntos de mejora:', 'upgrade points:')} {Math.max(0, freePoints(u))} · {L('muertes:', 'deaths:')} {u.deaths}
           </div>
         </div>
         {u.fallen && (
           <div className="mb-2 flex flex-wrap items-center gap-3 rounded-lg border border-red-500/40 bg-red-950/40 px-3 py-2 text-sm text-red-200">
-            ☠ Caído en combate. Mientras tanto lucha en su lugar un reemplazo sin nombre, sin sus mejoras ni su gloria.
+            {L('☠ Caído en combate. Mientras tanto lucha en su lugar un reemplazo sin nombre, sin sus mejoras ni su gloria.', '☠ Fallen in battle. Meanwhile, a nameless replacement fights in their place, without their upgrades or glory.')}
             <button
               disabled={warp() < reviveCost(u)}
               onClick={() => {
                 const q = revive(sel);
-                if (q) setMsg(`${unitName(sel)} vuelve de la disformidad… con una secuela: ${FX[q].name} (${FX[q].text}).`);
+                if (q) setMsg(L(`${unitName(sel)} vuelve de la disformidad… con una secuela: ${FX[q].name} (${FX[q].text}).`, `${unitName(sel)} returns from the Warp… with a scar: ${FX[q].name} (${FX[q].text}).`));
               }}
               className="ml-auto rounded-lg bg-violet-700 px-3 py-1.5 text-sm font-bold text-white hover:bg-violet-600 disabled:opacity-40"
             >
-              🌀 Resucitar ({reviveCost(u)} de disformidad)
+              🌀 {L(`Resucitar (${reviveCost(u)} de disformidad)`, `Revive (${reviveCost(u)} Warp)`)}
             </button>
           </div>
         )}
@@ -180,7 +186,11 @@ export default function Legion() {
             ))}
           </div>
         )}
-        {!u.mark && r < 1 && <div className="mb-2 text-[12px] text-slate-500">Al llegar a Ensangrentado ({RANK_XP[1]} PX) podrá recibir la Marca de un dios: abre su rama y cierra las demás.</div>}
+        {!u.mark && r < 1 && (
+          <div className="mb-2 text-[12px] text-slate-500">
+            {L(`Al llegar a Ensangrentado (${RANK_XP[1]} PX) podrá recibir la Marca de un dios: abre su rama y cierra las demás.`, `Upon reaching Blooded (${RANK_XP[1]} XP), they may receive a god’s Mark: opens their branch and locks the rest.`)}
+          </div>
+        )}
         <Tree id={sel} />
       </div>
     </div>

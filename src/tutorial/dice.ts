@@ -1,6 +1,7 @@
 // Tiradas en vivo del tutorial: dados reales, resultados explicables paso a paso.
 import { requiredWoundRoll, resolveDiceExpr, rollD6 } from '../engine/combatEngine';
 import { WeaponProfile } from '../types/warhammer';
+import { L } from '../i18n';
 
 export interface Die {
   value: number;
@@ -201,9 +202,9 @@ function antiThreshold(w: WeaponProfile, t: TargetProfile): number | null {
 function resolveAttack(spec: AttackSpec): RollResult {
   const m = spec.mods ?? {};
   const t = spec.target;
-  const hitRow: DiceRow = { label: 'Impactar', hint: '', dice: [] };
-  const woundRow: DiceRow = { label: 'Herir', hint: '', dice: [] };
-  const saveRow: DiceRow = { label: 'Salvar (rival)', hint: '', dice: [] };
+  const hitRow: DiceRow = { label: L('Impactar', 'Hit'), hint: '', dice: [] };
+  const woundRow: DiceRow = { label: L('Herir', 'Wound'), hint: '', dice: [] };
+  const saveRow: DiceRow = { label: L('Salvar (rival)', 'Save (enemy)'), hint: '', dice: [] };
 
   const normalWounds: { w: WeaponProfile; i: number }[] = [];
   const devastatingPackets: number[] = [];
@@ -225,7 +226,7 @@ function resolveAttack(spec: AttackSpec): RollResult {
     if (w.skill === null) {
       for (let i = 0; i < attacks; i++) hitsToWound.push({ w, autoWound: false, i: wi });
       tally[wi].hits += attacks;
-      hintsHit.push(`${w.name}: impacta solo (Torrent)`);
+      hintsHit.push(`${w.name}: ${L('impacta solo (Torrent)', 'auto-hits (Torrent)')}`);
       continue;
     }
     const hmHint = hitModOf(w, m);
@@ -261,7 +262,7 @@ function resolveAttack(spec: AttackSpec): RollResult {
         ok,
         crit,
         rerolled,
-        note: cmd ? 'Command Re-roll' : sustained ? '+1 impacto' : lethal ? 'hiere solo' : undefined,
+        note: cmd ? 'Command Re-roll' : sustained ? L('+1 impacto', '+1 hit') : lethal ? L('hiere solo', 'auto-wound') : undefined,
         weapon: wi,
       });
       if (ok) {
@@ -278,13 +279,13 @@ function resolveAttack(spec: AttackSpec): RollResult {
     const need = requiredWoundRoll(h.w.strength, t.toughness);
     const anti = antiThreshold(h.w, t);
     const lance = (h.w.abilities.includes('LANCE') ? 1 : 0) - (m.woundPenaltyStrGtT && h.w.strength > t.toughness ? 1 : 0);
-    const key = `${h.w.name}: ${need}+${anti ? ` (crítico con ${anti}+)` : ''}${lance > 0 ? ' (+1 Lance al cargar)' : lance < 0 ? ' (-1 Indomitable Defence)' : ''}`;
+    const key = `${h.w.name}: ${need}+${anti ? ` (${L('crítico con', 'critical on')} ${anti}+)` : ''}${lance > 0 ? ` (${L('+1 Lance al cargar', '+1 Lance on charge')})` : lance < 0 ? ' (-1 Indomitable Defence)' : ''}`;
     if (!seenWoundHint.has(key)) {
       seenWoundHint.add(key);
       hintsWound.push(key);
     }
     if (h.autoWound) {
-      woundRow.dice.push({ value: 6, ok: true, crit: false, note: 'automática', weapon: h.i });
+      woundRow.dice.push({ value: 6, ok: true, crit: false, note: L('automática', 'auto-wound'), weapon: h.i });
       normalWounds.push({ w: h.w, i: h.i });
       tally[h.i].wounds++;
       continue;
@@ -315,7 +316,7 @@ function resolveAttack(spec: AttackSpec): RollResult {
     const crit = r === 6 || (anti !== null && r >= anti);
     const ok = !fails(r);
     const devastating = crit && (m.devastating || h.w.abilities.includes('DEVASTATING_WOUNDS'));
-    woundRow.dice.push({ value: r, ok, crit, rerolled, note: devastating ? 'mortal' : cmdW ? 'Command Re-roll' : undefined, weapon: h.i });
+    woundRow.dice.push({ value: r, ok, crit, rerolled, note: devastating ? L('mortal', 'mortal wound') : cmdW ? 'Command Re-roll' : undefined, weapon: h.i });
     if (!ok) continue;
     tally[h.i].wounds++;
     if (crit) tally[h.i].critWounds++;
@@ -337,7 +338,7 @@ function resolveAttack(spec: AttackSpec): RollResult {
     const coverOk = !!m.cover && !nw.w.abilities.includes('IGNORES_COVER') && !(t.save <= 3 && effAp === 0);
     const armour = t.save - effAp - (coverOk ? 1 : 0);
     const need = Math.min(armour, t.invuln ?? 99);
-    saveHints.add(`FP ${effAp === 0 ? '0' : effAp} → salva a ${need > 6 ? 'imposible' : `${need}+`}${t.invuln && t.invuln <= armour ? ' (invulnerable)' : coverOk ? ' (cobertura)' : ''}`);
+    saveHints.add(`${L('FP', 'AP')} ${effAp === 0 ? '0' : effAp} → ${L('salva a', 'saves on')} ${need > 6 ? L('imposible', 'impossible') : `${need}+`}${t.invuln && t.invuln <= armour ? ' (invulnerable)' : coverOk ? ` (${L('cobertura', 'cover')})` : ''}`);
     let r = rollD6();
     let saved = r !== 1 && r >= need;
     let cmdS = false;
@@ -366,7 +367,7 @@ function resolveAttack(spec: AttackSpec): RollResult {
 
   hitRow.hint = hintsHit.join(' · ');
   woundRow.hint = hintsWound.join(' · ');
-  saveRow.hint = Array.from(saveHints).join(' · ') || 'No hay nada que salvar';
+  saveRow.hint = Array.from(saveHints).join(' · ') || L('No hay nada que salvar', 'Nothing to save');
 
   const damage = normal.damage + mort.damage;
   const killed = Math.min(t.models, mort.killed);
@@ -376,7 +377,10 @@ function resolveAttack(spec: AttackSpec): RollResult {
   const wounds = normalWounds.length + devastatingPackets.length;
   return {
     rows,
-    headline: `${hits} impactos → ${wounds} heridas → ${damage} daño${killed ? ` · ${killed} baja${killed > 1 ? 's' : ''}` : ''}${devastatingPackets.length ? ` (incluye ${mortalDamage} mortales)` : ''}`,
+    headline: L(
+      `${hits} impactos → ${wounds} heridas → ${damage} daño${killed ? ` · ${killed} baja${killed > 1 ? 's' : ''}` : ''}${devastatingPackets.length ? ` (incluye ${mortalDamage} mortales)` : ''}`,
+      `${hits} hit${hits === 1 ? '' : 's'} → ${wounds} wound${wounds === 1 ? '' : 's'} → ${damage} damage${killed ? ` · ${killed} kill${killed > 1 ? 's' : ''}` : ''}${devastatingPackets.length ? ` (includes ${mortalDamage} mortal${mortalDamage === 1 ? '' : 's'})` : ''}`,
+    ),
     success: damage > 0,
     damage,
     modelsKilled: killed,
@@ -410,12 +414,12 @@ export function resolveRoll(spec: RollSpec): RollResult {
       return {
         rows: [
           {
-            label: `Carga ${n}D6`,
-            hint: `${ds.join(' + ')}${spec.bonus ? ` + ${spec.bonus} de bonus` : ''} = ${total}" (necesitas ${spec.needed}")`,
+            label: `${L('Carga', 'Charge')} ${n}D6`,
+            hint: `${ds.join(' + ')}${spec.bonus ? ` + ${spec.bonus} ${L('de bonus', 'bonus')}` : ''} = ${total}" (${L('necesitas', 'need')} ${spec.needed}")`,
             dice: ds.map((value) => ({ value, ok, rerolled })),
           },
         ],
-        headline: ok ? `¡Carga de ${total}"! Llegamos.` : `Solo ${total}"... la carga falla.`,
+        headline: ok ? L(`¡Carga de ${total}"! Llegamos.`, `${total}" Charge! We made it.`) : L(`Solo ${total}"... la carga falla.`, `Only ${total}"... charge failed.`),
         success: ok,
         damage: 0,
         modelsKilled: 0,
@@ -429,12 +433,12 @@ export function resolveRoll(spec: RollSpec): RollResult {
       return {
         rows: [
           {
-            label: 'Avance D6',
+            label: L('Avance D6', 'Advance D6'),
             hint: `${spec.baseMove}" + ${r}${spec.bonus ? ` + ${spec.bonus}` : ''} = ${total}"`,
             dice: [{ value: r, ok: true }],
           },
         ],
-        headline: `Movimiento total: ${total}"`,
+        headline: `${L('Movimiento total', 'Total movement')}: ${total}"`,
         success: true,
         damage: 0,
         modelsKilled: 0,
@@ -453,8 +457,11 @@ export function resolveRoll(spec: RollSpec): RollResult {
       const res = allocateMortals(mortals, spec.target, { killed: 0, current: spec.target.currentWounds ?? spec.target.woundsPerModel });
       return {
         woundsLeftOnModel: res.current,
-        rows: [{ label: 'Granadas 6D6', hint: 'Cada 4+ = 1 herida mortal (sin salvación)', dice }],
-        headline: `${mortals} heridas mortales${res.killed ? ` · ${res.killed} baja${res.killed > 1 ? 's' : ''}` : ''}`,
+        rows: [{ label: L('Granadas 6D6', 'Grenades 6D6'), hint: L('Cada 4+ = 1 herida mortal (sin salvación)', 'Each 4+ = 1 mortal wound (no save)'), dice }],
+        headline: L(
+          `${mortals} heridas mortales${res.killed ? ` · ${res.killed} baja${res.killed > 1 ? 's' : ''}` : ''}`,
+          `${mortals} mortal wound${mortals === 1 ? '' : 's'}${res.killed ? ` · ${res.killed} kill${res.killed > 1 ? 's' : ''}` : ''}`,
+        ),
         success: mortals > 0,
         damage: res.damage,
         modelsKilled: res.killed,
@@ -471,15 +478,17 @@ export function resolveRoll(spec: RollSpec): RollResult {
       return {
         rows: [
           {
-            label: 'Pacto Oscuro 2D6',
-            hint: `${a} + ${b} = ${a + b} (necesitas ${spec.needed}+)${rerolled ? ' · repetido con el Chaos Icon' : ''}`,
+            label: L('Pacto Oscuro 2D6', 'Dark Pact 2D6'),
+            hint: `${a} + ${b} = ${a + b} (${L('necesitas', 'need')} ${spec.needed}+)${rerolled ? L(' · repetido con el Chaos Icon', ' · re-rolled with Chaos Icon') : ''}`,
             dice: [
               { value: a, ok, rerolled },
               { value: b, ok, rerolled },
             ],
           },
         ],
-        headline: ok ? '¡Pacto aceptado! Los dioses sonríen.' : 'Pacto fallido: la unidad sufre D3 mortales (pero el bonus se mantiene).',
+        headline: ok
+          ? L('¡Pacto aceptado! Los dioses sonríen.', 'Pact accepted! The gods smile upon you.')
+          : L('Pacto fallido: la unidad sufre D3 mortales (pero el bonus se mantiene).', 'Pact failed: unit suffers D3 mortal wounds (bonus still applies).'),
         success: ok,
         damage: 0,
         modelsKilled: 0,
@@ -489,16 +498,16 @@ export function resolveRoll(spec: RollSpec): RollResult {
     case 'machineSpirits': {
       const r = rollD6();
       let mortals = 0;
-      let text = 'Nada (1)';
+      let text = L('Nada (1)', 'Nothing (1)');
       if (r >= 2 && r <= 3) {
         mortals = resolveDiceExpr('D3').total;
-        text = `D3 → ${mortals} mortales`;
+        text = `D3 → ${mortals} ${L('mortales', 'mortals')}`;
       } else if (r <= 5 && r >= 4) {
         mortals = 3;
-        text = '3 mortales';
+        text = L('3 mortales', '3 mortals');
       } else if (r === 6) {
         mortals = resolveDiceExpr('D3').total + 3;
-        text = `D3+3 → ${mortals} mortales`;
+        text = `D3+3 → ${mortals} ${L('mortales', 'mortals')}`;
       }
       const res = allocateMortals(mortals, spec.target, { killed: 0, current: spec.target.currentWounds ?? spec.target.woundsPerModel });
       return {
@@ -506,7 +515,7 @@ export function resolveRoll(spec: RollSpec): RollResult {
         rows: [
           {
             label: 'Corrupt Machine Spirits',
-            hint: '1: nada · 2-3: D3 · 4-5: 3 · 6: D3+3 mortales',
+            hint: L('1: nada · 2-3: D3 · 4-5: 3 · 6: D3+3 mortales', '1: nothing · 2-3: D3 · 4-5: 3 · 6: D3+3 mortals'),
             dice: [{ value: r, ok: r >= 2, crit: r === 6 }],
           },
         ],

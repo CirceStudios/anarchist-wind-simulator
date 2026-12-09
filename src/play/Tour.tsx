@@ -2,6 +2,7 @@
 // alta (Polly) y, si quieres, avanza solo cuando termina la frase. Cada paso puede preparar la pantalla antes
 // (abrir un desplegable, seleccionar un planeta…).
 import { useEffect, useLayoutEffect, useState } from 'react';
+import { L } from '../i18n';
 import { hush, setVoiceEnabled, speak, speaking, voiceAvailable, type VoiceRole } from './voice';
 
 export interface TourStep {
@@ -133,22 +134,22 @@ export default function Tour({ steps, voice, onClose }: { steps: TourStep[]; voi
           <button onClick={() => setI(Math.max(0, i - 1))} disabled={i === 0} className="rounded border border-white/15 px-2 py-1 text-[12px] disabled:opacity-30">
             ◀
           </button>
-          <button onClick={() => speak(`${step.title}. ${step.text}`, voice)} className="rounded border border-white/15 px-2 py-1 text-[12px]" title="Repetir">
+          <button onClick={() => speak(`${step.title}. ${step.text}`, voice)} className="rounded border border-white/15 px-2 py-1 text-[12px]" title={L('Repetir', 'Repeat')}>
             🔊
           </button>
           <label className="flex items-center gap-1 text-[11px] text-slate-400">
-            <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> avanza solo
+            <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> {L('avanza solo', 'auto-advance')}
           </label>
           <button onClick={onClose} className="ml-auto text-[12px] text-slate-400 hover:text-white">
-            Salir
+            {L('Salir', 'Exit')}
           </button>
           {i < steps.length - 1 ? (
             <button onClick={() => setI(i + 1)} className="rounded bg-amber-600 px-3 py-1 text-[12px] font-bold text-black hover:bg-amber-500">
-              Siguiente ▶
+              {L('Siguiente ▶', 'Next ▶')}
             </button>
           ) : (
             <button onClick={onClose} className="rounded bg-amber-600 px-3 py-1 text-[12px] font-bold text-black hover:bg-amber-500">
-              ¡A la Cruzada!
+              {L('¡A la Cruzada!', 'To the Crusade!')}
             </button>
           )}
         </div>

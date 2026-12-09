@@ -4,6 +4,7 @@
 // invulnerable) y el reparto del daño miniatura a miniatura (el sobrante se pierde; las mortales pasan).
 // No usa Math.random: los números no bailan y no alteran la partida.
 import { requiredWoundRoll } from '../engine/combatEngine';
+import { L } from '../i18n';
 import { DiceExpr, WeaponProfile } from '../types/warhammer';
 import { AttackMods, TargetProfile, hitModOf } from './dice';
 
@@ -201,7 +202,7 @@ function weaponModel(w: WeaponProfile, t: TargetProfile, m: AttackMods): WeaponM
   const woundsPerAttack = lethal
     ? nonCrit * pWound + critHitsPerAttack * (1 + (sustained ? pWound : 0))
     : hitsPerAttack * pWound;
-  const dash = (n: number) => (n > 6 ? 'imposible' : n <= 1 ? 'auto' : `${n}+`);
+  const dash = (n: number) => (n > 6 ? L('imposible', 'impossible') : n <= 1 ? 'auto' : `${n}+`);
   return {
     w,
     joint,
@@ -210,8 +211,8 @@ function weaponModel(w: WeaponProfile, t: TargetProfile, m: AttackMods): WeaponM
       weapon: w,
       need: {
         hit: torrent ? 'auto' : dash(Math.max(2, Math.min(6, (w.skill ?? 7) - hm))),
-        wound: `${need}+${anti ? ` (crítico ${anti}+)` : ''}`,
-        save: saveNeed > 6 ? 'sin salvación' : `${Math.max(2, saveNeed)}+${t.invuln && t.invuln <= armour ? ' inv' : coverOk ? ' cob' : ''}`,
+        wound: `${need}+${anti ? ` (${L('crítico', 'crit')} ${anti}+)` : ''}`,
+        save: saveNeed > 6 ? L('sin salvación', 'no save') : `${Math.max(2, saveNeed)}+${t.invuln && t.invuln <= armour ? ' inv' : coverOk ? ` ${L('cob', 'cov')}` : ''}`,
       },
       pHit,
       pCritHit,

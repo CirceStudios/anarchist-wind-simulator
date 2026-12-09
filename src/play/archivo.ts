@@ -5,6 +5,7 @@
 // · Consulta por etiquetas: el juego etiqueta el momento, DeepSeek añade las suyas (para la siguiente consulta),
 //   se comparan (exactas, sinónimos y parecidas) y se devuelve un informe recortado para su autovaloración.
 // Se guarda en el servidor local (data/archivo.json); si no hay servidor, en el navegador.
+import { L } from '../i18n';
 import { battle } from './battle';
 import { awHeaders, reloadIfStale } from './reset';
 import type { Game, Side } from './game';
@@ -14,7 +15,15 @@ import { Session, type SavedGame } from './session';
 import { tap, type TapEvent } from './tap';
 
 export type Player = 'cadete' | 'circe' | 'cogitador';
-export const PLAYER_NAME: Record<Player, string> = { cadete: 'El Rey Anarquista', circe: 'Circe', cogitador: 'el Cogitador' };
+export const PLAYER_NAME: Record<Player, string> = {
+  get cadete() {
+    return L('El Rey Anarquista', 'The Anarchist King');
+  },
+  circe: 'Circe',
+  get cogitador() {
+    return L('el Cogitador', 'the Cogitator');
+  },
+};
 type Who = Player | 'motor';
 
 /** Una jugada registrada. */
@@ -325,10 +334,21 @@ const SYN: Record<string, string> = {
   delante: 'ganando',
   norte: 'norte',
   arriba: 'norte',
+  north: 'norte',
   sur: 'sur',
   abajo: 'sur',
+  south: 'sur',
   centro: 'centro',
   medio: 'centro',
+  center: 'centro',
+  centre: 'centro',
+  flank: 'flanco',
+  early: 'temprana',
+  late: 'final',
+  losing: 'perdiendo',
+  behind: 'perdiendo',
+  winning: 'ganando',
+  ahead: 'ganando',
 };
 
 export const slug = (s: string) =>
@@ -380,23 +400,23 @@ export function tagsFromText(text: string): string[] {
   const t = slug(text).replace(/_/g, ' ');
   const out = new Set<string>();
   const add = (re: RegExp, tag: string) => re.test(t) && out.add(tag);
-  add(/carg/, 'accion:carga');
-  add(/dispar|fuego|tiro/, 'fase:disparo');
-  add(/combate|cuerpo a cuerpo|melee/, 'fase:combate');
-  add(/objetiv|primaria/, 'tema:objetivos');
-  add(/deep strike|reserva|rapid ingress/, 'tema:despliegue_rapido');
-  add(/despliega|despliegue/, 'fase:despliegue');
-  add(/flanco/, 'tema:flanco');
-  add(/personaje|lider|warlord|senor/, 'tema:personajes');
-  add(/vehiculo|tanque|lancer|dreadnought/, 'tema:vehiculos');
-  add(/pacto/, 'tema:pactos');
-  add(/estratagema| pm |command re/, 'tema:estratagemas');
-  add(/cobertura|ruina/, 'tema:cobertura');
-  add(/arriesg|temerar|probabilidad/, 'rasgo:riesgo');
-  add(/agresiv|empuja|avanza/, 'rasgo:agresion');
-  add(/norte/, 'flanco:norte');
-  add(/sur\b/, 'flanco:sur');
-  add(/ronda 1|primera ronda/, 'ronda:temprana');
+  add(/carg|charg/, 'accion:carga');
+  add(/dispar|fuego|tiro|shoot|fire/, 'fase:disparo');
+  add(/combate|cuerpo a cuerpo|melee|fight/, 'fase:combate');
+  add(/objetiv|primar/, 'tema:objetivos');
+  add(/deep strike|reserva|rapid ingress|reserve/, 'tema:despliegue_rapido');
+  add(/despliega|despliegue|deploy/, 'fase:despliegue');
+  add(/flanco|flank/, 'tema:flanco');
+  add(/personaje|lider|warlord|senor|character|leader/, 'tema:personajes');
+  add(/vehiculo|tanque|lancer|dreadnought|vehicle|tank|monster/, 'tema:vehiculos');
+  add(/pacto|pact/, 'tema:pactos');
+  add(/estratagema| pm |command re|stratagem|\bcp\b/, 'tema:estratagemas');
+  add(/cobertura|ruina|cover|ruin/, 'tema:cobertura');
+  add(/arriesg|temerar|probabilidad|risk|reckless|odds/, 'rasgo:riesgo');
+  add(/agresiv|empuja|avanza|aggress|push|advance/, 'rasgo:agresion');
+  add(/norte|north/, 'flanco:norte');
+  add(/sur\b|south\b/, 'flanco:sur');
+  add(/ronda 1|primera ronda|round 1|first round/, 'ronda:temprana');
   return [...out];
 }
 
@@ -638,10 +658,18 @@ export function computeProfile(p: Player, st: Stats): Profile {
 }
 
 export const GOD_TITLE: Record<keyof Profile['gods'], string> = {
-  khorne: 'Elegido de Khorne: sangre y choque',
-  tzeentch: 'Hijo de Tzeentch: planes y trucos',
-  nurgle: 'Bendecido por Nurgle: aguantar y sostener',
-  slaanesh: 'Favorito de Slaanesh: exceso y riesgo',
+  get khorne() {
+    return L('Elegido de Khorne: sangre y choque', 'Chosen of Khorne: blood and shock');
+  },
+  get tzeentch() {
+    return L('Hijo de Tzeentch: planes y trucos', 'Child of Tzeentch: schemes and tricks');
+  },
+  get nurgle() {
+    return L('Bendecido por Nurgle: aguantar y sostener', 'Blessed by Nurgle: endure and hold');
+  },
+  get slaanesh() {
+    return L('Favorito de Slaanesh: exceso y riesgo', 'Favored of Slaanesh: excess and risk');
+  },
 };
 export const dominantGod = (pr: Profile) => Object.entries(pr.gods).sort((a, b) => b[1] - a[1])[0][0] as keyof Profile['gods'];
 
@@ -654,7 +682,7 @@ interface Found {
   tags: string[];
   n: number;
 }
-const pct = (x: number) => `${Math.round(x * 100)} %`;
+const pct = (x: number) => `${Math.round(x * 100)}%`;
 
 function detect(p: Player, st: Stats): Found[] {
   const out: Found[] = [];
@@ -666,7 +694,10 @@ function detect(p: Player, st: Stats): Found[] {
       f(
         'riesgo_cargas',
         'debilidad',
-        `${who} carga con probabilidades bajas: ${st.risky} de ${st.charges} cargas con menos del 40 %; acierta el ${pct(st.chargeOk / st.charges)}.`,
+        L(
+          `${who} carga con probabilidades bajas: ${st.risky} de ${st.charges} cargas con menos del 40 %; acierta el ${pct(st.chargeOk / st.charges)}.`,
+          `${who} attempts low-odds charges: ${st.risky} of ${st.charges} charges under 40%; ${pct(st.chargeOk / st.charges)} success rate.`,
+        ),
         ['accion:carga', 'fase:carga', 'rasgo:riesgo'],
         st.charges,
       );
@@ -674,7 +705,10 @@ function detect(p: Player, st: Stats): Found[] {
       f(
         'cargas_seguras',
         'fortaleza',
-        `${who} solo carga cuando le sale: ${pct(st.chargeOk / st.charges)} de cargas logradas en ${st.charges}.`,
+        L(
+          `${who} solo carga cuando le sale: ${pct(st.chargeOk / st.charges)} de cargas logradas en ${st.charges}.`,
+          `${who} only commits to reliable charges: ${pct(st.chargeOk / st.charges)} success across ${st.charges} attempts.`,
+        ),
         ['accion:carga', 'fase:carga', 'rasgo:paciencia'],
         st.charges,
       );
@@ -682,61 +716,275 @@ function detect(p: Player, st: Stats): Found[] {
   const [rl, tl] = st.riskyLosing;
   const [rw, tw] = st.riskyWinning;
   if (tl >= 3 && ratio(rl, tl) - ratio(rw, Math.max(1, tw)) >= 0.25)
-    f('temerario_perdiendo', 'patron', `Cuando va perdiendo se vuelve temerario: ${rl} de ${tl} cargas arriesgadas yendo por detrás.`, ['sit:perdiendo', 'rasgo:tilt', 'accion:carga'], tl);
+    f(
+      'temerario_perdiendo',
+      'patron',
+      L(
+        `Cuando va perdiendo se vuelve temerario: ${rl} de ${tl} cargas arriesgadas yendo por detrás.`,
+        `Turns reckless when behind: ${rl} of ${tl} risky charges while trailing.`,
+      ),
+      ['sit:perdiendo', 'rasgo:tilt', 'accion:carga'],
+      tl,
+    );
   const [ra, ta] = st.riskyAfter;
   if (ta >= 2 && ratio(ra, ta) >= ratio(st.risky, Math.max(1, st.charges)) + 0.25)
-    f('tilt_bajas', 'debilidad', `Tras perder una unidad, se lanza: ${ra} de ${ta} cargas arriesgadas en el turno de la venganza.`, ['rasgo:tilt', 'accion:carga', 'tema:bajas'], ta);
+    f(
+      'tilt_bajas',
+      'debilidad',
+      L(
+        `Tras perder una unidad, se lanza: ${ra} de ${ta} cargas arriesgadas en el turno de la venganza.`,
+        `Tilts after losing a unit: ${ra} of ${ta} risky revenge charges on the following turn.`,
+      ),
+      ['rasgo:tilt', 'accion:carga', 'tema:bajas'],
+      ta,
+    );
   if (st.turns >= 4) {
     if (st.held / 5 < 0.25)
-      f('descuida_objetivos', 'debilidad', `Descuida los objetivos: controla de media ${st.held.toFixed(1)} de 5 al acabar su turno.`, ['tema:objetivos', 'rasgo:objetivos'], st.turns);
-    if (st.held / 5 >= 0.5) f('domina_objetivos', 'fortaleza', `Sabe sostener objetivos: ${st.held.toFixed(1)} de 5 de media al acabar su turno.`, ['tema:objetivos', 'rasgo:objetivos'], st.turns);
-    if (st.cpLeft >= 2.5) f('acumula_pm', 'debilidad', `Acumula PM sin gastarlos: acaba sus turnos con ${st.cpLeft.toFixed(1)} PM de media.`, ['tema:estratagemas', 'fase:mando'], st.turns);
-    if (st.cover >= 0.45) f('usa_cobertura', 'fortaleza', `Se pega a las ruinas: el ${pct(st.cover)} de sus unidades acaba el turno a cubierto.`, ['tema:cobertura', 'fase:movimiento'], st.turns);
+      f(
+        'descuida_objetivos',
+        'debilidad',
+        L(
+          `Descuida los objetivos: controla de media ${st.held.toFixed(1)} de 5 al acabar su turno.`,
+          `Neglects objectives: holds an average of ${st.held.toFixed(1)} of 5 at turn end.`,
+        ),
+        ['tema:objetivos', 'rasgo:objetivos'],
+        st.turns,
+      );
+    if (st.held / 5 >= 0.5)
+      f(
+        'domina_objetivos',
+        'fortaleza',
+        L(
+          `Sabe sostener objetivos: ${st.held.toFixed(1)} de 5 de media al acabar su turno.`,
+          `Strong objective control: holds ${st.held.toFixed(1)} of 5 on average at turn end.`,
+        ),
+        ['tema:objetivos', 'rasgo:objetivos'],
+        st.turns,
+      );
+    if (st.cpLeft >= 2.5)
+      f(
+        'acumula_pm',
+        'debilidad',
+        L(
+          `Acumula PM sin gastarlos: acaba sus turnos con ${st.cpLeft.toFixed(1)} PM de media.`,
+          `Hoards CP unspent: ends turns with ${st.cpLeft.toFixed(1)} CP on average.`,
+        ),
+        ['tema:estratagemas', 'fase:mando'],
+        st.turns,
+      );
+    if (st.cover >= 0.45)
+      f(
+        'usa_cobertura',
+        'fortaleza',
+        L(
+          `Se pega a las ruinas: el ${pct(st.cover)} de sus unidades acaba el turno a cubierto.`,
+          `Hugs ruins well: ${pct(st.cover)} of units end their turn in cover.`,
+        ),
+        ['tema:cobertura', 'fase:movimiento'],
+        st.turns,
+      );
     if (st.cover <= 0.15)
-      f('sin_cobertura', 'debilidad', `Deja sus unidades al descubierto: solo el ${pct(st.cover)} acaba el turno en ruinas.`, ['tema:cobertura', 'fase:movimiento', 'fase:disparo'], st.turns);
+      f(
+        'sin_cobertura',
+        'debilidad',
+        L(
+          `Deja sus unidades al descubierto: solo el ${pct(st.cover)} acaba el turno en ruinas.`,
+          `Leaves units exposed: only ${pct(st.cover)} end their turn in ruins.`,
+        ),
+        ['tema:cobertura', 'fase:movimiento', 'fase:disparo'],
+        st.turns,
+      );
     if (st.fwdR1 >= 0.42)
-      f('sale_a_por_todas', 'patron', `Sale a por todas en la ronda 1: adelanta el ejército hasta el ${pct(st.fwdR1)} de la mesa.`, ['ronda:temprana', 'rasgo:agresion', 'fase:movimiento'], st.turns);
+      f(
+        'sale_a_por_todas',
+        'patron',
+        L(
+          `Sale a por todas en la ronda 1: adelanta el ejército hasta el ${pct(st.fwdR1)} de la mesa.`,
+          `Pushes hard on Round 1: advances army to ${pct(st.fwdR1)} across the board.`,
+        ),
+        ['ronda:temprana', 'rasgo:agresion', 'fase:movimiento'],
+        st.turns,
+      );
   }
   if (st.attacks >= 8) {
-    if (st.focus < 1.4) f('reparte_fuego', 'debilidad', `Reparte el fuego: ${st.focus} ataques por objetivo en cada fase; rara vez remata.`, ['fase:disparo', 'accion:disparo'], st.attacks);
-    if (st.focus >= 2.2) f('concentra_fuego', 'fortaleza', `Concentra el fuego: ${st.focus} ataques por objetivo en cada fase; remata lo que toca.`, ['fase:disparo', 'accion:disparo'], st.attacks);
-    if (st.charShare >= 0.3) f('caza_personajes', 'patron', `Caza personajes: el ${pct(st.charShare)} de sus ataques va a por ellos.`, ['tema:personajes', 'fase:disparo'], st.attacks);
-    if (st.vehShare >= 0.35) f('caza_vehiculos', 'patron', `Prioriza vehículos y monstruos: el ${pct(st.vehShare)} de sus ataques.`, ['tema:vehiculos', 'fase:disparo'], st.attacks);
+    if (st.focus < 1.4)
+      f(
+        'reparte_fuego',
+        'debilidad',
+        L(
+          `Reparte el fuego: ${st.focus} ataques por objetivo en cada fase; rara vez remata.`,
+          `Splits fire too much: ${st.focus} attacks per target per phase; rarely finishes units.`,
+        ),
+        ['fase:disparo', 'accion:disparo'],
+        st.attacks,
+      );
+    if (st.focus >= 2.2)
+      f(
+        'concentra_fuego',
+        'fortaleza',
+        L(
+          `Concentra el fuego: ${st.focus} ataques por objetivo en cada fase; remata lo que toca.`,
+          `Focuses fire well: ${st.focus} attacks per target per phase; finishes off targets.`,
+        ),
+        ['fase:disparo', 'accion:disparo'],
+        st.attacks,
+      );
+    if (st.charShare >= 0.3)
+      f(
+        'caza_personajes',
+        'patron',
+        L(
+          `Caza personajes: el ${pct(st.charShare)} de sus ataques va a por ellos.`,
+          `Hunts Characters: ${pct(st.charShare)} of attacks target them.`,
+        ),
+        ['tema:personajes', 'fase:disparo'],
+        st.attacks,
+      );
+    if (st.vehShare >= 0.35)
+      f(
+        'caza_vehiculos',
+        'patron',
+        L(
+          `Prioriza vehículos y monstruos: el ${pct(st.vehShare)} de sus ataques.`,
+          `Prioritizes Vehicles and Monsters: ${pct(st.vehShare)} of attacks.`,
+        ),
+        ['tema:vehiculos', 'fase:disparo'],
+        st.attacks,
+      );
   }
   if (st.moves >= 8) {
     const ar = st.advances / st.moves;
-    if (ar >= 0.4) f('avanza_mucho', 'patron', `Avanza en el ${pct(ar)} de sus movimientos: llega antes, pero dispara menos.`, ['fase:movimiento', 'rasgo:agresion'], st.moves);
+    if (ar >= 0.4)
+      f(
+        'avanza_mucho',
+        'patron',
+        L(
+          `Avanza en el ${pct(ar)} de sus movimientos: llega antes, pero dispara menos.`,
+          `Advances on ${pct(ar)} of moves: gets there faster, shoots less.`,
+        ),
+        ['fase:movimiento', 'rasgo:agresion'],
+        st.moves,
+      );
   }
   if (st.games >= 2) {
-    if (st.reserveR1 === 0) f('sin_reserva', 'patron', `Nunca deja nada en la Reserva: todo su ejército empieza en la mesa.`, ['tema:despliegue_rapido', 'fase:despliegue'], st.games);
+    if (st.reserveR1 === 0)
+      f(
+        'sin_reserva',
+        'patron',
+        L(
+          'Nunca deja nada en la Reserva: todo su ejército empieza en la mesa.',
+          'Never holds Reserves: starts their entire army on the table.',
+        ),
+        ['tema:despliegue_rapido', 'fase:despliegue'],
+        st.games,
+      );
     if (st.reserveR1 >= 0.3)
-      f('mucha_reserva', 'patron', `Guarda mucho en la Reserva: el ${pct(st.reserveR1)} de sus unidades empieza fuera de la mesa.`, ['tema:despliegue_rapido', 'fase:despliegue'], st.games);
+      f(
+        'mucha_reserva',
+        'patron',
+        L(
+          `Guarda mucho en la Reserva: el ${pct(st.reserveR1)} de sus unidades empieza fuera de la mesa.`,
+          `Holds heavy Reserves: ${pct(st.reserveR1)} of units start off the board.`,
+        ),
+        ['tema:despliegue_rapido', 'fase:despliegue'],
+        st.games,
+      );
     const tot = st.deploy.reduce((a, b) => a + b, 0);
     const names = ['norte', 'centro', 'sur'];
+    const namesEn = ['north', 'center', 'south'];
     const i = st.deploy.indexOf(Math.max(...st.deploy));
     if (tot >= 8 && st.deploy[i] / tot >= 0.5)
       f(
         `flanco_${names[i]}`,
         'patron',
-        `Despliega cargado ${i === 1 ? 'en el centro' : `al flanco ${names[i]}`}: el ${pct(st.deploy[i] / tot)} de sus unidades.`,
+        L(
+          `Despliega cargado ${i === 1 ? 'en el centro' : `al flanco ${names[i]}`}: el ${pct(st.deploy[i] / tot)} de sus unidades.`,
+          `Deploys heavily ${i === 1 ? 'in the center' : `on the ${namesEn[i]} flank`}: ${pct(st.deploy[i] / tot)} of units.`,
+        ),
         ['fase:despliegue', `flanco:${names[i]}`, 'tema:flanco'],
         tot,
       );
     if (st.charLostEarly >= 2)
-      f('expone_personajes', 'debilidad', `Expone a sus personajes pronto: ${st.charLostEarly} personajes perdidos en las rondas 1-2.`, ['tema:personajes', 'ronda:temprana'], st.charLostEarly);
+      f(
+        'expone_personajes',
+        'debilidad',
+        L(
+          `Expone a sus personajes pronto: ${st.charLostEarly} personajes perdidos en las rondas 1-2.`,
+          `Exposes Characters early: ${st.charLostEarly} Characters lost in Rounds 1-2.`,
+        ),
+        ['tema:personajes', 'ronda:temprana'],
+        st.charLostEarly,
+      );
     const best = Object.entries(st.unitDmg).sort((a, b) => b[1] - a[1])[0];
     if (best && best[1] >= 4)
-      f(`letal_${slug(best[0])}`, 'fortaleza', `Su unidad más letal es ${best[0]}: ${best[1]} de daño por partida.`, [`unidad:${slug(best[0])}`, 'fase:disparo', 'fase:combate'], st.games);
+      f(
+        `letal_${slug(best[0])}`,
+        'fortaleza',
+        L(
+          `Su unidad más letal es ${best[0]}: ${best[1]} de daño por partida.`,
+          `Deadliest unit is ${best[0]}: ${best[1]} damage per match.`,
+        ),
+        [`unidad:${slug(best[0])}`, 'fase:disparo', 'fase:combate'],
+        st.games,
+      );
     const weak = Object.entries(st.firstLost).sort((a, b) => b[1] - a[1])[0];
-    if (weak && weak[1] >= 2) f(`cae_${slug(weak[0])}`, 'debilidad', `${weak[0]} suele ser lo primero que pierde (${weak[1]} partidas).`, [`unidad:${slug(weak[0])}`, 'tema:bajas'], weak[1]);
-    if (st.pacts / st.games >= 4) f('pactos', 'patron', `Abusa de los Pactos Oscuros: ${(st.pacts / st.games).toFixed(1)} por partida.`, ['tema:pactos', 'rasgo:riesgo'], st.pacts);
-    if (st.undos >= 3) f('indeciso', 'debilidad', `Se arrepiente a menudo: ${st.undos.toFixed(1)} veces Deshacer por partida.`, ['rasgo:indecision'], st.games);
+    if (weak && weak[1] >= 2)
+      f(
+        `cae_${slug(weak[0])}`,
+        'debilidad',
+        L(
+          `${weak[0]} suele ser lo primero que pierde (${weak[1]} partidas).`,
+          `${weak[0]} is usually their first unit lost (${weak[1]} matches).`,
+        ),
+        [`unidad:${slug(weak[0])}`, 'tema:bajas'],
+        weak[1],
+      );
+    if (st.pacts / st.games >= 4)
+      f(
+        'pactos',
+        'patron',
+        L(
+          `Abusa de los Pactos Oscuros: ${(st.pacts / st.games).toFixed(1)} por partida.`,
+          `Leans heavily on Dark Pacts: ${(st.pacts / st.games).toFixed(1)} per match.`,
+        ),
+        ['tema:pactos', 'rasgo:riesgo'],
+        st.pacts,
+      );
+    if (st.undos >= 3)
+      f(
+        'indeciso',
+        'debilidad',
+        L(
+          `Se arrepiente a menudo: ${st.undos.toFixed(1)} veces Deshacer por partida.`,
+          `Second-guesses often: ${st.undos.toFixed(1)} Undos per match.`,
+        ),
+        ['rasgo:indecision'],
+        st.games,
+      );
     if (st.surrenders >= 1)
-      f('se_rinde', 'patron', `Se ha rendido ${st.surrenders} ${st.surrenders === 1 ? 'vez' : 'veces'}: cuando la cosa se tuerce, tira la toalla.`, ['rasgo:moral', 'sit:perdiendo'], st.surrenders);
+      f(
+        'se_rinde',
+        'patron',
+        L(
+          `Se ha rendido ${st.surrenders} ${st.surrenders === 1 ? 'vez' : 'veces'}: cuando la cosa se tuerce, tira la toalla.`,
+          `Surrendered ${st.surrenders} ${st.surrenders === 1 ? 'time' : 'times'}: throws in the towel when things go south.`,
+        ),
+        ['rasgo:moral', 'sit:perdiendo'],
+        st.surrenders,
+      );
   }
   const slow = Object.entries(st.thinkBy).sort((a, b) => b[1] - a[1])[0];
   if (slow && st.think > 0 && slow[1] >= st.think * 1.5 && slow[1] >= 8)
-    f('duda_fase', 'debilidad', `Duda en la fase de ${slow[0]}: ${slow[1]} s por decisión, frente a ${st.think.toFixed(1)} s de media.`, ['rasgo:indecision', `fase:${slug(slow[0])}`], st.games);
+    f(
+      'duda_fase',
+      'debilidad',
+      L(
+        `Duda en la fase de ${slow[0]}: ${slow[1]} s por decisión, frente a ${st.think.toFixed(1)} s de media.`,
+        `Hesitates in the ${slow[0]} phase: ${slow[1]}s per decision vs ${st.think.toFixed(1)}s average.`,
+      ),
+      ['rasgo:indecision', `fase:${slug(slow[0])}`],
+      st.games,
+    );
   return out;
 }
 
@@ -881,19 +1129,43 @@ function liveFacts(p: Player): { text: string; tags: string[] }[] {
   const ch = ds.filter((d) => d.k === 'charge');
   const risky = ch.filter((d) => (d.p ?? 1) < 0.4);
   if (ch.length)
-    out.push({ text: `En ESTA partida: ${ch.length} cargas (${risky.length} con menos del 40 %), ${ch.filter((c) => c.ok).length} logradas.`, tags: ['accion:carga', 'fase:carga', 'rasgo:riesgo'] });
+    out.push({
+      text: L(
+        `En ESTA partida: ${ch.length} cargas (${risky.length} con menos del 40 %), ${ch.filter((c) => c.ok).length} logradas.`,
+        `In THIS match: ${ch.length} charges (${risky.length} under 40%), ${ch.filter((c) => c.ok).length} succeeded.`,
+      ),
+      tags: ['accion:carga', 'fase:carga', 'rasgo:riesgo'],
+    });
   const lost = ds.filter((d) => d.k === 'lost');
-  if (lost.length) out.push({ text: `En ESTA partida ha perdido: ${lost.map((d) => d.u).join(', ')}.`, tags: ['tema:bajas', 'rasgo:tilt'] });
+  if (lost.length)
+    out.push({
+      text: L(`En ESTA partida ha perdido: ${lost.map((d) => d.u).join(', ')}.`, `In THIS match they lost: ${lost.map((d) => d.u).join(', ')}.`),
+      tags: ['tema:bajas', 'rasgo:tilt'],
+    });
   const turns = ds.filter((d) => d.k === 'turnEnd');
   const last = turns[turns.length - 1];
   if (last)
     out.push({
-      text: `Al acabar su último turno: ${last.held ?? 0} objetivos, ${last.cp ?? 0} PM sin gastar, ${Math.round((last.cover ?? 0) * 100)} % a cubierto, avance ${Math.round((last.fwd ?? 0) * 100)} % de la mesa.`,
+      text: L(
+        `Al acabar su último turno: ${last.held ?? 0} objetivos, ${last.cp ?? 0} PM sin gastar, ${Math.round((last.cover ?? 0) * 100)} % a cubierto, avance ${Math.round((last.fwd ?? 0) * 100)} % de la mesa.`,
+        `At end of last turn: ${last.held ?? 0} objectives, ${last.cp ?? 0} unspent CP, ${Math.round((last.cover ?? 0) * 100)}% in cover, ${Math.round((last.fwd ?? 0) * 100)}% board push.`,
+      ),
       tags: ['tema:objetivos', 'tema:estratagemas', 'tema:cobertura'],
     });
   const adv = ds.filter((d) => d.k === 'move' && d.adv).length;
-  if (adv >= 2) out.push({ text: `En ESTA partida ha avanzado ${adv} veces.`, tags: ['fase:movimiento', 'rasgo:agresion'] });
-  if (ds.some((d) => d.after && d.k === 'charge' && (d.p ?? 1) < 0.4)) out.push({ text: 'En ESTA partida ya se ha vengado con una carga temeraria tras perder una unidad.', tags: ['rasgo:tilt'] });
+  if (adv >= 2)
+    out.push({
+      text: L(`En ESTA partida ha avanzado ${adv} veces.`, `In THIS match they Advanced ${adv} times.`),
+      tags: ['fase:movimiento', 'rasgo:agresion'],
+    });
+  if (ds.some((d) => d.after && d.k === 'charge' && (d.p ?? 1) < 0.4))
+    out.push({
+      text: L(
+        'En ESTA partida ya se ha vengado con una carga temeraria tras perder una unidad.',
+        'In THIS match they already attempted a reckless revenge charge after losing a unit.',
+      ),
+      tags: ['rasgo:tilt'],
+    });
   return out;
 }
 
@@ -968,10 +1240,10 @@ export function dossier(about: Player, by: Player, tags: string[], budget = 1800
     if (used + len > budget) continue;
     if (e.kind === 'contramedida') {
       if (cms.length >= 4) continue;
-      cms.push({ id: e.id, para: e.para, texto: e.text, historial: e.uses ? `usada ${e.uses}, funcionó ${e.wins ?? 0}` : 'sin probar' });
+      cms.push({ id: e.id, para: e.para, texto: e.text, historial: e.uses ? L(`usada ${e.uses}, funcionó ${e.wins ?? 0}`, `used ${e.uses}, worked ${e.wins ?? 0}`) : L('sin probar', 'untested') });
     } else {
       if (rel.length >= 8) continue;
-      rel.push({ id: e.id, tipo: e.kind, texto: e.text, evidencia: `${e.src === 'datos' ? 'datos' : 'observado'} n=${e.n}, fiabilidad ${Math.round(e.conf * 100)} %` });
+      rel.push({ id: e.id, tipo: e.kind, texto: e.text, evidencia: `${e.src === 'datos' ? L('datos', 'data') : L('observado', 'observed')} n=${e.n}, ${L('fiabilidad', 'confidence')} ${Math.round(e.conf * 100)}%` });
     }
     used += len;
   }
@@ -979,11 +1251,11 @@ export function dossier(about: Player, by: Player, tags: string[], budget = 1800
     sobre: PLAYER_NAME[about],
     partidas_estudiadas: pr?.games ?? 0,
     jugadas_estudiadas: pr?.decisions ?? 0,
-    perfil: pr ? { ...pr.axes, fiabilidad: `${Math.round(pr.conf * 100)} %` } : undefined,
+    perfil: pr ? { ...pr.axes, fiabilidad: `${Math.round(pr.conf * 100)}%` } : undefined,
     dioses: pr
       ? Object.entries(pr.gods)
           .sort((a, b) => b[1] - a[1])
-          .map(([k, v]) => `${k[0].toUpperCase()}${k.slice(1)} ${v} %`)
+          .map(([k, v]) => `${k[0].toUpperCase()}${k.slice(1)} ${v}%`)
           .join(', ')
       : undefined,
     arquetipo: pr ? GOD_TITLE[dominantGod(pr)] : undefined,
@@ -999,8 +1271,16 @@ export function dossier(about: Player, by: Player, tags: string[], budget = 1800
 }
 
 /** Instrucciones comunes: autovaloración, etiquetas para la próxima consulta y contramedidas usadas. */
-export const ARCHIVO_RULES = `ARCHIVO TÁCTICO: en "archivo" tienes lo que sabes de tu rival (perfil psicológico 0-100, mezcla de Dioses del Caos, fortalezas, debilidades, patrones, lecciones y contramedidas con su historial, y lo que lleva hecho en ESTA partida), elegido para este momento. Antes de responder, en "valoracion" (interna: no se muestra ni se dice en voz alta) evalúa en 1 o 2 frases qué de eso aplica AHORA, cuánto te fías (mira la evidencia y la fiabilidad) y cómo lo vas a aprovechar. En "etiquetas" pon de 2 a 5 etiquetas familia:valor de lo que querrás consultar la próxima vez (p. ej. "fase:carga", "unidad:havocs", "flanco:sur", "rasgo:riesgo", "tema:objetivos"). Si aplicas alguna contramedida del archivo, pon sus ids en "contramedidas_usadas". No inventes datos del archivo.`;
-export const IMPLACABLE = `SÉ IMPLACABLE con lo que sabes: cuando el cadete repita un patrón o una debilidad del archivo, échaselo en cara con el dato concreto ("cuarta carga temeraria con menos del 40 %, cadete", "otra vez todo cargado al flanco norte"). Si una fortaleza suya te ha funcionado en contra, reconócelo seco y di cómo la vas a neutralizar. Solo datos del archivo o de la partida; nada inventado.`;
+export const ARCHIVO_RULES = () =>
+  L(
+    `ARCHIVO TÁCTICO: en "archivo" tienes lo que sabes de tu rival (perfil psicológico 0-100, mezcla de Dioses del Caos, fortalezas, debilidades, patrones, lecciones y contramedidas con su historial, y lo que lleva hecho en ESTA partida), elegido para este momento. Antes de responder, en "valoracion" (interna: no se muestra ni se dice en voz alta) evalúa en 1 o 2 frases qué de eso aplica AHORA, cuánto te fías (mira la evidencia y la fiabilidad) y cómo lo vas a aprovechar. En "etiquetas" pon de 2 a 5 etiquetas familia:valor de lo que querrás consultar la próxima vez (p. ej. "fase:carga", "unidad:havocs", "flanco:sur", "rasgo:riesgo", "tema:objetivos"). Si aplicas alguna contramedida del archivo, pon sus ids en "contramedidas_usadas". No inventes datos del archivo.`,
+    `TACTICAL ARCHIVE: in "archivo" you have everything you know about your rival (0-100 psych profile, Chaos God alignment, strengths, weaknesses, patterns, lessons, countermeasures with track record, and actions in THIS match), curated for this moment. Before answering, in "valoracion" (internal: never shown or spoken aloud) assess in 1-2 sentences what applies NOW, how much you trust it (check n and confidence), and how you will exploit it. In "etiquetas" include 2 to 5 family:value tags for what you want queried next time (e.g. "fase:carga", "unidad:havocs", "flanco:sur", "rasgo:riesgo", "tema:objetivos"). If you apply any countermeasure from the archive, put its ids in "contramedidas_usadas". Never invent archive facts.`,
+  );
+export const IMPLACABLE = () =>
+  L(
+    `SÉ IMPLACABLE con lo que sabes: cuando el cadete repita un patrón o una debilidad del archivo, échaselo en cara con el dato concreto ("cuarta carga temeraria con menos del 40 %, cadete", "otra vez todo cargado al flanco norte"). Si una fortaleza suya te ha funcionado en contra, reconócelo seco y di cómo la vas a neutralizar. Solo datos del archivo o de la partida; nada inventado.`,
+    `BE RUTHLESS with what you know: when the cadet repeats a pattern or weakness from the archive, call them out with the exact stat ("fourth reckless charge under 40%, cadet", "stacked the north flank again"). If one of their strengths worked against you, acknowledge it bluntly and state how you'll counter it. Only archive or live match facts; never invent anything.`,
+  );
 
 /** Apunta lo que la IA pensó (autovaloración) y las etiquetas que quiere para la próxima consulta. */
 export function noteThought(by: Player, about: Player, ctx: string, j: { valoracion?: unknown; etiquetas?: unknown; contramedidas_usadas?: unknown }) {
@@ -1074,14 +1354,25 @@ export async function learnAbout(about: Player, by: Player, sum: GameSum, person
   const raw = await call({
     system: `${persona}
 
-Eres la ANALISTA del Archivo Táctico: acabas de jugar contra ${PLAYER_NAME[about]} y actualizas su expediente para ganarle la próxima vez. Te llegan sus estadísticas exactas (todas sus partidas), su perfil psicológico, lo que ya sabes de él (con ids) y tus autovaloraciones durante esta partida.
+${L(
+  `Eres la ANALISTA del Archivo Táctico: acabas de jugar contra ${PLAYER_NAME[about]} y actualizas su expediente para ganarle la próxima vez. Te llegan sus estadísticas exactas (todas sus partidas), su perfil psicológico, lo que ya sabes de él (con ids) y tus autovaloraciones durante esta partida.
 1) "nuevas": de 0 a 4 observaciones NUEVAS y concretas que no estén ya (fortaleza, debilidad, patron o leccion), basadas en los datos; cada una con 2 a 5 etiquetas familia:valor (fase:, accion:, tema:, rasgo:, unidad:, flanco:, sit:, ronda:, mapa:).
 2) "refuerza": ids de lo ya sabido que esta partida confirma; "desmiente": ids que esta partida contradice.
 3) "contramedidas": de 0 a 3 formas concretas de explotar sus debilidades o neutralizar sus fortalezas, cada una con "para" (id de la entrada que explota), "texto" y etiquetas.
 Textos de máximo 180 caracteres, en español de España, sin inventar números. Responde SOLO JSON:
 {"nuevas":[{"tipo":"debilidad","texto":"...","etiquetas":["..."]}],"refuerza":["id"],"desmiente":["id"],"contramedidas":[{"para":"id","texto":"...","etiquetas":["..."]}]}`,
+  `You are the TACTICAL ARCHIVE ANALYST: you just played against ${PLAYER_NAME[about]} and are updating their dossier to beat them next time. You receive their exact stats (across all matches), psychological profile, what you already know (with ids), and your in-match self-assessments.
+1) "nuevas": 0 to 4 NEW, concrete observations not already listed ("fortaleza", "debilidad", "patron", or "leccion"), grounded in the stats; each with 2 to 5 family:value tags (fase:, accion:, tema:, rasgo:, unidad:, flanco:, sit:, ronda:, mapa:).
+2) "refuerza": ids of existing entries confirmed by this match; "desmiente": ids contradicted by this match.
+3) "contramedidas": 0 to 3 concrete ways to exploit their weaknesses or neutralize strengths, each with "para" (id of target entry), "texto", and tags.
+Keep texts under 180 chars, in natural English, inventing zero numbers. Respond ONLY JSON:
+{"nuevas":[{"tipo":"debilidad","texto":"...","etiquetas":["..."]}],"refuerza":["id"],"desmiente":["id"],"contramedidas":[{"para":"id","texto":"...","etiquetas":["..."]}]}`,
+)}`,
     user: JSON.stringify({
-      partida: `${sum.mode === 'pelicula' ? 'Película' : 'Partida'} en ${sum.map} contra ${sum.faction}; ganó ${sum.winner === 'empate' ? 'nadie (empate)' : sum.winner}; marcador ${sum.score}; ${sum.rounds} rondas${sum.surrender ? `; se rindió ${sum.surrender}` : ''}`,
+      partida: L(
+        `${sum.mode === 'pelicula' ? 'Película' : 'Partida'} en ${sum.map} contra ${sum.faction}; ganó ${sum.winner === 'empate' ? 'nadie (empate)' : sum.winner}; marcador ${sum.score}; ${sum.rounds} rondas${sum.surrender ? `; se rindió ${sum.surrender}` : ''}`,
+        `${sum.mode === 'pelicula' ? 'Film' : 'Skirmish'} on ${sum.map} vs ${sum.faction}; winner ${sum.winner === 'empate' ? 'none (draw)' : sum.winner}; score ${sum.score}; ${sum.rounds} rounds${sum.surrender ? `; surrendered ${sum.surrender}` : ''}`,
+      ),
       estadisticas: statsBrief(st),
       perfil: db.profiles[about],
       ya_sabido: known,

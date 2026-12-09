@@ -1,13 +1,14 @@
 // 🔥 LA LEGIÓN DE LA LLAMA NEGRA: imperio del Caos aliado desde el primer turno. Ocupa un puñado de sistemas cerca
 // de Roca Negra, comparte visión contigo, te manda tributo de guerra y crece despacio a costa de los sistemas libres.
 // Su azar es propio (semilla + turno): no toca el de las batallas.
+import { getLang, L } from '../../i18n';
 import { CLOSE_PROMPT, freshBond, MEM_PROMPT, remember, settle, trivialPenalty, type Bond } from './vinculos';
-import { galaxy, gstate, log, ownerOf, save, type GState, type GRes } from './estado';
+import { galaxy, GRES_INFO, gstate, log, ownerOf, save, type GState, type GRes } from './estado';
 import { other } from './gen';
 import { ECO } from './escala';
 
-export const LLAMA_NAME = 'La Legión de la Llama Negra';
-export const LLAMA_LEADER = 'Señora de la Pira Vhorska';
+export const llamaName = () => L('La Legión de la Llama Negra', 'The Black Flame Legion');
+export const llamaLeader = () => L('Señora de la Pira Vhorska', 'Pyre-Mistress Vhorska');
 export interface LlamaMsg {
   who: 'tu' | 'ella';
   text: string;
@@ -77,8 +78,14 @@ export function llamaTurn(g: GState): string[] {
     const n = Math.round((4 + mine.length) * (k === 'materia' ? 0.5 : 1) * ECO * (0.5 + (s.favor ?? 50) / 100));
     g.res[k] = (g.res[k] ?? 0) + n;
     s.gifts++;
-    notes.push(`🔥 ${LLAMA_NAME} te envía tributo de guerra: +${n.toLocaleString('es-ES')} de ${k}.`);
-    log(g, 'sistema', `🔥 Tributo de la Llama Negra: ${n} de ${k}.`);
+    const loc = getLang() === 'en' ? 'en-US' : 'es-ES';
+    notes.push(
+      L(
+        `🔥 ${llamaName()} te envía tributo de guerra: +${n.toLocaleString(loc)} de ${GRES_INFO[k].name.toLowerCase()}.`,
+        `🔥 ${llamaName()} sends war tribute: +${n.toLocaleString(loc)} ${GRES_INFO[k].name.toLowerCase()}.`,
+      ),
+    );
+    log(g, 'sistema', L(`🔥 Tributo de la Llama Negra: ${n} de ${GRES_INFO[k].name.toLowerCase()}.`, `🔥 Black Flame tribute: ${n} ${GRES_INFO[k].name.toLowerCase()}.`));
   }
   if (g.turn > 3 && rnd(g, 13) < 0.12) {
     const gal = galaxy(g);
@@ -87,7 +94,7 @@ export function llamaTurn(g: GState): string[] {
       const id = [...new Set(edge)].sort()[Math.floor(rnd(g, 17) * new Set(edge).size)];
       g.owner[id] = 'llama';
       s.grown++;
-      notes.push(`🔥 La Llama Negra prende en ${gal.byId[id].name}: un sistema más para el Caos.`);
+      notes.push(L(`🔥 La Llama Negra prende en ${gal.byId[id].name}: un sistema más para el Caos.`, `🔥 The Black Flame ignites on ${gal.byId[id].name}: another system for Chaos.`));
     }
   }
   moveAllyFleets(g);
@@ -96,12 +103,52 @@ export function llamaTurn(g: GState): string[] {
 
 // ───────── sus flotas: armadas, tropas, ciencia, convoyes de tributo y construcción ─────────
 export type AllyKind = 'armada' | 'tropas' | 'cientifica' | 'convoy' | 'construccion';
-export const ALLY_KIND: Record<AllyKind, { name: string; sign: string; text: string }> = {
-  armada: { name: 'Armada de la Pira', sign: '⚔', text: 'Patrulla sus fronteras y las tuyas.' },
-  tropas: { name: 'Transportes de la Pira', sign: '🪖', text: 'Tropas de asalto que siguen a sus armadas.' },
-  cientifica: { name: 'Nave vidente', sign: '🔭', text: 'Explora los sistemas vecinos.' },
-  convoy: { name: 'Convoy de tributo', sign: '📦', text: 'Lleva el tributo de guerra entre sus mundos y Roca Negra.' },
-  construccion: { name: 'Forja ambulante', sign: '🔧', text: 'Levanta altares y fortines en sus mundos.' },
+export const ALLY_KIND: Record<AllyKind, { readonly name: string; sign: string; readonly text: string }> = {
+  armada: {
+    get name() {
+      return L('Armada de la Pira', 'Pyre Armada');
+    },
+    sign: '⚔',
+    get text() {
+      return L('Patrulla sus fronteras y las tuyas.', 'Patrols her borders and yours.');
+    },
+  },
+  tropas: {
+    get name() {
+      return L('Transportes de la Pira', 'Pyre Transports');
+    },
+    sign: '🪖',
+    get text() {
+      return L('Tropas de asalto que siguen a sus armadas.', 'Assault troops following her armadas.');
+    },
+  },
+  cientifica: {
+    get name() {
+      return L('Nave vidente', 'Seer Vessel');
+    },
+    sign: '🔭',
+    get text() {
+      return L('Explora los sistemas vecinos.', 'Scouts neighboring systems.');
+    },
+  },
+  convoy: {
+    get name() {
+      return L('Convoy de tributo', 'Tribute Convoy');
+    },
+    sign: '📦',
+    get text() {
+      return L('Lleva el tributo de guerra entre sus mundos y Roca Negra.', 'Carries war tribute between her worlds and Black Rock.');
+    },
+  },
+  construccion: {
+    get name() {
+      return L('Forja ambulante', 'Wandering Forge');
+    },
+    sign: '🔧',
+    get text() {
+      return L('Levanta altares y fortines en sus mundos.', 'Raises altars and outposts on her worlds.');
+    },
+  },
 };
 export interface AllyFleet {
   id: string;
@@ -170,17 +217,21 @@ export const llamaSnapshot = (g: GState) => {
   const chat = st(g).chat ?? [];
   const mine = chat.filter((m) => m.who === 'tu');
   return {
-    nombre: LLAMA_NAME,
-    lider: LLAMA_LEADER,
-    relacion: 'alianza eterna',
+    nombre: llamaName(),
+    lider: llamaLeader(),
+    relacion: L('alianza eterna', 'eternal alliance'),
     sistemas: llamaSystems(g).length,
     tributos: st(g).gifts,
     favor: st(g).favor,
     // lo que el Rey ha hablado con Vhorska (para que nadie le diga que no lo ha hecho)
     charla_con_el_rey: mine.length
-      ? { mensajes_del_rey: mine.length, ultima_vez_turno: mine[mine.length - 1].turn, ultimos: chat.slice(-4).map((m) => `${m.who === 'tu' ? 'Rey' : 'Vhorska'}: ${m.text.slice(0, 140)}`) }
-      : 'aún no han hablado',
-    flotas: allyFleets(g).map((f) => `${ALLY_KIND[f.kind].name} en ${galaxy(g).byId[f.at].name}`),
+      ? {
+          mensajes_del_rey: mine.length,
+          ultima_vez_turno: mine[mine.length - 1].turn,
+          ultimos: chat.slice(-4).map((m) => `${m.who === 'tu' ? L('Rey', 'King') : 'Vhorska'}: ${m.text.slice(0, 140)}`),
+        }
+      : L('aún no han hablado', 'have not spoken yet'),
+    flotas: allyFleets(g).map((f) => `${ALLY_KIND[f.kind].name} ${L('en', 'in')} ${galaxy(g).byId[f.at].name}`),
   };
 };
 
@@ -189,32 +240,38 @@ export const GIFT_GOLD = 10 * ECO;
 export const AID_COOLDOWN = 8;
 export const talkedToLlama = (g: GState) => (st(g).chat ?? []).some((m) => m.who === 'tu');
 export function giftBlock(g: GState): string | null {
-  return (g.res.oro ?? 0) < GIFT_GOLD ? `Necesitas ${GIFT_GOLD.toLocaleString('es-ES')} de oro.` : (st(g).favor ?? 0) >= 100 ? 'Su favor ya arde al máximo.' : null;
+  const loc = getLang() === 'en' ? 'en-US' : 'es-ES';
+  return (g.res.oro ?? 0) < GIFT_GOLD
+    ? L(`Necesitas ${GIFT_GOLD.toLocaleString(loc)} de oro.`, `You need ${GIFT_GOLD.toLocaleString(loc)} gold.`)
+    : (st(g).favor ?? 0) >= 100
+      ? L('Su favor ya arde al máximo.', 'Her favor already burns at maximum.')
+      : null;
 }
 /** Un regalo de oro a la Señora de la Pira: +10 de favor (tributos más generosos). */
 export function giftLlama(): string | null {
   const g = gstate();
-  if (!g) return 'No hay cruzada.';
+  if (!g) return L('No hay cruzada.', 'No active crusade.');
   const why = giftBlock(g);
   if (why) return why;
   g.res.oro -= GIFT_GOLD;
   const s = st(g);
   s.favor = Math.min(100, (s.favor ?? 50) + 10);
-  s.chat!.push({ who: 'ella', text: '«Oro. Arderá bien en mis piras. La Llama recuerda a quien la alimenta.»', turn: g.turn });
+  s.chat!.push({ who: 'ella', text: L('«Oro. Arderá bien en mis piras. La Llama recuerda a quien la alimenta.»', '"Gold. It will burn brightly in my pyres. The Flame remembers who feeds it."'), turn: g.turn });
   save();
   return null;
 }
 export function aidBlock(g: GState): string | null {
   const s = st(g);
-  if (s.aid !== undefined && g.turn - s.aid < AID_COOLDOWN) return `Ya te ayudó hace poco: vuelve a pedir en ${AID_COOLDOWN - (g.turn - s.aid)} turnos.`;
-  if ((s.favor ?? 0) < 40) return 'Su favor es demasiado tibio (necesita 40): regálale oro primero.';
-  if (!llamaSystems(g).length) return 'La Legión ya no tiene mundos de donde sacar nada.';
+  if (s.aid !== undefined && g.turn - s.aid < AID_COOLDOWN)
+    return L(`Ya te ayudó hace poco: vuelve a pedir en ${AID_COOLDOWN - (g.turn - s.aid)} turnos.`, `She already aided you recently: ask again in ${AID_COOLDOWN - (g.turn - s.aid)} turns.`);
+  if ((s.favor ?? 0) < 40) return L('Su favor es demasiado tibio (necesita 40): regálale oro primero.', 'Her favor is too lukewarm (needs 40): gift her gold first.');
+  if (!llamaSystems(g).length) return L('La Legión ya no tiene mundos de donde sacar nada.', 'The Legion has no worlds left to draw supplies from.');
   return null;
 }
 /** Pide suministros de guerra a la aliada (cuesta favor). */
 export function askAid(): { err?: string; got?: string } {
   const g = gstate();
-  if (!g) return { err: 'No hay cruzada.' };
+  if (!g) return { err: L('No hay cruzada.', 'No active crusade.') };
   const why = aidBlock(g);
   if (why) return { err: why };
   const s = st(g);
@@ -223,14 +280,21 @@ export function askAid(): { err?: string; got?: string } {
   g.res.explosivos = (g.res.explosivos ?? 0) + Math.round(n / 2);
   s.favor = Math.max(0, (s.favor ?? 50) - 15);
   s.aid = g.turn;
-  const got = `${n.toLocaleString('es-ES')} de armas y ${Math.round(n / 2).toLocaleString('es-ES')} de explosivos`;
-  s.chat!.push({ who: 'ella', text: `«Toma ${got}. No me hagas lamentarlo, Rey.»`, turn: g.turn });
-  log(g, 'sistema', `🔥 La Llama Negra envía ayuda: ${got}.`);
+  const loc = getLang() === 'en' ? 'en-US' : 'es-ES';
+  const got = L(
+    `${n.toLocaleString(loc)} de armas y ${Math.round(n / 2).toLocaleString(loc)} de explosivos`,
+    `${n.toLocaleString(loc)} weapons and ${Math.round(n / 2).toLocaleString(loc)} explosives`,
+  );
+  s.chat!.push({ who: 'ella', text: L(`«Toma ${got}. No me hagas lamentarlo, Rey.»`, `"Take ${got}. Do not make me regret it, King."`), turn: g.turn });
+  log(g, 'sistema', L(`🔥 La Llama Negra envía ayuda: ${got}.`, `🔥 The Black Flame sends aid: ${got}.`));
   save();
   return { got };
 }
-const PERSONA =
-  "Eres la Señora de la Pira Vhorska, señora de la guerra de la Legión de la Llama Negra, una banda del Caos aliada del Rey Anarquista (el jugador) en Warhammer 40.000. Orgullosa, ardiente, teatral y leal a su manera: respetas la fuerza y desprecias la debilidad, odias al Imperio y a los t'au, y ves a los orkos como bestias útiles. Hablas en español de España, con frases cortas y poderosas, imágenes de fuego y ceniza. Das consejos militares concretos basándote en los datos que recibes. Nunca rompes el personaje.";
+const persona = () =>
+  L(
+    "Eres la Señora de la Pira Vhorska, señora de la guerra de la Legión de la Llama Negra, una banda del Caos aliada del Rey Anarquista (el jugador) en Warhammer 40.000. Orgullosa, ardiente, teatral y leal a su manera: respetas la fuerza y desprecias la debilidad, odias al Imperio y a los t'au, y ves a los orkos como bestias útiles. Hablas en español de España, con frases cortas y poderosas, imágenes de fuego y ceniza. Das consejos militares concretos basándote en los datos que recibes. Nunca rompes el personaje.",
+    "You are Pyre-Mistress Vhorska, warlord of the Black Flame Legion, a Chaos warband allied to the Anarchist King (the player) in Warhammer 40,000. Proud, fierce, theatrical, and loyal in your fashion: you respect strength and despise weakness, hate the Imperium and the T'au, and view Orks as useful beasts. Speak in crisp, powerful English with imagery of fire and ash. Give concrete military advice based on the data you receive. Never break character.",
+  );
 async function ask(system: string, user: unknown): Promise<Record<string, unknown> | null> {
   try {
     const r = await fetch('/api/cogitador', {
@@ -250,17 +314,22 @@ export async function talkLlama(text: string, context: unknown): Promise<string 
   const g0 = gstate();
   if (!g0) return null;
   const s0 = st(g0);
-  if (s0.closed === g0.turn) return `«${LLAMA_LEADER} ha cerrado el canal. Hablaremos el próximo turno, Rey.»`;
+  if (s0.closed === g0.turn) return L(`«${llamaLeader()} ha cerrado el canal. Hablaremos el próximo turno, Rey.»`, `"${llamaLeader()} has closed the channel. We will speak next turn, King."`);
   s0.chat!.push({ who: 'tu', text: text.slice(0, 400), turn: g0.turn });
   save();
   const j = await ask(
-    `${PERSONA} Responde SOLO con JSON: {"texto": "tu respuesta (máximo 70 palabras)", "favor": número entre -5 y 5 según te haya agradado o molestado (las trivialidades y la insistencia te aburren), "recuerdo": "", "cerrar": false}. ${MEM_PROMPT} ${CLOSE_PROMPT}`,
+    `${persona()} ${L(
+      'Responde SOLO con JSON: {"texto": "tu respuesta (máximo 70 palabras)", "favor": número entre -5 y 5 según te haya agradado o molestado (las trivialidades y la insistencia te aburren), "recuerdo": "", "cerrar": false}.',
+      'Reply ONLY with JSON (keep all JSON keys in Spanish, write "texto" and "recuerdo" in English): {"texto": "your reply (max 70 words)", "favor": number from -5 to 5 depending on whether you were pleased or annoyed (trivialities and pestering bore you), "recuerdo": "", "cerrar": false}.',
+    )} ${MEM_PROMPT} ${CLOSE_PROMPT}`,
     { vinculo_0_100: s0.bond?.depth ?? 0, lo_que_sabes_del_rey: s0.mem ?? [], historial: s0.chat!.slice(-8), tu_favor_hacia_el_rey: s0.favor, tus_mundos: llamaSystems(g0).length, situacion: context },
   );
   const g = gstate();
   if (!g) return null;
   const s = st(g);
-  const out = j?.texto ? String(j.texto).slice(0, 600) : '«La vox chisporrotea… Habla luego, Rey: la disformidad ruge entre nosotros.»';
+  const out = j?.texto
+    ? String(j.texto).slice(0, 600)
+    : L('«La vox chisporrotea… Habla luego, Rey: la disformidad ruge entre nosotros.»', '"The vox crackles… Speak later, King: the warp roars between us."');
   const pen = trivialPenalty((s.bond ??= freshBond()), text, g.turn);
   s.favor = Math.max(0, Math.min(100, (s.favor ?? 50) + settle(s.bond, (Number(j?.favor) || 0) + pen.pen, 5)));
   s.mem = remember(s.mem, j?.recuerdo);

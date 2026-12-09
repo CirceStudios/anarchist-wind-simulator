@@ -2,6 +2,7 @@
 // Si aún no existe, se ve un hueco provisional con su emoji y «📷» (o solo el emoji, en los iconos pequeños).
 // Cada clave se busca una sola vez por sesión: las que faltan no vuelven a pedirse.
 import { useEffect, useState, type ReactNode } from 'react';
+import { L } from '../i18n';
 
 export type FotoDir = 'unidades' | 'naves' | 'edificios' | 'defensas' | 'modulos' | 'planetas' | 'retratos' | 'recursos';
 const base = import.meta.env.BASE_URL;
@@ -83,7 +84,7 @@ export default function Foto({
   return (
     <div
       className={`${className} ${shape} relative flex shrink-0 flex-col items-center justify-center overflow-hidden border border-dashed border-red-500/40 bg-black/50 text-center`}
-      title={`Foto provisional · pon la imagen en ${fotoPath(dir, k)}`}
+      title={L(`Foto provisional · pon la imagen en ${fotoPath(dir, k)}`, `Placeholder photo · place image at ${fotoPath(dir, k)}`)}
     >
       <span className="leading-none">{sign ?? <span className="font-display font-bold text-red-300">{ini}</span>}</span>
       {label && <span className="absolute bottom-0 right-0.5 text-[8px] leading-none opacity-50">📷</span>}
@@ -92,9 +93,11 @@ export default function Foto({
 }
 
 /** Todas las claves que el juego busca, por carpeta (para la Galería). */
-export const FOTO_KEYS: Record<FotoDir, { title: string; keys: string[] }> = {
+export const FOTO_KEYS: Record<FotoDir, { readonly title: string; keys: string[] }> = {
   unidades: {
-    title: 'Unidades',
+    get title() {
+      return L('Unidades', 'Units');
+    },
     keys: [
       'master_of_executions',
       'master_of_possession',
@@ -126,7 +129,9 @@ export const FOTO_KEYS: Record<FotoDir, { title: string; keys: string[] }> = {
     ],
   },
   naves: {
-    title: 'Naves',
+    get title() {
+      return L('Naves', 'Ships');
+    },
     keys: [
       'carguero',
       'granCarguero',
@@ -148,7 +153,9 @@ export const FOTO_KEYS: Record<FotoDir, { title: string; keys: string[] }> = {
     ],
   },
   edificios: {
-    title: 'Edificios',
+    get title() {
+      return L('Edificios', 'Buildings');
+    },
     keys: [
       'colonia',
       'silo',
@@ -182,17 +189,36 @@ export const FOTO_KEYS: Record<FotoDir, { title: string; keys: string[] }> = {
       'slaanesh',
     ],
   },
-  defensas: { title: 'Guarnición y logística', keys: ['bunker', 'antiaerea', 'escudo', 'minas', 'puesto', 'atalaya', 'ruinas', 'punto', 'chatarra'] },
-  modulos: { title: 'Módulos navales', keys: ['laser', 'cinetico', 'misiles', 'abordaje', 'escudo', 'blindaje'] },
+  defensas: {
+    get title() {
+      return L('Guarnición y logística', 'Garrison & Logistics');
+    },
+    keys: ['bunker', 'antiaerea', 'escudo', 'minas', 'puesto', 'atalaya', 'ruinas', 'punto', 'chatarra'],
+  },
+  modulos: {
+    get title() {
+      return L('Módulos navales', 'Naval Modules');
+    },
+    keys: ['laser', 'cinetico', 'misiles', 'abordaje', 'escudo', 'blindaje'],
+  },
   planetas: {
-    title: 'Planetas',
+    get title() {
+      return L('Planetas', 'Planets');
+    },
     keys: ['colmena', 'forja', 'agricola', 'minero', 'oceanico', 'helado', 'desertico', 'volcanico', 'toxico', 'jardin', 'muerto', 'tumba', 'gaseoso', 'asteroides', 'estacion_cuerpo', 'anomalia'],
   },
   retratos: {
-    title: 'Retratos',
+    get title() {
+      return L('Retratos', 'Portraits');
+    },
     keys: ['imperio', 'tau', 'orkos', 'llama', 'morvax', 'rey', 'cogitadora', 'circe', 'varn', 'brandt', 'austral', 'khorne_dios', 'tzeentch_dios', 'nurgle_dios', 'slaanesh_dios'],
   },
-  recursos: { title: 'Recursos', keys: ['ceramita', 'alimentos', 'agua', 'bienes', 'armas', 'explosivos', 'oro', 'diamantes', 'adamantium', 'materia'] },
+  recursos: {
+    get title() {
+      return L('Recursos', 'Resources');
+    },
+    keys: ['ceramita', 'alimentos', 'agua', 'bienes', 'armas', 'explosivos', 'oro', 'diamantes', 'adamantium', 'materia'],
+  },
 };
 
 /** Insignia SVG con la foto de una nave (círculo con aro de color). Si aún no hay foto, dibuja `fallback`. */

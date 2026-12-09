@@ -38,6 +38,7 @@ import {
 } from './tecnologia';
 import { fl, shipCount, type ShipCls } from './flotas';
 import { network, instOf } from './economia';
+import { getLang, L } from '../../i18n';
 
 type Bag = Partial<Record<GRes, number>>;
 export type Branch = Rama;
@@ -50,14 +51,14 @@ export const techById = new Proxy({} as Record<string, Tech>, { get: (_, id: str
 /** Efectos posibles de las tecnologías únicas y de los dilemas (lista cerrada: lo que DeepSeek no puede inventar). */
 export type UEffect = 'produccion' | 'casco' | 'velo' | 'voluntarios' | 'velocidad' | 'conocimiento' | 'tierra' | 'bodega';
 export const UEFFECT: Record<UEffect, { text: (v: number) => string; max: number }> = {
-  produccion: { text: (v) => `+${v} % a toda la producción`, max: 15 },
-  casco: { text: (v) => `+${v} % de casco en combate naval`, max: 20 },
-  velo: { text: (v) => `la Amenaza baja ${v} más por turno`, max: 2 },
-  voluntarios: { text: (v) => `+${v} voluntarios por turno`, max: 4 },
-  velocidad: { text: (v) => `+${v} % de velocidad de las flotas`, max: 20 },
-  conocimiento: { text: (v) => `+${v} % de conocimiento`, max: 40 },
-  tierra: { text: (v) => `+${v} % en las batallas al instante`, max: 15 },
-  bodega: { text: (v) => `+${v} % de bodega`, max: 30 },
+  produccion: { text: (v) => L(`+${v} % a toda la producción`, `+${v}% to all production`), max: 15 },
+  casco: { text: (v) => L(`+${v} % de casco en combate naval`, `+${v}% hull in naval combat`), max: 20 },
+  velo: { text: (v) => L(`la Amenaza baja ${v} más por turno`, `Threat drops ${v} more per turn`), max: 2 },
+  voluntarios: { text: (v) => L(`+${v} voluntarios por turno`, `+${v} volunteers per turn`), max: 4 },
+  velocidad: { text: (v) => L(`+${v} % de velocidad de las flotas`, `+${v}% fleet speed`), max: 20 },
+  conocimiento: { text: (v) => L(`+${v} % de conocimiento`, `+${v}% knowledge`), max: 40 },
+  tierra: { text: (v) => L(`+${v} % en las batallas al instante`, `+${v}% in instant ground battles`), max: 15 },
+  bodega: { text: (v) => L(`+${v} % de bodega`, `+${v}% cargo capacity`), max: 30 },
 };
 export interface Unique {
   name: string;
@@ -74,12 +75,12 @@ export interface MinorGod {
   color: string;
 }
 export const MINOR_GODS: MinorGod[] = [
-  { id: 'vharul', name: 'Vharul, el Que Susurra en las Rutas', domain: 'los caminos ocultos y los contrabandistas', wants: 'secretos y rutas nuevas', color: '#a78bfa' },
-  { id: 'ossiara', name: 'Ossiara de las Mil Bocas', domain: 'el hambre y la abundancia', wants: 'banquetes y sacrificios de grano', color: '#f472b6' },
-  { id: 'kethrax', name: 'Kethrax, Herrero del Vacío', domain: 'el metal que canta y las naves', wants: 'adamantium y naves rotas', color: '#fb923c' },
-  { id: 'lumen', name: 'La Llama Sin Nombre', domain: 'la memoria de los mundos muertos', wants: 'conocimiento y ruinas', color: '#facc15' },
-  { id: 'mordrae', name: 'Mordrae, Madre de las Tormentas', domain: 'las tormentas disformes', wants: 'caos y naves perdidas', color: '#38bdf8' },
-  { id: 'sennach', name: 'Sennach el Encadenado', domain: 'las cadenas rotas y los esclavos liberados', wants: 'que liberes mundos', color: '#ef4444' },
+  { id: 'vharul', get name() { return L('Vharul, el Que Susurra en las Rutas', 'Vharul, Whisperer in the Lanes'); }, get domain() { return L('los caminos ocultos y los contrabandistas', 'hidden paths and smugglers'); }, get wants() { return L('secretos y rutas nuevas', 'secrets and uncharted routes'); }, color: '#a78bfa' },
+  { id: 'ossiara', get name() { return L('Ossiara de las Mil Bocas', 'Ossiara of the Thousand Mouths'); }, get domain() { return L('el hambre y la abundancia', 'hunger and abundance'); }, get wants() { return L('banquetes y sacrificios de grano', 'feasts and grain sacrifices'); }, color: '#f472b6' },
+  { id: 'kethrax', get name() { return L('Kethrax, Herrero del Vacío', 'Kethrax, Smith of the Void'); }, get domain() { return L('el metal que canta y las naves', 'singing metal and voidships'); }, get wants() { return L('adamantium y naves rotas', 'adamantium and broken hulls'); }, color: '#fb923c' },
+  { id: 'lumen', get name() { return L('La Llama Sin Nombre', 'The Nameless Flame'); }, get domain() { return L('la memoria de los mundos muertos', 'the memory of dead worlds'); }, get wants() { return L('conocimiento y ruinas', 'knowledge and ruins'); }, color: '#facc15' },
+  { id: 'mordrae', get name() { return L('Mordrae, Madre de las Tormentas', 'Mordrae, Mother of Storms'); }, get domain() { return L('las tormentas disformes', 'Warp storms'); }, get wants() { return L('caos y naves perdidas', 'chaos and lost vessels'); }, color: '#38bdf8' },
+  { id: 'sennach', get name() { return L('Sennach el Encadenado', 'Sennach the Chained'); }, get domain() { return L('las cadenas rotas y los esclavos liberados', 'broken chains and freed slaves'); }, get wants() { return L('que liberes mundos', 'you to liberate worlds'); }, color: '#ef4444' },
 ];
 export interface Option {
   label: string;
@@ -197,19 +198,19 @@ export const techCost = (t: Tech, g: GState | null = gstate()) => Math.round(t.c
 export function researchBlock(g: GState, id: string): string | null {
   const t = techDef(id, g);
   const e = emp(g);
-  if (!t) return 'No existe.';
-  if (e.techs.includes(id)) return 'Ya la tienes.';
-  if (e.goal === id) return 'Ya está en curso.';
-  if (t.minTurn && g.turn < t.minTurn) return `No antes del turno ${t.minTurn}.`;
+  if (!t) return L('No existe.', 'Does not exist.');
+  if (e.techs.includes(id)) return L('Ya la tienes.', 'Already researched.');
+  if (e.goal === id) return L('Ya está en curso.', 'Already in progress.');
+  if (t.minTurn && g.turn < t.minTurn) return L(`No antes del turno ${t.minTurn}.`, `Not before turn ${t.minTurn}.`);
   const miss = t.prereq.filter((p) => !e.techs.includes(p));
-  if (miss.length) return `Primero: ${miss.map((p) => techDef(p, g)?.name ?? p).join(', ')}.`;
-  if (!canPay(g, t.coste.recursos)) return `Para empezarla hacen falta ${bagText(t.coste.recursos)} en Roca Negra.`;
+  if (miss.length) return L(`Primero: ${miss.map((p) => techDef(p, g)?.name ?? p).join(', ')}.`, `Requires first: ${miss.map((p) => techDef(p, g)?.name ?? p).join(', ')}.`);
+  if (!canPay(g, t.coste.recursos)) return L(`Para empezarla hacen falta ${bagText(t.coste.recursos)} en Roca Negra.`, `Starting it requires ${bagText(t.coste.recursos)} at Black Rock.`);
   return null;
 }
 /** Elige la investigación en curso (paga sus recursos al empezar). Si cambias a mitad, conservas la mitad de los puntos y pierdes lo pagado. */
 export function research(id: string): string | null {
   const g = gstate();
-  if (!g) return 'No hay cruzada.';
+  if (!g) return L('No hay cruzada.', 'No active crusade.');
   const why = researchBlock(g, id);
   if (why) return why;
   const e = emp(g);
@@ -219,7 +220,7 @@ export function research(id: string): string | null {
   e.goal = id;
   e.prog ??= 0;
   e.since = g.turn;
-  log(g, 'sistema', `🔮 Investigación en curso: ${t.name}.`);
+  log(g, 'sistema', L(`🔮 Investigación en curso: ${t.name}.`, `🔮 Research started: ${t.name}.`));
   save();
   return null;
 }
@@ -258,9 +259,12 @@ export function empireoTurn(g: GState): string[] {
       e.prog = 0;
       const use = goal.usos.filter((u) => u.tipo !== 'regla');
       notes.push(
-        `🔮 Investigación completada: ${goal.name}. ${goal.text}${use.length ? ` Ya puedes usarla: ${use.map((u) => `${USO_TIPOS[u.tipo]} «${u.nombre}»`).join(', ')}.` : ''} Elige la siguiente en el Empíreo.`,
+        L(
+          `🔮 Investigación completada: ${goal.name}. ${goal.text}${use.length ? ` Ya puedes usarla: ${use.map((u) => `${USO_TIPOS[u.tipo]} «${u.nombre}»`).join(', ')}.` : ''} Elige la siguiente en el Empíreo.`,
+          `🔮 Research complete: ${goal.name}. ${goal.text}${use.length ? ` Now available: ${use.map((u) => `${USO_TIPOS[u.tipo]} "${u.nombre}"`).join(', ')}.` : ''} Pick the next one in the Empyrean.`,
+        ),
       );
-      log(g, 'sistema', `🔮 Investigada: ${goal.name}.`);
+      log(g, 'sistema', L(`🔮 Investigada: ${goal.name}.`, `🔮 Researched: ${goal.name}.`));
     }
   } else {
     e.goal = undefined;
@@ -276,19 +280,24 @@ export function empireoTurn(g: GState): string[] {
     for (const ch of f.at) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
     const god = h % 100 < 45 ? MINOR_GODS[h % MINOR_GODS.length].id : undefined;
     e.findings.push({ id: `h${g.turn}-${f.at}`, sys: f.at, phen: an.phenomenon, turn: g.turn, god });
-    notes.push(`🔭 La nave científica de ${f.name} hace un hallazgo en ${gal.byId[f.at].name} (${PHENOMENA[an.phenomenon].name})${god ? '. Algo te observa desde el otro lado.' : '.'}`);
-    log(g, 'sistema', `🔭 Hallazgo en ${gal.byId[f.at].name}.`);
+    notes.push(
+      L(
+        `🔭 La nave científica de ${f.name} hace un hallazgo en ${gal.byId[f.at].name} (${PHENOMENA[an.phenomenon].name})${god ? '. Algo te observa desde el otro lado.' : '.'}`,
+        `🔭 ${f.name}’s science ship makes a discovery at ${gal.byId[f.at].name} (${PHENOMENA[an.phenomenon].name})${god ? '. Something watches from the other side.' : '.'}`,
+      ),
+    );
+    log(g, 'sistema', L(`🔭 Hallazgo en ${gal.byId[f.at].name}.`, `🔭 Discovery at ${gal.byId[f.at].name}.`));
   }
   // revelaciones
   while (e.revelations < REVELATIONS.length && e.total >= REVELATIONS[e.revelations]) {
     e.revelations += 1;
-    notes.push('✨ El Empíreo se abre: hay una REVELACIÓN esperándote (menú Empíreo).');
+    notes.push(L('✨ El Empíreo se abre: hay una REVELACIÓN esperándote (menú Empíreo).', '✨ The Empyrean parts: a REVELATION awaits you (Empyrean menu).'));
   }
   // las facciones enemigas avanzan: con el tiempo y con tu Amenaza
   if (g.turn % 40 === 0)
     for (const k of ['imperio', 'tau', 'orkos'] as const) {
       e.foe[k] += 1 + (k === 'imperio' && g.threat >= 20 ? 1 : 0);
-      if (k === 'imperio') notes.push(`⚙ Los Adeptus Mechanicus refuerzan al Imperio: nivel tecnológico ${e.foe[k]}.`);
+      if (k === 'imperio') notes.push(L(`⚙ Los Adeptus Mechanicus refuerzan al Imperio: nivel tecnológico ${e.foe[k]}.`, `⚙ The Adeptus Mechanicus reinforces the Imperium: tech level ${e.foe[k]}.`));
     }
   return notes;
 }
@@ -315,53 +324,68 @@ const clip = (s: unknown, n: number) =>
     .slice(0, n);
 const num = (v: unknown, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(Number(v) || 0)));
 
-const UNIQUE_SYSTEM = `Eres el EMPÍREO, la disformidad de Warhammer 40.000, revelando una tecnología ÚNICA e irrepetible a The Anarchist Wind, una legión de Marines del Caos anarquistas que libera mundos del Imperio, los T'au y los orkos. Inventa una tecnología original, con nombre evocador y una leyenda breve (2 frases) que mezcle ciencia arcana, disformidad y anarquismo. Elige su efecto SOLO de esta lista: produccion, casco, velo, voluntarios, velocidad, conocimiento, tierra, bodega. Tenla en cuenta: el estado de la cruzada que te pasan y las tecnologías únicas que ya existen (no repitas efecto si puedes evitarlo). Nunca uses nombres reales. Español.
+const uniqueSystem = () =>
+  getLang() === 'en'
+    ? `You are the EMPYREAN, the Warp of Warhammer 40,000, revealing a UNIQUE, unrepeatable technology to The Anarchist Wind, an anarchist Chaos Space Marine warband liberating worlds from the Imperium, T'au, and Orks. Invent an original technology with an evocative name and a short lore blurb (2 sentences) blending arcane science, the Warp, and anarchism. Pick its effect ONLY from this list: produccion, casco, velo, voluntarios, velocidad, conocimiento, tierra, bodega. Consider the crusade state and already-revealed unique technologies (avoid repeating effects if possible). Never use real-world names. Write values in English.
+Reply ONLY with JSON: {"nombre":"...","leyenda":"...","efecto":"one from the list"}`
+    : `Eres el EMPÍREO, la disformidad de Warhammer 40.000, revelando una tecnología ÚNICA e irrepetible a The Anarchist Wind, una legión de Marines del Caos anarquistas que libera mundos del Imperio, los T'au y los orkos. Inventa una tecnología original, con nombre evocador y una leyenda breve (2 frases) que mezcle ciencia arcana, disformidad y anarquismo. Elige su efecto SOLO de esta lista: produccion, casco, velo, voluntarios, velocidad, conocimiento, tierra, bodega. Tenla en cuenta: el estado de la cruzada que te pasan y las tecnologías únicas que ya existen (no repitas efecto si puedes evitarlo). Nunca uses nombres reales. Español.
 Responde SOLO con JSON: {"nombre":"...","leyenda":"...","efecto":"una de la lista"}`;
-const FALLBACK_UNIQUE: { nombre: string; leyenda: string; efecto: UEffect }[] = [
-  { nombre: 'El Telar de las Asambleas', leyenda: 'Un cogitador que teje las decisiones de mil comunas en un solo pulso. Nadie manda; todo funciona.', efecto: 'produccion' },
-  { nombre: 'Casco de Hueso Cantor', leyenda: 'Aleación crecida en la disformidad que se cierra sobre sus heridas entonando himnos prohibidos.', efecto: 'casco' },
-  { nombre: 'El Silencio de Vharul', leyenda: 'Las naves aprenden a no existir para los augures imperiales. Solo un murmullo en los registros.', efecto: 'velo' },
-  { nombre: 'La Llamada de las Cadenas Rotas', leyenda: 'Una onda psíquica que despierta a los oprimidos en mil mundos. Vienen sin que nadie les llame.', efecto: 'voluntarios' },
-  { nombre: 'Velas de Tormenta', leyenda: 'Las corrientes del Empíreo empujan a quien no tiene amo. La tiranía, siempre a contraviento.', efecto: 'velocidad' },
+const fallbackUniques = (): { nombre: string; leyenda: string; efecto: UEffect }[] => [
+  { nombre: L('El Telar de las Asambleas', 'The Loom of Assemblies'), leyenda: L('Un cogitador que teje las decisiones de mil comunas en un solo pulso. Nadie manda; todo funciona.', 'A cogitator weaving the decisions of a thousand communes into a single pulse. No one rules; everything works.'), efecto: 'produccion' },
+  { nombre: L('Casco de Hueso Cantor', 'Singing-Bone Hull'), leyenda: L('Aleación crecida en la disformidad que se cierra sobre sus heridas entonando himnos prohibidos.', 'Warp-grown alloy that seals over its wounds while chanting forbidden hymns.'), efecto: 'casco' },
+  { nombre: L('El Silencio de Vharul', 'The Silence of Vharul'), leyenda: L('Las naves aprenden a no existir para los augures imperiales. Solo un murmullo en los registros.', 'Ships learn not to exist to Imperial augurs. Only a whisper in the logs.'), efecto: 'velo' },
+  { nombre: L('La Llamada de las Cadenas Rotas', 'Call of the Broken Chains'), leyenda: L('Una onda psíquica que despierta a los oprimidos en mil mundos. Vienen sin que nadie les llame.', 'A psychic wave waking the oppressed across a thousand worlds. They come unbidden.'), efecto: 'voluntarios' },
+  { nombre: L('Velas de Tormenta', 'Storm Sails'), leyenda: L('Las corrientes del Empíreo empujan a quien no tiene amo. La tiranía, siempre a contraviento.', 'The currents of the Empyrean carry those without masters. Tyranny forever sails into a headwind.'), efecto: 'velocidad' },
 ];
 /** Revela una tecnología única (DeepSeek). Devuelve la tecnología o un error. */
 export async function reveal(snapshot: unknown): Promise<Unique | string> {
   const g0 = gstate();
-  if (!g0) return 'No hay cruzada.';
-  if (pendingRevelations(g0) <= 0) return 'No hay revelaciones pendientes.';
-  if (emp(g0).unique.length >= MAX_UNIQUE) return 'El Empíreo ya ha dicho todo lo que tenía que decir.';
+  if (!g0) return L('No hay cruzada.', 'No active crusade.');
+  if (pendingRevelations(g0) <= 0) return L('No hay revelaciones pendientes.', 'No revelations pending.');
+  if (emp(g0).unique.length >= MAX_UNIQUE) return L('El Empíreo ya ha dicho todo lo que tenía que decir.', 'The Empyrean has already spoken all it had to say.');
   const existing = emp(g0).unique.map((u) => ({ nombre: u.name, efecto: u.effect }));
-  const r = await ask(UNIQUE_SYSTEM, { estado: snapshot, ya_reveladas: existing });
+  const r = await ask(uniqueSystem(), { estado: snapshot, ya_reveladas: existing });
   const g = gstate();
-  if (!g || pendingRevelations(g) <= 0) return 'No hay revelaciones pendientes.';
-  const fb = FALLBACK_UNIQUE[emp(g).unique.length % FALLBACK_UNIQUE.length];
+  if (!g || pendingRevelations(g) <= 0) return L('No hay revelaciones pendientes.', 'No revelations pending.');
+  const fbs = fallbackUniques();
+  const fb = fbs[emp(g).unique.length % fbs.length];
   const eff = (r && (Object.keys(UEFFECT) as UEffect[]).includes(r.efecto as UEffect) ? r.efecto : fb.efecto) as UEffect;
   const u: Unique = { name: clip(r?.nombre, 60) || fb.nombre, text: clip(r?.leyenda, 300) || fb.leyenda, effect: eff, value: UEFFECT[eff].max, turn: g.turn };
   emp(g).unique.push(u);
-  log(g, 'sistema', `✨ Revelación: ${u.name} (${UEFFECT[eff].text(u.value)}).`);
+  log(g, 'sistema', L(`✨ Revelación: ${u.name} (${UEFFECT[eff].text(u.value)}).`, `✨ Revelation: ${u.name} (${UEFFECT[eff].text(u.value)}).`));
   save();
   return u;
 }
 
-const MISSION_SYSTEM = `Eres el narrador de la Gran Cruzada de The Anarchist Wind (Marines del Caos anarquistas, Warhammer 40.000). Una nave científica ha hecho un hallazgo en un fenómeno de la disformidad. Escribe una misión secundaria breve con un DILEMA moral o estratégico interesante (nada de opciones obvias): un título, una situación (3 o 4 frases, tono grimdark, con ironía) y 2 o 3 opciones. Si te pasan un Dios Menor, inclúyelo: quiere algo y ofrece algo. Cada opción tiene consecuencias SOLO de esta lista, con números pequeños: recursos (ceramita, alimentos, agua, armas, explosivos, oro, diamantes, adamantium, materia; entre -30 y +40 cada uno), conocimiento (-20..+40), amenaza (-5..+8), mano_de_obra (-5..+8), favor (del Dios Menor, -3..+3) y nave (opcional: corbeta, destructor o cientifica). Ninguna opción debe ser gratis: lo bueno cuesta algo. Nunca uses nombres reales. Español.
+const missionSystem = () =>
+  getLang() === 'en'
+    ? `You are the narrator of the Great Crusade of The Anarchist Wind (anarchist Chaos Space Marines, Warhammer 40,000). A science ship made a discovery inside a Warp phenomenon. Write a short side mission with an intriguing moral or strategic DILEMMA (no obvious choices): a title, a situation (3-4 sentences, grimdark tone with dry irony), and 2-3 choices. If a Minor God is provided, weave them in: they want something and offer something. Each choice has consequences ONLY from this list, with small numbers: recursos (ceramita, alimentos, agua, armas, explosivos, oro, diamantes, adamantium, materia; -30..+40 each), conocimiento (-20..+40), amenaza (-5..+8), mano_de_obra (-5..+8), favor (of the Minor God, -3..+3), and nave (optional: corbeta, destructor, or cientifica). Nothing should be free: good gains carry a cost. Never use real-world names. Write user-facing text in English, keeping the JSON keys exact.
+Reply ONLY with JSON: {"titulo":"...","texto":"...","opciones":[{"etiqueta":"...","consecuencia":"what happens, 1 sentence","recursos":{"oro":10},"conocimiento":0,"amenaza":0,"mano_de_obra":0,"favor":0,"nave":null}]}`
+    : `Eres el narrador de la Gran Cruzada de The Anarchist Wind (Marines del Caos anarquistas, Warhammer 40.000). Una nave científica ha hecho un hallazgo en un fenómeno de la disformidad. Escribe una misión secundaria breve con un DILEMA moral o estratégico interesante (nada de opciones obvias): un título, una situación (3 o 4 frases, tono grimdark, con ironía) y 2 o 3 opciones. Si te pasan un Dios Menor, inclúyelo: quiere algo y ofrece algo. Cada opción tiene consecuencias SOLO de esta lista, con números pequeños: recursos (ceramita, alimentos, agua, armas, explosivos, oro, diamantes, adamantium, materia; entre -30 y +40 cada uno), conocimiento (-20..+40), amenaza (-5..+8), mano_de_obra (-5..+8), favor (del Dios Menor, -3..+3) y nave (opcional: corbeta, destructor o cientifica). Ninguna opción debe ser gratis: lo bueno cuesta algo. Nunca uses nombres reales. Español.
 Responde SOLO con JSON: {"titulo":"...","texto":"...","opciones":[{"etiqueta":"...","consecuencia":"lo que pasa, 1 frase","recursos":{"oro":10},"conocimiento":0,"amenaza":0,"mano_de_obra":0,"favor":0,"nave":null}]}`;
 function fallbackMission(f: Finding, god?: MinorGod): Finding['mission'] {
   const where = PHENOMENA[f.phen].name.toLowerCase();
   return god
     ? {
-        title: `La voz en la ${where}`,
-        text: `${god.name}, señor de ${god.domain}, se asoma desde la ${where}. Ofrece un don a cambio de ${god.wants}. Los tripulantes ya sueñan con su voz.`,
+        title: L(`La voz en la ${where}`, `The voice in the ${where}`),
+        text: L(
+          `${god.name}, señor de ${god.domain}, se asoma desde la ${where}. Ofrece un don a cambio de ${god.wants}. Los tripulantes ya sueñan con su voz.`,
+          `${god.name}, master of ${god.domain}, peers out from the ${where}, offering a boon in exchange for ${god.wants}. The crew already dreams of their voice.`,
+        ),
         options: [
-          { label: 'Aceptar el trato', res: x100({ materia: 10, oro: -15 }), research: 25, favor: 2, threat: 1, text: 'El dios sonríe con demasiados dientes.' },
-          { label: 'Rechazarlo y sellar la grieta', research: 10, favor: -2, labor: -2 * ECO, text: 'Algunos tripulantes no despiertan del sueño.' },
+          { label: L('Aceptar el trato', 'Accept the bargain'), res: x100({ materia: 10, oro: -15 }), research: 25, favor: 2, threat: 1, text: L('El dios sonríe con demasiados dientes.', 'The god smiles with far too many teeth.') },
+          { label: L('Rechazarlo y sellar la grieta', 'Refuse and seal the rift'), research: 10, favor: -2, labor: -2 * ECO, text: L('Algunos tripulantes no despiertan del sueño.', 'Some crew members never wake from the dream.') },
         ],
       }
     : {
-        title: `Ecos en la ${where}`,
-        text: `Los sensores captan una estructura imposible dentro de la ${where}. Estudiarla a fondo exige tiempo, gente y riesgo; venderla, solo discreción.`,
+        title: L(`Ecos en la ${where}`, `Echoes in the ${where}`),
+        text: L(
+          `Los sensores captan una estructura imposible dentro de la ${where}. Estudiarla a fondo exige tiempo, gente y riesgo; venderla, solo discreción.`,
+          `Sensors detect an impossible structure inside the ${where}. Studying it closely demands time, crew, and risk; selling the coordinates takes only discretion.`,
+        ),
         options: [
-          { label: 'Estudiarla a fondo', research: 30, labor: -3 * ECO, text: 'Tres técnicos no vuelven a ser los mismos.' },
-          { label: 'Vender los datos a contrabandistas', res: x100({ oro: 25 }), threat: 2, text: 'El oro llega; los rumores, también.' },
+          { label: L('Estudiarla a fondo', 'Study it in depth'), research: 30, labor: -3 * ECO, text: L('Tres técnicos no vuelven a ser los mismos.', 'Three technicians are never quite the same again.') },
+          { label: L('Vender los datos a contrabandistas', 'Sell the data to smugglers'), res: x100({ oro: 25 }), threat: 2, text: L('El oro llega; los rumores, también.', 'The gold arrives; so do the rumors.') },
         ],
       };
 }
@@ -369,11 +393,11 @@ function fallbackMission(f: Finding, god?: MinorGod): Finding['mission'] {
 export async function investigate(id: string, snapshot: unknown): Promise<string | null> {
   const g0 = gstate();
   const f0 = g0 && emp(g0).findings.find((x) => x.id === id);
-  if (!g0 || !f0) return 'Ese hallazgo ya no está.';
+  if (!g0 || !f0) return L('Ese hallazgo ya no está.', 'That discovery is gone.');
   if (f0.mission) return null;
   const god = MINOR_GODS.find((x) => x.id === f0.god);
   const gal = galaxy(g0);
-  const r = await ask(MISSION_SYSTEM, {
+  const r = await ask(missionSystem(), {
     sistema: gal.byId[f0.sys].name,
     fenomeno: PHENOMENA[f0.phen].name,
     descripcion: PHENOMENA[f0.phen].text,
@@ -382,11 +406,11 @@ export async function investigate(id: string, snapshot: unknown): Promise<string
   });
   const g = gstate();
   const f = g && emp(g).findings.find((x) => x.id === id);
-  if (!g || !f) return 'Ese hallazgo ya no está.';
+  if (!g || !f) return L('Ese hallazgo ya no está.', 'That discovery is gone.');
   const opts = Array.isArray(r?.opciones) ? (r!.opciones as Record<string, unknown>[]).slice(0, 3) : [];
   if (r && opts.length >= 2) {
     f.mission = {
-      title: clip(r.titulo, 80) || 'Un hallazgo',
+      title: clip(r.titulo, 80) || L('Un hallazgo', 'A discovery'),
       text: clip(r.texto, 700),
       options: opts.map((o) => {
         const res: Bag = {};
@@ -394,7 +418,7 @@ export async function investigate(id: string, snapshot: unknown): Promise<string
         for (const k of GRES) if (rr[k] !== undefined) res[k] = num(rr[k], -30, 40) * ECO;
         const ship = ['corbeta', 'destructor', 'cientifica'].includes(String(o.nave)) ? (String(o.nave) as ShipCls) : undefined;
         return {
-          label: clip(o.etiqueta, 80) || 'Elegir',
+          label: clip(o.etiqueta, 80) || L('Elegir', 'Choose'),
           text: clip(o.consecuencia, 200),
           res,
           research: num(o.conocimiento, -20, 40),
@@ -430,9 +454,9 @@ export function choose(id: string, idx: number, addShip: (sys: string, cls: Ship
       .filter(([, v]) => v)
       .map(([k, v]) => `${(v ?? 0) > 0 ? '+' : ''}${v} ${GRES_INFO[k as GRes].sign}`),
     o.research ? `${o.research > 0 ? '+' : ''}${o.research} 🔮` : '',
-    o.threat ? `${o.threat > 0 ? '+' : ''}${o.threat} Amenaza` : '',
+    o.threat ? `${o.threat > 0 ? '+' : ''}${o.threat} ${L('Amenaza', 'Threat')}` : '',
     o.labor ? `${o.labor > 0 ? '+' : ''}${o.labor} 👥` : '',
-    f.god && o.favor ? `${o.favor > 0 ? '+' : ''}${o.favor} favor de ${MINOR_GODS.find((x) => x.id === f.god)?.name.split(',')[0]}` : '',
+    f.god && o.favor ? `${o.favor > 0 ? '+' : ''}${o.favor} ${L('favor de', 'favor with')} ${MINOR_GODS.find((x) => x.id === f.god)?.name.split(',')[0]}` : '',
     o.ship ? `+1 ${o.ship}` : '',
   ].filter(Boolean);
   if (parts.length) notes.push(parts.join(' · '));
@@ -444,11 +468,11 @@ export function choose(id: string, idx: number, addShip: (sys: string, cls: Ship
     if (fav >= 5) {
       e.gods[f.god] = 1;
       e.research += 40;
-      notes.push(`🎁 ${god.name} te bendice: +40 🔮.`);
+      notes.push(L(`🎁 ${god.name} te bendice: +40 🔮.`, `🎁 ${god.name} blesses you: +40 🔮.`));
     } else if (fav <= -4) {
       e.gods[f.god] = 0;
       g.threat += 4;
-      notes.push(`🩸 ${god.name} te maldice: tus rutas brillan en los augures imperiales (+4 Amenaza).`);
+      notes.push(L(`🩸 ${god.name} te maldice: tus rutas brillan en los augures imperiales (+4 Amenaza).`, `🩸 ${god.name} curses you: your lanes blaze on Imperial augurs (+4 Threat).`));
     }
   }
   log(g, 'sistema', notes[0]);
@@ -475,37 +499,38 @@ export const shipsWithScience = (g: GState) => fl(g).fleets.filter((f) => (f.shi
 /** Equipa una mejora de vehículos, una herramienta de trabajo o un arma nueva en todo el imperio (se paga una vez en Roca Negra). */
 export function equipBlock(g: GState, id: string): string | null {
   const u = equipable(g).find((x) => x.id === id);
-  if (!u) return 'Aún no está desbloqueada.';
-  if (isEquipped(g, id)) return 'Ya está equipada.';
-  return canPay(g, u.coste ?? {}) ? null : `Necesitas ${bagText(u.coste ?? {})} en Roca Negra.`;
+  if (!u) return L('Aún no está desbloqueada.', 'Not unlocked yet.');
+  if (isEquipped(g, id)) return L('Ya está equipada.', 'Already equipped.');
+  return canPay(g, u.coste ?? {}) ? null : L(`Necesitas ${bagText(u.coste ?? {})} en Roca Negra.`, `You need ${bagText(u.coste ?? {})} at Black Rock.`);
 }
 export function equip(id: string): string | null {
   const g = gstate();
-  if (!g) return 'No hay cruzada.';
+  if (!g) return L('No hay cruzada.', 'No active crusade.');
   const why = equipBlock(g, id);
   if (why) return why;
   const u = equipable(g).find((x) => x.id === id)!;
   pay(g, u.coste ?? {});
   tec(g).equipped.push(id);
-  log(g, 'sistema', `🔧 Equipado en todo el imperio: ${u.nombre}.`);
+  log(g, 'sistema', L(`🔧 Equipado en todo el imperio: ${u.nombre}.`, `🔧 Equipped empire-wide: ${u.nombre}.`));
   save();
   return null;
 }
 /** Asigna (o retira) una política en un sector: surte efecto tras unos turnos de asamblea. */
 export function assignPolicy(sys: string, id: string, on: boolean): string | null {
   const g = gstate();
-  if (!g) return 'No hay cruzada.';
+  if (!g) return L('No hay cruzada.', 'No active crusade.');
   const r = setPolicy(g, sys, id, on);
   if (r) return r;
   const u = usoById(g, id);
-  log(g, 'sistema', `⚖ ${on ? 'Política aprobada' : 'Política derogada'} en ${galaxy(g).byId[sys].name}: ${u?.nombre ?? id}.`);
+  log(g, 'sistema', `⚖ ${on ? L('Política aprobada', 'Policy enacted') : L('Política derogada', 'Policy repealed')} ${L('en', 'at')} ${galaxy(g).byId[sys].name}: ${u?.nombre ?? id}.`);
   save();
   return null;
 }
 export function forgeBlock(g: GState, tier: number): string | null {
-  if (tec(g).forged === g.turn) return 'La fragua ya ha trabajado este turno.';
-  if (tier > 1 && !allTechs(g).some((t) => t.tier === tier - 1 && emp(g).techs.includes(t.id))) return `Para forjar una de tier ${tier} necesitas haber investigado alguna de tier ${tier - 1}.`;
-  return canPay(g, forgeCost(tier)) ? null : `Encender la fragua cuesta ${bagText(forgeCost(tier))}.`;
+  if (tec(g).forged === g.turn) return L('La fragua ya ha trabajado este turno.', 'The forge has already worked this turn.');
+  if (tier > 1 && !allTechs(g).some((t) => t.tier === tier - 1 && emp(g).techs.includes(t.id)))
+    return L(`Para forjar una de tier ${tier} necesitas haber investigado alguna de tier ${tier - 1}.`, `To forge a tier ${tier} tech you must first research a tier ${tier - 1} tech.`);
+  return canPay(g, forgeCost(tier)) ? null : L(`Encender la fragua cuesta ${bagText(forgeCost(tier))}.`, `Lighting the forge costs ${bagText(forgeCost(tier))}.`);
 }
 export interface ForgeResult {
   def: TechDef;
@@ -515,25 +540,27 @@ export interface ForgeResult {
 /** Forja una tecnología nueva: DeepSeek rellena la plantilla, el validador la acota y entra en el árbol. Sin DeepSeek, la fragua local. */
 export async function forge(rama: Rama, tier: number, intent: string): Promise<ForgeResult | string> {
   const g = gstate();
-  if (!g) return 'No hay cruzada.';
+  if (!g) return L('No hay cruzada.', 'No active crusade.');
   const why = forgeBlock(g, tier);
   if (why) return why;
   pay(g, forgeCost(tier));
   tec(g).forged = g.turn;
   save();
-  const raw = await ask(FORGE_SYSTEM, forgeRequest(g, rama, tier, intent), 1200);
+  const raw = await ask(FORGE_SYSTEM(), forgeRequest(g, rama, tier, intent), 1200);
   let v = raw ? validateTech({ ...raw, rama, tier }, g) : null;
   let local = false;
   if (!v?.ok) {
     local = true;
-    const fixes = v ? [`DeepSeek no pasó la validación (${v.errors.join(' ')}): forja local.`] : ['DeepSeek no responde: forja local.'];
+    const fixes = v
+      ? [L(`DeepSeek no pasó la validación (${v.errors.join(' ')}): forja local.`, `DeepSeek failed validation (${v.errors.join(' ')}): local forge.`)]
+      : [L('DeepSeek no responde: forja local.', 'DeepSeek did not respond: local forge.')];
     v = validateTech(localForge(g, rama, tier), g);
     v.fixes = [...fixes, ...v.fixes];
     if (v.def) v.def.origen = 'forja';
   }
-  if (!v.ok || !v.def) return `La fragua se apaga sin resultado: ${v.errors.join(' ')}`;
+  if (!v.ok || !v.def) return L(`La fragua se apaga sin resultado: ${v.errors.join(' ')}`, `The forge goes cold with no result: ${v.errors.join(' ')}`);
   tec(g).custom.push(v.def);
-  log(g, 'sistema', `⚒ Forjada una tecnología nueva: ${v.def.name} (${RAMAS[rama].name}, tier ${tier}).`);
+  log(g, 'sistema', L(`⚒ Forjada una tecnología nueva: ${v.def.name} (${RAMAS[rama].name}, tier ${tier}).`, `⚒ Forged a new technology: ${v.def.name} (${RAMAS[rama].name}, tier ${tier}).`));
   save();
   return { def: v.def, fixes: v.fixes, local };
 }

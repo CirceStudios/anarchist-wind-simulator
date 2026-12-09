@@ -2,6 +2,7 @@
 // La lista acaba en la configuración de la partida (cfg.listaP / cfg.listaE), así que la grabación la conserva y las
 // repeticiones salen idénticas. Si DeepSeek no contesta o se equivoca, la lista se repara; si no tiene arreglo, se
 // juega la lista base.
+import { L } from '../i18n';
 import { CATALOGO, cuantas, etiquetaES, fichasDe, validarEquipo } from '../data/catalogo/catalogo';
 import { DESTACAMENTOS, destacamento, dpLista, FORMATOS, listaBase, maxCopias, mejoras, puedeLlevar, puntosLista, validarLista, type Formato, type Lista, type UnidadLista } from '../data/catalogo/listas';
 import type { ArmaFicha, Eleccion, Faccion, Ficha } from '../data/catalogo/tipos';
@@ -12,8 +13,8 @@ export const FACCION_DE: Record<Autora, Faccion> = { circe: 'csm', cogitador: 's
 // ───────────── catálogo para la IA ─────────────
 
 const arma = (w: ArmaFicha) =>
-  `${w.name} [${w.type === 'MELEE' ? 'CaC' : `${w.range}"`} A${w.attacks} ${w.skill ? `${w.skill}+` : 'auto'} F${w.strength} FP${w.ap} Daño${w.damage}${w.abilities.length || w.extra?.length ? ` ${[...w.abilities, ...(w.extra ?? [])].join(',')}` : ''}]`;
-const reparto = (r: ArmaFicha['count']) => (typeof r === 'number' ? `${r}` : typeof r === 'string' ? { all: 'todas', sgt: 'sargento', others: 'todas menos sargento' }[r] : `${r.n ?? 1} por cada ${r.per}`);
+  `${w.name} [${w.type === 'MELEE' ? L('CaC', 'Melee') : `${w.range}"`} A${w.attacks} ${w.skill ? `${w.skill}+` : 'auto'} ${L('F', 'S')}${w.strength} ${L('FP', 'AP')}${w.ap} ${L('Daño', 'D')}${w.damage}${w.abilities.length || w.extra?.length ? ` ${[...w.abilities, ...(w.extra ?? [])].join(',')}` : ''}]`;
+const reparto = (r: ArmaFicha['count']) => (typeof r === 'number' ? `${r}` : typeof r === 'string' ? { all: L('todas', 'all'), sgt: L('sargento', 'sergeant'), others: L('todas menos sargento', 'all except sergeant') }[r] : L(`${r.n ?? 1} por cada ${r.per}`, `${r.n ?? 1} per ${r.per}`));
 
 /** Lo que DeepSeek necesita de cada ficha, en una línea por concepto. */
 function fichaIA(f: Ficha) {
@@ -23,8 +24,8 @@ function fichaIA(f: Ficha) {
     id: f.id,
     nombre: f.name,
     rol: f.role,
-    tamanos: f.sizes.map((x) => `${x.models} minis = ${x.points} pts`),
-    perfil: `M${s.movement} R${s.toughness} Sv${s.save}+${s.invuln ? ` Inv${s.invuln}+` : ''}${s.fnp ? ` FNP${s.fnp}+` : ''} H${s.woundsPerModel} CO${s.oc}`,
+    tamanos: f.sizes.map((x) => `${x.models} ${L('minis', 'models')} = ${x.points} pts`),
+    perfil: `M${s.movement} ${L('R', 'T')}${s.toughness} Sv${s.save}+${s.invuln ? ` Inv${s.invuln}+` : ''}${s.fnp ? ` FNP${s.fnp}+` : ''} ${L('H', 'W')}${s.woundsPerModel} ${L('CO', 'OC')}${s.oc}`,
     claves: [...f.abilities, ...f.keywords.filter((k) => ['CHARACTER', 'VEHICLE', 'MONSTER', 'FLY', 'TERMINATOR', 'PSYKER'].includes(k))].join(','),
     armas: f.weapons.filter((w) => !w.profileOf).map((w) => `${arma(w)} (${reparto(w.count)})`),
     ...(f.options?.choices.length
@@ -38,7 +39,7 @@ function fichaIA(f: Ficha) {
               const w = extra.find((x) => x.id === g) ?? f.weapons.find((x) => x.id === g);
               return w ? `${g}: ${arma(w)}` : g;
             }),
-            ...((c.pick ?? 'one') === 'all' ? { recibe: 'todas juntas' } : {}),
+            ...((c.pick ?? 'one') === 'all' ? { recibe: L('todas juntas', 'all together') } : {}),
           })),
         }
       : {}),
@@ -49,13 +50,13 @@ function fichaIA(f: Ficha) {
 
 export function catalogoIA(f: Faccion, formato: Formato = 1000) {
   return {
-    formato: `${FORMATOS[formato].label}: como mucho ${formato} puntos`,
+    formato: L(`${FORMATOS[formato].label}: como mucho ${formato} puntos`, `${FORMATOS[formato].label}: up to ${formato} points`),
     destacamentos: DESTACAMENTOS[f].map((id) => {
       const d = destacamento(f, id)!;
       return { id, nombre: d.name, dp: d.dp, regla: `${d.rule[0]}: ${d.rule[1]}`, en_el_simulador: d.engine ?? '' };
     }),
-    limite_dp: `Un solo destacamento siempre vale; con varios, la suma de DP no puede pasar de ${FORMATOS[formato].dp}.`,
-    mejoras: DESTACAMENTOS[f].flatMap((d) => mejoras(f, [d])).map((m) => `${m.id} (${m.detachment}, ${m.points} pts${m.only ? `, solo ${m.only}` : ''}): ${m.text}`),
+    limite_dp: L(`Un solo destacamento siempre vale; con varios, la suma de DP no puede pasar de ${FORMATOS[formato].dp}.`, `A single detachment is always valid; with multiple, total DP cannot exceed ${FORMATOS[formato].dp}.`),
+    mejoras: DESTACAMENTOS[f].flatMap((d) => mejoras(f, [d])).map((m) => `${m.id} (${m.detachment}, ${m.points} pts${m.only ? `, ${L('solo', 'only')} ${m.only}` : ''}): ${m.text}`),
     fichas: fichasDe(f).map(fichaIA),
   };
 }
@@ -114,18 +115,18 @@ export function repararLista(raw: Respuesta, autora: Autora, formato: Formato = 
     const id = str(r?.ficha, 80);
     const f = CATALOGO[id] ?? CATALOGO[`${faction}_${id}`];
     if (!f || f.faction !== faction) {
-      arreglos.push(`ficha desconocida: ${id || '?'}`);
+      arreglos.push(`${L('ficha desconocida', 'unknown datasheet')}: ${id || '?'}`);
       continue;
     }
     const n = (copies.get(f.id) ?? 0) + 1;
     if (n > maxCopias(f, formato)) {
-      arreglos.push(`${f.name}: demasiadas copias`);
+      arreglos.push(`${f.name}: ${L('demasiadas copias', 'too many copies')}`);
       continue;
     }
     copies.set(f.id, n);
     let models = Number(r.minis);
     if (!f.sizes.some((s) => s.models === models)) {
-      if (r.minis !== undefined) arreglos.push(`${f.name}: tamaño ${r.minis} no vale`);
+      if (r.minis !== undefined) arreglos.push(`${f.name}: ${L(`tamaño ${r.minis} no vale`, `size ${r.minis} invalid`)}`);
       models = f.sizes[0].models;
     }
     // equipo: [opción, arma, miniaturas]; se quitan elecciones hasta que el equipo sea legal
@@ -143,7 +144,7 @@ export function repararLista(raw: Respuesta, autora: Autora, formato: Formato = 
     }
     while (picks.length && validarEquipo(f, models, picks).length) {
       picks.pop();
-      arreglos.push(`${f.name}: equipo ilegal recortado`);
+      arreglos.push(`${f.name}: ${L('equipo ilegal recortado', 'illegal wargear trimmed')}`);
     }
     let uid = slugUid(str(r.id, 40)) || slugUid(f.id.replace(/^(sm|csm)_/, ''));
     while (uids.has(uid)) uid += '_b';
@@ -163,12 +164,12 @@ export function repararLista(raw: Respuesta, autora: Autora, formato: Formato = 
         dp += c;
       }
     }
-    if (keep.length !== dets.length) arreglos.push('destacamentos por encima del límite de DP');
+    if (keep.length !== dets.length) arreglos.push(L('destacamentos por encima del límite de DP', 'detachments over DP limit'));
     dets = keep.length ? keep : [dets[0]];
   }
   if (!dets.length) {
     dets = [...listaBase(autora, formato).detachments];
-    arreglos.push('sin destacamento válido: el de siempre');
+    arreglos.push(L('sin destacamento válido: el de siempre', 'no valid detachment: using default'));
   }
 
   // personajes unidos: a una unidad de su ficha, uno LEADER y uno SUPPORT por unidad
@@ -179,7 +180,7 @@ export function repararLista(raw: Respuesta, autora: Autora, formato: Formato = 
     const host = units.find((x) => x.uid === u.joins);
     const kind = f.abilities.includes('SUPPORT') ? 'S' : 'L';
     if (!host || host.joins || !f.leads?.includes(host.ficha) || slot.has(host.uid + kind)) {
-      arreglos.push(`${f.name}: no puede unirse ahí`);
+      arreglos.push(`${f.name}: ${L('no puede unirse ahí', 'cannot attach there')}`);
       delete u.joins;
     } else slot.add(host.uid + kind);
   }
@@ -191,7 +192,7 @@ export function repararLista(raw: Respuesta, autora: Autora, formato: Formato = 
     if (!u.enhancement) continue;
     const m = ms.find((x) => x.id === u.enhancement || x.name.toLowerCase() === u.enhancement!.toLowerCase());
     if (!m || !puedeLlevar(CATALOGO[u.ficha], m) || seen.has(m.id) || seen.size >= 3) {
-      arreglos.push(`mejora ${u.enhancement} no válida`);
+      arreglos.push(L(`mejora ${u.enhancement} no válida`, `invalid enhancement ${u.enhancement}`));
       delete u.enhancement;
     } else {
       u.enhancement = m.id;
@@ -205,11 +206,11 @@ export function repararLista(raw: Respuesta, autora: Autora, formato: Formato = 
   const lord = marked ?? [...chars].sort((a, b) => CATALOGO[b.ficha].sizes[0].points - CATALOGO[a.ficha].sizes[0].points)[0];
   for (const u of units) delete u.warlord;
   if (lord) lord.warlord = true;
-  if (lord && !marked) arreglos.push(`Señor de la Guerra asignado: ${CATALOGO[lord.ficha].name}`);
+  if (lord && !marked) arreglos.push(`${L('Señor de la Guerra asignado', 'Warlord assigned')}: ${CATALOGO[lord.ficha].name}`);
 
   const l: Lista = {
     id: `${autora}_${Date.now().toString(36)}`,
-    name: str(raw.nombre, 60) || (autora === 'circe' ? 'La banda de Circe' : 'La fuerza del Cogitador'),
+    name: str(raw.nombre, 60) || (autora === 'circe' ? L('La banda de Circe', "Circe's Warband") : L('La fuerza del Cogitador', "Cogitator's Strike Force")),
     faction,
     format: formato,
     detachments: dets,
@@ -224,19 +225,26 @@ export function repararLista(raw: Respuesta, autora: Autora, formato: Formato = 
     const e = [...l.units].reverse().find((u) => u.enhancement);
     if (e) {
       delete e.enhancement;
-      arreglos.push('mejora quitada por puntos');
+      arreglos.push(L('mejora quitada por puntos', 'enhancement removed for points'));
       continue;
     }
     const i = l.units.map((u) => !u.warlord).lastIndexOf(true);
     if (i < 0) break;
     const [gone] = l.units.splice(i, 1);
     for (const u of l.units) if (u.joins === gone.uid) delete u.joins;
-    arreglos.push(`${CATALOGO[gone.ficha].name} quitada por puntos`);
+    arreglos.push(`${CATALOGO[gone.ficha].name} ${L('quitada por puntos', 'removed for points')}`);
   }
 
   const errs = validarLista(l);
   if (errs.length || l.units.length < 3) {
-    return { lista: { ...structuredClone(listaBase(autora, formato)), why: `Su propuesta no tenía arreglo (${(errs[0] ?? 'muy pocas unidades').slice(0, 140)}): juega la lista de siempre.` }, origen: 'respaldo', arreglos: [...arreglos, ...errs] };
+    return {
+      lista: {
+        ...structuredClone(listaBase(autora, formato)),
+        why: L(`Su propuesta no tenía arreglo (${(errs[0] ?? 'muy pocas unidades').slice(0, 140)}): juega la lista de siempre.`, `Proposal could not be fixed (${(errs[0] ?? 'too few units').slice(0, 140)}): fielding the default list.`),
+      },
+      origen: 'respaldo',
+      arreglos: [...arreglos, ...errs],
+    };
   }
   return { lista: l, origen: 'deepseek', arreglos };
 }
@@ -261,7 +269,9 @@ export function resumenLista(l: Lista): string {
   return `${l.detachments.map((d) => destacamento(l.faction, d)?.name ?? d).join(' + ')} · ${parts.join(', ')} (${puntosLista(l)} pts, ${dpLista(l)} DP)`;
 }
 
-const REGLAS = (autora: Autora, formato: Formato) => `Antes de la batalla FORMAS TU PROPIO EJÉRCITO con el catálogo de ${autora === 'circe' ? 'Chaos Space Marines' : 'Space Marines'} que te paso (datos de 11ª edición; el simulador juega estas fichas). Reglas de construcción:
+const REGLAS = (autora: Autora, formato: Formato) =>
+  L(
+    `Antes de la batalla FORMAS TU PROPIO EJÉRCITO con el catálogo de ${autora === 'circe' ? 'Chaos Space Marines' : 'Space Marines'} que te paso (datos de 11ª edición; el simulador juega estas fichas). Reglas de construcción:
 - Como mucho ${formato} puntos (suma de los tamaños elegidos, más el equipo con puntos y las mejoras). Apura el presupuesto.
 - Hasta ${formato === 3000 ? '6 copias por ficha (12 en línea de batalla)' : '3 copias por ficha (6 en línea de batalla)'}. Al menos ${formato === 1000 ? 3 : formato === 2000 ? 6 : 9} unidades.
 - Un Señor de la Guerra, que debe ser un personaje.
@@ -272,7 +282,20 @@ const REGLAS = (autora: Autora, formato: Formato) => `Antes de la batalla FORMAS
 Piensa como una jugadora de torneo: sinergias (líder + escuadra, destacamento + unidades), amenazas a distancia y en cuerpo a cuerpo, unidades que sostengan objetivos y unidades rápidas para las secundarias, y respuestas contra el ejército que suele llevar tu rival. Mira tu historial de listas: si una lista perdió, cambia algo importante; si ganó, puedes refinarla; y de vez en cuando prueba algo nuevo para aprender.
 Responde SOLO con JSON compacto:
 {"nombre":"nombre épico de tu ejército","destacamentos":["id"],"unidades":[{"id":"corto","ficha":"id de ficha","minis":N,"equipo":[["opción","arma",N]],"se_une_a":"id de otra unidad tuya","mejora":"id","senor":true}],"por_que":"tu plan en 2-4 frases informales: por qué esta lista y cómo piensas ganar, con alguna pulla a tu rival","arenga":"tu arenga a las tropas (2-3 frases, máx 320 caracteres), TAN INFORMATIVA COMO LÚDICA: qué hará cada pieza clave (quién sostiene, quién caza, quién golpea) dicho con tu mala boca, una maldición oscura y original contra tu rival y, si hay rencillas de películas anteriores, échale en cara algo concreto"}
-Omite los campos que no uses. Nombres de reglas en inglés como en el juego. Tono informal, nada de formalidades.`;
+Omite los campos que no uses. Nombres de reglas en inglés como en el juego. Tono informal, nada de formalidades.`,
+    `Before battle, YOU BUILD YOUR OWN ARMY from the ${autora === 'circe' ? 'Chaos Space Marines' : 'Space Marines'} catalog provided (11th Edition datasheets; played directly by the simulator). List rules:
+- At most ${formato} points (sum of unit sizes + paid wargear + enhancements). Use the budget well.
+- Up to ${formato === 3000 ? '6 copies per datasheet (12 Battleline)' : '3 copies per datasheet (6 Battleline)'}. At least ${formato === 1000 ? 3 : formato === 2000 ? 6 : 9} units.
+- One Warlord, who must be a CHARACTER.
+- A LEADER can attach to ONE unit in its "se_une_a" list, and each unit admits AT MOST ONE LEADER (plus optionally one SUPPORT). Put the "id" you assigned that unit into "se_une_a".
+- Enhancements marked "only VEHICLE" go on a vehicle; others on characters.
+- Enhancements: only from your detachments, on eligible characters, no duplicates, max 3.
+- Wargear: only choices from that datasheet; [option id, chosen weapon id, model count], never exceeding max.
+Think like a tournament player: synergies (leader + squad, detachment + units), ranged & melee threats, objective holders, fast action/secondary units, and counters to your rival's usual army. Check your list history: if one lost, make real changes; refine winners; occasionally test something new.
+Respond ONLY with compact JSON (in English for all prose strings!):
+{"nombre":"epic army name","destacamentos":["id"],"unidades":[{"id":"short","ficha":"datasheet id","minis":N,"equipo":[["option","weapon",N]],"se_une_a":"another unit id","mejora":"id","senor":true}],"por_que":"your plan in 2-4 casual sentences: why this list wins and a jab at your rival","arenga":"rallying speech to troops (2-3 sentences, max 320 chars), BOTH INFORMATIVE AND PLAYFUL: each key unit's role (who holds, hunts, punches) in sharp banter, an original dark curse at your rival, and call out past film grudges if any"}
+Omit unused fields. Keep rule terms in English. Informal, sharp tone.`,
+  );
 
 /** Pide a DeepSeek la lista de Circe o del Cogitador. `call` es la llamada al proxy (inyectable para las pruebas). */
 export async function formarLista(
@@ -294,12 +317,26 @@ export async function formarLista(
     if (best.origen === 'respaldo' || best.arreglos.length || left > 60) {
       const fix = [
         ...best.arreglos.map((a) => `- ${a}`),
-        best.origen === 'deepseek' ? `- La lista corregida queda así: ${resumenLista(best.lista)}.` : '- No se pudo arreglar: rehazla.',
-        left > 60 && best.origen === 'deepseek' ? `- Te sobran ${left} puntos: úsalos (más miniaturas, otra unidad, equipo o una mejora).` : '',
+        best.origen === 'deepseek' ? `- ${L('La lista corregida queda así', 'Current repaired list')}: ${resumenLista(best.lista)}.` : `- ${L('No se pudo arreglar: rehazla.', 'Could not be repaired: rebuild it.')}`,
+        left > 60 && best.origen === 'deepseek' ? `- ${L(`Te sobran ${left} puntos: úsalos (más miniaturas, otra unidad, equipo o una mejora).`, `You have ${left} pts left over: spend them (more models, another unit, wargear, or an enhancement).`)}` : '',
       ].filter(Boolean);
       try {
         const raw2 = await call(
-          { system, messages: [{ role: 'user', content: user }, { role: 'assistant', content: raw }, { role: 'user', content: `El intendente revisa tu lista y encuentra esto:\n${fix.join('\n')}\nDevuelve la lista COMPLETA corregida, en el mismo formato JSON.` }], max: 1600 },
+          {
+            system,
+            messages: [
+              { role: 'user', content: user },
+              { role: 'assistant', content: raw },
+              {
+                role: 'user',
+                content: L(
+                  `El intendente revisa tu lista y encuentra esto:\n${fix.join('\n')}\nDevuelve la lista COMPLETA corregida, en el mismo formato JSON.`,
+                  `The quartermaster reviewed your list and found:\n${fix.join('\n')}\nReturn the FULL corrected list in the exact same JSON format.`,
+                ),
+              },
+            ],
+            max: 1600,
+          },
           AbortSignal.timeout(45_000),
         );
         const j2 = JSON.parse(raw2) as Respuesta;
@@ -313,6 +350,16 @@ export async function formarLista(
     best.lista = { ...best.lista, arenga: best.arenga, origen: best.origen };
     return best;
   } catch (e) {
-    return best ?? { lista: { ...structuredClone(listaBase(autora, formato)), why: 'DeepSeek no contestó a tiempo: juega la lista de siempre.' }, origen: 'respaldo', arreglos: [String(e).slice(0, 120)], arenga: '' };
+    return (
+      best ?? {
+        lista: {
+          ...structuredClone(listaBase(autora, formato)),
+          why: L('DeepSeek no contestó a tiempo: juega la lista de siempre.', 'DeepSeek timed out: fielding the default list.'),
+        },
+        origen: 'respaldo',
+        arreglos: [String(e).slice(0, 120)],
+        arenga: '',
+      }
+    );
   }
 }

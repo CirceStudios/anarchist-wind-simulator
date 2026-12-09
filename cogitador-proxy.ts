@@ -12,7 +12,7 @@ function readBody(req: IncomingMessage, limit = 400_000): Promise<string> {
     req.on('data', (c: Buffer) => {
       size += c.length;
       if (size > limit) {
-        reject(new Error('demasiado grande'));
+        reject(new Error('request too large'));
         req.destroy();
       } else parts.push(c);
     });
@@ -27,12 +27,14 @@ const send = (res: ServerResponse, code: number, data: unknown) => {
   res.end(JSON.stringify(data));
 };
 
-export function cogitadorProxy(key: string | undefined): Plugin {
+export function cogitadorProxy(initialKey: string | undefined): Plugin {
+  const getKey = () => process.env.DEEPSEEK_API_KEY?.trim() || initialKey?.trim() || undefined;
   const handler = async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
     if (!req.url?.startsWith('/api/cogitador')) return next();
+    const key = getKey();
     if (req.method === 'GET') return send(res, 200, { ok: !!key });
-    if (req.method !== 'POST') return send(res, 405, { error: 'método no permitido' });
-    if (!key) return send(res, 503, { error: 'Falta DEEPSEEK_API_KEY en .env.local' });
+    if (req.method !== 'POST') return send(res, 405, { error: 'method not allowed' });
+    if (!key) return send(res, 503, { error: 'Missing DEEPSEEK_API_KEY in server environment variables' });
     try {
       const body = JSON.parse(await readBody(req)) as { system: string; user?: string; messages?: { role: string; content: string }[]; json?: boolean; max?: number; stream?: boolean };
       const { system, user } = body;
@@ -42,7 +44,7 @@ export function cogitadorProxy(key: string | undefined): Plugin {
         : typeof user === 'string'
           ? [{ role: 'user', content: user }]
           : null;
-      if (typeof system !== 'string' || !turns?.length) return send(res, 400, { error: 'petición inválida' });
+      if (typeof system !== 'string' || !turns?.length) return send(res, 400, { error: 'invalid request' });
       const json = body.json !== false;
       const stream = body.stream === true && !json; // texto libre: se reenvía trozo a trozo según escribe DeepSeek
       const max = Math.min(Math.max(Number(body.max) || 700, 100), 4000); // el informe de situación pide hasta 4000
@@ -92,7 +94,7 @@ export function cogitadorProxy(key: string | undefined): Plugin {
         return;
       }
       const data = (await r.json()) as { choices?: { message?: { content?: string } }[]; error?: { message?: string }; usage?: unknown };
-      if (!r.ok) return send(res, r.status, { error: data.error?.message ?? `DeepSeek respondió ${r.status}` });
+      if (!r.ok) return send(res, r.status, { error: data.error?.message ?? `DeepSeek returned ${r.status}` });
       send(res, 200, { content: data.choices?.[0]?.message?.content ?? '', usage: data.usage });
     } catch (e) {
       send(res, 502, { error: e instanceof Error ? e.message : 'error' });

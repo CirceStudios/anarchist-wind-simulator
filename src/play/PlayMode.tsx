@@ -6,8 +6,12 @@ import { SIEGE_BOARD } from '../data/siegeLegion';
 import TutorialBoard, { BoardFx, MINI_PHOTOS, unitRadius } from '../tutorial/TutorialBoard';
 import UnitPhoto from './UnitPhoto';
 import CogitatorPanel from './CogitatorPanel';
+import CogitatorSpotlightTour from './CogitatorSpotlightTour';
+import { ANARCHIST_WIND_PROFILE, ArmyTutorialProfile, clearTourLessonCache } from './cogitatorTour';
+import TutorialArmyBriefing from './TutorialArmyBriefing';
+import TutorialSetup from './TutorialSetup';
 import FilmPanel from './FilmPanel';
-import { CIRCE, COGITADOR, decideFilm, filmPersona, FilmRecord, forgetFilms, formarEjercitos, formarRival, learnFilm, loadFilms, VoxLine } from './film';
+import { decideFilm, filmPersona, FilmRecord, forgetFilms, formarEjercitos, formarRival, getCircePersona, getCogitadorFilmPersona, learnFilm, loadFilms, VoxLine } from './film';
 
 /** 'si' = contra el Cogitador con DeepSeek, él forma su propio ejército al empezar. */
 export const RIVAL_FORMA_KEY = 'aw-rival-forma';
@@ -24,7 +28,7 @@ import { boonLabel, consumeBoons, GOD_INFO, GODS, judge, loadTemple, Verdict } f
 import { recordVeterans, vetsForBattle } from './veteranos';
 import type { BattleMemory } from './cogitatorAI';
 import { hush, setVoiceEnabled, speak, speaking, useVoice } from './voice';
-import { decide, forgetBrain, learn, loadBrain, PERSONA, pickDeploy, pickDetachments, pickReserves, STYLES, AiStyle } from './enemyBrain';
+import { decide, forgetBrain, getPersona, learn, loadBrain, pickDeploy, pickDetachments, pickReserves, STYLES, AiStyle } from './enemyBrain';
 import { attackOdds } from '../tutorial/odds';
 import ResolutionRoom, { BANNER_ART, loadSpeed, saveSpeed, Speed } from './ResolutionRoom';
 import { DiceTray } from '../tutorial/TutorialMode';
@@ -45,6 +49,7 @@ import { clearCurrent, loadCurrent, loadReplays, SavedGame, saveCurrent, Session
 import { bodyguards, DIFFICULTY, Difficulty, Game, hasLeader, isEngaged, leaderName, maxWounds, objectiveOf, objectivesHeld, PHASE_NAME, ROUNDS, squadOf, statsOf, unitName, woundsLeft } from './game';
 import { stratCard } from './smStrats';
 import * as sfx from './sfx';
+import { L } from '../i18n';
 
 interface Props {
   onExit: () => void; // al tutorial
@@ -56,17 +61,17 @@ const REVEAL_MS = 1700;
 const CONFIG_KEY = 'aw-config-v1';
 
 const MAP_NAME: Record<DeploymentMapType, string> = {
-  'Hammer and Anvil': 'Hammer and Anvil (yunque y martillo)',
-  'Dawn of War': 'Dawn of War (frentes)',
-  'Search and Destroy': 'Search and Destroy (esquinas)',
-  'Crucible of Battle': 'Crucible of Battle (diagonal)',
-  'Sweeping Engagement': 'Sweeping Engagement (escalonado)',
-  'Carguero Clase Gélida': 'Carguero Clase Gélida (abordaje)',
-  'Crucero de Escolta': 'Crucero de Escolta (abordaje)',
-  'Muelle Orbital': 'Muelle Orbital (atraque)',
-  'Distrito del Diezmo': 'Distrito del Diezmo (ciudad)',
-  'Muralla de la Colmena': 'Muralla de la Colmena (asedio)',
-  'El Último Bastión': 'El Último Bastión (la resistencia final)',
+  get 'Hammer and Anvil'() { return L('Hammer and Anvil (yunque y martillo)', 'Hammer and Anvil'); },
+  get 'Dawn of War'() { return L('Dawn of War (frentes)', 'Dawn of War'); },
+  get 'Search and Destroy'() { return L('Search and Destroy (esquinas)', 'Search and Destroy'); },
+  get 'Crucible of Battle'() { return L('Crucible of Battle (diagonal)', 'Crucible of Battle'); },
+  get 'Sweeping Engagement'() { return L('Sweeping Engagement (escalonado)', 'Sweeping Engagement'); },
+  get 'Carguero Clase Gélida'() { return L('Carguero Clase Gélida (abordaje)', 'Ice-Class Freighter (boarding)'); },
+  get 'Crucero de Escolta'() { return L('Crucero de Escolta (abordaje)', 'Escort Cruiser (boarding)'); },
+  get 'Muelle Orbital'() { return L('Muelle Orbital (atraque)', 'Orbital Dock (docking)'); },
+  get 'Distrito del Diezmo'() { return L('Distrito del Diezmo (ciudad)', 'Tithe District (city)'); },
+  get 'Muralla de la Colmena'() { return L('Muralla de la Colmena (asedio)', 'Hive Wall (siege)'); },
+  get 'El Último Bastión'() { return L('El Último Bastión (la resistencia final)', 'The Last Bastion (final stand)'); },
 };
 
 function loadConfig(): BattleConfig {
@@ -144,7 +149,8 @@ function mergeVets(a?: Record<string, string[]>, b?: Record<string, string[]>): 
 
 export default function PlayMode({ onExit, onAdvanced }: Props) {
   const [chronicle, setChronicle] = useState<Chronicle>(() => loadChronicle());
-  const [screen, setScreen] = useState<'setup' | 'play'>('setup');
+  const [screen, setScreen] = useState<'setup' | 'tutorial_setup' | 'army_briefing' | 'play'>('setup');
+  const [tutorialProfile, setTutorialProfile] = useState<ArmyTutorialProfile>(ANARCHIST_WIND_PROFILE);
   const [difficulty, setDifficulty] = useState<Difficulty>('veterano');
   const [config, setConfigState] = useState<BattleConfig>(() => loadConfig());
   const setConfig = (c: BattleConfig) => {
@@ -225,6 +231,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
   const voxRef = useRef<VoxLine[]>([]); // modo película: el canal de vox entre Circe y el Cogitador
   const [filmEnd, setFilmEnd] = useState<FilmRecord | 'pending' | null>(null);
   const [films, setFilms] = useState(() => loadFilms());
+  const [tourOpen, setTourOpen] = useState(false);
 
   const session = sessionRef.current;
   const g = session?.g ?? null;
@@ -279,18 +286,20 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
 
   // En el menú suena Wind of Anarchy (si el navegador lo permite sin clic, si no, al primer clic).
   useEffect(() => {
-    if (screen !== 'setup') return;
+    if (screen !== 'setup' && screen !== 'tutorial_setup') return;
     sfx.menuMusic();
     const once = () => sfx.menuMusic();
     window.addEventListener('pointerdown', once, { once: true });
     return () => window.removeEventListener('pointerdown', once);
   }, [screen]);
 
-  // ?partida=jugar empieza directamente (útil para probar)
+  // ?partida=jugar o ?tour=1 empiezan directamente (útil para probar)
   useEffect(() => {
-    const q = new URLSearchParams(window.location.search).get('partida');
-    if (q === 'jugar') start();
-    if (q === 'reanudar') resume();
+    const params = new URLSearchParams(window.location.search);
+    const q = params.get('partida');
+    if (params.get('tour') === '1') openTutorialSetup();
+    else if (q === 'jugar') start();
+    else if (q === 'reanudar') resume();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -337,7 +346,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
     refresh();
   }, [refresh]);
 
-  const resetView = () => {
+  const resetView = (targetScreen: 'play' | 'army_briefing' = 'play') => {
     // memoria nueva para el Cogitador (al reanudar, recuerda lo último que pasó)
     memRef.current = { said: (sessionRef.current?.g.log ?? []).slice(-10), rolls: [], told: [], later: [], ai: [] };
     examFor(String(sessionRef.current?.seed ?? Math.random())); // el examen es de esta partida
@@ -347,12 +356,14 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
     setLastRoll(null);
     setRadio(null);
     setSelected(null);
-    setAutoRaw(autoPref() && !sessionRef.current?.g.cfg.film);
-    setScreen('play');
-    sfx.startMusic();
+    setStratOpen(false);
+    setTourOpen(false);
+    setAutoRaw(targetScreen === 'play' && autoPref() && !sessionRef.current?.g.cfg.film);
+    setScreen(targetScreen);
+    if (targetScreen === 'play') sfx.startMusic();
   };
 
-  const start = (over: Partial<BattleConfig> = {}) => {
+  const start = (over: Partial<BattleConfig> = {}, targetScreen: 'play' | 'army_briefing' = 'play') => {
     const cfg = { ...urlConfig(config), ...over };
     // Templo de la Herejía: las bendiciones pactadas y las maldiciones pendientes caen sobre tu batalla (no en la película)
     if (!cfg.film) {
@@ -392,7 +403,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
     sessionRef.current = s;
     setReplay(null);
     replayRef.current = null;
-    resetView();
+    resetView(targetScreen);
     // ?pasos=N: avance rápido para pruebas (elige siempre la primera opción)
     const n = Number(new URLSearchParams(window.location.search).get('pasos')) || 0;
     for (let i = 0; i < n && !s.done; i++) {
@@ -402,9 +413,51 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
     if (s.step?.roll) setLastRoll(s.step.roll);
     const sel = new URLSearchParams(window.location.search).get('sel');
     if (sel) setSelected(sel);
-    setAutoRaw(cfg.film ? true : autoPref()); // la película avanza sola; en partida libre, según tu preferencia
+    setAutoRaw(targetScreen === 'army_briefing' ? false : cfg.film ? true : autoPref()); // la película avanza sola; en tutorial de despliegue, sin saltar pasos
     refresh();
   };
+
+  const openTutorialSetup = () => {
+    setScreen('tutorial_setup');
+  };
+
+  const startTutorialBriefing = (profile: ArmyTutorialProfile) => {
+    setTutorialProfile(profile);
+    clearTourLessonCache();
+    // No se salta la fase de despliegue: se prepara la partida con despliegue alterno real y primero se inspecciona el ejército
+    start(
+      {
+        deploy: true,
+        altDeploy: true,
+        scouts: true,
+        film: false,
+        brain: 'classic',
+        formato: 1000,
+        listaP: undefined,
+      },
+      'army_briefing',
+    );
+  };
+
+  const enterDeploymentFromBriefing = () => {
+    setAutoRaw(false);
+    setScreen('play');
+    sfx.startMusic();
+    setTourOpen(true);
+  };
+
+  const syncFromTour = useCallback(
+    (patch: { selectUnit?: string | null; layers?: LayerKey[]; openStratagems?: boolean }) => {
+      if (patch.selectUnit !== undefined) setSelected(patch.selectUnit);
+      if (patch.layers !== undefined) {
+        const next = new Set(patch.layers);
+        localStorage.setItem('aw-capas', [...next].join(','));
+        setLayers(next);
+      }
+      if (patch.openStratagems !== undefined) setStratOpen(patch.openStratagems);
+    },
+    [],
+  );
   /** Modo película: Circe (Caos) contra el Cogitador (Imperio), las dos con DeepSeek. */
   const [forming, setForming] = useState<false | 'film' | 'rival'>(false);
   const startFilm = async () => {
@@ -508,11 +561,11 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
       ? (step.aiAsk.units[0]?.id === '__reservas' ? pickReserves : pickDeploy)(
           s.g,
           step.aiAsk,
-          s.g.cfg.film ? filmPersona(step.aiAsk.side === 'P' ? 'P' : 'E') : PERSONA,
+          s.g.cfg.film ? filmPersona(step.aiAsk.side === 'P' ? 'P' : 'E') : getPersona(),
           s.g.cfg.film ? null : (s.g.cfg.aiStyle ?? 'beligerante'),
         )
       : step.aiAsk.phase === 'DESTACAMENTO'
-        ? pickDetachments(s.g, step.aiAsk, s.g.cfg.film ? COGITADOR : PERSONA, s.g.cfg.film ? null : (s.g.cfg.aiStyle ?? 'beligerante'))
+        ? pickDetachments(s.g, step.aiAsk, s.g.cfg.film ? getCogitadorFilmPersona() : getPersona(), s.g.cfg.film ? null : (s.g.cfg.aiStyle ?? 'beligerante'))
         : s.g.cfg.film || step.aiAsk.side === 'P' // película, o 2 contra 2: Circe decide por su legión
           ? decideFilm(s.g, step.aiAsk, memRef.current, voxRef.current)
           : decide(s.g, step.aiAsk, memRef.current, s.g.cfg.aiStyle ?? 'beligerante')
@@ -530,19 +583,25 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
     const gg = sessionRef.current?.g;
     if (!gg) return;
     const say = (st.say ?? '').split('\n')[0].trim();
-    if (say && m.said[m.said.length - 1] !== say) m.said.push(`[R${gg.round} ${gg.turn === 'P' ? 'tú' : 'rival'}] ${say.slice(0, 220)}`);
-    if (st.radio) m.said.push(`[radio del rival] ${st.radio.slice(0, 160)}`);
+    if (say && m.said[m.said.length - 1] !== say) m.said.push(`[R${gg.round} ${gg.turn === 'P' ? L('tú', 'you') : L('rival', 'enemy')}] ${say.slice(0, 220)}`);
+    if (st.radio) m.said.push(`[${L('radio del rival', 'enemy vox')}] ${st.radio.slice(0, 160)}`);
     const c = st.roll?.result.ctx;
     const r = st.roll?.result;
     if (c && r) {
       if (c.kind === 'attack') {
         const o = attackOdds(c.weapons, c.target, c.mods);
         m.rolls.push(
-          `R${gg.round}: ${unitName(c.attacker)} ${c.type === 'RANGED' ? 'disparó a' : 'golpeó a'} ${unitName(c.defender)}: ${r.damage} daño y ${r.modelsKilled} bajas (esperado ${o.damage.toFixed(1)} daño, ${o.kills.toFixed(1)} bajas)`,
+          L(
+            `R${gg.round}: ${unitName(c.attacker)} ${c.type === 'RANGED' ? 'disparó a' : 'golpeó a'} ${unitName(c.defender)}: ${r.damage} daño y ${r.modelsKilled} bajas (esperado ${o.damage.toFixed(1)} daño, ${o.kills.toFixed(1)} bajas)`,
+            `R${gg.round}: ${unitName(c.attacker)} ${c.type === 'RANGED' ? 'shot' : 'fought'} ${unitName(c.defender)}: ${r.damage} damage and ${r.modelsKilled} kills (expected ${o.damage.toFixed(1)} dmg, ${o.kills.toFixed(1)} kills)`,
+          ),
         );
       } else if (c.kind === 'charge') {
         m.rolls.push(
-          `R${gg.round}: ${unitName(c.attacker)} cargó a ${unitName(c.defender)}: necesitaba ${c.needed}", sacó ${r.total}" (${Math.round(c.p * 100)}% de probabilidad) → ${r.success ? 'LLEGA' : 'FALLA'}`,
+          L(
+            `R${gg.round}: ${unitName(c.attacker)} cargó a ${unitName(c.defender)}: necesitaba ${c.needed}", sacó ${r.total}" (${Math.round(c.p * 100)}% de probabilidad) → ${r.success ? 'LLEGA' : 'FALLA'}`,
+            `R${gg.round}: ${unitName(c.attacker)} charged ${unitName(c.defender)}: needed ${c.needed}", rolled ${r.total}" (${Math.round(c.p * 100)}% odds) → ${r.success ? 'MADE IT' : 'FAILED'}`,
+          ),
         );
       } else m.rolls.push(`R${gg.round}: ${c.label}${c.unit ? ` (${unitName(c.unit)})` : ''}: ${r.headline}`);
     }
@@ -674,7 +733,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
       setFilmEnd('pending');
       const sc = battle().scenario;
       const sv = session.save();
-      storeReplay(session, `🎬 Circe ${g.vp.P}-${g.vp.E} Cogitador · ${sc.faction} · ${g.cfg.map}`);
+      storeReplay(session, `🎬 Circe ${g.vp.P}-${g.vp.E} ${L('Cogitador', 'Cogitator')} · ${sc.faction} · ${g.cfg.map}`);
       clearCurrent();
       setSaved(null);
       setReplays(loadReplays());
@@ -693,8 +752,8 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
         const sum = ingest(sv);
         if (!sum) return;
         void loadTemple().then(() => judge(sum)); // los dioses también juzgan lo que hace Circe en tu nombre
-        void learnAbout('cogitador', 'circe', sum, CIRCE).catch(() => {});
-        void learnAbout('circe', 'cogitador', sum, COGITADOR).catch(() => {});
+        void learnAbout('cogitador', 'circe', sum, getCircePersona()).catch(() => {});
+        void learnAbout('circe', 'cogitador', sum, getCogitadorFilmPersona()).catch(() => {});
       });
       return;
     }
@@ -708,7 +767,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
       const sum = ingest(sv);
       if (!sum) return;
       void loadTemple().then(() => setVerdict(judge(sum))); // el juicio de los dioses
-      void learnAbout('cadete', 'cogitador', sum, PERSONA).catch(() => {});
+      void learnAbout('cadete', 'cogitador', sum, getPersona()).catch(() => {});
     });
     void loadTemple().then(() => {
       if (!g.cfg.crusade) return; // la veteranía solo se gana y se pierde en la Cruzada
@@ -717,7 +776,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
     });
     setChronicle(ch);
     setReport(rec);
-    storeReplay(session, `${rec.result.toUpperCase()} ${g.vp.P}-${g.vp.E} contra ${sc.faction} · ${g.cfg.map}`);
+    storeReplay(session, `${rec.result.toUpperCase()} ${g.vp.P}-${g.vp.E} ${L('contra', 'vs')} ${sc.faction} · ${g.cfg.map}`);
     clearCurrent();
     setSaved(null);
     setReplays(loadReplays());
@@ -732,7 +791,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
       if (hoverSay) return; // estás leyendo con el ratón encima
       // tiempo justo para leerlo: según lo largo que sea; las tiradas, tras la Sala de Resolución
       const len = (step.say ?? '').length + (step.title ?? '').length;
-      const important = /^(Hemos perdido|¡Tirada decisiva!|VICTORIA|DERROTA|EMPATE)/.test(step.title ?? step.say ?? '');
+      const important = /^(Hemos perdido|We lost|¡Tirada decisiva!|Decisive roll!|VICTORIA|VICTORY|DERROTA|DEFEAT|EMPATE|DRAW)/.test(step.title ?? step.say ?? '');
       const wait = Math.min(5000, (step.roll ? 1400 : 900) + len * 22) + (important ? 1500 : 0);
       // y no avanza mientras el Cogitador habla: la partida no se le adelanta
       const t0 = Date.now();
@@ -748,7 +807,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
     const key = `${gg.round}|${gg.turn}|${gg.phase}|${gg.over ? 1 : 0}`;
     const rolls = memRef.current.rolls.length;
     const phaseEnd = key !== phaseMark.current.key;
-    const presenta = /^El ejército de/.test(step.title ?? ''); // creador de ejércitos: se lee con calma
+    const presenta = /^(El ejército de|El ejército del|Circe's army|The Cogitator's army)/.test(step.title ?? ''); // creador de ejércitos: se lee con calma
     const analyse = presenta || (phaseEnd && (rolls > phaseMark.current.rolls || phaseMark.current.key.includes('|DESPLIEGUE|')));
     if (phaseEnd) phaseMark.current = { key, rolls };
     const t0 = Date.now();
@@ -764,6 +823,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (tourOpen) return; // el Tour del Cogitador gestiona su propio teclado
       if (inRoom && !((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z')) return; // la Sala tiene su teclado
       if (replayRef.current) {
         if (e.key === 'ArrowRight' || e.key === ' ') {
@@ -788,7 +848,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [step, inRoom, advance, undo, replayForward]);
+  }, [step, inRoom, tourOpen, advance, undo, replayForward]);
 
   // ───────── datos para el tablero ─────────
   const placements: Record<string, Placement> = {};
@@ -810,7 +870,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
       if (left < full) hp[u.id] = [left, full];
       if (hasLeader(u)) {
         const full = statsOf(u, 'leader').woundsPerModel;
-        if (bodyguards(u) <= 0) wounds[u.id] = `(solo ${leaderName(u.id)} ♥${u.leaderWounds})`;
+        if (bodyguards(u) <= 0) wounds[u.id] = L(`(solo ${leaderName(u.id)} ♥${u.leaderWounds})`, `(${leaderName(u.id)} alone ♥${u.leaderWounds})`);
         else if ((u.leaderWounds ?? full) < full) wounds[u.id] = `${leaderName(u.id)} ♥${u.leaderWounds}`;
       }
     }
@@ -873,7 +933,31 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
 
   const actions = g && step?.free && selected && !busy && !replay ? actionsFor(g, selected) : [];
   const sayText = step?.say ?? ''; // los consejos de la unidad seleccionada los da el Cogitador en sus bocadillos
-  const phaseBanner = step?.title && (step.free || step.title.startsWith('Ronda')) ? step.title : undefined;
+  const phaseBanner = step?.title && (step.free || /^(Ronda|Round)/.test(step.title)) ? step.title : undefined;
+
+  if (screen === 'tutorial_setup') {
+    return (
+      <TutorialSetup
+        config={config}
+        setConfig={setConfig}
+        difficulty={difficulty}
+        setDifficulty={setDifficulty}
+        onBack={() => setScreen('setup')}
+        onContinue={startTutorialBriefing}
+      />
+    );
+  }
+
+  if (screen === 'army_briefing' && g) {
+    return (
+      <TutorialArmyBriefing
+        g={g}
+        profile={tutorialProfile}
+        onBack={() => setScreen('tutorial_setup')}
+        onDeploy={enterDeploymentFromBriefing}
+      />
+    );
+  }
 
   if (screen === 'setup') {
     return (
@@ -888,11 +972,12 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
           />
         )}
         {home ? (
-          <Inicio onSkirmish={() => setHome(false)} onCrusade={() => setCruzada(true)} canResume={!!saved} onResume={resume} />
+          <Inicio onSkirmish={() => setHome(false)} onCrusade={() => setCruzada(true)} onTutorial={openTutorialSetup} canResume={!!saved} onResume={resume} />
         ) : (
           <Setup
             onHome={() => setHome(true)}
             onCrusade={() => setCruzada(true)}
+            onTutorial={openTutorialSetup}
             chronicle={chronicle}
             difficulty={difficulty}
             setDifficulty={setDifficulty}
@@ -913,7 +998,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
                 try {
                   const fmt = config.formato ?? 1000;
                   const mine = config.listaP?.format === fmt ? config.listaP : fmt > 1000 ? listaBase('circe', fmt) : undefined;
-                  start({ listaE: await formarRival(urlConfig(config).map, PERSONA, mine, fmt) });
+                  start({ listaE: await formarRival(urlConfig(config).map, getPersona(), mine, fmt) });
                 } finally {
                   setForming(false);
                 }
@@ -945,37 +1030,38 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
         <div className="font-display text-lg font-bold uppercase tracking-wider text-red-400">
           The Anarchist Wind{' '}
           <span className="text-slate-400">
-            · {replay ? 'Repetición' : b?.cfg.film ? 'Película' : b?.cfg.crusade ? 'Cruzada' : 'Partida libre'}
-            {b ? ` contra ${b.scenario.faction}` : ''}
+            · {replay ? L('Repetición', 'Replay') : b?.cfg.film ? L('Película', 'Film') : b?.cfg.crusade ? L('Cruzada', 'Crusade') : L('Partida libre', 'Skirmish')}
+            {b ? ` ${L('contra', 'vs')} ${b.scenario.faction}` : ''}
           </span>
         </div>
         {g && (
-          <div className="flex flex-1 flex-wrap items-center gap-2 text-sm">
+          <div data-tour="scoreboard" className="flex flex-1 flex-wrap items-center gap-2 text-sm">
             <span className="rounded-md bg-white/5 px-2.5 py-1 font-bold">
-              Ronda {g.round}/{ROUNDS} · {g.turn === 'P' ? (g.cfg.film ? 'Turno de Circe' : 'Tu turno') : g.cfg.film ? 'Turno del Cogitador' : 'Turno rival'} · {PHASE_NAME[g.phase]}
+              {L('Ronda', 'Round')} {g.round}/{ROUNDS} · {g.turn === 'P' ? (g.cfg.film ? L('Turno de Circe', "Circe's turn") : L('Tu turno', 'Your turn')) : g.cfg.film ? L('Turno del Cogitador', "Cogitator's turn") : L('Turno rival', 'Enemy turn')} · {PHASE_NAME[g.phase]}
             </span>
-            <span className="rounded-md bg-red-950/60 px-2.5 py-1 font-bold text-red-200" title={`Primaria ${g.ms.vpPrim.P} · Secundarias ${g.ms.vpSec.P}`}>
-              {g.cfg.film ? 'Circe' : 'Tú'} {g.vp.P} PV
+            <span className="rounded-md bg-red-950/60 px-2.5 py-1 font-bold text-red-200" title={`${L('Primaria', 'Primary')} ${g.ms.vpPrim.P} · ${L('Secundarias', 'Secondaries')} ${g.ms.vpSec.P}`}>
+              {g.cfg.film ? 'Circe' : L('Tú', 'You')} {g.vp.P} {L('PV', 'VP')}
             </span>
-            <span className="rounded-md bg-blue-950/60 px-2.5 py-1 font-bold text-blue-200" title={`Primaria ${g.ms.vpPrim.E} · Secundarias ${g.ms.vpSec.E}`}>
-              {g.cfg.film ? 'Cogitador' : 'Rival'} {g.vp.E} PV
+            <span className="rounded-md bg-blue-950/60 px-2.5 py-1 font-bold text-blue-200" title={`${L('Primaria', 'Primary')} ${g.ms.vpPrim.E} · ${L('Secundarias', 'Secondaries')} ${g.ms.vpSec.E}`}>
+              {g.cfg.film ? L('Cogitador', 'Cogitator') : L('Rival', 'Enemy')} {g.vp.E} {L('PV', 'VP')}
             </span>
             <span className="text-xs text-slate-400">
-              Objetivos: {objCount(objectivesHeld(g, 'P'), g.cfg.film ? 'de Circe' : 'tuyo')} · {objCount(objectivesHeld(g, 'E'), g.cfg.film ? 'del Cogitador' : 'suyo')} · {DIFFICULTY[g.difficulty].label} · {g.cfg.map}
+              {L('Objetivos', 'Objectives')}: {objCount(objectivesHeld(g, 'P'), g.cfg.film ? L('de Circe', "Circe's") : L('tuyo', 'yours'))} · {objCount(objectivesHeld(g, 'E'), g.cfg.film ? L('del Cogitador', "Cogitator's") : L('suyo', 'enemy'))} · {DIFFICULTY[g.difficulty].label} · {g.cfg.map}
             </span>
           </div>
         )}
         <div className="flex items-center gap-2">
           {g && (
             <button
+              data-tour="cp-button"
               onClick={() => !replay && setStratOpen(true)}
               className="rounded-lg border border-amber-500/40 bg-amber-950/40 px-3 py-1 text-sm font-bold text-amber-300 hover:bg-amber-900/50"
-              title="Puntos de Mando (rival) · clic: menú de estratagemas"
+              title={L('Puntos de Mando (rival) · clic: menú de estratagemas', 'Command Points (enemy) · click: stratagem menu')}
             >
-              ⚡ {g.cp.P} PM <span className="text-xs font-normal text-blue-300">· rival {g.cp.E}</span>
+              ⚡ {g.cp.P} {L('PM', 'CP')} <span className="text-xs font-normal text-blue-300">· {L('rival', 'enemy')} {g.cp.E}</span>
               {(g.cmdArmed || !!g.armed?.length) && (
                 <span className="ml-1.5 rounded bg-emerald-500 px-1 text-[10px] text-black">
-                  ✔ {(g.armed?.length ?? 0) + (g.cmdArmed ? 1 : 0)} PREPARADA{(g.armed?.length ?? 0) + (g.cmdArmed ? 1 : 0) > 1 ? 'S' : ''}
+                  ✔ {(g.armed?.length ?? 0) + (g.cmdArmed ? 1 : 0)} {L('PREPARADA' + ((g.armed?.length ?? 0) + (g.cmdArmed ? 1 : 0) > 1 ? 'S' : ''), 'ARMED')}
                 </span>
               )}
             </button>
@@ -986,7 +1072,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
               setMusic(!music);
             }}
             className="rounded-lg bg-white/5 px-2.5 py-1 text-sm hover:bg-white/10"
-            title="Música: Veterans of the Long War / Wind of Anarchy"
+            title={L('Música: Veterans of the Long War / Wind of Anarchy', 'Music: Veterans of the Long War / Wind of Anarchy')}
           >
             {music ? '🎵' : '🔕'}
           </button>
@@ -996,30 +1082,43 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
               setEffects(!effects);
             }}
             className="rounded-lg bg-white/5 px-2.5 py-1 text-sm hover:bg-white/10"
-            title="Efectos de sonido"
+            title={L('Efectos de sonido', 'Sound effects')}
           >
             {effects ? '🔊' : '🔇'}
           </button>
+          {running && !replay && !g?.cfg.film && (
+            <button
+              onClick={() => setTourOpen((v) => !v)}
+              className={`whitespace-nowrap shrink-0 rounded-lg border px-3 py-1 text-xs font-bold transition ${tourOpen ? 'border-amber-400 bg-amber-500 text-black' : 'border-amber-500/50 bg-amber-950/50 text-amber-200 hover:bg-amber-900/50'}`}
+              title={L('Abre el tutorial interactivo del Cogitador sobre esta partida', 'Open the interactive Cogitator spotlight tutorial over this match')}
+            >
+              🎓 {tourOpen ? L('Cerrar Tour', 'Close Tour') : L('Tour Cogitador', 'Cogitator Tour')}
+            </button>
+          )}
           <button
             onClick={() => {
+              setTourOpen(false);
+              setStratOpen(false);
               sfx.stopMusic();
               onExit();
             }}
-            className="rounded-lg border border-white/15 px-3 py-1 text-xs text-slate-300 hover:bg-white/10"
+            className="whitespace-nowrap shrink-0 rounded-lg border border-white/15 px-3 py-1 text-xs text-slate-300 hover:bg-white/10"
           >
             ← Tutorial
           </button>
           <button
             onClick={() => {
+              setTourOpen(false);
+              setStratOpen(false);
               setReplay(null);
               replayRef.current = null;
               setSaved(loadCurrent());
               setScreen('setup');
             }}
-            className="rounded-lg border border-white/15 px-3 py-1 text-xs text-slate-300 hover:bg-white/10"
-            title="La partida se guarda sola: podrás continuarla"
+            className="whitespace-nowrap shrink-0 rounded-lg border border-white/15 px-3 py-1 text-xs text-slate-300 hover:bg-white/10"
+            title={L('La partida se guarda sola: podrás continuarla', 'Match auto-saves: you can resume anytime')}
           >
-            ☰ Menú
+            ☰ {L('Menú', 'Menu')}
           </button>
         </div>
       </header>
@@ -1083,9 +1182,9 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
       <main className="grid flex-1 gap-2 p-2 lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[minmax(0,1fr)_auto]">
         <div className="flex min-h-0 flex-col gap-1.5">
           <div className="flex items-center justify-between">
-            <div className="font-display text-lg font-bold uppercase leading-tight tracking-wide">{step?.title ?? (g ? `Ronda ${g.round}` : '')}</div>
-            {step?.pickPoint && <div className="rounded-md bg-emerald-500/15 px-2.5 py-1 text-xs font-bold uppercase text-emerald-300">Haz clic en el tablero</div>}
-            {step?.pickUnit && <div className="rounded-md bg-red-500/15 px-2.5 py-1 text-xs font-bold uppercase text-red-300">Elige una unidad marcada</div>}
+            <div className="font-display text-lg font-bold uppercase leading-tight tracking-wide">{step?.title ?? (g ? `${L('Ronda', 'Round')} ${g.round}` : '')}</div>
+            {step?.pickPoint && <div className="rounded-md bg-emerald-500/15 px-2.5 py-1 text-xs font-bold uppercase text-emerald-300">{L('Haz clic en el tablero', 'Click on the board')}</div>}
+            {step?.pickUnit && <div className="rounded-md bg-red-500/15 px-2.5 py-1 text-xs font-bold uppercase text-red-300">{L('Elige una unidad marcada', 'Select a highlighted unit')}</div>}
           </div>
           {g && !replay && (
             <div className="mx-auto mb-1 flex w-full flex-col gap-1" style={{ maxWidth: boardMax }}>
@@ -1094,7 +1193,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
             </div>
           )}
           <div ref={boardBox} className="flex min-h-0 flex-col lg:flex-1">
-            <div className="relative mx-auto w-full overflow-hidden rounded-xl border border-white/10 shadow-2xl" style={{ maxWidth: boardMax }}>
+            <div data-tour="board-stage" className="relative mx-auto w-full overflow-hidden rounded-xl border border-white/10 shadow-2xl" style={{ maxWidth: boardMax }}>
               {g && (
                 <TutorialBoard
                   placements={placements}
@@ -1147,7 +1246,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
                         </div>
                       ))}
                     </div>
-                    <div className="pl-breath font-display text-xl font-bold uppercase tracking-widest text-amber-300">El Cogitador contiene el aliento...</div>
+                    <div className="pl-breath font-display text-xl font-bold uppercase tracking-widest text-amber-300">{L('El Cogitador contiene el aliento...', 'The Cogitator holds its breath...')}</div>
                   </div>
                 </div>
               )}
@@ -1165,7 +1264,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
               )}
               {g?.over && !replay && g.cfg.film && g.cfg.crusade && crusadeNotes.length > 0 && (
                 <div className="fixed bottom-4 left-4 z-[80] max-h-[45vh] w-[420px] overflow-y-auto rounded-xl border border-red-700/60 bg-black/90 p-3 shadow-2xl">
-                  <div className="mb-1 font-display text-sm font-bold uppercase tracking-wider text-red-300">🌌 La Cruzada · misión dirigida por Circe</div>
+                  <div className="mb-1 font-display text-sm font-bold uppercase tracking-wider text-red-300">{L('🌌 La Cruzada · misión dirigida por Circe', '🌌 The Crusade · mission led by Circe')}</div>
                   {[...crusadeNotes, ...vetNotes].map((n, i) => (
                     <div key={i} className="text-[12px] text-red-100/90">
                       {n}
@@ -1178,7 +1277,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
                     }}
                     className="mt-2 rounded-lg bg-red-700 px-4 py-2 text-sm font-bold hover:bg-red-600"
                   >
-                    🌌 Volver al mapa del sector
+                    {L('🌌 Volver al mapa del sector', '🌌 Return to sector map')}
                   </button>
                 </div>
               )}
@@ -1201,10 +1300,10 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
               )}
               {replay && g?.over && replay.idx >= replay.saved.log.length && (
                 <div className="absolute inset-x-0 bottom-4 z-30 mx-auto w-fit rounded-xl border border-white/15 bg-black/85 px-5 py-3 text-center">
-                  <div className="font-display text-xl font-bold uppercase text-amber-300">Fin de la repetición</div>
+                  <div className="font-display text-xl font-bold uppercase text-amber-300">{L('Fin de la repetición', 'End of replay')}</div>
                   <div className="mb-2 text-sm text-slate-300">{g.over.reason}</div>
                   <button onClick={() => setScreen('setup')} className="rounded-lg bg-red-600 px-4 py-2 font-bold hover:bg-red-500">
-                    Volver al menú
+                    {L('Volver al menú', 'Back to menu')}
                   </button>
                 </div>
               )}
@@ -1212,10 +1311,10 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
           </div>
 
           {/* diálogo (en la película sobra: lo cuentan Circe y el Cogitador en su canal de vox) */}
-          <div hidden={!!g?.cfg.film} onMouseEnter={() => setHoverSay(true)} onMouseLeave={() => setHoverSay(false)} className="relative mt-1 rounded-lg border border-emerald-500/40 bg-[#0d1a12] px-3 pb-1.5 pt-2.5">
-            <div className="absolute -top-2 left-3 rounded bg-emerald-600 px-1.5 font-display text-[10px] font-bold uppercase tracking-widest text-black">Campo de batalla</div>
+          <div data-tour="battle-log" hidden={!!g?.cfg.film} onMouseEnter={() => setHoverSay(true)} onMouseLeave={() => setHoverSay(false)} className="relative mt-1 rounded-lg border border-emerald-500/40 bg-[#0d1a12] px-3 pb-1.5 pt-2.5">
+            <div className="absolute -top-2 left-3 rounded bg-emerald-600 px-1.5 font-display text-[10px] font-bold uppercase tracking-widest text-black">{L('Campo de batalla', 'Battlefield')}</div>
             {auto && !interactive && running && !g?.cfg.film && (
-              <div className="absolute -top-2 right-3 rounded bg-black/80 px-1.5 text-[10px] text-emerald-300">{hoverSay ? '⏸ leyendo…' : '▶▶ avanza solo'}</div>
+              <div className="absolute -top-2 right-3 rounded bg-black/80 px-1.5 text-[10px] text-emerald-300">{hoverSay ? L('⏸ leyendo…', '⏸ reading…') : L('▶▶ avanza solo', '▶▶ auto-advance')}</div>
             )}
             <p className="max-h-[4.5rem] min-h-[1.25rem] overflow-y-auto whitespace-pre-line font-mono text-[13px] leading-snug text-emerald-100">{revealing ? '...' : sayText}</p>
           </div>
@@ -1224,31 +1323,31 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
           {replay ? (
             <div className="flex flex-wrap items-center gap-2">
               <button onClick={replayBack} disabled={replay.idx === 0 || revealing} className="rounded-lg bg-white/10 px-4 py-1.5 font-semibold hover:bg-white/15 disabled:opacity-40">
-                ⏮ Atrás
+                {L('⏮ Atrás', '⏮ Back')}
               </button>
               <button
                 onClick={() => setReplay({ ...replay, playing: !replay.playing })}
                 disabled={replay.idx >= replay.saved.log.length}
                 className="rounded-lg bg-red-600 px-5 py-1.5 font-bold text-white hover:bg-red-500 disabled:opacity-40"
               >
-                {replay.playing ? '⏸ Pausa' : '▶ Reproducir'}
+                {replay.playing ? L('⏸ Pausa', '⏸ Pause') : L('▶ Reproducir', '▶ Play')}
               </button>
               <button
                 onClick={replayForward}
                 disabled={replay.idx >= replay.saved.log.length || revealing}
                 className="rounded-lg bg-white/10 px-4 py-1.5 font-semibold hover:bg-white/15 disabled:opacity-40"
               >
-                ⏭ Paso
+                {L('⏭ Paso', '⏭ Step')}
               </button>
               <div className="h-2 min-w-[120px] flex-1 overflow-hidden rounded bg-white/10">
                 <div className="h-full bg-red-500 transition-all" style={{ width: `${(replay.idx / Math.max(1, replay.saved.log.length)) * 100}%` }} />
               </div>
               <div className="text-xs text-slate-400">
-                Decisión {replay.idx}/{replay.saved.log.length} · → paso a paso
+                {L('Decisión', 'Decision')} {replay.idx}/{replay.saved.log.length} · → {L('paso a paso', 'step by step')}
               </div>
             </div>
           ) : (
-            <div className="flex flex-wrap items-center gap-2">
+            <div data-tour="controls-bar" className="flex flex-wrap items-center gap-2">
               {step?.choice &&
                 !revealing &&
                 step.choice.map((c) => (
@@ -1272,7 +1371,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
                 ))}
               {(step?.pickPoint || step?.pickUnit) && (
                 <button onClick={() => advance(null)} className="rounded-lg bg-white/10 px-4 py-1.5 font-semibold hover:bg-white/15">
-                  ✕ Cancelar (Esc)
+                  {L('✕ Cancelar (Esc)', '✕ Cancel (Esc)')}
                 </button>
               )}
               {g &&
@@ -1292,19 +1391,19 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
                         refresh();
                       }}
                       className="rounded-lg bg-purple-700 px-4 py-1.5 font-bold text-white hover:bg-purple-600"
-                      title="Baja desde la Reserva a más de 9 pulgadas de cualquier enemigo"
+                      title={L('Baja desde la Reserva a más de 9 pulgadas de cualquier enemigo', 'Deploy from Reserves more than 9 inches away from any enemy')}
                     >
-                      ☄ Bajar {u.name}
+                      ☄ {L('Bajar', 'Deploy')} {u.name}
                     </button>
                   ))}
               {step?.free && !busy && (
                 <button onClick={() => advance()} className="rounded-lg bg-red-600 px-5 py-1.5 font-bold text-white hover:bg-red-500">
-                  Terminar fase de {g ? PHASE_NAME[g.phase] : ''} ▶
+                  {L(`Terminar fase de ${g ? PHASE_NAME[g.phase] : ''}`, `End ${g ? PHASE_NAME[g.phase] : ''} phase`)} ▶
                 </button>
               )}
               {step && !interactive && running && (
                 <button onClick={() => advance()} disabled={revealing} className="rounded-lg bg-red-600 px-5 py-1.5 font-bold text-white hover:bg-red-500 disabled:opacity-40">
-                  Siguiente ▶
+                  {L('Siguiente', 'Next')} ▶
                 </button>
               )}
               {session?.canUndo() && !g?.cfg.film && (
@@ -1312,18 +1411,19 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
                   onClick={undo}
                   disabled={revealing}
                   className="rounded-lg bg-white/5 px-4 py-1.5 font-semibold hover:bg-white/10 disabled:opacity-40"
-                  title="Vuelve a tu última decisión (Ctrl+Z)"
+                  title={L('Vuelve a tu última decisión (Ctrl+Z)', 'Return to your last decision (Ctrl+Z)')}
                 >
-                  ↶ Deshacer
+                  ↶ {L('Deshacer', 'Undo')}
                 </button>
               )}
               {running && !replay && !g?.cfg.film && (
                 <button
+                  data-tour="strat-button"
                   onClick={() => setStratOpen(true)}
                   className="rounded-lg border border-amber-500/40 bg-amber-950/30 px-4 py-1.5 font-semibold text-amber-200 hover:bg-amber-900/40"
-                  title="Todas tus estratagemas: cuándo se usan y si puedes ahora"
+                  title={L('Todas tus estratagemas: cuándo se usan y si puedes ahora', 'All your stratagems: when they apply and if available now')}
                 >
-                  📜 Estratagemas{g && (g.cmdArmed || g.armed?.length) ? ` · ✔${(g.armed?.length ?? 0) + (g.cmdArmed ? 1 : 0)}` : ''}
+                  📜 {L('Estratagemas', 'Stratagems')}{g && (g.cmdArmed || g.armed?.length) ? ` · ✔${(g.armed?.length ?? 0) + (g.cmdArmed ? 1 : 0)}` : ''}
                 </button>
               )}
               {running && !replay && (
@@ -1331,35 +1431,38 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
                   <button
                     onClick={() => setSurrenderAsk((v) => !v)}
                     className="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 font-semibold text-slate-300 hover:bg-white/10"
-                    title={g?.cfg.film ? 'Haz que una de las dos se rinda' : 'Rendirte: la partida termina como derrota'}
+                    title={g?.cfg.film ? L('Haz que una de las dos se rinda', 'Make one of the two surrender') : L('Rendirte: la partida termina como derrota', 'Surrender: match ends as a defeat')}
                   >
-                    🏳 {g?.cfg.film ? 'Rendición' : 'Rendirse'}
+                    🏳 {g?.cfg.film ? L('Rendición', 'Surrender') : L('Rendirse', 'Surrender')}
                   </button>
                   {surrenderAsk && (
                     <div className="absolute bottom-full left-0 z-40 mb-2 w-72 rounded-xl border border-white/15 bg-[#170C0E] p-3 text-sm shadow-2xl">
                       {g?.cfg.film ? (
                         <>
-                          <div className="mb-2 text-slate-300">¿Quién se rinde?</div>
+                          <div className="mb-2 text-slate-300">{L('¿Quién se rinde?', 'Who surrenders?')}</div>
                           <div className="flex gap-2">
                             <button onClick={() => surrender('P')} className="flex-1 rounded-lg bg-red-800 px-2 py-1.5 font-bold hover:bg-red-700">
-                              Circe (Caos)
+                              {L('Circe (Caos)', 'Circe (Chaos)')}
                             </button>
                             <button onClick={() => surrender('E')} className="flex-1 rounded-lg bg-fuchsia-800 px-2 py-1.5 font-bold hover:bg-fuchsia-700">
-                              El Cogitador
+                              {L('El Cogitador', 'The Cogitator')}
                             </button>
                           </div>
                         </>
                       ) : (
                         <>
                           <div className="mb-2 text-slate-300">
-                            ¿Seguro que te rindes? La partida termina ya y cuenta como <b>derrota</b> (marcador {g?.vp.P}-{g?.vp.E}).
+                            {L(
+                              <>¿Seguro que te rindes? La partida termina ya y cuenta como <b>derrota</b> (marcador {g?.vp.P}-{g?.vp.E}).</>,
+                              <>Are you sure you want to surrender? The match ends now and counts as a <b>defeat</b> (score {g?.vp.P}-{g?.vp.E}).</>,
+                            )}
                           </div>
                           <div className="flex gap-2">
                             <button onClick={() => surrender('P')} className="flex-1 rounded-lg bg-red-700 px-2 py-1.5 font-bold hover:bg-red-600">
-                              🏳 Me rindo
+                              🏳 {L('Me rindo', 'I surrender')}
                             </button>
                             <button onClick={() => setSurrenderAsk(false)} className="flex-1 rounded-lg bg-white/10 px-2 py-1.5 font-bold hover:bg-white/15">
-                              Seguir luchando
+                              {L('Seguir luchando', 'Keep fighting')}
                             </button>
                           </div>
                         </>
@@ -1372,21 +1475,25 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
                 <button
                   onClick={() => setAuto((a) => !a)}
                   className={`rounded-lg px-4 py-1.5 font-semibold ${auto ? 'bg-emerald-600 text-black' : 'bg-white/5 hover:bg-white/10'}`}
-                  title="Los pasos informativos y las tiradas avanzan solos; se para en cada decisión tuya. Ratón sobre la narración = espera."
+                  title={L('Los pasos informativos y las tiradas avanzan solos; se para en cada decisión tuya. Ratón sobre la narración = espera.', 'Informational steps and rolls advance automatically; pauses at each decision. Hover battle log to pause.')}
                 >
-                  {auto ? (g?.cfg.film ? '⏸ Pausa' : '▶▶ Auto: sí') : g?.cfg.film ? '▶ Reanudar película' : '▶▶ Auto: no'}
+                  {auto ? (g?.cfg.film ? L('⏸ Pausa', '⏸ Pause') : L('▶▶ Auto: sí', '▶▶ Auto: on')) : g?.cfg.film ? L('▶ Reanudar película', '▶ Resume film') : L('▶▶ Auto: no', '▶▶ Auto: off')}
                 </button>
               )}
               {voiceOk && (
                 <button
                   onClick={() => setVoiceEnabled(!voiceOn)}
                   className={`rounded-lg px-3 py-1.5 font-semibold ${voiceOn ? 'bg-fuchsia-700 text-white' : 'bg-white/5 hover:bg-white/10'}`}
-                  title="Voces de Amazon Polly: el Cogitador, Circe y el comandante rival"
+                  title={L('Voces de Amazon Polly: el Cogitador, Circe y el comandante rival', 'Amazon Polly voices: the Cogitator, Circe, and enemy commander')}
                 >
-                  {voiceOn ? '🔊 Voces' : '🔇 Voces'}
+                  {voiceOn ? L('🔊 Voces', '🔊 Voices') : L('🔇 Voces', '🔇 Voices')}
                 </button>
               )}
-              <div className="ml-auto hidden text-[11px] text-slate-500 2xl:block">{g?.cfg.film ? 'Película: Circe y el Cogitador juegan solos · Pausa para detenerla · se guarda sola' : 'Clic en tus unidades para actuar · Esc cancela · espacio = siguiente · Ctrl+Z deshace · se guarda sola'}</div>
+              <div className="ml-auto hidden text-[11px] text-slate-500 2xl:block">
+                {g?.cfg.film
+                  ? L('Película: Circe y el Cogitador juegan solos · Pausa para detenerla · se guarda sola', 'Film: Circe and the Cogitator play autonomously · Pause to stop · auto-saved')
+                  : L('Clic en tus unidades para actuar · Esc cancela · espacio = siguiente · Ctrl+Z deshace · se guarda sola', 'Click your units to act · Esc cancels · Space = next · Ctrl+Z undoes · auto-saved')}
+              </div>
             </div>
           )}
         </div>
@@ -1395,7 +1502,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
           {radio && (
             <div key={radio} className="tb-card rounded-xl border border-blue-400/40 bg-blue-950/50 p-3">
               <div className="mb-1 flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-blue-300">
-                <span className="pl-breath">📡</span> Canal rival interceptado
+                <span className="pl-breath">📡</span> {L('Canal rival interceptado', 'Intercepted enemy channel')}
               </div>
               <div className="text-sm italic text-blue-100">{radio}</div>
             </div>
@@ -1405,29 +1512,44 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
           {lastRoll && !revealing && <DiceTray key={JSON.stringify(lastRoll.result.headline) + (step?.title ?? '')} result={lastRoll.result} enemy={!!lastRoll.enemy} />}
           {!selected && !lastRoll && (
             <div className="rounded-xl border border-dashed border-white/10 p-4 text-sm text-slate-500">
-              Haz clic en una de tus unidades (las rojas, con tus fotos) para ver qué puede hacer en esta fase.
+              {L('Haz clic en una de tus unidades (las rojas, con tus fotos) para ver qué puede hacer en esta fase.', 'Click one of your units (red tokens with photos) to see what it can do this phase.')}
             </div>
           )}
         </aside>
         {g && (
-          <div className="lg:col-span-2">
+          <div data-tour="cogitator-dock" className="lg:col-span-2">
             {g.cfg.film ? (
               <>
                 <FilmPanel g={g} step={step} mem={memRef.current} vox={voxRef.current} live={!replay} pace={paceRef.current} />
               </>
             ) : (
-              <CogitatorPanel g={g} selected={selected} mood={revealing ? 'preocupado' : (step?.mood ?? 'pensando')} version={version} mem={memRef.current} />
+              <CogitatorPanel g={g} selected={selected} mood={revealing ? 'preocupado' : (step?.mood ?? 'pensando')} version={version} mem={memRef.current} paused={tourOpen} />
             )}
           </div>
         )}
       </main>
+      {tourOpen && g && !replay && !report && (
+        <CogitatorSpotlightTour
+          g={g}
+          profile={tutorialProfile}
+          selected={selected}
+          layers={layers}
+          stratOpen={stratOpen}
+          suspended={inRoom || !!stratShow}
+          onSync={syncFromTour}
+          onClose={() => {
+            setStratOpen(false);
+            setTourOpen(false);
+          }}
+        />
+      )}
     </div>
   );
 }
 
-/** «1 tuyo», «3 tuyos», «2 de Circe»: concuerda el número con el poseedor. */
+/** «1 tuyo», «3 tuyos», «2 de Circe» / «1 yours», «2 Circe's»: agrees count with holder. */
 function objCount(n: number, who: string) {
-  return `${n} ${who.startsWith('de') ? who : n === 1 ? who : who + 's'}`;
+  return L(`${n} ${who.startsWith('de') ? who : n === 1 ? who : who + 's'}`, `${n} ${who}`);
 }
 
 function MissionPanel({ g }: { g: Game }) {
@@ -1445,63 +1567,65 @@ function MissionPanel({ g }: { g: Game }) {
   const pending = ms.actions.filter((a) => a.side === 'P');
   const ch = ms.challenger.P;
   return (
-    <div className="rounded-xl border border-white/10 bg-black/30 p-3">
+    <div data-tour="mission-panel" className="rounded-xl border border-white/10 bg-black/30 p-3">
       <div className="mb-1 flex items-baseline justify-between">
-        <div className="font-display text-sm font-bold uppercase tracking-wider text-slate-200">Misión</div>
+        <div className="font-display text-sm font-bold uppercase tracking-wider text-slate-200">{L('Misión', 'Mission')}</div>
         <div className="text-[11px] text-slate-400">
-          Primaria {ms.vpPrim.P}-{ms.vpPrim.E} · Secundarias {ms.vpSec.P}-{ms.vpSec.E}
+          {L('Primaria', 'Primary')} {ms.vpPrim.P}-{ms.vpPrim.E} · {L('Secundarias', 'Secondaries')} {ms.vpSec.P}-{ms.vpSec.E}
         </div>
       </div>
       <div className="mb-2 rounded-lg bg-white/5 px-2.5 py-1.5">
-        <div className="text-[13px] font-bold text-emerald-300">Primaria: {prim.name}</div>
+        <div className="text-[13px] font-bold text-emerald-300">{L('Primaria', 'Primary')}: {prim.name}</div>
         <div className="text-[11px] leading-snug text-slate-300">{prim.text}</div>
         {ms.primary === 'supply' && (
           <div className="mt-0.5 text-[11px] text-amber-300">
-            Alfa: {ms.supply.alpha ? Mi.objLabel(g, ms.supply.alpha) : '—'} (se va en la ronda 4) · Omega: {ms.supply.omega ? Mi.objLabel(g, ms.supply.omega) : '—'} (ronda 5)
+            {L('Alfa', 'Alpha')}: {ms.supply.alpha ? Mi.objLabel(g, ms.supply.alpha) : '—'} ({L('se va en la ronda 4', 'removed round 4')}) · Omega: {ms.supply.omega ? Mi.objLabel(g, ms.supply.omega) : '—'} ({L('ronda 5', 'round 5')})
           </div>
         )}
         {ms.primary === 'terraform' && Object.keys(ms.terra).length > 0 && (
           <div className="mt-0.5 text-[11px] text-amber-300">
-            Terraformados:{' '}
+            {L('Terraformados', 'Terraformed')}:{' '}
             {Object.entries(ms.terra)
-              .map(([o, sd]) => `${Mi.objLabel(g, o)} (${sd === 'P' ? 'tuyo' : 'rival'})`)
+              .map(([o, sd]) => `${Mi.objLabel(g, o)} (${sd === 'P' ? L('tuyo', 'yours') : L('rival', 'enemy')})`)
               .join(' · ')}
           </div>
         )}
       </div>
       {ms.twist && (
         <div className="mb-2 rounded-lg border border-purple-500/40 bg-purple-950/30 px-2.5 py-1.5">
-          <div className="text-[13px] font-bold text-purple-200">Giro: {Mi.TWISTS[ms.twist].name}</div>
+          <div className="text-[13px] font-bold text-purple-200">{L('Giro', 'Twist')}: {Mi.TWISTS[ms.twist].name}</div>
           <div className="text-[11px] leading-snug text-slate-300">{Mi.TWISTS[ms.twist].text}</div>
         </div>
       )}
-      <div className="mb-1 text-[11px] font-bold uppercase text-amber-300">{g.cfg.film ? 'Secundarias de Circe' : 'Tus secundarias'} {ms.secMode === 'fixed' ? '(fijas)' : '(tácticas)'}</div>
+      <div className="mb-1 text-[11px] font-bold uppercase text-amber-300">{g.cfg.film ? L('Secundarias de Circe', "Circe's Secondaries") : L('Tus secundarias', 'Your Secondaries')} {ms.secMode === 'fixed' ? L('(fijas)', '(fixed)') : L('(tácticas)', '(tactical)')}</div>
       <div className="mb-2 flex flex-col gap-1">
-        {ms.hand.P.length ? ms.hand.P.map((c, i) => card(c, true, i)) : <div className="text-[11px] text-slate-500">{g.cfg.film ? 'Circe robará al empezar su turno.' : 'Robarás al empezar tu turno.'}</div>}
+        {ms.hand.P.length ? ms.hand.P.map((c, i) => card(c, true, i)) : <div className="text-[11px] text-slate-500">{g.cfg.film ? L('Circe robará al empezar su turno.', 'Circe will draw at the start of her turn.') : L('Robarás al empezar tu turno.', 'You will draw at the start of your turn.')}</div>}
         {g.cfg.secFill && ms.secMode === 'tactical' && ms.hand.P.length > 0 && ms.hand.P.length < 2 && (
-          <div className="rounded border border-dashed border-white/15 px-2 py-1 text-[11px] text-slate-500">＋ {2 - ms.hand.P.length} carta nueva al empezar {g.cfg.film ? 'su' : 'tu'} próximo turno (siempre {g.cfg.film ? 'tiene' : 'tienes'} 2)</div>
+          <div className="rounded border border-dashed border-white/15 px-2 py-1 text-[11px] text-slate-500">
+            {L(`＋ ${2 - ms.hand.P.length} carta nueva al empezar ${g.cfg.film ? 'su' : 'tu'} próximo turno (siempre ${g.cfg.film ? 'tiene' : 'tienes'} 2)`, `+ ${2 - ms.hand.P.length} new card at the start of ${g.cfg.film ? 'her' : 'your'} next turn (always hold 2)`)}
+          </div>
         )}
       </div>
       {ch && (
         <div className="mb-2 rounded-lg border border-yellow-400/50 bg-yellow-950/30 px-2.5 py-1.5">
           <div className="text-[13px] font-bold text-yellow-200">
-            Challenger: {ms.chUse.P === 'strat' ? `${Mi.CHALLENGERS[ch].strat}${ms.chStratUsed.P ? ' (usada)' : ' (0 PM, ver acciones de tus unidades)'}` : Mi.CHALLENGERS[ch].name}
+            Challenger: {ms.chUse.P === 'strat' ? `${Mi.CHALLENGERS[ch].strat}${ms.chStratUsed.P ? L(' (usada)', ' (used)') : L(' (0 PM, ver acciones de tus unidades)', ' (0 CP, see unit actions)')}` : Mi.CHALLENGERS[ch].name}
           </div>
           <div className="text-[11px] leading-snug text-slate-300">{ms.chUse.P === 'strat' ? Mi.CHALLENGERS[ch].stratText : Mi.CHALLENGERS[ch].text}</div>
         </div>
       )}
-      {pending.length > 0 && <div className="mb-2 text-[11px] text-purple-200">Acciones en curso: {pending.map((a) => `${g.units[a.unit]?.name} (${a.key})`).join(' · ')}</div>}
-      <div className="mb-1 text-[11px] font-bold uppercase text-blue-300">{g.cfg.film ? 'Secundarias del Cogitador' : 'Secundarias del rival'}</div>
+      {pending.length > 0 && <div className="mb-2 text-[11px] text-purple-200">{L('Acciones en curso', 'Actions in progress')}: {pending.map((a) => `${g.units[a.unit]?.name} (${a.key})`).join(' · ')}</div>}
+      <div className="mb-1 text-[11px] font-bold uppercase text-blue-300">{g.cfg.film ? L('Secundarias del Cogitador', "Cogitator's Secondaries") : L('Secundarias del rival', 'Enemy Secondaries')}</div>
       <div className="flex flex-col gap-1">{ms.hand.E.length ? ms.hand.E.map((c, i) => card(c, false, i)) : <div className="text-[11px] text-slate-500">—</div>}</div>
       {ms.scored.length > 0 && (
         <details className="mt-2 text-[11px] text-slate-400">
-          <summary className="cursor-pointer">Historial de puntos ({ms.scored.length})</summary>
+          <summary className="cursor-pointer">{L('Historial de puntos', 'Scoring history')} ({ms.scored.length})</summary>
           {ms.scored
             .slice()
             .reverse()
             .map((x, i) => (
               <div key={i} className={x.side === 'P' ? 'text-red-200' : 'text-blue-200'}>
-                R{x.round} · {x.side === 'P' ? (g.cfg.film ? 'Circe' : 'Tú') : g.cfg.film ? 'Cogitador' : 'Rival'} +{x.vp} · {x.text}
+                R{x.round} · {x.side === 'P' ? (g.cfg.film ? 'Circe' : L('Tú', 'You')) : g.cfg.film ? L('Cogitador', 'Cogitator') : L('Rival', 'Enemy')} +{x.vp} · {x.text}
               </div>
             ))}
         </details>
@@ -1516,20 +1640,20 @@ function UnitPanel({ g, id, actions, onAction }: { g: Game; id: string; actions:
   const s = statsOf(u);
   const mine = u.side === 'P';
   const flags = [
-    u.reserve && 'en Reserva',
-    u.moved && (u.advanced ? 'ha avanzado' : 'ha movido'),
-    u.fellBack && 'ha retrocedido',
-    u.shot && 'ha disparado',
-    u.charged && 'ha cargado',
-    u.fought && 'ha luchado',
-    !u.reserve && isEngaged(g, id) && 'trabada en combate',
-    !u.reserve && objectiveOf(g, id) && 'sobre un objetivo',
-    g.oath === id && `marcada por ${battle().commander.mark}`,
-    g.marked === id && 'marcada por Spirit Thief',
+    u.reserve && L('en Reserva', 'in Reserves'),
+    u.moved && (u.advanced ? L('ha avanzado', 'Advanced') : L('ha movido', 'Moved')),
+    u.fellBack && L('ha retrocedido', 'Fell Back'),
+    u.shot && L('ha disparado', 'Shot'),
+    u.charged && L('ha cargado', 'Charged'),
+    u.fought && L('ha luchado', 'Fought'),
+    !u.reserve && isEngaged(g, id) && L('trabada en combate', 'Engaged'),
+    !u.reserve && objectiveOf(g, id) && L('sobre un objetivo', 'on an objective'),
+    g.oath === id && `${L('marcada por', 'marked by')} ${battle().commander.mark}`,
+    g.marked === id && L('marcada por Spirit Thief', 'marked by Spirit Thief'),
   ].filter(Boolean);
   const attached = Object.values(g.units).filter((m) => m.attachedTo === id && m.alive > 0);
   return (
-    <div className={`tb-card rounded-xl border p-3 ${mine ? 'border-red-500/40 bg-red-950/30' : 'border-blue-500/40 bg-blue-950/30'}`}>
+    <div data-tour="unit-panel" className={`tb-card rounded-xl border p-3 ${mine ? 'border-red-500/40 bg-red-950/30' : 'border-blue-500/40 bg-blue-950/30'}`}>
       <div className="flex gap-3">
         {mine && <UnitPhoto unit={id} name={u.name} hideMissing={!MINI_PHOTOS[id]} />}
         <div className="min-w-0 flex-1">
@@ -1538,12 +1662,12 @@ function UnitPanel({ g, id, actions, onAction }: { g: Game; id: string; actions:
             {attached.map((a) => ` + ${a.name}`).join('')}
           </div>
           <div className="text-xs text-slate-400">
-            {u.alive}/{u.max} miniaturas · {woundsLeft(g, id)} heridas · M{s.movement}" R{s.toughness} Sv{s.save}+{s.invuln ? ` ${s.invuln}++` : ''} OC{s.oc}
+            {u.alive}/{u.max} {L('miniaturas', 'models')} · {woundsLeft(g, id)} {L('heridas', 'wounds')} · M{s.movement}" {L('R', 'T')}{s.toughness} Sv{s.save}+{s.invuln ? ` ${s.invuln}++` : ''} OC{s.oc}
           </div>
           {hasLeader(u) && (
             <div className="mt-0.5 text-[11px] text-blue-200">
-              Líder: {leaderName(id)} · ♥{u.leaderWounds}
-              {bodyguards(u) > 0 ? ' · protegido por la escuadra (usa Precision)' : ' · ¡ya sin guardaespaldas!'}
+              {L('Líder', 'Leader')}: {leaderName(id)} · ♥{u.leaderWounds}
+              {bodyguards(u) > 0 ? L(' · protegido por la escuadra (usa Precision)', ' · protected by Bodyguard (use Precision)') : L(' · ¡ya sin guardaespaldas!', ' · no bodyguards left!')}
             </div>
           )}
           {flags.length > 0 && <div className="mt-1 text-[11px] text-amber-300">{flags.join(' · ')}</div>}
@@ -1552,8 +1676,8 @@ function UnitPanel({ g, id, actions, onAction }: { g: Game; id: string; actions:
       <Datasheet g={g} id={id} />
       {mine && (
         <div className="mt-3 flex flex-col gap-1.5">
-          {actions.length === 0 && !whyNoShot(g, id) && <div className="text-xs text-slate-500">Nada que hacer en esta fase.</div>}
-          {whyNoShot(g, id) && <div className="rounded-md border border-amber-400/30 bg-amber-500/10 px-2 py-1.5 text-xs text-amber-100">🎯 No puede disparar: {whyNoShot(g, id)}</div>}
+          {actions.length === 0 && !whyNoShot(g, id) && <div className="text-xs text-slate-500">{L('Nada que hacer en esta fase.', 'Nothing to do in this phase.')}</div>}
+          {whyNoShot(g, id) && <div className="rounded-md border border-amber-400/30 bg-amber-500/10 px-2 py-1.5 text-xs text-amber-100">🎯 {L('No puede disparar', 'Cannot shoot')}: {whyNoShot(g, id)}</div>}
           {actions.map((a) => (
             <button
               key={a.id}
@@ -1582,6 +1706,7 @@ function UnitPanel({ g, id, actions, onAction }: { g: Game; id: string; actions:
 
 function Setup({
   onCrusade,
+  onTutorial,
   chronicle,
   difficulty,
   setDifficulty,
@@ -1603,6 +1728,7 @@ function Setup({
   onHome,
 }: {
   onCrusade: () => void;
+  onTutorial?: () => void;
   chronicle: Chronicle;
   difficulty: Difficulty;
   setDifficulty: (d: Difficulty) => void;
@@ -1673,11 +1799,11 @@ function Setup({
         key={x?.id ?? 'serie'}
         disabled={errs.length > 0}
         onClick={() => pickList(k, x)}
-        title={errs.length ? `No se puede jugar todavía:\n${errs.join('\n')}` : sub}
+        title={errs.length ? `${L('No se puede jugar todavía', 'Cannot play yet')}:\n${errs.join('\n')}` : sub}
         className={`rounded-lg border px-3 py-1.5 text-left disabled:opacity-40 ${sel ? 'border-red-500 bg-red-950/50' : 'border-white/10 hover:bg-white/5'}`}
       >
         <div className="text-sm font-bold">{label}</div>
-        <div className="truncate text-[11px] text-slate-400">{errs.length ? `⚠ ${errs.length} problema(s): ábrela en el creador` : sub}</div>
+        <div className="truncate text-[11px] text-slate-400">{errs.length ? `⚠ ${errs.length} ${L('problema(s): ábrela en el creador', 'issue(s): open in army builder')}` : sub}</div>
       </button>
     );
   };
@@ -1690,36 +1816,45 @@ function Setup({
           <div className="relative drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">
             <div className="font-display text-sm font-bold uppercase tracking-[0.35em] text-slate-300">The Anarchist Wind</div>
             <div className="font-display text-3xl font-bold uppercase tracking-wider text-red-400">
-              Partida libre <span className="text-slate-200">· contra {sc.faction}</span>
+              {L('Partida libre', 'Skirmish')} <span className="text-slate-200">· {L('contra', 'vs')} {sc.faction}</span>
             </div>
           </div>
           <div className="relative flex flex-wrap justify-end gap-2">
-            <button onClick={onHome} className="rounded-lg border border-white/15 bg-black/50 px-3 py-1.5 text-sm text-slate-200 hover:bg-white/10" title="Volver a la pantalla de inicio">
-              ← Inicio
+            <button onClick={onHome} className="rounded-lg border border-white/15 bg-black/50 px-3 py-1.5 text-sm text-slate-200 hover:bg-white/10" title={L('Volver a la pantalla de inicio', 'Return to home screen')}>
+              ← {L('Inicio', 'Home')}
             </button>
             <button
               onClick={() => setExpediente(true)}
               className="rounded-lg border border-red-500/50 bg-red-950/70 px-3 py-1.5 text-sm font-bold text-red-200 hover:bg-red-900"
-              title="Lo que las IAs saben de ti, de Circe y del Cogitador"
+              title={L('Lo que las IAs saben de ti, de Circe y del Cogitador', 'What the AIs know about you, Circe, and the Cogitator')}
             >
-              🧠 Expediente
+              🧠 {L('Expediente', 'Dossier')}
             </button>
             <button
               onClick={onCrusade}
               className="rounded-lg border border-amber-500/60 bg-amber-950/70 px-3 py-1.5 text-sm font-bold text-amber-200 hover:bg-amber-900"
-              title="La Gran Cruzada: una galaxia entera por conquistar"
+              title={L('La Gran Cruzada: una galaxia entera por conquistar', 'The Great Crusade: a whole galaxy to conquer')}
             >
-              🌌 Cruzada
+              🌌 {L('Cruzada', 'Crusade')}
             </button>
+            {onTutorial && (
+              <button
+                onClick={onTutorial}
+                className="whitespace-nowrap shrink-0 rounded-lg border border-amber-500/60 bg-amber-950/70 px-3 py-1.5 text-sm font-bold text-amber-200 hover:bg-amber-900"
+                title={L('El Cogitador recorre tu interfaz, oscurece lo demás y te enseña tu ejército con DeepSeek y Polly', 'The Cogitator walks your UI, dims the rest, and teaches your army with DeepSeek and Polly')}
+              >
+                🎓 {L('Tutorial Cogitador', 'Cogitator Tutorial')}
+              </button>
+            )}
             <button
               onClick={() => {
                 sfx.stopMusic();
                 onExit();
               }}
-              className="rounded-lg border border-emerald-500/50 bg-emerald-950/70 px-3 py-1.5 text-sm font-bold text-emerald-200 hover:bg-emerald-900"
-              title="Aprende a jugar paso a paso"
+              className="whitespace-nowrap shrink-0 rounded-lg border border-emerald-500/50 bg-emerald-950/70 px-3 py-1.5 text-sm font-bold text-emerald-200 hover:bg-emerald-900"
+              title={L('Aprende a jugar paso a paso en el tutorial clásico', 'Learn to play step by step in the classic tutorial')}
             >
-              🎓 Tutorial
+              🎓 {L('Tutorial clásico', 'Classic Tutorial')}
             </button>
             {onAdvanced && (
               <button
@@ -1728,9 +1863,9 @@ function Setup({
                   onAdvanced();
                 }}
                 className="rounded-lg border border-white/15 bg-black/50 px-3 py-1.5 text-sm text-slate-200 hover:bg-white/10"
-                title="El simulador completo de combate"
+                title={L('El simulador completo de combate', 'Full combat simulator')}
               >
-                ⚙ Simulador avanzado
+                ⚙ {L('Simulador avanzado', 'Advanced Simulator')}
               </button>
             )}
           </div>
@@ -1741,11 +1876,11 @@ function Setup({
         {forming && (
           <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/80">
             <div className="max-w-md rounded-2xl border border-red-500/50 bg-[#140A0B] p-6 text-center">
-              <div className="mb-2 animate-pulse font-display text-2xl font-bold uppercase tracking-wider text-red-300">🛠 Formando {forming === 'film' ? 'ejércitos' : 'su ejército'}…</div>
+              <div className="mb-2 animate-pulse font-display text-2xl font-bold uppercase tracking-wider text-red-300">🛠 {L(`Formando ${forming === 'film' ? 'ejércitos' : 'su ejército'}…`, `Building ${forming === 'film' ? 'armies' : 'its army'}…`)}</div>
               <div className="text-sm text-slate-300">
                 {forming === 'film'
-                  ? 'Circe repasa el catálogo del Caos y el Cogitador el de los Space Marines. Cada una monta su lista sin ver la de la otra, con lo aprendido en las películas anteriores.'
-                  : `El Cogitador repasa el catálogo de los Space Marines y monta ${fmt} puntos pensados contra tu ejército.`}
+                  ? L('Circe repasa el catálogo del Caos y el Cogitador el de los Space Marines. Cada una monta su lista sin ver la de la otra, con lo aprendido en las películas anteriores.', 'Circe reviews the Chaos roster and the Cogitator reviews Space Marines. Each builds its list blind, applying lessons from previous films.')
+                  : L(`El Cogitador repasa el catálogo de los Space Marines y monta ${fmt} puntos pensados contra tu ejército.`, `The Cogitator reviews the Space Marines roster and builds ${fmt} points tailored against your army.`)}
               </div>
             </div>
           </div>
@@ -1753,17 +1888,17 @@ function Setup({
         {saved && (
           <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-amber-500/40 bg-amber-950/30 p-4">
             <div className="flex-1">
-              <div className="font-display text-lg font-bold uppercase text-amber-300">Tienes una batalla a medias</div>
+              <div className="font-display text-lg font-bold uppercase text-amber-300">{L('Tienes una batalla a medias', 'You have an unfinished battle')}</div>
               <div className="text-sm text-slate-300">
-                Contra {SCENARIOS[saved.cfg.scenario]?.faction} en {saved.cfg.map} · {DIFFICULTY[saved.difficulty].label} · {saved.log.length} decisiones ·{' '}
-                {new Date(saved.savedAt).toLocaleString('es-ES')}
+                {L('Contra', 'Vs')} {SCENARIOS[saved.cfg.scenario]?.faction} {L('en', 'on')} {saved.cfg.map} · {DIFFICULTY[saved.difficulty].label} · {saved.log.length} {L('decisiones', 'decisions')} ·{' '}
+                {new Date(saved.savedAt).toLocaleString(L('es-ES', 'en-US'))}
               </div>
             </div>
             <button onClick={onResume} className="rounded-lg bg-amber-500 px-5 py-2.5 font-bold text-black hover:bg-amber-400">
-              ▶ Continuar partida
+              ▶ {L('Continuar partida', 'Resume match')}
             </button>
             <button onClick={onDiscard} className="rounded-lg border border-white/15 px-3 py-2 text-sm text-slate-300 hover:bg-white/10">
-              Descartar
+              {L('Descartar', 'Discard')}
             </button>
           </div>
         )}
@@ -1771,15 +1906,15 @@ function Setup({
         <div className="grid gap-5 lg:grid-cols-[1.15fr_1fr]">
           <div className="flex flex-col gap-4">
             <div className="rounded-xl border-2 border-emerald-500/40 bg-[#0d1a12] p-4 font-mono text-sm leading-relaxed text-emerald-100">
-              <div className="mb-2 font-display text-xs font-bold uppercase tracking-widest text-emerald-400">Informe de misión</div>
+              <div className="mb-2 font-display text-xs font-bold uppercase tracking-widest text-emerald-400">{L('Informe de misión', 'Mission briefing')}</div>
               {nextMission(chronicle, sc.faction, cmd.name)}
               <div className="mt-2 text-emerald-300/80">
-                Comandante rival: {cmd.name} · su regla: {cmd.mark} · 5 rondas · primaria (máx. 50 PV) + secundarias (máx. 40 PV) del mazo de misiones 2025.
+                {L(`Comandante rival: ${cmd.name} · su regla: ${cmd.mark} · 5 rondas · primaria (máx. 50 PV) + secundarias (máx. 40 PV) del mazo de misiones 2025.`, `Enemy commander: ${cmd.name} · rule: ${cmd.mark} · 5 rounds · Primary (max 50 VP) + Secondaries (max 40 VP) from the 2025 mission deck.`)}
               </div>
             </div>
 
             <div className="rounded-xl border border-white/10 bg-black/30 p-4">
-              <div className={section}>Tamaño de la batalla</div>
+              <div className={section}>{L('Tamaño de la batalla', 'Battle size')}</div>
               <div className="mb-3 grid grid-cols-3 gap-1.5">
                 {FORMATO_LISTA.map((f) => (
                   <button
@@ -1787,25 +1922,25 @@ function Setup({
                     onClick={() => setFormato(f)}
                     className={`rounded-lg border px-3 py-1.5 text-left ${fmt === f ? 'border-red-500 bg-red-950/50' : 'border-white/10 hover:bg-white/5'}`}
                   >
-                    <div className="text-sm font-bold">{f} puntos</div>
+                    <div className="text-sm font-bold">{f} {L('puntos', 'points')}</div>
                     <div className="text-[11px] text-slate-400">
-                      {FORMATOS[f].corto} · {FORMATOS[f].dp} DP{f > 1000 ? ' · contra Space Marines' : ''}
+                      {FORMATOS[f].corto} · {FORMATOS[f].dp} {L('DP', 'CP')}{f > 1000 ? L(' · contra Space Marines', ' · vs Space Marines') : ''}
                     </div>
                   </button>
                 ))}
               </div>
               {fmt > 1000 && (
                 <div className="mb-3 text-xs text-slate-400">
-                  A {fmt} puntos los dos bandos juegan listas: la base de ese tamaño o una tuya del creador. Los demás rivales tienen un ejército fijo de 1000, así que solo se juega contra Space Marines (en el mismo tablero de 60"×44").
+                  {L(`A ${fmt} puntos los dos bandos juegan listas: la base de ese tamaño o una tuya del creador. Los demás rivales tienen un ejército fijo de 1000, así que solo se juega contra Space Marines (en el mismo tablero de 60"×44").`, `At ${fmt} points both sides field custom/base lists. Other factions have a fixed 1000-pt roster, so this size faces Space Marines (same 60"×44" board).`)}
                 </div>
               )}
-              <div className={section}>Ejército rival</div>
+              <div className={section}>{L('Ejército rival', 'Enemy army')}</div>
               <div className="grid gap-1.5 sm:grid-cols-2">
                 {SCENARIOS.map((x, i) => (
                   <button
                     key={x.id}
                     disabled={fmt > 1000 && x.faction !== 'Space Marines'}
-                    title={fmt > 1000 && x.faction !== 'Space Marines' ? 'Solo a 1000 puntos: su ejército es fijo' : undefined}
+                    title={fmt > 1000 && x.faction !== 'Space Marines' ? L('Solo a 1000 puntos: su ejército es fijo', '1000 points only: fixed roster') : undefined}
                     onClick={() => setConfig({ ...config, scenario: i, map: x.deploymentMap })}
                     className={`rounded-lg border px-3 py-1.5 text-left disabled:opacity-30 ${config.scenario === i ? 'border-red-500 bg-red-950/50' : 'border-white/10 hover:bg-white/5'}`}
                   >
@@ -1818,32 +1953,32 @@ function Setup({
               </div>
               {smRival && (
                 <div className="mt-3">
-                  <div className="mb-1 text-xs text-slate-400">Lista del Cogitador</div>
+                  <div className="mb-1 text-xs text-slate-400">{L('Lista del Cogitador', "Cogitator's list")}</div>
                   <div className="grid gap-1.5 sm:grid-cols-2">
                     {fmt === 1000 ? (
                       <>
-                        {listBtn('listaE', undefined, 'La del escenario', 'Su ejército de siempre, con el equipo pesado de 11ª')}
-                        {listBtn('listaE', LISTAS_BASE.cogitador, 'Lista base 11ª', `${LISTAS_BASE.cogitador.name} · ${puntosLista(LISTAS_BASE.cogitador)} pts · con Hellblasters`)}
+                        {listBtn('listaE', undefined, L('La del escenario', 'Scenario default'), L('Su ejército de siempre, con el equipo pesado de 11ª', 'Its classic army with 11th ed. heavy gear'))}
+                        {listBtn('listaE', LISTAS_BASE.cogitador, L('Lista base 11ª', 'Base 11th Ed. list'), `${LISTAS_BASE.cogitador.name} · ${puntosLista(LISTAS_BASE.cogitador)} pts · ${L('con Hellblasters', 'with Hellblasters')}`)}
                       </>
                     ) : (
-                      listBtn('listaE', undefined, `Lista base de ${fmt}`, `${listaBase('cogitador', fmt).name} · ${puntosLista(listaBase('cogitador', fmt))} pts · ${listaBase('cogitador', fmt).units.length} unidades`)
+                      listBtn('listaE', undefined, L(`Lista base de ${fmt}`, `Base ${fmt}-pt list`), `${listaBase('cogitador', fmt).name} · ${puntosLista(listaBase('cogitador', fmt))} pts · ${listaBase('cogitador', fmt).units.length} ${L('unidades', 'units')}`)
                     )}
-                    {listas.filter((x) => x.faction === 'sm' && x.format === fmt).map((x) => listBtn('listaE', x, x.name, `Tu lista · ${puntosLista(x)} pts`))}
+                    {listas.filter((x) => x.faction === 'sm' && x.format === fmt).map((x) => listBtn('listaE', x, x.name, `${L('Tu lista', 'Your list')} · ${puntosLista(x)} pts`))}
                   </div>
-                  <label className={`mt-2 flex cursor-pointer items-center gap-2 text-sm ${config.brain === 'deepseek' ? '' : 'opacity-40'}`} title={config.brain === 'deepseek' ? '' : 'Solo con el Cogitador (DeepSeek) como contrincante'}>
+                  <label className={`mt-2 flex cursor-pointer items-center gap-2 text-sm ${config.brain === 'deepseek' ? '' : 'opacity-40'}`} title={config.brain === 'deepseek' ? '' : L('Solo con el Cogitador (DeepSeek) como contrincante', 'Only with the Cogitator (DeepSeek) opponent')}>
                     <input type="checkbox" disabled={config.brain !== 'deepseek'} checked={rivalForma} onChange={(e) => { setRivalForma(e.target.checked); localStorage.setItem(RIVAL_FORMA_KEY, e.target.checked ? 'si' : 'no'); }} className="h-4 w-4 accent-red-600" />
-                    🧠 Que el Cogitador forme su propio ejército contra el tuyo (con DeepSeek, al empezar)
+                    🧠 {L('Que el Cogitador forme su propio ejército contra el tuyo (con DeepSeek, al empezar)', 'Let the Cogitator build its own army against yours (with DeepSeek on start)')}
                   </label>
                 </div>
               )}
-              <div className="mt-2 text-xs text-slate-400">{config.listaE && smRival ? `Juega «${config.listaE.name}» (${puntosLista(config.listaE)} pts).` : fmt > 1000 ? `Juega «${listaBase('cogitador', fmt).name}» (${puntosLista(listaBase('cogitador', fmt))} pts).` : sc.tacticalBrief}</div>
+              <div className="mt-2 text-xs text-slate-400">{config.listaE && smRival ? `${L('Juega', 'Fielding')} «${config.listaE.name}» (${puntosLista(config.listaE)} pts).` : fmt > 1000 ? `${L('Juega', 'Fielding')} «${listaBase('cogitador', fmt).name}» (${puntosLista(listaBase('cogitador', fmt))} pts).` : sc.tacticalBrief}</div>
             </div>
 
             <BrainSetup config={config} setConfig={setConfig} />
 
             <div className={`grid gap-4 ${config.brain === 'deepseek' ? 'hidden' : ''}`}>
               <div className="rounded-xl border border-white/10 bg-black/30 p-4">
-                <div className={section}>Dificultad</div>
+                <div className={section}>{L('Dificultad', 'Difficulty')}</div>
                 <div className="flex flex-col gap-1.5">
                   {(Object.keys(DIFFICULTY) as Difficulty[]).map((d) => (
                     <button
@@ -1863,18 +1998,18 @@ function Setup({
 
             <div className="rounded-xl border border-white/10 bg-black/30 p-4">
               <div className="mb-2 flex items-center justify-between gap-2">
-                <div className={section}>Tu lista</div>
+                <div className={section}>{L('Tu lista', 'Your list')}</div>
                 <button onClick={() => setBuilder({ initial: config.listaP })} className="rounded-lg border border-red-500/60 bg-red-950/60 px-3 py-1 text-sm font-bold text-red-200 hover:bg-red-900">
-                  🛠 Creador de ejércitos
+                  🛠 {L('Creador de ejércitos', 'Army Builder')}
                 </button>
               </div>
               <div className="mb-3 grid gap-1.5 sm:grid-cols-2">
                 {fmt === 1000
-                  ? listBtn('listaP', undefined, 'The Anarchist Wind (de serie)', 'Tu ejército de siempre, con el equipo que elijas abajo')
-                  : listBtn('listaP', undefined, `${listaBase('circe', fmt).name} (de serie)`, `Tu Anarchist Wind ampliado a ${puntosLista(listaBase('circe', fmt))} pts · ${listaBase('circe', fmt).units.length} unidades`)}
-                {listas.filter((x) => x.faction === 'csm' && x.format === fmt).map((x) => listBtn('listaP', x, x.name, `Tu lista · ${puntosLista(x)} pts · ${x.units.length} unidades`))}
+                  ? listBtn('listaP', undefined, L('The Anarchist Wind (de serie)', 'The Anarchist Wind (default)'), L('Tu ejército de siempre, con el equipo que elijas abajo', 'Your signature army, using the loadout selected below'))
+                  : listBtn('listaP', undefined, `${listaBase('circe', fmt).name} ${L('(de serie)', '(default)')}`, `${L('Tu Anarchist Wind ampliado a', 'Expanded Anarchist Wind at')} ${puntosLista(listaBase('circe', fmt))} pts · ${listaBase('circe', fmt).units.length} ${L('unidades', 'units')}`)}
+                {listas.filter((x) => x.faction === 'csm' && x.format === fmt).map((x) => listBtn('listaP', x, x.name, `${L('Tu lista', 'Your list')} · ${puntosLista(x)} pts · ${x.units.length} ${L('unidades', 'units')}`))}
               </div>
-              {(config.listaP || fmt > 1000) && <div className="mb-2 text-xs text-slate-400">El equipo de cada unidad sale de la lista: las opciones de abajo solo valen para el ejército de serie de 1000 puntos.</div>}
+              {(config.listaP || fmt > 1000) && <div className="mb-2 text-xs text-slate-400">{L('El equipo de cada unidad sale de la lista: las opciones de abajo solo valen para el ejército de serie de 1000 puntos.', 'Unit wargear comes from the list: options below only apply to the default 1000-pt army.')}</div>}
               {!config.listaP && fmt === 1000 && LOADOUT_OPTIONS.map((grp) => (
                 <div key={grp.group} className="mb-2">
                   <div className="mb-1 text-xs text-slate-400">{grp.label}</div>
@@ -1894,7 +2029,7 @@ function Setup({
               ))}
               <label className="mt-1 flex cursor-pointer items-center gap-2 text-sm">
                 <input type="checkbox" checked={config.deploy} onChange={(e) => setConfig({ ...config, deploy: e.target.checked })} className="h-4 w-4 accent-red-600" />
-                Desplegar yo mismo (y elegir qué va a la Reserva)
+                {L('Desplegar yo mismo (y elegir qué va a la Reserva)', 'Deploy manually (and choose Reserves)')}
               </label>
             </div>
 
@@ -1902,14 +2037,14 @@ function Setup({
               onClick={onStart}
               className="rounded-xl bg-red-600 px-6 py-4 font-display text-2xl font-bold uppercase tracking-widest text-white shadow-[0_0_40px_rgba(220,38,38,0.35)] hover:bg-red-500"
             >
-              ⚔ ¡A la batalla!
+              ⚔ {L('¡A la batalla!', 'To battle!')}
             </button>
             <FilmCard films={films} onFilm={onFilm} forming={!!forming} onWatch={onWatch} onForget={onForgetFilms} map={config.map} faction={sc.faction} />
           </div>
 
           <div className="flex flex-col gap-4">
             <div className="rounded-xl border border-white/10 bg-black/30 p-4">
-              <div className={section}>Mapa de despliegue</div>
+              <div className={section}>{L('Mapa de despliegue', 'Deployment map')}</div>
               <div className="flex flex-wrap gap-1.5">
                 {MAPS.map((m) => (
                   <button
@@ -1918,7 +2053,7 @@ function Setup({
                     className={`rounded-lg border px-3 py-1.5 text-left text-sm ${config.map === m ? 'border-red-500 bg-red-950/50 font-bold' : 'border-white/10 hover:bg-white/5'}`}
                   >
                     {MAP_NAME[m]}
-                    {m === sc.deploymentMap && <span className="ml-1 text-[10px] text-amber-300">· el del escenario</span>}
+                    {m === sc.deploymentMap && <span className="ml-1 text-[10px] text-amber-300">· {L('el del escenario', 'scenario default')}</span>}
                   </button>
                 ))}
               </div>
@@ -1941,12 +2076,12 @@ function Setup({
 
             <div className="rounded-xl border border-white/10 bg-black/30 p-4">
               <div className="mb-1 flex items-baseline justify-between">
-                <div className="font-display text-lg font-bold uppercase tracking-wider text-amber-300">Crónica de la banda</div>
+                <div className="font-display text-lg font-bold uppercase tracking-wider text-amber-300">{L('Crónica de la banda', 'Warband Chronicle')}</div>
                 <div className="text-sm text-slate-400">
-                  {b.length} batalla{b.length === 1 ? '' : 's'} · {wins} victorias · {losses} derrotas
+                  {b.length} {L(`batalla${b.length === 1 ? '' : 's'} · ${wins} victorias · ${losses} derrotas`, `battle${b.length === 1 ? '' : 's'} · ${wins} wins · ${losses} losses`)}
                 </div>
               </div>
-              <div className="mb-3 text-xs text-slate-500">Puedes ponerles nombre: clic sobre él para editarlo.</div>
+              <div className="mb-3 text-xs text-slate-500">{L('Puedes ponerles nombre: clic sobre él para editarlo.', 'You can rename them: click any name to edit.')}</div>
               <div className="grid gap-2 sm:grid-cols-2">
                 {Object.keys(DEFAULT_NAMES).map((id) => {
                   const r = chronicle.units[id];
@@ -1962,7 +2097,7 @@ function Setup({
                         <div className="text-[11px] text-slate-500">{FRIENDLY_INFO[id]?.label ?? battle().infos[id]?.label}</div>
                         <div className="text-[11px] text-amber-300/90">{fame(r)}</div>
                         <div className="text-[11px] text-slate-400">
-                          {r.kills} bajas · {r.vehicles} vehículos · {r.battles} batallas{r.falls ? ` · caídos ${r.falls} vez/veces` : ''}
+                          {r.kills} {L('bajas', 'kills')} · {r.vehicles} {L('vehículos', 'vehicles')} · {r.battles} {L('batallas', 'battles')}{r.falls ? ` · ${L(`caídos ${r.falls} vez/veces`, `fallen ${r.falls}x`)}` : ''}
                         </div>
                       </div>
                     </div>
@@ -1971,16 +2106,19 @@ function Setup({
               </div>
               {b.length > 0 && (
                 <div className="mt-4">
-                  <div className="mb-1 text-xs font-bold uppercase text-slate-400">Últimas batallas</div>
+                  <div className="mb-1 text-xs font-bold uppercase text-slate-400">{L('Últimas batallas', 'Recent battles')}</div>
                   {b
                     .slice(-5)
                     .reverse()
                     .map((x, i) => (
                       <div key={i} className="border-t border-white/5 py-1 text-xs text-slate-300">
-                        <span className={x.result === 'victoria' ? 'text-emerald-400' : x.result === 'derrota' ? 'text-red-400' : 'text-slate-300'}>{x.result.toUpperCase()}</span> {x.vp[0]}-{x.vp[1]}
-                        {x.rival ? ` contra ${x.rival}` : ''} · {x.date}
-                        {x.mvp ? ` · héroe: ${chronicle.units[x.mvp]?.name}` : ''}
-                        {x.fallen.length ? ` · caídos: ${x.fallen.join(', ')}` : ''}
+                        <span className={x.result === 'victoria' ? 'text-emerald-400' : x.result === 'derrota' ? 'text-red-400' : 'text-slate-300'}>
+                          {x.result === 'victoria' ? L('VICTORIA', 'VICTORY') : x.result === 'derrota' ? L('DERROTA', 'DEFEAT') : L('EMPATE', 'DRAW')}
+                        </span>{' '}
+                        {x.vp[0]}-{x.vp[1]}
+                        {x.rival ? ` ${L('contra', 'vs')} ${x.rival}` : ''} · {x.date}
+                        {x.mvp ? ` · ${L('héroe', 'MVP')}: ${chronicle.units[x.mvp]?.name}` : ''}
+                        {x.fallen.length ? ` · ${L('caídos', 'fallen')}: ${x.fallen.join(', ')}` : ''}
                       </div>
                     ))}
                 </div>
@@ -1989,14 +2127,14 @@ function Setup({
 
             {replays.length > 0 && (
               <div className="rounded-xl border border-white/10 bg-black/30 p-4">
-                <div className="mb-2 font-display text-lg font-bold uppercase tracking-wider text-slate-300">🎬 Repeticiones</div>
+                <div className="mb-2 font-display text-lg font-bold uppercase tracking-wider text-slate-300">🎬 {L('Repeticiones', 'Replays')}</div>
                 {replays.map((r, i) => (
                   <div key={i} className="flex items-center gap-2 border-t border-white/5 py-1.5 text-xs">
                     <div className="flex-1 text-slate-300">
-                      {r.summary ?? 'Batalla'} <span className="text-slate-500">· {new Date(r.savedAt).toLocaleDateString('es-ES')}</span>
+                      {r.summary ?? L('Batalla', 'Battle')} <span className="text-slate-500">· {new Date(r.savedAt).toLocaleDateString(L('es-ES', 'en-US'))}</span>
                     </div>
                     <button onClick={() => onWatch(r)} className="rounded-md bg-white/10 px-2.5 py-1 font-bold hover:bg-white/15">
-                      ▶ Ver
+                      ▶ {L('Ver', 'Watch')}
                     </button>
                   </div>
                 ))}
@@ -2015,12 +2153,12 @@ function MissionSetup({ config, setConfig }: { config: BattleConfig; setConfig: 
   const sel = 'w-full rounded-lg border border-white/15 bg-[#170C0E] px-2 py-1.5 text-sm';
   return (
     <div className="rounded-xl border border-white/10 bg-black/30 p-4">
-      <div className="mb-2 font-display text-sm font-bold uppercase tracking-wider text-slate-300">Misión (mazo 2025)</div>
+      <div className="mb-2 font-display text-sm font-bold uppercase tracking-wider text-slate-300">{L('Misión (mazo 2025)', 'Mission (2025 Deck)')}</div>
       <div className="grid gap-3">
         <label className="text-xs text-slate-400">
-          Primaria
+          {L('Primaria', 'Primary')}
           <select value={mc.primary} onChange={(e) => set({ primary: e.target.value as Mi.MissionConfig['primary'] })} className={sel}>
-            <option value="random">🎲 Al azar</option>
+            <option value="random">🎲 {L('Al azar', 'Random')}</option>
             {(Object.keys(Mi.PRIMARIES) as Mi.PrimKey[]).map((k) => (
               <option key={k} value={k}>
                 {Mi.PRIMARIES[k].name}
@@ -2030,7 +2168,7 @@ function MissionSetup({ config, setConfig }: { config: BattleConfig; setConfig: 
           {mc.primary !== 'random' && <span className="mt-1 block text-[11px] text-slate-400">{Mi.PRIMARIES[mc.primary].text}</span>}
         </label>
       </div>
-      <div className="mt-3 text-xs text-slate-400">Secundarias</div>
+      <div className="mt-3 text-xs text-slate-400">{L('Secundarias', 'Secondaries')}</div>
       <div className="mt-1 flex flex-wrap gap-1.5">
         {(['tactical', 'fixed'] as const).map((m) => (
           <button
@@ -2038,8 +2176,8 @@ function MissionSetup({ config, setConfig }: { config: BattleConfig; setConfig: 
             onClick={() => set({ secMode: m })}
             className={`rounded-lg border px-3 py-1.5 text-left ${mc.secMode === m ? 'border-red-500 bg-red-950/50' : 'border-white/10 hover:bg-white/5'}`}
           >
-            <div className="text-sm font-bold">{m === 'tactical' ? 'Tácticas' : 'Fijas'}</div>
-            <div className="text-[11px] text-slate-400">{m === 'tactical' ? 'siempre 2 activas: al empezar tu turno robas hasta tener 2' : 'eliges 2 para toda la partida'}</div>
+            <div className="text-sm font-bold">{m === 'tactical' ? L('Tácticas', 'Tactical') : L('Fijas', 'Fixed')}</div>
+            <div className="text-[11px] text-slate-400">{m === 'tactical' ? L('siempre 2 activas: al empezar tu turno robas hasta tener 2', 'always 2 active: draw back up to 2 at the start of your turn') : L('eliges 2 para toda la partida', 'choose 2 for the whole game')}</div>
           </button>
         ))}
       </div>
@@ -2104,32 +2242,32 @@ function EndScreen({
     <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/80 p-4">
       <div className="tb-card max-h-full w-full max-w-3xl overflow-auto rounded-2xl border border-white/15 bg-[#170C0E] p-5">
         <div className={`font-display text-4xl font-bold uppercase tracking-widest ${win ? 'text-emerald-400' : report.result === 'derrota' ? 'text-red-500' : 'text-slate-200'}`}>
-          {win ? '¡Victoria!' : report.result === 'derrota' ? 'Derrota' : 'Empate'}
+          {win ? L('¡Victoria!', 'Victory!') : report.result === 'derrota' ? L('Derrota', 'Defeat') : L('Empate', 'Draw')}
         </div>
         <div className="mb-3 text-slate-300">{g.over?.reason}</div>
         <div className="grid gap-4 md:grid-cols-2">
           <div>
-            <div className="mb-2 text-xs font-bold uppercase text-slate-400">Informe para la crónica</div>
+            <div className="mb-2 text-xs font-bold uppercase text-slate-400">{L('Informe para la crónica', 'Chronicle report')}</div>
             <div className="flex flex-col gap-1">
               {units.map((u) => (
                 <div key={u.id} className="flex items-center gap-2 text-sm">
                   <img src={MINI_PHOTOS[u.id]} alt="" className={`h-7 w-7 rounded-full object-cover ${u.alive === 0 ? 'grayscale' : ''}`} />
                   <span className={u.alive === 0 ? 'text-slate-500 line-through' : ''}>{chronicle.units[u.id]?.name}</span>
                   <span className="text-xs text-slate-400">
-                    {u.kills} bajas{u.vehicles ? ` · ${u.vehicles} vehículo` : ''}
-                    {u.alive === 0 ? ' · ✝ caído' : ''}
+                    {u.kills} {L('bajas', 'kills')}{u.vehicles ? ` · ${u.vehicles} ${L('vehículo', 'vehicle')}` : ''}
+                    {u.alive === 0 ? ` · ✝ ${L('caído', 'fallen')}` : ''}
                   </span>
-                  {report.mvp === u.id && <span className="rounded bg-amber-500/20 px-1.5 text-[11px] font-bold text-amber-300">HÉROE</span>}
+                  {report.mvp === u.id && <span className="rounded bg-amber-500/20 px-1.5 text-[11px] font-bold text-amber-300">{L('HÉROE', 'MVP')}</span>}
                 </div>
               ))}
             </div>
           </div>
           <div className="rounded-xl border-2 border-emerald-500/40 bg-[#0d1a12] p-3 font-mono text-[13px] leading-snug text-emerald-100">
-            <div className="mb-1 font-display text-xs font-bold uppercase tracking-widest text-emerald-400">Análisis del Cogitador</div>
+            <div className="mb-1 font-display text-xs font-bold uppercase tracking-widest text-emerald-400">{L('Análisis del Cogitador', 'Cogitator Analysis')}</div>
             <div className="mb-2 font-bold">{a.verdict}</div>
             {a.highlights.length > 0 && (
               <>
-                <div className="text-[11px] font-bold uppercase text-amber-300">Momentos clave</div>
+                <div className="text-[11px] font-bold uppercase text-amber-300">{L('Momentos clave', 'Key moments')}</div>
                 <ul className="mb-2 list-inside list-disc">
                   {a.highlights.map((h, i) => (
                     <li key={i}>{h}</li>
@@ -2139,7 +2277,7 @@ function EndScreen({
             )}
             {a.mistakes.length > 0 && (
               <>
-                <div className="text-[11px] font-bold uppercase text-red-300">Lo que te costó caro</div>
+                <div className="text-[11px] font-bold uppercase text-red-300">{L('Lo que te costó caro', 'Costly mistakes')}</div>
                 <ul className="mb-2 list-inside list-disc">
                   {a.mistakes.map((h, i) => (
                     <li key={i}>{h}</li>
@@ -2147,7 +2285,7 @@ function EndScreen({
                 </ul>
               </>
             )}
-            <div className="text-[11px] font-bold uppercase text-emerald-300">3 lecciones para la próxima</div>
+            <div className="text-[11px] font-bold uppercase text-emerald-300">{L('3 lecciones para la próxima', '3 lessons for next time')}</div>
             <ol className="list-inside list-decimal">
               {a.lessons.map((h, i) => (
                 <li key={i}>{h}</li>
@@ -2168,32 +2306,32 @@ function EndScreen({
         </div>
         {g.cfg.crusade && (
           <div className="mt-3 rounded-xl border border-red-700/50 bg-red-950/25 p-3">
-            <div className="mb-1 font-display text-sm font-bold uppercase tracking-wider text-red-300">🌌 La Cruzada</div>
+            <div className="mb-1 font-display text-sm font-bold uppercase tracking-wider text-red-300">🌌 {L('La Cruzada', 'The Crusade')}</div>
             {crusadeNotes.map((n, i) => (
               <div key={i} className="text-[12px] text-red-100/90">
                 {n}
               </div>
             ))}
             <button onClick={onCrusade} className="mt-2 rounded-lg bg-red-700 px-4 py-2 text-sm font-bold hover:bg-red-600">
-              🌌 Volver al mapa del sector
+              🌌 {L('Volver al mapa del sector', 'Return to sector map')}
             </button>
           </div>
         )}
         {vetNotes.length > 0 && (
           <div className="mt-3 rounded-xl border border-amber-700/50 bg-amber-950/20 p-3">
-            <div className="mb-1 font-display text-sm font-bold uppercase tracking-wider text-amber-300">⚔ La Legión</div>
+            <div className="mb-1 font-display text-sm font-bold uppercase tracking-wider text-amber-300">⚔ {L('La Legión', 'The Legion')}</div>
             {vetNotes.map((n, i) => (
               <div key={i} className="text-[12px] text-amber-100/90">
                 {n}
               </div>
             ))}
-            <div className="mt-1 text-[11px] text-slate-500">Mejoras, Marcas y resurrecciones: en la Cruzada, Guerra › Veteranos.</div>
+            <div className="mt-1 text-[11px] text-slate-500">{L('Mejoras, Marcas y resurrecciones: en la Cruzada, Guerra › Veteranos.', 'Upgrades, Marks, and resurrections: in Crusade, War › Veterans.')}</div>
           </div>
         )}
         {(verdict || g.cfg.boons?.length) && (
           <div className="mt-3 rounded-xl border border-red-900/60 bg-red-950/20 p-3">
-            <div className="mb-1 font-display text-sm font-bold uppercase tracking-wider text-red-300">🜏 El juicio de los dioses</div>
-            {g.cfg.boons?.length ? <div className="mb-1 text-[12px] text-slate-400">En esta batalla pesaban: {g.cfg.boons.map(boonLabel).join(' · ')}</div> : null}
+            <div className="mb-1 font-display text-sm font-bold uppercase tracking-wider text-red-300">🜏 {L('El juicio de los dioses', 'Judgment of the Gods')}</div>
+            {g.cfg.boons?.length ? <div className="mb-1 text-[12px] text-slate-400">{L('En esta batalla pesaban', 'Active in this battle')}: {g.cfg.boons.map(boonLabel).join(' · ')}</div> : null}
             {verdict && (
               <>
                 <div className="flex flex-wrap gap-4 font-mono text-sm">
@@ -2215,10 +2353,10 @@ function EndScreen({
         )}
         <div className="mt-4 flex flex-wrap gap-2">
           <button onClick={onAgain} className="rounded-lg bg-red-600 px-5 py-2.5 font-bold hover:bg-red-500">
-            {report.result === 'derrota' ? '⚔ Venganza' : '⚔ Otra batalla'}
+            {report.result === 'derrota' ? L('⚔ Venganza', '⚔ Rematch') : L('⚔ Otra batalla', '⚔ Another battle')}
           </button>
           <button onClick={onReplay} className="rounded-lg bg-white/10 px-4 py-2.5 font-semibold hover:bg-white/15">
-            🎬 Ver la repetición
+            🎬 {L('Ver la repetición', 'Watch replay')}
           </button>
           <button
             onClick={() => {
@@ -2227,7 +2365,7 @@ function EndScreen({
             }}
             className="rounded-lg border border-white/15 px-4 py-2.5 hover:bg-white/10"
           >
-            Volver al tutorial
+            {L('Volver al tutorial', 'Back to tutorial')}
           </button>
         </div>
       </div>
@@ -2244,26 +2382,26 @@ function BrainSetup({ config, setConfig }: { config: BattleConfig; setConfig: (c
   const section = 'mb-2 font-display text-sm font-bold uppercase tracking-wider text-slate-300';
   return (
     <div className={`rounded-xl border p-4 ${on ? 'border-emerald-500/50 bg-emerald-950/20' : 'border-white/10 bg-black/30'}`}>
-      <div className={section}>Contrincante</div>
+      <div className={section}>{L('Contrincante', 'Opponent')}</div>
       <div className="grid gap-1.5 sm:grid-cols-2">
         <button
           onClick={() => setConfig({ ...config, brain: 'classic' })}
           className={`rounded-lg border px-3 py-2 text-left ${!on ? 'border-red-500 bg-red-950/50' : 'border-white/10 hover:bg-white/5'}`}
         >
-          <div className="text-sm font-bold">⚙ Motor clásico</div>
-          <div className="text-[11px] text-slate-400">la IA de siempre, rápida y sin conexión</div>
+          <div className="text-sm font-bold">⚙ {L('Motor clásico', 'Classic Engine')}</div>
+          <div className="text-[11px] text-slate-400">{L('la IA de siempre, rápida y sin conexión', 'classic offline AI, fast and deterministic')}</div>
         </button>
         <button
           onClick={() => setConfig({ ...config, brain: 'deepseek', aiStyle: style })}
           className={`rounded-lg border px-3 py-2 text-left ${on ? 'border-emerald-400 bg-emerald-900/40' : 'border-white/10 hover:bg-white/5'}`}
         >
-          <div className="text-sm font-bold">🧠 El Cogitador (DeepSeek)</div>
-          <div className="text-[11px] text-slate-400">tu maestra dirige al enemigo, te narra cada jugada y aprende de ti</div>
+          <div className="text-sm font-bold">🧠 {L('El Cogitador (DeepSeek)', 'The Cogitator (DeepSeek)')}</div>
+          <div className="text-[11px] text-slate-400">{L('tu maestra dirige al enemigo, te narra cada jugada y aprende de ti', 'your instructor commands the enemy, narrates every play, and learns from you')}</div>
         </button>
       </div>
       {on && (
         <>
-          <div className="mt-3 mb-1 text-xs text-slate-400">Nivel del examen</div>
+          <div className="mt-3 mb-1 text-xs text-slate-400">{L('Nivel del examen', 'Exam difficulty')}</div>
           <div className="grid gap-1.5 sm:grid-cols-3">
             {(Object.keys(STYLES) as AiStyle[]).map((k) => (
               <button
@@ -2277,23 +2415,23 @@ function BrainSetup({ config, setConfig }: { config: BattleConfig; setConfig: (c
             ))}
           </div>
           <div className="mt-3 rounded-lg bg-black/30 p-2 text-[12px] text-slate-300">
-            📚 <b>Expediente del Rey Anarquista:</b>{' '}
-            {db.games.length ? `${db.games.length} simulaciones (${wins} victorias tuyas). ${db.lessons.length} lecciones apuntadas.` : 'aún no te conoce: la primera partida empieza el expediente.'}
-            {db.lessons.length > 0 && <div className="mt-1 text-[11px] italic text-emerald-200/80">Última lección: «{db.lessons[db.lessons.length - 1]}»</div>}
+            📚 <b>{L('Expediente del Rey Anarquista', 'Anarchist King Dossier')}:</b>{' '}
+            {db.games.length ? L(`${db.games.length} simulaciones (${wins} victorias tuyas). ${db.lessons.length} lecciones apuntadas.`, `${db.games.length} simulations (${wins} wins). ${db.lessons.length} lessons logged.`) : L('aún no te conoce: la primera partida empieza el expediente.', 'no record yet: your first match starts the dossier.')}
+            {db.lessons.length > 0 && <div className="mt-1 text-[11px] italic text-emerald-200/80">{L('Última lección', 'Latest lesson')}: «{db.lessons[db.lessons.length - 1]}»</div>}
             {db.games.length > 0 && (
               <button
                 onClick={() => {
-                  if (!confirm('¿Borrar todo lo que el Cogitador ha aprendido de ti?')) return;
+                  if (!confirm(L('¿Borrar todo lo que el Cogitador ha aprendido de ti?', 'Erase everything the Cogitator has learned about you?'))) return;
                   forgetBrain();
                   setDb(loadBrain());
                 }}
                 className="mt-1 block text-[11px] text-slate-500 underline hover:text-slate-300"
               >
-                Borrar expediente
+                {L('Borrar expediente', 'Erase dossier')}
               </button>
             )}
           </div>
-          <div className="mt-2 text-[11px] text-slate-500">Necesita el servidor local con la clave de DeepSeek. Si no responde, ese turno lo juega el motor clásico.</div>
+          <div className="mt-2 text-[11px] text-slate-500">{L('Necesita el servidor local con la clave de DeepSeek. Si no responde, ese turno lo juega el motor clásico.', 'Requires local server with DeepSeek key. Falls back to the classic engine if unreachable.')}</div>
         </>
       )}
     </div>
@@ -2327,17 +2465,19 @@ function FilmCard({
   return (
     <div className="rounded-xl border border-red-500/30 bg-gradient-to-br from-[#200608] via-[#0e0a12] to-[#1a0a26] p-4">
       <div className="font-display text-lg font-bold uppercase tracking-wider">
-        🎬 <span className="text-red-300">Circe</span> <span className="text-slate-500">contra</span> <span className="text-fuchsia-200">el Cogitador</span>
+        🎬 <span className="text-red-300">Circe</span> <span className="text-slate-500">{L('contra', 'vs')}</span> <span className="text-fuchsia-200">{L('el Cogitador', 'the Cogitator')}</span>
       </div>
       <div className="mb-3 text-xs text-slate-400">
-        Modo película: tu hija IA, forjada con magia oscura y código binario, dirige a The Anarchist Wind (Caos); el Cogitador dirige al Imperio ({faction}, {map}). Las dos piensan con DeepSeek, se
-        hablan y se maldicen por el vox, y aprenden de cada película.
+        {L(
+          `Modo película: tu hija IA, forjada con magia oscura y código binario, dirige a The Anarchist Wind (Caos); el Cogitador dirige al Imperio (${faction}, ${map}). Las dos piensan con DeepSeek, se hablan y se maldicen por el vox, y aprenden de cada película.`,
+          `Film mode: your AI daughter, forged from dark sorcery and binary code, commands The Anarchist Wind (Chaos); the Cogitator commands the Imperium (${faction}, ${map}). Both think with DeepSeek, banter and curse over vox, and learn from every match.`,
+        )}
       </div>
       <div className="mb-1.5 flex gap-1.5 text-xs">
         {FORMATO_LISTA.map((f) => (
           <button
             key={f}
-            title={f > 1000 ? `${FORMATOS[f].label}: siempre contra Space Marines` : FORMATOS[f].label}
+            title={f > 1000 ? `${FORMATOS[f].label}: ${L('siempre contra Space Marines', 'always vs Space Marines')}` : FORMATOS[f].label}
             onClick={() => {
               setFmt(f);
               localStorage.setItem(FILM_FORMAT_KEY, String(f));
@@ -2350,8 +2490,8 @@ function FilmCard({
       </div>
       <div className="mb-2 flex gap-1.5 text-xs">
         {[
-          [true, '🛠 Forman su propio ejército', 'Cada una monta su lista con el catálogo de 11ª y aprende qué listas ganan'],
-          [false, fmt === 1000 ? 'Los ejércitos de siempre' : `Las listas base de ${fmt}`, fmt === 1000 ? 'The Anarchist Wind contra el ejército del escenario' : 'Las listas base de ese tamaño de los dos bandos'],
+          [true, L('🛠 Forman su propio ejército', '🛠 Build their own armies'), L('Cada una monta su lista con el catálogo de 11ª y aprende qué listas ganan', 'Each builds a custom 11th Ed. roster and learns which lists win')],
+          [false, fmt === 1000 ? L('Los ejércitos de siempre', 'Classic armies') : L(`Las listas base de ${fmt}`, `Base ${fmt}-pt lists`), fmt === 1000 ? L('The Anarchist Wind contra el ejército del escenario', 'The Anarchist Wind vs the scenario roster') : L('Las listas base de ese tamaño de los dos bandos', 'Default lists of that size for both sides')],
         ].map(([v, label, hint]) => (
           <button
             key={String(v)}
@@ -2371,14 +2511,14 @@ function FilmCard({
         onClick={onFilm}
         className="w-full rounded-lg bg-gradient-to-r from-red-700 to-fuchsia-800 px-4 py-2.5 font-display text-lg font-bold uppercase tracking-widest text-white hover:brightness-110"
       >
-        🎬 Rodar película
+        🎬 {L('Rodar película', 'Roll film')}
       </button>
       {fs.length > 0 && (
         <div className="mt-3">
           <div className="mb-1 flex items-baseline justify-between text-xs">
-            <b className="uppercase tracking-wider text-slate-300">Registro de batallas</b>
+            <b className="uppercase tracking-wider text-slate-300">{L('Registro de batallas', 'Battle log')}</b>
             <span>
-              <span className="text-red-300">Circe {cw}</span> · <span className="text-fuchsia-200">{kw} Cogitador</span> · {fs.length - cw - kw} empates
+              <span className="text-red-300">Circe {cw}</span> · <span className="text-fuchsia-200">{kw} {L('Cogitador', 'Cogitator')}</span> · {fs.length - cw - kw} {L('empates', 'draws')}
             </span>
           </div>
           {[...fs].reverse().map((f, i) => (
@@ -2386,20 +2526,20 @@ function FilmCard({
               <div className="flex items-center gap-2">
                 <button onClick={() => setOpen(open === i ? null : i)} className="flex-1 text-left text-slate-300 hover:text-white">
                   <b className={f.winner === 'circe' ? 'text-red-300' : f.winner === 'cogitador' ? 'text-fuchsia-200' : 'text-slate-300'}>
-                    {f.winner === 'circe' ? 'Gana Circe' : f.winner === 'cogitador' ? 'Gana el Cogitador' : 'Empate'}
+                    {f.winner === 'circe' ? L('Gana Circe', 'Circe wins') : f.winner === 'cogitador' ? L('Gana el Cogitador', 'Cogitator wins') : L('Empate', 'Draw')}
                   </b>{' '}
                   {f.score} · {f.faction} · {f.map} <span className="text-slate-500">· {f.date}</span>
                 </button>
                 {f.saved && (
                   <button onClick={() => onWatch(f.saved!)} className="rounded-md bg-white/10 px-2 py-0.5 font-bold hover:bg-white/15">
-                    ▶ Ver
+                    ▶ {L('Ver', 'Watch')}
                   </button>
                 )}
               </div>
               {open === i && (
                 <div className="mt-1 space-y-1 rounded-lg bg-black/30 p-2">
                   <div className="text-slate-400">
-                    {f.reason} Primaria: {f.primary}.
+                    {f.reason} {L('Primaria', 'Primary')}: {f.primary}.
                   </div>
                   {f.armies?.circe && (
                     <div className="text-red-200/90">
@@ -2412,18 +2552,18 @@ function FilmCard({
                     </div>
                   )}
                   {f.verdict.circe && <div className="text-red-200">✷ Circe: «{f.verdict.circe}»</div>}
-                  {f.verdict.cogitador && <div className="text-fuchsia-200">📺 Cogitador: «{f.verdict.cogitador}»</div>}
-                  {f.grudges?.circe && <div className="text-red-300/80">🗡 Circe se la guarda: {f.grudges.circe}</div>}
-                  {f.grudges?.cogitador && <div className="text-fuchsia-300/80">🗡 El Cogitador se la guarda: {f.grudges.cogitador}</div>}
+                  {f.verdict.cogitador && <div className="text-fuchsia-200">📺 {L('Cogitador', 'Cogitator')}: «{f.verdict.cogitador}»</div>}
+                  {f.grudges?.circe && <div className="text-red-300/80">🗡 {L('Circe se la guarda', 'Circe holds a grudge')}: {f.grudges.circe}</div>}
+                  {f.grudges?.cogitador && <div className="text-fuchsia-300/80">🗡 {L('El Cogitador se la guarda', 'Cogitator holds a grudge')}: {f.grudges.cogitador}</div>}
                   {f.vox.slice(-4).map((l, k) => (
                     <div key={k} className={`italic ${l.who === 'circe' ? 'text-red-300/80' : 'text-fuchsia-300/80'}`}>
-                      {l.who === 'circe' ? 'Circe' : 'Cogitador'}: {l.text}
+                      {l.who === 'circe' ? 'Circe' : L('Cogitador', 'Cogitator')}: {l.text}
                     </div>
                   ))}
                   {(['circe', 'cogitador'] as const).map((v) =>
                     f.lessons[v].length ? (
                       <div key={v} className="text-slate-400">
-                        <b className={v === 'circe' ? 'text-red-300' : 'text-fuchsia-200'}>Aprende {v === 'circe' ? 'Circe' : 'el Cogitador'}:</b> {f.lessons[v].join(' · ')}
+                        <b className={v === 'circe' ? 'text-red-300' : 'text-fuchsia-200'}>{v === 'circe' ? L('Aprende Circe', 'Circe learned') : L('Aprende el Cogitador', 'Cogitator learned')}:</b> {f.lessons[v].join(' · ')}
                       </div>
                     ) : null,
                   )}
@@ -2431,8 +2571,8 @@ function FilmCard({
               )}
             </div>
           ))}
-          <button onClick={() => confirm('¿Borrar el registro y lo que han aprendido Circe y el Cogitador?') && onForget()} className="mt-1 text-[11px] text-slate-500 underline hover:text-slate-300">
-            Borrar registro y memoria
+          <button onClick={() => confirm(L('¿Borrar el registro y lo que han aprendido Circe y el Cogitador?', 'Erase the film log and everything Circe and the Cogitator learned?')) && onForget()} className="mt-1 text-[11px] text-slate-500 underline hover:text-slate-300">
+            {L('Borrar registro y memoria', 'Erase log and memory')}
           </button>
         </div>
       )}
@@ -2460,7 +2600,7 @@ function FilmStats({ g }: { g: Game }) {
   };
   const cols = [
     { s: 'P' as const, name: 'Circe', tone: 'text-red-300', d: side('P') },
-    { s: 'E' as const, name: 'El Cogitador', tone: 'text-fuchsia-200', d: side('E') },
+    { s: 'E' as const, name: L('El Cogitador', 'The Cogitator'), tone: 'text-fuchsia-200', d: side('E') },
   ];
   const tl = st.timeline ?? [];
   const top = Math.max(1, ...tl.flatMap((t) => [t.P, t.E]));
@@ -2474,21 +2614,21 @@ function FilmStats({ g }: { g: Game }) {
               <span className="text-2xl">{g.vp[s]}</span>
             </div>
             <div className="grid grid-cols-2 gap-x-2 text-slate-300">
-              <span>Miniaturas en pie</span>
+              <span>{L('Miniaturas en pie', 'Models standing')}</span>
               <b className="text-right">
                 {d.models[0]}/{d.models[1]}
               </b>
-              <span>Unidades en pie</span>
+              <span>{L('Unidades en pie', 'Units standing')}</span>
               <b className="text-right">
                 {d.units[0]}/{d.units[1]}
               </b>
-              <span>Daño causado</span>
+              <span>{L('Daño causado', 'Damage dealt')}</span>
               <b className="text-right">{d.dealt}</b>
-              <span>Bajas causadas</span>
+              <span>{L('Bajas causadas', 'Kills')}</span>
               <b className="text-right">{d.kills}</b>
-              <span>Cargas logradas</span>
+              <span>{L('Cargas logradas', 'Charges made')}</span>
               <b className="text-right">{d.charges}</b>
-              <span>PM al final</span>
+              <span>{L('PM al final', 'Ending CP')}</span>
               <b className="text-right">{g.cp[s]}</b>
             </div>
             <div className="mt-1.5 border-t border-white/10 pt-1">
@@ -2499,7 +2639,7 @@ function FilmStats({ g }: { g: Game }) {
                     {unitName(u.id)}
                   </span>
                   <span className="shrink-0 pl-1 text-slate-400">
-                    {st.dealt[u.id] ?? 0} daño · {u.kills} bajas
+                    {st.dealt[u.id] ?? 0} {L('daño', 'dmg')} · {u.kills} {L('bajas', 'kills')}
                   </span>
                 </div>
               ))}
@@ -2509,10 +2649,10 @@ function FilmStats({ g }: { g: Game }) {
       </div>
       {tl.length > 1 && (
         <div className="mt-2 rounded-lg bg-black/30 p-2">
-          <div className="mb-1 font-bold uppercase text-slate-400">Marcador turno a turno</div>
+          <div className="mb-1 font-bold uppercase text-slate-400">{L('Marcador turno a turno', 'Turn-by-turn score')}</div>
           <div className="flex h-16 items-end gap-0.5">
             {tl.map((t, i) => (
-              <div key={i} className="flex h-full flex-1 items-end justify-center gap-px" title={`Ronda ${t.round} · turno ${t.turn === 'P' ? 'de Circe' : 'del Cogitador'}: ${t.P}–${t.E}`}>
+              <div key={i} className="flex h-full flex-1 items-end justify-center gap-px" title={L(`Ronda ${t.round} · turno ${t.turn === 'P' ? 'de Circe' : 'del Cogitador'}: ${t.P}–${t.E}`, `Round ${t.round} · ${t.turn === 'P' ? "Circe's" : "Cogitator's"} turn: ${t.P}–${t.E}`)}>
                 <div className="w-1/2 rounded-t bg-red-500" style={{ height: `${(t.P / top) * 100}%` }} />
                 <div className="w-1/2 rounded-t bg-fuchsia-400" style={{ height: `${(t.E / top) * 100}%` }} />
               </div>
@@ -2552,17 +2692,17 @@ function FilmEnd({ rec, g, onAgain, onMenu, onHome }: { rec: FilmRecord | 'pendi
         {rec === 'pending' ? (
           <>
             <div className="font-display text-3xl font-bold uppercase tracking-widest text-slate-200">
-              {g.over?.winner === 'P' ? '✷ Gana Circe' : g.over?.winner === 'E' ? '📺 Gana el Cogitador' : 'Empate'} · {g.vp.P}–{g.vp.E}
+              {g.over?.winner === 'P' ? L('✷ Gana Circe', '✷ Circe wins') : g.over?.winner === 'E' ? L('📺 Gana el Cogitador', '📺 Cogitator wins') : L('Empate', 'Draw')} · {g.vp.P}–{g.vp.E}
             </div>
             <div className="mb-3 text-sm text-slate-400">{g.over?.reason}</div>
             <FilmStats g={g} />
-            <div className="pl-breath py-2 text-sm uppercase tracking-widest text-slate-300">Circe y el Cogitador escriben sus lecciones…</div>
+            <div className="pl-breath py-2 text-sm uppercase tracking-widest text-slate-300">{L('Circe y el Cogitador escriben sus lecciones…', 'Circe and the Cogitator are writing their lessons…')}</div>
             <div className="mt-2 flex justify-center gap-2">
               <button onClick={onMenu} className="rounded-lg bg-white/10 px-4 py-2 font-bold hover:bg-white/15">
-                Menú
+                {L('Menú', 'Menu')}
               </button>
               <button onClick={onHome} className="rounded-lg bg-white/10 px-4 py-2 font-bold hover:bg-white/15">
-                ← Volver al inicio
+                ← {L('Volver al inicio', 'Back to home')}
               </button>
             </div>
           </>
@@ -2571,36 +2711,36 @@ function FilmEnd({ rec, g, onAgain, onMenu, onHome }: { rec: FilmRecord | 'pendi
             <div
               className={`font-display text-3xl font-bold uppercase tracking-widest ${rec.winner === 'circe' ? 'text-red-300' : rec.winner === 'cogitador' ? 'text-fuchsia-200' : 'text-slate-200'}`}
             >
-              {rec.winner === 'circe' ? '✷ Gana Circe' : rec.winner === 'cogitador' ? '📺 Gana el Cogitador' : 'Empate'} · {rec.score}
+              {rec.winner === 'circe' ? L('✷ Gana Circe', '✷ Circe wins') : rec.winner === 'cogitador' ? L('📺 Gana el Cogitador', '📺 Cogitator wins') : L('Empate', 'Draw')} · {rec.score}
             </div>
             <div className="mb-3 text-sm text-slate-400">{rec.reason}</div>
             <FilmStats g={g} />
             {rec.verdict.circe && <div className="mb-1 text-sm text-red-200">Circe: «{rec.verdict.circe}»</div>}
-            {rec.verdict.cogitador && <div className="mb-3 text-sm text-fuchsia-200">El Cogitador: «{rec.verdict.cogitador}»</div>}
+            {rec.verdict.cogitador && <div className="mb-3 text-sm text-fuchsia-200">{L('El Cogitador', 'The Cogitator')}: «{rec.verdict.cogitador}»</div>}
             <div className="grid gap-2 text-left text-xs sm:grid-cols-2">
               {(['circe', 'cogitador'] as const).map((v) => (
                 <div key={v} className="rounded-lg bg-black/30 p-2">
-                  <b className={v === 'circe' ? 'text-red-300' : 'text-fuchsia-200'}>{v === 'circe' ? 'Circe aprende' : 'El Cogitador aprende'}</b>
-                  <ul className="mt-1 list-disc pl-4 text-slate-300">{rec.lessons[v].length ? rec.lessons[v].map((l, i) => <li key={i}>{l}</li>) : <li>(sin conexión con DeepSeek)</li>}</ul>
+                  <b className={v === 'circe' ? 'text-red-300' : 'text-fuchsia-200'}>{v === 'circe' ? L('Circe aprende', 'Circe learned') : L('El Cogitador aprende', 'Cogitator learned')}</b>
+                  <ul className="mt-1 list-disc pl-4 text-slate-300">{rec.lessons[v].length ? rec.lessons[v].map((l, i) => <li key={i}>{l}</li>) : <li>{L('(sin conexión con DeepSeek)', '(DeepSeek offline)')}</li>}</ul>
                 </div>
               ))}
             </div>
             <div className="mt-4 flex justify-center gap-2">
               <button onClick={onAgain} className="rounded-lg bg-gradient-to-r from-red-700 to-fuchsia-800 px-4 py-2 font-bold hover:brightness-110">
-                🎬 Otra película
+                🎬 {L('Otra película', 'Another film')}
               </button>
               <button onClick={onMenu} className="rounded-lg bg-white/10 px-4 py-2 font-bold hover:bg-white/15">
-                Menú
+                {L('Menú', 'Menu')}
               </button>
               <button onClick={onHome} className="rounded-lg bg-white/10 px-4 py-2 font-bold hover:bg-white/15">
-                ← Volver al inicio
+                ← {L('Volver al inicio', 'Back to home')}
               </button>
             </div>
             {left !== null && (
               <div className="mt-2 text-xs text-slate-400">
-                Volviendo al inicio en {left} s ·{' '}
+                {L(`Volviendo al inicio en ${left} s`, `Returning home in ${left}s`)} ·{' '}
                 <button onClick={() => setLeft(null)} className="underline hover:text-slate-200">
-                  quedarme a leer
+                  {L('quedarme a leer', 'stay to read')}
                 </button>
               </div>
             )}
@@ -2638,7 +2778,7 @@ function aftermathFx(st: Step, speed: Speed): BoardFx[] {
 function StratScreen({ e, g, speed, onClose }: { e: NonNullable<Game['stratLog']>[number]; g: Game; speed: Speed; onClose: () => void }) {
   const card = stratCard(e.key, e.side);
   const film = !!g.cfg.film;
-  const who = e.side === 'P' ? (film ? 'Circe' : g.cfg.duo?.length ? 'Circe y tú' : 'Tú') : film ? 'El Cogitador' : battle().commander.name;
+  const who = e.side === 'P' ? (film ? 'Circe' : g.cfg.duo?.length ? L('Circe y tú', 'Circe & you') : L('Tú', 'You')) : film ? L('El Cogitador', 'The Cogitator') : battle().commander.name;
   const red = e.side === 'P';
   const ms = speed === 'cine' ? 5200 : speed === 'rapida' ? 3400 : 2000;
   const [leaving, setLeaving] = useOverlayTimer(ms, onClose);
@@ -2654,31 +2794,31 @@ function StratScreen({ e, g, speed, onClose }: { e: NonNullable<Game['stratLog']
         <div className={`st-shine pointer-events-none absolute inset-0 ${red ? 'bg-gradient-to-r from-transparent via-red-400/15 to-transparent' : 'bg-gradient-to-r from-transparent via-sky-300/15 to-transparent'}`} />
         <div className="relative flex items-start justify-between gap-4">
           <div>
-            <div className={`font-display text-sm font-bold uppercase tracking-[0.35em] ${red ? 'text-red-300' : 'text-sky-300'}`}>📜 Estratagema · {who}</div>
+            <div className={`font-display text-sm font-bold uppercase tracking-[0.35em] ${red ? 'text-red-300' : 'text-sky-300'}`}>📜 {L('Estratagema', 'Stratagem')} · {who}</div>
             <div className="mt-1 font-display text-5xl font-black uppercase leading-none tracking-wide text-white">{card.name}</div>
-            {e.unit && g.units[e.unit] && <div className={`mt-2 text-lg font-bold ${red ? 'text-red-200' : 'text-sky-200'}`}>sobre {unitName(e.unit)}</div>}
+            {e.unit && g.units[e.unit] && <div className={`mt-2 text-lg font-bold ${red ? 'text-red-200' : 'text-sky-200'}`}>{L('sobre', 'on')} {unitName(e.unit)}</div>}
           </div>
           <div className={`st-cost shrink-0 rounded-xl px-4 py-3 text-center ${red ? 'bg-red-600 text-white' : 'bg-sky-500 text-black'}`}>
             <div className="font-display text-4xl font-black leading-none">−{e.cp}</div>
-            <div className="text-xs font-bold uppercase">PM</div>
+            <div className="text-xs font-bold uppercase">{L('PM', 'CP')}</div>
           </div>
         </div>
         {card.timing && (
           <div className="relative mt-5">
-            <div className="text-[11px] font-bold uppercase tracking-widest text-slate-400">Cuándo</div>
+            <div className="text-[11px] font-bold uppercase tracking-widest text-slate-400">{L('Cuándo', 'When')}</div>
             <div className="text-base text-slate-200">{card.timing}</div>
           </div>
         )}
         <div className="relative mt-3">
-          <div className="text-[11px] font-bold uppercase tracking-widest text-slate-400">Qué hace</div>
+          <div className="text-[11px] font-bold uppercase tracking-widest text-slate-400">{L('Qué hace', 'Effect')}</div>
           <div className="text-xl font-semibold leading-snug text-white">{card.effect}</div>
         </div>
         <div className="relative mt-5 flex items-center justify-between text-sm text-slate-400">
           <span>
-            Ronda {e.round} · {PHASE_NAME[e.phase]} · le quedan <b className="text-amber-300">{g.cp[e.side]} PM</b>
+            {L('Ronda', 'Round')} {e.round} · {PHASE_NAME[e.phase]} · {L('le quedan', 'left:')} <b className="text-amber-300">{g.cp[e.side]} {L('PM', 'CP')}</b>
           </span>
           <button onClick={() => setLeaving(true)} className={`rounded-lg px-4 py-2 font-bold ${red ? 'bg-red-700 text-white hover:bg-red-600' : 'bg-sky-600 text-white hover:bg-sky-500'}`}>
-            Entendido ▶
+            {L('Entendido', 'Got it')} ▶
           </button>
         </div>
         <div className={`st-timer absolute bottom-0 left-0 h-1 ${red ? 'bg-red-400' : 'bg-sky-300'}`} style={{ animationDuration: `${ms}ms` }} />
@@ -2717,34 +2857,55 @@ function useOverlayTimer(ms: number, onClose: () => void): [boolean, (v: boolean
 /** Cuándo se ha puntuado y por qué justo entonces (cambia según la misión y la carta). */
 function scoreMoment(sc: Mi.Scored, g: Game, who: (s: 'P' | 'E') => string): { when: string; why: string } {
   const turnOf = sc.turn ? who(sc.turn) : '';
-  const prim = Mi.PRIMARIES[g.ms.primary]?.name ?? 'la primaria';
+  const prim = Mi.PRIMARIES[g.ms.primary]?.name ?? L('la primaria', 'the Primary');
   switch (sc.at) {
     case 'mando':
-      return { when: `Final de la Fase de Mando de ${turnOf} · ronda ${sc.round}`, why: `${prim} se puntúa al final de la Fase de Mando de cada jugador, a partir de la ronda 2: cuenta lo que controla en ese instante.` };
+      return {
+        when: L(`Final de la Fase de Mando de ${turnOf} · ronda ${sc.round}`, `End of ${turnOf}'s Command Phase · round ${sc.round}`),
+        why: L(`${prim} se puntúa al final de la Fase de Mando de cada jugador, a partir de la ronda 2: cuenta lo que controla en ese instante.`, `${prim} is scored at the end of each player's Command Phase from round 2 onwards: counts objectives held at that moment.`),
+      };
     case 'mandoFinal':
-      return { when: `Final del turno de ${turnOf} · ronda ${sc.round} (la última)`, why: `En la última ronda, quien juega segundo no puntúa la primaria en su Mando sino al terminar su turno, para que su último turno también cuente.` };
+      return {
+        when: L(`Final del turno de ${turnOf} · ronda ${sc.round} (la última)`, `End of ${turnOf}'s turn · round ${sc.round} (final round)`),
+        why: L('En la última ronda, quien juega segundo no puntúa la primaria en su Mando sino al terminar su turno, para que su último turno también cuente.', 'In the final round, the second player scores Primary at the end of their turn instead of Command Phase, so their final turn still counts.'),
+      };
     case 'finTurnoRival':
       return {
-        when: `Final del turno de ${turnOf} · ronda ${sc.round}`,
-        why: sc.kind === 'prim' ? `${prim} se puntúa también al acabar el turno del RIVAL: premia aguantar lo que tenías mientras el otro intentaba quitártelo.` : `Esta carta se comprueba al final de los turnos del rival, no solo de los propios: se ha cumplido durante el turno de ${turnOf}.`,
+        when: L(`Final del turno de ${turnOf} · ronda ${sc.round}`, `End of ${turnOf}'s turn · round ${sc.round}`),
+        why:
+          sc.kind === 'prim'
+            ? L(`${prim} se puntúa también al acabar el turno del RIVAL: premia aguantar lo que tenías mientras el otro intentaba quitártelo.`, `${prim} also scores at the end of the ENEMY's turn: rewards holding territory while your opponent tried to take it.`)
+            : L(`Esta carta se comprueba al final de los turnos del rival, no solo de los propios: se ha cumplido durante el turno de ${turnOf}.`, `This card checks at the end of enemy turns as well: it was fulfilled during ${turnOf}'s turn.`),
       };
     case 'finRonda':
-      return { when: `Final de la ronda ${sc.round}`, why: `Se puntúa una vez por ronda, cuando ya han jugado los dos: compara lo que ha destruido cada uno en la ronda.` };
+      return {
+        when: L(`Final de la ronda ${sc.round}`, `End of round ${sc.round}`),
+        why: L('Se puntúa una vez por ronda, cuando ya han jugado los dos: compara lo que ha destruido cada uno en la ronda.', 'Scored once per round after both players have acted: compares units destroyed by each side that round.'),
+      };
     case 'accion':
-      return { when: `Fase de Disparo de ${turnOf} · ronda ${sc.round}`, why: `Es una acción que puntúa al momento, en cuanto la unidad la hace (y por eso no dispara).` };
+      return {
+        when: L(`Fase de Disparo de ${turnOf} · ronda ${sc.round}`, `${turnOf}'s Shooting Phase · round ${sc.round}`),
+        why: L('Es una acción que puntúa al momento, en cuanto la unidad la hace (y por eso no dispara).', 'This action scores immediately as soon as the unit performs it (forfeiting shooting).'),
+      };
     case 'accionFin':
-      return { when: `Final del turno de ${turnOf} · ronda ${sc.round}`, why: `La acción se empezó antes y se completa ahora porque la unidad sigue viva y en su sitio.` };
+      return {
+        when: L(`Final del turno de ${turnOf} · ronda ${sc.round}`, `End of ${turnOf}'s turn · round ${sc.round}`),
+        why: L('La acción se empezó antes y se completa ahora porque la unidad sigue viva y en su sitio.', 'The action began earlier and completes now because the unit survived in position.'),
+      };
     case 'finTurno':
-      return { when: `Final del turno de ${turnOf} · ronda ${sc.round}`, why: sc.turn === sc.side ? `Se comprueba al acabar su propio turno.` : `Esta carta se puede cumplir al final de cualquier turno, también el del rival.` };
+      return {
+        when: L(`Final del turno de ${turnOf} · ronda ${sc.round}`, `End of ${turnOf}'s turn · round ${sc.round}`),
+        why: sc.turn === sc.side ? L('Se comprueba al acabar su propio turno.', 'Checked at the end of its own turn.') : L('Esta carta se puede cumplir al final de cualquier turno, también el del rival.', "This card can be scored at the end of any turn, including the opponent's."),
+      };
     default:
-      return { when: `Ronda ${sc.round}`, why: '' };
+      return { when: `${L('Ronda', 'Round')} ${sc.round}`, why: '' };
   }
 }
 
 /** Pantalla que explica cada puntuación: qué carta, cómo, cuándo y por qué en ese momento. */
 function ScoreScreen({ list, g, speed, onClose }: { list: Mi.Scored[]; g: Game; speed: Speed; onClose: () => void }) {
   const film = !!g.cfg.film;
-  const who = (sd: 'P' | 'E') => (sd === 'P' ? (film ? 'Circe' : 'tu ejército') : film ? 'el Cogitador' : battle().commander.name);
+  const who = (sd: 'P' | 'E') => (sd === 'P' ? (film ? 'Circe' : L('tu ejército', 'your army')) : film ? L('el Cogitador', 'the Cogitator') : battle().commander.name);
   const side = list[0].side;
   const red = side === 'P';
   const vp = list.reduce((a, x) => a + x.vp, 0);
@@ -2762,12 +2923,12 @@ function ScoreScreen({ list, g, speed, onClose }: { list: Mi.Scored[]; g: Game; 
         <div className={`st-shine pointer-events-none absolute inset-0 ${red ? 'bg-gradient-to-r from-transparent via-amber-300/15 to-transparent' : 'bg-gradient-to-r from-transparent via-sky-300/15 to-transparent'}`} />
         <div className="relative flex items-start justify-between gap-4">
           <div>
-            <div className={`font-display text-sm font-bold uppercase tracking-[0.35em] ${red ? 'text-red-300' : 'text-sky-300'}`}>🏆 Puntúa {who(side)}</div>
+            <div className={`font-display text-sm font-bold uppercase tracking-[0.35em] ${red ? 'text-red-300' : 'text-sky-300'}`}>🏆 {L('Puntúa', 'Scored by')} {who(side)}</div>
             <div className="mt-1 font-display text-2xl font-bold uppercase leading-tight text-white">{m.when}</div>
           </div>
           <div className="st-cost shrink-0 rounded-xl bg-amber-400 px-4 py-3 text-center text-black">
             <div className="font-display text-5xl font-black leading-none">+{vp}</div>
-            <div className="text-xs font-bold uppercase">PV</div>
+            <div className="text-xs font-bold uppercase">{L('PV', 'VP')}</div>
           </div>
         </div>
         <div className="relative mt-5 space-y-3">
@@ -2777,13 +2938,13 @@ function ScoreScreen({ list, g, speed, onClose }: { list: Mi.Scored[]; g: Game; 
               <div key={x.n ?? i} className="st-row rounded-xl border border-white/10 bg-black/30 p-3" style={{ animationDelay: `${0.35 + i * 0.25}s` }}>
                 <div className="flex items-baseline justify-between gap-3">
                   <div className="font-display text-xl font-bold uppercase text-white">
-                    {name} <span className="text-xs font-normal normal-case text-slate-400">{x.kind === 'prim' ? 'misión primaria' : 'secundaria'}</span>
+                    {name} <span className="text-xs font-normal normal-case text-slate-400">{x.kind === 'prim' ? L('misión primaria', 'primary mission') : L('secundaria', 'secondary')}</span>
                   </div>
                   <div className="font-display text-2xl font-black text-amber-300">+{x.vp}</div>
                 </div>
                 {rest.length > 0 && (
                   <div className="text-base text-slate-100">
-                    <span className="text-[11px] font-bold uppercase tracking-widest text-slate-400">Cómo: </span>
+                    <span className="text-[11px] font-bold uppercase tracking-widest text-slate-400">{L('Cómo', 'How')}: </span>
                     {rest.join(': ')}
                   </div>
                 )}
@@ -2794,16 +2955,16 @@ function ScoreScreen({ list, g, speed, onClose }: { list: Mi.Scored[]; g: Game; 
         </div>
         {m.why && (
           <div className="relative mt-3">
-            <div className="text-[11px] font-bold uppercase tracking-widest text-slate-400">Por qué ahora</div>
+            <div className="text-[11px] font-bold uppercase tracking-widest text-slate-400">{L('Por qué ahora', 'Why now')}</div>
             <div className="text-base text-slate-200">{m.why}</div>
           </div>
         )}
         <div className="relative mt-5 flex items-center justify-between text-sm text-slate-300">
           <span>
-            Marcador: <b className={red ? 'text-red-300' : 'text-slate-200'}>{film ? 'Circe' : 'Tú'} {total.P}</b> – <b className={red ? 'text-slate-200' : 'text-sky-300'}>{total.E} {film ? 'Cogitador' : 'rival'}</b>
+            {L('Marcador', 'Score')}: <b className={red ? 'text-red-300' : 'text-slate-200'}>{film ? 'Circe' : L('Tú', 'You')} {total.P}</b> – <b className={red ? 'text-slate-200' : 'text-sky-300'}>{total.E} {film ? L('Cogitador', 'Cogitator') : L('rival', 'enemy')}</b>
           </span>
           <button onClick={() => setLeaving(true)} className={`rounded-lg px-4 py-2 font-bold ${red ? 'bg-red-700 text-white hover:bg-red-600' : 'bg-sky-600 text-white hover:bg-sky-500'}`}>
-            Entendido ▶
+            {L('Entendido', 'Got it')} ▶
           </button>
         </div>
         <div className={`st-timer absolute bottom-0 left-0 h-1 ${red ? 'bg-amber-400' : 'bg-sky-300'}`} style={{ animationDuration: `${ms}ms` }} />
@@ -2816,12 +2977,12 @@ function ScoreScreen({ list, g, speed, onClose }: { list: Mi.Scored[]; g: Game; 
 function MarksLegend({ list, g }: { list: Mi.MissionMark[]; g: Game }) {
   const [open, setOpen] = useState(false);
   const film = !!g.cfg.film;
-  const who = (s: Mi.MissionMark['chosenBy']) => (s === 'mision' ? 'la misión' : s === 'P' ? (film ? 'Circe' : 'tú') : film ? 'el Cogitador' : 'el rival');
+  const who = (s: Mi.MissionMark['chosenBy']) => (s === 'mision' ? L('la misión', 'the mission') : s === 'P' ? (film ? 'Circe' : L('tú', 'you')) : film ? L('el Cogitador', 'the Cogitator') : L('el rival', 'the enemy'));
   const name = (m: Mi.MissionMark) => (m.kind === 'unit' ? unitName(m.id) : Mi.objLabel(g, m.id, null));
   return (
     <div className="absolute bottom-2 left-2 z-10 max-w-xs rounded-lg border border-[#39ff14]/50 bg-black/80 text-[11px] shadow-lg shadow-[#39ff14]/10 backdrop-blur-sm" onClick={(e) => e.stopPropagation()}>
       <button onClick={() => setOpen((o) => !o)} className="flex w-full items-center justify-between gap-3 px-3 py-1.5 font-display font-bold uppercase tracking-widest text-[#39ff14]">
-        <span>◆ Marcas de misión ({list.length}){!open && <span className="ml-2 font-sans text-[10px] font-normal normal-case tracking-normal text-slate-400">clic para ver quién las eligió</span>}</span>
+        <span>◆ {L('Marcas de misión', 'Mission marks')} ({list.length}){!open && <span className="ml-2 font-sans text-[10px] font-normal normal-case tracking-normal text-slate-400">{L('clic para ver quién las eligió', 'click to see who chose them')}</span>}</span>
         <span>{open ? '▾' : '▸'}</span>
       </button>
       {open && (
@@ -2832,7 +2993,7 @@ function MarksLegend({ list, g }: { list: Mi.MissionMark[]; g: Game }) {
                 <b className="text-[#39ff14]">{m.tag}</b> · {name(m)}
               </div>
               <div className="text-slate-400">
-                {m.card} · eligió <b className="text-slate-200">{who(m.chosenBy)}</b> · {m.why}
+                {m.card} · {L('eligió', 'chosen by')} <b className="text-slate-200">{who(m.chosenBy)}</b> · {m.why}
               </div>
             </div>
           ))}

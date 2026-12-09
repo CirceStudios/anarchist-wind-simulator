@@ -3,6 +3,7 @@
 // asignados), que sale de las colonias y de los voluntarios a la causa anarquista. Las colonias comen y beben.
 // Lo producido se guarda en el almacén del sistema; solo llega a tu reserva central si el sistema está unido a
 // Roca Negra por sistemas tuyos (red interna). Lo demás tendrá que viajar en convoyes (fase D).
+import { L } from '../../i18n';
 import { budgetMult, govMult, isRebel, upkeepOf } from './politica';
 import { civilTurn, lg, WATCH_SUPPLY } from './logistica';
 import { statMult } from './tecnologia';
@@ -69,106 +70,106 @@ const r = (x: number) => Math.max(0, Math.round(x));
 export const INST: Record<InstKind, InstDef> = {
   colonia: {
     cat: 'poblacion',
-    name: 'Colonia',
+    get name() { return L('Colonia', 'Colony'); },
     sign: '🏘',
-    text: 'Asentamiento anarquista: da mano de obra cada turno. Come alimentos, bebe agua y gasta bienes de consumo; si le faltan, la gente protesta y acaba emigrando.',
+    get text() { return L('Asentamiento anarquista: da mano de obra cada turno. Come alimentos, bebe agua y gasta bienes de consumo; si le faltan, la gente protesta y acaba emigrando.', 'Anarchist settlement: grants labor every turn. Consumes food, water, and consumer goods; if starved, people protest and eventually emigrate.'); },
     cost: { alimentos: 10, agua: 10, ceramita: 8 },
     labor: 0,
-    can: (b) => (habitable(b) ? null : 'Solo en planetas habitables (35 % o más).'),
+    can: (b) => (habitable(b) ? null : L('Solo en planetas habitables (35 % o más).', 'Only on habitable planets (35%+).')),
     out: () => ({}),
     eats: (l) => ({ alimentos: l, agua: l, bienes: l / 2 }),
     workers: (b, l) => Math.max(1, Math.round((b.habit / 30) * l)),
   },
   silo: {
     cat: 'logistica',
-    name: 'Silos de almacenaje',
+    get name() { return L('Silos de almacenaje', 'Storage Silos'); },
     sign: '🛢',
-    text: 'Depósitos blindados: cada nivel amplía en 10.000 lo que este sector puede guardar de cada recurso. Lo que no cabe, se pierde.',
+    get text() { return L('Depósitos blindados: cada nivel amplía en 10.000 lo que este sector puede guardar de cada recurso. Lo que no cabe, se pierde.', 'Armored vaults: each level adds 10,000 storage per resource in this sector. Overflow is lost.'); },
     cost: { ceramita: 10, explosivos: 1 },
     labor: 1,
     max: 5,
-    can: (b) => (b.kind === 'planeta' || b.kind === 'asteroides' || b.kind === 'estacion' ? null : 'Solo en planetas, asteroides o estaciones.'),
+    can: (b) => (b.kind === 'planeta' || b.kind === 'asteroides' || b.kind === 'estacion' ? null : L('Solo en planetas, asteroides o estaciones.', 'Only on planets, asteroids, or stations.')),
     out: () => ({}),
   },
   prospeccion: {
     cat: 'extraccion',
-    name: 'Prospección y perforación',
+    get name() { return L('Prospección y perforación', 'Prospecting & Drilling'); },
     sign: '🔎',
-    text: 'Sondeos profundos y perforadoras: +25 % por nivel a lo que extraen las estaciones mineras de este cuerpo. Solo en mundos inhóspitos y asteroides; la levanta la nave de construcción.',
+    get text() { return L('Sondeos profundos y perforadoras: +25 % por nivel a lo que extraen las estaciones mineras de este cuerpo. Solo en mundos inhóspitos y asteroides; la levanta la nave de construcción.', 'Deep surveys and bore-rigs: +25% per level to mining station output on this body. Only on barren worlds and asteroids; built by a construction ship.'); },
     cost: { ceramita: 6, explosivos: 2 },
     labor: 1,
-    can: (b) => (inhospito(b) || b.kind === 'asteroides' ? null : 'Solo en mundos inhóspitos y cinturones de asteroides.'),
+    can: (b) => (inhospito(b) || b.kind === 'asteroides' ? null : L('Solo en mundos inhóspitos y cinturones de asteroides.', 'Only on barren worlds and asteroid belts.')),
     out: () => ({}),
   },
   granja: {
     cat: 'extraccion',
-    name: 'Granjas hidropónicas',
+    get name() { return L('Granjas hidropónicas', 'Hydroponic Farms'); },
     sign: '🌾',
-    text: 'Alimentos según la habitabilidad y el agua del mundo.',
+    get text() { return L('Alimentos según la habitabilidad y el agua del mundo.', 'Produces food based on habitability and water.'); },
     cost: { ceramita: 5, agua: 5 },
     labor: 2,
-    can: (b) => (habitable(b) ? null : 'Solo en mundos habitables (35 %+): en los inhóspitos no crece nada.'),
+    can: (b) => (habitable(b) ? null : L('Solo en mundos habitables (35 %+): en los inhóspitos no crece nada.', 'Only on habitable worlds (35%+): nothing grows on barren worlds.')),
     out: (b, l) => ({ alimentos: r(l * (1 + (b.habit / 100) * 3 + (b.water / 100) * 1.5)) }),
   },
   agua: {
     cat: 'extraccion',
-    name: 'Extractor de agua',
+    get name() { return L('Extractor de agua', 'Water Extractor'); },
     sign: '💧',
-    text: 'Bombea océanos, funde hielo o exprime asteroides (estación de extracción).',
+    get text() { return L('Bombea océanos, funde hielo o exprime asteroides (estación de extracción).', 'Pumps oceans, melts ice, or wrings asteroids dry (extraction station).'); },
     cost: { ceramita: 6 },
     labor: 1,
-    can: (b) => (b.water >= 25 && b.kind !== 'anomalia' && b.kind !== 'gigante' ? null : 'Necesita agua (25 % o más).'),
+    can: (b) => (b.water >= 25 && b.kind !== 'anomalia' && b.kind !== 'gigante' ? null : L('Necesita agua (25 % o más).', 'Requires water (25%+).')),
     out: (b, l) => ({ agua: r(l * (1 + (b.water / 100) * 4)) }),
   },
   mina: {
     cat: 'extraccion',
-    name: 'Mina',
+    get name() { return L('Mina', 'Mine'); },
     sign: '⛏',
-    text: 'Estación minera: ceramita del mineral; si la veta es rica (70 %+), también adamantium. En asteroides y mundos inhóspitos necesita la nave de construcción en órbita.',
+    get text() { return L('Estación minera: ceramita del mineral; si la veta es rica (70 %+), también adamantium. En asteroides y mundos inhóspitos necesita la nave de construcción en órbita.', 'Mining station: ceramite from ore; if the seam is rich (70%+), adamantium too. On asteroids and barren worlds it requires a construction ship in orbit.'); },
     cost: { ceramita: 4 },
     labor: 2,
-    can: (b) => ((b.kind === 'planeta' || b.kind === 'asteroides') && b.minerals >= 20 ? null : 'Necesita minerales (20 % o más).'),
+    can: (b) => ((b.kind === 'planeta' || b.kind === 'asteroides') && b.minerals >= 20 ? null : L('Necesita minerales (20 % o más).', 'Requires minerals (20%+).')),
     out: (b, l) => ({ ceramita: r(l * (1 + (b.minerals / 100) * 3)), ...(b.minerals >= 70 ? { adamantium: l } : {}) }),
   },
   oro: {
     cat: 'extraccion',
-    name: 'Mina de oro',
+    get name() { return L('Mina de oro', 'Gold Mine'); },
     sign: '🪙',
-    text: 'Oro para el mercado negro, los sobornos y los astilleros.',
+    get text() { return L('Oro para el mercado negro, los sobornos y los astilleros.', 'Gold for the black market, bribes, and shipyards.'); },
     cost: { ceramita: 6, explosivos: 2 },
     labor: 2,
-    can: (b) => ((b.kind === 'planeta' || b.kind === 'asteroides') && b.gold >= 20 ? null : 'Necesita oro (20 % o más).'),
+    can: (b) => ((b.kind === 'planeta' || b.kind === 'asteroides') && b.gold >= 20 ? null : L('Necesita oro (20 % o más).', 'Requires gold (20%+).')),
     out: (b, l) => ({ oro: r(l * (1 + (b.gold / 100) * 3)) }),
   },
   diamantes: {
     cat: 'extraccion',
-    name: 'Mina de diamantes',
+    get name() { return L('Mina de diamantes', 'Diamond Mine'); },
     sign: '💎',
-    text: 'Diamantes industriales: blindajes, armas de energía y lujo.',
+    get text() { return L('Diamantes industriales: blindajes, armas de energía y lujo.', 'Industrial diamonds: armor plating, energy weapons, and luxury.'); },
     cost: { ceramita: 8, explosivos: 3 },
     labor: 3,
-    can: (b) => ((b.kind === 'planeta' || b.kind === 'asteroides') && b.diamonds >= 15 ? null : 'Necesita diamantes (15 % o más).'),
+    can: (b) => ((b.kind === 'planeta' || b.kind === 'asteroides') && b.diamonds >= 15 ? null : L('Necesita diamantes (15 % o más).', 'Requires diamonds (15%+).')),
     out: (b, l) => ({ diamantes: r(l * (0.5 + (b.diamonds / 100) * 2.5)) }),
   },
   gas: {
     cat: 'extraccion',
-    name: 'Cosechadora de gas',
+    get name() { return L('Cosechadora de gas', 'Gas Harvester'); },
     sign: '🌀',
-    text: 'Gases exóticos: materia oscura y promethium para explosivos.',
+    get text() { return L('Gases exóticos: materia oscura y promethium para explosivos.', 'Exotic gases: dark matter and promethium for explosives.'); },
     cost: { ceramita: 10, adamantium: 2 },
     labor: 2,
-    can: (b) => (b.kind === 'gigante' ? null : 'Solo en gigantes gaseosos.'),
+    can: (b) => (b.kind === 'gigante' ? null : L('Solo en gigantes gaseosos.', 'Only on gas giants.')),
     out: (_b, l) => ({ materia: l, explosivos: l }),
   },
   fundicion: {
     cat: 'industria',
-    name: 'Fundición',
+    get name() { return L('Fundición', 'Foundry'); },
     sign: '🔥',
-    text: 'Forja armas y explosivos con el mineral del planeta; en mundos volcánicos o forja, el doble.',
+    get text() { return L('Forja armas y explosivos con el mineral del planeta; en mundos volcánicos o forja, el doble.', 'Forges weapons and explosives from planetary ore; double output on volcanic or forge worlds.'); },
     cost: { ceramita: 8 },
     labor: 3,
     urban: true,
-    can: (b) => (b.kind === 'planeta' && (b.type === 'volcanico' || b.type === 'forja' || b.minerals >= 45) ? null : 'Necesita un mundo volcánico, forja o con mucho mineral (45 %+).'),
+    can: (b) => (b.kind === 'planeta' && (b.type === 'volcanico' || b.type === 'forja' || b.minerals >= 45) ? null : L('Necesita un mundo volcánico, forja o con mucho mineral (45 %+).', 'Requires a volcanic, forge, or mineral-rich world (45%+).')),
     out: (b, l) => {
       const k = b.type === 'volcanico' || b.type === 'forja' ? 2 : 1;
       return { armas: 2 * l * k, explosivos: l * k };
@@ -176,172 +177,179 @@ export const INST: Record<InstKind, InstDef> = {
   },
   estacion: {
     cat: 'industria',
-    name: 'Estación reactivada',
+    get name() { return L('Estación reactivada', 'Reactivated Station'); },
     sign: '🛰',
-    text: 'Comercio clandestino con los que pasan: oro.',
+    get text() { return L('Comercio clandestino con los que pasan: oro.', 'Clandestine trade with passing ships: produces gold.'); },
     cost: { ceramita: 6, oro: 4 },
     labor: 1,
-    can: (b) => (b.kind === 'estacion' ? null : 'Solo en estaciones abandonadas.'),
+    can: (b) => (b.kind === 'estacion' ? null : L('Solo en estaciones abandonadas.', 'Only on abandoned stations.')),
     out: (_b, l) => ({ oro: 2 * l }),
   },
   laboratorio: {
     cat: 'ciencia',
-    name: 'Centro de investigación disforme',
+    get name() { return L('Centro de investigación disforme', 'Warp Research Hub'); },
     sign: '🔮',
-    text: 'Estudia la anomalía disforme: conocimiento cada turno (más en grietas y ruinas). Sobre fenómenos de la disformidad, o en mundos inhóspitos y asteroides donde una sonda o una nave científica haya detectado una anomalía. Lo levanta la nave de construcción. Algunos investigadores no vuelven a dormir.',
+    get text() { return L('Estudia la anomalía disforme: conocimiento cada turno (más en grietas y ruinas). Sobre fenómenos de la disformidad, o en mundos inhóspitos y asteroides donde una sonda o una nave científica haya detectado una anomalía. Lo levanta la nave de construcción. Algunos investigadores no vuelven a dormir.', 'Studies the warp anomaly: lore each turn (more at rifts and ruins). Built on warp phenomena, or on barren worlds/asteroids where a probe or science ship detected an anomaly. Built by a construction ship. Some researchers never sleep again.'); },
     cost: { ceramita: 10, oro: 6, diamantes: 2 },
     labor: 2,
-    can: (b, x) => (b.kind === 'anomalia' || x.warp ? null : 'Solo sobre fenómenos de la disformidad, o donde se haya detectado una anomalía disforme.'),
+    can: (b, x) => (b.kind === 'anomalia' || x.warp ? null : L('Solo sobre fenómenos de la disformidad, o donde se haya detectado una anomalía disforme.', 'Only on warp phenomena, or where a warp anomaly was detected.')),
     out: () => ({}),
     research: 2,
   },
   procesado: {
     cat: 'industria',
-    name: 'Planta de procesado de alimentos',
+    get name() { return L('Planta de procesado de alimentos', 'Food Processing Plant'); },
     sign: '🏭',
-    text: 'Enlata, liofiliza y fermenta: +30 % de alimentos por nivel de las granjas de este mundo.',
+    get text() { return L('Enlata, liofiliza y fermenta: +30 % de alimentos por nivel de las granjas de este mundo.', 'Cans, freeze-dries, and ferments: +30% food per level from farms on this world.'); },
     cost: { ceramita: 8, agua: 4 },
     labor: 2,
     urban: true,
-    can: (b) => (b.kind === 'planeta' ? null : 'Solo en planetas.'),
+    can: (b) => (b.kind === 'planeta' ? null : L('Solo en planetas.', 'Only on planets.')),
     out: () => ({}),
   },
   fabrica: {
     cat: 'industria',
-    name: 'Fábrica de bienes de consumo',
+    get name() { return L('Fábrica de bienes de consumo', 'Consumer Goods Factory'); },
     sign: '📦',
-    text: 'Convierte ceramita en bienes de consumo para tu gente (ropa, herramientas, pequeños lujos heréticos).',
+    get text() { return L('Convierte ceramita en bienes de consumo para tu gente (ropa, herramientas, pequeños lujos heréticos).', 'Turns ceramite into consumer goods for your people (clothes, tools, small heretical luxuries).'); },
     cost: { ceramita: 10, oro: 3 },
     labor: 3,
     urban: true,
-    can: (b) => (b.kind === 'planeta' || b.kind === 'estacion' ? null : 'Solo en planetas o estaciones.'),
+    can: (b) => (b.kind === 'planeta' || b.kind === 'estacion' ? null : L('Solo en planetas o estaciones.', 'Only on planets or stations.')),
     out: (_b, l) => ({ bienes: 3 * l }),
     eats: (l) => ({ ceramita: l }),
   },
   polvorin: {
     cat: 'industria',
-    name: 'Fábrica de explosivos',
+    get name() { return L('Fábrica de explosivos', 'Munitions Plant'); },
     sign: '💥',
-    text: 'Promethium, cargas de demolición y munición pesada: explosivos para prospecciones, minas de oro y diamantes, y para la guerra. Consume ceramita.',
+    get text() { return L('Promethium, cargas de demolición y munición pesada: explosivos para prospecciones, minas de oro y diamantes, y para la guerra. Consume ceramita.', 'Promethium, demolition charges, and heavy shells: explosives for prospecting, gold/diamond mines, and war. Consumes ceramite.'); },
     cost: { ceramita: 8, oro: 2 },
     labor: 2,
     urban: true,
-    can: (b) => (b.kind === 'planeta' ? null : 'Solo en planetas.'),
+    can: (b) => (b.kind === 'planeta' ? null : L('Solo en planetas.', 'Only on planets.')),
     out: (_b, l) => ({ explosivos: 3 * l }),
     eats: (l) => ({ ceramita: l }),
   },
   armeria: {
     cat: 'industria',
-    name: 'Fábrica de armamento ligero',
+    get name() { return L('Fábrica de armamento ligero', 'Small Arms Factory'); },
     sign: '🔫',
-    text: 'Bólteres, pistolas, espadas sierra y munición para la infantería: armas cada turno. Consume ceramita.',
+    get text() { return L('Bólteres, pistolas, espadas sierra y munición para la infantería: armas cada turno. Consume ceramita.', 'Bolters, pistols, chainswords, and infantry ammo: weapons every turn. Consumes ceramite.'); },
     cost: { ceramita: 10, oro: 3 },
     labor: 3,
     urban: true,
-    can: (b) => (b.kind === 'planeta' || b.kind === 'estacion' ? null : 'Solo en planetas o estaciones.'),
+    can: (b) => (b.kind === 'planeta' || b.kind === 'estacion' ? null : L('Solo en planetas o estaciones.', 'Only on planets or stations.')),
     out: (_b, l) => ({ armas: 4 * l }),
     eats: (l) => ({ ceramita: l }),
   },
   pesada: {
     cat: 'industria',
-    name: 'Fábrica de armamento pesado',
+    get name() { return L('Fábrica de armamento pesado', 'Heavy Armaments Plant'); },
     sign: '🛡',
-    text: 'Cadenas de montaje de blindados, ingenios demoníacos y artillería. Sin ella en Roca Negra no se pueden reclutar vehículos, monstruos ni armas pesadas de apoyo. Produce algo de armamento y consume ceramita y adamantium.',
+    get text() { return L('Cadenas de montaje de blindados, ingenios demoníacos y artillería. Sin ella en Roca Negra no se pueden reclutar vehículos, monstruos ni armas pesadas de apoyo. Produce algo de armamento y consume ceramita y adamantium.', 'Assembly lines for armor, daemon engines, and artillery. Without it on Black Rock, vehicles, monsters, and heavy support cannot be recruited. Produces some weapons and consumes ceramite and adamantium.'); },
     cost: { ceramita: 16, oro: 6, adamantium: 2 },
     labor: 4,
     urban: true,
-    can: (b) => (b.kind === 'planeta' ? null : 'Solo en planetas.'),
+    can: (b) => (b.kind === 'planeta' ? null : L('Solo en planetas.', 'Only on planets.')),
     out: (_b, l) => ({ armas: 2 * l, explosivos: l }),
     eats: (l) => ({ ceramita: 2 * l, adamantium: l / 2 }),
   },
   centro: {
     cat: 'ciencia',
-    name: 'Centro de investigación',
+    get name() { return L('Centro de investigación', 'Research Center'); },
     sign: '🔬',
-    text: 'Conocimiento cada turno. Rinde según lo que le llega: necesita oro y bienes de consumo; sin ellos, o fuera de tu red, rinde mucho menos.',
+    get text() { return L('Conocimiento cada turno. Rinde según lo que le llega: necesita oro y bienes de consumo; sin ellos, o fuera de tu red, rinde mucho menos.', 'Lore each turn. Output depends on supply: needs gold and consumer goods; without them or outside your network, output drops sharply.'); },
     cost: { ceramita: 12, oro: 8, diamantes: 1 },
     labor: 3,
     urban: true,
-    can: (b) => (b.kind === 'planeta' || b.kind === 'estacion' ? null : 'Solo en planetas o estaciones.'),
+    can: (b) => (b.kind === 'planeta' || b.kind === 'estacion' ? null : L('Solo en planetas o estaciones.', 'Only on planets or stations.')),
     out: () => ({}),
     eats: (l) => ({ oro: l, bienes: l }),
     research: 4,
   },
   biblioteca: {
     cat: 'ciencia',
-    name: 'Biblioteca de la disformidad',
+    get name() { return L('Biblioteca de la disformidad', 'Warp Library'); },
     sign: '📚',
-    text: 'Grimorios encadenados y archivos prohibidos: conocimiento y +25 % por nivel a los centros y laboratorios del sistema.',
+    get text() { return L('Grimorios encadenados y archivos prohibidos: conocimiento y +25 % por nivel a los centros y laboratorios del sistema.', 'Chained grimoires and forbidden archives: lore and +25% per level to research hubs and centers in the system.'); },
     cost: { ceramita: 8, oro: 6, materia: 2 },
     labor: 2,
     urban: true,
-    can: (b) => (b.kind === 'planeta' || b.kind === 'estacion' ? null : 'Solo en planetas o estaciones.'),
+    can: (b) => (b.kind === 'planeta' || b.kind === 'estacion' ? null : L('Solo en planetas o estaciones.', 'Only on planets or stations.')),
     out: () => ({}),
     research: 2,
   },
   carreteras: {
     cat: 'logistica',
-    name: 'Complejo de carreteras',
+    get name() { return L('Complejo de carreteras', 'Transit Network'); },
     sign: '🛣',
-    text: 'Logística en 5 niveles (carreteras, lanzaderas, cintas de carga): +5 % de producción de todo el sistema por nivel y las obras van más rápido. En los inhóspitos, para extraer mejor y más rápido.',
+    get text() { return L('Logística en 5 niveles (carreteras, lanzaderas, cintas de carga): +5 % de producción de todo el sistema por nivel y las obras van más rápido. En los inhóspitos, para extraer mejor y más rápido.', '5-level logistics (highways, shuttles, cargo conveyors): +5% system-wide production per level and faster construction. On barren worlds, speeds up and boosts extraction.'); },
     cost: { ceramita: 6, explosivos: 1 },
     labor: 1,
     max: 5,
-    can: (b) => (b.kind === 'planeta' || b.kind === 'asteroides' ? null : 'Solo en planetas o asteroides.'),
+    can: (b) => (b.kind === 'planeta' || b.kind === 'asteroides' ? null : L('Solo en planetas o asteroides.', 'Only on planets or asteroids.')),
     out: () => ({}),
   },
   admin: {
     cat: 'moral',
-    name: 'Edificio administrativo',
+    get name() { return L('Edificio administrativo', 'Administrative Hall'); },
     sign: '🏛',
-    text: 'La asamblea local se reúne aquí (y guillotina a quien haga falta): +1 de moral por nivel.',
+    get text() { return L('La asamblea local se reúne aquí (y guillotina a quien haga falta): +1 de moral por nivel.', 'The local assembly meets here (and guillotines whoever needs it): +1 morale per level.'); },
     cost: { ceramita: 8, oro: 4 },
     labor: 1,
     urban: true,
-    can: (b) => (b.kind === 'planeta' || b.kind === 'estacion' ? null : 'Solo en planetas o estaciones.'),
+    can: (b) => (b.kind === 'planeta' || b.kind === 'estacion' ? null : L('Solo en planetas o estaciones.', 'Only on planets or stations.')),
     out: () => ({}),
     moral: 1,
   },
   ocio: {
     cat: 'moral',
-    name: 'Centro de entretenimiento',
+    get name() { return L('Centro de entretenimiento', 'Entertainment Hub'); },
     sign: '🎭',
-    text: 'Tabernas, teatros heréticos y música de guerra: +1 de moral por nivel. Consume bienes de consumo.',
+    get text() { return L('Tabernas, teatros heréticos y música de guerra: +1 de moral por nivel. Consume bienes de consumo.', 'Taverns, heretical theaters, and war music: +1 morale per level. Consumes consumer goods.'); },
     cost: { ceramita: 6, oro: 4 },
     labor: 1,
     urban: true,
-    can: (b) => (b.kind === 'planeta' || b.kind === 'estacion' ? null : 'Solo en planetas o estaciones.'),
+    can: (b) => (b.kind === 'planeta' || b.kind === 'estacion' ? null : L('Solo en planetas o estaciones.', 'Only on planets or stations.')),
     out: () => ({}),
     eats: (l) => ({ bienes: l }),
     moral: 1,
   },
   altar: {
     cat: 'moral',
-    name: 'Altar de sacrificios',
+    get name() { return L('Altar de sacrificios', 'Sacrificial Altar'); },
     sign: '🩸',
-    text: 'Aquí se ejecuta a los presos de guerra en nombre de los Dioses: +2 de moral por nivel. A los dioses les gusta.',
+    get text() { return L('Aquí se ejecuta a los presos de guerra en nombre de los Dioses: +2 de moral por nivel. A los dioses les gusta.', 'War prisoners are executed here in the Gods’ name: +2 morale per level. The gods are pleased.'); },
     cost: { ceramita: 6, materia: 2 },
     labor: 1,
     urban: true,
-    can: (b) => (b.kind === 'planeta' ? null : 'Solo en planetas.'),
+    can: (b) => (b.kind === 'planeta' ? null : L('Solo en planetas.', 'Only on planets.')),
     out: () => ({}),
     moral: 2,
   },
   coliseo: {
     cat: 'moral',
-    name: 'Coliseo',
+    get name() { return L('Coliseo', 'Arena'); },
     sign: '⚔',
-    text: 'Luchas de gladiadores con esclavos y prisioneros: +2 de moral por nivel. Come alimentos (el público también).',
+    get text() { return L('Luchas de gladiadores con esclavos y prisioneros: +2 de moral por nivel. Come alimentos (el público también).', 'Gladiatorial bouts with slaves and captives: +2 morale per level. Consumes food (the crowd eats too).'); },
     cost: { ceramita: 12, oro: 6 },
     labor: 2,
     urban: true,
-    can: (b) => (b.kind === 'planeta' ? null : 'Solo en planetas.'),
+    can: (b) => (b.kind === 'planeta' ? null : L('Solo en planetas.', 'Only on planets.')),
     out: () => ({}),
     eats: (l) => ({ alimentos: l }),
     moral: 2,
   },
 };
-export const CAT_NAME: Record<InstDef['cat'], string> = { poblacion: 'Población', extraccion: 'Extracción', industria: 'Industria', ciencia: 'Ciencia', logistica: 'Logística', moral: 'Moral' };
+export const CAT_NAME: Record<InstDef['cat'], string> = {
+  get poblacion() { return L('Población', 'Population'); },
+  get extraccion() { return L('Extracción', 'Extraction'); },
+  get industria() { return L('Industria', 'Industry'); },
+  get ciencia() { return L('Ciencia', 'Science'); },
+  get logistica() { return L('Logística', 'Logistics'); },
+  get moral() { return L('Moral', 'Morale'); },
+};
 // todo a escala ×100 (recursos, producción, consumo, mano de obra)
 for (const d of Object.values(INST)) {
   d.cost = x100(d.cost);
@@ -429,7 +437,13 @@ export function survey(g: GState, sys: string, by: string, notes: string[]) {
   list.push(sys);
   const s = galaxy(g).byId[sys];
   const warp = s.bodies.filter((b) => warpRaw(g, sys, b));
-  if (warp.length) notes.push(`🔮 ${by} detecta una anomalía disforme en ${warp.map((b) => b.name).join(' y ')} (${s.name}): allí se puede levantar un centro de investigación disforme.`);
+  if (warp.length)
+    notes.push(
+      L(
+        `🔮 ${by} detecta una anomalía disforme en ${warp.map((b) => b.name).join(' y ')} (${s.name}): allí se puede levantar un centro de investigación disforme.`,
+        `🔮 ${by} detects a warp anomaly at ${warp.map((b) => b.name).join(' & ')} (${s.name}): you can build a warp research hub there.`,
+      ),
+    );
 }
 // ───────── almacenes y necesidades de cada sector ─────────
 /** Lo que se puede levantar en un sector sin colonia (puesto de avanzada). */
@@ -490,7 +504,7 @@ export const ordersAt = (g: GState, sys: string): Bag => (eco(g).orders ??= {})[
 /** Pide por convoy lo que falta para una obra: el sector lo querrá tener hasta que la encargues. */
 export function requestBuild(sys: string, bodyId: string, k: InstKind, slot?: number): string | null {
   const g = gstate();
-  if (!g) return 'No hay cruzada.';
+  if (!g) return L('No hay cruzada.', 'No active crusade.');
   const b = galaxy(g).byId[sys].bodies.find((x) => x.id === bodyId)!;
   const why = buildBlock(g, sys, b, k, slot, true);
   if (why) return why;
@@ -593,28 +607,28 @@ export function seedEconomy(g: GState) {
 /** ¿Se puede construir (slot undefined) o mejorar (slot = índice del hueco) aquí? */
 export function buildBlock(g: GState, sys: string, b: Body, k: InstKind, slot?: number, ignoreCost = false): string | null {
   const watch = ownerOf(g, sys) === 'libre' && !!lg(g).watch[sys];
-  if (ownerOf(g, sys) !== 'anarquia' && !watch) return 'El sistema no es tuyo.';
-  if (!isSurveyed(g, sys)) return 'Sin prospectar: manda una sonda o una nave científica para saber qué se puede construir aquí.';
-  if (isRebel(g, sys)) return 'El sector está en rebelión: no construye hasta que lo aplaques, lo reprimas o cumplas la agenda de su gobernador.';
-  if (watch && !WATCH_KINDS.includes(k)) return 'Junto a una atalaya solo se levantan prospecciones mineras (estaciones mineras y prospección) y centros de investigación disformes.';
-  if (!watch && !hasColony(g, sys) && !OUTPOST_KINDS.includes(k)) return 'Sector sin colonizar (puesto de avanzada): solo estaciones mineras, prospección, logística, silos y centros disformes.';
+  if (ownerOf(g, sys) !== 'anarquia' && !watch) return L('El sistema no es tuyo.', 'This system is not yours.');
+  if (!isSurveyed(g, sys)) return L('Sin prospectar: manda una sonda o una nave científica para saber qué se puede construir aquí.', 'Unsurveyed: send a probe or science ship to see what can be built here.');
+  if (isRebel(g, sys)) return L('El sector está en rebelión: no construye hasta que lo aplaques, lo reprimas o cumplas la agenda de su gobernador.', 'Sector in rebellion: cannot build until you appease, crush, or fulfill the governor’s agenda.');
+  if (watch && !WATCH_KINDS.includes(k)) return L('Junto a una atalaya solo se levantan prospecciones mineras (estaciones mineras y prospección) y centros de investigación disformes.', 'At a watchtower you can only build mining stations, prospecting, and warp research hubs.');
+  if (!watch && !hasColony(g, sys) && !OUTPOST_KINDS.includes(k)) return L('Sector sin colonizar (puesto de avanzada): solo estaciones mineras, prospección, logística, silos y centros disformes.', 'Uncolonized sector (outpost): only mining stations, prospecting, logistics, silos, and warp hubs.');
   const d = INST[k];
   const why = d.can(b, { warp: warpSpot(g, sys, b) });
   if (why) return why;
   const have = instOf(g, sys, b.id);
   const jobs = jobsAt(g, sys, b.id);
-  if (d.urban && !have.some((i) => i.k === 'colonia') && !jobs.some((j) => j.k === 'colonia')) return 'Necesita una colonia en este mundo.';
-  if (k === 'colonia' && slot === undefined && (have.some((i) => i.k === 'colonia') || jobs.some((j) => j.k === 'colonia'))) return 'Ya hay una colonia: amplíala.';
-  if (k === 'carreteras' && slot === undefined && (have.some((i) => i.k === 'carreteras') || jobs.some((j) => j.k === 'carreteras'))) return 'Ya hay un complejo de carreteras: amplíalo.';
+  if (d.urban && !have.some((i) => i.k === 'colonia') && !jobs.some((j) => j.k === 'colonia')) return L('Necesita una colonia en este mundo.', 'Requires a colony on this world.');
+  if (k === 'colonia' && slot === undefined && (have.some((i) => i.k === 'colonia') || jobs.some((j) => j.k === 'colonia'))) return L('Ya hay una colonia: amplíala.', 'Colony already exists: upgrade it.');
+  if (k === 'carreteras' && slot === undefined && (have.some((i) => i.k === 'carreteras') || jobs.some((j) => j.k === 'carreteras'))) return L('Ya hay un complejo de carreteras: amplíalo.', 'Transit network already exists: upgrade it.');
   let lvl = 1;
   if (slot !== undefined) {
     const cur = have[slot];
-    if (!cur || cur.k !== k) return 'Ese hueco ha cambiado.';
-    if (jobs.some((j) => j.slot === slot)) return 'Ya está en obras.';
+    if (!cur || cur.k !== k) return L('Ese hueco ha cambiado.', 'That slot has changed.');
+    if (jobs.some((j) => j.slot === slot)) return L('Ya está en obras.', 'Already under construction.');
     lvl = cur.lvl + 1;
-    if (lvl > maxLvl(k)) return 'Ya está al máximo.';
-  } else if (have.length + jobs.filter((j) => j.slot === undefined).length >= slotsOf(b)) return `No quedan huecos (${slotsOf(b)} en este cuerpo).`;
-  if (eco(g).labor < d.labor) return `Necesitas ${fmt(d.labor)} de mano de obra libre.`;
+    if (lvl > maxLvl(k)) return L('Ya está al máximo.', 'Already at max level.');
+  } else if (have.length + jobs.filter((j) => j.slot === undefined).length >= slotsOf(b)) return L(`No quedan huecos (${slotsOf(b)} en este cuerpo).`, `No slots left (${slotsOf(b)} on this body).`);
+  if (eco(g).labor < d.labor) return L(`Necesitas ${fmt(d.labor)} de mano de obra libre.`, `Need ${fmt(d.labor)} free labor.`);
   if (ignoreCost) return null;
   const cost = levelCost(d, lvl);
   if (!canPayAt(g, sys, cost)) return lackAt(g, sys, cost);
@@ -623,7 +637,7 @@ export function buildBlock(g: GState, sys: string, b: Body, k: InstKind, slot?: 
 /** Encarga una obra: se paga ya y la levantan las naves de construcción del sistema, turno a turno. */
 export function build(sys: string, bodyId: string, k: InstKind, slot?: number): string | null {
   const g = gstate();
-  if (!g) return 'No hay cruzada.';
+  if (!g) return L('No hay cruzada.', 'No active crusade.');
   const b = galaxy(g).byId[sys].bodies.find((x) => x.id === bodyId)!;
   const why = buildBlock(g, sys, b, k, slot);
   if (why) return why;
@@ -639,11 +653,14 @@ export function build(sys: string, bodyId: string, k: InstKind, slot?: number): 
   e.labor -= INST[k].labor;
   const t = buildTurns(g, sys, lvl);
   queueOf(g).push({ id: `j${(e.next = (e.next ?? 0) + 1)}`, sys, body: bodyId, k, lvl, left: t, total: t, ...(slot !== undefined ? { slot } : {}) });
-  log(g, 'sistema', `⚒ Encargado: ${INST[k].name}${lvl > 1 ? ` (nivel ${lvl})` : ''} en ${b.name}.`);
+  log(g, 'sistema', L(`⚒ Encargado: ${INST[k].name}${lvl > 1 ? ` (nivel ${lvl})` : ''} en ${b.name}.`, `⚒ Ordered: ${INST[k].name}${lvl > 1 ? ` (level ${lvl})` : ''} on ${b.name}.`));
   save();
   return !needsShip(g, { sys, body: bodyId }) || buildersAt(g, sys)
     ? null
-    : `Encargado, pero ${b.name} no tiene colonia y no hay ninguna nave de construcción en órbita de ${galaxy(g).byId[sys].name}: la obra no avanzará hasta que llegue una.`;
+    : L(
+        `Encargado, pero ${b.name} no tiene colonia y no hay ninguna nave de construcción en órbita de ${galaxy(g).byId[sys].name}: la obra no avanzará hasta que llegue una.`,
+        `Ordered, but ${b.name} has no colony and no construction ship is orbiting ${galaxy(g).byId[sys].name}: construction will wait until one arrives.`,
+      );
 }
 /** Cancela una obra: se devuelve la mitad de lo pagado y los trabajadores. */
 /** Cambia la prioridad de una obra: la intercambia con la obra anterior (−1) o siguiente (+1) del mismo sistema. */
@@ -720,8 +737,8 @@ function advanceJobs(g: GState, notes: string[]) {
     if (cur && cur.k === j.k) cur.lvl = j.lvl;
     else list.push({ k: j.k, lvl: 1 });
     const b = gal.byId[j.sys].bodies.find((x) => x.id === j.body);
-    notes.push(`⚒ Terminada: ${INST[j.k].sign} ${INST[j.k].name}${j.lvl > 1 ? ` nivel ${j.lvl}` : ''} en ${b?.name ?? gal.byId[j.sys].name}.`);
-    log(g, 'sistema', `⚒ ${INST[j.k].name}${j.lvl > 1 ? ` (nivel ${j.lvl})` : ''} terminada en ${b?.name}.`);
+    notes.push(L(`⚒ Terminada: ${INST[j.k].sign} ${INST[j.k].name}${j.lvl > 1 ? ` nivel ${j.lvl}` : ''} en ${b?.name ?? gal.byId[j.sys].name}.`, `⚒ Finished: ${INST[j.k].sign} ${INST[j.k].name}${j.lvl > 1 ? ` level ${j.lvl}` : ''} at ${b?.name ?? gal.byId[j.sys].name}.`));
+    log(g, 'sistema', L(`⚒ ${INST[j.k].name}${j.lvl > 1 ? ` (nivel ${j.lvl})` : ''} terminada en ${b?.name}.`, `⚒ ${INST[j.k].name}${j.lvl > 1 ? ` (level ${j.lvl})` : ''} finished on ${b?.name}.`));
   }
   eco(g).queue = queueOf(g).filter((j) => !done.includes(j));
 }
@@ -870,9 +887,9 @@ export function economyTurn(g: GState): string[] {
   advanceJobs(g, notes);
   const gal = galaxy(g);
   // lo que antes entregaban los convoyes como «suministros» pasa al almacén del sector
-  const L = lg(g);
-  for (const [sys, bag] of Object.entries(L.store)) for (const [k, v] of Object.entries(bag)) putAt(g, sys, k as GRes, v ?? 0);
-  L.store = {};
+  const lgSt = lg(g);
+  for (const [sys, bag] of Object.entries(lgSt.store)) for (const [k, v] of Object.entries(bag)) putAt(g, sys, k as GRes, v ?? 0);
+  lgSt.store = {};
   const got: Bag = {};
   const full: string[] = [];
   let workers = ECO;
@@ -888,22 +905,25 @@ export function economyTurn(g: GState): string[] {
     for (const [k, v] of Object.entries(o.eats)) if (takeAt(g, s.id, k as GRes, v ?? 0) > 0) miss.push(k as GRes);
     workers += miss.some((k) => k === 'alimentos' || k === 'agua') ? Math.floor(o.workers / 2) : o.workers;
     if (hasColony(g, s.id)) civilTurn(g, s.id, miss, notes);
-    else L.short[s.id] = miss;
+    else lgSt.short[s.id] = miss;
   }
   // red de relés: los sectores con relé envían lo que sobra a Roca Negra y reciben de allí lo que les falta
   const moved = relaySync(g);
-  if (moved) notes.push(`🛰 La red de relés mueve ${fmt(moved)} de carga entre tus sectores y Roca Negra.`);
+  if (moved) notes.push(L(`🛰 La red de relés mueve ${fmt(moved)} de carga entre tus sectores y Roca Negra.`, `🛰 Relay network moved ${fmt(moved)} cargo between your sectors and Black Rock.`));
   workers = Math.round(workers * workersMult(g)) + workersFlat(g);
   e.labor += workers;
   e.income = got;
   const gotText = bagText(Object.fromEntries(Object.entries(got).filter(([, v]) => v)) as Bag);
-  notes.push(`🏭 Roca Negra produce: ${gotText || 'nada'} · 👥 +${workers} de mano de obra`);
-  if (full.length) notes.push(`🛢 Almacenes llenos en ${full.join(', ')}: lo que no cabe se pierde. Construye silos o saca la carga con convoyes.`);
+  notes.push(L(`🏭 Roca Negra produce: ${gotText || 'nada'} · 👥 +${workers} de mano de obra`, `🏭 Black Rock produces: ${gotText || 'nothing'} · 👥 +${workers} labor`));
+  if (full.length) notes.push(L(`🛢 Almacenes llenos en ${full.join(', ')}: lo que no cabe se pierde. Construye silos o saca la carga con convoyes.`, `🛢 Full storage in ${full.join(', ')}: overflow is lost. Build silos or haul cargo out with convoys.`));
   for (const x of shortages(g)
     .filter((x) => x.runway <= 2)
     .slice(0, 3))
     notes.push(
-      `⚠ A ${gal.byId[x.sys].name} ${x.runway ? `le quedan ${x.runway} turno${x.runway > 1 ? 's' : ''} de` : 'se le ha acabado el'} ${GRES_INFO[x.k].name.toLowerCase()}: ${x.sys === gal.home ? 'produce más o tráelo de otro sector' : 'mándale un convoy'}.`,
+      L(
+        `⚠ A ${gal.byId[x.sys].name} ${x.runway ? `le quedan ${x.runway} turno${x.runway > 1 ? 's' : ''} de` : 'se le ha acabado el'} ${GRES_INFO[x.k].name.toLowerCase()}: ${x.sys === gal.home ? 'produce más o tráelo de otro sector' : 'mándale un convoy'}.`,
+        `⚠ ${gal.byId[x.sys].name} ${x.runway ? `has ${x.runway} turn${x.runway > 1 ? 's' : ''} left of` : 'is out of'} ${GRES_INFO[x.k].name.toLowerCase()}: ${x.sys === gal.home ? 'produce more or import from another sector' : 'send a convoy'}.`,
+      ),
     );
   return notes;
 }
@@ -914,19 +934,19 @@ export const colonyShipAt = (g: GState, sys: string) =>
   (g as GState & { fl?: { fleets: { at: string; prog: number; ships: Record<string, number | undefined> }[] } }).fl?.fleets.find((f) => f.at === sys && !f.prog && (f.ships.colonia ?? 0) > 0);
 export function colonizeBlock(g: GState, sys: string): string | null {
   const gal = galaxy(g);
-  if (ownerOf(g, sys) !== 'libre') return 'Solo sistemas sin dueño.';
-  if (!gal.adj[sys].some((l) => l.kind !== 'salto' && ownerOf(g, other(l, sys)) === 'anarquia')) return 'Tiene que estar a un salto de un sistema tuyo.';
-  if (!isSurveyed(g, sys)) return 'Sin prospectar: manda antes una sonda o una nave científica para saber si hay un mundo habitable.';
-  if (!gal.byId[sys].bodies.some(habitable)) return 'No hay ningún mundo habitable: para explotarlo, levanta un puesto de avanzada con una nave de construcción.';
-  if (garrisonOf(g, sys) > 0) return 'Hay piratas en el sistema: habrá que limpiarlo por las armas (fase E).';
-  if (!colonyShipAt(g, sys)) return 'Necesitas una nave colonia parada en este sistema (se construye en el astillero).';
-  if (eco(g).labor < colonizeLabor(g)) return `Necesitas ${fmt(colonizeLabor(g))} de mano de obra libre.`;
-  if (!canPay(g, colonizeCost(g))) return `Necesitas ${bagText(colonizeCost(g))}.`;
+  if (ownerOf(g, sys) !== 'libre') return L('Solo sistemas sin dueño.', 'Only unclaimed systems.');
+  if (!gal.adj[sys].some((l) => l.kind !== 'salto' && ownerOf(g, other(l, sys)) === 'anarquia')) return L('Tiene que estar a un salto de un sistema tuyo.', 'Must be 1 jump away from one of your systems.');
+  if (!isSurveyed(g, sys)) return L('Sin prospectar: manda antes una sonda o una nave científica para saber si hay un mundo habitable.', 'Unsurveyed: send a probe or science ship first to check for a habitable world.');
+  if (!gal.byId[sys].bodies.some(habitable)) return L('No hay ningún mundo habitable: para explotarlo, levanta un puesto de avanzada con una nave de construcción.', 'No habitable world: raise an outpost with a construction ship to exploit it.');
+  if (garrisonOf(g, sys) > 0) return L('Hay piratas en el sistema: habrá que limpiarlo por las armas (fase E).', 'Pirates are in the system: clear them by force first.');
+  if (!colonyShipAt(g, sys)) return L('Necesitas una nave colonia parada en este sistema (se construye en el astillero).', 'Requires a colony ship stationed here (built at a shipyard).');
+  if (eco(g).labor < colonizeLabor(g)) return L(`Necesitas ${fmt(colonizeLabor(g))} de mano de obra libre.`, `Need ${fmt(colonizeLabor(g))} free labor.`);
+  if (!canPay(g, colonizeCost(g))) return L(`Necesitas ${bagText(colonizeCost(g))}.`, `Need ${bagText(colonizeCost(g))}.`);
   return null;
 }
 export function colonize(sys: string): string | null {
   const g = gstate();
-  if (!g) return 'No hay cruzada.';
+  if (!g) return L('No hay cruzada.', 'No active crusade.');
   const why = colonizeBlock(g, sys);
   if (why) return why;
   const lab = colonizeLabor(g);
@@ -950,8 +970,14 @@ export function colonize(sys: string): string | null {
     g,
     'sistema',
     best
-      ? `⚑ Expedición colonial: colonia fundada en ${best.name}; ${galaxy(g).byId[sys].name} es ahora un sistema libre.`
-      : `⚑ ${galaxy(g).byId[sys].name} reclamado como enclave minero: no tiene mundos habitables, solo estaciones mineras con nave de construcción.`,
+      ? L(
+          `⚑ Expedición colonial: colonia fundada en ${best.name}; ${galaxy(g).byId[sys].name} es ahora un sistema libre.`,
+          `⚑ Colonial expedition: colony founded on ${best.name}; ${galaxy(g).byId[sys].name} is now a free system.`,
+        )
+      : L(
+          `⚑ ${galaxy(g).byId[sys].name} reclamado como enclave minero: no tiene mundos habitables, solo estaciones mineras con nave de construcción.`,
+          `⚑ ${galaxy(g).byId[sys].name} claimed as a mining enclave: no habitable worlds, mining stations only via construction ship.`,
+        ),
   );
   save();
   return null;

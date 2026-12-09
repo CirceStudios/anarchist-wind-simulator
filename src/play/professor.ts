@@ -1,8 +1,9 @@
 // V5 · El Cogitador profesora: pregunta antes de actuar, corrige con las cifras exactas del motor,
 // puntúa por áreas (modo examen) y apunta tus fallos para volver a preguntarte en otras partidas.
 // Solo lee la partida: no toca los dados ni el registro (las repeticiones no cambian).
+import { L } from '../i18n';
 import { matchup } from './cogitatorAI';
-import { call, PERSONA } from './enemyBrain';
+import { call, getPersona } from './enemyBrain';
 import { rangedTargets } from './flow';
 import { Game, keywordsOf, members, objectiveOf, squadEdge, squads, statsOf, unitName, weaponsOf, woundsLeft } from './game';
 
@@ -135,9 +136,12 @@ function shootQuestion(g: Game): Question | null {
       id: nid(),
       topic: 'objetivo_disparo',
       area: 'disparo',
-      text: `Antes de disparar, cadete: **${unitName(id)}** tiene a tiro a ${opts.map((o) => `**${o.name}**`).join(', ')}. ¿A quién disparas y por qué?`,
+      text: L(
+        `Antes de disparar, cadete: **${unitName(id)}** tiene a tiro a ${opts.map((o) => `**${o.name}**`).join(', ')}. ¿A quién disparas y por qué?`,
+        `Before shooting, cadet: **${unitName(id)}** has ${opts.map((o) => `**${o.name}**`).join(', ')} in range. Who do you shoot and why?`,
+      ),
       facts: { unidad: unitName(id), opciones: opts.map((o) => ({ objetivo: o.name, danio_esperado: o.dmg, bajas_esperadas: o.kills, prob_aniquilar: o.wipe, esta_en_objetivo: o.obj })) },
-      best: `${best.name}: ~${best.kills} bajas esperadas (${best.dmg} de daño)`,
+      best: L(`${best.name}: ~${best.kills} bajas esperadas (${best.dmg} de daño)`, `${best.name}: ~${best.kills} expected kills (${best.dmg} damage)`),
       keywords: [best.name],
     };
   }
@@ -156,7 +160,10 @@ function chargeQuestion(g: Game): Question | null {
       id: nid(),
       topic: g.cp.P >= 1 && !g.cmdArmed ? 'reroll' : 'carga',
       area: 'carga y combate',
-      text: `**${unitName(id)}** puede cargar contra **${unitName(t)}** (a ${squadEdge(g, id, t).toFixed(1)}"). ¿Qué probabilidad le das a la carga? ¿La intentas${g.cp.P >= 1 ? ', y gastarías el Command Re-roll' : ''}?`,
+      text: L(
+        `**${unitName(id)}** puede cargar contra **${unitName(t)}** (a ${squadEdge(g, id, t).toFixed(1)}"). ¿Qué probabilidad le das a la carga? ¿La intentas${g.cp.P >= 1 ? ', y gastarías el Command Re-roll' : ''}?`,
+        `**${unitName(id)}** can charge **${unitName(t)}** (${squadEdge(g, id, t).toFixed(1)}" away). What odds do you give the charge? Do you attempt it${g.cp.P >= 1 ? ', and would you spend Command Re-roll' : ''}?`,
+      ),
       facts: { carga: m.carga, combate_si_llega: m.combate && { danio: m.combate.danio_esperado, bajas: m.combate.bajas_esperadas, aniquilar: m.combate.prob_aniquilar }, respuesta_rival: matchup(g, t, id).combate?.danio_esperado, pm: g.cp.P },
       best: m.carga,
       keywords: [],
@@ -187,10 +194,18 @@ function ruleQuestion(g: Game): Question | null {
       topic: asksSave ? 'salvar' : 'herir',
       area: 'reglas',
       text: asksSave
-        ? `Pregunta de reglas: tu **${w.name}** (FP ${w.ap}) impacta a **${unitName(t)}** (salvación ${ts.save}+${ts.invuln ? `, invulnerable ${ts.invuln}++` : ''}). ¿A cuánto salva?`
-        : `Pregunta de reglas: tu **${w.name}** tiene Fuerza ${w.strength}. Contra **${unitName(t)}** (Resistencia ${ts.toughness}), ¿a cuánto hiere?`,
-      facts: asksSave ? { salvacion: ts.save, fp: w.ap, invulnerable: ts.invuln ?? null, salva_a: sv ? `${sv}+` : 'no salva', prob_fallar: sv ? pct(1 - pOn(sv)) : '100%' } : { fuerza: w.strength, resistencia: ts.toughness, hiere_a: `${wo}+`, prob: pct(pOn(wo)), regla: 'F≥2R: 2+ · F>R: 3+ · F=R: 4+ · F<R: 5+ · F≤R/2: 6+' },
-      best: asksSave ? (sv ? `${sv}+` : 'no tiene salvación') : `${wo}+`,
+        ? L(
+            `Pregunta de reglas: tu **${w.name}** (FP ${w.ap}) impacta a **${unitName(t)}** (salvación ${ts.save}+${ts.invuln ? `, invulnerable ${ts.invuln}++` : ''}). ¿A cuánto salva?`,
+            `Rules check: your **${w.name}** (AP ${w.ap}) hits **${unitName(t)}** (Save ${ts.save}+${ts.invuln ? `, Invuln ${ts.invuln}++` : ''}). What save roll do they need?`,
+          )
+        : L(
+            `Pregunta de reglas: tu **${w.name}** tiene Fuerza ${w.strength}. Contra **${unitName(t)}** (Resistencia ${ts.toughness}), ¿a cuánto hiere?`,
+            `Rules check: your **${w.name}** has Strength ${w.strength}. Against **${unitName(t)}** (Toughness ${ts.toughness}), what do you wound on?`,
+          ),
+      facts: asksSave
+        ? { salvacion: ts.save, fp: w.ap, invulnerable: ts.invuln ?? null, salva_a: sv ? `${sv}+` : L('no salva', 'no save'), prob_fallar: sv ? pct(1 - pOn(sv)) : '100%' }
+        : { fuerza: w.strength, resistencia: ts.toughness, hiere_a: `${wo}+`, prob: pct(pOn(wo)), regla: 'S≥2T: 2+ · S>T: 3+ · S=T: 4+ · S<T: 5+ · S≤T/2: 6+' },
+      best: asksSave ? (sv ? `${sv}+` : L('no tiene salvación', 'no save allowed')) : `${wo}+`,
       keywords: [asksSave ? (sv ? String(sv) : 'no') : String(wo)],
     };
   }
@@ -204,7 +219,10 @@ function objectiveQuestion(g: Game): Question | null {
     id: nid(),
     topic: 'objetivo_mesa',
     area: 'objetivos',
-    text: `Movimiento, ronda ${g.round}. Marcador ${g.vp.P}-${g.vp.E}. ¿Qué objetivo es tu prioridad este turno y qué unidad lo toma o lo defiende?`,
+    text: L(
+      `Movimiento, ronda ${g.round}. Marcador ${g.vp.P}-${g.vp.E}. ¿Qué objetivo es tu prioridad este turno y qué unidad lo toma o lo defiende?`,
+      `Movement, round ${g.round}. Score ${g.vp.P}-${g.vp.E}. Which objective is your priority this turn and which unit takes or holds it?`,
+    ),
     facts: { objetivos: objs.map((o) => ({ objetivo: o.n, controla: o.ctrl === 'P' ? 'tú' : o.ctrl === 'E' ? 'rival' : 'nadie', tu_unidad_mas_cercana: o.near ? unitName(o.near) : null })), primaria: g.ms.primary },
     open: true,
   };
@@ -216,15 +234,18 @@ function debateQuestion(g: Game): Question {
   const ahead = g.vp.P - g.vp.E;
   const prompt =
     ahead >= 10
-      ? '¿Te atrincheras en lo que controlas y proteges la ventaja, o sigues apretando para rematar? Defiende tu postura.'
+      ? L('¿Te atrincheras en lo que controlas y proteges la ventaja, o sigues apretando para rematar? Defiende tu postura.', 'Do you dig in on what you hold to protect your lead, or keep pushing to finish them off? Defend your call.')
       : ahead <= -10
-        ? '¿Arriesgas todo a por la primaria para remontar, o preservas tus unidades para las rondas 4 y 5? Defiende tu postura.'
-        : '¿Vas a por la primaria con todo, o guardas tus escuadras clave para las últimas rondas? Defiende tu postura.';
+        ? L('¿Arriesgas todo a por la primaria para remontar, o preservas tus unidades para las rondas 4 y 5? Defiende tu postura.', 'Do you risk everything on Primary to catch up, or preserve units for rounds 4 and 5? Defend your call.')
+        : L('¿Vas a por la primaria con todo, o guardas tus escuadras clave para las últimas rondas? Defiende tu postura.', 'Do you go all-in on Primary now, or hold key squads for the late rounds? Defend your call.');
   return {
     id: nid(),
     topic: 'debate',
     area: 'posicionamiento',
-    text: `Debate de final de ronda ${g.round - 1}: marcador ${g.vp.P}-${g.vp.E}, te quedan ${mine} heridas en mesa contra ${theirs}. ${prompt}`,
+    text: L(
+      `Debate de final de ronda ${g.round - 1}: marcador ${g.vp.P}-${g.vp.E}, te quedan ${mine} heridas en mesa contra ${theirs}. ${prompt}`,
+      `End of round ${g.round - 1} debate: score ${g.vp.P}-${g.vp.E}, you have ${mine} wounds on board vs ${theirs}. ${prompt}`,
+    ),
     facts: { marcador: `${g.vp.P}-${g.vp.E}`, heridas_tuyas: mine, heridas_rival: theirs, ronda_que_empieza: g.round },
     open: true,
   };
@@ -243,8 +264,11 @@ function pactQuestion(g: Game): Question | null {
     id: nid(),
     topic: 'pacto',
     area: 'pactos y riesgo',
-    text: `**${unitName(id)}** puede hacer un Pacto Oscuro al disparar (Lethal o Sustained Hits). Su Liderazgo es ${ld}+: ¿qué probabilidad tiene de pasar el test y cuándo NO te compensa?`,
-    facts: { liderazgo: `${ld}+`, prob_pasar: pct(p), si_falla: 'D3 heridas mortales a la propia unidad', keywords: keywordsOf(id).join(' ') },
+    text: L(
+      `**${unitName(id)}** puede hacer un Pacto Oscuro al disparar (Lethal o Sustained Hits). Su Liderazgo es ${ld}+: ¿qué probabilidad tiene de pasar el test y cuándo NO te compensa?`,
+      `**${unitName(id)}** can make a Dark Pact when shooting (Lethal or Sustained Hits). Its Leadership is ${ld}+: what are its odds of passing the test, and when is it NOT worth it?`,
+    ),
+    facts: { liderazgo: `${ld}+`, prob_pasar: pct(p), si_falla: L('D3 heridas mortales a la propia unidad', 'D3 mortal wounds to the unit itself'), keywords: keywordsOf(id).join(' ') },
     best: `${pct(p)} (2D6 ≥ ${ld})`,
     keywords: [String(Math.round(p * 100))],
   };
@@ -271,23 +295,36 @@ function localGrade(q: Question, answer: string): Graded {
   const a = answer.toLowerCase();
   if (q.open) {
     const long = answer.split(/\s+/).length >= 8;
-    return { q, answer, score: long ? 7 : 5, text: long ? 'Postura defendida. Ahora mira los datos: ' + JSON.stringify(q.facts) : 'Necesito que argumentes más, cadete: ¿por qué?' };
+    return {
+      q,
+      answer,
+      score: long ? 7 : 5,
+      text: long ? L('Postura defendida. Ahora mira los datos: ', 'Position defended. Now check the numbers: ') + JSON.stringify(q.facts) : L('Necesito que argumentes más, cadete: ¿por qué?', 'I need stronger reasoning, cadet: why?'),
+    };
   }
   const hit = (q.keywords ?? []).some((k) => k && a.includes(k.toLowerCase().split(' ')[0]));
-  return { q, answer, score: hit ? 8 : 3, text: hit ? `Correcto: ${q.best}.` : `No. La buena era: ${q.best}.` };
+  return { q, answer, score: hit ? 8 : 3, text: hit ? L(`Correcto: ${q.best}.`, `Correct: ${q.best}.`) : L(`No. La buena era: ${q.best}.`, `No. The right answer was: ${q.best}.`) };
 }
 
 /** Corrige una respuesta. Con DeepSeek: corrección razonada; sin él, comprobación local. */
 export async function grade(g: Game, q: Question, answer: string, useAi: boolean, devil: boolean): Promise<Graded> {
   if (!useAi) return localGrade(q, answer);
-  const system = `${PERSONA}
+  const system = `${getPersona()}
 
-Eres su PROFESORA en mitad de la partida. Le hiciste una pregunta y te ha contestado. Corrígele con las cifras EXACTAS de "datos" (no inventes números ni reglas):
+${L(
+  `Eres su PROFESORA en mitad de la partida. Le hiciste una pregunta y te ha contestado. Corrígele con las cifras EXACTAS de "datos" (no inventes números ni reglas):
 - di si acierta, qué parte sí y qué parte no, y la respuesta de referencia con su número;
 ${q.open ? (devil ? '- es un DEBATE: haz de ABOGADA DEL DIABLO, rebate su postura con el mejor argumento contrario (usando los datos) y termina con una pregunta que le obligue a pensar;' : '- es un DEBATE: valora sus argumentos con los datos;') : '- si falla, explica en una frase el porqué para que no vuelva a fallar;'}
 - breve: 2 a 4 frases (40-90 palabras), en tu personaje, sin coordenadas ni identificadores.
 Pon una nota de 0 a 10 (10 = lo que haría una veterana; en debates, la calidad del argumento).
-Responde SOLO JSON: {"nota": <0-10>, "texto": "..."}`;
+Responde SOLO JSON: {"nota": <0-10>, "texto": "..."}`,
+  `You are their INSTRUCTOR mid-match. You asked a question and they answered. Grade them using the EXACT numbers from "datos" (do not invent numbers or rules):
+- state if they are right, what part is accurate and what isn't, and the reference answer with its numbers;
+${q.open ? (devil ? "- it's a DEBATE: play DEVIL'S ADVOCATE, counter their position with the strongest opposing argument (using the data) and end with a thought-provoking question;" : "- it's a DEBATE: evaluate their reasoning against the data;") : '- if wrong, explain in one sentence why so they do not repeat the mistake;'}
+- concise: 2 to 4 sentences (40-90 words), in character, no raw coordinates or internal IDs. Respond in English.
+Score from 0 to 10 (10 = veteran mastery; in debates, quality of argument).
+Respond ONLY JSON: {"nota": <0-10>, "texto": "..."}`,
+)}`;
   const user = JSON.stringify({ pregunta: q.text.replace(/\*\*/g, ''), respuesta_del_cadete: answer, datos: q.facts, referencia: q.best ?? null, marcador: `${g.vp.P}-${g.vp.E}`, ronda: g.round });
   try {
     const out = await call({ system, user, json: true, max: 400 });

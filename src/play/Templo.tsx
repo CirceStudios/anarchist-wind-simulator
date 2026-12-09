@@ -3,6 +3,7 @@
 import { bondLabel } from './galaxia/vinculos';
 import * as sfx from './sfx';
 import { useEffect, useRef, useState } from 'react';
+import { getLang, L, useLang } from '../i18n';
 import { loadArchive } from './archivo';
 import { Rich } from './CogitatorPanel';
 import Legion from './Legion';
@@ -37,6 +38,7 @@ function useTemple() {
 }
 
 function Altar({ god, onSay }: { god: God; onSay: (t: string) => void }) {
+  useLang();
   const d = useTemple();
   const i = GOD_INFO[god];
   const fav = d.favor[god];
@@ -56,7 +58,7 @@ function Altar({ god, onSay }: { god: God; onSay: (t: string) => void }) {
         </div>
         <div className="ml-auto text-right">
           <div className="font-mono text-xl font-bold">{fav}</div>
-          <div className="text-[10px] text-slate-400" title="Cuanto más le hablas, más honda es la relación: sus juicios (buenos o malos) pesan más">
+          <div className="text-[10px] text-slate-400" title={L('Cuanto más le hablas, más honda es la relación: sus juicios (buenos o malos) pesan más', 'The more you speak to them, the deeper the bond: their judgments (good or bad) weigh more')}>
             🗣 {bondLabel(d.trato?.[god]?.depth ?? 0)}
           </div>
         </div>
@@ -64,34 +66,37 @@ function Altar({ god, onSay }: { god: God; onSay: (t: string) => void }) {
       <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-white/10">
         <div className="h-full rounded-full transition-all duration-700" style={{ width: `${Math.max(2, fav)}%`, background: i.color }} />
       </div>
-      <div className="mt-1 text-[10px] text-slate-500">rival: {GOD_INFO[RIVAL[god]].name}</div>
+      <div className="mt-1 text-[10px] text-slate-500">{L('rival:', 'rival:')} {GOD_INFO[RIVAL[god]].name}</div>
       {curse && (
         <div className="mt-2 rounded-md border border-red-500/40 bg-red-950/50 px-2 py-1 text-[11px] text-red-200">
-          ☠ Maldición ({curse.battles < 0 ? 'hasta una ofrenda' : `${curse.battles} batalla${curse.battles > 1 ? 's' : ''}`}
-          ): {i.curse}
+          ☠ {L('Maldición', 'Curse')} ({curse.battles < 0 ? L('hasta una ofrenda', 'until an offering') : L(`${curse.battles} batalla${curse.battles > 1 ? 's' : ''}`, `${curse.battles} battle${curse.battles > 1 ? 's' : ''}`)}): {i.curse}
           <div className="italic text-red-300/80">«{curse.why}»</div>
         </div>
       )}
-      {blessed && <div className="mt-2 rounded-md border border-amber-400/40 bg-amber-950/40 px-2 py-1 text-[11px] text-amber-200">✦ Bendición lista para tu próxima batalla: {i.boon}</div>}
+      {blessed && (
+        <div className="mt-2 rounded-md border border-amber-400/40 bg-amber-950/40 px-2 py-1 text-[11px] text-amber-200">
+          {L(`✦ Bendición lista para tu próxima batalla: ${i.boon}`, `✦ Blessing ready for your next battle: ${i.boon}`)}
+        </div>
+      )}
       <div className="mt-2 flex flex-wrap gap-1.5">
         {!curse && !blessed && (
           <button
             disabled={!canBless(god)}
-            onClick={() => bless(god) && onSay(`Pacto sellado con ${i.name}: ${i.boon} en tu próxima batalla.`)}
+            onClick={() => bless(god) && onSay(L(`Pacto sellado con ${i.name}: ${i.boon} en tu próxima batalla.`, `Pact sealed with ${i.name}: ${i.boon} in your next battle.`))}
             className="rounded-md border border-white/15 px-2 py-1 text-[11px] hover:bg-white/10 disabled:opacity-40"
-            title={`Cuesta ${BLESS_COST} de favor (necesitas ${BLESS_COST + 5}). Efecto: ${i.boon}`}
+            title={L(`Cuesta ${BLESS_COST} de favor (necesitas ${BLESS_COST + 5}). Efecto: ${i.boon}`, `Costs ${BLESS_COST} favor (need ${BLESS_COST + 5}). Effect: ${i.boon}`)}
           >
-            ✦ Pactar bendición (−{BLESS_COST})
+            {L(`✦ Pactar bendición (−${BLESS_COST})`, `✦ Seal blessing (−${BLESS_COST})`)}
           </button>
         )}
         {curse && (
           <button
             disabled={d.favor[payer] < OFFER_COST}
-            onClick={() => offer(god, payer) && onSay(`Ofrenda a ${i.name} pagada con el favor de ${GOD_INFO[payer].name}. La maldición se levanta.`)}
+            onClick={() => offer(god, payer) && onSay(L(`Ofrenda a ${i.name} pagada con el favor de ${GOD_INFO[payer].name}. La maldición se levanta.`, `Offering to ${i.name} paid with ${GOD_INFO[payer].name}’s favor. The curse is lifted.`))}
             className="rounded-md border border-red-400/40 px-2 py-1 text-[11px] text-red-200 hover:bg-red-900/40 disabled:opacity-40"
-            title={`Expía la maldición pagando ${OFFER_COST} de favor de ${GOD_INFO[payer].name}`}
+            title={L(`Expía la maldición pagando ${OFFER_COST} de favor de ${GOD_INFO[payer].name}`, `Atone for the curse by paying ${OFFER_COST} ${GOD_INFO[payer].name} favor`)}
           >
-            🕯 Ofrenda (−{OFFER_COST} {GOD_INFO[payer].name})
+            {L(`🕯 Ofrenda (−${OFFER_COST} ${GOD_INFO[payer].name})`, `🕯 Offering (−${OFFER_COST} ${GOD_INFO[payer].name})`)}
           </button>
         )}
       </div>
@@ -101,6 +106,7 @@ function Altar({ god, onSay }: { god: God; onSay: (t: string) => void }) {
 
 /** `hito`: la gesta por la que los dioses se manifiestan (en la Cruzada el Templo solo abre en esas audiencias). */
 export default function Templo({ onClose, hito, onGreeted }: { onClose: () => void; hito?: { title: string; text: string; left: number; greeted: boolean }; onGreeted?: () => void }) {
+  useLang();
   useEffect(() => {
     sfx.sceneMusic('chaos');
     return () => sfx.leaveScene('chaos');
@@ -127,12 +133,15 @@ export default function Templo({ onClose, hito, onGreeted }: { onClose: () => vo
         try {
           pushChat(
             await askGods(
-              `[LOS DIOSES SE MANIFIESTAN POR UNA GESTA] ${hito.title}: ${hito.text} El Rey acaba de entrar en el Templo y aún no ha dicho nada: habláis vosotros primero. Reaccionad a la gesta cada uno a vuestra manera, decid qué esperáis de él ahora y lanzad algún reto.`,
+              L(
+                `[LOS DIOSES SE MANIFIESTAN POR UNA GESTA] ${hito.title}: ${hito.text} El Rey acaba de entrar en el Templo y aún no ha dicho nada: habláis vosotros primero. Reaccionad a la gesta cada uno a vuestra manera, decid qué esperáis de él ahora y lanzad algún reto.`,
+                `[THE GODS MANIFEST FOR A GREAT DEED] ${hito.title}: ${hito.text} The King has just entered the Temple and hasn't spoken yet: you speak first. React to the deed each in your own way, state what you expect of him now, and issue a challenge.`,
+              ),
               true,
             ),
           );
         } catch (e) {
-          setErr(e instanceof Error ? e.message : 'los dioses no contestan');
+          setErr(e instanceof Error ? e.message : L('los dioses no contestan', 'the gods do not answer'));
         } finally {
           setBusy(false);
         }
@@ -165,7 +174,7 @@ export default function Templo({ onClose, hito, onGreeted }: { onClose: () => vo
     try {
       pushChat(await askGods(text));
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'los dioses no contestan');
+      setErr(e instanceof Error ? e.message : L('los dioses no contestan', 'the gods do not answer'));
     } finally {
       setBusy(false);
     }
@@ -180,7 +189,7 @@ export default function Templo({ onClose, hito, onGreeted }: { onClose: () => vo
     if (m.who === 'tu')
       return (
         <div key={i} className="ml-auto max-w-[75%] rounded-2xl rounded-br-sm bg-slate-700/80 px-4 py-2 text-sm">
-          <div className="text-right text-[10px] font-bold uppercase tracking-widest text-slate-300">El Rey Anarquista</div>
+          <div className="text-right text-[10px] font-bold uppercase tracking-widest text-slate-300">{L('El Rey Anarquista', 'The Anarchist King')}</div>
           {m.text}
         </div>
       );
@@ -196,7 +205,7 @@ export default function Templo({ onClose, hito, onGreeted }: { onClose: () => vo
         >
           <div className="text-[10px] font-bold uppercase tracking-widest" style={{ color: g.color }}>
             {g.name}
-            {m.silent ? ' · calla' : ''}
+            {m.silent ? L(' · calla', ' · silent') : ''}
           </div>
           {i < ink.cursor || instant(i) ? <Rich text={m.text} /> : <Ink text={m.text} hurry={ink.hurry} onDone={ink.advance} render={(dry, wet) => <Rich text={dry} tail={wet} />} />}
         </div>
@@ -212,28 +221,32 @@ export default function Templo({ onClose, hito, onGreeted }: { onClose: () => vo
       >
         <div className="mb-4 flex flex-wrap items-center gap-3">
           <div className="flex-1">
-            <div className="font-display text-xs font-bold uppercase tracking-[0.35em] text-slate-400">Ni dioses ni amos · aquí se negocia</div>
-            <div className="font-display text-2xl font-bold uppercase tracking-wider text-red-400">🜏 Templo de la Herejía</div>
+            <div className="font-display text-xs font-bold uppercase tracking-[0.35em] text-slate-400">{L('Ni dioses ni amos · aquí se negocia', 'No gods, no masters · here we bargain')}</div>
+            <div className="font-display text-2xl font-bold uppercase tracking-wider text-red-400">🜏 {L('Templo de la Herejía', 'Temple of Heresy')}</div>
             {hito && (
               <div className="my-1 inline-block rounded-lg border border-fuchsia-500/50 bg-fuchsia-950/40 px-3 py-1 text-[12px] text-fuchsia-100">
-                ⛧ Se manifiestan por tu gesta: <b>{hito.title}</b> · {hito.left <= 1 ? 'último turno de audiencia' : `la audiencia dura ${hito.left} turnos`}
+                ⛧ {L('Se manifiestan por tu gesta:', 'They manifest for your deed:')} <b>{hito.title}</b> ·{' '}
+                {hito.left <= 1 ? L('último turno de audiencia', 'last turn of audience') : L(`la audiencia dura ${hito.left} turnos`, `audience lasts ${hito.left} turns`)}
               </div>
             )}
             <div className="text-xs text-slate-400">
-              Los cuatro juzgan cada batalla con los datos de tu Expediente. Su favor compra bendiciones; sus ofensas traen maldiciones.
-              {backlog > 0 && <span className="text-amber-300"> Ya te conocen: han juzgado {backlog} partidas antiguas.</span>}
+              {L(
+                'Los cuatro juzgan cada batalla con los datos de tu Expediente. Su favor compra bendiciones; sus ofensas traen maldiciones.',
+                'All four judge every battle using your Dossier data. Their favor buys blessings; offenses bring curses.',
+              )}
+              {backlog > 0 && <span className="text-amber-300"> {L(`Ya te conocen: han juzgado ${backlog} partidas antiguas.`, `They already know you: they have judged ${backlog} past games.`)}</span>}
             </div>
           </div>
           <button onClick={onClose} className="rounded-lg border border-white/15 px-3 py-1.5 text-sm hover:bg-white/10">
-            Cerrar ✕
+            {L('Cerrar ✕', 'Close ✕')}
           </button>
         </div>
 
         <div className="mb-3 flex gap-1 border-b border-white/10">
           {(
             [
-              ['altares', '🜏 Altares y mesa'],
-              ['legion', '⚔ La Legión · árbol de mejoras'],
+              ['altares', L('🜏 Altares y mesa', '🜏 Altars & table')],
+              ['legion', L('⚔ La Legión · árbol de mejoras', '⚔ The Legion · upgrade tree')],
             ] as const
           ).map(([k, label]) => (
             <button
@@ -257,7 +270,7 @@ export default function Templo({ onClose, hito, onGreeted }: { onClose: () => vo
           <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[1fr_320px]">
             <section className="flex h-[52vh] min-h-[320px] flex-col overflow-hidden rounded-xl border border-white/10 bg-black/40">
               <div className="flex items-center gap-2 border-b border-white/10 px-3 py-1.5 font-display text-xs uppercase tracking-[0.3em] text-slate-400">
-                Mesa de negociación
+                {L('Mesa de negociación', 'Bargaining table')}
                 {(pending || busy) && (
                   <button
                     onClick={() => {
@@ -266,27 +279,29 @@ export default function Templo({ onClose, hito, onGreeted }: { onClose: () => vo
                     }}
                     className="ml-auto rounded-md border border-white/20 bg-white/10 px-2 py-0.5 text-[10px] tracking-widest text-slate-200 hover:bg-white/20"
                   >
-                    ⏭ Saltar
+                    {L('⏭ Saltar', '⏭ Skip')}
                   </button>
                 )}
                 {!pending && !busy && chat.length > 0 && (
                   <button onClick={clearChat} className="ml-auto text-[10px] tracking-widest text-slate-500 hover:text-slate-300">
-                    limpiar
+                    {L('limpiar', 'clear')}
                   </button>
                 )}
               </div>
-              <div lang="es" className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-4 py-3 leading-[1.55]">
+              <div lang={getLang()} className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-4 py-3 leading-[1.55]">
                 {!chat.length && (
                   <div className="text-center text-sm text-slate-500">
-                    Son tus co-comandantes y lo ven todo de tu Cruzada. Háblales de estrategia, de tus aspiraciones, de lo que quieren para sus templos… Solo contestarán los que se sientan atraídos
-                    por tus palabras, o los que quieran ponerte a prueba. Te juzgan: las palabras dignas suben su favor; las trivialidades y la insistencia lo bajan.
+                    {L(
+                      'Son tus co-comandantes y lo ven todo de tu Cruzada. Háblales de estrategia, de tus aspiraciones, de lo que quieren para sus templos… Solo contestarán los que se sientan atraídos por tus palabras, o los que quieran ponerte a prueba. Te juzgan: las palabras dignas suben su favor; las trivialidades y la insistencia lo bajan.',
+                      'They are your co-commanders and see everything in your Crusade. Speak of strategy, your ambitions, what they seek for their temples… Only those drawn to your words or wishing to test you will reply. They judge you: worthy words raise favor; trivialities and nagging lower it.',
+                    )}
                   </div>
                 )}
                 {chat.map((m, i) => (i > ink.cursor && !instant(i) ? null : bubble(m, i)))}
-                {busy && <div className="pl-breath text-[12px] text-red-300">🜏 Las velas tiemblan… los dioses deliberan.</div>}
+                {busy && <div className="pl-breath text-[12px] text-red-300">🜏 {L('Las velas tiemblan… los dioses deliberan.', 'The candles flicker… the gods deliberate.')}</div>}
                 {!busy && !pending && temple().juicio && (temple().juicio!.at ?? 0) > (temple().chat.at(-1)?.at ?? 0) - 60_000 && (
                   <div className="rounded-lg border border-white/10 bg-black/40 px-3 py-1 text-center text-[12px]">
-                    ⚖ Juicio de tus palabras:{' '}
+                    ⚖ {L('Juicio de tus palabras:', 'Judgment of your words:')}{' '}
                     {Object.keys(temple().juicio!.deltas).length ? (
                       (Object.entries(temple().juicio!.deltas) as [God, number][]).map(([gd, v]) => (
                         <b key={gd} className="mx-1" style={{ color: GOD_INFO[gd].color }}>
@@ -295,7 +310,7 @@ export default function Templo({ onClose, hito, onGreeted }: { onClose: () => vo
                         </b>
                       ))
                     ) : (
-                      <span className="text-slate-400">indiferencia</span>
+                      <span className="text-slate-400">{L('indiferencia', 'indifference')}</span>
                     )}
                     {temple().juicio!.why && <span className="text-slate-400"> · {temple().juicio!.why}</span>}
                   </div>
@@ -313,11 +328,11 @@ export default function Templo({ onClose, hito, onGreeted }: { onClose: () => vo
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
                   disabled={busy || pending}
-                  placeholder={busy || pending ? 'Espera a que terminen de hablar…' : 'Habla con los dioses…'}
+                  placeholder={busy || pending ? L('Espera a que terminen de hablar…', 'Wait until they finish speaking…') : L('Habla con los dioses…', 'Speak to the gods…')}
                   className="min-w-0 flex-1 rounded-lg border border-white/15 bg-black/50 px-3 py-2 text-sm outline-none focus:border-red-500/60 disabled:opacity-50"
                 />
                 <button disabled={busy || pending || !q.trim()} className="rounded-lg bg-red-800 px-4 py-2 text-sm font-bold hover:bg-red-700 disabled:opacity-40">
-                  Invocar
+                  {L('Invocar', 'Invoke')}
                 </button>
               </form>
               {err && <div className="border-t border-red-500/30 bg-red-950/40 px-3 py-1 text-xs text-red-300">{err}</div>}
@@ -326,7 +341,7 @@ export default function Templo({ onClose, hito, onGreeted }: { onClose: () => vo
             <aside className="space-y-3">
               {(temple().retos ?? []).length > 0 && (
                 <div className="rounded-xl border border-red-500/30 bg-black/40 p-3">
-                  <div className="mb-1 font-display text-xs font-bold uppercase tracking-wider text-red-300">Retos de los dioses</div>
+                  <div className="mb-1 font-display text-xs font-bold uppercase tracking-wider text-red-300">{L('Retos de los dioses', 'Challenges of the gods')}</div>
                   <ul className="space-y-1 text-[12px]">
                     {[...(temple().retos ?? [])]
                       .reverse()
@@ -334,14 +349,14 @@ export default function Templo({ onClose, hito, onGreeted }: { onClose: () => vo
                       .map((r, i) => (
                         <li key={i}>
                           <span style={{ color: GOD_INFO[r.dios].color }}>{GOD_INFO[r.dios].sign}</span> {r.reto}
-                          {r.turno ? <span className="text-[10px] text-slate-500"> · turno {r.turno}</span> : null}
+                          {r.turno ? <span className="text-[10px] text-slate-500"> · {L('turno', 'turn')} {r.turno}</span> : null}
                         </li>
                       ))}
                   </ul>
                 </div>
               )}
               <div className="rounded-xl border border-white/10 bg-black/40 p-3">
-                <div className="mb-1 font-display text-xs font-bold uppercase tracking-wider text-slate-300">Tu próxima batalla</div>
+                <div className="mb-1 font-display text-xs font-bold uppercase tracking-wider text-slate-300">{L('Tu próxima batalla', 'Your next battle')}</div>
                 {boons.length ? (
                   <ul className="space-y-1 text-[12px]">
                     {boons.map((b) => (
@@ -351,12 +366,12 @@ export default function Templo({ onClose, hito, onGreeted }: { onClose: () => vo
                     ))}
                   </ul>
                 ) : (
-                  <div className="text-[12px] text-slate-500">Sin bendiciones ni maldiciones.</div>
+                  <div className="text-[12px] text-slate-500">{L('Sin bendiciones ni maldiciones.', 'No blessings or curses.')}</div>
                 )}
               </div>
               <div className="rounded-xl border border-white/10 bg-black/40 p-3">
-                <div className="mb-1 font-display text-xs font-bold uppercase tracking-wider text-slate-300">Últimos juicios</div>
-                {!d.verdicts.length && <div className="text-[12px] text-slate-500">Juega una batalla y los dioses dirán.</div>}
+                <div className="mb-1 font-display text-xs font-bold uppercase tracking-wider text-slate-300">{L('Últimos juicios', 'Latest judgments')}</div>
+                {!d.verdicts.length && <div className="text-[12px] text-slate-500">{L('Juega una batalla y los dioses dirán.', 'Play a battle and the gods will speak.')}</div>}
                 <div className="max-h-[34vh] space-y-2 overflow-y-auto">
                   {[...d.verdicts]
                     .reverse()

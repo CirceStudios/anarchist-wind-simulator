@@ -1,6 +1,7 @@
-// Voces (ElevenLabs o Amazon Polly a través de /api/voz): cola ordenada, una frase tras otra, con caché en memoria.
+// Voces (Amazon Polly a través de /api/voz): cola ordenada, una frase tras otra, con caché en memoria.
 // Se activa/desactiva con el botón 🔊 (localStorage 'aw-voz'); si el servidor no tiene credenciales, calla.
 import { useEffect, useState } from 'react';
+import { getLang, L } from '../i18n';
 import { setVoicing } from './sfx';
 
 export type VoiceRole = 'cogitador' | 'circe' | 'rival' | 'khorne' | 'tzeentch' | 'nurgle' | 'slaanesh' | 'varn' | 'brandt' | 'bombast' | 'austral' | 'grakkuz' | 'vhorska' | 'morvax';
@@ -58,17 +59,18 @@ export function speakable(text: string): string {
     .replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, '')
     .replace(/[«»"]/g, '')
     .replace(/^\s*[•·-]\s*/gm, '')
-    .replace(/(\d+)"/g, '$1 pulgadas')
+    .replace(/(\d+)"/g, L('$1 pulgadas', '$1 inches'))
     .replace(/\s+/g, ' ')
     .trim();
 }
 
 const cache = new Map<string, Promise<string | null>>(); // texto → URL del MP3
 function fetchAudio(text: string, role: VoiceRole): Promise<string | null> {
-  const k = `${role}|${text}`;
+  const lang = getLang();
+  const k = `${lang}|${role}|${text}`;
   let p = cache.get(k);
   if (!p) {
-    p = fetch('/api/voz', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, role }) })
+    p = fetch('/api/voz', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, role, lang }) })
       .then((r) => (r.ok ? r.blob() : null))
       .then((b) => (b ? URL.createObjectURL(b) : null))
       .catch(() => null);

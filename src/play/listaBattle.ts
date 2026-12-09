@@ -8,6 +8,7 @@ import type { Lista, UnidadLista } from '../data/catalogo/listas';
 import type { Ficha } from '../data/catalogo/tipos';
 import type { BoardUnitInfo } from '../tutorial/scenes';
 import type { EnemyUnitInScenario, FriendlyUnitTemplate, UnitKeyword, WeaponProfile } from '../types/warhammer';
+import { L } from '../i18n';
 
 const KW: ReadonlySet<string> = new Set<UnitKeyword>(['INFANTRY', 'CHARACTER', 'MOUNTED', 'VEHICLE', 'MONSTER', 'PSYKER', 'TERMINATOR', 'GRENADES', 'FLY']);
 
@@ -22,9 +23,9 @@ function keywords(f: Ficha, side: 'P' | 'E'): UnitKeyword[] {
 export function nombreCorto(f: Ficha): string {
   return f.name
     .replace(/\s+Squad\b/, '')
-    .replace(/\s+With Jump Packs\b/i, ' (retrorreactores)')
+    .replace(/\s+With Jump Packs\b/i, L(' (retrorreactores)', ' (Jump Packs)'))
     .replace(/^Lord Discordant on Helstalker$/, 'Lord Discordant')
-    .replace(/\bVeteran\b/, 'Veteranos')
+    .replace(/\bVeteran\b/, L('Veteranos', 'Veterans'))
     .trim()
     .replace(/^(Hellblaster|Intercessor|Assault Intercessor|Heavy Intercessor|Terminator|Aggressor|Eradicator|Inceptor|Scout|Outrider|Infernus)$/, '$1s');
 }

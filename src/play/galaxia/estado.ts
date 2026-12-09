@@ -1,5 +1,6 @@
 // 🌌 ESTADO DE LA GRAN CRUZADA (v2). La galaxia sale de la semilla; aquí solo se guarda lo que cambia: dueños,
 // guarniciones, lo explorado, las sondas activas, recursos, Amenaza y turno. Vive en temple().crusade con v = 2.
+import { getLang, L } from '../../i18n';
 import { megaPreTurn, megaSnapshot, megaTurn } from './megaproyectos';
 import { espSnapshot, espTurn } from './espionaje';
 import { enclaveSnapshot, enclaveTurn } from './enclave';
@@ -25,16 +26,16 @@ import type { Body as GBody } from './gen';
 export type GRes = 'ceramita' | 'alimentos' | 'armas' | 'explosivos' | 'oro' | 'diamantes' | 'adamantium' | 'materia' | 'agua' | 'bienes';
 export const GRES: GRes[] = ['ceramita', 'alimentos', 'agua', 'bienes', 'armas', 'explosivos', 'oro', 'diamantes', 'adamantium', 'materia'];
 export const GRES_INFO: Record<GRes, { name: string; sign: string; color: string }> = {
-  ceramita: { name: 'Ceramita', sign: '⛊', color: '#cbd5e1' },
-  alimentos: { name: 'Alimentos', sign: '🌾', color: '#a3e635' },
-  agua: { name: 'Agua', sign: '💧', color: '#38bdf8' },
-  bienes: { name: 'Bienes de consumo', sign: '📦', color: '#fdba74' },
-  armas: { name: 'Armas', sign: '🔫', color: '#fca5a5' },
-  explosivos: { name: 'Explosivos', sign: '💥', color: '#fb923c' },
-  oro: { name: 'Oro', sign: '🪙', color: '#facc15' },
-  diamantes: { name: 'Diamantes', sign: '💎', color: '#67e8f9' },
-  adamantium: { name: 'Adamantium', sign: '⬢', color: '#94a3b8' },
-  materia: { name: 'Materia oscura', sign: '🌑', color: '#a78bfa' },
+  ceramita: { get name() { return L('Ceramita', 'Ceramite'); }, sign: '⛊', color: '#cbd5e1' },
+  alimentos: { get name() { return L('Alimentos', 'Food'); }, sign: '🌾', color: '#a3e635' },
+  agua: { get name() { return L('Agua', 'Water'); }, sign: '💧', color: '#38bdf8' },
+  bienes: { get name() { return L('Bienes de consumo', 'Consumer goods'); }, sign: '📦', color: '#fdba74' },
+  armas: { get name() { return L('Armas', 'Weapons'); }, sign: '🔫', color: '#fca5a5' },
+  explosivos: { get name() { return L('Explosivos', 'Explosives'); }, sign: '💥', color: '#fb923c' },
+  oro: { get name() { return L('Oro', 'Gold'); }, sign: '🪙', color: '#facc15' },
+  diamantes: { get name() { return L('Diamantes', 'Diamonds'); }, sign: '💎', color: '#67e8f9' },
+  adamantium: { get name() { return L('Adamantium', 'Adamantium'); }, sign: '⬢', color: '#94a3b8' },
+  materia: { get name() { return L('Materia oscura', 'Dark matter'); }, sign: '🌑', color: '#a78bfa' },
 };
 
 export interface GLog {
@@ -57,18 +58,68 @@ export interface GState {
 }
 
 export const FAC_COLOR: Record<Fac, string> = { anarquia: '#ef4444', imperio: '#E2B865', tau: '#38bdf8', orkos: '#65a30d', libre: '#64748b', llama: '#f97316' };
-export const FAC_NAME: Record<Fac, string> = { anarquia: 'The Anarchist Wind', imperio: 'Imperio', tau: "Imperio T'au", orkos: 'Orkos', libre: 'Sin dueño', llama: 'Llama Negra' };
-export const LANE_STYLE: Record<LaneKind, { name: string; color: string; dash?: string; text: string }> = {
-  imperial: { name: 'Vía imperial', color: '#E2B865', text: 'Patrullada y vigilada por la Armada. Usarla hace saltar todas las alarmas.' },
-  esfera: { name: 'Red de la Esfera', color: '#38bdf8', text: "Corredor t'au con balizas: los sensores lo registran todo." },
-  senda: { name: 'Senda orka', color: '#65a30d', dash: '4 3', text: 'A los orkos les da igual quién pase… pero las piratean ellos.' },
-  anarquista: { name: 'Rumbo anarquista', color: '#ef4444', text: 'Tus rutas: nadie las vigila.' },
-  frontera: { name: 'Ruta fronteriza', color: '#f59e0b', dash: '8 4', text: 'Entra en territorio de una facción: puestos de control a medio vigilar.' },
-  muerta: { name: 'Ruta muerta', color: '#475569', dash: '2 4', text: 'Nadie la vigila, pero hay piratas, restos y tormentas.' },
-  contrabando: { name: 'Ruta de contrabando', color: '#c084fc', dash: '1 3', text: 'Pasa por debajo de los sensores: apenas levanta sospechas.' },
-  salto: { name: 'Salto disforme', color: '#a855f7', dash: '10 6', text: 'Un atajo a través de la disformidad: rapidísimo y muy peligroso.' },
+export const FAC_NAME: Record<Fac, string> = {
+  anarquia: 'The Anarchist Wind',
+  get imperio() { return L('Imperio', 'Imperium'); },
+  get tau() { return L("Imperio T'au", "T'au Empire"); },
+  get orkos() { return L('Orkos', 'Orks'); },
+  get libre() { return L('Sin dueño', 'Unclaimed'); },
+  get llama() { return L('Llama Negra', 'Black Flame'); },
 };
-export const ALARM_NAME = ['silenciosa', 'discreta', 'vigilada', 'alarma total'];
+export const LANE_STYLE: Record<LaneKind, { name: string; color: string; dash?: string; text: string }> = {
+  imperial: {
+    get name() { return L('Vía imperial', 'Imperial hyperlane'); },
+    color: '#E2B865',
+    get text() { return L('Patrullada y vigilada por la Armada. Usarla hace saltar todas las alarmas.', 'Patrolled and watched by the Navy. Using it triggers every alarm.'); },
+  },
+  esfera: {
+    get name() { return L('Red de la Esfera', 'Sphere network'); },
+    color: '#38bdf8',
+    get text() { return L("Corredor t'au con balizas: los sensores lo registran todo.", "Beacon-lined T'au corridor: sensors log everything."); },
+  },
+  senda: {
+    get name() { return L('Senda orka', 'Ork track'); },
+    color: '#65a30d',
+    dash: '4 3',
+    get text() { return L('A los orkos les da igual quién pase… pero las piratean ellos.', 'Orks do not care who passes… though they raid them anyway.'); },
+  },
+  anarquista: {
+    get name() { return L('Rumbo anarquista', 'Anarchist lane'); },
+    color: '#ef4444',
+    get text() { return L('Tus rutas: nadie las vigila.', 'Your own routes: nobody watches them.'); },
+  },
+  frontera: {
+    get name() { return L('Ruta fronteriza', 'Border lane'); },
+    color: '#f59e0b',
+    dash: '8 4',
+    get text() { return L('Entra en territorio de una facción: puestos de control a medio vigilar.', 'Enters faction space: half-watched checkpoints.'); },
+  },
+  muerta: {
+    get name() { return L('Ruta muerta', 'Dead lane'); },
+    color: '#475569',
+    dash: '2 4',
+    get text() { return L('Nadie la vigila, pero hay piratas, restos y tormentas.', 'Unwatched, yet plagued by pirates, wrecks, and warp storms.'); },
+  },
+  contrabando: {
+    get name() { return L('Ruta de contrabando', 'Smuggler route'); },
+    color: '#c084fc',
+    dash: '1 3',
+    get text() { return L('Pasa por debajo de los sensores: apenas levanta sospechas.', 'Skims beneath sensor sweeps: barely raises suspicion.'); },
+  },
+  salto: {
+    get name() { return L('Salto disforme', 'Warp jump'); },
+    color: '#a855f7',
+    dash: '10 6',
+    get text() { return L('Un atajo a través de la disformidad: rapidísimo y muy peligroso.', 'A shortcut through the Warp: blistering fast and lethal.'); },
+  },
+};
+const ALARM_ES = ['silenciosa', 'discreta', 'vigilada', 'alarma total'];
+const ALARM_EN = ['silent', 'discreet', 'watched', 'full alarm'];
+export const ALARM_NAME: string[] = new Proxy(ALARM_ES, {
+  get(_, p) {
+    return Reflect.get(getLang() === 'en' ? ALARM_EN : ALARM_ES, p);
+  },
+});
 
 const PROBE_BASE: Partial<Record<GRes, number>> = x100({ oro: 6 }); // las sondas se pagan en oro
 /** Coste y duración de una sonda (las sondas disformes duran el doble y cuestan la mitad). */
@@ -181,7 +232,14 @@ export function startGalaxy(seed = Math.floor(Math.random() * 2 ** 31)): GState 
   seedLlama(g);
   refreshFog(g);
   seedStarters(g); // encargos de bienvenida de los gremios (oro)
-  log(g, 'sistema', `Roca Negra. Un asteroide hueco en un sector perdido, rodeado por la zona muerta. Más allá, el Imperio, los T'au y los orkos. Galaxia ${seed}: ${gal.systems.length} sistemas.`);
+  log(
+    g,
+    'sistema',
+    L(
+      `Roca Negra. Un asteroide hueco en un sector perdido, rodeado por la zona muerta. Más allá, el Imperio, los T'au y los orkos. Galaxia ${seed}: ${gal.systems.length} sistemas.`,
+      `Black Rock. A hollow asteroid in a lost sector, surrounded by the dead zone. Beyond lie the Imperium, the T'au, and the Orks. Galaxy ${seed}: ${gal.systems.length} systems.`,
+    ),
+  );
   save();
   return g;
 }
@@ -256,8 +314,11 @@ export function lackAt(g: GState, sys: string, cost: Partial<Record<GRes, number
       .map(([k, v]) => [k, (v ?? 0) - (bagFor(g, sys, k as GRes)[k as GRes] ?? 0)] as const)
       .filter(([, v]) => v > 0),
   );
-  const here = sys === galaxy(g).home ? 'Roca Negra' : galaxy(g).byId[sys].name;
-  return `Necesitas ${bagText(cost)}. Faltan en el almacén de ${here}: ${bagText(miss)}${sys === galaxy(g).home ? '' : ' (tráelo con un convoy)'}.`;
+  const here = sys === galaxy(g).home ? L('Roca Negra', 'Black Rock') : galaxy(g).byId[sys].name;
+  return L(
+    `Necesitas ${bagText(cost)}. Faltan en el almacén de ${here}: ${bagText(miss)}${sys === galaxy(g).home ? '' : ' (tráelo con un convoy)'}.`,
+    `You need ${bagText(cost)}. Missing in ${here}'s warehouse: ${bagText(miss)}${sys === galaxy(g).home ? '' : ' (bring it with a convoy)'}.`,
+  );
 }
 export const bagText = (b: Partial<Record<GRes, number>>) =>
   Object.entries(b)
@@ -266,14 +327,14 @@ export const bagText = (b: Partial<Record<GRes, number>>) =>
 
 /** Sonda de largo alcance: sale del sistema tuyo o de la nave científica más cercana, viaja y vigila y sondea el objetivo. */
 export function probeBlock(g: GState, id: string): string | null {
-  if (g.probes.some((p) => p.sys === id && p.until > g.turn)) return 'Ya hay una sonda en ese sistema o de camino.';
-  if (!probeOrigin(g, id)) return `Fuera de alcance: las sondas llegan a ${PROBE_RANGE} saltos de un sistema tuyo o de una nave científica.`;
-  if (!canPay(g, probeCost())) return `Necesitas ${bagText(probeCost())}.`;
+  if (g.probes.some((p) => p.sys === id && p.until > g.turn)) return L('Ya hay una sonda en ese sistema o de camino.', 'There is already a probe in or en route to that system.');
+  if (!probeOrigin(g, id)) return L(`Fuera de alcance: las sondas llegan a ${PROBE_RANGE} saltos de un sistema tuyo o de una nave científica.`, `Out of range: probes reach ${PROBE_RANGE} jumps from one of your systems or a science ship.`);
+  if (!canPay(g, probeCost())) return L(`Necesitas ${bagText(probeCost())}.`, `You need ${bagText(probeCost())}.`);
   return null;
 }
 export function launchProbe(id: string): string | null {
   const g = gstate();
-  if (!g) return 'No hay cruzada.';
+  if (!g) return L('No hay cruzada.', 'No active crusade.');
   const b = probeBlock(g, id);
   if (b) return b;
   pay(g, probeCost());
@@ -285,8 +346,14 @@ export function launchProbe(id: string): string | null {
     g,
     'sonda',
     arrive > g.turn
-      ? `Sonda lanzada desde ${galaxy(g).byId[o.from].name} hacia ${galaxy(g).byId[id].name}: llega en ${arrive - g.turn} turno${arrive - g.turn > 1 ? 's' : ''} y tarda ${probeScanTurns()} en sondearlo.`
-      : `Sonda en órbita de ${galaxy(g).byId[id].name}: lo sondea en ${probeScanTurns()} turnos.`,
+      ? L(
+          `Sonda lanzada desde ${galaxy(g).byId[o.from].name} hacia ${galaxy(g).byId[id].name}: llega en ${arrive - g.turn} turno${arrive - g.turn > 1 ? 's' : ''} y tarda ${probeScanTurns()} en sondearlo.`,
+          `Probe launched from ${galaxy(g).byId[o.from].name} toward ${galaxy(g).byId[id].name}: arrives in ${arrive - g.turn} turn${arrive - g.turn > 1 ? 's' : ''} and takes ${probeScanTurns()} to survey.`,
+        )
+      : L(
+          `Sonda en órbita de ${galaxy(g).byId[id].name}: lo sondea en ${probeScanTurns()} turnos.`,
+          `Probe in orbit around ${galaxy(g).byId[id].name}: surveys it in ${probeScanTurns()} turns.`,
+        ),
   );
   save();
   return null;
@@ -318,11 +385,17 @@ export function endTurn(): string[] {
   g.turn += 1;
   const gone = g.probes.filter((p) => p.until <= g.turn);
   g.probes = g.probes.filter((p) => p.until > g.turn);
-  for (const p of gone) notes.push(`📡 La sonda de ${galaxy(g).byId[p.sys].name} se ha quedado sin energía.`);
+  for (const p of gone) notes.push(L(`📡 La sonda de ${galaxy(g).byId[p.sys].name} se ha quedado sin energía.`, `📡 The probe at ${galaxy(g).byId[p.sys].name} ran out of power.`));
   for (const p of g.probes)
-    if (p.arrive === g.turn) notes.push(`📡 La sonda llega a ${galaxy(g).byId[p.sys].name}: lo vigila y empieza a sondearlo (${probeScanTurns()} turno${probeScanTurns() > 1 ? 's' : ''}).`);
+    if (p.arrive === g.turn)
+      notes.push(
+        L(
+          `📡 La sonda llega a ${galaxy(g).byId[p.sys].name}: lo vigila y empieza a sondearlo (${probeScanTurns()} turno${probeScanTurns() > 1 ? 's' : ''}).`,
+          `📡 Probe arrived at ${galaxy(g).byId[p.sys].name}: monitoring and beginning survey (${probeScanTurns()} turn${probeScanTurns() > 1 ? 's' : ''}).`,
+        ),
+      );
   refreshFog(g);
-  log(g, 'turno', `Turno ${g.turn}.`);
+  log(g, 'turno', L(`Turno ${g.turn}.`, `Turn ${g.turn}.`));
   save();
   return notes;
 }
@@ -346,7 +419,7 @@ export function galaxySnapshot() {
     almacenes_de_sectores: Object.fromEntries(
       mineSys(g)
         .filter((s) => s.id !== gal.home)
-        .map((s) => [s.name, bagText(Object.fromEntries(Object.entries(stockOf(g, s.id)).filter(([k, v]) => v && k !== 'oro'))) || 'vacío']),
+        .map((s) => [s.name, bagText(Object.fromEntries(Object.entries(stockOf(g, s.id)).filter(([k, v]) => v && k !== 'oro'))) || L('vacío', 'empty')]),
     ),
     amenaza: g.threat,
     economia: (() => {

@@ -7,6 +7,7 @@
 //   batalla; el resto pesa en la guarnición y en el poder de la legión. Cada datasheet tiene hueco para su foto
 //   (public/unidades/<clave>.jpg).
 import { bagText, canPay, canPayAt, galaxy, lackAt, payAt, gstate, log, ownerOf, pay, save, type GRes, type GState } from './estado';
+import { getLang, L } from '../../i18n';
 import { ECO, x100 } from './escala';
 import { eco } from './economia';
 import { lessMult } from './tecnologia';
@@ -20,24 +21,38 @@ type Bag = Partial<Record<GRes, number>>;
 // ───────── guarnición ─────────
 export type DefKind = 'bunker' | 'antiaerea' | 'escudo' | 'minas';
 export const DEFS: Record<DefKind, { name: string; sign: string; text: string; cost: Bag; labor: number; value: number }> = {
-  bunker: { name: 'Búnkeres', sign: '🧱', text: 'Red de búnkeres y trincheras: la infantería enemiga se desangra.', cost: x100({ ceramita: 12, armas: 4 }), labor: ECO, value: 2 },
+  bunker: {
+    get name() { return L('Búnkeres', 'Bunkers'); },
+    sign: '🧱',
+    get text() { return L('Red de búnkeres y trincheras: la infantería enemiga se desangra.', 'Network of bunkers and trenches: enemy infantry bleeds out.'); },
+    cost: x100({ ceramita: 12, armas: 4 }),
+    labor: ECO,
+    value: 2,
+  },
   antiaerea: {
-    name: 'Misiles antiaéreos',
+    get name() { return L('Misiles antiaéreos', 'Anti-air missiles'); },
     sign: '🚀',
-    text: 'Baterías de misiles tierra-aire: derriban lanzaderas y cazas del invasor.',
+    get text() { return L('Baterías de misiles tierra-aire: derriban lanzaderas y cazas del invasor.', 'Surface-to-air missile batteries: shoot down invader shuttles and fighters.'); },
     cost: x100({ ceramita: 8, explosivos: 6 }),
     labor: ECO,
     value: 1.5,
   },
   escudo: {
-    name: 'Escudo planetario',
+    get name() { return L('Escudo planetario', 'Planetary shield'); },
     sign: '🔰',
-    text: 'Generador de escudo de vacío: el bombardeo orbital rebota.',
+    get text() { return L('Generador de escudo de vacío: el bombardeo orbital rebota.', 'Void shield generator: orbital bombardment bounces off.'); },
     cost: x100({ ceramita: 15, diamantes: 3, materia: 2 }),
     labor: 2 * ECO,
     value: 3,
   },
-  minas: { name: 'Campos de minas', sign: '💣', text: 'Minas orbitales y terrestres: cada desembarco cuesta caro.', cost: x100({ explosivos: 8, armas: 2 }), labor: ECO, value: 1 },
+  minas: {
+    get name() { return L('Campos de minas', 'Minefields'); },
+    sign: '💣',
+    get text() { return L('Minas orbitales y terrestres: cada desembarco cuesta caro.', 'Orbital and ground mines: every landing pays a heavy price.'); },
+    cost: x100({ explosivos: 8, armas: 2 }),
+    labor: ECO,
+    value: 1,
+  },
 };
 export const DEF_ORDER: DefKind[] = ['bunker', 'antiaerea', 'escudo', 'minas'];
 export const DEF_MAX = 3;
@@ -77,16 +92,20 @@ export function gu(g: GState): GuState {
 }
 export const defCost = (k: DefKind, lvl: number): Bag => Object.fromEntries(Object.entries(DEFS[k].cost).map(([r, v]) => [r, (v ?? 0) * lvl]));
 export function defBlock(g: GState, sys: string, k: DefKind): string | null {
-  if (ownerOf(g, sys) !== 'anarquia') return 'El sistema no es tuyo.';
+  if (ownerOf(g, sys) !== 'anarquia') return L('El sistema no es tuyo.', 'This system is not yours.');
   const lvl = (gu(g).def[sys]?.[k] ?? 0) + 1;
-  if (lvl > DEF_MAX) return 'Ya está al máximo.';
-  if (eco(g).labor < DEFS[k].labor) return `Necesitas ${DEFS[k].labor.toLocaleString('es-ES')} de mano de obra libre.`;
+  if (lvl > DEF_MAX) return L('Ya está al máximo.', 'Already at maximum.');
+  if (eco(g).labor < DEFS[k].labor)
+    return L(
+      `Necesitas ${DEFS[k].labor.toLocaleString('es-ES')} de mano de obra libre.`,
+      `You need ${DEFS[k].labor.toLocaleString('en-US')} free workforce.`,
+    );
   const c = defCost(k, lvl);
   return canPayAt(g, sys, c) ? null : lackAt(g, sys, c);
 }
 export function buildDef(sys: string, k: DefKind): string | null {
   const g = gstate();
-  if (!g) return 'No hay cruzada.';
+  if (!g) return L('No hay cruzada.', 'No active crusade.');
   const why = defBlock(g, sys, k);
   if (why) return why;
   const d = (gu(g).def[sys] ??= {});
@@ -166,7 +185,7 @@ function engineSheets(): Sheet[] {
 const EXTRA: Sheet[] = [
   {
     key: 'cultist_mob',
-    name: 'Cultist Mob (otra banda)',
+    get name() { return L('Cultist Mob (otra banda)', 'Cultist Mob (other warband)'); },
     role: 'Línea',
     sizes: [
       { n: 10, pts: 50 },
@@ -181,7 +200,7 @@ const EXTRA: Sheet[] = [
   },
   {
     key: 'legionaries_band',
-    name: 'Legionaries (otra banda)',
+    get name() { return L('Legionaries (otra banda)', 'Legionaries (other warband)'); },
     role: 'Línea',
     sizes: [
       { n: 5, pts: 90 },
@@ -371,22 +390,22 @@ export const legionLabor = (l: Legion) => Math.round(legionPts(l) / 2);
 export function legionErrors(l: Legion): string[] {
   const out: string[] = [];
   const pts = legionPts(l);
-  if (pts > l.cap) out.push(`Te pasas de puntos: ${pts}/${l.cap}.`);
-  if (!l.entries.length) out.push('La legión está vacía.');
+  if (pts > l.cap) out.push(L(`Te pasas de puntos: ${pts}/${l.cap}.`, `Over points limit: ${pts}/${l.cap}.`));
+  if (!l.entries.length) out.push(L('La legión está vacía.', 'The legion is empty.'));
   const count: Record<string, number> = {};
   for (const e of l.entries) count[e.key] = (count[e.key] ?? 0) + 1;
   for (const [k, n] of Object.entries(count)) {
     const s = sheet(k);
     if (!s) continue;
-    if (s.engine && n > 1) out.push(`${s.name}: es una miniatura única de tu legión (máximo 1).`);
-    else if (n > (s.role === 'Línea' ? 6 : 3)) out.push(`${s.name}: máximo ${s.role === 'Línea' ? 6 : 3} (regla de tres).`);
+    if (s.engine && n > 1) out.push(L(`${s.name}: es una miniatura única de tu legión (máximo 1).`, `${s.name}: unique model of your legion (max 1).`));
+    else if (n > (s.role === 'Línea' ? 6 : 3)) out.push(L(`${s.name}: máximo ${s.role === 'Línea' ? 6 : 3} (regla de tres).`, `${s.name}: max ${s.role === 'Línea' ? 6 : 3} (rule of three).`));
   }
-  if (!l.entries.some((e) => sheet(e.key)?.character)) out.push('Falta un personaje que haga de Señor de la Guerra.');
-  else if (!l.entries.some((e) => e.warlord)) out.push('Elige un Señor de la Guerra (★).');
+  if (!l.entries.some((e) => sheet(e.key)?.character)) out.push(L('Falta un personaje que haga de Señor de la Guerra.', 'Missing a Character to serve as Warlord.'));
+  else if (!l.entries.some((e) => e.warlord)) out.push(L('Elige un Señor de la Guerra (★).', 'Select a Warlord (★).'));
   for (const e of l.entries) {
     const s = sheet(e.key);
     if (s?.role === 'Transporte' && !l.entries.some((x) => x !== e && sheet(x.key)?.keywords.includes('INFANTRY'))) {
-      out.push(`${s.name}: un transporte necesita infantería que llevar.`);
+      out.push(L(`${s.name}: un transporte necesita infantería que llevar.`, `${s.name}: a transport needs infantry to carry.`));
       break;
     }
   }
@@ -394,7 +413,7 @@ export function legionErrors(l: Legion): string[] {
 }
 const edit = (fn: (g: GState) => string | null | void): string | null => {
   const g = gstate();
-  if (!g) return 'No hay cruzada.';
+  if (!g) return L('No hay cruzada.', 'No active crusade.');
   const r = fn(g);
   save();
   return r ?? null;
@@ -402,20 +421,21 @@ const edit = (fn: (g: GState) => string | null | void): string | null => {
 export const newLegion = (cap: Legion['cap']) =>
   edit((g) => {
     const s = gu(g);
-    s.legions.push({ id: `lg${s.next++}`, name: `Legión ${['Rota', 'Sin Amo', 'del Hierro', 'de Ceniza', 'Hambrienta', 'del Vacío', 'Escarlata'][s.next % 7]}`, cap, entries: [], recruited: false });
+    const names = getLang() === 'en' ? ['Broken', 'Masterless', 'Iron', 'Ash', 'Hungry', 'Void', 'Crimson'] : ['Rota', 'Sin Amo', 'del Hierro', 'de Ceniza', 'Hambrienta', 'del Vacío', 'Escarlata'];
+    s.legions.push({ id: `lg${s.next++}`, name: getLang() === 'en' ? `${names[s.next % 7]} Legion` : `Legión ${names[s.next % 7]}`, cap, entries: [], recruited: false });
   });
 export const legionById = (g: GState, id: string) => gu(g).legions.find((l) => l.id === id);
-export const renameLegion = (id: string, name: string) => edit((g) => void (legionById(g, id)!.name = name.slice(0, 40) || 'Legión'));
+export const renameLegion = (id: string, name: string) => edit((g) => void (legionById(g, id)!.name = name.slice(0, 40) || L('Legión', 'Legion')));
 export const setCap = (id: string, cap: Legion['cap']) =>
   edit((g) => {
     const l = legionById(g, id)!;
-    if (l.recruited && cap < l.cap) return 'Una legión reclutada no puede encoger.';
+    if (l.recruited && cap < l.cap) return L('Una legión reclutada no puede encoger.', 'A recruited legion cannot shrink.');
     l.cap = cap;
   });
 export const addEntry = (id: string, key: string) =>
   edit((g) => {
     const l = legionById(g, id)!;
-    if (l.recruited) return 'Ya está reclutada: crea otra legión.';
+    if (l.recruited) return L('Ya está reclutada: crea otra legión.', 'Already recruited: create another legion.');
     const s = sheet(key)!;
     const gear = Object.fromEntries(s.slots.map((sl) => [sl.name, sl.options[0].name]));
     const e: Entry = { uid: `e${gu(g).next++}`, key, size: s.sizes[0].n, gear };
@@ -425,13 +445,13 @@ export const addEntry = (id: string, key: string) =>
 export const removeEntry = (id: string, uid: string) =>
   edit((g) => {
     const l = legionById(g, id)!;
-    if (l.recruited) return 'Ya está reclutada.';
+    if (l.recruited) return L('Ya está reclutada.', 'Already recruited.');
     l.entries = l.entries.filter((e) => e.uid !== uid);
   });
 export const setEntry = (id: string, uid: string, patch: Partial<Entry>) =>
   edit((g) => {
     const l = legionById(g, id)!;
-    if (l.recruited && patch.size !== undefined) return 'Ya está reclutada.';
+    if (l.recruited && patch.size !== undefined) return L('Ya está reclutada.', 'Already recruited.');
     const e = l.entries.find((x) => x.uid === uid)!;
     if (patch.warlord) for (const x of l.entries) x.warlord = false;
     Object.assign(e, patch);
@@ -439,7 +459,7 @@ export const setEntry = (id: string, uid: string, patch: Partial<Entry>) =>
 export const deleteLegion = (id: string) =>
   edit((g) => {
     const l = legionById(g, id)!;
-    if (l.fleet) return 'Desembárcala antes.';
+    if (l.fleet) return L('Desembárcala antes.', 'Disembark it first.');
     gu(g).legions = gu(g).legions.filter((x) => x !== l);
   });
 /** ¿Lleva vehículos, ingenios o monstruos (artillería y apoyo pesado)? */
@@ -451,13 +471,17 @@ export const needsHeavy = (l: Legion) =>
 /** ¿Hay una fábrica de armamento pesado en Roca Negra? */
 export const heavyFactory = (g: GState) => Object.entries(eco(g).inst).some(([k, list]) => k.startsWith(`${galaxy(g).home}:`) && list.some((i) => i.k === 'pesada'));
 export function recruitBlock(g: GState, l: Legion): string | null {
-  if (l.recruited) return 'Ya está reclutada.';
+  if (l.recruited) return L('Ya está reclutada.', 'Already recruited.');
   const err = legionErrors(l);
   if (err.length) return err[0];
-  if (ownerOf(g, galaxy(g).home) !== 'anarquia') return 'Sin Roca Negra no hay dónde reclutar.';
-  if (needsHeavy(l) && !heavyFactory(g)) return 'Vehículos, monstruos y artillería necesitan una Fábrica de armamento pesado en Roca Negra.';
-  if (eco(g).labor < legionLabor(l)) return `Necesitas ${legionLabor(l).toLocaleString('es-ES')} de mano de obra libre.`;
-  return canPay(g, legionCost(l)) ? null : `Necesitas ${bagText(legionCost(l))}.`;
+  if (ownerOf(g, galaxy(g).home) !== 'anarquia') return L('Sin Roca Negra no hay dónde reclutar.', 'Without Black Rock there is nowhere to recruit.');
+  if (needsHeavy(l) && !heavyFactory(g)) return L('Vehículos, monstruos y artillería necesitan una Fábrica de armamento pesado en Roca Negra.', 'Vehicles, monsters and artillery need a Heavy Weapons Factory on Black Rock.');
+  if (eco(g).labor < legionLabor(l))
+    return L(
+      `Necesitas ${legionLabor(l).toLocaleString('es-ES')} de mano de obra libre.`,
+      `You need ${legionLabor(l).toLocaleString('en-US')} free workforce.`,
+    );
+  return canPay(g, legionCost(l)) ? null : L(`Necesitas ${bagText(legionCost(l))}.`, `You need ${bagText(legionCost(l))}.`);
 }
 export const recruitLegion = (id: string) =>
   edit((g) => {
@@ -470,7 +494,7 @@ export const recruitLegion = (id: string) =>
     const t = legionTurns(l);
     l.training = t;
     barr(g).queue.push({ kind: 'legion', id: l.id, left: t, total: t });
-    log(g, 'sistema', `⚔ ${l.name} (${legionPts(l)} pts) entra en los cuarteles de Roca Negra.`);
+    log(g, 'sistema', L(`⚔ ${l.name} (${legionPts(l)} pts) entra en los cuarteles de Roca Negra.`, `⚔ ${l.name} (${legionPts(l)} pts) enters the barracks on Black Rock.`));
   });
 
 // ───────── cuarteles ─────────
@@ -496,7 +520,12 @@ export const SQUAD_TURNS = 1;
 export const legionTurns = (l: Legion) => 1 + legionSquads(l);
 export function barrBlock(g: GState): string | null {
   const b = barr(g);
-  return b.queue.length >= barrQueueMax(b.lvl) ? `La cola de los cuarteles está llena (${barrQueueMax(b.lvl)}): levanta o amplía un Cuartel (obras militares de cualquier sector).` : null;
+  return b.queue.length >= barrQueueMax(b.lvl)
+    ? L(
+        `La cola de los cuarteles está llena (${barrQueueMax(b.lvl)}): levanta o amplía un Cuartel (obras militares de cualquier sector).`,
+        `Barracks queue is full (${barrQueueMax(b.lvl)}): build or upgrade a Barracks (military works in any sector).`,
+      )
+    : null;
 }
 /** Encarga una escuadra a los cuarteles (se paga ya; sale al terminar la instrucción). */
 /** Cambia el orden de la cola de los cuarteles. */
@@ -510,7 +539,7 @@ export function moveBarr(i: number, dir: -1 | 1): void {
 }
 export function trainSquad(): string | null {
   const g = gstate();
-  if (!g) return 'No hay cruzada.';
+  if (!g) return L('No hay cruzada.', 'No active crusade.');
   const why = recruitBlockSquad(g) ?? barrBlock(g);
   if (why) return why;
   pay(g, troopCost());
@@ -538,13 +567,18 @@ function barracksTurn(g: GState, notes: string[]) {
       if (!l) continue;
       l.training = undefined;
       l.at = galaxy(g).home;
-      notes.push(`⚔ ${l.name} (${legionPts(l)} pts) sale de los cuarteles y jura la causa en Roca Negra.`);
-      log(g, 'sistema', `⚔ ${l.name} lista en Roca Negra.`);
+      notes.push(L(`⚔ ${l.name} (${legionPts(l)} pts) sale de los cuarteles y jura la causa en Roca Negra.`, `⚔ ${l.name} (${legionPts(l)} pts) leaves the barracks and swears fealty on Black Rock.`));
+      log(g, 'sistema', L(`⚔ ${l.name} lista en Roca Negra.`, `⚔ ${l.name} ready on Black Rock.`));
     }
   }
   if (squads) {
     fl(g).troops += squads;
-    notes.push(`🪖 ${squads} escuadra${squads > 1 ? 's' : ''} sale${squads > 1 ? 'n' : ''} de los cuarteles de Roca Negra.`);
+    notes.push(
+      L(
+        `🪖 ${squads} escuadra${squads > 1 ? 's' : ''} sale${squads > 1 ? 'n' : ''} de los cuarteles de Roca Negra.`,
+        `🪖 ${squads} squad${squads > 1 ? 's' : ''} emerge${squads > 1 ? '' : 's'} from Black Rock’s barracks.`,
+      ),
+    );
   }
 }
 
@@ -554,15 +588,15 @@ export const freeRoom = (f: Fleet) => troopCap(f) - f.troops;
 export const transportsHere = (g: GState, l: Legion) => fl(g).fleets.filter((f) => f.at === l.at && !f.prog && !f.legion && freeRoom(f) >= legionSquads(l));
 /** Transportes tuyos en otra parte que podrían venir a buscarla. */
 export const transportsNear = (g: GState, l: Legion) => fl(g).fleets.filter((f) => (f.at !== l.at || f.prog) && !f.legion && troopCap(f) >= legionSquads(l));
-export const callTransport = (fleetId: string, l: Legion) => (l.at ? moveFleet(fleetId, l.at) : 'La legión no está en tierra.');
+export const callTransport = (fleetId: string, l: Legion) => (l.at ? moveFleet(fleetId, l.at) : L('La legión no está en tierra.', 'The legion is not ashore.'));
 export const embarkLegion = (id: string, fleetId: string) =>
   edit((g) => {
     const l = legionById(g, id)!;
     const f = fleetById(g, fleetId);
-    if (!l.recruited || !l.at) return 'La legión no está en tierra.';
-    if (!f || f.at !== l.at || f.prog) return 'El transporte tiene que estar en órbita del mismo sistema.';
-    if (f.legion) return 'Ese transporte ya lleva otra legión.';
-    if (freeRoom(f) < legionSquads(l)) return `No cabe: necesita ${legionSquads(l)} escuadras de bodega.`;
+    if (!l.recruited || !l.at) return L('La legión no está en tierra.', 'The legion is not ashore.');
+    if (!f || f.at !== l.at || f.prog) return L('El transporte tiene que estar en órbita del mismo sistema.', 'The transport must be in orbit at the same system.');
+    if (f.legion) return L('Ese transporte ya lleva otra legión.', 'That transport is already carrying another legion.');
+    if (freeRoom(f) < legionSquads(l)) return L(`No cabe: necesita ${legionSquads(l)} escuadras de bodega.`, `Won’t fit: requires ${legionSquads(l)} troop bays.`);
     f.troops += legionSquads(l);
     f.legion = l.id;
     l.fleet = f.id;
@@ -572,9 +606,10 @@ export const disembarkLegion = (fleetId: string) =>
   edit((g) => {
     const f = fleetById(g, fleetId);
     const l = f?.legion ? legionById(g, f.legion) : undefined;
-    if (!f || !l) return 'No lleva ninguna legión.';
-    if (f.prog) return 'Espera a que llegue al sistema.';
-    if (ownerOf(g, f.at) !== 'anarquia') return 'Solo puede desembarcar como guarnición en un sistema tuyo (en uno enemigo: «Asalto planetario»).';
+    if (!f || !l) return L('No lleva ninguna legión.', 'Not carrying any legion.');
+    if (f.prog) return L('Espera a que llegue al sistema.', 'Wait until it reaches the system.');
+    if (ownerOf(g, f.at) !== 'anarquia')
+      return L('Solo puede desembarcar como guarnición en un sistema tuyo (en uno enemigo: «Asalto planetario»).', 'Can only disembark as a garrison on one of your systems (in an enemy one, use "Planetary Assault").');
     f.troops = Math.max(0, f.troops - legionSquads(l));
     f.legion = undefined;
     l.fleet = undefined;
@@ -600,10 +635,10 @@ export function guerraTurn(g: GState): string[] {
   for (const l of [...s.legions]) {
     if (l.fleet && !fleetById(g, l.fleet)) {
       s.legions = s.legions.filter((x) => x !== l);
-      notes.push(`✝ ${l.name} se pierde con la flota que la transportaba.`);
+      notes.push(L(`✝ ${l.name} se pierde con la flota que la transportaba.`, `✝ ${l.name} is lost along with its transport fleet.`));
     } else if (l.at && l.recruited && ownerOf(g, l.at) !== 'anarquia') {
       s.legions = s.legions.filter((x) => x !== l);
-      notes.push(`✝ ${l.name} cae defendiendo ${galaxy(g).byId[l.at].name}.`);
+      notes.push(L(`✝ ${l.name} cae defendiendo ${galaxy(g).byId[l.at].name}.`, `✝ ${l.name} falls defending ${galaxy(g).byId[l.at].name}.`));
     }
   }
   for (const sys of Object.keys(s.def)) if (ownerOf(g, sys) !== 'anarquia') delete s.def[sys];

@@ -2,6 +2,7 @@
 // Cada carta: foto a sangre, insignia de rol arriba a la izquierda, número de miniaturas (o nivel) abajo a la derecha,
 // nombre en la franja inferior y una barra fina (vida, instrucción o nivel). Sin foto: hueco con emoji e iniciales.
 import type { ReactNode } from 'react';
+import { L } from '../i18n';
 import { useFoto, type FotoDir } from './Foto';
 import type { Role } from './galaxia/guerra';
 
@@ -108,7 +109,7 @@ export function UnitTray({ title, right, children, empty, tone = 'red' }: { titl
         {title}
         {right && <span className="ml-auto font-sans text-[10px] normal-case tracking-normal text-slate-400">{right}</span>}
       </div>
-      {has ? <div className="flex flex-wrap gap-1">{children}</div> : <div className="px-0.5 py-2 text-[11px] text-slate-500">{empty ?? 'Vacío.'}</div>}
+      {has ? <div className="flex flex-wrap gap-1">{children}</div> : <div className="px-0.5 py-2 text-[11px] text-slate-500">{empty ?? L('Vacío.', 'Empty.')}</div>}
     </div>
   );
 }

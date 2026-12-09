@@ -21,6 +21,7 @@ import { legion, rankOf, UNIT_IDS, unitName } from '../veteranos';
 import { saveTemple } from '../templo';
 import { galaxy, garrisonOf, gstate, log, ownerOf, refreshFog, save, type GState } from './estado';
 import { armada, fl, fleetById, piratesAllied, pirateBoardNeed, orbitHeld, PATROL_NAME, SHIPS, shipCount, troopCap, una, type Fleet, type Patrol, type ShipCls } from './flotas';
+import { L } from '../../i18n';
 
 export type BKind = 'asalto' | 'abordaje';
 export type BMode = 'jugar' | 'duo' | 'pelicula' | 'instante';
@@ -43,19 +44,35 @@ export interface Pending {
 /** Escala de una batalla terrestre según el objetivo (fase H). */
 export type Tier = 'escaramuza' | 'guarnicion' | 'fortaleza' | 'capital';
 export const TIER_INFO: Record<Tier, { name: string; text: string; primary: PrimKey }> = {
-  escaramuza: { name: 'Escaramuza', text: 'Una guarnición pequeña: rápido y sucio.', primary: 'purge' },
-  guarnicion: { name: 'Guarnición', text: 'Un sistema defendido: hay que tomar y aguantar.', primary: 'takehold' },
-  fortaleza: { name: 'Fortaleza', text: 'Murallas, bastiones y lo mejor de su ejército.', primary: 'scorched' },
-  capital: { name: 'Capital', text: 'El corazón de su poder: dos ejércitos y el objetivo clave.', primary: 'linchpin' },
+  escaramuza: {
+    get name() { return L('Escaramuza', 'Skirmish'); },
+    get text() { return L('Una guarnición pequeña: rápido y sucio.', 'A small garrison: quick and dirty.'); },
+    primary: 'purge',
+  },
+  guarnicion: {
+    get name() { return L('Guarnición', 'Garrison'); },
+    get text() { return L('Un sistema defendido: hay que tomar y aguantar.', 'A defended system: take and hold.'); },
+    primary: 'takehold',
+  },
+  fortaleza: {
+    get name() { return L('Fortaleza', 'Fortress'); },
+    get text() { return L('Murallas, bastiones y lo mejor de su ejército.', 'Walls, bastions, and the finest of their army.'); },
+    primary: 'scorched',
+  },
+  capital: {
+    get name() { return L('Capital', 'Capital'); },
+    get text() { return L('El corazón de su poder: dos ejércitos y el objetivo clave.', 'The heart of their power: two armies and the linchpin objective.'); },
+    primary: 'linchpin',
+  },
 };
 /** Cómo forma el enemigo: qué unidades saca de su lista. */
 export type Formation = 'linea' | 'horda' | 'elite' | 'blindada' | 'cazadores';
 export const FORMATION_INFO: Record<Formation, { name: string; text: string }> = {
-  linea: { name: 'Línea de batalla', text: 'Equilibrada: tropas de línea y apoyo.' },
-  horda: { name: 'Horda', text: 'Muchas unidades baratas: te ahogan por número.' },
-  elite: { name: 'Élite', text: 'Pocas unidades, las más caras y duras.' },
-  blindada: { name: 'Puño blindado', text: 'Vehículos y monstruos por delante.' },
-  cazadores: { name: 'Cazadores', text: 'Unidades rápidas, que vuelan o caen del cielo.' },
+  linea: { get name() { return L('Línea de batalla', 'Battleline'); }, get text() { return L('Equilibrada: tropas de línea y apoyo.', 'Balanced: battleline troops and support.'); } },
+  horda: { get name() { return L('Horda', 'Horde'); }, get text() { return L('Muchas unidades baratas: te ahogan por número.', 'Swarms of cheap units: they drown you in numbers.'); } },
+  elite: { get name() { return L('Élite', 'Elite'); }, get text() { return L('Pocas unidades, las más caras y duras.', 'Few units, the costliest and toughest.'); } },
+  blindada: { get name() { return L('Puño blindado', 'Armored Fist'); }, get text() { return L('Vehículos y monstruos por delante.', 'Vehicles and monsters leading the charge.'); } },
+  cazadores: { get name() { return L('Cazadores', 'Hunters'); }, get text() { return L('Unidades rápidas, que vuelan o caen del cielo.', 'Fast units that fly or drop from the sky.'); } },
 };
 export interface Force {
   faction: string;
@@ -76,11 +93,11 @@ export const BOARD_EDGE = 2;
 /** Con garfios magnéticos piratas (enclave) basta con 1,5 veces. */
 export const boardEdge = (f: Fleet) => (f.pir?.includes('garfios') ? 1.5 : BOARD_EDGE);
 export const FAC_LABEL: Record<string, string> = {
-  'Space Marines': 'Marines Espaciales',
-  Orks: 'Orkos',
+  'Space Marines': 'Space Marines',
+  Orks: 'Orks',
   'Astra Militarum': 'Astra Militarum',
-  "T'au Empire": "Imperio T'au",
-  'Piratas del Vacío': 'Piratas del Vacío',
+  get "T'au Empire"() { return L("Imperio T'au", "T'au Empire"); },
+  get 'Piratas del Vacío'() { return L('Piratas del Vacío', 'Void Pirates'); },
 };
 function weakest(faction: string, n: number): string[] {
   const sc = SCENARIOS[FAC_SCENARIO[faction]];
@@ -150,23 +167,30 @@ export function boardingForce(p: Patrol): Force {
 export const prizeOf = (p: Patrol): ShipCls => (p.str >= 5 ? 'fragata' : p.str >= 3 ? 'destructor' : 'corbeta');
 
 export function assaultBlock(g: GState, f: Fleet): string | null {
-  if (f.prog) return 'La flota está en ruta.';
+  if (f.prog) return L('La flota está en ruta.', 'Fleet is in transit.');
   const own = ownerOf(g, f.at);
-  if (own === 'anarquia') return 'El sistema ya es tuyo.';
-  if (garrisonOf(g, f.at) <= 0) return own === 'libre' ? 'No hay a quién asaltar: colonízalo.' : 'Sin guarnición.';
-  if (!f.troops) return 'Necesitas escuadras a bordo (embárcalas en Roca Negra).';
-  if (!orbitHeld(g, f.at)) return 'Las defensas orbitales impiden el desembarco: vence primero su batalla naval (quédate en el sistema al acabar el turno).';
-  if (pendingBattle(g)) return 'Ya hay una batalla preparada.';
+  if (own === 'anarquia') return L('El sistema ya es tuyo.', 'This system is already yours.');
+  if (garrisonOf(g, f.at) <= 0) return own === 'libre' ? L('No hay a quién asaltar: colonízalo.', 'No one to assault: colonize it.') : L('Sin guarnición.', 'No garrison.');
+  if (!f.troops) return L('Necesitas escuadras a bordo (embárcalas en Roca Negra).', 'You need squads aboard (embark them on Black Rock).');
+  if (!orbitHeld(g, f.at))
+    return L(
+      'Las defensas orbitales impiden el desembarco: vence primero su batalla naval (quédate en el sistema al acabar el turno).',
+      'Orbital defenses block landing: win the naval battle first (stay in the system at turn end).',
+    );
+  if (pendingBattle(g)) return L('Ya hay una batalla preparada.', 'A battle is already prepared.');
   return null;
 }
 export function boardingBlock(g: GState, f: Fleet, p: Patrol): string | null {
-  if (f.prog || p.at !== f.at) return 'Tienen que estar en el mismo sistema.';
-  if (!f.troops) return 'Necesitas escuadras a bordo.';
-  if ((p.fac === 'piratas' || p.fac === 'libre') && piratesAllied(g)) return 'Estos piratas navegan para ti: no se abordan.';
+  if (f.prog || p.at !== f.at) return L('Tienen que estar en el mismo sistema.', 'They must be in the same system.');
+  if (!f.troops) return L('Necesitas escuadras a bordo.', 'You need squads aboard.');
+  if ((p.fac === 'piratas' || p.fac === 'libre') && piratesAllied(g)) return L('Estos piratas navegan para ti: no se abordan.', 'These pirates sail for you: cannot board.');
   const need = p.fac === 'piratas' || p.fac === 'libre' ? pirateBoardNeed(f, p.str) : Math.ceil(boardEdge(f) * p.str);
   if (armada(f) < need)
-    return `Sin superioridad no hay abordaje: necesitas al menos ${need} de Armada (tienes ${armada(f)}) para que el grueso de la flota contenga al resto mientras tus escuadras asaltan una nave.`;
-  if (pendingBattle(g)) return 'Ya hay una batalla preparada.';
+    return L(
+      `Sin superioridad no hay abordaje: necesitas al menos ${need} de Armada (tienes ${armada(f)}) para que el grueso de la flota contenga al resto mientras tus escuadras asaltan una nave.`,
+      `No boarding without superiority: you need at least ${need} Firepower (you have ${armada(f)}) so the main fleet holds off the rest while your squads storm one ship.`,
+    );
+  if (pendingBattle(g)) return L('Ya hay una batalla preparada.', 'A battle is already prepared.');
   return null;
 }
 
@@ -174,13 +198,13 @@ export function boardingBlock(g: GState, f: Fleet, p: Patrol): string | null {
 let tagN = 0;
 export function prepareBattle(kind: BKind, fleetId: string, army: string[], mode: BMode, patrolId?: string): { cfg?: Partial<BattleConfig>; notes?: string[]; error?: string } {
   const g = gstate();
-  if (!g) return { error: 'No hay cruzada.' };
+  if (!g) return { error: L('No hay cruzada.', 'No active crusade.') };
   const f = fleetById(g, fleetId);
-  if (!f) return { error: 'Esa flota ya no existe.' };
-  if (!army.length) return { error: 'Elige al menos una unidad.' };
-  if (army.length > maxArmy(f)) return { error: `Tus escuadras solo llevan ${maxArmy(f)} unidades.` };
+  if (!f) return { error: L('Esa flota ya no existe.', 'That fleet no longer exists.') };
+  if (!army.length) return { error: L('Elige al menos una unidad.', 'Choose at least one unit.') };
+  if (army.length > maxArmy(f)) return { error: L(`Tus escuadras solo llevan ${maxArmy(f)} unidades.`, `Your squads can only carry ${maxArmy(f)} units.`) };
   const p = patrolId ? fl(g).patrols.find((x) => x.id === patrolId) : undefined;
-  const why = kind === 'asalto' ? assaultBlock(g, f) : p ? boardingBlock(g, f, p) : 'Esa patrulla ya no está.';
+  const why = kind === 'asalto' ? assaultBlock(g, f) : p ? boardingBlock(g, f, p) : L('Esa patrulla ya no está.', 'That patrol is gone.');
   if (why) return { error: why };
   const pact = treatyBlock(kind === 'asalto' ? ownerOf(g, f.at) : p!.fac, g);
   if (pact) return { error: pact };
@@ -211,8 +235,14 @@ function cfgOf(g: GState, pend: Pending): Partial<BattleConfig> {
   const p = pend.patrol ? fl(g).patrols.find((x) => x.id === pend.patrol) : undefined;
   const orders =
     pend.kind === 'asalto'
-      ? `Asalto planetario a ${galaxy(g).byId[pend.sys].name}: aniquilad la guarnición o dominad los objetivos. Si ganamos, el sistema es nuestro.`
-      : `Abordaje a ${p ? PATROL_NAME[p.fac].toLowerCase() : 'la nave'}: tomad el puente. Si ganamos, la nave es nuestra.`;
+      ? L(
+          `Asalto planetario a ${galaxy(g).byId[pend.sys].name}: aniquilad la guarnición o dominad los objetivos. Si ganamos, el sistema es nuestro.`,
+          `Planetary assault on ${galaxy(g).byId[pend.sys].name}: wipe out the garrison or hold the objectives. If we win, the system is ours.`,
+        )
+      : L(
+          `Abordaje a ${p ? PATROL_NAME[p.fac].toLowerCase() : 'la nave'}: tomad el puente. Si ganamos, la nave es nuestra.`,
+          `Boarding ${p ? PATROL_NAME[p.fac].toLowerCase() : 'the ship'}: seize the bridge. If we win, the ship is ours.`,
+        );
   const cfg: Partial<BattleConfig> = { scenario: FAC_SCENARIO[pend.faction], map: pend.map as BattleConfig['map'], army: pend.army, foes: pend.foes, crusade: pend.tag, orders };
   // armas nuevas del árbol tecnológico equipadas en el Arsenal: cada unidad tuya las lleva al tablero
   // y si la dirige Circe (película o 2 contra 2), su moral también lucha
@@ -248,7 +278,11 @@ function apply(g: GState, pend: Pending, won: boolean, draw: boolean): string[] 
   if (pend.mode !== 'jugar' && !draw) {
     const m = circeMood(g);
     m.moral = Math.max(0, Math.min(100, m.moral + (won ? 6 : -8)));
-    notes.push(won ? `🜏 Circe vuelve crecida: moral ${moraleLabel(m.moral)} (${m.moral}).` : `🜏 Circe encaja la derrota: moral ${moraleLabel(m.moral)} (${m.moral}). Háblale.`);
+    notes.push(
+      won
+        ? L(`🜏 Circe vuelve crecida: moral ${moraleLabel(m.moral)} (${m.moral}).`, `🜏 Circe returns emboldened: morale ${moraleLabel(m.moral)} (${m.moral}).`)
+        : L(`🜏 Circe encaja la derrota: moral ${moraleLabel(m.moral)} (${m.moral}). Háblale.`, `🜏 Circe takes the defeat hard: morale ${moraleLabel(m.moral)} (${m.moral}). Talk to her.`),
+    );
   }
   if (pend.kind === 'asalto') {
     if (won) {
@@ -258,14 +292,18 @@ function apply(g: GState, pend: Pending, won: boolean, draw: boolean): string[] 
       g.garrison[pend.sys] = 0;
       refreshFog(g);
       if (before !== 'libre') g.threat += wasCapital ? 15 : 5;
-      notes.push(`⚑ ¡${where} es libre! La bandera negra ondea sobre la guarnición caída.`);
-      if (wasCapital) notes.push(`👑 Has tomado una capital: toda la galaxia lo sabe. La Amenaza se dispara.`);
-      log(g, 'sistema', `⚑ Asalto victorioso: ${where} pasa a The Anarchist Wind.`);
+      notes.push(L(`⚑ ¡${where} es libre! La bandera negra ondea sobre la guarnición caída.`, `⚑ ${where} is free! The black banner flies over the fallen garrison.`));
+      if (wasCapital) notes.push(L('👑 Has tomado una capital: toda la galaxia lo sabe. La Amenaza se dispara.', '👑 You have taken a capital: the entire galaxy knows. Threat spikes.'));
+      log(g, 'sistema', L(`⚑ Asalto victorioso: ${where} pasa a The Anarchist Wind.`, `⚑ Victorious assault: ${where} falls to The Anarchist Wind.`));
     } else {
       if (f) f.troops = Math.floor(f.troops / 2);
       if (!draw) g.garrison[pend.sys] = Math.max(1, garrisonOf(g, pend.sys) - 1);
-      notes.push(draw ? `⚖ El asalto a ${where} se estanca: la guarnición aguanta, debilitada.` : `💀 El asalto a ${where} fracasa. Pierdes la mitad de las escuadras.`);
-      log(g, 'sistema', `💀 Asalto fallido a ${where}.`);
+      notes.push(
+        draw
+          ? L(`⚖ El asalto a ${where} se estanca: la guarnición aguanta, debilitada.`, `⚖ The assault on ${where} stalls: the garrison holds, weakened.`)
+          : L(`💀 El asalto a ${where} fracasa. Pierdes la mitad de las escuadras.`, `💀 The assault on ${where} fails. You lose half your squads.`),
+      );
+      log(g, 'sistema', L(`💀 Asalto fallido a ${where}.`, `💀 Failed assault on ${where}.`));
     }
   } else {
     const p = fl(g).patrols.find((x) => x.id === pend.patrol);
@@ -273,12 +311,24 @@ function apply(g: GState, pend: Pending, won: boolean, draw: boolean): string[] 
       fl(g).patrols = fl(g).patrols.filter((x) => x !== p);
       const prize = prizeOf(p);
       if (f) f.ships[prize] = (f.ships[prize] ?? 0) + 1;
-      notes.push(`🪝 ¡Abordaje victorioso! ${PATROL_NAME[p.fac]} es vuestra: ${una(prize)} ${SHIPS[prize].name.toLowerCase()} se une a la flota${f ? ` ${f.name}` : ''}.`);
-      log(g, 'flota', `🪝 Capturad${una(prize) === 'un' ? 'o' : 'a'} ${una(prize)} ${SHIPS[prize].name.toLowerCase()} en ${where}.`);
+      notes.push(
+        L(
+          `🪝 ¡Abordaje victorioso! ${PATROL_NAME[p.fac]} es vuestra: ${una(prize)} ${SHIPS[prize].name.toLowerCase()} se une a la flota${f ? ` ${f.name}` : ''}.`,
+          `🪝 Victorious boarding! ${PATROL_NAME[p.fac]} is yours: a ${SHIPS[prize].name.toLowerCase()} joins the fleet${f ? ` ${f.name}` : ''}.`,
+        ),
+      );
+      log(
+        g,
+        'flota',
+        L(
+          `🪝 Capturad${una(prize) === 'un' ? 'o' : 'a'} ${una(prize)} ${SHIPS[prize].name.toLowerCase()} en ${where}.`,
+          `🪝 Captured a ${SHIPS[prize].name.toLowerCase()} at ${where}.`,
+        ),
+      );
       if (p.fac !== 'piratas') g.threat += 3;
     } else {
       if (f) f.troops = Math.max(0, f.troops - Math.max(1, Math.ceil(f.troops / 2)));
-      notes.push(`💀 El abordaje fracasa: tus escuadras no vuelven.`);
+      notes.push(L('💀 El abordaje fracasa: tus escuadras no vuelven.', '💀 Boarding fails: your squads do not return.'));
     }
   }
   if (f) f.troops = Math.min(f.troops, troopCap(f));
@@ -292,8 +342,8 @@ export function resolveInstant(): string[] {
   const g = gstate();
   const pend = g && pendingBattle(g);
   if (!g || !pend) return [];
-  const L = legion();
-  const ours = pend.army.reduce((a, id) => a + (L[id]?.fallen ? 100 : 150 + 40 * rankOf(L[id]?.xp ?? 0)), 0);
+  const L_ = legion();
+  const ours = pend.army.reduce((a, id) => a + (L_[id]?.fallen ? 100 : 150 + 40 * rankOf(L_[id]?.xp ?? 0)), 0);
   const theirs = foesPoints(pend.faction, pend.foes) + (pend.allies ? foesPoints('Astra Militarum', pend.allies.foes) : 0);
   let h = 0;
   for (const ch of pend.tag) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
@@ -301,19 +351,22 @@ export function resolveInstant(): string[] {
   const p = Math.min(0.95, ours / (ours + theirs * 0.9) + groundBonus() + barracksBonus(g) + khorneBonus(g, pend.sys) + moraleBonus(g));
   const won = roll < p;
   const notes = [
-    `🎲 Resolución al instante: ${Math.round(p * 100)} % de probabilidad${moraleBonus(g) ? ` (moral de Circe ${moraleBonus(g) > 0 ? '+' : ''}${Math.round(moraleBonus(g) * 100)} %)` : ''}.`,
+    L(
+      `🎲 Resolución al instante: ${Math.round(p * 100)} % de probabilidad${moraleBonus(g) ? ` (moral de Circe ${moraleBonus(g) > 0 ? '+' : ''}${Math.round(moraleBonus(g) * 100)} %)` : ''}.`,
+      `🎲 Instant resolution: ${Math.round(p * 100)}% odds${moraleBonus(g) ? ` (Circe’s morale ${moraleBonus(g) > 0 ? '+' : ''}${Math.round(moraleBonus(g) * 100)}%)` : ''}.`,
+    ),
   ];
   // bajas: más si pierdes
   const dead = pend.army.filter((id, i) => ((h >> (i + 3)) & 7) < (won ? 1 : 3));
   for (const id of dead) {
-    const v = L[id];
+    const v = L_[id];
     if (!v || v.fallen) continue;
     v.fallen = true;
     v.deaths += 1;
     v.gear = [];
-    notes.push(`☠ ${unitName(id)} cae en combate.`);
+    notes.push(L(`☠ ${unitName(id)} cae en combate.`, `☠ ${unitName(id)} falls in battle.`));
   }
-  for (const id of pend.army) if (L[id] && !dead.includes(id)) ((L[id].xp += won ? 3 : 1), (L[id].battles += 1));
+  for (const id of pend.army) if (L_[id] && !dead.includes(id)) ((L_[id].xp += won ? 3 : 1), (L_[id].battles += 1));
   saveTemple(true);
   return [...notes, ...apply(g, pend, won, false)];
 }
@@ -335,10 +388,16 @@ export function briefing(map: string): string | null {
   const p = pend.patrol ? fl(g).patrols.find((x) => x.id === pend.patrol) : undefined;
   const intro =
     pend.kind === 'asalto'
-      ? `Turno ${g.turn} de la Gran Cruzada. Asalto planetario a ${where} contra ${FAC_LABEL[pend.faction] ?? pend.faction}${pend.allies ? ' y la Guardia Imperial' : ''}${pend.tier ? ` (${TIER_INFO[pend.tier].name.toLowerCase()}${pend.formation ? `, formación ${FORMATION_INFO[pend.formation].name.toLowerCase()}` : ''})` : ''}. Si cae, será un mundo libre.`
-      : `Turno ${g.turn} de la Gran Cruzada. Las cápsulas de abordaje se clavan en ${p ? PATROL_NAME[p.fac].toLowerCase() : 'la nave enemiga'} en ${where}. Tomad el puente y la nave será vuestra.`;
+      ? L(
+          `Turno ${g.turn} de la Gran Cruzada. Asalto planetario a ${where} contra ${FAC_LABEL[pend.faction] ?? pend.faction}${pend.allies ? ' y la Guardia Imperial' : ''}${pend.tier ? ` (${TIER_INFO[pend.tier].name.toLowerCase()}${pend.formation ? `, formación ${FORMATION_INFO[pend.formation].name.toLowerCase()}` : ''})` : ''}. Si cae, será un mundo libre.`,
+          `Turn ${g.turn} of the Great Crusade. Planetary assault on ${where} against ${FAC_LABEL[pend.faction] ?? pend.faction}${pend.allies ? ' and the Imperial Guard' : ''}${pend.tier ? ` (${TIER_INFO[pend.tier].name.toLowerCase()}${pend.formation ? `, ${FORMATION_INFO[pend.formation].name.toLowerCase()} formation` : ''})` : ''}. If it falls, it becomes a free world.`,
+        )
+      : L(
+          `Turno ${g.turn} de la Gran Cruzada. Las cápsulas de abordaje se clavan en ${p ? PATROL_NAME[p.fac].toLowerCase() : 'la nave enemiga'} en ${where}. Tomad el puente y la nave será vuestra.`,
+          `Turn ${g.turn} of the Great Crusade. Boarding pods slam into ${p ? PATROL_NAME[p.fac].toLowerCase() : 'the enemy vessel'} at ${where}. Seize the bridge and the ship is yours.`,
+        );
   return `${intro}${isCrusadeMap(map) ? ` ${CRUSADE_MAPS[map].blurb}` : ''}`;
 }
 
-export const battleTitle = (k: BKind) => (k === 'asalto' ? '⚔ Asalto planetario' : '🪝 Abordaje');
+export const battleTitle = (k: BKind) => (k === 'asalto' ? L('⚔ Asalto planetario', '⚔ Planetary Assault') : L('🪝 Abordaje', '🪝 Boarding'));
 export { shipCount };

@@ -1,6 +1,7 @@
 import { CRUSADE_MAPS, CrusadeMapName } from '../data/crusadeMaps';
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { generateCoherentClusterOffsets } from '../engine/combatEngine';
+import { L, useLang } from '../i18n';
 import { DeploymentMapType, ObjectiveMarker, TerrainZone } from '../types/warhammer';
 import Cogitator from './Cogitator';
 import { Arrow, BOARD_UNITS, BoardUnitInfo, Mood, Placement, Pos, Ring, TUTORIAL_OBJECTIVES, TUTORIAL_TERRAIN } from './scenes';
@@ -140,6 +141,7 @@ export default function TutorialBoard({
   fx,
   forms,
 }: Props) {
+  useLang();
   FORMS = forms ?? {};
   const fxOn = (id: string, kind: BoardFx['kind']) => fx?.find((f) => f.unit === id && f.kind === kind);
   const UNIT_BY_ID = Object.fromEntries(units.map((u) => [u.id, u]));
@@ -268,10 +270,10 @@ export default function TutorialBoard({
         {highlight === 'zones' && (
           <>
             <text x={zone.lp.x} y={zone.lp.y} textAnchor="middle" fontSize="1.6" fill="#fca5a5" fontWeight="700">
-              TU ZONA
+              {L('TU ZONA', 'YOUR ZONE')}
             </text>
             <text x={zone.le.x} y={zone.le.y} textAnchor="middle" fontSize="1.6" fill="#93c5fd" fontWeight="700">
-              ZONA ENEMIGA
+              {L('ZONA ENEMIGA', 'ENEMY ZONE')}
             </text>
           </>
         )}
@@ -289,7 +291,7 @@ export default function TutorialBoard({
           const accent = o.kind === 'HOME_RED' ? '#F87171' : o.kind === 'HOME_BLUE' ? '#60A5FA' : '#E2E8F0';
           const { x, y } = o;
           return (
-            <g key={o.id}>
+            <g key={o.id} data-tour={`obj-${o.id}`}>
               <circle
                 cx={x}
                 cy={y}
@@ -356,6 +358,7 @@ export default function TutorialBoard({
           return (
             <g
               key={u.id}
+              data-tour={`unit-${u.id}`}
               onClick={
                 onUnitClick && visible && !destroyed
                   ? (e) => {
@@ -480,16 +483,17 @@ export default function TutorialBoard({
 
         {/* rosa de los vientos: norte arriba, sur abajo, oeste a la izquierda, este a la derecha (lo mismo que se dice a las IAs) */}
         <g pointerEvents="none" fontFamily="Oswald, Impact, sans-serif" fontWeight="700" fontSize="1.05" fill="rgba(253,230,138,0.85)" stroke="rgba(0,0,0,0.85)" strokeWidth="0.22" style={{ paintOrder: 'stroke' }} letterSpacing="0.12">
-          <text x={W / 2} y="1.25" textAnchor="middle">▲ NORTE</text>
-          <text x={W / 2} y={H - 0.35} textAnchor="middle">SUR ▼</text>
-          <text transform={`translate(1.05 ${H / 2}) rotate(-90)`} textAnchor="middle">OESTE</text>
-          <text transform={`translate(${W - 1.05} ${H / 2}) rotate(90)`} textAnchor="middle">ESTE</text>
+          <text x={W / 2} y="1.25" textAnchor="middle">▲ {L('NORTE', 'NORTH')}</text>
+          <text x={W / 2} y={H - 0.35} textAnchor="middle">{L('SUR', 'SOUTH')} ▼</text>
+          <text transform={`translate(1.05 ${H / 2}) rotate(-90)`} textAnchor="middle">{L('OESTE', 'WEST')}</text>
+          <text transform={`translate(${W - 1.05} ${H / 2}) rotate(90)`} textAnchor="middle">{L('ESTE', 'EAST')}</text>
         </g>
       </svg>
 
       {/* reserva */}
       <div
         hidden={units.length === 0}
+        data-tour="reserve-box"
         // no se come los clics del tablero (solo los nombres clicables los reciben); durante el despliegue va a tierra de nadie, fuera de las zonas
         className={`pointer-events-none absolute max-w-[44%] rounded-lg border px-2.5 py-1.5 text-[11px] leading-tight transition-all duration-500 ${waiting.size ? 'left-1/2 top-[5%] -translate-x-1/2' : 'left-2 top-2'} ${
           highlight === 'reserve' ? 'border-purple-400 bg-purple-950/80 shadow-[0_0_18px_rgba(192,132,252,0.5)]' : 'border-white/10 bg-black/50'
@@ -500,11 +504,11 @@ export default function TutorialBoard({
             <button
               onClick={() => setPendOpen(!showPend)}
               className="pointer-events-auto flex w-full items-center gap-2 text-left font-display text-xs font-bold uppercase tracking-wider text-amber-300 hover:text-amber-200"
-              title={showPend ? 'Plegar la lista' : 'Ver qué falta por desplegar'}
+              title={showPend ? L('Plegar la lista', 'Collapse list') : L('Ver qué falta por desplegar', 'Show remaining units to deploy')}
             >
-              <span>Por desplegar</span>
+              <span>{L('Por desplegar', 'To deploy')}</span>
               <span className="font-sans text-[10px] font-normal normal-case tracking-normal">
-                <span className="text-red-300">Caos {pending.P.length}</span> · <span className="text-sky-300">Rival {pending.E.length}</span>
+                <span className="text-red-300">{L('Caos', 'Chaos')} {pending.P.length}</span> · <span className="text-sky-300">{L('Rival', 'Enemy')} {pending.E.length}</span>
               </span>
               <span className="ml-auto">{showPend ? '▴' : '▾'}</span>
             </button>
@@ -513,7 +517,7 @@ export default function TutorialBoard({
                 {(['P', 'E'] as const).map((s) =>
                   pending[s].length ? (
                     <div key={s} className="mb-1">
-                      <div className={`text-[10px] uppercase tracking-wider ${s === 'P' ? 'text-red-300' : 'text-sky-300'}`}>{s === 'P' ? 'Caos' : 'Rival'}</div>
+                      <div className={`text-[10px] uppercase tracking-wider ${s === 'P' ? 'text-red-300' : 'text-sky-300'}`}>{s === 'P' ? L('Caos', 'Chaos') : L('Rival', 'Enemy')}</div>
                       <div className="flex flex-wrap gap-x-2 gap-y-0.5">
                         {units
                           .filter((u) => pending[s].includes(u.id))
@@ -534,10 +538,10 @@ export default function TutorialBoard({
             )}
           </div>
         )}
-        {!(waiting.size && !reserveUnits.length) && <div className="font-display text-xs font-bold uppercase tracking-wider text-purple-300">Reserva · Deep Strike</div>}
+        {!(waiting.size && !reserveUnits.length) && <div className="font-display text-xs font-bold uppercase tracking-wider text-purple-300">{L('Reserva · Deep Strike', 'Reserves · Deep Strike')}</div>}
         {reserveUnits.length === 0 ? (
           waiting.size ? null : (
-          <div className="text-slate-500">vacía</div>
+          <div className="text-slate-500">{L('vacía', 'empty')}</div>
           )
         ) : (
           reserveUnits.map((u) => (
@@ -611,7 +615,7 @@ function UnitFx({ f, u, n }: { f: BoardFx; u: BoardUnitInfo; n: number }) {
           </g>
         ))}
         {label(`−${f.damage ?? 0} ♥`, '#fecaca', 0.2, 2.6)}
-        {kills > 0 && label(kills === 1 ? '✝ 1 baja' : `✝ ${kills} bajas`, '#fca5a5', 2.4, 1.6)}
+        {kills > 0 && label(kills === 1 ? L('✝ 1 baja', '✝ 1 kill') : L(`✝ ${kills} bajas`, `✝ ${kills} kills`), '#fca5a5', 2.4, 1.6)}
       </g>
     );
   }
@@ -628,7 +632,7 @@ function UnitFx({ f, u, n }: { f: BoardFx; u: BoardUnitInfo; n: number }) {
           />
           <path d={`M 0 ${-s * 0.7} L 0 ${s * 0.7} M ${-s * 0.5} ${-s * 0.15} L ${s * 0.5} ${-s * 0.15}`} stroke="#e0f2fe" strokeWidth={0.22} strokeOpacity={0.7} />
         </g>
-        {label('¡RESISTEN!', '#bae6fd', -s - 1.4, 1.9)}
+        {label(L('¡RESISTEN!', 'HELD!'), '#bae6fd', -s - 1.4, 1.9)}
       </g>
     );
   }
@@ -637,10 +641,10 @@ function UnitFx({ f, u, n }: { f: BoardFx; u: BoardUnitInfo; n: number }) {
       <g>
         <circle r={R + 0.5} fill="none" stroke="#fb923c" strokeWidth={0.5} className="tb-burst" style={{ animationDuration: `${Math.min(900, f.ms * 0.5)}ms` }} />
         <circle r={R + 0.5} fill="none" stroke="#fde68a" strokeWidth={0.3} className="tb-burst" style={{ animationDuration: `${Math.min(900, f.ms * 0.5)}ms`, animationDelay: '220ms' }} />
-        {label('¡CARGA!', '#fdba74', -R - 3, 2.4)}
+        {label(L('¡CARGA!', 'CHARGE!'), '#fdba74', -R - 3, 2.4)}
       </g>
     );
-  return label('Carga fallida', '#cbd5e1', -R - 3, 1.8);
+  return label(L('Carga fallida', 'Charge failed'), '#cbd5e1', -R - 3, 1.8);
 }
 
 function WoundBadge({ u, left, full }: { u: BoardUnitInfo; left: number; full: number }) {
@@ -749,12 +753,12 @@ function TerrainPiece({ t }: { t: TerrainZone }) {
   }
 
   // Ruina: huella rayada + muros en L en la esquina indicada (como en el simulador avanzado).
-  const L = 0.75;
+  const lenFrac = 0.75;
   const walls: [number, number, number, number][] = [];
-  if (t.wallStyle === 'L_TOP_LEFT') walls.push([x, y, x + w * L, y], [x, y, x, y + h * L]);
-  if (t.wallStyle === 'L_TOP_RIGHT') walls.push([x + w * (1 - L), y, x + w, y], [x + w, y, x + w, y + h * L]);
-  if (t.wallStyle === 'L_BOTTOM_LEFT') walls.push([x, y + h * (1 - L), x, y + h], [x, y + h, x + w * L, y + h]);
-  if (t.wallStyle === 'L_BOTTOM_RIGHT') walls.push([x + w, y + h * (1 - L), x + w, y + h], [x + w * (1 - L), y + h, x + w, y + h]);
+  if (t.wallStyle === 'L_TOP_LEFT') walls.push([x, y, x + w * lenFrac, y], [x, y, x, y + h * lenFrac]);
+  if (t.wallStyle === 'L_TOP_RIGHT') walls.push([x + w * (1 - lenFrac), y, x + w, y], [x + w, y, x + w, y + h * lenFrac]);
+  if (t.wallStyle === 'L_BOTTOM_LEFT') walls.push([x, y + h * (1 - lenFrac), x, y + h], [x, y + h, x + w * lenFrac, y + h]);
+  if (t.wallStyle === 'L_BOTTOM_RIGHT') walls.push([x + w, y + h * (1 - lenFrac), x + w, y + h], [x + w * (1 - lenFrac), y + h, x + w, y + h]);
   if (t.wallStyle === 'U_SHAPE') walls.push([x, y, x + w, y], [x, y, x, y + h], [x + w, y, x + w, y + h]);
   return (
     <g transform={rot}>

@@ -1,6 +1,7 @@
 // Crónica de campaña: tus unidades ganan fama, los caídos se recuerdan y cada batalla
 // tiene un motivo. Se guarda en el navegador (localStorage).
 import { Game } from './game';
+import { L } from '../i18n';
 
 export interface UnitRecord {
   name: string;
@@ -29,14 +30,14 @@ export interface Chronicle {
 const KEY = 'aw-cronica-v1';
 
 export const DEFAULT_NAMES: Record<string, string> = {
-  lord_discordant: 'Vhorrak el Discordante',
-  possessed: 'Los Hijos del Eco',
-  master_of_possession: 'Sathrax el Poseído',
-  legionaries: 'La Guardia de Ceniza',
-  master_of_executions: 'Kael Cortacabezas',
-  havocs: 'Los Cañones de Ruina',
-  chaos_terminators: 'Los Juramentados de Hierro',
-  obliterators: 'Los Gemelos de Carne y Forja',
+  get lord_discordant() { return L('Vhorrak el Discordante', 'Vhorrak the Discordant'); },
+  get possessed() { return L('Los Hijos del Eco', 'The Echo-Born'); },
+  get master_of_possession() { return L('Sathrax el Poseído', 'Sathrax the Possessed'); },
+  get legionaries() { return L('La Guardia de Ceniza', 'The Ash Guard'); },
+  get master_of_executions() { return L('Kael Cortacabezas', 'Kael Skulltaker'); },
+  get havocs() { return L('Los Cañones de Ruina', 'The Ruin Cannons'); },
+  get chaos_terminators() { return L('Los Juramentados de Hierro', 'The Iron-Sworn'); },
+  get obliterators() { return L('Los Gemelos de Carne y Forja', 'The Flesh-and-Forge Twins'); },
 };
 
 export function loadChronicle(): Chronicle {
@@ -63,44 +64,56 @@ export function saveChronicle(ch: Chronicle) {
 
 export function fame(r: UnitRecord): string {
   const t: string[] = [];
-  if (r.kills >= 30) t.push('Leyenda del Torbellino');
-  else if (r.kills >= 15) t.push('Temidos');
-  else if (r.kills >= 5) t.push('Veteranos');
-  else if (r.battles > 0) t.push('Sangre nueva');
-  if (r.vehicles >= 3) t.push('Cazatanques');
-  else if (r.vehicles >= 1) t.push('Rompeblindados');
-  if (r.falls >= 3) t.push('Vuelven una y otra vez de la muerte');
-  return t.join(' · ') || 'Aún sin historia';
+  if (r.kills >= 30) t.push(L('Leyenda del Torbellino', 'Legend of the Maelstrom'));
+  else if (r.kills >= 15) t.push(L('Temidos', 'Feared'));
+  else if (r.kills >= 5) t.push(L('Veteranos', 'Veterans'));
+  else if (r.battles > 0) t.push(L('Sangre nueva', 'Fresh blood'));
+  if (r.vehicles >= 3) t.push(L('Cazatanques', 'Tank-hunters'));
+  else if (r.vehicles >= 1) t.push(L('Rompeblindados', 'Armor-breakers'));
+  if (r.falls >= 3) t.push(L('Vuelven una y otra vez de la muerte', 'Returned from death time and again'));
+  return t.join(' · ') || L('Aún sin historia', 'Untested');
 }
 
 const MISSIONS = [
-  '{army} custodian un depósito de munición en las ruinas de Armageddon. Los Anarchist Wind quieren ese botín... y sus cabezas.',
-  'Un relicario imperial cruza el sector bajo escolta. Si caen los cinco objetivos, el relicario es tuyo.',
-  '{boss} ha jurado limpiar el sector de herejes. Demuéstrale que se ha equivocado de sector.',
-  'Los espíritus máquina de una vieja forja aún funcionan. Quien controle el terreno, controla la forja.',
-  'Una baliza de teletransporte imperial late en el centro de las ruinas. Apágala ocupando el campo.',
+  () => L('{army} custodian un depósito de munición en las ruinas de Armageddon. Los Anarchist Wind quieren ese botín... y sus cabezas.', '{army} guard an ammunition depot in the ruins of Armageddon. The Anarchist Wind want that plunder... and their heads.'),
+  () => L('Un relicario imperial cruza el sector bajo escolta. Si caen los cinco objetivos, el relicario es tuyo.', 'An Imperial reliquary is crossing the sector under escort. Take the five objectives and the reliquary is yours.'),
+  () => L('{boss} ha jurado limpiar el sector de herejes. Demuéstrale que se ha equivocado de sector.', '{boss} has sworn to purge this sector of heretics. Show him he picked the wrong sector.'),
+  () => L('Los espíritus máquina de una vieja forja aún funcionan. Quien controle el terreno, controla la forja.', 'The machine spirits of an ancient forge still stir. Whoever holds the ground claims the forge.'),
+  () => L('Una baliza de teletransporte imperial late en el centro de las ruinas. Apágala ocupando el campo.', 'An Imperial teleport homer pulses in the center of the ruins. Silence it by taking the field.'),
 ];
 
 /** Informe de la próxima batalla contra `army` (facción) dirigida por `boss`. */
-export function nextMission(ch: Chronicle, army = 'Space Marines', boss = 'Capitán Severus Varn'): string {
+export function nextMission(ch: Chronicle, army = 'Space Marines', boss = 'Captain Severus Varn'): string {
   const n = ch.battles.length + 1;
   const last = ch.battles[ch.battles.length - 1];
-  const base = MISSIONS[(n - 1) % MISSIONS.length].replace('{army}', `Los ${army}`).replace('{boss}', boss);
+  const base = MISSIONS[(n - 1) % MISSIONS.length]().replace('{army}', L(`Los ${army}`, `The ${army}`)).replace('{boss}', boss);
   const rematch = !!last && (last.rival ?? 'Space Marines') === army;
   const lastBoss = last?.boss ?? 'Varn';
   if (last && !rematch) {
-    return `Batalla ${n}. Nuevo enemigo: ${army}, a las órdenes de ${boss}.${last.result === 'derrota' ? ` La herida de la última derrota (${last.vp[0]}-${last.vp[1]}) aún escuece: descárgala aquí.` : ''} ${base}`;
+    return L(
+      `Batalla ${n}. Nuevo enemigo: ${army}, a las órdenes de ${boss}.${last.result === 'derrota' ? ` La herida de la última derrota (${last.vp[0]}-${last.vp[1]}) aún escuece: descárgala aquí.` : ''} ${base}`,
+      `Battle ${n}. New enemy: ${army}, led by ${boss}.${last.result === 'derrota' ? ` The sting of the last defeat (${last.vp[0]}-${last.vp[1]}) still burns: unleash it here.` : ''} ${base}`,
+    );
   }
-  if (!last) return `Batalla 1. ${base}`;
+  if (!last) return L(`Batalla 1. ${base}`, `Battle 1. ${base}`);
   if (last.result === 'derrota') {
-    const fallen = last.fallen.length ? ` Recuerda a ${last.fallen.join(', ')}.` : '';
-    return `Batalla ${n} · VENGANZA. La última vez ${lastBoss} se rió de nosotros (${last.vp[0]}-${last.vp[1]}).${fallen} ${base}`;
+    const fallen = last.fallen.length ? L(` Recuerda a ${last.fallen.join(', ')}.`, ` Remember ${last.fallen.join(', ')}.`) : '';
+    return L(
+      `Batalla ${n} · VENGANZA. La última vez ${lastBoss} se rió de nosotros (${last.vp[0]}-${last.vp[1]}).${fallen} ${base}`,
+      `Battle ${n} · VENGEANCE. Last time ${lastBoss} laughed at us (${last.vp[0]}-${last.vp[1]}).${fallen} ${base}`,
+    );
   }
   if (last.result === 'victoria') {
-    const mvp = last.mvp ? ` ${ch.units[last.mvp]?.name ?? last.mvp} sigue sediento de gloria.` : '';
-    return `Batalla ${n}. ${lastBoss} vuelve con refuerzos tras su humillación (${last.vp[0]}-${last.vp[1]}).${mvp} ${base}`;
+    const mvp = last.mvp ? L(` ${ch.units[last.mvp]?.name ?? last.mvp} sigue sediento de gloria.`, ` ${ch.units[last.mvp]?.name ?? last.mvp} still hungers for glory.`) : '';
+    return L(
+      `Batalla ${n}. ${lastBoss} vuelve con refuerzos tras su humillación (${last.vp[0]}-${last.vp[1]}).${mvp} ${base}`,
+      `Battle ${n}. ${lastBoss} returns with reinforcements after his humiliation (${last.vp[0]}-${last.vp[1]}).${mvp} ${base}`,
+    );
   }
-  return `Batalla ${n}. Tras las tablas, ambos bandos vuelven al mismo campo. ${base}`;
+  return L(
+    `Batalla ${n}. Tras las tablas, ambos bandos vuelven al mismo campo. ${base}`,
+    `Battle ${n}. After the draw, both sides return to the same battlefield. ${base}`,
+  );
 }
 
 /** Apunta la batalla terminada en la crónica y devuelve el registro. */
@@ -126,7 +139,7 @@ export function recordBattle(ch: Chronicle, g: Game, rival?: string, boss?: stri
     }
   }
   const rec: BattleRecord = {
-    date: new Date().toLocaleDateString('es-ES'),
+    date: new Date().toLocaleDateString(L('es-ES', 'en-US')),
     result: g.over?.winner === 'P' ? 'victoria' : g.over?.winner === 'E' ? 'derrota' : 'empate',
     vp: [g.vp.P, g.vp.E],
     mission: g.mission,

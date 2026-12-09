@@ -6,6 +6,7 @@
 // Regiones: el Imperio (3 sectores), los T'au y los orkos (2 cada uno), tu sector y, entre
 // todos, la ZONA MUERTA: sistemas sin dueño, piratas y tormentas de la disformidad.
 
+import { getLang, L } from '../../i18n';
 import { MASK, MASK_H, MASK_W } from './mascara';
 
 export type Fac = 'anarquia' | 'imperio' | 'tau' | 'orkos' | 'libre' | 'llama';
@@ -192,27 +193,62 @@ const STARS: Record<string, { color: string; size: number; w: number }> = {
   'agujero negro': { color: '#1e1b4b', size: 11, w: 3 },
   'estrella moribunda': { color: '#9ca3af', size: 8, w: 3 },
 };
+const STAR_NAMES: Record<string, [string, string]> = {
+  'enana amarilla': ['enana amarilla', 'yellow dwarf'],
+  'enana roja': ['enana roja', 'red dwarf'],
+  'gigante roja': ['gigante roja', 'red giant'],
+  'gigante azul': ['gigante azul', 'blue giant'],
+  'enana blanca': ['enana blanca', 'white dwarf'],
+  'estrella binaria': ['estrella binaria', 'binary star'],
+  púlsar: ['púlsar', 'pulsar'],
+  'agujero negro': ['agujero negro', 'black hole'],
+  'estrella moribunda': ['estrella moribunda', 'dying star'],
+};
+export const starKindName = (k: string) => {
+  const pair = STAR_NAMES[k];
+  return pair ? L(pair[0], pair[1]) : k;
+};
 export const PHENOMENA: Record<Phenomenon, { name: string; text: string; color: string }> = {
-  grieta: { name: 'Grieta psíquica', text: 'Una herida en la realidad que canta. Acelera la investigación disforme y potencia los templos cercanos.', color: '#a855f7' },
-  veta: { name: 'Veta cristalina etérea', text: 'Cristales que crecen hacia dentro del espacio. Mejoras de extracción de oro, diamantes y mineral.', color: '#22d3ee' },
-  ruina: { name: 'Ruina arqueológica', text: 'Un mundo tumba anterior a la humanidad. Riesgo de catástrofe… o de despertar a un Dios Menor del Caos.', color: '#f59e0b' },
-  nebulosa: { name: 'Nebulosa cantora', text: 'Gas psíquico que emite frecuencias imposibles. Oculta flotas y confunde sensores.', color: '#f472b6' },
-  pecio: { name: 'Pecio ancestral', text: 'Una nave petrificada en el tiempo. Puede guardar tecnología olvidada… o algo que espera.', color: '#94a3b8' },
+  grieta: {
+    get name() { return L('Grieta psíquica', 'Psychic rift'); },
+    get text() { return L('Una herida en la realidad que canta. Acelera la investigación disforme y potencia los templos cercanos.', 'A singing wound in reality. Accelerates warp research and empowers nearby temples.'); },
+    color: '#a855f7',
+  },
+  veta: {
+    get name() { return L('Veta cristalina etérea', 'Aetheric crystal seam'); },
+    get text() { return L('Cristales que crecen hacia dentro del espacio. Mejoras de extracción de oro, diamantes y mineral.', 'Crystals growing inward into space. Boosts gold, diamond, and mineral extraction.'); },
+    color: '#22d3ee',
+  },
+  ruina: {
+    get name() { return L('Ruina arqueológica', 'Archaeological ruin'); },
+    get text() { return L('Un mundo tumba anterior a la humanidad. Riesgo de catástrofe… o de despertar a un Dios Menor del Caos.', 'A tomb world older than humanity. Risk of catastrophe… or of awakening a Minor Chaos God.'); },
+    color: '#f59e0b',
+  },
+  nebulosa: {
+    get name() { return L('Nebulosa cantora', 'Singing nebula'); },
+    get text() { return L('Gas psíquico que emite frecuencias imposibles. Oculta flotas y confunde sensores.', 'Psychic gas emitting impossible frequencies. Conceals fleets and scrambles sensors.'); },
+    color: '#f472b6',
+  },
+  pecio: {
+    get name() { return L('Pecio ancestral', 'Ancestral hulk'); },
+    get text() { return L('Una nave petrificada en el tiempo. Puede guardar tecnología olvidada… o algo que espera.', 'A vessel petrified in time. May hold forgotten technology… or something waiting.'); },
+    color: '#94a3b8',
+  },
 };
 export const PLANET_TYPES: Record<PlanetType, { name: string; color: string }> = {
-  colmena: { name: 'mundo colmena', color: '#d6b37a' },
-  forja: { name: 'mundo forja', color: '#ef4444' },
-  agricola: { name: 'mundo agrícola', color: '#84cc16' },
-  minero: { name: 'mundo minero', color: '#a8a29e' },
-  oceanico: { name: 'mundo oceánico', color: '#3b82f6' },
-  helado: { name: 'mundo helado', color: '#e0f2fe' },
-  desertico: { name: 'mundo desértico', color: '#eab308' },
-  volcanico: { name: 'mundo volcánico', color: '#f97316' },
-  toxico: { name: 'mundo tóxico', color: '#65a30d' },
-  jardin: { name: 'mundo jardín', color: '#10b981' },
-  muerto: { name: 'mundo muerto', color: '#6b7280' },
-  tumba: { name: 'mundo tumba', color: '#78716c' },
-  gaseoso: { name: 'gigante gaseoso', color: '#c084fc' },
+  colmena: { get name() { return L('mundo colmena', 'hive world'); }, color: '#d6b37a' },
+  forja: { get name() { return L('mundo forja', 'forge world'); }, color: '#ef4444' },
+  agricola: { get name() { return L('mundo agrícola', 'agri-world'); }, color: '#84cc16' },
+  minero: { get name() { return L('mundo minero', 'mining world'); }, color: '#a8a29e' },
+  oceanico: { get name() { return L('mundo oceánico', 'ocean world'); }, color: '#3b82f6' },
+  helado: { get name() { return L('mundo helado', 'ice world'); }, color: '#e0f2fe' },
+  desertico: { get name() { return L('mundo desértico', 'desert world'); }, color: '#eab308' },
+  volcanico: { get name() { return L('mundo volcánico', 'volcanic world'); }, color: '#f97316' },
+  toxico: { get name() { return L('mundo tóxico', 'toxic world'); }, color: '#65a30d' },
+  jardin: { get name() { return L('mundo jardín', 'garden world'); }, color: '#10b981' },
+  muerto: { get name() { return L('mundo muerto', 'dead world'); }, color: '#6b7280' },
+  tumba: { get name() { return L('mundo tumba', 'tomb world'); }, color: '#78716c' },
+  gaseoso: { get name() { return L('gigante gaseoso', 'gas giant'); }, color: '#c084fc' },
 };
 
 function planetType(r: R, zone: number, region: Region): PlanetType {
@@ -233,9 +269,18 @@ function makeBodies(r: R, sysName_: string, region: Region, starKind: string): B
     const zone = i < n * 0.3 ? 0 : i < n * 0.7 ? 1 : 2;
     const belt = r() < 0.18;
     if (belt) {
+      const beltNames: [string, string][] = [
+        ['Cinturón de Hierro', 'Iron Belt'],
+        ['Cinturón Rojo', 'Red Belt'],
+        ['Cinturón de Escarcha', 'Frost Belt'],
+        ['Cinturón de Ceniza', 'Ash Belt'],
+        ['Cinturón Hueco', 'Hollow Belt'],
+        ['Cinturón de Cristal', 'Crystal Belt'],
+      ];
+      const bn = beltNames[int(r, 0, 5)];
       bodies.push({
         id: `b${i}`,
-        name: `Cinturón ${['de Hierro', 'Rojo', 'de Escarcha', 'de Ceniza', 'Hueco', 'de Cristal'][int(r, 0, 5)]}`,
+        name: L(bn[0], bn[1]),
         kind: 'asteroides',
         orbit,
         angle: 0,
@@ -273,10 +318,19 @@ function makeBodies(r: R, sysName_: string, region: Region, starKind: string): B
     orbit += 22 + int(r, 0, 18);
   }
   // estación abandonada y anomalía
-  if (r() < 0.18)
+  if (r() < 0.18) {
+    const stNames: [string, string][] = [
+      ['Estación Vigilia', 'Watch Station'],
+      ['Estación Caronte', 'Charon Station'],
+      ['Estación Sextante', 'Sextant Station'],
+      ['Estación Letanía', 'Litany Station'],
+      ['Estación Pozo', 'Well Station'],
+      ['Estación Faro', 'Beacon Station'],
+    ];
+    const sn = stNames[int(r, 0, 5)];
     bodies.push({
       id: 'st',
-      name: `Estación ${['Vigilia', 'Caronte', 'Sextante', 'Letanía', 'Pozo', 'Faro'][int(r, 0, 5)]}`,
+      name: L(sn[0], sn[1]),
       kind: 'estacion',
       orbit: int(r, 50, Math.max(60, orbit - 20)),
       angle: int(r, 0, 359),
@@ -289,6 +343,7 @@ function makeBodies(r: R, sysName_: string, region: Region, starKind: string): B
       moons: 0,
       pop: 0,
     });
+  }
   const anomalyChance = region === 'muerta' ? 0.22 : starKind === 'agujero negro' || starKind === 'púlsar' ? 0.5 : 0.05;
   if (r() < anomalyChance) {
     const ph = weighted<Phenomenon>(r, { grieta: 3, veta: 3, ruina: 2, nebulosa: 2, pecio: 2 });
@@ -393,10 +448,11 @@ const LANE_INFO: Record<LaneKind, { alarm: [number, number]; danger: [number, nu
   salto: { alarm: [0, 0], danger: [8, 10] },
 };
 
-const cache = new Map<number, Galaxy>();
+const cache = new Map<string, Galaxy>();
 
 export function generateGalaxy(seed: number): Galaxy {
-  const hit = cache.get(seed);
+  const ckey = `${seed}:${getLang()}`;
+  const hit = cache.get(ckey);
   if (hit) return hit;
   const r = rng(seed);
   // los sistemas nacen donde la imagen de fondo tiene galaxia (brazos, núcleo, nebulosas)
@@ -498,7 +554,7 @@ export function generateGalaxy(seed: number): Galaxy {
     .filter((f) => f === 'anarquia' || seeds[f] !== undefined)
     .map((f) => ({ id: f, ...cen[f === 'anarquia' ? hs : seeds[f]!], r: f === 'anarquia' ? 150 : 300 }));
   const names = [...SECTOR_NAMES].sort(() => r() - 0.5);
-  const sectors: Sector[] = cen.map((c, k) => ({ id: k, name: k === core ? 'Núcleo' : names[k % names.length], x: Math.round(c.x), y: Math.round(c.y), region: secRegion[k] }));
+  const sectors: Sector[] = cen.map((c, k) => ({ id: k, name: k === core ? L('Núcleo', 'Core') : names[k % names.length], x: Math.round(c.x), y: Math.round(c.y), region: secRegion[k] }));
   const used = new Set<string>();
   const systems: Sys[] = pts.map((p, i) => {
     const region = secRegion[sec[i]];
@@ -553,13 +609,14 @@ export function generateGalaxy(seed: number): Galaxy {
   const home = systems.find((s) => s.region === 'anarquia' && s.capital) ?? systems[0];
   home.owner = 'anarquia';
   home.garrison = 0;
-  home.name = 'Roca Negra';
+  const homeName = L('Roca Negra', 'Black Rock');
+  home.name = homeName;
   home.star = { kind: 'enana roja', color: STARS['enana roja'].color, size: 7 };
   home.bodies = [
-    { id: 'roca', name: 'Roca Negra (asteroide hueco)', kind: 'asteroides', orbit: 46, angle: 0, size: 0, minerals: 70, water: 20, gold: 15, diamonds: 10, habit: 0, moons: 0, pop: 0 },
+    { id: 'roca', name: L('Roca Negra (asteroide hueco)', 'Black Rock (hollow asteroid)'), kind: 'asteroides', orbit: 46, angle: 0, size: 0, minerals: 70, water: 20, gold: 15, diamonds: 10, habit: 0, moons: 0, pop: 0 },
     {
       id: 'nac',
-      name: 'El nacimiento de The Anarchist Wind',
+      name: L('El nacimiento de The Anarchist Wind', 'Birthplace of The Anarchist Wind'),
       kind: 'planeta',
       type: 'agricola',
       orbit: 82,
@@ -573,7 +630,7 @@ export function generateGalaxy(seed: number): Galaxy {
       moons: 1,
       pop: 3,
     },
-    ...home.bodies.slice(0, 3).map((b, i) => ({ ...b, id: `h${i}`, orbit: 118 + i * 34, name: b.kind === 'planeta' || b.kind === 'gigante' ? `Roca Negra ${ROMAN[i + 2]}` : b.name })),
+    ...home.bodies.slice(0, 3).map((b, i) => ({ ...b, id: `h${i}`, orbit: 118 + i * 34, name: b.kind === 'planeta' || b.kind === 'gigante' ? `${homeName} ${ROMAN[i + 2]}` : b.name })),
   ];
   // el sector principal siempre tiene una veta rica en oro (si no, la bancarrota llega sola)
   {
@@ -662,7 +719,7 @@ export function generateGalaxy(seed: number): Galaxy {
     adj[l.b].push(l);
   }
   const g: Galaxy = { seed, w: GW, h: GH, systems, lanes, byId, adj, home: home.id, sectors };
-  cache.set(seed, g);
+  cache.set(ckey, g);
   return g;
 }
 

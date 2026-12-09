@@ -1,5 +1,6 @@
 // Chat con la Comisaria Cogitador: comenta la partida por iniciativa propia (DeepSeek decide cuándo hablar) y te contesta.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { L, useLang } from '../i18n';
 import { Ink, useInkQueue } from './Ink';
 import { speak } from './voice';
 import Cogitator from '../tutorial/Cogitator';
@@ -18,13 +19,24 @@ interface Tip {
   title?: string;
 }
 
+const AREA_LABEL = (area: string) =>
+  ({
+    movimiento: L('movimiento', 'movement'),
+    disparo: L('disparo', 'shooting'),
+    carga: L('cargas', 'charges'),
+    pactos: L('Pactos Oscuros', 'Dark Pacts'),
+    cobertura: L('cobertura', 'cover'),
+    objetivos: L('objetivos', 'objectives'),
+    estratagemas: L('estratagemas', 'stratagems'),
+  }[area] ?? area);
+
 /** Recordatorios para la unidad seleccionada: primero lo urgente, luego sus reglas. */
 export function unitTips(g: Game, sel: string | null): Tip[] {
   const out: Tip[] = [];
   const now = advice(g, sel);
   if (!sel) {
     if (now) out.push({ text: now, tone: 'now' });
-    out.push({ text: `Tienes ${g.cp.P} PM. Haz clic en una unidad y te recuerdo sus trucos.`, tone: 'now' });
+    out.push({ text: L(`Tienes ${g.cp.P} PM. Haz clic en una unidad y te recuerdo sus trucos.`, `You have ${g.cp.P} CP. Click a unit and I will remind you of its tricks.`), tone: 'now' });
     return out;
   }
   const id = squadOf(g, sel);
@@ -35,23 +47,34 @@ export function unitTips(g: Game, sel: string | null): Tip[] {
   const s = statsOf(u);
   const total = crew.reduce((n, m) => n + m.max * statsOf(m).woundsPerModel, 0);
   const left = crew.reduce((n, m) => n + woundsLeft(g, m.id), 0);
-  if (u.side === 'P' && left < total) out.push({ text: `Le quedan ${left} de ${total} heridas (${u.alive}/${u.max} miniaturas).`, tone: 'warn' });
+  if (u.side === 'P' && left < total)
+    out.push({ text: L(`Le quedan ${left} de ${total} heridas (${u.alive}/${u.max} miniaturas).`, `${left} of ${total} wounds remaining (${u.alive}/${u.max} models).`), tone: 'warn' });
   const foes = engagedWith(g, id);
-  if (foes.length) out.push({ text: `Trabada con ${foes.map(unitName).join(', ')}: solo dispara con pistolas; para irse tendrá que Retroceder.`, tone: 'warn' });
-  if (objectiveOf(g, id)) out.push({ text: `Está sobre un objetivo: aporta OC ${s.oc * u.alive}${u.side === 'P' ? ' y tus ataques contra quien pise objetivo ganan +1 FP' : ''}.`, tone: 'now' });
+  if (foes.length)
+    out.push({
+      text: L(`Trabada con ${foes.map(unitName).join(', ')}: solo dispara con pistolas; para irse tendrá que Retroceder.`, `Engaged with ${foes.map(unitName).join(', ')}: can only shoot Pistols; must Fall Back to leave.`),
+      tone: 'warn',
+    });
+  if (objectiveOf(g, id))
+    out.push({
+      text: L(
+        `Está sobre un objetivo: aporta OC ${s.oc * u.alive}${u.side === 'P' ? ' y tus ataques contra quien pise objetivo ganan +1 FP' : ''}.`,
+        `On an objective: provides OC ${s.oc * u.alive}${u.side === 'P' ? ' and your attacks against targets on an objective gain +1 AP' : ''}.`,
+      ),
+      tone: 'now',
+    });
 
   if (u.side !== 'P') {
-    if (s.invuln) out.push({ text: `Tiene invulnerable ${s.invuln}+: el FP alto pierde valor contra ella.`, tone: 'rule' });
-    if (hasLeader(u)) out.push({ text: 'Lleva un líder: con PRECISION (hacha del Master of Executions) puedes ir directo a por él.', tone: 'combo' });
+    if (s.invuln) out.push({ text: L(`Tiene invulnerable ${s.invuln}+: el FP alto pierde valor contra ella.`, `Has a ${s.invuln}+ invulnerable save: high AP loses value against it.`), tone: 'rule' });
+    if (hasLeader(u)) out.push({ text: L('Lleva un líder: con PRECISION (hacha del Master of Executions) puedes ir directo a por él.', 'Has an attached Leader: use PRECISION (Master of Executions axe) to snipe them directly.'), tone: 'combo' });
     return out;
   }
   for (const m of crew) {
     const t = FRIENDLY_TEMPLATES[m.id];
     if (!t) continue;
     const who = crew.length > 1 ? `${unitName(m.id)} · ` : '';
-    const rules = (t.specialRules ?? []).filter((r) => !/PDF|Configuraci|Equipamiento/i.test(r.name));
+    const rules = (t.specialRules ?? []).filter((r) => !/PDF|Configuraci|Equipamiento|Loadout/i.test(r.name));
     for (const r of rules) out.push({ text: `${who}${r.name}: ${r.summary}`, tone: 'rule' });
-    // combos que no repitan una regla ya dicha
     const key = (x: string) => x.split(/[:(]/)[0].trim().toLowerCase();
     const said = new Set(rules.map((r) => key(r.name)));
     for (const c of t.tacticalCombos ?? []) if (!said.has(key(c))) out.push({ text: `${who}${c}`, tone: 'combo' });
@@ -102,19 +125,22 @@ interface Props {
   mood: Mood;
   version: number;
   mem: BattleMemory;
+  paused?: boolean;
 }
 
 /** Qué ha pasado desde la última vez, en una frase para la IA. */
 function describe(g: Game, mem: BattleMemory, prev: { phase: string; turn: string; round: number; rolls: number; sel: string | null } | null, sel: string | null) {
   const out: string[] = [];
-  if (g.over) out.push(`La partida ha terminado: ${g.over.reason}`);
-  if (!prev || prev.round !== g.round || prev.turn !== g.turn || prev.phase !== g.phase) out.push(`Empieza la fase de ${PHASE_NAME[g.phase] ?? g.phase} (ronda ${g.round}, turno ${g.turn === 'P' ? 'del cadete' : 'del rival'})`);
-  if (prev && mem.rolls.length > prev.rolls) out.push(`Nuevas tiradas: ${mem.rolls.slice(prev.rolls - mem.rolls.length).map((r) => JSON.stringify(r)).join(' | ')}`);
-  if (prev && sel !== prev.sel && sel) out.push(`El cadete selecciona ${unitName(sel)}`);
+  if (g.over) out.push(L(`La partida ha terminado: ${g.over.reason}`, `The battle has ended: ${g.over.reason}`));
+  if (!prev || prev.round !== g.round || prev.turn !== g.turn || prev.phase !== g.phase)
+    out.push(L(`Empieza la fase de ${PHASE_NAME[g.phase] ?? g.phase} (ronda ${g.round}, turno ${g.turn === 'P' ? 'del cadete' : 'del rival'})`, `${PHASE_NAME[g.phase] ?? g.phase} phase begins (Round ${g.round}, ${g.turn === 'P' ? "cadet's" : "opponent's"} turn)`));
+  if (prev && mem.rolls.length > prev.rolls) out.push(L(`Nuevas tiradas: ${mem.rolls.slice(prev.rolls - mem.rolls.length).map((r) => JSON.stringify(r)).join(' | ')}`, `New rolls: ${mem.rolls.slice(prev.rolls - mem.rolls.length).map((r) => JSON.stringify(r)).join(' | ')}`));
+  if (prev && sel !== prev.sel && sel) out.push(L(`El cadete selecciona ${unitName(sel)}`, `The cadet selects ${unitName(sel)}`));
   return out.join('. ');
 }
 
-export default function CogitatorPanel({ g, selected, mood, mem }: Props) {
+export default function CogitatorPanel({ g, selected, mood, mem, paused = false }: Props) {
+  const lang = useLang();
   const [aiOn, setAiOn] = useState(() => localStorage.getItem(AI_KEY) !== 'off');
   const [avail, setAvail] = useState<boolean | null>(null);
   useEffect(() => {
@@ -137,11 +163,11 @@ export default function CogitatorPanel({ g, selected, mood, mem }: Props) {
   const voiced = useRef(-1);
   useEffect(() => {
     const m = msgs[ink.cursor];
-    if (!m || m.role !== 'assistant' || m.streaming || voiced.current >= ink.cursor) return;
+    if (paused || !m || m.role !== 'assistant' || m.streaming || voiced.current >= ink.cursor) return;
     voiced.current = ink.cursor;
     if (m.at && m.at !== liveKey.current) return; // llegó tarde: la partida ya va por otra fase (se lee, pero no se dice)
     speak(m.content, 'cogitador');
-  }, [ink.cursor, msgs]);
+  }, [ink.cursor, msgs, paused]);
   const history = (): ChatMsg[] => msgsRef.current.filter((m) => !m.local && !m.streaming && m.content).map(({ role, content }) => ({ role, content }));
 
   // ── comentarios por iniciativa propia ──
@@ -185,19 +211,33 @@ export default function CogitatorPanel({ g, selected, mood, mem }: Props) {
       });
   };
   useEffect(() => {
-    if (!ai) return;
+    if (!ai || paused) return;
     const key = `${g.round}|${g.turn}|${g.phase}`;
     const p = phaseStart.current;
     if (p.key && p.key !== key) inflight.current?.abort();
     if (p.key && p.key !== key && /^(DESPLIEGUE|MOVIMIENTO|DISPARO|CARGA|COMBATE)$/.test(p.key.split('|')[2])) {
       const rolls = mem.rolls.slice(p.rolls);
-      reviews.current.push(`Termina la fase de ${p.name}. Tiradas de la fase: ${rolls.length ? rolls.join(' | ') : 'ninguna'}. Ahora empieza la fase de ${PHASE_NAME[g.phase] ?? g.phase} (ronda ${g.round}, turno ${g.turn === 'P' ? 'del cadete' : 'del rival'})${g.over ? `. PARTIDA TERMINADA: ${g.over.reason}` : ''}`);
+      reviews.current.push(
+        L(
+          `Termina la fase de ${p.name}. Tiradas de la fase: ${rolls.length ? rolls.join(' | ') : 'ninguna'}. Ahora empieza la fase de ${PHASE_NAME[g.phase] ?? g.phase} (ronda ${g.round}, turno ${g.turn === 'P' ? 'del cadete' : 'del rival'})${g.over ? `. PARTIDA TERMINADA: ${g.over.reason}` : ''}`,
+          `${p.name} ends. Rolls in that phase: ${rolls.length ? rolls.join(' | ') : 'none'}. Now ${PHASE_NAME[g.phase] ?? g.phase} phase begins (Round ${g.round}, ${g.turn === 'P' ? "cadet's" : "opponent's"} turn)${g.over ? `. BATTLE ENDED: ${g.over.reason}` : ''}`,
+        ),
+      );
       runReview();
     }
-    if (p.key !== key) phaseStart.current = { key, name: `${PHASE_NAME[g.phase] ?? g.phase} (ronda ${g.round}, turno ${g.turn === 'P' ? 'del cadete' : 'del rival'})`, rolls: mem.rolls.length };
+    if (p.key !== key)
+      phaseStart.current = {
+        key,
+        name: L(
+          `${PHASE_NAME[g.phase] ?? g.phase} (ronda ${g.round}, turno ${g.turn === 'P' ? 'del cadete' : 'del rival'})`,
+          `${PHASE_NAME[g.phase] ?? g.phase} (Round ${g.round}, ${g.turn === 'P' ? "cadet's" : "opponent's"} turn)`,
+        ),
+        rolls: mem.rolls.length,
+      };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [g.round, g.turn, g.phase, g.over, ai]);
+  }, [g.round, g.turn, g.phase, g.over, ai, paused]);
   useEffect(() => {
+    if (paused) return;
     const t = setTimeout(() => {
       const event = describe(g, mem, prev.current, sel);
       const snap = { phase: g.phase, turn: g.turn, round: g.round, rolls: mem.rolls.length, sel };
@@ -254,7 +294,7 @@ export default function CogitatorPanel({ g, selected, mood, mem }: Props) {
     }, 900);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [trigger, ai]);
+  }, [trigger, ai, paused]);
 
   // ── V5 · la profesora pregunta ──
   const [freq, setFreqS] = useState<Freq>(getFreq);
@@ -264,12 +304,20 @@ export default function CogitatorPanel({ g, selected, mood, mem }: Props) {
   qRef.current = question;
   const asked = useRef({ turn: '', n: 0, round: 0, greeted: false });
   useEffect(() => {
-    if (freq === 'off' || g.over || g.cfg.film) return;
+    if (paused || freq === 'off' || g.over || g.cfg.film) return;
     const a = asked.current;
     if (!a.greeted) {
       a.greeted = true;
       const weak = weakList();
-      if (weak.length) push({ role: 'assistant', content: `Antes de empezar, cadete: en tu expediente tengo apuntados fallos en **${[...new Set(weak.map((w) => w.area))].join(', ')}**. Hoy te volveré a preguntar por ello hasta que lo domines.`, local: true });
+      if (weak.length)
+        push({
+          role: 'assistant',
+          content: L(
+            `Antes de empezar, cadete: en tu expediente tengo apuntados fallos en **${[...new Set(weak.map((w) => AREA_LABEL(w.area)))].join(', ')}**. Hoy te volveré a preguntar por ello hasta que lo domines.`,
+            `Before we start, cadet: your dossier shows past errors in **${[...new Set(weak.map((w) => AREA_LABEL(w.area)))].join(', ')}**. I will quiz you on those today until you master them.`,
+          ),
+          local: true,
+        });
     }
     let moment: Moment | null = null;
     const turnKey = `${g.round}|${g.turn}`;
@@ -292,11 +340,11 @@ export default function CogitatorPanel({ g, selected, mood, mem }: Props) {
     const q = questionFor(g, moment);
     if (!q) return;
     if (moment !== 'ronda') a.n++;
-    if (qRef.current) push({ role: 'assistant', content: '(La pregunta anterior queda sin contestar: seguimos.)', local: true });
+    if (qRef.current) push({ role: 'assistant', content: L('(La pregunta anterior queda sin contestar: seguimos.)', '(Previous question left unanswered: moving on.)'), local: true });
     setQuestion(q);
-    push({ role: 'assistant', content: `❓ ${q.text}${exam ? ' *(cuenta para el examen)*' : ''}`, auto: true, at: `${g.round}|${g.turn}|${g.phase}` });
+    push({ role: 'assistant', content: `❓ ${q.text}${exam ? L(' *(cuenta para el examen)*', ' *(counts toward exam)*') : ''}`, auto: true, at: `${g.round}|${g.turn}|${g.phase}` });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [g.round, g.turn, g.phase, freq]);
+  }, [g.round, g.turn, g.phase, freq, paused]);
   const answerQuestion = (q: Question, text: string) => {
     setQuestion(null);
     setTyping(true);
@@ -309,7 +357,7 @@ export default function CogitatorPanel({ g, selected, mood, mem }: Props) {
   };
   const skipQuestion = () => {
     setQuestion(null);
-    push({ role: 'assistant', content: 'Pregunta saltada. Te la guardo para otro momento.', local: true });
+    push({ role: 'assistant', content: L('Pregunta saltada. Te la guardo para otro momento.', 'Question skipped. I will save it for another time.'), local: true });
   };
 
   const send = () => {
@@ -323,11 +371,10 @@ export default function CogitatorPanel({ g, selected, mood, mem }: Props) {
       return;
     }
     if (!avail) {
-      push({ role: 'assistant', content: 'Sin conexión con mis cogitadores (falta la clave de DeepSeek). Solo puedo darte mis consejos fijos al seleccionar unidades.', local: true });
+      push({ role: 'assistant', content: L('Sin conexión con mis cogitadores (falta la clave de DeepSeek). Solo puedo darte mis consejos fijos al seleccionar unidades.', 'No link to my cogitators (missing DeepSeek key). I can only give fixed tips when selecting units.'), local: true });
       return;
     }
     setTyping(true);
-    // la respuesta llega en streaming: se escribe con tinta según la teclea DeepSeek
     const at = next.length;
     const setLast = (patch: Partial<Msg>) => setMsgs((xs) => xs.map((m, i) => (i === at ? { ...m, ...patch } : m)));
     let opened = false;
@@ -340,7 +387,7 @@ export default function CogitatorPanel({ g, selected, mood, mem }: Props) {
     })
       .then((r) => (opened ? setLast({ content: r.trim(), streaming: false }) : push({ role: 'assistant', content: r.trim() })))
       .catch((e: unknown) => {
-        const err = `⚠ Interferencia en el vox (${e instanceof Error ? e.message : 'sin conexión'}).`;
+        const err = L(`⚠ Interferencia en el vox (${e instanceof Error ? e.message : 'sin conexión'}).`, `⚠ Vox interference (${e instanceof Error ? e.message : 'offline'}).`);
         if (opened) setLast({ streaming: false });
         else push({ role: 'assistant', content: err, local: true });
       })
@@ -368,13 +415,23 @@ export default function CogitatorPanel({ g, selected, mood, mem }: Props) {
     >
       <div className={`flex items-center gap-2 bg-fuchsia-950/50 px-2 py-0.5 ${folded ? '' : 'border-b border-fuchsia-400/30'}`}>
         <Avatar mood={mood} talking={typing || watching} d={folded ? 26 : 34} ring="ring-2 ring-fuchsia-300" />
-        <div className="shrink-0 font-display text-sm font-bold uppercase tracking-widest text-white">Comisaria Cogitador</div>
+        <div className="shrink-0 font-display text-sm font-bold uppercase tracking-widest text-white">{L('Comisaria Cogitador', 'Commissar Cogitator')}</div>
         {folded ? (
           <div className="min-w-0 flex-1 truncate text-[13px] text-fuchsia-100/90" title={lastSaid}>
-            {typing ? 'escribiendo…' : (lastSaid ?? 'observando la partida…')}
+            {typing ? L('escribiendo…', 'typing…') : (lastSaid ?? L('observando la partida…', 'watching the battle…'))}
           </div>
         ) : (
-          <div className="text-[11px] text-fuchsia-200/70">{typing ? 'escribiendo…' : watching ? 'observando la partida…' : ai ? 'en línea · comenta la partida' : avail === false ? 'sin IA · consejos fijos' : 'IA en pausa'}</div>
+          <div className="text-[11px] text-fuchsia-200/70">
+            {typing
+              ? L('escribiendo…', 'typing…')
+              : watching
+              ? L('observando la partida…', 'watching the battle…')
+              : ai
+              ? L('en línea · comenta la partida', 'online · live commentary')
+              : avail === false
+              ? L('sin IA · consejos fijos', 'no AI · fixed tips')
+              : L('IA en pausa', 'AI paused')}
+          </div>
         )}
         {!g.cfg.film && (
           <select
@@ -385,12 +442,12 @@ export default function CogitatorPanel({ g, selected, mood, mem }: Props) {
               setFreq(f);
               if (f === 'off') setQuestion(null);
             }}
-            title="Cuántas preguntas te hace la profesora durante la partida"
+            title={L('Cuántas preguntas te hace la profesora durante la partida', 'How many questions your mentor asks during the game')}
             className={`${folded ? 'hidden ' : ''}ml-auto rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-fuchsia-100 outline-none`}
           >
-            <option value="off">❓ sin preguntas</option>
-            <option value="pocas">❓ pocas preguntas</option>
-            <option value="muchas">❓ muchas preguntas</option>
+            <option value="off">{L('❓ sin preguntas', '❓ no questions')}</option>
+            <option value="pocas">{L('❓ pocas preguntas', '❓ few questions')}</option>
+            <option value="muchas">{L('❓ muchas preguntas', '❓ many questions')}</option>
           </select>
         )}
         {!g.cfg.film && freq !== 'off' && !folded && (
@@ -399,29 +456,36 @@ export default function CogitatorPanel({ g, selected, mood, mem }: Props) {
               setExamS(!exam);
               setExam(!exam);
             }}
-            title="Modo examen: puntúa tus respuestas y te da una nota por áreas al final"
+            title={L('Modo examen: puntúa tus respuestas y te da una nota por áreas al final', 'Exam mode: grades your answers and gives an area breakdown at the end')}
             className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${exam ? 'bg-amber-400 text-black' : 'bg-white/10 text-fuchsia-200/60'}`}
           >
-            🎓 Examen {exam ? 'ON' : 'OFF'}
+            🎓 {L('Examen', 'Exam')} {exam ? 'ON' : 'OFF'}
           </button>
         )}
         {avail && !folded && (
-          <button onClick={toggleAi} title={aiOn ? 'Comenta y contesta con DeepSeek: clic para pausarla' : 'Activar la IA (DeepSeek)'} className={`${g.cfg.film ? 'ml-auto ' : ''}rounded-full px-2 py-0.5 text-[11px] font-bold ${aiOn ? 'bg-fuchsia-500 text-white' : 'bg-white/10 text-fuchsia-200/60'}`}>
-            🧠 IA {aiOn ? 'ON' : 'OFF'}
+          <button
+            onClick={toggleAi}
+            title={aiOn ? L('Comenta y contesta con DeepSeek: clic para pausarla', 'DeepSeek live commentary & chat: click to pause') : L('Activar la IA (DeepSeek)', 'Enable AI (DeepSeek)')}
+            className={`${g.cfg.film ? 'ml-auto ' : ''}rounded-full px-2 py-0.5 text-[11px] font-bold ${aiOn ? 'bg-fuchsia-500 text-white' : 'bg-white/10 text-fuchsia-200/60'}`}
+          >
+            🧠 {L('IA', 'AI')} {aiOn ? 'ON' : 'OFF'}
           </button>
         )}
         <button
           onClick={() => fold(!folded)}
           className={`${folded ? 'ml-auto ' : ''}shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-bold text-fuchsia-100 hover:bg-white/20`}
-          title={folded ? 'Desplegar el chat' : 'Plegar el chat: el tablero se hace más grande'}
+          title={folded ? L('Desplegar el chat', 'Expand chat') : L('Plegar el chat: el tablero se hace más grande', 'Collapse chat: gives more room to the board')}
         >
-          {folded ? '▴ Desplegar' : '▾ Plegar'}
+          {folded ? L('▴ Desplegar', '▴ Expand') : L('▾ Plegar', '▾ Collapse')}
         </button>
       </div>
-      <div lang="es" hidden={folded} className="min-h-0 flex-1 space-y-2 overflow-y-auto px-4 py-2.5 text-[14px] leading-[1.6] tracking-[0.005em]">
+      <div lang={lang} hidden={folded} className="min-h-0 flex-1 space-y-2 overflow-y-auto px-4 py-2.5 text-[14px] leading-[1.6] tracking-[0.005em]">
         {!msgs.length && (
           <Bubble mood={mood}>
-            Aquí me tienes, cadete. Comentaré la partida cuando haya algo que merezca la pena, y puedes preguntarme lo que quieras: reglas, qué hacer ahora o que te simule un choque.
+            {L(
+              'Aquí me tienes, cadete. Comentaré la partida cuando haya algo que merezca la pena, y puedes preguntarme lo que quieras: reglas, qué hacer ahora o que te simule un choque.',
+              'Here I am, cadet. I will chime in whenever something merits comment, and you can ask me anything: rules, what to do next, or to simulate a clash.',
+            )}
           </Bubble>
         )}
         {msgs.map((m, i) =>
@@ -437,16 +501,16 @@ export default function CogitatorPanel({ g, selected, mood, mem }: Props) {
         )}
         {(typing || watching) && (
           <Bubble mood={mood}>
-            <span className="pl-breath text-fuchsia-200">{typing ? '⚙ tecleando…' : '⚙ observa el campo de batalla…'}</span>
+            <span className="pl-breath text-fuchsia-200">{typing ? L('⚙ tecleando…', '⚙ typing…') : L('⚙ observa el campo de batalla…', '⚙ scanning the battlefield…')}</span>
           </Bubble>
         )}
         <div ref={bottom} />
       </div>
       {question && !folded && (
         <div className="flex items-center gap-2 border-t border-amber-400/40 bg-amber-500/10 px-3 py-1 text-[12px] text-amber-100">
-          <span className="pl-breath">❓ Te ha hecho una pregunta: contéstale aquí abajo</span>
+          <span className="pl-breath">{L('❓ Te ha hecho una pregunta: contéstale aquí abajo', '❓ She asked you a question: answer below')}</span>
           <button onClick={skipQuestion} className="ml-auto rounded-full bg-white/10 px-2 py-0.5 text-[11px] hover:bg-white/20">
-            Saltar pregunta
+            {L('Saltar pregunta', 'Skip question')}
           </button>
         </div>
       )}
@@ -461,7 +525,7 @@ export default function CogitatorPanel({ g, selected, mood, mem }: Props) {
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => e.stopPropagation()}
-          placeholder={question ? "Tu respuesta (y por qué)…" : "Escribe a tu comisaria…"}
+          placeholder={question ? L('Tu respuesta (y por qué)…', 'Your answer (and why)…') : L('Escribe a tu comisaria…', 'Write to your commissar…')}
           className="flex-1 rounded-full bg-white/10 px-3 py-1.5 text-sm text-white placeholder:text-fuchsia-200/50 outline-none ring-1 ring-fuchsia-400/30 focus:ring-fuchsia-300"
         />
         <button disabled={typing || !draft.trim()} className="rounded-full bg-fuchsia-500 px-4 text-sm font-bold text-white hover:bg-fuchsia-400 disabled:opacity-40">

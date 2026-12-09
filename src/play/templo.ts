@@ -2,6 +2,7 @@
 // reparten favor, se ofenden y maldicen, y conceden bendiciones para la siguiente batalla.
 // The Anarchist Wind no adora a nadie: con los dioses se PACTA. Ni dioses ni amos… pero sí socios peligrosos.
 // Estado en el servidor local: data/cruzada.json (lo compartirá la Cruzada).
+import { L } from '../i18n';
 import { archive, Dec, GameSum, Player } from './archivo';
 import { awHeaders, reloadIfStale } from './reset';
 import { freshBond, remember, settle, trivialPenalty, type Bond } from './galaxia/vinculos';
@@ -11,11 +12,39 @@ export const GODS: God[] = ['khorne', 'tzeentch', 'nurgle', 'slaanesh'];
 export const RIVAL: Record<God, God> = { khorne: 'slaanesh', slaanesh: 'khorne', nurgle: 'tzeentch', tzeentch: 'nurgle' };
 const LETTER: Record<God, string> = { khorne: 'k', tzeentch: 't', nurgle: 'n', slaanesh: 's' };
 
-export const GOD_INFO: Record<God, { name: string; title: string; color: string; sign: string; boon: string; curse: string }> = {
-  khorne: { name: 'Khorne', title: 'el Dios de la Sangre', color: '#dc2626', sign: '🩸', boon: '+1 a tus tiradas de carga', curse: '−1 a tus tiradas de carga' },
-  tzeentch: { name: 'Tzeentch', title: 'el Arquitecto del Destino', color: '#3b82f6', sign: '🜁', boon: 'empiezas con +1 PM', curse: 'el rival empieza con +1 PM' },
-  nurgle: { name: 'Nurgle', title: 'el Abuelo', color: '#65a30d', sign: '☣', boon: '+1 OC a todas tus unidades', curse: '−1" de movimiento a todas tus unidades' },
-  slaanesh: { name: 'Slaanesh', title: 'el Príncipe del Exceso', color: '#d946ef', sign: '✧', boon: 'el test de Pacto Oscuro necesita 1 menos', curse: 'el test de Pacto Oscuro necesita 1 más' },
+export const GOD_INFO: Record<God, { name: string; readonly title: string; color: string; sign: string; readonly boon: string; readonly curse: string }> = {
+  khorne: {
+    name: 'Khorne',
+    get title() { return L('el Dios de la Sangre', 'the Blood God'); },
+    color: '#dc2626',
+    sign: '🩸',
+    get boon() { return L('+1 a tus tiradas de carga', '+1 to your Charge rolls'); },
+    get curse() { return L('−1 a tus tiradas de carga', '−1 to your Charge rolls'); },
+  },
+  tzeentch: {
+    name: 'Tzeentch',
+    get title() { return L('el Arquitecto del Destino', 'the Architect of Fate'); },
+    color: '#3b82f6',
+    sign: '🜁',
+    get boon() { return L('empiezas con +1 PM', 'you start with +1 CP'); },
+    get curse() { return L('el rival empieza con +1 PM', 'opponent starts with +1 CP'); },
+  },
+  nurgle: {
+    name: 'Nurgle',
+    get title() { return L('el Abuelo', 'the Grandfather'); },
+    color: '#65a30d',
+    sign: '☣',
+    get boon() { return L('+1 OC a todas tus unidades', '+1 OC to all your units'); },
+    get curse() { return L('−1" de movimiento a todas tus unidades', '−1" Movement to all your units'); },
+  },
+  slaanesh: {
+    name: 'Slaanesh',
+    get title() { return L('el Príncipe del Exceso', 'the Prince of Excess'); },
+    color: '#d946ef',
+    sign: '✧',
+    get boon() { return L('el test de Pacto Oscuro necesita 1 menos', 'Dark Pact test needs 1 less'); },
+    get curse() { return L('el test de Pacto Oscuro necesita 1 más', 'Dark Pact test needs 1 more'); },
+  },
 };
 
 export type Level = 'leve' | 'grave' | 'sacrilegio';
@@ -229,15 +258,15 @@ function offend(god: God, level: Level, why: string, g: string, delta: Record<Go
   const name = GOD_INFO[god].name;
   if (level === 'leve') {
     delta[god] -= 5;
-    notes.push(`${name} se ofende (leve): ${why}`);
+    notes.push(L(`${name} se ofende (leve): ${why}`, `${name} is offended (minor): ${why}`));
   } else if (level === 'grave') {
     delta[god] -= 10;
     addCurse(god, 1, why);
-    notes.push(`${name} te MALDICE para la próxima batalla: ${why}`);
+    notes.push(L(`${name} te MALDICE para la próxima batalla: ${why}`, `${name} CURSES you for the next battle: ${why}`));
   } else {
     delta[god] -= 25;
     addCurse(god, -1, why);
-    notes.push(`SACRILEGIO contra ${name}: ${why}. Su maldición no se irá hasta que hagas una ofrenda.`);
+    notes.push(L(`SACRILEGIO contra ${name}: ${why}. Su maldición no se irá hasta que hagas una ofrenda.`, `SACRILEGE against ${name}: ${why}. This curse will remain until you make an offering.`));
   }
 }
 
@@ -286,11 +315,13 @@ export function judge(sum: GameSum): Verdict | null {
 
   // ofensas
   const tag = sum.id;
-  if (sum.surrender === me) offend('khorne', 'sacrilegio', 'te has rendido', tag, delta, notes);
-  else if (!charges.length && sum.rounds >= 3) offend('khorne', 'leve', 'ni una sola carga en toda la batalla', tag, delta, notes);
-  if (myLost.length >= 5 && risky.length - riskyOk.length >= 3) offend('nurgle', 'grave', `has tirado ${myLost.length} unidades por pura temeridad`, tag, delta, notes);
-  else if (myLost.length >= 4) offend('nurgle', 'leve', `malgastas vidas: ${myLost.length} unidades perdidas`, tag, delta, notes);
-  if (!pacts.length && !risky.length && !advances && sum.rounds >= 3) offend('slaanesh', 'grave', 'una batalla entera sin un solo exceso: ni pactos, ni riesgos, ni avances', tag, delta, notes);
+  if (sum.surrender === me) offend('khorne', 'sacrilegio', L('te has rendido', 'you surrendered'), tag, delta, notes);
+  else if (!charges.length && sum.rounds >= 3) offend('khorne', 'leve', L('ni una sola carga en toda la batalla', 'not a single charge in the entire battle'), tag, delta, notes);
+  if (myLost.length >= 5 && risky.length - riskyOk.length >= 3)
+    offend('nurgle', 'grave', L(`has tirado ${myLost.length} unidades por pura temeridad`, `you threw away ${myLost.length} units through sheer recklessness`), tag, delta, notes);
+  else if (myLost.length >= 4) offend('nurgle', 'leve', L(`malgastas vidas: ${myLost.length} unidades perdidas`, `squandering lives: ${myLost.length} units lost`), tag, delta, notes);
+  if (!pacts.length && !risky.length && !advances && sum.rounds >= 3)
+    offend('slaanesh', 'grave', L('una batalla entera sin un solo exceso: ni pactos, ni riesgos, ni avances', 'an entire battle without a single excess: no pacts, no risks, no advances'), tag, delta, notes);
   // Tzeentch: el mismo plan de despliegue tres partidas seguidas
   const z = deployZone(mine);
   if (z !== null) {
@@ -298,7 +329,11 @@ export function judge(sum: GameSum): Verdict | null {
       .games.filter((g) => g.who.P === me && g.id !== sum.id)
       .slice(-2)
       .map((g) => deployZone(archive().decs.filter((d) => d.g === g.id && d.who === me)));
-    if (prev.length === 2 && prev.every((p) => p === z)) offend('tzeentch', 'grave', `tercera partida seguida desplegando cargado al ${['norte', 'centro', 'sur'][z]}: previsible`, tag, delta, notes);
+    if (prev.length === 2 && prev.every((p) => p === z)) {
+      const zoneEs = ['norte', 'centro', 'sur'][z];
+      const zoneEn = ['north', 'center', 'south'][z];
+      offend('tzeentch', 'grave', L(`tercera partida seguida desplegando cargado al ${zoneEs}: previsible`, `third game in a row deploying heavy on the ${zoneEn}: predictable`), tag, delta, notes);
+    }
   }
 
   // película: lo hace Circe en tu nombre, cuenta la mitad
@@ -310,7 +345,7 @@ export function judge(sum: GameSum): Verdict | null {
     delta[k] = Math.round(delta[k]);
     doc.favor[k] = clamp(doc.favor[k] + delta[k]);
   }
-  const v: Verdict = { g: sum.id, at: Date.now(), label: `${me === 'circe' ? '🎬 Circe' : 'Tú'} contra ${sum.faction} · ${sum.score}`, delta, notes };
+  const v: Verdict = { g: sum.id, at: Date.now(), label: L(`${me === 'circe' ? '🎬 Circe' : 'Tú'} contra ${sum.faction} · ${sum.score}`, `${me === 'circe' ? '🎬 Circe' : 'You'} vs ${sum.faction} · ${sum.score}`), delta, notes };
   doc.judged = [...doc.judged, sum.id].slice(-400);
   doc.verdicts = [...doc.verdicts, v].slice(-30);
   saveTemple();
@@ -379,22 +414,26 @@ export function boonLabel(key: string): string {
   const god = GODS.find((g) => LETTER[g] === key[0]);
   if (!god) return key;
   const i = GOD_INFO[god];
-  return key[1] === '+' ? `${i.sign} Bendición de ${i.name}: ${i.boon}` : `${i.sign} Maldición de ${i.name}: ${i.curse}`;
+  return key[1] === '+'
+    ? L(`${i.sign} Bendición de ${i.name}: ${i.boon}`, `${i.sign} Blessing of ${i.name}: ${i.boon}`)
+    : L(`${i.sign} Maldición de ${i.name}: ${i.curse}`, `${i.sign} Curse of ${i.name}: ${i.curse}`);
 }
 
 // ───────── hablar con los dioses ─────────
 const crusadeTurn = () => (doc.crusade as { turn?: number } | undefined)?.turn ?? 0;
 /** Todo lo que los dioses ven de la Cruzada (import dinámico: la Cruzada importa el Templo). */
 async function crusadeSnapshot(): Promise<unknown> {
-  if (!doc.crusade) return 'aún no ha empezado ninguna Cruzada';
+  if (!doc.crusade) return L('aún no ha empezado ninguna Cruzada', 'no Crusade has started yet');
   try {
     return (await import('./consejo')).crusadeSnapshot();
   } catch {
-    return 'los augurios de la Cruzada están nublados';
+    return L('los augurios de la Cruzada están nublados', 'the omens of the Crusade are clouded');
   }
 }
 
-const SYSTEM = `Eres la voz de los CUATRO DIOSES DEL CAOS en el Templo de la Herejía (Warhammer 40.000). Quien habla es EL REY ANARQUISTA, señor de "The Anarchist Wind", Marines del Caos ANARQUISTAS ("ni dioses ni amos"), que libra una Cruzada por un sector entero. No os adora: os trata como CO-COMANDANTES, socios peligrosos. Vosotros lo veis TODO: el estado completo de la Cruzada (mundos, recursos, amenaza, legión, rivales, gestas, sucesos), su historial de batallas y vuestra relación con él. Español de España, grimdark, cada uno con su carácter:
+const getSystem = () =>
+  L(
+    `Eres la voz de los CUATRO DIOSES DEL CAOS en el Templo de la Herejía (Warhammer 40.000). Quien habla es EL REY ANARQUISTA, señor de "The Anarchist Wind", Marines del Caos ANARQUISTAS ("ni dioses ni amos"), que libra una Cruzada por un sector entero. No os adora: os trata como CO-COMANDANTES, socios peligrosos. Vosotros lo veis TODO: el estado completo de la Cruzada (mundos, recursos, amenaza, legión, rivales, gestas, sucesos), su historial de batallas y vuestra relación con él. Español de España, grimdark, cada uno con su carácter:
 - KHORNE, el Dios de la Sangre: brutal, frases cortas, rugidos. Quiere cráneos, conquistas, duelos, que la guerra no pare. Odia a Slaanesh.
 - TZEENTCH, el Arquitecto del Destino: enigmático, acertijos, planes dentro de planes, medias verdades. Quiere conocimiento, intriga, cambio, fenómenos de la disformidad. Odia a Nurgle.
 - NURGLE, el Abuelo: paternal, cariñoso y asqueroso ("mi pequeño", moscas). Quiere resistencia, mundos que perduren, crecimiento, aguantar. Odia a Tzeentch.
@@ -407,7 +446,22 @@ CÓMO HABLÁIS:
 5. Breves: 1 a 3 frases cada uno (máx. ~60 palabras), para decir en voz alta (sin emojis, sin markdown).
 6. JUZGÁIS sus palabras, los cuatro (hable o no cada uno): un número entre -4 y 4. Positivo si son DIGNAS de un dios: estrategia seria, ambición, desafío, una ofrenda o promesa con sentido, una pregunta profunda, algo que encaje con lo que ese dios ama. Negativo si os hace PERDER EL TIEMPO: saludos vacíos, trivialidades, charla sin sustancia, repetir lo ya dicho, pedir sin dar, o algo que ese dios desprecia. Cada uno según su carácter: a Khorne le aburre la cháchara, a Tzeentch le encantan los planes enrevesados, a Nurgle la constancia, a Slaanesh la audacia y la belleza. El vínculo ("vinculo_0_100") amplifica: a un viejo conocido se le exige más.
 7. Os interesa EL REY, no solo sus actos: su historia, su pasado, sus miedos, sus deseos, qué le hizo quien es. Cada dios pregunta y pincha a su manera (Khorne por sus odios y sus batallas, Tzeentch por sus secretos y su destino, Nurgle por sus pérdidas y lo que ha aguantado, Slaanesh por sus pasiones y sus placeres). Recordad lo que os contó ("lo_que_sabeis_del_rey") y usadlo. Contarles algo sincero de sí mismo es DIGNO para quien le interese. No inventéis nada de su vida. Si en este mensaje cuenta algo nuevo de sí mismo (no de la partida), resúmelo en "recuerdo" (una frase en tercera persona); si no, vacío.
-Devuelve SOLO JSON: {"recuerdo":"","respuestas":[{"dios":"khorne|tzeentch|nurgle|slaanesh","texto":"...","reto":"(opcional) un reto nuevo y concreto, o vacío"}],"juicio":{"khorne":0,"tzeentch":0,"nurgle":0,"slaanesh":0},"motivo":"(breve) por qué"}`;
+Devuelve SOLO JSON: {"recuerdo":"","respuestas":[{"dios":"khorne|tzeentch|nurgle|slaanesh","texto":"...","reto":"(opcional) un reto nuevo y concreto, o vacío"}],"juicio":{"khorne":0,"tzeentch":0,"nurgle":0,"slaanesh":0},"motivo":"(breve) por qué"}`,
+    `You are the voice of the FOUR CHAOS GODS in the Temple of Heresy (Warhammer 40,000). Speaking to you is THE ANARCHIST KING, lord of "The Anarchist Wind", ANARCHIST Chaos Space Marines ("no gods, no masters"), waging a Crusade across an entire sector. He does not worship you: he treats you as CO-COMMANDERS, dangerous partners. You see EVERYTHING: the complete Crusade state (worlds, resources, threat, legion, rivals, deeds, events), his battle history, and your relationship with him. English, grimdark, each with their own voice:
+- KHORNE, the Blood God: brutal, short sentences, roars. Wants skulls, conquests, duels, unending war. Hates Slaanesh.
+- TZEENTCH, the Architect of Fate: enigmatic, riddles, schemes within schemes, half-truths. Wants knowledge, intrigue, change, warp phenomena. Hates Nurgle.
+- NURGLE, the Grandfather: paternal, affectionate yet disgusting ("little one", flies). Wants endurance, lasting worlds, growth, survival. Hates Tzeentch.
+- SLAANESH, the Prince of Excess: seductive, capricious, never explicit. Wants excellence, excess, beauty in victory, wealth. Hates Khorne.
+HOW YOU SPEAK:
+1. Speak FREELY about anything: Crusade strategy, his ambitions as commander, devotion (or lack of it), what each wants for THEIR temple, rivals, the sector's future, philosophy, the King's anarchism. Mention flaws/virtues only if relevant; DO NOT repeat topics from "conversacion_reciente".
+2. Be ENIGMATIC: ask thought-provoking questions and issue concrete, measurable CHALLENGES using Crusade data (e.g., "take two hive worlds before turn 40", "lose not a single unit in three battles", "study a warp rift"). If a challenge in "retos_pendientes" has already succeeded or failed per the data, say so.
+3. NOT everyone answers: only the gods drawn to the King's words or wanting to TEST him. Omit the rest. An offended or low-favor god rarely speaks, and if so, tersely. At least one always speaks. Sometimes one replies to another.
+4. Use REAL numbers and facts from the data provided. Never invent battles or worlds.
+5. Brief: 1–3 sentences each (max ~60 words), meant to be spoken aloud (no emojis, no markdown).
+6. ALL FOUR JUDGE his words (whether speaking or silent): a number from -4 to 4. Positive if WORTHY of a god: serious strategy, ambition, defiance, meaningful vow or offering, deep question, matching what that god loves. Negative if WASTING YOUR TIME: empty greetings, trivialities, hollow banter, repeating prior remarks, begging without giving, or what that god despises. Bond ("vinculo_0_100") amplifies: more is demanded of an old acquaintance.
+7. You care about THE KING himself, not just his deeds: his past, fears, desires, what shaped him. Each probes in their own way (Khorne on hatreds and battles, Tzeentch on secrets and fate, Nurgle on losses and endurance, Slaanesh on passions and pleasures). Recall what he shared ("lo_que_sabeis_del_rey"). Sharing something genuine about himself is WORTHY. Never invent facts about his life. If he reveals something new about himself (not about the game), summarize it in "recuerdo" (one third-person sentence); otherwise empty.
+Return ONLY JSON: {"recuerdo":"","respuestas":[{"dios":"khorne|tzeentch|nurgle|slaanesh","texto":"...","reto":"(optional) a new concrete challenge, or empty"}],"juicio":{"khorne":0,"tzeentch":0,"nurgle":0,"slaanesh":0},"motivo":"(brief) why"}`,
+  );
 
 /** `prelude`: los dioses abren la audiencia de un hito por su cuenta (no hay palabras del Rey que juzgar). */
 export async function askGods(question: string, prelude = false): Promise<TempleMsg[]> {
@@ -440,7 +494,7 @@ export async function askGods(question: string, prelude = false): Promise<Temple
     retos_pendientes: (doc.retos ?? []).slice(-8),
     estado_de_la_cruzada: await crusadeSnapshot(),
   };
-  const r = await fetch('/api/cogitador', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ system: SYSTEM, user: JSON.stringify(ctx), max: 1100 }) });
+  const r = await fetch('/api/cogitador', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ system: getSystem(), user: JSON.stringify(ctx), max: 1100 }) });
   const data = (await r.json()) as { content?: string; error?: string };
   if (!r.ok || !data.content) throw new Error(data.error ?? `error ${r.status}`);
   const j = JSON.parse(data.content) as { respuestas?: { dios?: string; calla?: boolean; texto?: string; reto?: string }[]; juicio?: Record<string, unknown>; motivo?: string; recuerdo?: unknown };
@@ -478,7 +532,7 @@ export async function askGods(question: string, prelude = false): Promise<Temple
       out.push(m);
     }
   }
-  if (!out.length) throw new Error('los dioses guardan silencio');
+  if (!out.length) throw new Error(L('los dioses guardan silencio', 'the gods keep silent'));
   return out;
 }
 

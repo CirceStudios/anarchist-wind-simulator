@@ -4,21 +4,25 @@ import { useMemo, useState } from 'react';
 import { CATALOGO, costeUnidad, cuantas, equipar, etiquetaES, FACCION_NOMBRE, fichasDe } from '../data/catalogo/catalogo';
 import { DESTACAMENTOS, destacamento, dpLista, FORMATOS, mejoras, puedeLlevar, puntosLista, validarLista, type Formato, type Lista, type UnidadLista } from '../data/catalogo/listas';
 import type { Eleccion, Faccion, Ficha, Rol } from '../data/catalogo/tipos';
+import { L } from '../i18n';
 import { MINI_PHOTOS } from '../tutorial/TutorialBoard';
 import { borrarLista, cargarListas, desdeBase, duplicarLista, guardarLista, listaVacia } from './listasGuardadas';
 
 const ROL: Record<Rol, string> = {
-  character: 'Personajes',
-  epic: 'Personajes épicos',
-  battleline: 'Línea de batalla',
-  infantry: 'Infantería',
-  mounted: 'Montados',
-  vehicle: 'Vehículos',
-  monster: 'Monstruos',
-  transport: 'Transportes',
+  get character() { return L('Personajes', 'Characters'); },
+  get epic() { return L('Personajes épicos', 'Epic Heroes'); },
+  get battleline() { return L('Línea de batalla', 'Battleline'); },
+  get infantry() { return L('Infantería', 'Infantry'); },
+  get mounted() { return L('Montados', 'Mounted'); },
+  get vehicle() { return L('Vehículos', 'Vehicles'); },
+  get monster() { return L('Monstruos', 'Monsters'); },
+  get transport() { return L('Transportes', 'Transports'); },
 };
 const ORDEN: Rol[] = ['character', 'epic', 'battleline', 'infantry', 'mounted', 'monster', 'vehicle', 'transport'];
-const LADO: Record<Faccion, string> = { csm: 'Caos · tu banda o la de Circe', sm: 'Space Marines · el ejército del Cogitador' };
+const LADO: Record<Faccion, string> = {
+  get csm() { return L('Caos · tu banda o la de Circe', 'Chaos · your warband or Circe’s'); },
+  get sm() { return L('Space Marines · el ejército del Cogitador', 'Space Marines · the Cogitator’s army'); },
+};
 
 const btn = 'rounded-lg border border-white/15 px-2.5 py-1 text-sm text-slate-200 hover:bg-white/10 disabled:opacity-40';
 const on = (b: boolean) => (b ? 'border-red-500 bg-red-950/60 font-bold text-red-100' : 'border-white/10 text-slate-300 hover:bg-white/5');
@@ -53,13 +57,13 @@ function Perfil({ f, u }: { f: Ficha; u?: UnidadLista }) {
         <div>
           <div className="font-display text-lg font-bold uppercase text-red-300">{f.name}</div>
           <div className="text-slate-400">
-            {ROL[f.role]} · {f.sizes.map((x) => `${x.models} mini${x.models > 1 ? 's' : ''}: ${x.points} pts`).join(' · ')} · peana {f.ovalMm ? f.ovalMm.join('×') : f.baseMm} mm
+            {ROL[f.role]} · {f.sizes.map((x) => `${x.models} ${L(`mini${x.models > 1 ? 's' : ''}`, `model${x.models > 1 ? 's' : ''}`)}: ${x.points} pts`).join(' · ')} · {L('peana', 'base')} {f.ovalMm ? f.ovalMm.join('×') : f.baseMm} mm
           </div>
         </div>
       </div>
       <table className="mb-2 w-full border border-white/10">
         <thead className="bg-red-950/40 text-red-200">
-          <tr>{['M', 'R', 'Sv', 'Inv', 'FNP', 'H', 'L', 'CO'].map((h) => <th key={h} className={cell}>{h}</th>)}</tr>
+          <tr>{['M', L('R', 'T'), 'Sv', 'Inv', 'FNP', L('H', 'W'), L('L', 'Ld'), L('CO', 'OC')].map((h) => <th key={h} className={cell}>{h}</th>)}</tr>
         </thead>
         <tbody>
           <tr className="text-slate-100">
@@ -77,8 +81,8 @@ function Perfil({ f, u }: { f: Ficha; u?: UnidadLista }) {
       <table className="mb-2 w-full border border-white/10">
         <thead className="bg-red-950/40 text-red-200">
           <tr>
-            <th className="px-1.5 text-left">Arma{u ? ' (con este equipo)' : ''}</th>
-            {['×', 'Alc', 'A', 'HA', 'F', 'FP', 'D'].map((h) => <th key={h} className={cell}>{h}</th>)}
+            <th className="px-1.5 text-left">{L('Arma', 'Weapon')}{u ? L(' (con este equipo)', ' (with this wargear)') : ''}</th>
+            {['×', L('Alc', 'Rng'), 'A', L('HA', 'Skill'), L('F', 'S'), L('FP', 'AP'), 'D'].map((h) => <th key={h} className={cell}>{h}</th>)}
           </tr>
         </thead>
         <tbody>
@@ -89,7 +93,7 @@ function Perfil({ f, u }: { f: Ficha; u?: UnidadLista }) {
                 {(w.abilities.length > 0 || w.notes) && <div className="text-[10px] text-amber-300/80">{[...w.abilities, w.notes].filter(Boolean).join(' · ').replace(/_/g, ' ')}</div>}
               </td>
               <td className={cell}>{w.countInUnit}</td>
-              <td className={cell}>{w.type === 'MELEE' ? 'CaC' : `${w.rangeInches}"`}</td>
+              <td className={cell}>{w.type === 'MELEE' ? L('CaC', 'Melee') : `${w.rangeInches}"`}</td>
               <td className={cell}>{dice(w.attacks)}</td>
               <td className={cell}>{w.skill ? `${w.skill}+` : 'N/A'}</td>
               <td className={cell}>{w.strength}</td>
@@ -106,7 +110,7 @@ function Perfil({ f, u }: { f: Ficha; u?: UnidadLista }) {
           {f.keywords.join(', ')}
         </div>
       )}
-      {f.leads && <div className="mb-1 text-[11px] text-emerald-300/80">Puede unirse a: {f.leads.map((x) => CATALOGO[x]?.name ?? x).join(', ')}</div>}
+      {f.leads && <div className="mb-1 text-[11px] text-emerald-300/80">{L('Puede unirse a:', 'Can lead:')} {f.leads.map((x) => CATALOGO[x]?.name ?? x).join(', ')}</div>}
       <ul className="space-y-1">
         {f.rules.map(([n, t]) => (
           <li key={n}>
@@ -115,7 +119,7 @@ function Perfil({ f, u }: { f: Ficha; u?: UnidadLista }) {
         ))}
       </ul>
       <a href={f.source} target="_blank" rel="noreferrer" className="mt-1 inline-block text-[10px] text-slate-500 underline">
-        Ficha en Wahapedia
+        {L('Ficha en Wahapedia', 'Wahapedia Datasheet')}
       </a>
     </div>
   );
@@ -138,22 +142,22 @@ function Equipo({ f, u, set }: { f: Ficha; u: UnidadLista; set: (picks: Eleccion
           <div key={c.id} className="text-xs">
             <div className="flex items-center gap-2">
               <span className="flex-1 text-slate-300">
-                {etiquetaES(c.label)}
+                {L(etiquetaES(c.label), c.label)}
                 <span className="text-slate-500">
                   {' '}
-                  · hasta {max}
-                  {c.points ? ` · +${c.points} pts c/u` : ''}
+                  · {L('hasta', 'up to')} {max}
+                  {c.points ? ` · +${c.points} pts ${L('c/u', 'each')}` : ''}
                 </span>
               </span>
               {(!one || c.gives.length === 1) && mine.length === 0 ? (
                 <button className={btn} onClick={() => set([...u.picks, { option: c.id, ...(one ? { weapon: c.gives[0] } : {}), models: 1 }])}>
-                  + tomar
+                  {L('+ tomar', '+ take')}
                 </button>
               ) : (
                 one &&
                 total < max && (
                   <button className={btn} onClick={() => set([...u.picks, { option: c.id, weapon: c.gives[0], models: 1 }])}>
-                    + arma
+                    {L('+ arma', '+ weapon')}
                   </button>
                 )
               )}
@@ -174,13 +178,13 @@ function Equipo({ f, u, set }: { f: Ficha; u: UnidadLista; set: (picks: Eleccion
                 <button className={btn} disabled={p.models <= 1} onClick={() => set(u.picks.map((x, j) => (j === i ? { ...x, models: x.models - 1 } : x)))}>
                   −
                 </button>
-                <span className="w-14 text-center">
-                  {p.models} mini{p.models > 1 ? 's' : ''}
+                <span className="w-16 text-center">
+                  {p.models} {L(`mini${p.models > 1 ? 's' : ''}`, `model${p.models > 1 ? 's' : ''}`)}
                 </span>
                 <button className={btn} disabled={total >= max} onClick={() => set(u.picks.map((x, j) => (j === i ? { ...x, models: x.models + 1 } : x)))}>
                   +
                 </button>
-                <button className={btn} onClick={() => set(u.picks.filter((_, j) => j !== i))} title="Quitar esta opción">
+                <button className={btn} onClick={() => set(u.picks.filter((_, j) => j !== i))} title={L('Quitar esta opción', 'Remove this option')}>
                   ✕
                 </button>
               </div>
@@ -196,7 +200,7 @@ export function ArmyBuilder({ initial, onClose }: { initial?: Lista; onClose: (s
   const [lists, setLists] = useState<Lista[]>(cargarListas);
   const [l, setL] = useState<Lista>(() => initial ?? lists[0] ?? listaVacia('csm'));
   const [dirty, setDirty] = useState(false);
-  const [view, setView] = useState<string | null>(null); // ficha que se ve en detalle
+  const [view, setView] = useState<string | null>(null);
   const [viewUid, setViewUid] = useState<string | null>(null);
   const [filtro, setFiltro] = useState('');
 
@@ -228,7 +232,7 @@ export function ArmyBuilder({ initial, onClose }: { initial?: Lista; onClose: (s
     setDirty(false);
   };
   const open = (n: Lista) => {
-    if (dirty && !confirm('Hay cambios sin guardar en esta lista. ¿Descartarlos?')) return;
+    if (dirty && !confirm(L('Hay cambios sin guardar en esta lista. ¿Descartarlos?', 'You have unsaved changes in this list. Discard them?'))) return;
     setL(n);
     setDirty(false);
     setView(null);
@@ -244,7 +248,7 @@ export function ArmyBuilder({ initial, onClose }: { initial?: Lista; onClose: (s
     <div className="fixed inset-0 z-[80] flex flex-col bg-[#0d0607] text-slate-100">
       {/* cabecera */}
       <div className="flex flex-wrap items-center gap-3 border-b border-red-900/50 bg-black/60 px-4 py-2">
-        <div className="font-display text-xl font-bold uppercase tracking-wider text-red-400">🛠 Creador de ejércitos</div>
+        <div className="font-display text-xl font-bold uppercase tracking-wider text-red-400">{L('🛠 Creador de ejércitos', '🛠 Army Builder')}</div>
         <input value={l.name} onChange={(e) => upd({ ...l, name: e.target.value })} className="min-w-[14rem] flex-1 rounded border border-white/15 bg-black px-2 py-1 font-display text-lg" />
         <div className="flex gap-1">
           {(Object.keys(FORMATOS) as unknown as Formato[]).map((k) => (
@@ -254,16 +258,16 @@ export function ArmyBuilder({ initial, onClose }: { initial?: Lista; onClose: (s
           ))}
         </div>
         <button onClick={save} disabled={!dirty} className="rounded-lg bg-red-600 px-4 py-1.5 font-bold text-white hover:bg-red-500 disabled:opacity-40">
-          💾 Guardar
+          {L('💾 Guardar', '💾 Save')}
         </button>
         <button
           onClick={() => {
-            if (dirty && !confirm('Hay cambios sin guardar. ¿Salir sin guardarlos?')) return;
+            if (dirty && !confirm(L('Hay cambios sin guardar. ¿Salir sin guardarlos?', 'Unsaved changes. Exit without saving?'))) return;
             onClose(dirty ? undefined : lists.find((x) => x.id === l.id));
           }}
           className={btn}
         >
-          ✕ Cerrar
+          {L('✕ Cerrar', '✕ Close')}
         </button>
       </div>
       {/* barra de puntos */}
@@ -275,17 +279,17 @@ export function ArmyBuilder({ initial, onClose }: { initial?: Lista; onClose: (s
         <span className={`font-mono font-bold ${pts > l.format ? 'text-red-400' : 'text-slate-100'}`}>
           {pts} / {l.format} pts
         </span>
-        <span className="font-mono text-slate-400" title="Con un solo destacamento no cuentan los DP; con varios, no pueden pasar del límite del formato">
-          {l.detachments.length > 1 ? `${dpLista(l)} / ${fmt.dp} DP` : `1 destacamento · ${dpLista(l)} DP`}
+        <span className="font-mono text-slate-400" title={L('Con un solo destacamento no cuentan los DP; con varios, no pueden pasar del límite del formato', 'With a single detachment DP do not count; with multiple, cannot exceed format limit')}>
+          {l.detachments.length > 1 ? `${dpLista(l)} / ${fmt.dp} DP` : L(`1 destacamento · ${dpLista(l)} DP`, `1 detachment · ${dpLista(l)} DP`)}
         </span>
-        <span className={errores.length ? 'text-amber-300' : 'text-emerald-300'}>{errores.length ? `⚠ ${errores.length} problema${errores.length > 1 ? 's' : ''}` : '✔ Lista válida'}</span>
+        <span className={errores.length ? 'text-amber-300' : 'text-emerald-300'}>{errores.length ? `⚠ ${errores.length} ${L(`problema${errores.length > 1 ? 's' : ''}`, `issue${errores.length > 1 ? 's' : ''}`)}` : L('✔ Lista válida', '✔ Valid list')}</span>
       </div>
 
       <div className="grid min-h-0 flex-1 grid-cols-[15rem_1fr_24rem] gap-0">
         {/* izquierda: mis listas y catálogo */}
         <div className="flex min-h-0 flex-col border-r border-white/5">
           <div className="border-b border-white/5 p-2">
-            <div className="mb-1 text-xs font-bold uppercase tracking-wider text-slate-400">Mis listas</div>
+            <div className="mb-1 text-xs font-bold uppercase tracking-wider text-slate-400">{L('Mis listas', 'My Lists')}</div>
             <div className="max-h-40 space-y-1 overflow-y-auto">
               {lists.map((x) => (
                 <div key={x.id} className={`flex items-center gap-1 rounded border px-1.5 py-1 text-xs ${on(x.id === l.id)}`}>
@@ -293,42 +297,42 @@ export function ArmyBuilder({ initial, onClose }: { initial?: Lista; onClose: (s
                     {x.faction === 'csm' ? '☠' : '⚜'} {x.name}
                     <span className="text-slate-500"> · {puntosLista(x)}</span>
                   </button>
-                  <button onClick={() => open(duplicarLista(x))} title="Duplicar" className="px-1 hover:text-white">
+                  <button onClick={() => open(duplicarLista(x))} title={L('Duplicar', 'Duplicate')} className="px-1 hover:text-white">
                     ⧉
                   </button>
                   <button
                     onClick={() => {
-                      if (!confirm(`¿Borrar «${x.name}»?`)) return;
+                      if (!confirm(L(`¿Borrar «${x.name}»?`, `Delete "${x.name}"?`))) return;
                       setLists(borrarLista(x.id));
                       if (x.id === l.id) setDirty(true);
                     }}
-                    title="Borrar"
+                    title={L('Borrar', 'Delete')}
                     className="px-1 hover:text-red-400"
                   >
                     🗑
                   </button>
                 </div>
               ))}
-              {!lists.length && <div className="text-xs text-slate-500">Aún no has guardado ninguna.</div>}
+              {!lists.length && <div className="text-xs text-slate-500">{L('Aún no has guardado ninguna.', 'No saved lists yet.')}</div>}
             </div>
             <div className="mt-1.5 flex flex-wrap gap-1">
               <button className={btn} onClick={() => open(listaVacia('csm'))}>
-                + Caos
+                {L('+ Caos', '+ Chaos')}
               </button>
               <button className={btn} onClick={() => open(listaVacia('sm'))}>
                 + Marines
               </button>
-              <button className={btn} onClick={() => open(desdeBase('circe'))} title="Copia de tu Anarchist Wind para retocarla">
-                Copiar mi Anarchist Wind
+              <button className={btn} onClick={() => open(desdeBase('circe'))} title={L('Copia de tu Anarchist Wind para retocarla', 'Copy of your Anarchist Wind to customize')}>
+                {L('Copiar mi Anarchist Wind', 'Copy Anarchist Wind')}
               </button>
-              <button className={btn} onClick={() => open(desdeBase('cogitador'))} title="Copia de la lista base del Cogitador">
-                Copiar la del Cogitador
+              <button className={btn} onClick={() => open(desdeBase('cogitador'))} title={L('Copia de la lista base del Cogitador', "Copy of the Cogitator's base list")}>
+                {L('Copiar la del Cogitador', "Copy Cogitator's")}
               </button>
             </div>
           </div>
           <div className="p-2 pb-1">
-            <div className="mb-1 text-xs font-bold uppercase tracking-wider text-slate-400">Catálogo · {LADO[l.faction]}</div>
-            <input value={filtro} onChange={(e) => setFiltro(e.target.value)} placeholder="Buscar ficha…" className="w-full rounded border border-white/15 bg-black px-2 py-1 text-sm" />
+            <div className="mb-1 text-xs font-bold uppercase tracking-wider text-slate-400">{L('Catálogo', 'Catalog')} · {LADO[l.faction]}</div>
+            <input value={filtro} onChange={(e) => setFiltro(e.target.value)} placeholder={L('Buscar ficha…', 'Search datasheet…')} className="w-full rounded border border-white/15 bg-black px-2 py-1 text-sm" />
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
             {ORDEN.map((r) => {
@@ -354,7 +358,7 @@ export function ArmyBuilder({ initial, onClose }: { initial?: Lista; onClose: (s
                           {n > 0 && <span className="text-red-300"> ×{n}</span>}
                         </button>
                         <span className="text-slate-500">{f.sizes[0].points}</span>
-                        <button onClick={() => add(f)} className="rounded border border-red-500/50 px-1.5 font-bold text-red-300 hover:bg-red-900/50" title="Añadir a la lista">
+                        <button onClick={() => add(f)} className="rounded border border-red-500/50 px-1.5 font-bold text-red-300 hover:bg-red-900/50" title={L('Añadir a la lista', 'Add to list')}>
                           +
                         </button>
                       </div>
@@ -369,7 +373,7 @@ export function ArmyBuilder({ initial, onClose }: { initial?: Lista; onClose: (s
         {/* centro: la lista */}
         <div className="min-h-0 overflow-y-auto p-3">
           <div className="mb-3 rounded-lg border border-white/10 bg-black/30 p-2">
-            <div className="mb-1 text-xs font-bold uppercase tracking-wider text-slate-400">Destacamentos (los que el motor sabe jugar)</div>
+            <div className="mb-1 text-xs font-bold uppercase tracking-wider text-slate-400">{L('Destacamentos (los que el motor sabe jugar)', 'Detachments (engine-supported)')}</div>
             <div className="flex flex-wrap gap-1.5">
               {DESTACAMENTOS[l.faction].map((id) => {
                 const d = destacamento(l.faction, id)!;
@@ -381,7 +385,7 @@ export function ArmyBuilder({ initial, onClose }: { initial?: Lista; onClose: (s
               })}
             </div>
           </div>
-          {!l.units.length && <div className="rounded-lg border border-dashed border-white/15 p-6 text-center text-slate-400">Añade fichas desde el catálogo con «+».</div>}
+          {!l.units.length && <div className="rounded-lg border border-dashed border-white/15 p-6 text-center text-slate-400">{L('Añade fichas desde el catálogo con «+».', 'Add datasheets from the catalog using "+".')}</div>}
           <div className="space-y-2">
             {l.units.map((u) => {
               const f = CATALOGO[u.ficha];
@@ -407,7 +411,7 @@ export function ArmyBuilder({ initial, onClose }: { initial?: Lista; onClose: (s
                     </button>
                     {joinedBy.length > 0 && <span className="text-xs text-emerald-300">+ {joinedBy.join(' + ')}</span>}
                     <span className="ml-auto font-mono text-sm text-slate-200">{cost} pts</span>
-                    <button onClick={() => remove(u.uid)} className={btn} title="Quitar de la lista">
+                    <button onClick={() => remove(u.uid)} className={btn} title={L('Quitar de la lista', 'Remove from list')}>
                       🗑
                     </button>
                   </div>
@@ -415,7 +419,7 @@ export function ArmyBuilder({ initial, onClose }: { initial?: Lista; onClose: (s
                     {f.sizes.length > 1 &&
                       f.sizes.map((s) => (
                         <button key={s.models} onClick={() => updUnit(u.uid, { models: s.models, picks: [] })} className={`rounded border px-2 py-0.5 ${on(u.models === s.models)}`}>
-                          {s.models} minis · {s.points}
+                          {s.models} {L('minis', 'models')} · {s.points}
                         </button>
                       ))}
                     {isChar && (
@@ -426,22 +430,22 @@ export function ArmyBuilder({ initial, onClose }: { initial?: Lista; onClose: (s
                           onChange={() => upd({ ...l, units: l.units.map((x) => ({ ...x, warlord: x.uid === u.uid })) })}
                           className="accent-red-600"
                         />
-                        👑 Señor de la Guerra
+                        {L('👑 Señor de la Guerra', '👑 Warlord')}
                       </label>
                     )}
                     {f.leads && (
                       <select value={u.joins ?? ''} onChange={(e) => updUnit(u.uid, { joins: e.target.value || undefined })} className="rounded border border-white/15 bg-black px-1.5 py-0.5">
-                        <option value="">Va por su cuenta</option>
+                        <option value="">{L('Va por su cuenta', 'Solo (unattached)')}</option>
                         {hosts.map((h) => (
                           <option key={h.uid} value={h.uid}>
-                            Se une a {CATALOGO[h.ficha].name} ({h.uid})
+                            {L(`Se une a ${CATALOGO[h.ficha].name} (${h.uid})`, `Leads ${CATALOGO[h.ficha].name} (${h.uid})`)}
                           </option>
                         ))}
                       </select>
                     )}
                     {isChar && enh.length > 0 && (
                       <select value={u.enhancement ?? ''} onChange={(e) => updUnit(u.uid, { enhancement: e.target.value || undefined })} className="rounded border border-white/15 bg-black px-1.5 py-0.5">
-                        <option value="">Sin mejora</option>
+                        <option value="">{L('Sin mejora', 'No Enhancement')}</option>
                         {enh.map((m) => (
                           <option key={m.id} value={m.id} title={m.text}>
                             {m.name} (+{m.points})
@@ -462,7 +466,7 @@ export function ArmyBuilder({ initial, onClose }: { initial?: Lista; onClose: (s
         <div className="min-h-0 overflow-y-auto border-l border-white/5 p-3">
           {errores.length > 0 && (
             <div className="mb-3 rounded-lg border border-amber-500/40 bg-amber-950/20 p-2 text-xs text-amber-200">
-              <div className="mb-1 font-bold uppercase tracking-wider">Antes de jugarla</div>
+              <div className="mb-1 font-bold uppercase tracking-wider">{L('Antes de jugarla', 'Before playing')}</div>
               <ul className="list-disc space-y-0.5 pl-4">
                 {errores.map((e, i) => (
                   <li key={i}>{e}</li>
@@ -474,14 +478,14 @@ export function ArmyBuilder({ initial, onClose }: { initial?: Lista; onClose: (s
             <Perfil f={vf} u={vu} />
           ) : (
             <div className="text-sm text-slate-400">
-              Pulsa el nombre de una ficha para ver su perfil, sus armas y sus reglas.
+              {L('Pulsa el nombre de una ficha para ver su perfil, sus armas y sus reglas.', 'Click any datasheet name to inspect its profile, weapons, and rules.')}
               {ms.length > 0 && (
                 <div className="mt-3">
-                  <div className="mb-1 text-xs font-bold uppercase tracking-wider text-slate-400">Mejoras disponibles</div>
+                  <div className="mb-1 text-xs font-bold uppercase tracking-wider text-slate-400">{L('Mejoras disponibles', 'Available Enhancements')}</div>
                   <ul className="space-y-1 text-xs">
                     {ms.map((m) => (
                       <li key={m.id}>
-                        <span className="font-bold text-red-200">{m.name}</span> <span className="text-slate-500">({m.points} pts{m.only ? `, solo ${m.only}` : ''})</span>: {m.text}
+                        <span className="font-bold text-red-200">{m.name}</span> <span className="text-slate-500">({m.points} pts{m.only ? `, ${L('solo', 'only')} ${m.only}` : ''})</span>: {m.text}
                       </li>
                     ))}
                   </ul>

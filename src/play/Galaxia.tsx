@@ -1,6 +1,7 @@
 // 🌌 La Gran Cruzada: el mapa galáctico (zoom y desplazamiento, niebla de guerra, rutas con su nivel de alarma) y,
 // al pulsar un sistema, su mapa táctico orbital con la estrella, planetas, cinturones, estaciones y anomalías.
-import { ALLY_KIND, allyFleets, allyFleetsAt } from './galaxia/llama';
+import { ALLY_KIND, allyFleets, allyFleetsAt, llamaName } from './galaxia/llama';
+import { getLang, L, useLang } from '../i18n';
 import {
   autoOk,
   buildRelay,
@@ -129,7 +130,7 @@ import IntroCruzada from './IntroCruzada';
 import EmpireoPanel from './EmpireoPanel';
 import ComunicadorPanel from './ComunicadorPanel';
 import { BOARD_EDGE, FORMATION_INFO, TIER_INFO } from './galaxia/batallas';
-import { CLUES_NEED, en, enAnarchist, ENCLAVE, enFound, PIR_MODS, PIRATE_GOD, scanBlock, scanTrail } from './galaxia/enclave';
+import { CLUES_NEED, en, enAnarchist, enclaveName, enFound, PIR_MODS, pirateGod, scanBlock, scanTrail } from './galaxia/enclave';
 import { claim, pasosState } from './galaxia/pasos';
 import { PRIMARIES } from './missions';
 import {
@@ -416,7 +417,7 @@ function GalaxyMap({
             opacity={0.32}
             style={{ pointerEvents: 'none', letterSpacing: 6 * k, fontFamily: 'var(--font-display)', textTransform: 'uppercase' }}
           >
-            Sector {sc.name}
+            {L('Sector', 'Sector')} {sc.name}
           </text>
         ))}
       {/* territorios: la unión de las áreas de influencia de cada facción (sistemas, corredores por sus rutas y los
@@ -545,7 +546,10 @@ function GalaxyMap({
               return (
                 <g transform={`translate(${s.x + r + 6 * m} ${s.y - r - 2 * m})`}>
                   <title>
-                    {`🔮 Anomalías disformes en ${s.name}:\n${[...phen.map((b) => `${PHENOMENA[b.phenomenon!].name ?? b.name} (fenómeno)`), ...spots.map((b) => `${b.name} (anomalía detectada: centro disforme posible)`)].join('\n')}`}
+                    {L(
+                      `🔮 Anomalías disformes en ${s.name}:\n${[...phen.map((b) => `${PHENOMENA[b.phenomenon!].name ?? b.name} (fenómeno)`), ...spots.map((b) => `${b.name} (anomalía detectada: centro disforme posible)`)].join('\n')}`,
+                      `🔮 Warp anomalies in ${s.name}:\n${[...phen.map((b) => `${PHENOMENA[b.phenomenon!].name ?? b.name} (phenomenon)`), ...spots.map((b) => `${b.name} (anomaly detected: possible warp center)`)].join('\n')}`,
+                    )}
                   </title>
                   <circle r={6 * m} fill="#3b0764" stroke="#c084fc" strokeWidth={1 * k} />
                   <text y={3 * m} fontSize={8 * m} textAnchor="middle">
@@ -559,14 +563,20 @@ function GalaxyMap({
               return p ? (
                 <text x={s.x + r + 2} y={s.y - r} fontSize={11 * Math.max(0.6, k)} opacity={probeHere(g, p) ? 1 : 0.45}>
                   {probeHere(g, p) ? '📡' : '⏳'}
-                  <title>{probeHere(g, p) ? (p.scanned ? 'Sonda vigilando (sistema sondeado)' : 'Sonda sondeando el sistema') : `Sonda en camino: llega en ${(p.arrive ?? 0) - g.turn} turnos`}</title>
+                  <title>
+                    {probeHere(g, p)
+                      ? p.scanned
+                        ? L('Sonda vigilando (sistema sondeado)', 'Probe watching (system scanned)')
+                        : L('Sonda sondeando el sistema', 'Probe scanning system')
+                      : L(`Sonda en camino: llega en ${(p.arrive ?? 0) - g.turn} turnos`, `Probe en route: arrives in ${(p.arrive ?? 0) - g.turn} turns`)}
+                  </title>
                 </text>
               ) : null;
             })()}
             {(() => {
               const site = knownSite(g, s.id);
-              const L = lg(g);
-              const icons = `${site ? (site.kind === 'ruinas' ? '🏺' : '🌀') : ''}${L.posts[s.id] ? '🛰' : ''}${L.watch[s.id] ? '🗼' : ''}${live && (own === 'anarquia' || L.posts[s.id] || L.watch[s.id]) && piracy(g, s.id) > 0 ? '☠' : ''}`;
+              const lgG = lg(g);
+              const icons = `${site ? (site.kind === 'ruinas' ? '🏺' : '🌀') : ''}${lgG.posts[s.id] ? '🛰' : ''}${lgG.watch[s.id] ? '🗼' : ''}${live && (own === 'anarquia' || lgG.posts[s.id] || lgG.watch[s.id]) && piracy(g, s.id) > 0 ? '☠' : ''}`;
               return icons ? (
                 <text x={s.x - r - 2} y={s.y + r + 9 * Math.max(0.6, k)} fontSize={10 * Math.max(0.6, k)} textAnchor="end" style={{ pointerEvents: 'none' }}>
                   {icons}
@@ -587,7 +597,12 @@ function GalaxyMap({
             )}
             {own === 'libre' && garrisonOf(g, s.id) > 0 && (
               <g>
-                <title>{`☠ Piratas atrincherados en ${s.name}: guarnición ${garrisonOf(g, s.id)}. Asáltalo con escuadras para limpiarlo.`}</title>
+                <title>
+                  {L(
+                    `☠ Piratas atrincherados en ${s.name}: guarnición ${garrisonOf(g, s.id)}. Asáltalo con escuadras para limpiarlo.`,
+                    `☠ Entrenched pirates in ${s.name}: garrison ${garrisonOf(g, s.id)}. Assault with squads to clear it.`,
+                  )}
+                </title>
                 <text x={s.x + r + 2} y={s.y + r + 9 * Math.max(0.6, k)} fontSize={9 * Math.max(0.6, k)} fill="#e9d5ff">
                   ☠{garrisonOf(g, s.id)}
                 </text>
@@ -595,7 +610,12 @@ function GalaxyMap({
             )}
             {live && rivalRebel(g, s.id) && (
               <g>
-                <title>{`🔥 ${s.name} está sublevado contra su señor: no le paga nada y, si nadie lo aplaca, se independizará. Si linda con tus mundos, los rebeldes te abrirán las puertas.`}</title>
+                <title>
+                  {L(
+                    `🔥 ${s.name} está sublevado contra su señor: no le paga nada y, si nadie lo aplaca, se independizará. Si linda con tus mundos, los rebeldes te abrirán las puertas.`,
+                    `🔥 ${s.name} is in rebellion against its overlord: it pays nothing and, if unchecked, will break free. If it borders your worlds, the rebels will open the gates to you.`,
+                  )}
+                </title>
                 <text x={s.x - r - 4} y={s.y - r + 2} fontSize={13 * Math.max(0.6, k)} textAnchor="end">
                   🔥
                 </text>
@@ -620,7 +640,7 @@ function GalaxyMap({
           const m = Math.max(0.6, k);
           return (
             <g key={`sum${f.id}`} opacity={f.id === fleetSel ? 1 : 0.8}>
-              <title>{`🚚 Ruta de suministro ${gal.byId[a].name} ⇄ ${gal.byId[b].name} · convoy ${f.name}${f.wait ? `\n⏸ ${f.wait}` : ''}`}</title>
+              <title>{L(`🚚 Ruta de suministro ${gal.byId[a].name} ⇄ ${gal.byId[b].name} · convoy ${f.name}${f.wait ? `\n⏸ ${f.wait}` : ''}`, `🚚 Supply route ${gal.byId[a].name} ⇄ ${gal.byId[b].name} · convoy ${f.name}${f.wait ? `\n⏸ ${f.wait}` : ''}`)}</title>
               <polyline points={route.map((v) => `${v.x},${v.y}`).join(' ')} fill="none" stroke="#38bdf8" strokeWidth={3.5 * k} strokeLinejoin="round" opacity={0.75} />
               <polyline points={route.map((v) => `${v.x},${v.y}`).join(' ')} fill="none" stroke="#e0f2fe" strokeWidth={0.8 * k} strokeDasharray={`${2 * k} ${6 * k}`} />
               <circle cx={mid.x} cy={mid.y} r={7 * m} fill="#082f49" stroke="#38bdf8" strokeWidth={1 * k} />
@@ -655,13 +675,18 @@ function GalaxyMap({
           const ax = enAnarchist(g);
           return (
             <g>
-              <title>{`☠ ${ENCLAVE} · ${PIRATE_GOD}, el Dios Pirata${ax ? '\n🏴 Enclave anarquista: es tuyo.' : '\nNegocia con él en el Comunicador.'}`}</title>
+              <title>
+                {L(
+                  `☠ ${enclaveName()} · ${pirateGod()}, el Dios Pirata${ax ? '\n🏴 Enclave anarquista: es tuyo.' : '\nNegocia con él en el Comunicador.'}`,
+                  `☠ ${enclaveName()} · ${pirateGod()}, the Pirate God${ax ? '\n🏴 Anarchist enclave: it is yours.' : '\nNegotiate with him in the Comms panel.'}`,
+                )}
+              </title>
               <circle cx={sy.x} cy={sy.y} r={16 * m} fill="none" stroke={ax ? '#ef4444' : '#facc15'} strokeWidth={2 * k} strokeDasharray={`${4 * k} ${3 * k}`} />
               <text x={sy.x} y={sy.y - 18 * m} fontSize={15 * m} textAnchor="middle" style={{ pointerEvents: 'none' }}>
                 🏴‍☠️
               </text>
               <text x={sy.x} y={sy.y + 27 * m} fontSize={9 * m} fontWeight="bold" textAnchor="middle" fill={ax ? '#fca5a5' : '#fde68a'} style={{ pointerEvents: 'none' }}>
-                {ENCLAVE}
+                {enclaveName()}
               </text>
             </g>
           );
@@ -683,8 +708,14 @@ function GalaxyMap({
             <g key={p.id}>
               <title>
                 {ally
-                  ? `🏴 ${PATROL_NAME[p.fac]} en ${sy.name} · fuerza ${p.str}\nNavegan para ti desde que ${ENCLAVE} es anarquista.`
-                  : `☠ ${PATROL_NAME[p.fac]} en ${sy.name} · amenaza ${p.str}\nPara abordarlos: escuadras a bordo y al menos ${p.fac === 'piratas' || p.fac === 'libre' ? p.str : BOARD_EDGE * p.str} de Armada (superioridad). Al llegar, tu flota los traba un turno para que ordenes el abordaje.${p.held ? '\n🪝 Trabados por tu flota: ¡abórdalos ya!' : ''}`}
+                  ? L(
+                      `🏴 ${PATROL_NAME[p.fac]} en ${sy.name} · fuerza ${p.str}\nNavegan para ti desde que ${enclaveName()} es anarquista.`,
+                      `🏴 ${PATROL_NAME[p.fac]} in ${sy.name} · strength ${p.str}\nThey sail for you since ${enclaveName()} became anarchist.`,
+                    )
+                  : L(
+                      `☠ ${PATROL_NAME[p.fac]} en ${sy.name} · amenaza ${p.str}\nPara abordarlos: escuadras a bordo y al menos ${p.fac === 'piratas' || p.fac === 'libre' ? p.str : BOARD_EDGE * p.str} de Armada (superioridad). Al llegar, tu flota los traba un turno para que ordenes el abordaje.${p.held ? '\n🪝 Trabados por tu flota: ¡abórdalos ya!' : ''}`,
+                      `☠ ${PATROL_NAME[p.fac]} in ${sy.name} · threat ${p.str}\nTo board them: squads aboard and at least ${p.fac === 'piratas' || p.fac === 'libre' ? p.str : BOARD_EDGE * p.str} Fleet Power (superiority). On arrival, your fleet pins them for a turn so you can order the boarding.${p.held ? '\n🪝 Pinned by your fleet: board them now!' : ''}`,
+                    )}
               </title>
               <line x1={x} y1={y} x2={cx} y2={cy} stroke={ally ? '#ef4444' : '#c084fc'} strokeOpacity={0.5} strokeWidth={1 * k} />
               <circle cx={cx} cy={cy} r={9 * m} fill={ally ? '#1a0505' : '#14051f'} stroke={ally ? '#ef4444' : '#c084fc'} strokeWidth={1.6 * k} />
@@ -701,9 +732,12 @@ function GalaxyMap({
         // flotas rivales (fase D2): varias en un sistema se ponen en fila; las civiles van en círculo con su icono
         const here = patrols.filter((q) => q.at === p.at && q.fac !== 'piratas' && q.fac !== 'libre');
         const ox = x - here.indexOf(p) * 14 * Math.max(0.6, k);
-        const tip = `${PATROL_NAME[p.fac]} · ${fleetDesc(p)}${p.civil ? '' : ` · fuerza ${p.str}`}${p.dest ? ` → ${gal.byId[p.dest].name}` : ''}${
+        const tip = `${PATROL_NAME[p.fac]} · ${fleetDesc(p)}${p.civil ? '' : L(` · fuerza ${p.str}`, ` · strength ${p.str}`)}${p.dest ? ` → ${gal.byId[p.dest].name}` : ''}${
           p.civil
-            ? `\nSi va sola y desprotegida, abórdala (en guerra, con naves de guerra o escuadras; acaba el turno en su sistema): ${p.civil === 'colonia' ? 'la nave colonia pasa a la causa' : 'el carguero pasa a la causa y saqueas su carga'}. Con escolta, vence antes a la escolta.`
+            ? L(
+                `\nSi va sola y desprotegida, abórdala (en guerra, con naves de guerra o escuadras; acaba el turno en su sistema): ${p.civil === 'colonia' ? 'la nave colonia pasa a la causa' : 'el carguero pasa a la causa y saqueas su carga'}. Con escolta, vence antes a la escolta.`,
+                `\nIf alone and unescorted, board it (at war, with warships or squads; end the turn in its system): ${p.civil === 'colonia' ? 'the colony ship joins the cause' : 'the freighter joins the cause and you loot its cargo'}. If escorted, defeat the escort first.`,
+              )
             : ''
         }`;
         if (p.civil)
@@ -747,7 +781,7 @@ function GalaxyMap({
             </text>
             {labels && idx === 0 && (
               <text x={x} y={y + r + 8 * Math.max(0.55, k)} fontSize={7 * Math.max(0.55, k)} textAnchor="start" fill="#fdba74">
-                {here.map((o) => ALLY_KIND[o.kind].sign).join('')} Llama Negra
+                {here.map((o) => ALLY_KIND[o.kind].sign).join('')} {llamaName()}
               </text>
             )}
           </g>
@@ -789,7 +823,7 @@ function GalaxyMap({
             )}
             {(isSel || (labels && !crowd) || (labels && idx === 0)) && (
               <text y={-R - 7 * m} fontSize={9 * Math.max(0.55, k)} textAnchor="middle" fill="#fde68a" style={{ pointerEvents: 'none' }}>
-                {crowd && !isSel ? `${parked.length} flotas` : f.name}
+                {crowd && !isSel ? L(`${parked.length} flotas`, `${parked.length} fleets`) : f.name}
                 {(!crowd || isSel) && shipCount(f) > 1 ? ` ×${shipCount(f)}` : ''}
               </text>
             )}
@@ -814,14 +848,14 @@ function GalaxyMap({
         const n = jobs.length + works.length + yq.length;
         if (!n) return null;
         const tip = [
-          ...jobs.map((j) => `${INST[j.k].sign} ${INST[j.k].name}${j.lvl > 1 ? ` nv ${j.lvl}` : ''} · ${jobWaiting(g, j) ? 'en cola' : `${j.left} t`}`),
-          ...works.map((w) => `🏗 ${w.kind === 'avanzada' ? 'Puesto de avanzada' : w.kind === 'puesto' ? 'Puesto de investigación' : 'Atalaya'} · ${w.left} t`),
-          ...yq.map((b, i) => `⚓ ${SHIPS[b.cls].name} · ${i < (fl(g).yards[s.id]?.lvl ?? 1) ? `${b.left} t` : 'en cola'}`),
+          ...jobs.map((j) => `${INST[j.k].sign} ${INST[j.k].name}${j.lvl > 1 ? ` ${L('nv', 'lv')} ${j.lvl}` : ''} · ${jobWaiting(g, j) ? L('en cola', 'queued') : `${j.left} t`}`),
+          ...works.map((w) => `🏗 ${w.kind === 'avanzada' ? L('Puesto de avanzada', 'Outpost') : w.kind === 'puesto' ? L('Puesto de investigación', 'Research post') : L('Atalaya', 'Watchtower')} · ${w.left} t`),
+          ...yq.map((b, i) => `⚓ ${SHIPS[b.cls].name} · ${i < (fl(g).yards[s.id]?.lvl ?? 1) ? `${b.left} t` : L('en cola', 'queued')}`),
         ].join('\n');
         const m = Math.max(0.6, k);
         return (
           <g key={`obra${s.id}`} transform={`translate(${s.x - r - 3 * m} ${s.y - r - 3 * m})`}>
-            <title>{`Obras en ${s.name}:\n${tip}`}</title>
+            <title>{L(`Obras en ${s.name}:\n${tip}`, `Works in ${s.name}:\n${tip}`)}</title>
             <circle r={6.5 * m} fill="#451a03" stroke="#f59e0b" strokeWidth={1 * k} />
             <text y={3 * m} fontSize={8 * m} textAnchor="middle">
               ⚒
@@ -1044,33 +1078,47 @@ function BodyCard({ g, s, b }: { g: GState; s: Sys; b: Body }) {
           <div className="font-bold text-amber-200">{b.name}</div>
           <div className="text-slate-400">
             {b.kind === 'anomalia'
-              ? 'Fenómeno de la disformidad'
+              ? L('Fenómeno de la disformidad', 'Warp phenomenon')
               : b.kind === 'asteroides'
-                ? 'Cinturón de asteroides'
+                ? L('Cinturón de asteroides', 'Asteroid belt')
                 : b.kind === 'estacion'
-                  ? 'Estación abandonada'
-                  : `${PLANET_TYPES[b.type!].name}${b.moons ? ` · ${b.moons} luna${b.moons > 1 ? 's' : ''}` : ''}`}
-            {b.kind === 'planeta' && (habitable(b) ? <span className="text-emerald-300"> · habitable</span> : <span className="text-amber-300"> · inhóspito</span>)}
+                  ? L('Estación abandonada', 'Abandoned station')
+                  : `${PLANET_TYPES[b.type!].name}${b.moons ? ` · ${b.moons} ${L(`luna${b.moons > 1 ? 's' : ''}`, `moon${b.moons > 1 ? 's' : ''}`)}` : ''}`}
+            {b.kind === 'planeta' && (habitable(b) ? <span className="text-emerald-300"> · {L('habitable', 'habitable')}</span> : <span className="text-amber-300"> · {L('inhóspito', 'inhospitable')}</span>)}
           </div>
         </div>
       </div>
       {b.kind === 'anomalia' ? (
         <div className="text-fuchsia-200">{PHENOMENA[b.phenomenon!].text}</div>
       ) : !isSurveyed(g, s.id) ? (
-        <div className="text-slate-400">❔ Sin prospectar: manda una sonda o una nave científica para conocer sus recursos, si hay anomalías disformes y qué se puede construir.</div>
+        <div className="text-slate-400">
+          {L(
+            '❔ Sin prospectar: manda una sonda o una nave científica para conocer sus recursos, si hay anomalías disformes y qué se puede construir.',
+            '❔ Unsurveyed: send a probe or science ship to reveal its resources, warp anomalies, and buildable sites.',
+          )}
+        </div>
       ) : (
         <div className="grid grid-cols-2 gap-x-3">
-          <div>⛏ Minerales{bar(b.minerals, '#a8a29e')}</div>
-          <div>💧 Agua{bar(b.water, '#38bdf8')}</div>
-          <div>🪙 Oro{bar(b.gold, '#facc15')}</div>
-          <div>💎 Diamantes{bar(b.diamonds, '#67e8f9')}</div>
-          {b.kind === 'planeta' && <div>🌱 Habitable{bar(b.habit, '#84cc16')}</div>}
-          {b.pop > 0 && <div>👥 {b.pop >= 1000 ? `${(b.pop / 1000).toFixed(1)} mil millones` : `${b.pop} millones`}</div>}
+          <div>⛏ {L('Minerales', 'Minerals')}{bar(b.minerals, '#a8a29e')}</div>
+          <div>💧 {L('Agua', 'Water')}{bar(b.water, '#38bdf8')}</div>
+          <div>🪙 {L('Oro', 'Gold')}{bar(b.gold, '#facc15')}</div>
+          <div>💎 {L('Diamantes', 'Diamonds')}{bar(b.diamonds, '#67e8f9')}</div>
+          {b.kind === 'planeta' && <div>🌱 {L('Habitable', 'Habit.')}{bar(b.habit, '#84cc16')}</div>}
+          {b.pop > 0 && <div>👥 {b.pop >= 1000 ? L(`${(b.pop / 1000).toFixed(1)} mil millones`, `${(b.pop / 1000).toFixed(1)} billion`) : L(`${b.pop} millones`, `${b.pop} million`)}</div>}
         </div>
       )}
-      {warpSpot(g, s.id, b) && <div className="text-fuchsia-300">🔮 Anomalía disforme detectada: se puede levantar un centro de investigación disforme.</div>}
+      {warpSpot(g, s.id, b) && (
+        <div className="text-fuchsia-300">
+          {L('🔮 Anomalía disforme detectada: se puede levantar un centro de investigación disforme.', '🔮 Warp anomaly detected: a warp research center can be built here.')}
+        </div>
+      )}
       {isSurveyed(g, s.id) && inhospito(b) && (
-        <div className="text-[11px] text-slate-400">Inhóspito: no se puede colonizar. Solo estaciones mineras, prospección y logística, con una nave de construcción en órbita.</div>
+        <div className="text-[11px] text-slate-400">
+          {L(
+            'Inhóspito: no se puede colonizar. Solo estaciones mineras, prospección y logística, con una nave de construcción en órbita.',
+            'Inhospitable: cannot be colonized. Only mining stations, survey, and logistics, with a construction ship in orbit.',
+          )}
+        </div>
       )}
       {mine && <SlotGrid g={g} s={s} b={b} have={have} setMsg={setMsg} />}
       {msg && <div className="text-[11px] text-emerald-200">{msg}</div>}
@@ -1090,27 +1138,30 @@ function SlotGrid({ g, s, b, have, setMsg }: { g: GState; s: Sys; b: Body; have:
   const own = hasOwnInfra(g, s.id, b.id);
   const order = (k: InstKind, slot?: number) => {
     const r = build(s.id, b.id, k, slot);
-    const ok = !r || r.startsWith('Encargado');
+    const ok = !r || r.startsWith('Encargado') || r.startsWith('Ordered');
     sfx.click(ok ? 'build' : 'deny');
-    setMsg(r ?? `⚒ Encargado: ${INST[k].name}. Mira la cola de obras arriba (⚒).`);
+    setMsg(r ?? L(`⚒ Encargado: ${INST[k].name}. Mira la cola de obras arriba (⚒).`, `⚒ Ordered: ${INST[k].name}. Check the construction queue above (⚒).`));
     if (ok) setPick(false);
   };
   return (
     <div className="space-y-1 border-t border-white/10 pt-1">
       <div className="flex items-center text-[11px] text-slate-400">
-        Huecos {have.length + fresh.length}/{slots}
+        {L('Huecos', 'Slots')} {have.length + fresh.length}/{slots}
         {jobs.length > 1 && (
-          <span className="ml-1 text-amber-300" title="Cada planeta levanta un solo edificio a la vez">
-            · 1 obra a la vez ({jobs.length - 1} en cola)
+          <span className="ml-1 text-amber-300" title={L('Cada planeta levanta un solo edificio a la vez', 'Each planet builds one structure at a time')}>
+            {L(`· 1 obra a la vez (${jobs.length - 1} en cola)`, `· 1 build at a time (${jobs.length - 1} queued)`)}
           </span>
         )}
         {own ? (
-          <span className="ml-auto text-emerald-300" title="Los mundos con colonia construyen con su propia infraestructura">
-            🏙 infraestructura propia: no necesita nave
+          <span className="ml-auto text-emerald-300" title={L('Los mundos con colonia construyen con su propia infraestructura', 'Colonized worlds build using their own infrastructure')}>
+            {L('🏙 infraestructura propia: no necesita nave', '🏙 own infrastructure: no ship needed')}
           </span>
         ) : (
           <span className={`ml-auto ${builders ? 'text-emerald-300' : 'text-amber-300'}`}>
-            🏗 {builders ? `${builders} nave${builders > 1 ? 's' : ''} de construcción en órbita` : 'sin nave de construcción en órbita: las obras no avanzan'}
+            🏗{' '}
+            {builders
+              ? L(`${builders} nave${builders > 1 ? 's' : ''} de construcción en órbita`, `${builders} construction ship${builders > 1 ? 's' : ''} in orbit`)
+              : L('sin nave de construcción en órbita: las obras no avanzan', 'no construction ship in orbit: builds will wait')}
           </span>
         )}
       </div>
@@ -1119,19 +1170,19 @@ function SlotGrid({ g, s, b, have, setMsg }: { g: GState; s: Sys; b: Body; have:
           const job = jobs.find((j) => j.slot === idx);
           const why = buildBlock(g, s.id, b, i.k, idx);
           const d = INST[i.k];
-          const prod = i.k === 'laboratorio' || d.research ? `+${(d.research ?? 2) * i.lvl} 🔮` : d.moral ? `+${d.moral * i.lvl} moral` : resText(d.out(b, i.lvl));
+          const prod = i.k === 'laboratorio' || d.research ? `+${(d.research ?? 2) * i.lvl} 🔮` : d.moral ? `+${d.moral * i.lvl} ${L('moral', 'morale')}` : resText(d.out(b, i.lvl));
           return (
-            <div key={idx} className="group relative rounded border border-emerald-700/50 bg-emerald-950/40 p-1 text-center" title={`${d.name} · nivel ${i.lvl}/${maxLvl(i.k)}\n${d.text}\n${prod}`}>
+            <div key={idx} className="group relative rounded border border-emerald-700/50 bg-emerald-950/40 p-1 text-center" title={`${d.name} · ${L('nivel', 'level')} ${i.lvl}/${maxLvl(i.k)}\n${d.text}\n${prod}`}>
               <Foto dir="edificios" k={i.k} sign={<span className="text-[16px]">{d.sign}</span>} name={d.name} className="mx-auto h-9 w-full" />
               <div className="truncate text-[9px] text-emerald-100">{d.name}</div>
-              <div className="text-[9px] text-slate-400">nv {i.lvl}</div>
+              <div className="text-[9px] text-slate-400">{L('nv', 'lv')} {i.lvl}</div>
               {job ? (
-                <div className="text-[9px] text-amber-300">{jobWaiting(g, job) ? `🕒 en cola #${jobPlace(g, job)}` : `⏳ ${job.left}t`}</div>
+                <div className="text-[9px] text-amber-300">{jobWaiting(g, job) ? `🕒 ${L('en cola', 'queued')} #${jobPlace(g, job)}` : `⏳ ${job.left}t`}</div>
               ) : i.lvl < maxLvl(i.k) ? (
                 <>
                   <button
                     disabled={!!why}
-                    title={why ?? `Mejorar a nivel ${i.lvl + 1}: ${bagText(levelCost(d, i.lvl + 1))}`}
+                    title={why ?? L(`Mejorar a nivel ${i.lvl + 1}: ${bagText(levelCost(d, i.lvl + 1))}`, `Upgrade to level ${i.lvl + 1}: ${bagText(levelCost(d, i.lvl + 1))}`)}
                     onClick={() => order(i.k, idx)}
                     className="mt-0.5 w-full rounded bg-emerald-800/60 text-[9px] hover:bg-emerald-700 disabled:opacity-30"
                   >
@@ -1139,20 +1190,20 @@ function SlotGrid({ g, s, b, have, setMsg }: { g: GState; s: Sys; b: Body; have:
                   </button>
                   {!!why && s.id !== galaxy(g).home && !buildBlock(g, s.id, b, i.k, idx, true) && (
                     <button
-                      onClick={() => setMsg(requestBuild(s.id, b.id, i.k, idx) ?? `📦 Pedido por convoy: ${bagText(levelCost(d, i.lvl + 1))} para mejorar ${d.name}.`)}
-                      title="Pedir por convoy los materiales de la mejora"
+                      onClick={() => setMsg(requestBuild(s.id, b.id, i.k, idx) ?? L(`📦 Pedido por convoy: ${bagText(levelCost(d, i.lvl + 1))} para mejorar ${d.name}.`, `📦 Requested by convoy: ${bagText(levelCost(d, i.lvl + 1))} to upgrade ${d.name}.`))}
+                      title={L('Pedir por convoy los materiales de la mejora', 'Request upgrade materials by convoy')}
                       className="mt-0.5 w-full rounded border border-sky-600/50 text-[9px] text-sky-200 hover:bg-sky-900/40"
                     >
-                      📦 pedir
+                      📦 {L('pedir', 'request')}
                     </button>
                   )}
                 </>
               ) : (
-                <div className="text-[9px] text-emerald-400">máx</div>
+                <div className="text-[9px] text-emerald-400">{L('máx', 'max')}</div>
               )}
               <button
-                onClick={() => (demolish(s.id, b.id, idx), setMsg('Desmantelado: los trabajadores vuelven.'))}
-                title="Desmantelar (recuperas los trabajadores)"
+                onClick={() => (demolish(s.id, b.id, idx), setMsg(L('Desmantelado: los trabajadores vuelven.', 'Dismantled: workers return.')))}
+                title={L('Desmantelar (recuperas los trabajadores)', 'Dismantle (workers are refunded)')}
                 className="absolute right-0.5 top-0 hidden text-[9px] text-slate-500 hover:text-red-300 group-hover:block"
               >
                 ✕
@@ -1161,10 +1212,10 @@ function SlotGrid({ g, s, b, have, setMsg }: { g: GState; s: Sys; b: Body; have:
           );
         })}
         {fresh.map((j) => (
-          <div key={j.id} className="rounded border border-amber-600/50 bg-amber-950/30 p-1 text-center" title={`${INST[j.k].name}: en obras`}>
+          <div key={j.id} className="rounded border border-amber-600/50 bg-amber-950/30 p-1 text-center" title={L(`${INST[j.k].name}: en obras`, `${INST[j.k].name}: under construction`)}>
             <Foto dir="edificios" k={j.k} sign={<span className="text-[16px]">{INST[j.k].sign}</span>} name={INST[j.k].name} className="mx-auto h-9 w-full opacity-60" />
             <div className="truncate text-[9px] text-amber-100">{INST[j.k].name}</div>
-            <div className="text-[9px] text-amber-300">{jobWaiting(g, j) ? `🕒 en cola #${jobPlace(g, j)}` : `⏳ ${j.left}/${j.total}t`}</div>
+            <div className="text-[9px] text-amber-300">{jobWaiting(g, j) ? `🕒 ${L('en cola', 'queued')} #${jobPlace(g, j)}` : `⏳ ${j.left}/${j.total}t`}</div>
           </div>
         ))}
         {Array.from({ length: free }, (_, i) => (
@@ -1173,7 +1224,7 @@ function SlotGrid({ g, s, b, have, setMsg }: { g: GState; s: Sys; b: Body; have:
             data-tour={i === 0 ? 'hueco' : undefined}
             onClick={() => setPick(!pick)}
             className={`flex min-h-[54px] items-center justify-center rounded border border-dashed text-[18px] ${pick ? 'border-red-400 bg-red-950/40 text-red-200' : 'border-white/20 text-slate-500 hover:border-red-400/60 hover:text-red-200'}`}
-            title="Hueco libre: pulsa para elegir qué construir"
+            title={L('Hueco libre: pulsa para elegir qué construir', 'Empty slot: click to choose what to build')}
           >
             ＋
           </button>
@@ -1181,7 +1232,7 @@ function SlotGrid({ g, s, b, have, setMsg }: { g: GState; s: Sys; b: Body; have:
       </div>
       {pick && (
         <div className="max-h-64 space-y-1 overflow-y-auto rounded border border-red-800/50 bg-black/60 p-1.5">
-          <div className="text-[10px] uppercase tracking-wider text-red-300">¿Qué levantas en este hueco?</div>
+          <div className="text-[10px] uppercase tracking-wider text-red-300">{L('¿Qué levantas en este hueco?', 'What will you build in this slot?')}</div>
           {(Object.keys(CAT_NAME) as (keyof typeof CAT_NAME)[]).map((cat) => {
             const ks = opts.filter((k) => INST[k].cat === cat);
             if (!ks.length) return null;
@@ -1198,7 +1249,7 @@ function SlotGrid({ g, s, b, have, setMsg }: { g: GState; s: Sys; b: Body; have:
                         <button
                           disabled={!!why}
                           onClick={() => order(k)}
-                          title={`${d.text}\nCoste: ${bagText(levelCost(d, 1))} · ${fmt(d.labor)} 👥 · ${buildTurns(g, s.id, 1)} turnos${why ? `\n✗ ${why}` : ''}`}
+                          title={`${d.text}\n${L('Coste', 'Cost')}: ${bagText(levelCost(d, 1))} · ${fmt(d.labor)} 👥 · ${buildTurns(g, s.id, 1)} ${L('turnos', 'turns')}${why ? `\n✗ ${why}` : ''}`}
                           className="flex items-center gap-1 rounded border border-emerald-600/40 bg-emerald-950/40 py-0.5 pl-0.5 pr-1.5 text-[11px] text-emerald-100 hover:bg-emerald-900/60 disabled:opacity-35"
                         >
                           <Foto dir="edificios" k={k} sign={<span className="text-[12px]">{d.sign}</span>} name={d.name} className="h-6 w-6" label={false} /> {d.name}
@@ -1208,9 +1259,15 @@ function SlotGrid({ g, s, b, have, setMsg }: { g: GState; s: Sys; b: Body; have:
                             onClick={() => {
                               const r = requestBuild(s.id, b.id, k);
                               sfx.click(r ? 'deny' : 'build');
-                              setMsg(r ?? `📦 Pedido: los convoyes de ${s.name} traerán ${bagText(levelCost(d, 1))} para ${d.name}. Cuando lleguen, encárgala.`);
+                              setMsg(
+                                r ??
+                                  L(
+                                    `📦 Pedido: los convoyes de ${s.name} traerán ${bagText(levelCost(d, 1))} para ${d.name}. Cuando lleguen, encárgala.`,
+                                    `📦 Requested: convoys to ${s.name} will bring ${bagText(levelCost(d, 1))} for ${d.name}. Order it once delivered.`,
+                                  ),
+                              );
                             }}
-                            title={`Faltan materiales aquí: pídelos por convoy (${bagText(levelCost(d, 1))})`}
+                            title={L(`Faltan materiales aquí: pídelos por convoy (${bagText(levelCost(d, 1))})`, `Missing materials here: request them by convoy (${bagText(levelCost(d, 1))})`)}
                             className="ml-0.5 rounded border border-sky-600/50 px-1 text-[11px] text-sky-200 hover:bg-sky-900/40"
                           >
                             📦
@@ -1234,10 +1291,10 @@ function SlotGrid({ g, s, b, have, setMsg }: { g: GState; s: Sys; b: Body; have:
 function Arrows({ onUp, onDown }: { onUp: () => void; onDown: () => void }) {
   return (
     <span className="flex flex-col text-[9px] leading-none text-slate-400">
-      <button onClick={onUp} title="Subir prioridad" className="hover:text-amber-200">
+      <button onClick={onUp} title={L('Subir prioridad', 'Move up priority')} className="hover:text-amber-200">
         ▲
       </button>
-      <button onClick={onDown} title="Bajar prioridad" className="hover:text-amber-200">
+      <button onClick={onDown} title={L('Bajar prioridad', 'Move down priority')} className="hover:text-amber-200">
         ▼
       </button>
     </span>
@@ -1259,7 +1316,7 @@ function ResourceBar({ g, onSys }: { g: GState; onSys: (id: string) => void }) {
     const n = until - g.turn;
     return (
       <span className={`whitespace-nowrap font-mono text-[11px] ${n <= 3 ? 'text-red-400' : n <= 8 ? 'text-amber-300' : 'text-slate-300'}`}>
-        {n <= 0 ? 'último turno' : `${n} turno${n > 1 ? 's' : ''}`}
+        {n <= 0 ? L('último turno', 'final turn') : L(`${n} turno${n > 1 ? 's' : ''}`, `${n} turn${n > 1 ? 's' : ''}`)}
       </span>
     );
   };
@@ -1281,7 +1338,10 @@ function ResourceBar({ g, onSys }: { g: GState; onSys: (id: string) => void }) {
           <span
             key={k}
             className="flex shrink-0 items-center gap-1 whitespace-nowrap"
-            title={`${GRES_INFO[k].name}${k === 'oro' ? ' (tesoro común)' : ' en Roca Negra'}: ${fmt(g.res[k] ?? 0)}\nPor turno: ${net >= 0 ? '+' : ''}${fmt(net)}${k === 'oro' && econ.upkeep ? `\n  (producción ${fmt(net + econ.upkeep)} − sueldos y mantenimiento ${fmt(econ.upkeep)}: lo ajusta el presupuesto del Gobierno)` : ''}${stuck ? `\nEn los almacenes de tus otros sectores: ${fmt(stuck)}` : ''}`}
+            title={L(
+              `${GRES_INFO[k].name}${k === 'oro' ? ' (tesoro común)' : ' en Roca Negra'}: ${fmt(g.res[k] ?? 0)}\nPor turno: ${net >= 0 ? '+' : ''}${fmt(net)}${k === 'oro' && econ.upkeep ? `\n  (producción ${fmt(net + econ.upkeep)} − sueldos y mantenimiento ${fmt(econ.upkeep)}: lo ajusta el presupuesto del Gobierno)` : ''}${stuck ? `\nEn los almacenes de tus otros sectores: ${fmt(stuck)}` : ''}`,
+              `${GRES_INFO[k].name}${k === 'oro' ? ' (shared treasury)' : ' at Black Rock'}: ${fmt(g.res[k] ?? 0)}\nPer turn: ${net >= 0 ? '+' : ''}${fmt(net)}${k === 'oro' && econ.upkeep ? `\n  (output ${fmt(net + econ.upkeep)} − salaries & upkeep ${fmt(econ.upkeep)}: adjusted by Government budget)` : ''}${stuck ? `\nIn your other sectors' stockpiles: ${fmt(stuck)}` : ''}`,
+            )}
           >
             <Foto dir="recursos" k={k} sign={<span>{GRES_INFO[k].sign}</span>} name={GRES_INFO[k].name} className="h-4 w-4" icon />
             <b className="font-mono" style={{ color: GRES_INFO[k].color }}>
@@ -1294,34 +1354,43 @@ function ResourceBar({ g, onSys }: { g: GState; onSys: (id: string) => void }) {
       })}
       <span
         className="shrink-0 whitespace-nowrap"
-        title={`Mano de obra libre ${fmt(econ.laborFree)} · trabajando ${fmt(econ.laborUsed)} · +${fmt(econ.workers)} por turno\nPoblación de tus mundos: ${pop} millones`}
+        title={L(
+          `Mano de obra libre ${fmt(econ.laborFree)} · trabajando ${fmt(econ.laborUsed)} · +${fmt(econ.workers)} por turno\nPoblación de tus mundos: ${pop} millones`,
+          `Free labor ${fmt(econ.laborFree)} · working ${fmt(econ.laborUsed)} · +${fmt(econ.workers)} per turn\nPopulation of your worlds: ${pop} million`,
+        )}
       >
         👥 <b className="font-mono text-slate-100">{fmt(econ.laborFree)}</b> <span className="text-[10px] text-emerald-400">+{fmt(econ.workers)}</span>
       </span>
-      <span className="shrink-0 whitespace-nowrap" title={`Respeto al Rey: más respeto, más producción de tus gobernadores. Gasto en oro por turno: ${fmt(pol(g).upkeep?.total ?? 0)}`}>
+      <span
+        className="shrink-0 whitespace-nowrap"
+        title={L(
+          `Respeto al Rey: más respeto, más producción de tus gobernadores. Gasto en oro por turno: ${fmt(pol(g).upkeep?.total ?? 0)}`,
+          `King's Respect: higher respect boosts your governors' output. Gold spent per turn: ${fmt(pol(g).upkeep?.total ?? 0)}`,
+        )}
+      >
         👑 <b className={`font-mono ${pol(g).respect >= 60 ? 'text-emerald-300' : pol(g).respect < 30 ? 'text-red-400' : 'text-amber-200'}`}>{pol(g).respect}</b>
       </span>
-      <span className="shrink-0 whitespace-nowrap" title="Amenaza: cuánto te busca el Imperio">
+      <span className="shrink-0 whitespace-nowrap" title={L('Amenaza: cuánto te busca el Imperio', 'Threat: how actively the Imperium hunts you')}>
         🚨 <b className="font-mono text-red-300">{g.threat}</b>
       </span>
       <button
         onClick={() => (setOpenM(!openM), setOpen(false))}
         data-tour="misiones-bar"
-        title="Misiones del gremio, agendas de los gobernadores (lealtad de cada sector) y exigencias de los sindicatos"
+        title={L('Misiones del gremio, agendas de los gobernadores (lealtad de cada sector) y exigencias de los sindicatos', 'Guild missions, governor agendas (each sector’s loyalty), and syndicate demands')}
         className={`ml-auto shrink-0 whitespace-nowrap rounded px-2 py-0.5 font-bold ${urgent ? 'text-red-300 hover:bg-red-950/50' : mis.length + dem.length ? 'text-amber-200 hover:bg-amber-950/50' : 'text-slate-500 hover:bg-white/5'}`}
       >
-        📜 Misiones {mis.length + dem.length + govPend} ▾
+        📜 {L('Misiones', 'Missions')} {mis.length + dem.length + govPend} ▾
       </button>
       {openM &&
         createPortal(
           <div className="fixed right-2 top-[84px] z-[260] max-h-[60vh] w-[min(440px,95vw)] overflow-y-auto rounded-lg border border-amber-700/50 bg-[#0D0607] p-2 shadow-2xl">
             <div className="mb-1 flex items-center font-display text-[13px] font-bold uppercase tracking-wider text-amber-300">
-              📜 Misiones activas
+              📜 {L('Misiones activas', 'Active missions')}
               <button onClick={() => setOpenM(false)} className="ml-auto text-slate-500 hover:text-white">
                 ✕
               </button>
             </div>
-            {!mis.length && <div className="text-[12px] text-slate-400">Ninguna misión del gremio en marcha.</div>}
+            {!mis.length && <div className="text-[12px] text-slate-400">{L('Ninguna misión del gremio en marcha.', 'No guild missions active.')}</div>}
             {mis.map((m) => (
               <div key={m.id} className="mb-1 rounded border border-white/10 bg-white/[0.03] px-2 py-1 text-[12px]">
                 <div className="flex items-center gap-2">
@@ -1335,15 +1404,15 @@ function ResourceBar({ g, onSys }: { g: GState; onSys: (id: string) => void }) {
                 </div>
                 <div className="text-[11px] text-slate-400">{m.text}</div>
                 <div className="text-[11px] text-slate-500">
-                  {m.guild} · recompensa: <span className="text-emerald-300">{bagText(m.reward)}</span>
+                  {m.guild} · {L('recompensa', 'reward')}: <span className="text-emerald-300">{bagText(m.reward)}</span>
                 </div>
               </div>
             ))}
             {govs.length > 0 && (
               <div className="mb-1 mt-2 font-display text-[12px] font-bold uppercase tracking-wider text-sky-300">
-                🏛 Agendas de los gobernadores{' '}
+                🏛 {L('Agendas de los gobernadores', 'Governor agendas')}{' '}
                 <span className="normal-case text-slate-500">
-                  ({govs.filter(([, v]) => v.ok).length}/{govs.length} cumplidas)
+                  ({govs.filter(([, v]) => v.ok).length}/{govs.length} {L('cumplidas', 'met')})
                 </span>
               </div>
             )}
@@ -1354,17 +1423,17 @@ function ResourceBar({ g, onSys }: { g: GState; onSys: (id: string) => void }) {
                     {AGENDA[gv.agenda].sign} {AGENDA[gv.agenda].name} <span className="font-normal text-slate-400">· {galaxy(g).byId[sys].name}</span>
                   </button>
                   <span className={`whitespace-nowrap font-mono text-[11px] ${gv.rebel !== undefined ? 'text-red-300' : gv.ok ? 'text-emerald-300' : 'text-amber-300'}`}>
-                    {gv.rebel !== undefined ? '🔥 rebelión' : gv.ok ? '✓ cumplida' : '✗ pendiente'}
+                    {gv.rebel !== undefined ? L('🔥 rebelión', '🔥 rebellion') : gv.ok ? L('✓ cumplida', '✓ met') : L('✗ pendiente', '✗ pending')}
                   </span>
                 </div>
                 <div className="text-[11px] text-slate-400">{AGENDA[gv.agenda].text}</div>
                 <div className="text-[11px] text-slate-500">
-                  {gv.name} · lealtad <b className={gv.loyalty >= 55 ? 'text-emerald-300' : gv.loyalty < 20 ? 'text-red-400' : 'text-amber-200'}>{gv.loyalty}</b>{' '}
-                  {gv.ok ? '▲ sube cada turno' : '▼ baja cada turno'}
+                  {gv.name} · {L('lealtad', 'loyalty')} <b className={gv.loyalty >= 55 ? 'text-emerald-300' : gv.loyalty < 20 ? 'text-red-400' : 'text-amber-200'}>{gv.loyalty}</b>{' '}
+                  {gv.ok ? L('▲ sube cada turno', '▲ rises each turn') : L('▼ baja cada turno', '▼ falls each turn')}
                 </div>
               </div>
             ))}
-            {dem.length > 0 && <div className="mb-1 mt-2 font-display text-[12px] font-bold uppercase tracking-wider text-red-300">⛓ Exigencias de los sindicatos</div>}
+            {dem.length > 0 && <div className="mb-1 mt-2 font-display text-[12px] font-bold uppercase tracking-wider text-red-300">⛓ {L('Exigencias de los sindicatos', 'Syndicate demands')}</div>}
             {dem.map((d) => (
               <div key={d.id} className="mb-1 flex items-center gap-2 rounded border border-red-900/40 bg-red-950/20 px-2 py-1 text-[12px]">
                 <span className="flex-1">
@@ -1373,7 +1442,7 @@ function ResourceBar({ g, onSys }: { g: GState; onSys: (id: string) => void }) {
                 {left(d.until)}
               </div>
             ))}
-            <div className="mt-1 text-[10px] text-slate-500">Más detalles en ⚖ Gobierno → Misiones y Sindicatos.</div>
+            <div className="mt-1 text-[10px] text-slate-500">{L('Más detalles en ⚖ Gobierno → Misiones y Sindicatos.', 'More details in ⚖ Government → Missions & Syndicates.')}</div>
           </div>,
           document.body,
         )}
@@ -1382,13 +1451,17 @@ function ResourceBar({ g, onSys }: { g: GState; onSys: (id: string) => void }) {
         data-tour="cola"
         className={`shrink-0 whitespace-nowrap rounded px-2 py-0.5 font-bold ${q.length + yards.length ? 'text-amber-200 hover:bg-amber-950/50' : 'text-slate-500 hover:bg-white/5'}`}
       >
-        ⚒ Obras {q.length + yards.length + bq.length} ▾
+        ⚒ {L('Obras', 'Builds')} {q.length + yards.length + bq.length} ▾
       </button>
       {open &&
         createPortal(
           <div className="fixed right-2 top-[84px] z-[260] max-h-[60vh] w-[min(420px,95vw)] overflow-y-auto rounded-lg border border-amber-700/50 bg-[#0D0607] p-2 shadow-2xl">
-            <div className="mb-1 font-display text-[13px] font-bold uppercase tracking-wider text-amber-300">⚒ Cola de construcción</div>
-            {!q.length && !yards.length && <div className="text-[12px] text-slate-400">Nada en obras. Pulsa un hueco libre de un planeta tuyo, o encarga una nave en un astillero.</div>}
+            <div className="mb-1 font-display text-[13px] font-bold uppercase tracking-wider text-amber-300">⚒ {L('Cola de construcción', 'Construction queue')}</div>
+            {!q.length && !yards.length && (
+              <div className="text-[12px] text-slate-400">
+                {L('Nada en obras. Pulsa un hueco libre de un planeta tuyo, o encarga una nave en un astillero.', 'Nothing under construction. Click an empty slot on your planet, or order a ship at a shipyard.')}
+              </div>
+            )}
             {q.map((j) => {
               const b = gal.byId[j.sys].bodies.find((x) => x.id === j.body);
               const n = !jobStalled(g, j);
@@ -1398,21 +1471,21 @@ function ResourceBar({ g, onSys }: { g: GState; onSys: (id: string) => void }) {
                   <span className="text-[15px]">{INST[j.k].sign}</span>
                   <button onClick={() => (onSys(j.sys), setOpen(false))} className="flex-1 text-left hover:underline">
                     {INST[j.k].name}
-                    {j.lvl > 1 ? ` nv ${j.lvl}` : ''} <span className="text-slate-400">· {b?.name}</span>
+                    {j.lvl > 1 ? ` ${L('nv', 'lv')} ${j.lvl}` : ''} <span className="text-slate-400">· {b?.name}</span>
                     <div className="h-1 overflow-hidden rounded bg-black/60">
                       <div className="h-full bg-amber-500" style={{ width: `${(100 * (j.total - j.left)) / j.total}%` }} />
                     </div>
                   </button>
                   <span className={`whitespace-nowrap font-mono text-[11px] ${n ? 'text-amber-200' : 'text-red-300'}`}>
-                    {w ? `🕒 en cola #${jobPlace(g, j)}` : n ? `${j.left} turno${j.left > 1 ? 's' : ''}` : '⏸ sin nave'}
+                    {w ? `🕒 ${L('en cola', 'queued')} #${jobPlace(g, j)}` : n ? L(`${j.left} turno${j.left > 1 ? 's' : ''}`, `${j.left} turn${j.left > 1 ? 's' : ''}`) : L('⏸ sin nave', '⏸ no ship')}
                   </span>
                   {(jobHelpers(g, j.sys).get(j) ?? 0) > 0 && (
-                    <span className="text-[11px] text-emerald-300" title="Naves de construcción sobrantes que ayudan: +50 % de avance cada una">
+                    <span className="text-[11px] text-emerald-300" title={L('Naves de construcción sobrantes que ayudan: +50 % de avance cada una', 'Spare construction ships assisting: +50% progress each')}>
                       🔧+{jobHelpers(g, j.sys).get(j)}
                     </span>
                   )}
                   <Arrows onUp={() => (moveJob(j.id, -1), bump((x) => x + 1))} onDown={() => (moveJob(j.id, 1), bump((x) => x + 1))} />
-                  <button onClick={() => cancelJob(j.id)} title="Cancelar (recuperas la mitad)" className="text-[11px] text-slate-500 hover:text-red-300">
+                  <button onClick={() => cancelJob(j.id)} title={L('Cancelar (recuperas la mitad)', 'Cancel (half refunded)')} className="text-[11px] text-slate-500 hover:text-red-300">
                     ✕
                   </button>
                 </div>
@@ -1422,9 +1495,11 @@ function ResourceBar({ g, onSys }: { g: GState; onSys: (id: string) => void }) {
               <div key={`${y.sys}${y.i}`} className="mb-1 flex items-center gap-2 rounded border border-white/10 bg-white/[0.03] px-2 py-1 text-[12px]">
                 <span className="text-[15px]">⚓</span>
                 <span className="flex-1">
-                  {SHIPS[y.cls].name} <span className="text-slate-400">· astillero de {gal.byId[y.sys].name}</span>
+                  {SHIPS[y.cls].name} <span className="text-slate-400">· {L(`astillero de ${gal.byId[y.sys].name}`, `${gal.byId[y.sys].name} shipyard`)}</span>
                 </span>
-                <span className="font-mono text-[11px] text-amber-200">{y.wait ? '🕒 esperando grada' : `${y.left} turno${y.left > 1 ? 's' : ''}`}</span>
+                <span className="font-mono text-[11px] text-amber-200">
+                  {y.wait ? L('🕒 esperando grada', '🕒 awaiting slipway') : L(`${y.left} turno${y.left > 1 ? 's' : ''}`, `${y.left} turn${y.left > 1 ? 's' : ''}`)}
+                </span>
                 <Arrows onUp={() => (moveYard(y.sys, y.i, -1), bump((x) => x + 1))} onDown={() => (moveYard(y.sys, y.i, 1), bump((x) => x + 1))} />
               </div>
             ))}
@@ -1432,15 +1507,18 @@ function ResourceBar({ g, onSys }: { g: GState; onSys: (id: string) => void }) {
               <div key={`b${x.i}`} className="mb-1 flex items-center gap-2 rounded border border-white/10 bg-white/[0.03] px-2 py-1 text-[12px]">
                 <span className="text-[15px]">🏰</span>
                 <span className="flex-1">
-                  {x.kind === 'escuadra' ? 'Escuadra' : (gu(g).legions.find((l) => l.id === x.id)?.name ?? 'Legión')} <span className="text-slate-400">· cuarteles de Roca Negra</span>
+                  {x.kind === 'escuadra' ? L('Escuadra', 'Squad') : (gu(g).legions.find((l) => l.id === x.id)?.name ?? L('Legión', 'Legion'))}{' '}
+                  <span className="text-slate-400">· {L('cuarteles de Roca Negra', 'Black Rock barracks')}</span>
                 </span>
-                <span className="font-mono text-[11px] text-amber-200">{x.wait ? '🕒 en cola' : `${x.left} turno${x.left > 1 ? 's' : ''}`}</span>
+                <span className="font-mono text-[11px] text-amber-200">{x.wait ? L('🕒 en cola', '🕒 queued') : L(`${x.left} turno${x.left > 1 ? 's' : ''}`, `${x.left} turn${x.left > 1 ? 's' : ''}`)}</span>
                 <Arrows onUp={() => (moveBarr(x.i, -1), bump((n) => n + 1))} onDown={() => (moveBarr(x.i, 1), bump((n) => n + 1))} />
               </div>
             ))}
             <div className="mt-1 text-[11px] text-slate-500">
-              Cada planeta levanta un edificio a la vez (el resto espera en cola). Sin colonia, hace falta una nave de construcción en órbita (una obra por nave); las naves que sobren ayudan en las
-              obras del sistema (+50 % cada una, hasta 2 por obra). Con ▲▼ cambias las prioridades. Cada astillero bota una nave por nivel a la vez, y los cuarteles forman una unidad por nivel.
+              {L(
+                'Cada planeta levanta un edificio a la vez (el resto espera en cola). Sin colonia, hace falta una nave de construcción en órbita (una obra por nave); las naves que sobren ayudan en las obras del sistema (+50 % cada una, hasta 2 por obra). Con ▲▼ cambias las prioridades. Cada astillero bota una nave por nivel a la vez, y los cuarteles forman una unidad por nivel.',
+                'Each planet builds one structure at a time (others wait in queue). Without a colony, a construction ship is needed in orbit (one build per ship); extra ships assist system builds (+50% each, up to 2 per build). Use ▲▼ to change priorities. Each shipyard launches one ship per level at a time, and barracks train one unit per level.',
+              )}
             </div>
           </div>,
           document.body,
@@ -1454,7 +1532,13 @@ function SquadTray({ g, rb, setMsg }: { g: GState; rb: string | null; setMsg: (m
   const b = barr(g);
   const troops = fl(g).troops;
   return (
-    <UnitTray title="🪖 Escuadras de Roca Negra" right={`${troops} lista${troops === 1 ? '' : 's'} · cuarteles ${Math.min(b.queue.length, b.lvl)}/${b.lvl}`}>
+    <UnitTray
+      title={L('🪖 Escuadras de Roca Negra', '🪖 Black Rock Squads')}
+      right={L(
+        `${troops} lista${troops === 1 ? '' : 's'} · cuarteles ${Math.min(b.queue.length, b.lvl)}/${b.lvl}`,
+        `${troops} ready · barracks ${Math.min(b.queue.length, b.lvl)}/${b.lvl}`,
+      )}
+    >
       <SquadCards n={troops} />
       {b.queue.map((q, i) => {
         const l = q.kind === 'legion' && q.id ? legionById(g, q.id) : undefined;
@@ -1463,29 +1547,33 @@ function SquadTray({ g, rb, setMsg }: { g: GState; rb: string | null; setMsg: (m
           <UnitCard
             key={`q${i}`}
             k={l?.entries[0]?.key ?? 'legionaries'}
-            name={l ? l.name : 'Escuadra'}
+            name={l ? l.name : L('Escuadra', 'Squad')}
             corner={l ? '⚔' : ROLE_SIGN['Línea']}
             dim
             overlay={wait ? '⏳' : `${q.left}t`}
             bar={wait ? 0 : 1 - q.left / Math.max(1, q.total)}
             barColor="#facc15"
-            title={wait ? 'En cola: espera una plaza libre en los cuarteles' : `En instrucción: ${q.left === 1 ? 'sale el próximo turno' : `quedan ${q.left} turnos`}`}
+            title={
+              wait
+                ? L('En cola: espera una plaza libre en los cuarteles', 'Queued: waiting for a free barracks slot')
+                : L(`En instrucción: ${q.left === 1 ? 'sale el próximo turno' : `quedan ${q.left} turnos`}`, `Training: ${q.left === 1 ? 'ready next turn' : `${q.left} turns left`}`)
+            }
           />
         );
       })}
       <div className="flex w-[62px] shrink-0 flex-col items-center gap-0.5">
         <button
           disabled={!!rb}
-          title={rb ?? `Reclutar una escuadra: ${bagText(troopCost())} y ${fmt(TROOP_LABOR)} trabajadores · ${SQUAD_TURNS} turno de instrucción`}
+          title={rb ?? L(`Reclutar una escuadra: ${bagText(troopCost())} y ${fmt(TROOP_LABOR)} trabajadores · ${SQUAD_TURNS} turno de instrucción`, `Recruit a squad: ${bagText(troopCost())} & ${fmt(TROOP_LABOR)} workers · ${SQUAD_TURNS} turn training`)}
           onClick={() => {
             const r = trainSquad();
             sfx.click(r ? 'deny' : 'build');
-            setMsg(r ?? `🏰 Escuadra a los cuarteles: sale en ${SQUAD_TURNS} turno.`);
+            setMsg(r ?? L(`🏰 Escuadra a los cuarteles: sale en ${SQUAD_TURNS} turno.`, `🏰 Squad sent to barracks: ready in ${SQUAD_TURNS} turn.`));
           }}
           className="flex h-[84px] w-[62px] flex-col items-center justify-center rounded-[3px] border-2 border-dashed border-red-700/60 bg-black/40 text-red-300 transition hover:border-red-400 hover:bg-red-950/40 hover:text-red-100 disabled:cursor-not-allowed disabled:opacity-35"
         >
           <span className="text-[26px] leading-none">＋</span>
-          <span className="mt-1 text-[9px] font-bold uppercase">Reclutar</span>
+          <span className="mt-1 text-[9px] font-bold uppercase">{L('Reclutar', 'Recruit')}</span>
         </button>
       </div>
     </UnitTray>
@@ -1499,17 +1587,17 @@ function BarracksRow({ g, s, setMsg }: { g: GState; s: Sys; setMsg: (m: string) 
   const lvl = obras(g).sys[s.id]?.cuartel ?? 0;
   return (
     <div className="flex flex-wrap items-center gap-2 text-[11px]" data-tour="cuarteles">
-      <span title="Cada nivel de la obra Cuartel, en cualquier sector tuyo, da una plaza más de instrucción">
-        🏰 Cuarteles: {b.lvl} plaza{b.lvl > 1 ? 's' : ''} de instrucción · cola {b.queue.length}/{barrQueueMax(b.lvl)}
+      <span title={L('Cada nivel de la obra Cuartel, en cualquier sector tuyo, da una plaza más de instrucción', 'Each Barracks level, in any of your sectors, adds one more training slot')}>
+        🏰 {L('Cuarteles:', 'Barracks:')} {b.lvl} {L(`plaza${b.lvl > 1 ? 's' : ''} de instrucción`, `training slot${b.lvl > 1 ? 's' : ''}`)} · {L('cola', 'queue')} {b.queue.length}/{barrQueueMax(b.lvl)}
       </span>
       {lvl < OBRAS.cuartel.max && (
         <button
           disabled={!!up}
           title={up ?? OBRAS.cuartel.text}
-          onClick={() => (sfx.click('build'), setMsg(buildObra(s.id, 'cuartel') ?? '⛺ Cuartel ampliado: una plaza más de instrucción.'))}
+          onClick={() => (sfx.click('build'), setMsg(buildObra(s.id, 'cuartel') ?? L('⛺ Cuartel ampliado: una plaza más de instrucción.', '⛺ Barracks upgraded: one more training slot.')))}
           className="ml-auto rounded border border-red-500/40 px-1.5 text-red-100 hover:bg-red-900/50 disabled:opacity-35"
         >
-          ⛺ {lvl ? 'ampliar' : 'levantar'} Cuartel ({bagText(obraCost(g, s.id, 'cuartel'))})
+          ⛺ {lvl ? L('ampliar', 'upgrade') : L('levantar', 'build')} {L('Cuartel', 'Barracks')} ({bagText(obraCost(g, s.id, 'cuartel'))})
         </button>
       )}
     </div>
@@ -1522,11 +1610,13 @@ function EmbarkGuide({ g, sys, onFleet, setMsg }: { g: GState; sys: string; onFl
   const troops = fl(g).troops;
   return (
     <div className="rounded border border-sky-700/40 bg-sky-950/20 p-1.5 text-[11px]" data-tour="embarque">
-      <div className="font-bold text-sky-200">🪖 Embarcar tropas</div>
+      <div className="font-bold text-sky-200">🪖 {L('Embarcar tropas', 'Embark troops')}</div>
       <ol className="ml-4 list-decimal text-slate-300">
-        <li className={troops ? 'text-emerald-300' : ''}>Recluta escuadras aquí ({troops} esperando).</li>
-        <li className={here.length ? 'text-emerald-300' : ''}>Ten aquí una flota con bodega de tropas: lanzadera de asalto (astillero nv 1) o barcaza (nv 2).</li>
-        <li>Pulsa «Embarcar» y envía la flota a un sistema enemigo; limpia su órbita y lanza el asalto.</li>
+        <li className={troops ? 'text-emerald-300' : ''}>{L(`Recluta escuadras aquí (${troops} esperando).`, `Recruit squads here (${troops} waiting).`)}</li>
+        <li className={here.length ? 'text-emerald-300' : ''}>
+          {L('Ten aquí una flota con bodega de tropas: lanzadera de asalto (astillero nv 1) o barcaza (nv 2).', 'Keep a troop-carrying fleet here: assault lander (shipyard lv 1) or barge (lv 2).')}
+        </li>
+        <li>{L('Pulsa «Embarcar» y envía la flota a un sistema enemigo; limpia su órbita y lanza el asalto.', 'Click “Embark” and send the fleet to an enemy system; clear its orbit and launch the assault.')}</li>
       </ol>
       {here.length ? (
         <div className="mt-1 flex flex-wrap gap-1">
@@ -1536,17 +1626,17 @@ function EmbarkGuide({ g, sys, onFleet, setMsg }: { g: GState; sys: string; onFl
               disabled={!troops || f.troops >= troopCap(f)}
               onClick={() => {
                 const r = embark(f.id, true);
-                setMsg(r ?? `🪖 Escuadras a bordo de ${f.name}.`);
+                setMsg(r ?? L(`🪖 Escuadras a bordo de ${f.name}.`, `🪖 Squads aboard ${f.name}.`));
                 if (!r) onFleet(f.id);
               }}
               className="rounded border border-sky-500/60 bg-sky-900/40 px-2 py-0.5 font-bold text-sky-100 hover:bg-sky-800/60 disabled:opacity-35"
             >
-              Embarcar en {f.name} ({f.troops}/{troopCap(f)})
+              {L('Embarcar en', 'Embark on')} {f.name} ({f.troops}/{troopCap(f)})
             </button>
           ))}
         </div>
       ) : (
-        <div className="mt-1 text-amber-300">No hay ninguna flota de transporte aquí. Encarga una lanzadera de asalto en el astillero.</div>
+        <div className="mt-1 text-amber-300">{L('No hay ninguna flota de transporte aquí. Encarga una lanzadera de asalto en el astillero.', 'No transport fleet here. Order an assault lander at the shipyard.')}</div>
       )}
     </div>
   );
@@ -1561,11 +1651,18 @@ function RivalGovBox({ g, s }: { g: GState; s: Sys }) {
   return (
     <div className="space-y-0.5 rounded border border-white/10 p-1.5 text-[12px]">
       <div>
-        🏛 Gobernador: <b>{gv.name}</b> · lealtad a {LEADER[gv.fac].name}: <b className={loy < 20 ? 'text-red-400' : loy < 35 ? 'text-amber-300' : 'text-slate-200'}>{loy}</b>
+        🏛 {L('Gobernador:', 'Governor:')} <b>{gv.name}</b> · {L('lealtad a', 'loyalty to')} {LEADER[gv.fac].name}: <b className={loy < 20 ? 'text-red-400' : loy < 35 ? 'text-amber-300' : 'text-slate-200'}>{loy}</b>
       </div>
-      {gv.rebel !== undefined && <div className="text-red-300">🔥 Sublevado: se independizará en {Math.max(0, RIVAL_REBEL_MAX - (g.turn - gv.rebel))} turnos si nadie lo aplaca.</div>}
+      {gv.rebel !== undefined && (
+        <div className="text-red-300">
+          {L(
+            `🔥 Sublevado: se independizará en ${Math.max(0, RIVAL_REBEL_MAX - (g.turn - gv.rebel))} turnos si nadie lo aplaca.`,
+            `🔥 In rebellion: will break away in ${Math.max(0, RIVAL_REBEL_MAX - (g.turn - gv.rebel))} turns if unchecked.`,
+          )}
+        </div>
+      )}
       <div className="text-[11px] text-slate-400">
-        Ley: «{LAW_NAME[gv.fac][rgov(g)[gv.fac].law]}» · {push.why.join(' · ') || 'sin presiones'}
+        {L('Ley:', 'Law:')} «{LAW_NAME[gv.fac][rgov(g)[gv.fac].law]}» · {push.why.join(' · ') || L('sin presiones', 'no pressures')}
       </div>
     </div>
   );
@@ -1601,25 +1698,25 @@ function SystemPanel({
     <div className="space-y-2">
       <div>
         <div className="font-display text-lg font-bold uppercase" style={{ color: known ? FAC_COLOR[own] : '#94a3b8' }}>
-          {known ? s.name : 'Sistema sin explorar'}
+          {known ? s.name : L('Sistema sin explorar', 'Unexplored system')}
         </div>
         {known && (
           <div className="text-[12px] text-slate-400">
             {s.star.kind} · {FAC_NAME[own]}
-            {s.capital ? ' · capital' : ''}
-            {!live ? ' · (último dato conocido)' : ''}
+            {s.capital ? ` · ${L('capital', 'capital')}` : ''}
+            {!live ? ` · ${L('(último dato conocido)', '(last known data)')}` : ''}
           </div>
         )}
       </div>
       {!known ? (
-        <div className="text-[12px] text-slate-400">Una estrella lejana. Nadie sabe qué orbita a su alrededor ni quién manda allí.</div>
+        <div className="text-[12px] text-slate-400">{L('Una estrella lejana. Nadie sabe qué orbita a su alrededor ni quién manda allí.', 'A distant star. Nobody knows what orbits it or who rules there.')}</div>
       ) : (
         <>
           <div className="grid grid-cols-2 gap-x-3 text-[12px]">
-            <div>⛏ Riqueza{bar(s.wealth, '#a8a29e')}</div>
-            <div>💧 Agua{bar(s.water, '#38bdf8')}</div>
-            <div>🪐 Estabilidad{bar(s.stability, '#e2e8f0')}</div>
-            <div>🌀 Corrupción{bar(s.corruption, '#a855f7')}</div>
+            <div>⛏ {L('Riqueza', 'Wealth')}{bar(s.wealth, '#a8a29e')}</div>
+            <div>💧 {L('Agua', 'Water')}{bar(s.water, '#38bdf8')}</div>
+            <div>🪐 {L('Estabilidad', 'Stability')}{bar(s.stability, '#e2e8f0')}</div>
+            <div>🌀 {L('Corrupción', 'Corruption')}{bar(s.corruption, '#a855f7')}</div>
           </div>
           {pol(g).gov[s.id] && <GovBox g={g} sys={s.id} />}
           {worksHere(g, s.id) && <SysEconomy g={g} s={s} />}
@@ -1631,18 +1728,26 @@ function SystemPanel({
           {own === 'anarquia' && <ObrasPanel g={g} s={s} />}
           {own === 'anarquia' && <GuarnicionBox g={g} s={s} onWar={() => window.dispatchEvent(new Event('aw-guerra'))} />}
           {live && <LogisticaPanel g={g} s={s} />}
-          {live && own !== 'anarquia' && <div className="text-[12px]">Guarnición: {'▮'.repeat(garrisonOf(g, s.id)) || 'ninguna'}</div>}
+          {live && own !== 'anarquia' && (
+            <div className="text-[12px]">
+              {L('Guarnición:', 'Garrison:')} {'▮'.repeat(garrisonOf(g, s.id)) || L('ninguna', 'none')}
+            </div>
+          )}
           {live && <RivalGovBox g={g} s={s} />}
           {live &&
             rleg(g)
               .legions.filter((l) => l.at === s.id)
               .map((l) => (
                 <div key={l.id} className="text-[12px] text-red-200">
-                  🪖 Legión {l.name} ({LEADER[l.fac].name}, poder {l.pow}){l.target ? ` en marcha hacia ${galaxy(g).byId[l.target].name}` : ' acuartelada'}
+                  🪖 {L('Legión', 'Legion')} {l.name} ({LEADER[l.fac].name}, {L('poder', 'power')} {l.pow}){l.target ? L(` en marcha hacia ${galaxy(g).byId[l.target].name}`, ` marching to ${galaxy(g).byId[l.target].name}`) : L(' acuartelada', ' garrisoned')}
                 </div>
               ))}
-          {!b && <div className="text-[11px] text-slate-500">Pulsa un planeta, cinturón o anomalía en el mapa orbital para ver sus huecos de construcción.</div>}
-          <div className="text-[11px] uppercase tracking-wider text-slate-400">Rutas</div>
+          {!b && (
+            <div className="text-[11px] text-slate-500">
+              {L('Pulsa un planeta, cinturón o anomalía en el mapa orbital para ver sus huecos de construcción.', 'Click a planet, belt, or anomaly on the orbital map to view its build slots.')}
+            </div>
+          )}
+          <div className="text-[11px] uppercase tracking-wider text-slate-400">{L('Rutas', 'Lanes')}</div>
           <div className="space-y-0.5">
             {gal.adj[s.id]
               .filter((l) => isExplored(g, other(l, s.id)))
@@ -1651,7 +1756,7 @@ function SystemPanel({
                   <span className="inline-block h-0.5 w-5" style={{ background: LANE_STYLE[l.kind].color }} />
                   <span className="flex-1">{gal.byId[other(l, s.id)].name}</span>
                   <span className="text-[10px] text-slate-400">
-                    alarma {l.alarm} · amenaza {l.danger}
+                    {L('alarma', 'alarm')} {l.alarm} · {L('amenaza', 'threat')} {l.danger}
                   </span>
                 </button>
               ))}
@@ -1662,10 +1767,10 @@ function SystemPanel({
         <button
           disabled={!!colonizeBlock(g, s.id)}
           title={colonizeBlock(g, s.id) ?? ''}
-          onClick={() => setMsg(colonize(s.id) ?? 'La expedición colonial planta la bandera negra.')}
+          onClick={() => setMsg(colonize(s.id) ?? L('La expedición colonial planta la bandera negra.', 'The colony expedition plants the black banner.'))}
           className="w-full rounded-lg border border-red-500/50 bg-red-950/40 px-3 py-1.5 text-[12px] font-bold text-red-200 hover:bg-red-900/60 disabled:opacity-40"
         >
-          ⚑ Expedición colonial ({bagText(colonizeCost(g))}, {fmt(colonizeLabor(g))} 👥)
+          ⚑ {L('Expedición colonial', 'Colony expedition')} ({bagText(colonizeCost(g))}, {fmt(colonizeLabor(g))} 👥)
           {colonizeBlock(g, s.id) && <div className="text-[10px] font-normal text-slate-400">{colonizeBlock(g, s.id)}</div>}
         </button>
       )}
@@ -1677,15 +1782,18 @@ function SystemPanel({
             {p && (
               <div className="rounded border border-sky-700/40 bg-sky-950/30 px-2 py-1 text-[12px] text-sky-200">
                 {!probeHere(g, p)
-                  ? `⏳ Sonda en camino desde ${gal.byId[p.from ?? s.id]?.name}: llega en ${(p.arrive ?? 0) - g.turn} turno${(p.arrive ?? 0) - g.turn > 1 ? 's' : ''}.`
+                  ? L(
+                      `⏳ Sonda en camino desde ${gal.byId[p.from ?? s.id]?.name}: llega en ${(p.arrive ?? 0) - g.turn} turno${(p.arrive ?? 0) - g.turn > 1 ? 's' : ''}.`,
+                      `⏳ Probe en route from ${gal.byId[p.from ?? s.id]?.name}: arrives in ${(p.arrive ?? 0) - g.turn} turn${(p.arrive ?? 0) - g.turn > 1 ? 's' : ''}.`,
+                    )
                   : p.scanned
-                    ? `📡 Sonda vigilando el sistema y sus vecinos hasta el turno ${p.until}. Sistema sondeado.`
-                    : `📡 Sonda sondeando el sistema: termina en ${Math.max(1, (p.arrive ?? 0) + probeScanTurns() - g.turn)} turno(s).`}
+                    ? L(`📡 Sonda vigilando el sistema y sus vecinos hasta el turno ${p.until}. Sistema sondeado.`, `📡 Probe watching this system and neighbors until turn ${p.until}. System surveyed.`)
+                    : L(`📡 Sonda sondeando el sistema: termina en ${Math.max(1, (p.arrive ?? 0) + probeScanTurns() - g.turn)} turno(s).`, `📡 Probe scanning system: finishes in ${Math.max(1, (p.arrive ?? 0) + probeScanTurns() - g.turn)} turn(s).`)}
               </div>
             )}
             {sc !== undefined && (
               <div className="rounded border border-violet-700/40 bg-violet-950/30 px-2 py-1 text-[12px] text-violet-200">
-                🔬 Nave científica sondeando: {sc}/{SCI_SCAN}
+                🔬 {L('Nave científica sondeando:', 'Science ship scanning:')} {sc}/{SCI_SCAN}
               </div>
             )}
           </>
@@ -1695,16 +1803,17 @@ function SystemPanel({
         <button
           disabled={!!pb}
           title={pb ?? ''}
-          onClick={() => setMsg(launchProbe(s.id) ?? 'Sonda lanzada.')}
+          onClick={() => setMsg(launchProbe(s.id) ?? L('Sonda lanzada.', 'Probe launched.'))}
           className="w-full rounded-lg border border-sky-500/50 bg-sky-950/40 px-3 py-1.5 text-[12px] font-bold text-sky-200 hover:bg-sky-900/60 disabled:opacity-40"
         >
-          📡 Lanzar sonda ({bagText(probeCost())})
+          📡 {L('Lanzar sonda', 'Launch probe')} ({bagText(probeCost())})
           {(() => {
             const o = probeOrigin(g, s.id);
             return o && !pb ? (
               <div className="text-[10px] font-normal text-sky-300/80">
-                desde {gal.byId[o.from].name} · {probeTravel(o.jumps) ? `${probeTravel(o.jumps)} turno${probeTravel(o.jumps) > 1 ? 's' : ''} de viaje` : 'ya está allí'} + {probeScanTurns()} de sondeo
-                · vigila {probeLife()} turnos
+                {L('desde', 'from')} {gal.byId[o.from].name} ·{' '}
+                {probeTravel(o.jumps) ? L(`${probeTravel(o.jumps)} turno${probeTravel(o.jumps) > 1 ? 's' : ''} de viaje`, `${probeTravel(o.jumps)} turn${probeTravel(o.jumps) > 1 ? 's' : ''} travel`) : L('ya está allí', 'already there')} +{' '}
+                {probeScanTurns()} {L('de sondeo', 'scan')} · {L('vigila', 'watches')} {probeLife()} {L('turnos', 'turns')}
               </div>
             ) : pb ? (
               <div className="text-[10px] font-normal text-slate-400">{pb}</div>
@@ -1733,27 +1842,29 @@ function SysEconomy({ g, s }: { g: GState; s: Sys }) {
   return (
     <div className="rounded-lg border border-emerald-700/30 bg-emerald-950/20 p-1.5 text-[11px]" data-tour="almacen">
       <div className="mb-1 flex items-center gap-1">
-        {tb('prod', '🏭 Producción')}
-        {tb('alm', `📦 Almacén del sector${low.length ? ' ⚠' : ''}`)}
+        {tb('prod', L('🏭 Producción', '🏭 Output'))}
+        {tb('alm', L(`📦 Almacén del sector${low.length ? ' ⚠' : ''}`, `📦 Sector stockpile${low.length ? ' ⚠' : ''}`))}
       </div>
       {tab === 'prod' ? (
         <>
           <div>
-            🏭 Produce: <span className="text-emerald-300">{resText(o.out) || 'nada aún'}</span>
+            🏭 {L('Produce:', 'Produces:')} <span className="text-emerald-300">{resText(o.out) || L('nada aún', 'nothing yet')}</span>
             {o.workers > 0 && <span className="text-emerald-300"> · +{fmt(o.workers)} 👥</span>}
           </div>
           {resText(o.eats) && (
             <div>
-              🍽 Consume: <span className="text-orange-300">{resText(o.eats).replace(/\+/g, '−')}</span>
+              🍽 {L('Consume:', 'Consumes:')} <span className="text-orange-300">{resText(o.eats).replace(/\+/g, '−')}</span>
             </div>
           )}
           <div className="text-slate-400">
-            {s.id === galaxy(g).home ? 'Capital: su almacén es la reserva de la barra de arriba.' : 'Lo producido se queda en el almacén de este sector. El oro va al tesoro común.'}
+            {s.id === galaxy(g).home
+              ? L('Capital: su almacén es la reserva de la barra de arriba.', 'Capital: its stockpile is the reserve shown in the top bar.')
+              : L('Lo producido se queda en el almacén de este sector. El oro va al tesoro común.', 'Output stays in this sector’s stockpile. Gold goes to the shared treasury.')}
           </div>
         </>
       ) : (
         <>
-          <div className="mb-0.5 text-slate-400">Capacidad: {fmt(f.cap)} por recurso (los silos la amplían)</div>
+          <div className="mb-0.5 text-slate-400">{L(`Capacidad: ${fmt(f.cap)} por recurso (los silos la amplían)`, `Capacity: ${fmt(f.cap)} per resource (silos expand it)`)}</div>
           <table className="w-full">
             <tbody>
               {f.rows
@@ -1768,30 +1879,39 @@ function SysEconomy({ g, s }: { g: GState; s: Sys }) {
                       {r.net > 0 ? '+' : ''}
                       {r.net ? fmt(r.net) : '·'}
                     </td>
-                    <td className="text-right text-[10px]">{r.runway !== null ? (r.runway ? `${r.runway} t` : '¡agotado!') : r.have >= f.cap ? 'lleno' : ''}</td>
+                    <td className="text-right text-[10px]">{r.runway !== null ? (r.runway ? `${r.runway} t` : L('¡agotado!', 'depleted!')) : r.have >= f.cap ? L('lleno', 'full') : ''}</td>
                   </tr>
                 ))}
             </tbody>
           </table>
-          {!f.rows.some((r) => r.have || r.out || r.eats) && <div className="text-slate-500">Vacío.</div>}
+          {!f.rows.some((r) => r.have || r.out || r.eats) && <div className="text-slate-500">{L('Vacío.', 'Empty.')}</div>}
           <div className="mt-1 text-slate-400">
             {relayLinked(g).includes(s.id)
-              ? '🛰 Conectado a la red de relés: lo que sobra va solo a Roca Negra y recibe de allí lo que le falta. No necesita convoy; los sectores vecinos sin relé pueden mandar aquí sus convoyes.'
+              ? L(
+                  '🛰 Conectado a la red de relés: lo que sobra va solo a Roca Negra y recibe de allí lo que le falta. No necesita convoy; los sectores vecinos sin relé pueden mandar aquí sus convoyes.',
+                  '🛰 Linked to relay network: surpluses flow automatically to Black Rock and shortages arrive from there. No convoy needed; neighboring sectors without relays can send convoys here.',
+                )
               : convoys.length
-                ? `🚚 Convoyes: ${convoys.map((x) => x.name).join(', ')}. Llevan solos lo que aquí sobra y traen lo que falta.`
+                ? L(
+                    `🚚 Convoyes: ${convoys.map((x) => x.name).join(', ')}. Llevan solos lo que aquí sobra y traen lo que falta.`,
+                    `🚚 Convoys: ${convoys.map((x) => x.name).join(', ')}. They automatically haul surpluses away and deliver what is missing.`,
+                  )
                 : s.id === galaxy(g).home
-                  ? 'Monta convoyes hacia tus otros sectores: llevan y traen solos según lo que necesita cada uno.'
-                  : 'Sin convoy: este sector solo tiene lo que produce. Monta uno (flota con cargueros → «Convoy») para traerle lo que le falta y llevarte lo que le sobra.'}
+                  ? L('Monta convoyes hacia tus otros sectores: llevan y traen solos según lo que necesita cada uno.', 'Set up convoys to your other sectors: they haul surpluses and shortages automatically.')
+                  : L(
+                      'Sin convoy: este sector solo tiene lo que produce. Monta uno (flota con cargueros → «Convoy») para traerle lo que le falta y llevarte lo que le sobra.',
+                      'No convoy: this sector only has what it produces. Set one up (fleet with freighters → “Convoy”) to deliver shortages and haul away surpluses.',
+                    )}
           </div>
         </>
       )}
       {hasOrd && (
         <div className="mt-1 flex items-center gap-1 rounded border border-sky-700/40 bg-sky-950/30 px-1.5 py-0.5 text-sky-100">
           <span className="flex-1">
-            📦 Pedido para obras: {bagText(ord)}
-            {convoys.length ? ' · los convoyes lo traen' : ' · ⚠ sin convoy que lo traiga'}
+            📦 {L('Pedido para obras:', 'Build request:')} {bagText(ord)}
+            {convoys.length ? L(' · los convoyes lo traen', ' · convoys will bring it') : L(' · ⚠ sin convoy que lo traiga', ' · ⚠ no convoy to deliver it')}
           </span>
-          <button onClick={() => cancelOrders(s.id)} title="Cancelar el pedido" className="text-slate-400 hover:text-red-300">
+          <button onClick={() => cancelOrders(s.id)} title={L('Cancelar el pedido', 'Cancel request')} className="text-slate-400 hover:text-red-300">
             ✕
           </button>
         </div>
@@ -1810,13 +1930,13 @@ function SectorPolicies({ g, s }: { g: GState; s: Sys }) {
   if (!availablePolicies(g).length)
     return (
       <div className="text-[11px] text-slate-500">
-        ⚖ Políticas del sector: {slots} ranura{slots > 1 ? 's' : ''} (investiga la rama de Gobierno en el Empíreo).
+        ⚖ {L(`Políticas del sector: ${slots} ranura${slots > 1 ? 's' : ''} (investiga la rama de Gobierno en el Empíreo).`, `Sector policies: ${slots} slot${slots > 1 ? 's' : ''} (research the Government branch in the Empyrean).`)}
       </div>
     );
   return (
     <div className="rounded-lg border border-amber-700/30 bg-amber-950/10 p-1.5 text-[11px]" data-tour="politicas-sector">
       <div className="font-bold text-amber-200">
-        ⚖ Políticas del sector ({cur.length}/{slots})
+        ⚖ {L('Políticas del sector', 'Sector policies')} ({cur.length}/{slots})
       </div>
       {cur.map((p) => {
         const u = usoById(g, p.id);
@@ -1829,11 +1949,11 @@ function SectorPolicies({ g, s }: { g: GState; s: Sys }) {
               {!on && (
                 <span className="text-amber-300">
                   {' '}
-                  · en asamblea {p.since + POLICY_DELAY - g.turn} turno{p.since + POLICY_DELAY - g.turn > 1 ? 's' : ''}
+                  · {L(`en asamblea ${p.since + POLICY_DELAY - g.turn} turno${p.since + POLICY_DELAY - g.turn > 1 ? 's' : ''}`, `in assembly ${p.since + POLICY_DELAY - g.turn} turn${p.since + POLICY_DELAY - g.turn > 1 ? 's' : ''}`)}
                 </span>
               )}
             </span>
-            <button onClick={() => setMsg(assignPolicy(s.id, p.id, false) ?? 'Derogada.')} className="text-slate-500 hover:text-red-300" title="Derogar">
+            <button onClick={() => setMsg(assignPolicy(s.id, p.id, false) ?? L('Derogada.', 'Repealed.'))} className="text-slate-500 hover:text-red-300" title={L('Derogar', 'Repeal')}>
               ✕
             </button>
           </div>
@@ -1845,11 +1965,11 @@ function SectorPolicies({ g, s }: { g: GState; s: Sys }) {
           onChange={(e) => {
             const r = assignPolicy(s.id, e.target.value, true);
             sfx.click(r ? 'deny' : 'build');
-            setMsg(r ?? `⚖ Aprobada: surte efecto en ${POLICY_DELAY} turnos de asamblea.`);
+            setMsg(r ?? L(`⚖ Aprobada: surte efecto en ${POLICY_DELAY} turnos de asamblea.`, `⚖ Approved: takes effect in ${POLICY_DELAY} assembly turns.`));
           }}
           className="mt-0.5 w-full rounded border border-white/20 bg-black/60 px-1 py-0.5"
         >
-          <option value="">＋ Aprobar una política…</option>
+          <option value="">{L('＋ Aprobar una política…', '＋ Approve a policy…')}</option>
           {avail.map((u) => (
             <option key={u.id} value={u.id}>
               {u.nombre} ({u.efectos.map(efText).join(', ')})
@@ -1871,26 +1991,30 @@ function FleetMega({ g, f }: { g: GState; f: Fleet }) {
   if (!relays.length && !sci && !m.jumps[f.id]) return null;
   return (
     <div className="flex flex-wrap items-center gap-1 text-[11px]">
-      {m.jumps[f.id] && <span className="text-cyan-300">⚡ Saltará a {galaxy(g).byId[m.jumps[f.id]].name} al acabar el turno.</span>}
+      {m.jumps[f.id] && (
+        <span className="text-cyan-300">
+          ⚡ {L(`Saltará a ${galaxy(g).byId[m.jumps[f.id]].name} al acabar el turno.`, `Will jump to ${galaxy(g).byId[m.jumps[f.id]].name} at end of turn.`)}
+        </span>
+      )}
       {!m.jumps[f.id] &&
         relays.map((r) => (
           <button
             key={r}
             disabled={!!jumpBlock(g, f, r)}
-            title={jumpBlock(g, f, r) ?? `Salta en un turno (quema ${bagText(JUMP_COST)} de este sector)`}
-            onClick={() => (sfx.click('build'), setMsg(relayJump(f.id, r) ?? `⚡ Salto a ${galaxy(g).byId[r].name} preparado.`))}
+            title={jumpBlock(g, f, r) ?? L(`Salta en un turno (quema ${bagText(JUMP_COST)} de este sector)`, `Jumps in one turn (burns ${bagText(JUMP_COST)} from this sector)`)}
+            onClick={() => (sfx.click('build'), setMsg(relayJump(f.id, r) ?? L(`⚡ Salto a ${galaxy(g).byId[r].name} preparado.`, `⚡ Jump to ${galaxy(g).byId[r].name} prepared.`)))}
             className="rounded border border-cyan-500/50 px-1.5 py-0.5 text-cyan-100 hover:bg-cyan-900/40 disabled:opacity-35"
           >
-            ⚡ Relé → {galaxy(g).byId[r].name}
+            ⚡ {L('Relé', 'Relay')} → {galaxy(g).byId[r].name}
           </button>
         ))}
       {sci && (
         <button
-          onClick={() => setMsg(toggleAuto(f.id) ?? (mega(g).auto.includes(f.id) ? '🛰 Sondeo automático activado.' : 'Sondeo automático desactivado.'))}
+          onClick={() => setMsg(toggleAuto(f.id) ?? (mega(g).auto.includes(f.id) ? L('🛰 Sondeo automático activado.', '🛰 Auto-survey enabled.') : L('Sondeo automático desactivado.', 'Auto-survey disabled.')))}
           className={`rounded border px-1.5 py-0.5 ${m.auto.includes(f.id) ? 'border-emerald-500/60 bg-emerald-900/40 text-emerald-100' : 'border-slate-500/50 text-slate-300'}`}
-          title="La nave científica va sola al sistema sin prospectar más cercano, lo sondea y sigue"
+          title={L('La nave científica va sola al sistema sin prospectar más cercano, lo sondea y sigue', 'Science ship automatically flies to the nearest unsurveyed system, scans it, and continues')}
         >
-          🛰 Sondeo automático {m.auto.includes(f.id) ? 'ON' : 'OFF'}
+          🛰 {L('Sondeo automático', 'Auto-survey')} {m.auto.includes(f.id) ? 'ON' : 'OFF'}
         </button>
       )}
       {msg && <span className="text-sky-200">{msg}</span>}
@@ -1915,46 +2039,53 @@ function MegaPanel({ g, s }: { g: GState; s: Sys }) {
   const perTurn = (b: Record<string, number | undefined>, n: number) => bagText(Object.fromEntries(Object.entries(b).map(([k, v]) => [k, Math.ceil((v ?? 0) / n)])));
   return (
     <div className="space-y-1 rounded-lg border border-orange-700/40 bg-orange-950/15 p-1.5 text-[11px]" data-tour="megaproyectos">
-      <div className="font-bold text-orange-200">🏗 Megaproyectos y terraformación</div>
+      <div className="font-bold text-orange-200">🏗 {L('Megaproyectos y terraformación', 'Megaprojects & terraforming')}</div>
       {showD &&
         (d ? (
           <div>
-            ☀ <b>Esfera de Dyson Oscura</b>: etapa {d.stage}/{DYSON_STAGES.length}
+            ☀ <b>{L('Esfera de Dyson Oscura', 'Dark Dyson Sphere')}</b>: {L('etapa', 'stage')} {d.stage}/{DYSON_STAGES.length}
             {d.stage < DYSON_STAGES.length && (
               <>
                 {' '}
-                · {DYSON_STAGES[d.stage].name} {d.prog}/{DYSON_STAGES[d.stage].turns} t · consume {perTurn(DYSON_STAGES[d.stage].cost, DYSON_STAGES[d.stage].turns)} por turno
-                {d.stalled && <span className="text-red-300"> · ⏸ parada: {d.stalled}</span>}
+                · {DYSON_STAGES[d.stage].name} {d.prog}/{DYSON_STAGES[d.stage].turns} t · {L('consume', 'consumes')} {perTurn(DYSON_STAGES[d.stage].cost, DYSON_STAGES[d.stage].turns)}{' '}
+                {L('por turno', 'per turn')}
+                {d.stalled && <span className="text-red-300"> · ⏸ {L('parada:', 'stalled:')} {d.stalled}</span>}
               </>
             )}
             <div className="text-slate-400">
-              Da ahora: +{dysonFx(d.stage).sector.industria} % industria y +{dysonFx(d.stage).sector.extraccion} % extracción aquí; +{dysonFx(d.stage).global.conocimiento} % conocimiento y +
-              {dysonFx(d.stage).global.casco} % blindaje en todo el imperio.
+              {L(
+                `Da ahora: +${dysonFx(d.stage).sector.industria} % industria y +${dysonFx(d.stage).sector.extraccion} % extracción aquí; +${dysonFx(d.stage).global.conocimiento} % conocimiento y +${dysonFx(d.stage).global.casco} % blindaje en todo el imperio.`,
+                `Current bonus: +${dysonFx(d.stage).sector.industria}% industry & +${dysonFx(d.stage).sector.extraccion}% extraction here; +${dysonFx(d.stage).global.conocimiento}% research & +${dysonFx(d.stage).global.casco}% hull empire-wide.`,
+              )}
             </div>
           </div>
         ) : (
           <button
             disabled={!!dysonBlock(g, s.id)}
-            title={dysonBlock(g, s.id) ?? 'Cuatro etapas que consumen el almacén de este sector turno a turno, con una nave de construcción en órbita'}
-            onClick={() => act(startDyson(s.id), '☀ La esfera empieza a cerrarse sobre la estrella.')}
+            title={dysonBlock(g, s.id) ?? L('Cuatro etapas que consumen el almacén de este sector turno a turno, con una nave de construcción en órbita', 'Four stages consuming this sector’s stockpile turn by turn, with a construction ship in orbit')}
+            onClick={() => act(startDyson(s.id), L('☀ La esfera empieza a cerrarse sobre la estrella.', '☀ The sphere begins to enclose the star.'))}
             className={`${btn} border-orange-500/60 text-orange-100`}
           >
-            ☀ Iniciar la Esfera de Dyson Oscura aquí ({DYSON_STAGES.length} etapas · {DYSON_STAGES.reduce((a, x) => a + x.turns, 0)} turnos)
+            ☀ {L('Iniciar la Esfera de Dyson Oscura aquí', 'Begin Dark Dyson Sphere here')} ({DYSON_STAGES.length} {L('etapas', 'stages')} · {DYSON_STAGES.reduce((a, x) => a + x.turns, 0)}{' '}
+            {L('turnos', 'turns')})
           </button>
         ))}
       {showR &&
         (r ? (
           <div>
-            ⚡ Relé de transporte {r.left ? `en obras: ${r.left} turno${r.left > 1 ? 's' : ''} (con nave de construcción en órbita)` : 'listo: las flotas paradas aquí pueden saltar a otro relé'}
+            ⚡ {L('Relé de transporte', 'Transport relay')}{' '}
+            {r.left
+              ? L(`en obras: ${r.left} turno${r.left > 1 ? 's' : ''} (con nave de construcción en órbita)`, `under construction: ${r.left} turn${r.left > 1 ? 's' : ''} (with construction ship in orbit)`)
+              : L('listo: las flotas paradas aquí pueden saltar a otro relé', 'ready: stationed fleets can jump to another relay')}
           </div>
         ) : (
           <button
             disabled={!!relayBlock(g, s.id)}
-            title={relayBlock(g, s.id) ?? 'Se paga turno a turno con el almacén del sector y una nave de construcción en órbita'}
-            onClick={() => act(buildRelay(s.id), '⚡ Obras del relé en marcha.')}
+            title={relayBlock(g, s.id) ?? L('Se paga turno a turno con el almacén del sector y una nave de construcción en órbita', 'Paid turn by turn from sector stockpile with a construction ship in orbit')}
+            onClick={() => act(buildRelay(s.id), L('⚡ Obras del relé en marcha.', '⚡ Relay construction underway.'))}
             className={`${btn} border-cyan-500/60 text-cyan-100`}
           >
-            ⚡ Levantar relé ({bagText(RELAY_COST)} · {RELAY_TURNS} turnos)
+            ⚡ {L('Levantar relé', 'Build relay')} ({bagText(RELAY_COST)} · {RELAY_TURNS} {L('turnos', 'turns')})
           </button>
         ))}
       {(terraTech || running.length > 0) &&
@@ -1972,15 +2103,15 @@ function MegaPanel({ g, s }: { g: GState; s: Sys }) {
                 </span>
                 {cur ? (
                   <span className="text-emerald-200">
-                    {TERRA[cur.kind].sign} {TERRA[cur.kind].name} {cur.prog}/{TERRA[cur.kind].turns} t{cur.stalled && <span className="text-red-300"> · ⏸ faltan {cur.stalled}</span>}
+                    {TERRA[cur.kind].sign} {TERRA[cur.kind].name} {cur.prog}/{TERRA[cur.kind].turns} t{cur.stalled && <span className="text-red-300"> · ⏸ {L('faltan', 'missing')} {cur.stalled}</span>}
                   </span>
                 ) : (
                   opts.map((k) => (
                     <button
                       key={k}
                       disabled={!!terraBlock(g, s.id, b, k)}
-                      title={`${TERRA[k].text}\nConsume ${bagText(TERRA[k].cost)} en ${TERRA[k].turns} turnos (del almacén del sector).${terraBlock(g, s.id, b, k) ? `\n${terraBlock(g, s.id, b, k)}` : ''}`}
-                      onClick={() => act(startTerra(s.id, b.id, k), `${TERRA[k].sign} ${TERRA[k].name} en marcha.`)}
+                      title={`${TERRA[k].text}\n${L(`Consume ${bagText(TERRA[k].cost)} en ${TERRA[k].turns} turnos (del almacén del sector).`, `Consumes ${bagText(TERRA[k].cost)} over ${TERRA[k].turns} turns (from sector stockpile).`)}${terraBlock(g, s.id, b, k) ? `\n${terraBlock(g, s.id, b, k)}` : ''}`}
+                      onClick={() => act(startTerra(s.id, b.id, k), `${TERRA[k].sign} ${TERRA[k].name} ${L('en marcha.', 'underway.')}`)}
                       className={`${btn} border-emerald-500/50 text-emerald-100`}
                     >
                       {TERRA[k].sign} {TERRA[k].name}
@@ -2003,27 +2134,28 @@ function MultiBar({ g, ids, onDone, onClear }: { g: GState; ids: string[]; onDon
   return (
     <div className="absolute bottom-3 left-1/2 z-30 flex max-w-[95%] -translate-x-1/2 flex-wrap items-center gap-2 rounded-lg border border-sky-500/60 bg-[#0D0607]/95 px-3 py-1.5 text-[12px] shadow-2xl">
       <span className="font-bold text-sky-200">
-        ⚓ {fs.length} seleccionada{fs.length === 1 ? '' : 's'}:
+        ⚓ {fs.length} {L(`seleccionada${fs.length === 1 ? '' : 's'}`, 'selected')}:
       </span>
       <span className="truncate text-slate-300">{fs.map((f) => `${f.name} (${shipCount(f)})`).join(' · ')}</span>
       <button
         disabled={!same}
-        title={same ? 'Une solo estas flotas (la de mayor rango la encabeza)' : 'Elige con Ctrl + clic al menos dos flotas paradas en el mismo sistema'}
+        title={same ? L('Une solo estas flotas (la de mayor rango la encabeza)', 'Merge only these fleets (highest rank leads)') : L('Elige con Ctrl + clic al menos dos flotas paradas en el mismo sistema', 'Ctrl + click at least two stationary fleets in the same system')}
         onClick={() => {
           const head = [...fs].sort((x, y) => SHIP_RANK.indexOf(flagship(x)) - SHIP_RANK.indexOf(flagship(y)) || shipCount(y) - shipCount(x))[0];
           const r = formFrom(ids);
-          sfx.click(r && !r.startsWith('Unidas') ? 'deny' : 'build');
-          if (r && !r.startsWith('Unidas')) return setMsg(r);
+          const ok = !r || r.startsWith('Unidas') || r.startsWith('Merged');
+          sfx.click(ok ? 'build' : 'deny');
+          if (!ok) return setMsg(r!);
           onDone(head.id);
         }}
         className="rounded border border-sky-500/60 bg-sky-900/40 px-2 py-0.5 font-bold text-sky-100 hover:bg-sky-800/60 disabled:opacity-35"
       >
-        Formar flota
+        {L('Formar flota', 'Form fleet')}
       </button>
-      <button onClick={onClear} className="text-slate-400 hover:text-red-300" title="Vaciar la selección">
+      <button onClick={onClear} className="text-slate-400 hover:text-red-300" title={L('Vaciar la selección', 'Clear selection')}>
         ✕
       </button>
-      {msg ? <span className="w-full text-[11px] text-amber-300">{msg}</span> : <span className="w-full text-[10px] text-slate-500">Ctrl + clic en más flotas para añadirlas o quitarlas.</span>}
+      {msg ? <span className="w-full text-[11px] text-amber-300">{msg}</span> : <span className="w-full text-[10px] text-slate-500">{L('Ctrl + clic en más flotas para añadirlas o quitarlas.', 'Ctrl + click more fleets to add or remove them.')}</span>}
     </div>
   );
 }
@@ -2038,46 +2170,50 @@ function GovBox({ g, sys }: { g: GState; sys: string }) {
     <div data-tour="gobernador" className={`rounded-lg border p-1.5 text-[12px] ${gv.ok ? 'border-emerald-700/40 bg-emerald-950/20' : 'border-amber-700/40 bg-amber-950/20'}`}>
       <div className="flex items-center gap-2">
         <span>🏛</span>
-        <b className="text-sky-100">Gobernador {gv.name}</b>
+        <b className="text-sky-100">{L('Gobernador', 'Governor')} {gv.name}</b>
         <span className="ml-auto text-[11px]">
-          lealtad <b className={gv.loyalty >= 55 ? 'text-emerald-300' : gv.loyalty < 20 ? 'text-red-400' : 'text-amber-200'}>{gv.loyalty}</b>
+          {L('lealtad', 'loyalty')} <b className={gv.loyalty >= 55 ? 'text-emerald-300' : gv.loyalty < 20 ? 'text-red-400' : 'text-amber-200'}>{gv.loyalty}</b>
         </span>
       </div>
       <div className="mt-0.5 h-1 overflow-hidden rounded bg-black/60">
         <div className="h-full" style={{ width: `${gv.loyalty}%`, background: gv.loyalty >= 55 ? '#34d399' : gv.loyalty < 20 ? '#f87171' : '#fbbf24' }} />
       </div>
       <div className="mt-0.5">
-        Agenda: {A.sign} <b>{A.name}</b> —{' '}
-        <span className={gv.ok ? 'text-emerald-300' : 'text-amber-300'}>{gv.ok ? '✓ cumplida: la lealtad sube cada turno' : '✗ pendiente: la lealtad baja cada turno'}</span>
+        {L('Agenda', 'Agenda')}: {A.sign} <b>{A.name}</b> —{' '}
+        <span className={gv.ok ? 'text-emerald-300' : 'text-amber-300'}>
+          {gv.ok ? L('✓ cumplida: la lealtad sube cada turno', '✓ fulfilled: loyalty rises each turn') : L('✗ pendiente: la lealtad baja cada turno', '✗ pending: loyalty drops each turn')}
+        </span>
       </div>
-      {!gv.ok && <div className="text-[11px] text-slate-400">Necesita: {A.text}</div>}
+      {!gv.ok && <div className="text-[11px] text-slate-400">{L('Necesita:', 'Needs:')} {A.text}</div>}
       {gv.rebel !== undefined ? (
         <div className="mt-1 space-y-1 rounded border border-red-600/60 bg-red-950/40 p-1">
           <div className="font-bold text-red-200">
-            🔥 En rebelión desde hace {g.turn - gv.rebel} turno{g.turn - gv.rebel === 1 ? '' : 's'}: produce la mitad y no construye. Se independiza en {Math.max(0, REBEL_MAX - (g.turn - gv.rebel))}{' '}
-            turnos.
+            🔥 {L(
+              `En rebelión desde hace ${g.turn - gv.rebel} turno${g.turn - gv.rebel === 1 ? '' : 's'}: produce la mitad y no construye. Se independiza en ${Math.max(0, REBEL_MAX - (g.turn - gv.rebel))} turnos.`,
+              `In rebellion for ${g.turn - gv.rebel} turn${g.turn - gv.rebel === 1 ? '' : 's'}: produces half and builds nothing. Breaks free in ${Math.max(0, REBEL_MAX - (g.turn - gv.rebel))} turns.`,
+            )}
           </div>
           <div className="flex flex-wrap gap-1">
             <button
-              onClick={() => setMsg(calmRebel(sys) ?? '🪙 Aplacado: +15 de lealtad.')}
+              onClick={() => setMsg(calmRebel(sys) ?? L('🪙 Aplacado: +15 de lealtad.', '🪙 Appeased: +15 loyalty.'))}
               disabled={!canPay(g, calmCost(g))}
-              title="Pagar a la asamblea: +15 de lealtad (si pasa de 20, la rebelión acaba)"
+              title={L('Pagar a la asamblea: +15 de lealtad (si pasa de 20, la rebelión acaba)', 'Pay the assembly: +15 loyalty (if above 20, rebellion ends)')}
               className="rounded border border-amber-500/60 px-2 py-0.5 text-amber-100 hover:bg-amber-900/40 disabled:opacity-35"
             >
-              🪙 Aplacar ({bagText(calmCost(g))})
+              🪙 {L('Aplacar', 'Appease')} ({bagText(calmCost(g))})
             </button>
             <button
-              onClick={() => setMsg(crushRebel(sys) ?? '🪖 Rebelión aplastada: obedecen por miedo (−3 de Respeto).')}
+              onClick={() => setMsg(crushRebel(sys) ?? L('🪖 Rebelión aplastada: obedecen por miedo (−3 de Respeto).', '🪖 Rebellion crushed: they obey out of fear (−3 Respect).'))}
               disabled={fl(g).troops < 1}
-              title="Mandar una escuadra de Roca Negra: acaba ya, +10 de lealtad por miedo, −3 de Respeto"
+              title={L('Mandar una escuadra de Roca Negra: acaba ya, +10 de lealtad por miedo, −3 de Respeto', 'Send a squad from Black Rock: ends at once, +10 loyalty from fear, −3 Respect')}
               className="rounded border border-red-500/60 px-2 py-0.5 text-red-100 hover:bg-red-900/40 disabled:opacity-35"
             >
-              🪖 Reprimir (1 escuadra, −3 Respeto)
+              🪖 {L('Reprimir (1 escuadra, −3 Respeto)', 'Crack down (1 squad, −3 Respect)')}
             </button>
           </div>
         </div>
       ) : (
-        gv.loyalty < REBEL_AT + 10 && <div className="text-[11px] text-red-300">⚠ Con lealtad por debajo de {REBEL_AT}, el sector se subleva.</div>
+        gv.loyalty < REBEL_AT + 10 && <div className="text-[11px] text-red-300">⚠ {L(`Con lealtad por debajo de ${REBEL_AT}, el sector se subleva.`, `With loyalty below ${REBEL_AT}, the sector rebels.`)}</div>
       )}
       {msg && <div className="text-[11px] text-emerald-200">{msg}</div>}
     </div>
@@ -2096,7 +2232,7 @@ function FleetsHere({ g, s, onFleet, multi = [] }: { g: GState; s: Sys; onFleet:
         <button
           key={f.id}
           onClick={(e) => onFleet(f.id, e.ctrlKey || e.metaKey)}
-          title="Clic: abrir la flota · Ctrl + clic: añadirla a la selección para formar flota"
+          title={L('Clic: abrir la flota · Ctrl + clic: añadirla a la selección para formar flota', 'Click: open fleet · Ctrl + click: add to selection to form fleet')}
           className={`flex w-full items-center gap-1.5 rounded px-1 text-left hover:bg-white/5 ${multi.includes(f.id) ? 'bg-sky-900/40 ring-1 ring-sky-500/60' : ''}`}
         >
           <Foto dir="naves" k={flagship(f)} sign={<span style={{ color: KIND_INFO[fleetKind(f)].color }}>▲</span>} name={SHIPS[flagship(f)].name} className="h-10 w-14" icon />
@@ -2107,11 +2243,11 @@ function FleetsHere({ g, s, onFleet, multi = [] }: { g: GState; s: Sys; onFleet:
       {here.length > 1 && (
         <button
           data-tour="formar-flota"
-          onClick={() => (setMsg(formFleet(s.id) ?? '⚓ Flotas reunidas en una sola.'), sfx.click('build'))}
+          onClick={() => (setMsg(formFleet(s.id) ?? L('⚓ Flotas reunidas en una sola.', '⚓ Fleets merged into one.')), sfx.click('build'))}
           className="mt-0.5 rounded border border-sky-500/50 px-2 py-0.5 text-[11px] font-bold text-sky-100 hover:bg-sky-900/40"
-          title="Reúne todas tus flotas paradas aquí en una sola (la nave de mayor rango la encabeza)"
+          title={L('Reúne todas tus flotas paradas aquí en una sola (la nave de mayor rango la encabeza)', 'Merge all your docked fleets here into one (highest-rank ship leads)')}
         >
-          ⚓ Formar flota con las {here.length}
+          ⚓ {L(`Formar flota con las ${here.length}`, `Form fleet from all ${here.length}`)}
         </button>
       )}
       {msg && <div className="text-[11px] text-sky-200">{msg}</div>}
@@ -2119,7 +2255,7 @@ function FleetsHere({ g, s, onFleet, multi = [] }: { g: GState; s: Sys; onFleet:
         <div key={p.id} className="flex items-center gap-1.5 px-1">
           <span style={{ color: PATROL_COLOR[p.fac] }}>◆</span>
           <span>
-            {PATROL_NAME[p.fac]} <span className="text-slate-400">· fuerza {p.str}</span>
+            {PATROL_NAME[p.fac]} <span className="text-slate-400">· {L('fuerza', 'strength')} {p.str}</span>
           </span>
         </div>
       ))}
@@ -2127,7 +2263,7 @@ function FleetsHere({ g, s, onFleet, multi = [] }: { g: GState; s: Sys; onFleet:
         <div key={f.id} className="flex items-center gap-1.5 px-1" title={ALLY_KIND[f.kind].text}>
           <span className="text-orange-400">{ALLY_KIND[f.kind].sign}</span>
           <span className="text-orange-200">
-            {ALLY_KIND[f.kind].name} <span className="text-slate-400">· Llama Negra · ×{f.n}</span>
+            {ALLY_KIND[f.kind].name} <span className="text-slate-400">· {llamaName()} · ×{f.n}</span>
           </span>
         </div>
       ))}
@@ -2145,7 +2281,7 @@ function ObrasPanel({ g, s }: { g: GState; s: Sys }) {
   const covered = (['khorne', 'tzeentch', 'nurgle', 'slaanesh'] as God[]).filter((k) => monumentsAt(g, s.id, k) > 0);
   return (
     <div data-tour="obras" className="space-y-1 rounded-lg border border-red-800/40 bg-red-950/20 p-1.5 text-[12px]">
-      <div className="text-[11px] uppercase tracking-wider text-red-300">🏰 Obras</div>
+      <div className="text-[11px] uppercase tracking-wider text-red-300">🏰 {L('Obras', 'Works')}</div>
       {(Object.keys(OBRAS) as Obra[]).map((k) => {
         const lvl = o[k] ?? 0;
         const why = obraBlock(g, s.id, k);
@@ -2153,13 +2289,13 @@ function ObrasPanel({ g, s }: { g: GState; s: Sys }) {
           <div key={k} className="flex items-center gap-1">
             <span className="flex-1" title={OBRAS[k].text}>
               <Foto dir="edificios" k={k} sign={OBRAS[k].sign} name={OBRAS[k].name} className="mr-1 inline-flex h-6 w-6 align-middle" label={false} />
-              {OBRAS[k].name} {lvl ? <span className="text-slate-400">nv {lvl}</span> : <span className="text-slate-500">—</span>}
+              {OBRAS[k].name} {lvl ? <span className="text-slate-400">{L('nv', 'lv')} {lvl}</span> : <span className="text-slate-500">—</span>}
             </span>
             {lvl < OBRAS[k].max && (
               <button
                 disabled={!!why}
-                title={`${OBRAS[k].text}\nCoste: ${bagText(obraCost(g, s.id, k))} · ${fmt(OBRAS[k].labor)} 👥${why ? `\n✗ ${why}` : ''}`}
-                onClick={() => setMsg(buildObra(s.id, k) ?? `${OBRAS[k].name} nv ${lvl + 1}.`)}
+                title={`${OBRAS[k].text}\n${L('Coste:', 'Cost:')} ${bagText(obraCost(g, s.id, k))} · ${fmt(OBRAS[k].labor)} 👥${why ? `\n✗ ${why}` : ''}`}
+                onClick={() => setMsg(buildObra(s.id, k) ?? `${OBRAS[k].name} ${L('nv', 'lv')} ${lvl + 1}.`)}
                 className="rounded border border-red-500/40 px-1.5 text-[11px] text-red-100 hover:bg-red-900/40 disabled:opacity-35"
               >
                 {lvl ? '⬆' : '＋'}
@@ -2177,18 +2313,18 @@ function ObrasPanel({ g, s }: { g: GState; s: Sys }) {
         <div>
           <button
             disabled={!!mb}
-            title={`Un monumento a la disformidad: bonus en tu territorio a 2 saltos y +10 de favor de su dios.\nCoste: ${bagText(MONUMENT_COST)} · ${fmt(MONUMENT_LABOR)} 👥${mb ? `\n✗ ${mb}` : ''}`}
+            title={`${L('Un monumento a la disformidad: bonus en tu territorio a 2 saltos y +10 de favor de su dios.\nCoste:', 'A Warp monument: bonus across your territory within 2 jumps and +10 favor with its god.\nCost:')} ${bagText(MONUMENT_COST)} · ${fmt(MONUMENT_LABOR)} 👥${mb ? `\n✗ ${mb}` : ''}`}
             onClick={() => setPick(!pick)}
             className="rounded border border-fuchsia-500/40 px-1.5 text-[11px] text-fuchsia-200 hover:bg-fuchsia-900/30 disabled:opacity-35"
           >
-            🗿 Alzar un monumento a la disformidad
+            🗿 {L('Alzar un monumento a la disformidad', 'Raise a Warp monument')}
           </button>
           {pick && !mb && (
             <div className="mt-1 grid grid-cols-2 gap-1">
               {(Object.keys(MONUMENT) as God[]).map((k) => (
                 <button
                   key={k}
-                  onClick={() => (setPick(false), setMsg(buildMonument(s.id, k) ?? `${MONUMENT[k].name} alzado.`))}
+                  onClick={() => (setPick(false), setMsg(buildMonument(s.id, k) ?? `${MONUMENT[k].name} ${L('alzado.', 'raised.')}`))}
                   className="rounded border px-1.5 py-0.5 text-left text-[11px] hover:bg-white/5"
                   style={{ borderColor: MONUMENT[k].color + '88' }}
                 >
@@ -2201,7 +2337,7 @@ function ObrasPanel({ g, s }: { g: GState; s: Sys }) {
           )}
         </div>
       )}
-      {covered.length > 0 && <div className="text-[11px] text-slate-400">Bajo la sombra de: {covered.map((k) => MONUMENT[k].name).join(', ')}</div>}
+      {covered.length > 0 && <div className="text-[11px] text-slate-400">{L('Bajo la sombra de:', 'Under the shadow of:')} {covered.map((k) => MONUMENT[k].name).join(', ')}</div>}
       {msg && <div className="text-[11px] text-amber-200">{msg}</div>}
     </div>
   );
@@ -2218,26 +2354,26 @@ function FleetBomb({ g, f }: { g: GState; f: Fleet }) {
   return (
     <div className="space-y-1 rounded-lg border border-fuchsia-700/50 bg-black/60 p-1.5 text-[12px]">
       <div className="flex items-center gap-2">
-        <span className="text-[11px] uppercase tracking-wider text-fuchsia-300">☢ Bomba de Vacío Caótico</span>
-        <span className="ml-auto text-[11px] text-slate-400">a bordo: {n}</span>
+        <span className="text-[11px] uppercase tracking-wider text-fuchsia-300">☢ {L('Bomba de Vacío Caótico', 'Chaotic Void Bomb')}</span>
+        <span className="ml-auto text-[11px] text-slate-400">{L('a bordo:', 'aboard:')} {n}</span>
       </div>
       <div className="flex flex-wrap gap-1">
         <button
           disabled={!!ab}
-          title={`Coste: ${bagText(BOMB_COST)}${ab ? `\n✗ ${ab}` : ''}`}
-          onClick={() => setMsg([armBomb(f.id) ?? 'La bomba está armada. Que los dioses tengan piedad… o no.'])}
+          title={`${L('Coste:', 'Cost:')} ${bagText(BOMB_COST)}${ab ? `\n✗ ${ab}` : ''}`}
+          onClick={() => setMsg([armBomb(f.id) ?? L('La bomba está armada. Que los dioses tengan piedad… o no.', 'The bomb is armed. May the gods have mercy… or not.')])}
           className="rounded border border-fuchsia-500/50 px-2 py-0.5 text-[11px] text-fuchsia-200 hover:bg-fuchsia-900/40 disabled:opacity-35"
         >
-          Forjar bomba ({bagText(BOMB_COST)})
+          {L('Forjar bomba', 'Forge bomb')} ({bagText(BOMB_COST)})
         </button>
         {n > 0 && (
           <button
             disabled={!!db}
-            title={db ?? 'Arrasa el sistema: sin guarnición, sin defensas, libre y en ruinas. +25 Amenaza (+40 si es capital).'}
-            onClick={() => confirm(`¿Detonar la Bomba de Vacío sobre ${galaxy(g).byId[f.at].name}? No hay vuelta atrás.`) && setMsg(detonate(f.id))}
+            title={db ?? L('Arrasa el sistema: sin guarnición, sin defensas, libre y en ruinas. +25 Amenaza (+40 si es capital).', 'Ravages the system: no garrison, no defenses, free and in ruins. +25 Threat (+40 if capital).')}
+            onClick={() => confirm(L(`¿Detonar la Bomba de Vacío sobre ${galaxy(g).byId[f.at].name}? No hay vuelta atrás.`, `Detonate the Void Bomb over ${galaxy(g).byId[f.at].name}? There is no turning back.`)) && setMsg(detonate(f.id))}
             className="rounded bg-fuchsia-800 px-2 py-0.5 text-[11px] font-bold text-white hover:bg-fuchsia-700 disabled:opacity-35"
           >
-            ☢ DETONAR
+            ☢ {L('DETONAR', 'DETONATE')}
           </button>
         )}
       </div>
@@ -2261,7 +2397,7 @@ function PrimerosPasos({ g, onNotes }: { g: GState; onNotes: (n: string[]) => vo
   return (
     <div data-tour="pasos" className="fixed right-3 top-[86px] z-[125] w-72 rounded-lg border border-red-800/50 bg-black/85 text-[12px] shadow-xl">
       <button onClick={() => setOpen(!open)} className="flex w-full items-center gap-2 px-2 py-1 text-left">
-        <span className="font-display font-bold uppercase tracking-wider text-red-300">📜 Primeros pasos</span>
+        <span className="font-display font-bold uppercase tracking-wider text-red-300">📜 {L('Primeros pasos', 'First steps')}</span>
         <span className="text-slate-400">
           {st.length - left}/{st.length}
         </span>
@@ -2279,12 +2415,12 @@ function PrimerosPasos({ g, onNotes }: { g: GState; onNotes: (n: string[]) => vo
                   <button
                     onClick={() => {
                       const t = claim(g, p.id);
-                      if (t) onNotes([`📜 ${t}: recompensa cobrada (${[bagText(p.reward), p.research ? `${p.research} 🔮` : ''].filter((x) => x && x !== 'nada').join(' · ')}).`]);
+                      if (t) onNotes([`📜 ${t}: ${L('recompensa cobrada', 'reward claimed')} (${[bagText(p.reward), p.research ? `${p.research} 🔮` : ''].filter((x) => x && x !== 'nada' && x !== 'nothing').join(' · ')}).`]);
                       bump((x) => x + 1);
                     }}
                     className="rounded bg-red-700 px-1.5 text-[11px] font-bold hover:bg-red-600"
                   >
-                    Cobrar
+                    {L('Cobrar', 'Claim')}
                   </button>
                 )}
               </div>
@@ -2313,29 +2449,29 @@ function Yard({ g, s, onFleet }: { g: GState; s: Sys; onFleet: (id: string, add?
       {site && (
         <>
           <div className="flex items-center gap-2">
-            <b className="text-sky-200">⚓ Astillero {lvl ? `nivel ${lvl}` : ''}</b>
+            <b className="text-sky-200">⚓ {L('Astillero', 'Shipyard')} {lvl ? L(`nivel ${lvl}`, `level ${lvl}`) : ''}</b>
             <span className="text-[11px] text-slate-400">{site}</span>
             {lvl < 3 && (
               <button
                 disabled={!!yb}
                 title={yb ?? ''}
-                onClick={() => setMsg(buildYard(s.id) ?? (lvl ? 'Astillero ampliado.' : 'Astillero construido.'))}
+                onClick={() => setMsg(buildYard(s.id) ?? (lvl ? L('Astillero ampliado.', 'Shipyard upgraded.') : L('Astillero construido.', 'Shipyard built.')))}
                 className="ml-auto rounded border border-sky-500/40 px-1.5 text-[11px] text-sky-100 hover:bg-sky-900/50 disabled:opacity-35"
               >
-                {lvl ? '⬆ ampliar' : '＋ construir'} ({bagText(YARD_COST[lvl + 1])}, {fmt(YARD_LABOR[lvl + 1])} 👥)
+                {lvl ? L('⬆ ampliar', '⬆ upgrade') : L('＋ construir', '＋ build')} ({bagText(YARD_COST[lvl + 1])}, {fmt(YARD_LABOR[lvl + 1])} 👥)
               </button>
             )}
           </div>
           {y?.queue.length ? (
             <div className="space-y-0.5 text-[11px] text-slate-300">
               <div className="text-slate-400">
-                Gradas {Math.min(y.lvl, y.queue.length)}/{y.lvl} · cola {y.queue.length}/{yardQueueMax(y.lvl)} · ▲▼ para cambiar prioridades (las primeras ocupan las gradas)
+                {L('Gradas', 'Slips')} {Math.min(y.lvl, y.queue.length)}/{y.lvl} · {L('cola', 'queue')} {y.queue.length}/{yardQueueMax(y.lvl)} · ▲▼ {L('para cambiar prioridades (las primeras ocupan las gradas)', 'to reorder priorities (first ones take the slips)')}
               </div>
               {y.queue.map((b, i) => (
                 <div key={i} className="flex items-center gap-2 rounded border border-white/10 bg-black/30 px-1.5 py-0.5">
                   <span className="w-4 text-center text-slate-500">{i + 1}</span>
                   <span className="flex-1">⚓ {SHIPS[b.cls].name}</span>
-                  <span className={i < y.lvl ? 'font-mono text-sky-200' : 'text-amber-300'}>{i < y.lvl ? `${b.left} t` : '🕒 esperando grada'}</span>
+                  <span className={i < y.lvl ? 'font-mono text-sky-200' : 'text-amber-300'}>{i < y.lvl ? `${b.left} t` : L('🕒 esperando grada', '🕒 waiting for slip')}</span>
                   <Arrows onUp={() => (moveYard(s.id, i, -1), bump((x) => x + 1))} onDown={() => (moveYard(s.id, i, 1), bump((x) => x + 1))} />
                 </div>
               ))}
@@ -2351,8 +2487,8 @@ function Yard({ g, s, onFleet }: { g: GState; s: Sys; onFleet: (id: string, add?
                   <button
                     key={c}
                     disabled={!!why}
-                    onClick={() => setMsg(orderShip(s.id, c) ?? `${d.name} en grada: ${d.turns} turnos.`)}
-                    title={`${d.text}\nCoste: ${bagText(shipCost(c))} · ${fmt(d.labor)} 👥 de tripulación · ${d.turns} turnos\n${d.cargo ? `Bodega ${fmt(d.cargo)} · ` : ''}${d.troops ? `${d.troops} escuadras · ` : ''}Armada ${d.armada} · supresión pirata ${SUPP[c] ?? 0} · velocidad ${d.speed}${why ? `\n✗ ${why}` : ''}`}
+                    onClick={() => setMsg(orderShip(s.id, c) ?? L(`${d.name} en grada: ${d.turns} turnos.`, `${d.name} in slip: ${d.turns} turns.`))}
+                    title={`${d.text}\n${L('Coste:', 'Cost:')} ${bagText(shipCost(c))} · ${fmt(d.labor)} 👥 ${L('de tripulación', 'crew')} · ${d.turns} ${L('turnos', 'turns')}\n${d.cargo ? `${L('Bodega', 'Cargo')} ${fmt(d.cargo)} · ` : ''}${d.troops ? `${d.troops} ${L('escuadras', 'squads')} · ` : ''}${L('Armada', 'Firepower')} ${d.armada} · ${L('supresión pirata', 'pirate suppression')} ${SUPP[c] ?? 0} · ${L('velocidad', 'speed')} ${d.speed}${why ? `\n✗ ${why}` : ''}`}
                     className="flex items-center gap-1 rounded border py-0.5 pl-0.5 pr-1.5 text-[11px] hover:bg-white/10 disabled:opacity-35"
                     style={{ borderColor: KIND_INFO[d.kind].color + '66', color: KIND_INFO[d.kind].color }}
                   >
@@ -2362,7 +2498,12 @@ function Yard({ g, s, onFleet }: { g: GState; s: Sys; onFleet: (id: string, add?
               })}
               <YardTemplates g={g} s={s} setMsg={setMsg} />
               {lvl < 3 && (
-                <span className="text-[10px] text-slate-500">Amplía el astillero para {lvl === 1 ? 'destructores, barcazas y grandes cargueros' : 'fragatas con cazas y cruceros de asalto'}.</span>
+                <span className="text-[10px] text-slate-500">
+                  {L(
+                    `Amplía el astillero para ${lvl === 1 ? 'destructores, barcazas y grandes cargueros' : 'fragatas con cazas y cruceros de asalto'}.`,
+                    `Upgrade the shipyard for ${lvl === 1 ? 'destroyers, barges and heavy freighters' : 'fighter-carrying frigates and assault cruisers'}.`,
+                  )}
+                </span>
               )}
             </div>
           )}
@@ -2401,23 +2542,24 @@ function FleetPanel({
   const btn = 'rounded-lg border px-2 py-1 text-[12px] font-bold hover:bg-white/10 disabled:opacity-35';
   return (
     <div className="space-y-2 text-[12px]">
-      <Foto dir="naves" k={flagship(f)} sign={<span className="text-[28px]">{KIND_INFO[kind].sign}</span>} name={`${SHIPS[flagship(f)].name} insignia`} className="h-28 w-full" />
+      <Foto dir="naves" k={flagship(f)} sign={<span className="text-[28px]">{KIND_INFO[kind].sign}</span>} name={`${SHIPS[flagship(f)].name} ${L('insignia', 'flagship')}`} className="h-28 w-full" />
       <div>
         <div className="font-display text-lg font-bold uppercase" style={{ color: KIND_INFO[kind].color }}>
           {KIND_INFO[kind].sign} {fleetTitle(f)}
         </div>
         <div className="text-[11px] text-amber-200/80">
           {'★'.repeat(navalRank(f.xp))}
-          {'☆'.repeat(4 - navalRank(f.xp))} Tripulación {NAVAL_RANKS[navalRank(f.xp)].toLowerCase()}
+          {'☆'.repeat(4 - navalRank(f.xp))} {L('Tripulación', 'Crew')} {NAVAL_RANKS[navalRank(f.xp)].toLowerCase()}
           {navalRank(f.xp) < 4 && (
             <span className="text-slate-500">
               {' '}
-              · {f.xp ?? 0}/{NAVAL_XP[navalRank(f.xp) + 1]} exp
+              · {f.xp ?? 0}/{NAVAL_XP[navalRank(f.xp) + 1]} {L('exp', 'xp')}
             </span>
           )}
         </div>
         <div className="text-slate-400">
-          Flota {KIND_INFO[kind].name.toLowerCase()} · {f.prog ? `entre ${gal.byId[f.at].name} y ${gal.byId[f.path[0]].name}` : `en ${gal.byId[f.at].name}`}
+          {L(`Flota ${KIND_INFO[kind].name.toLowerCase()}`, `${KIND_INFO[kind].name} fleet`)} ·{' '}
+          {f.prog ? L(`entre ${gal.byId[f.at].name} y ${gal.byId[f.path[0]].name}`, `between ${gal.byId[f.at].name} and ${gal.byId[f.path[0]].name}`) : `${L('en', 'at')} ${gal.byId[f.at].name}`}
         </div>
       </div>
       <div className="space-y-0.5">
@@ -2426,11 +2568,10 @@ function FleetPanel({
             key={c}
             onClick={(e) => {
               if (!(e.ctrlKey || e.metaKey) || f.prog) return;
-              // Ctrl + clic: una nave más de esta clase a la selección (al pasarse, vuelve a cero)
               const n = ((pickS[c] ?? 0) + 1) % ((f.ships[c] ?? 0) + 1);
               setPickS({ ...pickS, [c]: n });
             }}
-            title="Ctrl + clic: elegir naves de esta clase para separarlas"
+            title={L('Ctrl + clic: elegir naves de esta clase para separarlas', 'Ctrl + click: choose ships of this class to split off')}
             className={`flex cursor-default items-center gap-2 rounded ${pickS[c] ? 'bg-sky-900/40 ring-1 ring-sky-500/60' : ''}`}
           >
             <Foto dir="naves" k={c} sign={<span style={{ color: KIND_INFO[SHIPS[c].kind].color }}>{KIND_INFO[SHIPS[c].kind].sign}</span>} name={SHIPS[c].name} className="h-8 w-12" />
@@ -2439,26 +2580,26 @@ function FleetPanel({
               {pickS[c] ? (
                 <span className="text-sky-300">
                   {' '}
-                  · {pickS[c]} elegida{pickS[c] === 1 ? '' : 's'}
+                  · {pickS[c]} {L(`elegida${pickS[c] === 1 ? '' : 's'}`, 'selected')}
                 </span>
               ) : null}
             </span>
             {(f.ships[c] ?? 0) > 1 && (
               <button
-                onClick={(e) => (e.stopPropagation(), setMsg(splitFleet(f.id, c, 1) ?? 'Una nave separada en una flota nueva.'))}
+                onClick={(e) => (e.stopPropagation(), setMsg(splitFleet(f.id, c, 1) ?? L('Una nave separada en una flota nueva.', 'One ship split into a new fleet.')))}
                 className="text-[10px] text-slate-500 hover:text-sky-300"
-                title="Separar una sola nave de esta clase en otra flota"
+                title={L('Separar una sola nave de esta clase en otra flota', 'Split a single ship of this class into another fleet')}
               >
-                separar 1
+                {L('separar 1', 'split 1')}
               </button>
             )}
             {shipCount(f) > (f.ships[c] ?? 0) && (
               <button
-                onClick={() => setMsg(splitFleet(f.id, c) ?? 'Separadas en una flota nueva.')}
+                onClick={() => setMsg(splitFleet(f.id, c) ?? L('Separadas en una flota nueva.', 'Split into a new fleet.'))}
                 className="text-[10px] text-slate-500 hover:text-sky-300"
-                title="Separar estas naves en otra flota"
+                title={L('Separar estas naves en otra flota', 'Split these ships into another fleet')}
               >
-                separar
+                {L('separar', 'split')}
               </button>
             )}
           </div>
@@ -2469,49 +2610,56 @@ function FleetPanel({
           <button
             onClick={() => {
               const r = splitShips(f.id, pickS);
-              setMsg(r ?? (picked === 1 ? 'Separada 1 nave en una flota nueva.' : `Separadas ${picked} naves en una flota nueva.`));
+              setMsg(r ?? (picked === 1 ? L('Separada 1 nave en una flota nueva.', 'Split 1 ship into a new fleet.') : L(`Separadas ${picked} naves en una flota nueva.`, `Split ${picked} ships into a new fleet.`)));
               if (!r) setPickS({});
             }}
             className="rounded border border-sky-500/60 bg-sky-900/40 px-2 py-0.5 font-bold text-sky-100 hover:bg-sky-800/60"
           >
-            Separar selección ({picked})
+            {L('Separar selección', 'Split selection')} ({picked})
           </button>
           <button onClick={() => setPickS({})} className="text-slate-400 hover:text-red-300">
             ✕
           </button>
         </div>
       ) : (
-        shipCount(f) > 1 && <div className="text-[10px] text-slate-500">Ctrl + clic en una fila de naves para elegir cuáles separar.</div>
+        shipCount(f) > 1 && <div className="text-[10px] text-slate-500">{L('Ctrl + clic en una fila de naves para elegir cuáles separar.', 'Ctrl + click a ship row to choose which ones to split.')}</div>
       )}
       <div className="grid grid-cols-2 gap-x-3 text-[11px] text-slate-300">
-        <div>⚔ Armada {armada(f)}</div>
-        <div title="Índice de supresión de piratería: suma el de cada nave de batalla. Protege el sistema donde está y, a medias, a sus vecinos.">☠ Supresión {fleetSupp(f)}</div>
+        <div>⚔ {L('Armada', 'Firepower')} {armada(f)}</div>
+        <div title={L('Índice de supresión de piratería: suma el de cada nave de batalla. Protege el sistema donde está y, a medias, a sus vecinos.', 'Pirate suppression index: sum of each warship. Protects its current system and, partially, neighboring ones.')}>
+          ☠ {L('Supresión', 'Suppression')} {fleetSupp(f)}
+        </div>
         <div
-          title={`Las flotas avanzan 1 salto por turno. Una ruta más larga que la velocidad de la flota (${speedOf(f)}) cuesta 2 turnos. Por tus sectores y los de la Llama: ${hyperLvl(g)} salto${hyperLvl(g) > 1 ? 's' : ''} por turno${hyperLvl(g) < 3 ? ' (más con Hipervías, en Logística)' : ''}.`}
+          title={L(
+            `Las flotas avanzan 1 salto por turno. Una ruta más larga que la velocidad de la flota (${speedOf(f)}) cuesta 2 turnos. Por tus sectores y los de la Llama: ${hyperLvl(g)} salto${hyperLvl(g) > 1 ? 's' : ''} por turno${hyperLvl(g) < 3 ? ' (más con Hipervías, en Logística)' : ''}.`,
+            `Fleets move 1 jump per turn. A lane longer than fleet speed (${speedOf(f)}) takes 2 turns. Through your sectors and the Flame's: ${hyperLvl(g)} jump${hyperLvl(g) > 1 ? 's' : ''} per turn${hyperLvl(g) < 3 ? ' (more with Hyperlanes, in Logistics)' : ''}.`,
+          )}
         >
-          ➤ 1 salto/turno{hyperLvl(g) > 1 ? ` · ${hyperLvl(g)} en casa` : ''} <span className="text-slate-500">(vel. {speedOf(f)})</span>
+          ➤ {L('1 salto/turno', '1 jump/turn')}
+          {hyperLvl(g) > 1 ? ` · ${hyperLvl(g)} ${L('en casa', 'at home')}` : ''} <span className="text-slate-500">({L('vel.', 'spd')} {speedOf(f)})</span>
         </div>
         {cargoCap(f) > 0 && (
           <div className="col-span-2">
-            📦 Bodega {fmt(cargoOf(f))}/{fmt(cargoCap(f))} {cargoOf(f) ? `(${resText(f.cargo)})` : ''}
-            {f.sup && Object.values(f.sup).some((v) => v) ? ` · suministros: ${resText(f.sup)}` : ''}
+            📦 {L('Bodega', 'Cargo')} {fmt(cargoOf(f))}/{fmt(cargoCap(f))} {cargoOf(f) ? `(${resText(f.cargo)})` : ''}
+            {f.sup && Object.values(f.sup).some((v) => v) ? ` · ${L('suministros:', 'supplies:')} ${resText(f.sup)}` : ''}
           </div>
         )}
         {troopCap(f) > 0 && (
           <div className="col-span-2">
-            🪖 Escuadras {f.troops}/{troopCap(f)}
+            🪖 {L('Escuadras', 'Squads')} {f.troops}/{troopCap(f)}
           </div>
         )}
       </div>
       {dest && (
         <div className="text-amber-200">
-          ➤ Rumbo a {dest.name} ({f.path.length} salto{f.path.length > 1 ? 's' : ''} · {etaTurns(g, f) === 1 ? 'llega el próximo turno' : `${etaTurns(g, f)} turnos`})
-          {f.convoy ? ` · convoy ${gal.byId[f.convoy.a].name} ⇄ ${gal.byId[f.convoy.b].name}` : ''}
+          ➤ {L('Rumbo a', 'Bound for')} {dest.name} ({f.path.length} {L(`salto${f.path.length > 1 ? 's' : ''}`, `jump${f.path.length > 1 ? 's' : ''}`)} ·{' '}
+          {etaTurns(g, f) === 1 ? L('llega el próximo turno', 'arrives next turn') : L(`${etaTurns(g, f)} turnos`, `${etaTurns(g, f)} turns`)})
+          {f.convoy ? ` · ${L('convoy', 'convoy')} ${gal.byId[f.convoy.a].name} ⇄ ${gal.byId[f.convoy.b].name}` : ''}
         </div>
       )}
       {!dest && f.convoy && (
         <div className="text-amber-200">
-          Convoy {gal.byId[f.convoy.a].name} ⇄ {gal.byId[f.convoy.b].name}
+          {L('Convoy', 'Convoy')} {gal.byId[f.convoy.a].name} ⇄ {gal.byId[f.convoy.b].name}
         </div>
       )}
       {f.wait && <div className="rounded border border-amber-600/40 bg-amber-950/30 p-1.5 text-amber-200">⏸ {f.wait}</div>}
@@ -2520,59 +2668,61 @@ function FleetPanel({
           className={`${btn} border-amber-500/50 text-amber-200`}
           disabled={!!f.prog}
           onClick={() => onAim('move')}
-          title={f.prog ? 'Espera a que llegue al siguiente sistema' : 'Elige el destino en el mapa'}
+          title={f.prog ? L('Espera a que llegue al siguiente sistema', 'Wait until it reaches the next system') : L('Elige el destino en el mapa', 'Pick destination on the map')}
         >
-          ➤ Mover
+          ➤ {L('Mover', 'Move')}
         </button>
         {cargoCap(f) > 0 && (
           <button
             className={`${btn} border-yellow-500/50 text-yellow-200`}
             onClick={() => onAim('convoy')}
-            title="Ruta libre: elige dos sectores tuyos (o atalayas y puestos); el convoy irá y vendrá llevando lo que a uno le sobra y al otro le falta"
+            title={L('Ruta libre: elige dos sectores tuyos (o atalayas y puestos); el convoy irá y vendrá llevando lo que a uno le sobra y al otro le falta', 'Free route: pick two of your sectors (or watchtowers and outposts); the convoy will shuttle surplus and shortages')}
           >
-            📦 Convoy
+            📦 {L('Convoy', 'Convoy')}
           </button>
         )}
         {(f.path.length > 0 || f.convoy) && (
           <button className={`${btn} border-slate-500/50 text-slate-300`} onClick={() => stopFleet(f.id)}>
-            ■ Parar
+            ■ {L('Parar', 'Stop')}
           </button>
         )}
         <button className={`${btn} border-slate-500/50 text-slate-300`} onClick={() => onPick(f.at)}>
-          ◎ Sistema
+          ◎ {L('Sistema', 'System')}
         </button>
       </div>
       <FleetMega g={g} f={f} />
       <div className="flex items-center gap-2 text-[11px]">
-        <span className="text-slate-400">Rumbo:</span>
+        <span className="text-slate-400">{L('Rumbo:', 'Heading:')}</span>
         {(['discreto', 'rapido'] as const).map((m) => (
           <button key={m} onClick={() => setMode(f.id, m)} className={`rounded px-1.5 ${f.mode === m ? 'bg-white/15 text-white' : 'text-slate-400 hover:text-white'}`}>
-            {m === 'discreto' ? '🤫 discreto' : '⚡ rápido'}
+            {m === 'discreto' ? L('🤫 discreto', '🤫 stealth') : L('⚡ rápido', '⚡ fast')}
           </button>
         ))}
       </div>
       <div className="text-[10px] text-slate-500">
-        Discreto evita las rutas con alarma (sube menos la Amenaza); rápido va por el camino más corto. Los cargueros no zarpan por una ruta cuya Amenaza supere su Armada: dales escolta uniéndoles
-        naves de combate. El resto de naves sí van, pero arriesgan perder alguna.
+        {L(
+          'Discreto evita las rutas con alarma (sube menos la Amenaza); rápido va por el camino más corto. Los cargueros no zarpan por una ruta cuya Amenaza supere su Armada: dales escolta uniéndoles naves de combate. El resto de naves sí van, pero arriesgan perder alguna.',
+          'Stealth avoids alarmed lanes (raises Threat less); fast takes the shortest path. Freighters will not sail through a lane whose Danger exceeds their Firepower: give them an escort by merging warships. Other ships will go, but risk losing a vessel.',
+        )}
       </div>
       {troopCap(f) > 0 && (
         <div className="space-y-1 text-[11px]">
           <TroopTray g={g} f={f} />
           {atHome ? (
-            <div className="text-slate-400">En Roca Negra hay {fl(g).troops} escuadra{fl(g).troops === 1 ? '' : 's'} esperando.</div>
+            <div className="text-slate-400">{L(`En Roca Negra hay ${fl(g).troops} escuadra${fl(g).troops === 1 ? '' : 's'} esperando.`, `At Black Rock, ${fl(g).troops} squad${fl(g).troops === 1 ? '' : 's'} are waiting.`)}</div>
           ) : (
-            <div className="text-slate-400">Para embarcar, vuelve a Roca Negra; con tropas a bordo, en un sistema enemigo con la órbita limpia, usa «⚔ Asalto planetario».</div>
+            <div className="text-slate-400">{L('Para embarcar, vuelve a Roca Negra; con tropas a bordo, en un sistema enemigo con la órbita limpia, usa «⚔ Asalto planetario».', 'To embark, return to Black Rock; with troops aboard in a cleared enemy system, use "⚔ Planetary Assault".')}</div>
           )}
         </div>
       )}
       {troopCap(f) > 0 && atHome && (
         <div className="flex gap-1">
-          <button className={`${btn} border-sky-500/50 text-sky-200`} onClick={() => setMsg(embark(f.id, true) ?? 'Escuadras a bordo.')}>
-            🪖 Embarcar
+          <button className={`${btn} border-sky-500/50 text-sky-200`} onClick={() => setMsg(embark(f.id, true) ?? L('Escuadras a bordo.', 'Squads aboard.'))}>
+            🪖 {L('Embarcar', 'Embark')}
           </button>
           {f.troops > 0 && (
-            <button className={`${btn} border-slate-500/50 text-slate-300`} onClick={() => setMsg(embark(f.id, false) ?? 'Escuadras en tierra.')}>
-              Desembarcar
+            <button className={`${btn} border-slate-500/50 text-slate-300`} onClick={() => setMsg(embark(f.id, false) ?? L('Escuadras en tierra.', 'Squads ashore.'))}>
+              {L('Desembarcar', 'Disembark')}
             </button>
           )}
         </div>
@@ -2585,10 +2735,10 @@ function FleetPanel({
       {mates.length > 0 && (
         <div className="space-y-0.5">
           <div className="flex items-center text-[11px] uppercase tracking-wider text-slate-400">
-            En el mismo sistema
+            {L('En el mismo sistema', 'In the same system')}
             {mates.length > 1 && (
-              <button onClick={() => setMsg(formFleet(f.at) ?? '⚓ Todas reunidas en una sola flota.')} className="ml-auto normal-case text-sky-300 hover:text-sky-100">
-                ⚓ unir todas
+              <button onClick={() => setMsg(formFleet(f.at) ?? L('⚓ Todas reunidas en una sola flota.', '⚓ All merged into a single fleet.'))} className="ml-auto normal-case text-sky-300 hover:text-sky-100">
+                ⚓ {L('unir todas', 'merge all')}
               </button>
             )}
           </div>
@@ -2598,8 +2748,8 @@ function FleetPanel({
               <span className="flex-1 truncate">
                 {o.name} <span className="text-slate-400">· {fleetText(o)}</span>
               </span>
-              <button onClick={() => setMsg(mergeFleets(f.id, o.id) ?? `${o.name} se une a ${f.name}.`)} className="text-[11px] text-sky-300 hover:text-sky-100">
-                unir
+              <button onClick={() => setMsg(mergeFleets(f.id, o.id) ?? L(`${o.name} se une a ${f.name}.`, `${o.name} joins ${f.name}.`))} className="text-[11px] text-sky-300 hover:text-sky-100">
+                {L('unir', 'merge')}
               </button>
             </div>
           ))}
@@ -2621,7 +2771,7 @@ function FleetPirate({ g, f }: { g: GState; f: Fleet }) {
     <div className="space-y-1 rounded-lg border border-purple-700/40 bg-purple-950/20 p-1.5 text-[12px]">
       {f.merc !== undefined && (
         <div className="text-purple-200">
-          ☠ Mercenarios de {PIRATE_GOD}: contrato hasta el turno {f.merc} ({Math.max(0, f.merc - g.turn)} turnos).
+          ☠ {L(`Mercenarios de ${pirateGod()}: contrato hasta el turno ${f.merc} (${Math.max(0, f.merc - g.turn)} turnos).`, `Mercenaries of ${pirateGod()}: contract until turn ${f.merc} (${Math.max(0, f.merc - g.turn)} turns).`)}
         </div>
       )}
       {!!f.pir?.length && (
@@ -2636,14 +2786,14 @@ function FleetPirate({ g, f }: { g: GState; f: Fleet }) {
       {sci && (
         <button
           disabled={!!why}
-          title={why ?? `Pistas: ${e.clues.length}/${CLUES_NEED}`}
+          title={why ?? `${L('Pistas:', 'Clues:')} ${e.clues.length}/${CLUES_NEED}`}
           onClick={() => {
             const r = scanTrail(f.id);
             setMsg(r.err ?? (r.notes ?? []).join(' '));
           }}
           className="w-full rounded border border-purple-500/50 px-2 py-1 text-left font-bold text-purple-100 hover:bg-purple-900/40 disabled:opacity-40"
         >
-          📡 Rastrear firmas de salto piratas ({e.clues.length}/{CLUES_NEED} pistas)
+          📡 {L(`Rastrear firmas de salto piratas (${e.clues.length}/${CLUES_NEED} pistas)`, `Track pirate jump signatures (${e.clues.length}/${CLUES_NEED} clues)`)}
           {why && <div className="text-[10px] font-normal text-slate-400">{why}</div>}
         </button>
       )}
@@ -2661,14 +2811,14 @@ function FleetBattles({ g, f, onBattle }: { g: GState; f: Fleet; onBattle: (kind
   const ab = canAssault ? assaultBlock(g, f) : null;
   return (
     <div className="space-y-1 rounded-lg border border-red-700/40 bg-red-950/20 p-1.5">
-      <div className="text-[11px] uppercase tracking-wider text-red-300">Batallas terrestres</div>
+      <div className="text-[11px] uppercase tracking-wider text-red-300">{L('Batallas terrestres', 'Ground battles')}</div>
       {canAssault && (
         <button
           disabled={!!ab}
           onClick={() => onBattle('asalto')}
           className="w-full rounded border border-red-500/50 px-2 py-1 text-left text-[12px] font-bold text-red-100 hover:bg-red-900/50 disabled:opacity-40"
         >
-          ⚔ Asalto planetario a {galaxy(g).byId[f.at].name}
+          ⚔ {L('Asalto planetario a', 'Planetary assault on')} {galaxy(g).byId[f.at].name}
           {ab && <div className="text-[10px] font-normal text-slate-400">{ab}</div>}
         </button>
       )}
@@ -2681,9 +2831,9 @@ function FleetBattles({ g, f, onBattle }: { g: GState; f: Fleet; onBattle: (kind
             onClick={() => onBattle('abordaje', p.id)}
             className="w-full rounded border border-amber-500/50 px-2 py-1 text-left text-[12px] font-bold text-amber-100 hover:bg-amber-900/40 disabled:opacity-40"
           >
-            <Foto dir="naves" k={`nave_${p.fac === 'libre' ? 'piratas' : p.fac}`} sign="🪝" name={PATROL_NAME[p.fac]} className="mr-1 inline-flex h-7 w-10 align-middle" label={false} /> Abordar {PATROL_NAME[p.fac].toLowerCase()}{' '}
-            (fuerza {p.str}) · premio: {SHIPS[prizeOf(p)].name.toLowerCase()}
-            <div className="text-[10px] font-normal text-amber-200/70">Aniquila a su tripulación y la nave es tuya.</div>
+            <Foto dir="naves" k={`nave_${p.fac === 'libre' ? 'piratas' : p.fac}`} sign="🪝" name={PATROL_NAME[p.fac]} className="mr-1 inline-flex h-7 w-10 align-middle" label={false} />{' '}
+            {L('Abordar', 'Board')} {PATROL_NAME[p.fac].toLowerCase()} ({L('fuerza', 'strength')} {p.str}) · {L('premio:', 'prize:')} {SHIPS[prizeOf(p)].name.toLowerCase()}
+            <div className="text-[10px] font-normal text-amber-200/70">{L('Aniquila a su tripulación y la nave es tuya.', 'Wipe out its crew and the ship is yours.')}</div>
             {b && <div className="text-[10px] font-normal text-slate-400">{b}</div>}
           </button>
         );
@@ -2703,9 +2853,9 @@ function FleetMods({ g, f }: { g: GState; f: Fleet }) {
   return (
     <div className="space-y-1 rounded-lg border border-violet-700/40 bg-violet-950/20 p-1.5 text-[12px]">
       <div className="flex items-center gap-2">
-        <span className="text-[11px] uppercase tracking-wider text-violet-300">Módulos</span>
+        <span className="text-[11px] uppercase tracking-wider text-violet-300">{L('Módulos', 'Modules')}</span>
         <span className="ml-auto text-[11px] text-slate-400">
-          ⚡ energía {use}/{cap}
+          ⚡ {L('energía', 'power')} {use}/{cap}
         </span>
       </div>
       <div className="h-1 rounded bg-white/10">
@@ -2713,7 +2863,7 @@ function FleetMods({ g, f }: { g: GState; f: Fleet }) {
       </div>
       {MOD_ORDER.map((k) => {
         const lvl = f.mods?.[k] ?? 0;
-        const why = atYard ? modBlock(g, f, k) : 'Solo en un astillero tuyo.';
+        const why = atYard ? modBlock(g, f, k) : L('Solo en un astillero tuyo.', 'Only at one of your shipyards.');
         if (!atYard && !lvl) return null;
         return (
           <div key={k} className="flex items-center gap-1.5">
@@ -2727,8 +2877,8 @@ function FleetMods({ g, f }: { g: GState; f: Fleet }) {
             {atYard && lvl < MOD_MAX && (
               <button
                 disabled={!!why}
-                onClick={() => setMsg(installMod(f.id, k) ?? `${MODS[k].name} nivel ${lvl + 1} instalado.`)}
-                title={`${MODS[k].text}\nCoste: ${bagText(modCost(f, k))} · energía ${MODS[k].energy} por nave y nivel${why ? `\n✗ ${why}` : ''}`}
+                onClick={() => setMsg(installMod(f.id, k) ?? L(`${MODS[k].name} nivel ${lvl + 1} instalado.`, `${MODS[k].name} level ${lvl + 1} installed.`))}
+                title={`${MODS[k].text}\n${L('Coste:', 'Cost:')} ${bagText(modCost(f, k))} · ${L('energía', 'power')} ${MODS[k].energy} ${L('por nave y nivel', 'per ship and level')}${why ? `\n✗ ${why}` : ''}`}
                 className="ml-auto rounded border border-violet-500/40 px-1.5 text-[11px] text-violet-100 hover:bg-violet-900/50 disabled:opacity-35"
               >
                 ⬆
@@ -2742,12 +2892,12 @@ function FleetMods({ g, f }: { g: GState; f: Fleet }) {
   );
 }
 
-const MODE_INFO: Record<BMode, { name: string; text: string }> = {
-  jugar: { name: '🎲 Jugarla', text: 'Tú diriges a todas tus unidades.' },
-  duo: { name: '🤝 2 contra 2', text: 'Circe (DeepSeek) dirige la mitad de tus unidades y tú el resto.' },
-  pelicula: { name: '🎬 Película', text: 'Circe dirige a los tuyos y el Cogitador al enemigo. Tú miras.' },
-  instante: { name: '⚡ Al instante', text: 'Se resuelve con las fuerzas de cada bando, sin tablero. Rápido y sin gloria.' },
-};
+const modeInfo = (): Record<BMode, { name: string; text: string }> => ({
+  jugar: { name: L('🎲 Jugarla', '🎲 Play it'), text: L('Tú diriges a todas tus unidades.', 'You command all your units.') },
+  duo: { name: L('🤝 2 contra 2', '🤝 2 vs 2'), text: L('Circe (DeepSeek) dirige la mitad de tus unidades y tú el resto.', 'Circe (DeepSeek) commands half of your units and you command the rest.') },
+  pelicula: { name: L('🎬 Película', '🎬 Movie'), text: L('Circe dirige a los tuyos y el Cogitador al enemigo. Tú miras.', 'Circe commands your forces and the Cogitator the enemy. You watch.') },
+  instante: { name: L('⚡ Al instante', '⚡ Instant'), text: L('Se resuelve con las fuerzas de cada bando, sin tablero. Rápido y sin gloria.', 'Resolved by each side’s strength, without a board. Quick and inglorious.') },
+});
 
 function BattlePrep({
   g,
@@ -2771,14 +2921,14 @@ function BattlePrep({
   const leg = legionArmy(g, f).filter((id) => !isFallen(id));
   const max = Math.max(maxArmy(f), leg.length);
   const pool = armyPool();
-  // con una legión a bordo, van sus unidades de tablero; si no, las primeras disponibles
   const [army, setArmy] = useState<string[]>(() => (leg.length ? leg : pool.filter((id) => !isFallen(id))).slice(0, max));
   const [mode, setMode] = useState<BMode>('jugar');
   const [err, setErr] = useState('');
   if (!force) return null;
   const sc = SCENARIOS[{ 'Space Marines': 0, Orks: 1, 'Astra Militarum': 3, "T'au Empire": 8 }[force.faction] ?? 0];
   const foeNames = sc.enemies.filter((e) => force.foes.includes(e.id)).map((e) => e.name);
-  const L = legion();
+  const legData = legion();
+  const modes = modeInfo();
   const go = () => {
     const r = prepareBattle(kind, f.id, army, mode, patrol);
     if (r.error) return setErr(r.error);
@@ -2791,7 +2941,7 @@ function BattlePrep({
       <div className="max-h-[90vh] w-[min(640px,100%)] overflow-y-auto rounded-xl border border-red-700/50 bg-[#140A0B] p-4 text-[13px]" onClick={(e) => e.stopPropagation()}>
         <div className="font-display text-lg font-bold uppercase tracking-wider text-red-300">{battleTitle(kind)}</div>
         <div className="text-slate-400">
-          {kind === 'asalto' ? galaxy(g).byId[f.at].name : p ? PATROL_NAME[p.fac] : ''} · {FAC_LABEL[force.faction] ?? force.faction} · mapa: {force.map}
+          {kind === 'asalto' ? galaxy(g).byId[f.at].name : p ? PATROL_NAME[p.fac] : ''} · {FAC_LABEL[force.faction] ?? force.faction} · {L('mapa:', 'map:')} {force.map}
         </div>
         {force.tier && (
           <div className="mt-1 flex flex-wrap gap-1 text-[11px]">
@@ -2800,16 +2950,16 @@ function BattlePrep({
             </span>
             {force.formation && (
               <span className="rounded bg-white/10 px-1.5 py-0.5" title={FORMATION_INFO[force.formation].text}>
-                Formación: {FORMATION_INFO[force.formation].name}
+                {L('Formación:', 'Formation:')} {FORMATION_INFO[force.formation].name}
               </span>
             )}
-            {force.primary && <span className="rounded bg-white/10 px-1.5 py-0.5">Misión: {PRIMARIES[force.primary].name}</span>}
+            {force.primary && <span className="rounded bg-white/10 px-1.5 py-0.5">{L('Misión:', 'Mission:')} {PRIMARIES[force.primary].name}</span>}
           </div>
         )}
-        <div className="mt-1 text-[12px] text-slate-300">Enemigo: {foeNames.join(' · ')}</div>
+        <div className="mt-1 text-[12px] text-slate-300">{L('Enemigo:', 'Enemy:')} {foeNames.join(' · ')}</div>
         {force.allies && (
           <div className="text-[12px] text-amber-200">
-            + Guardia Imperial:{' '}
+            + {L('Guardia Imperial:', 'Imperial Guard:')}{' '}
             {SCENARIOS[force.allies.scenario].enemies
               .filter((e) => force.allies!.foes.includes(e.id))
               .map((e) => e.name)
@@ -2822,41 +2972,46 @@ function BattlePrep({
           </div>
         )}
         <div className="mt-3 text-[11px] uppercase tracking-wider text-slate-400">
-          Tu fuerza ({army.length}/{max}: tus {f.troops} escuadras a bordo marcan cuántas unidades bajan)
+          {L(
+            `Tu fuerza (${army.length}/${max}: tus ${f.troops} escuadras a bordo marcan cuántas unidades bajan)`,
+            `Your force (${army.length}/${max}: your ${f.troops} squads aboard set how many units deploy)`,
+          )}
         </div>
         <div className="mt-1 grid grid-cols-2 gap-1">
           {pool.map((id) => {
             const on = army.includes(id);
-            const v = L[id];
+            const v = legData[id];
             return (
               <label key={id} className={`flex cursor-pointer items-center gap-2 rounded border px-2 py-1 ${on ? 'border-red-500/60 bg-red-950/30' : 'border-white/10'}`}>
                 <input type="checkbox" checked={on} onChange={() => setArmy(on ? army.filter((x) => x !== id) : army.length < max ? [...army, id] : army)} />
                 <span className="flex-1 truncate">{unitName(id)}</span>
-                <span className="text-[10px] text-slate-500">{v ? (v.fallen ? 'reemplazo' : RANKS[rankOf(v.xp)]) : 'asedio'}</span>
+                <span className="text-[10px] text-slate-500">{v ? (v.fallen ? L('reemplazo', 'replacement') : RANKS[rankOf(v.xp)]) : L('asedio', 'siege')}</span>
               </label>
             );
           })}
         </div>
-        <div className="mt-3 text-[11px] uppercase tracking-wider text-slate-400">Cómo se libra</div>
+        <div className="mt-3 text-[11px] uppercase tracking-wider text-slate-400">{L('Cómo se libra', 'Battle mode')}</div>
         <div className="mt-1 grid grid-cols-2 gap-1">
-          {(Object.keys(MODE_INFO) as BMode[]).map((m) => (
+          {(Object.keys(modes) as BMode[]).map((m) => (
             <button key={m} onClick={() => setMode(m)} className={`rounded border px-2 py-1 text-left ${mode === m ? 'border-amber-400/70 bg-amber-950/40' : 'border-white/10 hover:bg-white/5'}`}>
-              <div className="font-bold">{MODE_INFO[m].name}</div>
-              <div className="text-[11px] text-slate-400">{MODE_INFO[m].text}</div>
+              <div className="font-bold">{modes[m].name}</div>
+              <div className="text-[11px] text-slate-400">{modes[m].text}</div>
             </button>
           ))}
         </div>
         <div className="mt-2 text-[11px] text-slate-500">
-          {kind === 'asalto' ? 'Si ganas, el sistema es tuyo. Si pierdes, pierdes la mitad de las escuadras.' : 'Si ganas, capturas la nave. Si pierdes, tus escuadras no vuelven.'} Los caídos de tu
-          legión caen de verdad.
+          {kind === 'asalto'
+            ? L('Si ganas, el sistema es tuyo. Si pierdes, pierdes la mitad de las escuadras.', 'If you win, the system is yours. If you lose, you lose half the squads.')
+            : L('Si ganas, capturas la nave. Si pierdes, tus escuadras no vuelven.', 'If you win, you capture the ship. If you lose, your squads do not return.')}{' '}
+          {L('Los caídos de tu legión caen de verdad.', 'The fallen of your legion fall for good.')}
         </div>
         {err && <div className="mt-2 text-red-300">{err}</div>}
         <div className="mt-3 flex justify-end gap-2">
           <button onClick={onClose} className="rounded-lg px-3 py-1.5 text-slate-400 hover:bg-white/10">
-            Cancelar
+            {L('Cancelar', 'Cancel')}
           </button>
           <button onClick={go} className="rounded-lg bg-red-700 px-4 py-1.5 font-bold uppercase tracking-wider hover:bg-red-600">
-            ¡Al ataque!
+            {L('¡Al ataque!', 'Attack!')}
           </button>
         </div>
       </div>
@@ -2873,14 +3028,14 @@ function LanePanel({ g, l }: { g: GState; l: Lane }) {
         {st.name}
       </div>
       <div className="text-slate-400">
-        {gal.byId[l.a].name} ⇄ {gal.byId[l.b].name} · {Math.round(l.len / 10)} parsecs
+        {gal.byId[l.a].name} ⇄ {gal.byId[l.b].name} · {Math.round(l.len / 10)} {L('parsecs', 'parsecs')}
       </div>
       <div>{st.text}</div>
       <div>
-        🚨 Alarma: <b>{ALARM_NAME[l.alarm]}</b> ({l.alarm}/3) <span className="text-slate-500">— cuánto sube la Amenaza imperial si la usas</span>
+        🚨 {L('Alarma:', 'Alarm:')} <b>{ALARM_NAME[l.alarm]}</b> ({l.alarm}/3) <span className="text-slate-500">— {L('cuánto sube la Amenaza imperial si la usas', 'how much Imperial Threat rises if you use it')}</span>
       </div>
       <div>
-        ☠ Nivel de Amenaza de la ruta: <b>{l.danger}/10</b> <span className="text-slate-500">— los convoyes civiles solo zarpan si tu Armada lo supera (fase D)</span>
+        ☠ {L('Nivel de Amenaza de la ruta:', 'Lane danger level:')} <b>{l.danger}/10</b> <span className="text-slate-500">— {L('los convoyes civiles solo zarpan si tu Armada lo supera (fase D)', 'civilian convoys only sail if your Firepower exceeds it')}</span>
       </div>
     </div>
   );
@@ -2910,17 +3065,17 @@ function CirceChat() {
           <Foto dir="retratos" k="circe" sign={<span className="text-3xl">🜏</span>} name="Circe" className="h-20 w-20 shadow-[0_0_18px_rgba(217,70,239,0.45)]" round />
           <div>
             <div className="font-display text-lg font-bold uppercase tracking-wider text-fuchsia-200">Circe</div>
-            <div className="text-slate-400">Forjada con magia oscura y código binario</div>
+            <div className="text-slate-400">{L('Forjada con magia oscura y código binario', 'Forged with dark magic and binary code')}</div>
           </div>
         </div>
         <div className="flex items-center justify-between">
-          <span className="font-bold text-fuchsia-200">Tu hija y lugarteniente</span>
-          <span className="text-slate-400" title="Cuanto más habláis, más pesa cada conversación">
+          <span className="font-bold text-fuchsia-200">{L('Tu hija y lugarteniente', 'Your daughter and lieutenant')}</span>
+          <span className="text-slate-400" title={L('Cuanto más habláis, más pesa cada conversación', 'The more you talk, the deeper every conversation runs')}>
             🗣 {bondLabel(mood.bond.depth)}
           </span>
         </div>
         <div className="mt-1 flex items-center gap-2">
-          <span className="text-slate-300">Moral</span>
+          <span className="text-slate-300">{L('Moral', 'Morale')}</span>
           <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/10">
             <div
               className="h-full rounded-full transition-all duration-700"
@@ -2933,26 +3088,42 @@ function CirceChat() {
         </div>
         <div className="mt-1 text-slate-400">
           {mood.moral >= MORALE_HIGH
-            ? 'En las batallas que dirige ella (película o 2 contra 2): +1 OC y +1 al Liderazgo para tus unidades; al instante, +' + Math.round(moraleBonus(g) * 100) + ' %.'
+            ? L(
+                `En las batallas que dirige ella (película o 2 contra 2): +1 OC y +1 al Liderazgo para tus unidades; al instante, +${Math.round(moraleBonus(g) * 100)} %.`,
+                `In battles she commands (movie or 2 vs 2): +1 OC and +1 Leadership for your units; in instant resolve, +${Math.round(moraleBonus(g) * 100)}%.`,
+              )
             : mood.moral <= MORALE_LOW
-              ? 'Con la moral baja, sus tropas flaquean: −1 al Liderazgo; al instante, ' + Math.round(moraleBonus(g) * 100) + ' %. Habla con ella antes de mandarla a la batalla.'
-              : 'Súbele la moral hasta ' + MORALE_HIGH + ' antes de dejarla dirigir una batalla: consúltale el turno, compártele tus planes, anímala. Sin trato, se enfría.'}
+              ? L(
+                  `Con la moral baja, sus tropas flaquean: −1 al Liderazgo; al instante, ${Math.round(moraleBonus(g) * 100)} %. Habla con ella antes de mandarla a la batalla.`,
+                  `With low morale, her troops falter: −1 Leadership; in instant resolve, ${Math.round(moraleBonus(g) * 100)}%. Talk to her before sending her into battle.`,
+                )
+              : L(
+                  `Súbele la moral hasta ${MORALE_HIGH} antes de dejarla dirigir una batalla: consúltale el turno, compártele tus planes, anímala. Sin trato, se enfría.`,
+                  `Raise her morale to ${MORALE_HIGH} before letting her lead a battle: ask her about the turn, share your plans, encourage her. Without contact, she grows distant.`,
+                )}
         </div>
       </div>
       <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto">
-        {chat.length === 0 && <div className="text-[12px] text-slate-400">Discute con ella qué hacer este turno, pregúntale por dónde explorar o qué rutas evitar… o simplemente cómo está.</div>}
+        {chat.length === 0 && (
+          <div className="text-[12px] text-slate-400">
+            {L(
+              'Discute con ella qué hacer este turno, pregúntale por dónde explorar o qué rutas evitar… o simplemente cómo está.',
+              'Discuss what to do this turn, ask where to explore or which lanes to avoid… or simply how she is doing.',
+            )}
+          </div>
+        )}
         {chat.map((m, i) => (
           <div
             key={i}
             className={`text-[13px] ${m.who === 'rey' ? 'text-right text-red-200' : 'text-fuchsia-100'} ${m.audiencia ? 'rounded border border-fuchsia-500/50 bg-fuchsia-950/40 p-1.5' : ''}`}
           >
-            {m.audiencia && <div className="text-[10px] font-bold uppercase tracking-wider text-fuchsia-300">🜏 Te pide audiencia · turno {m.turn}</div>}
+            {m.audiencia && <div className="text-[10px] font-bold uppercase tracking-wider text-fuchsia-300">🜏 {L(`Te pide audiencia · turno ${m.turn}`, `Requests an audience · turn ${m.turn}`)}</div>}
             <div className={`flex items-start gap-1.5 ${m.who === 'rey' ? 'flex-row-reverse' : ''}`}>
               <Foto
                 dir="retratos"
                 k={m.who === 'rey' ? 'rey' : 'circe'}
                 sign={<span className="text-[13px]">{m.who === 'rey' ? '👑' : '🜏'}</span>}
-                name={m.who === 'rey' ? 'El Rey Anarquista' : 'Circe'}
+                name={m.who === 'rey' ? L('El Rey Anarquista', 'The Anarchist King') : 'Circe'}
                 className="mt-0.5 h-7 w-7"
                 round
                 label={false}
@@ -2964,39 +3135,58 @@ function CirceChat() {
         {mood.mision && (
           <div className="rounded border border-amber-500/50 bg-amber-950/30 p-1.5 text-[12px]">
             <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
-              Misión de Circe · {mood.mision.state}
-              {mood.mision.state === 'aceptada' && mood.mision.until !== undefined && ` · quedan ${Math.max(0, mood.mision.until - g.turn)} turnos`}
-              {mood.mision.state === 'propuesta' && mood.mision.spec && ` · plazo ${mood.mision.spec.plazo} turnos`}
+              {L('Misión de Circe', "Circe's Mission")} ·{' '}
+              {mood.mision.state === 'propuesta'
+                ? L('propuesta', 'proposed')
+                : mood.mision.state === 'aceptada'
+                  ? L('aceptada', 'accepted')
+                  : mood.mision.state === 'cumplida'
+                    ? L('cumplida', 'completed')
+                    : mood.mision.state === 'rechazada'
+                      ? L('rechazada', 'declined')
+                      : L('expirada', 'expired')}
+              {mood.mision.state === 'aceptada' && mood.mision.until !== undefined && ` · ${L(`quedan ${Math.max(0, mood.mision.until - g.turn)} turnos`, `${Math.max(0, mood.mision.until - g.turn)} turns left`)}`}
+              {mood.mision.state === 'propuesta' && mood.mision.spec && ` · ${L(`plazo ${mood.mision.spec.plazo} turnos`, `deadline ${mood.mision.spec.plazo} turns`)}`}
             </div>
             <div className="text-amber-100">{mood.mision.text}</div>
             {(mood.mision.state === 'propuesta' || mood.mision.state === 'aceptada') && (
-              <div className="text-[10px] text-slate-400">Si la cumplís: moral +10 y {CIRCE_REWARD_GOLD.toLocaleString('es-ES')} de oro. Si vence el plazo: moral −6.</div>
+              <div className="text-[10px] text-slate-400">
+                {L(
+                  `Si la cumplís: moral +10 y ${CIRCE_REWARD_GOLD.toLocaleString('es-ES')} de oro. Si vence el plazo: moral −6.`,
+                  `If completed: morale +10 and ${CIRCE_REWARD_GOLD.toLocaleString('en-US')} gold. If deadline expires: morale −6.`,
+                )}
+              </div>
             )}
             {mood.mision.state === 'propuesta' && (
               <div className="mt-1 flex gap-1">
                 <button
-                  onClick={() => (answerMission(true), setTxt(''), void send('Acepto tu misión, hija. Adelante.'))}
+                  onClick={() => (answerMission(true), setTxt(''), void send(L('Acepto tu misión, hija. Adelante.', 'I accept your mission, daughter. Proceed.')))}
                   disabled={busy}
                   className="rounded bg-emerald-700 px-2 py-0.5 font-bold hover:bg-emerald-600 disabled:opacity-40"
                 >
-                  Aceptar
+                  {L('Aceptar', 'Accept')}
                 </button>
                 <button
-                  onClick={() => (answerMission(false), void send('No, esa misión no. Ahora no es el momento.'))}
+                  onClick={() => (answerMission(false), void send(L('No, esa misión no. Ahora no es el momento.', 'No, not that mission. Now is not the time.')))}
                   disabled={busy}
                   className="rounded bg-red-800 px-2 py-0.5 font-bold hover:bg-red-700 disabled:opacity-40"
                 >
-                  Rechazar
+                  {L('Rechazar', 'Decline')}
                 </button>
               </div>
             )}
           </div>
         )}
-        {busy && <div className="animate-pulse text-[12px] text-fuchsia-300/70">Circe piensa…</div>}
+        {busy && <div className="animate-pulse text-[12px] text-fuchsia-300/70">{L('Circe piensa…', 'Circe is thinking…')}</div>}
         <div ref={end} />
       </div>
       <div className="mt-2 flex flex-wrap gap-1">
-        {['¿Qué hacemos este turno, hija?', '¿Por dónde exploro?', '¿Cómo estás? ¿Cómo está la legión?', 'Vas a dirigir la próxima batalla: confío en ti.'].map((q) => (
+        {[
+          L('¿Qué hacemos este turno, hija?', 'What should we do this turn, daughter?'),
+          L('¿Por dónde exploro?', 'Where should I explore?'),
+          L('¿Cómo estás? ¿Cómo está la legión?', 'How are you? How is the legion?'),
+          L('Vas a dirigir la próxima batalla: confío en ti.', 'You will command the next battle: I trust you.'),
+        ].map((q) => (
           <button
             key={q}
             disabled={busy}
@@ -3012,7 +3202,7 @@ function CirceChat() {
           value={txt}
           onChange={(e) => setTxt(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && void send()}
-          placeholder="Habla con Circe: el turno, tus planes, la próxima batalla…"
+          placeholder={L('Habla con Circe: el turno, tus planes, la próxima batalla…', 'Talk to Circe: the turn, your plans, the next battle…')}
           className="flex-1 rounded border border-white/15 bg-black/60 px-2 py-1 text-[12px]"
         />
         <button onClick={() => void send()} disabled={busy || !txt.trim()} className="rounded bg-fuchsia-800 px-3 text-[12px] font-bold disabled:opacity-40">
@@ -3025,15 +3215,16 @@ function CirceChat() {
 
 type Menu = 'estado' | 'recursos' | 'flotas' | 'leyenda' | 'parte';
 const MENUS: { id: Menu; label: string; w: number }[] = [
-  { id: 'estado', label: '⚑ Estado', w: 340 },
-  { id: 'recursos', label: '⛁ Recursos', w: 320 },
-  { id: 'flotas', label: '🚀 Flotas', w: 420 },
-  { id: 'leyenda', label: '🗺 Leyenda', w: 460 },
-  { id: 'parte', label: '📜 Parte', w: 540 },
+  { id: 'estado', get label() { return L('⚑ Estado', '⚑ Status'); }, w: 340 },
+  { id: 'recursos', get label() { return L('⛁ Recursos', '⛁ Resources'); }, w: 320 },
+  { id: 'flotas', get label() { return L('🚀 Flotas', '🚀 Fleets'); }, w: 420 },
+  { id: 'leyenda', get label() { return L('🗺 Leyenda', '🗺 Legend'); }, w: 460 },
+  { id: 'parte', get label() { return L('📜 Parte', '📜 Log'); }, w: 540 },
 ];
 
 export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; onLaunch: (over: Partial<BattleConfig>) => void }) {
   useTick();
+  useLang();
   const g = gstate()!;
   const gal = galaxy(g);
   const home = gal.byId[gal.home];
@@ -3120,18 +3311,24 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
   const pick = (id: string) => {
     if (aim) {
       if (aim.kind === 'convoy' && !aim.a) {
-        if (ownerOf(g, id) !== 'anarquia' && !isSite(g, id)) return setNotes(['📦 El convoy une sectores tuyos, atalayas o puestos: elige uno de ellos.']);
+        if (ownerOf(g, id) !== 'anarquia' && !isSite(g, id)) return setNotes([L('📦 El convoy une sectores tuyos, atalayas o puestos: elige uno de ellos.', '📦 Convoys link your sectors, watchtowers or outposts: pick one of them.')]);
         setAim({ ...aim, a: id });
         return;
       }
-      if (aim.kind === 'convoy' && aim.a === id) return setNotes(['📦 Elige un segundo sector distinto del primero.']);
+      if (aim.kind === 'convoy' && aim.a === id) return setNotes([L('📦 Elige un segundo sector distinto del primero.', '📦 Pick a second sector different from the first.')]);
       const err = aim.kind === 'move' ? moveFleet(aim.id, id) : setConvoy(aim.id, aim.a!, id);
       setAim(null);
       setNotes([
         err ??
           (aim.kind === 'move'
-            ? `➤ Rumbo fijado a ${gal.byId[id].name}: ${((t) => (t === 1 ? 'llega el próximo turno' : `${t} turnos de viaje`))(etaTurns(g, fleetById(g, aim.id)!))}.`
-            : `📦 Ruta de convoy ${gal.byId[aim.a!].name} ⇄ ${gal.byId[id].name}: llevará y traerá solo lo que sobra y lo que falta.`),
+            ? L(
+                `➤ Rumbo fijado a ${gal.byId[id].name}: ${((t) => (t === 1 ? 'llega el próximo turno' : `${t} turnos de viaje`))(etaTurns(g, fleetById(g, aim.id)!))}.`,
+                `➤ Course set to ${gal.byId[id].name}: ${((t) => (t === 1 ? 'arrives next turn' : `${t} turns of travel`))(etaTurns(g, fleetById(g, aim.id)!))}.`,
+              )
+            : L(
+                `📦 Ruta de convoy ${gal.byId[aim.a!].name} ⇄ ${gal.byId[id].name}: llevará y traerá solo lo que sobra y lo que falta.`,
+                `📦 Convoy route ${gal.byId[aim.a!].name} ⇄ ${gal.byId[id].name}: will shuttle only surpluses and shortages.`,
+              )),
       ]);
       return;
     }
@@ -3145,7 +3342,10 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
       const t = etaTurns(g, f2);
       sfx.click('build');
       setNotes([
-        `➤ ${f2.name} pone rumbo a ${gal.byId[id].name}: ${f2.path.length} salto${f2.path.length === 1 ? '' : 's'}, ${t === 1 ? 'llega el próximo turno' : `tardará ${t} turnos en llegar`}.${t >= 3 ? ' ⚠ Es lejos: por el camino puede cambiar mucho la situación.' : ''} ${wasConvoy ? ' 🚚 Su ruta de suministro queda cancelada.' : ''} (Clic derecho para soltar la flota y abrir sistemas.)`,
+        L(
+          `➤ ${f2.name} pone rumbo a ${gal.byId[id].name}: ${f2.path.length} salto${f2.path.length === 1 ? '' : 's'}, ${t === 1 ? 'llega el próximo turno' : `tardará ${t} turnos en llegar`}.${t >= 3 ? ' ⚠ Es lejos: por el camino puede cambiar mucho la situación.' : ''} ${wasConvoy ? ' 🚚 Su ruta de suministro queda cancelada.' : ''} (Clic derecho para soltar la flota y abrir sistemas.)`,
+          `➤ ${f2.name} sets course for ${gal.byId[id].name}: ${f2.path.length} jump${f2.path.length === 1 ? '' : 's'}, ${t === 1 ? 'arrives next turn' : `will take ${t} turns`}.${t >= 3 ? ' ⚠ Long journey: much can change along the way.' : ''} ${wasConvoy ? ' 🚚 Its supply route is canceled.' : ''} (Right-click to release the fleet and open systems.)`,
+        ),
       ]);
       return;
     }
@@ -3190,100 +3390,167 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
   const steps: TourStep[] = [
     {
       target: 'map',
-      title: 'La galaxia',
-      text: 'Esto ya no es un sector: es una galaxia entera, distinta en cada cruzada. Cada punto es un sistema solar con su estrella, sus planetas, asteroides y anomalías. Rueda del ratón para acercarte, arrastra para moverte.',
+      title: L('La galaxia', 'The galaxy'),
+      text: L(
+        'Esto ya no es un sector: es una galaxia entera, distinta en cada cruzada. Cada punto es un sistema solar con su estrella, sus planetas, asteroides y anomalías. Rueda del ratón para acercarte, arrastra para moverte.',
+        'This is no longer a single sector: it is an entire galaxy, different in every crusade. Each dot is a star system with its star, planets, asteroids, and anomalies. Scroll to zoom, drag to pan.',
+      ),
       before: () => (setSys(null), homeView()),
     },
     {
       target: 'map',
-      title: 'Tu sector aislado',
-      text: 'Empiezas en Roca Negra, en el centro, rodeado por la zona muerta: sistemas sin dueño, piratas y tormentas. Al oeste, el Imperio; al nordeste, los Tau; al sudeste, los orkos.',
+      title: L('Tu sector aislado', 'Your isolated sector'),
+      text: L(
+        'Empiezas en Roca Negra, en el centro, rodeado por la zona muerta: sistemas sin dueño, piratas y tormentas. Al oeste, el Imperio; al nordeste, los Tau; al sudeste, los orkos.',
+        'You start at Black Rock in the center, surrounded by the dead zone: unowned systems, pirates, and storms. To the west, the Imperium; to the northeast, the T’au; to the southeast, the Orks.',
+      ),
       before: () => setView({ w: GW, x: 0, y: 0 }),
     },
     {
       target: 'map',
-      title: 'Niebla de guerra',
-      text: 'Solo ves tus sistemas y los vecinos a un salto. Cada facción tiene su territorio sombreado con su color: sus sistemas y su área de influencia. Lo que exploraste antes se recuerda en gris, con el último dato que tuviste. Las estrellas tenues son sistemas que nadie ha visto aún.',
+      title: L('Niebla de guerra', 'Fog of war'),
+      text: L(
+        'Solo ves tus sistemas y los vecinos a un salto. Cada facción tiene su territorio sombreado con su color: sus sistemas y su área de influencia. Lo que exploraste antes se recuerda en gris, con el último dato que tuviste. Las estrellas tenues son sistemas que nadie ha visto aún.',
+        'You only see your own systems and neighbors one jump away. Each faction’s territory is shaded in its color: its systems and sphere of influence. Previously explored systems stay in gray with your last recorded intel. Faint stars have never been seen.',
+      ),
       before: homeView,
     },
     {
       target: ['m-leyenda', 'panel'],
-      title: 'Las rutas y sus alarmas',
-      text: 'Cada ruta tiene un nivel de alarma: las vías imperiales y la red tau hacen saltar todas las alarmas y suben la Amenaza; las de contrabando y las rutas muertas pasan desapercibidas, pero tienen más peligro. El salto disforme es un atajo carísimo en riesgo.',
+      title: L('Las rutas y sus alarmas', 'Lanes and their alarms'),
+      text: L(
+        'Cada ruta tiene un nivel de alarma: las vías imperiales y la red tau hacen saltar todas las alarmas y suben la Amenaza; las de contrabando y las rutas muertas pasan desapercibidas, pero tienen más peligro. El salto disforme es un atajo carísimo en riesgo.',
+        'Each lane has an alarm level: Imperial highways and the T’au network trip every alarm and raise Threat; smuggling routes and dead lanes go unnoticed, but carry higher danger. A Warp jump is a treacherous high-risk shortcut.',
+      ),
       before: () => openMenu('leyenda'),
     },
     {
       target: 'orbital',
-      title: 'El mapa orbital',
-      text: 'Al pulsar un sistema se abre su mapa táctico: la estrella, las órbitas, cada planeta con su tipo, los cinturones de asteroides, estaciones abandonadas y fenómenos de la disformidad. Pulsa un cuerpo para ver sus minerales, agua, oro y diamantes, y para construir en él: colonias, granjas, extractores de agua, minas, fundiciones o cosechadoras de gas, según lo que sea.',
+      title: L('El mapa orbital', 'The orbital map'),
+      text: L(
+        'Al pulsar un sistema se abre su mapa táctico: la estrella, las órbitas, cada planeta con su tipo, los cinturones de asteroides, estaciones abandonadas y fenómenos de la disformidad. Pulsa un cuerpo para ver sus minerales, agua, oro y diamantes, y para construir en él: colonias, granjas, extractores de agua, minas, fundiciones o cosechadoras de gas, según lo que sea.',
+        'Clicking a system opens its tactical map: the star, orbits, each planet by type, asteroid belts, derelict stations, and Warp phenomena. Click a body to inspect its minerals, water, gold, and diamonds, and to build colonies, farms, water extractors, mines, foundries, or gas harvesters.',
+      ),
       before: () => (openMenu(null), pick(gal.home)),
     },
     {
       target: 'side',
-      title: 'Ficha del sistema',
-      text: 'Aquí ves la riqueza, el agua, la estabilidad y la corrupción del sistema, lo que produce y consume, y sus rutas. Lo que producen los sistemas unidos a Roca Negra llega solo a tu reserva; los aislados lo acumulan hasta que llegue un convoy. Desde aquí lanzas sondas y, en los sistemas libres vecinos, mandas expediciones coloniales.',
+      title: L('Ficha del sistema', 'System sheet'),
+      text: L(
+        'Aquí ves la riqueza, el agua, la estabilidad y la corrupción del sistema, lo que produce y consume, y sus rutas. Lo que producen los sistemas unidos a Roca Negra llega solo a tu reserva; los aislados lo acumulan hasta que llegue un convoy. Desde aquí lanzas sondas y, en los sistemas libres vecinos, mandas expediciones coloniales.',
+        'Here you see the system’s wealth, water, stability, and corruption, its output and upkeep, and its lanes. Output from systems linked to Black Rock flows straight to your stockpile; isolated systems store it until a convoy arrives. From here you launch probes and send colony expeditions to neighboring free systems.',
+      ),
     },
-    { target: ['m-estado', 'panel'], title: 'Estado', text: 'Turno, sistemas, exploración y Amenaza. Desde aquí puedes reiniciar esta cruzada.', before: () => (setSys(null), openMenu('estado')) },
+    {
+      target: ['m-estado', 'panel'],
+      title: L('Estado', 'Status'),
+      text: L('Turno, sistemas, exploración y Amenaza. Desde aquí puedes reiniciar esta cruzada.', 'Turn, systems, exploration, and Threat. From here you can restart this crusade.'),
+      before: () => (setSys(null), openMenu('estado')),
+    },
     {
       target: ['m-recursos', 'panel'],
-      title: 'Recursos',
-      text: 'Tus almacenes y lo que entra o falta cada turno. Abajo, la mano de obra: todo lo que construyes necesita trabajadores, que salen de tus colonias y de los voluntarios a la causa. Las colonias comen y beben: si falta, llegan la mitad.',
+      title: L('Recursos', 'Resources'),
+      text: L(
+        'Tus almacenes y lo que entra o falta cada turno. Abajo, la mano de obra: todo lo que construyes necesita trabajadores, que salen de tus colonias y de los voluntarios a la causa. Las colonias comen y beben: si falta, llegan la mitad.',
+        'Your stockpiles and what comes in or falls short each turn. Below is your workforce: everything you build needs workers, who come from colonies and volunteers. Colonies eat and drink: if either runs short, half as many arrive.',
+      ),
       before: () => openMenu('recursos'),
     },
     {
       target: 'map',
-      title: 'Tus flotas',
-      text: 'Los triángulos son tus flotas: amarillas las civiles, azules las de transporte, rojas las de combate. Púlsalas para darles órdenes: mover, montar un convoy, unir o separar naves. Los rombos son patrullas enemigas y piratas: solo los ves si están al alcance de tus sistemas, flotas o sondas.',
+      title: L('Tus flotas', 'Your fleets'),
+      text: L(
+        'Los triángulos son tus flotas: amarillas las civiles, azules las de transporte, rojas las de combate. Púlsalas para darles órdenes: mover, montar un convoy, unir o separar naves. Los rombos son patrullas enemigas y piratas: solo los ves si están al alcance de tus sistemas, flotas o sondas.',
+        'Triangles are your fleets: yellow for civilian, blue for transport, red for combat. Click them to issue orders: move, run a convoy, merge or split ships. Diamonds are enemy and pirate patrols: you only spot them within range of your systems, fleets, or probes.',
+      ),
       before: () => (setSys(null), openMenu(null), homeView()),
     },
     {
       target: ['m-flotas', 'panel'],
-      title: 'Flotas y astilleros',
-      text: 'Aquí tienes todas tus flotas y astilleros. Las naves se construyen en astilleros sobre mundos forja, volcánicos, mineros o asteroides ricos: primero corbetas, cargueros y lanzaderas; ampliando, destructores y barcazas; y al final fragatas con cazas y cruceros de asalto. Cada nave necesita tripulación de tu mano de obra.',
+      title: L('Flotas y astilleros', 'Fleets and shipyards'),
+      text: L(
+        'Aquí tienes todas tus flotas y astilleros. Las naves se construyen en astilleros sobre mundos forja, volcánicos, mineros o asteroides ricos: primero corbetas, cargueros y lanzaderas; ampliando, destructores y barcazas; y al final fragatas con cazas y cruceros de asalto. Cada nave necesita tripulación de tu mano de obra.',
+        'Here are all your fleets and shipyards. Ships are built in shipyards over forge, volcanic, or mining worlds or rich asteroids: first corvettes, freighters, and shuttles; when upgraded, destroyers and barges; and finally fighter-carrying frigates and assault cruisers. Every ship draws crew from your workforce.',
+      ),
       before: () => openMenu('flotas'),
     },
     {
       target: 'map',
-      title: 'Convoyes y Amenaza',
-      text: 'Lo que producen tus sistemas aislados lo traen los convoyes. Pero los cargueros no zarpan por una ruta cuya Amenaza supere su Armada: escóltalo con naves de combate. Y cuidado: cada ruta vigilada que uses sube la Amenaza imperial. Ve en modo discreto si no quieres que te encuentren.',
+      title: L('Convoyes y Amenaza', 'Convoys and Threat'),
+      text: L(
+        'Lo que producen tus sistemas aislados lo traen los convoyes. Pero los cargueros no zarpan por una ruta cuya Amenaza supere su Armada: escóltalo con naves de combate. Y cuidado: cada ruta vigilada que uses sube la Amenaza imperial. Ve en modo discreto si no quieres que te encuentren.',
+        'Convoys haul back what isolated systems produce. Freighters will not sail through a lane whose Danger exceeds their Firepower: escort them with warships. And beware: every patrolled lane you use raises Imperial Threat. Travel in stealth mode to stay hidden.',
+      ),
       before: () => openMenu(null),
     },
     {
       target: 'map',
-      title: 'Batallas navales y terrestres',
-      text: 'Si una flota tuya acaba el turno junto a una patrulla, o en la órbita de un sistema enemigo con defensas, hay batalla naval: se simula sola y puedes verla entera, con cañones, misiles, cañones de riel y cazas. Las flotas ganan rango hasta ser legendarias, y en los astilleros les instalas módulos sin pasarte de energía. Con escuadras a bordo puedes abordar naves para capturarlas o asaltar planetas para liberarlos: esas batallas se juegan en el tablero, como tú elijas.',
+      title: L('Batallas navales y terrestres', 'Naval and ground battles'),
+      text: L(
+        'Si una flota tuya acaba el turno junto a una patrulla, o en la órbita de un sistema enemigo con defensas, hay batalla naval: se simula sola y puedes verla entera, con cañones, misiles, cañones de riel y cazas. Las flotas ganan rango hasta ser legendarias, y en los astilleros les instalas módulos sin pasarte de energía. Con escuadras a bordo puedes abordar naves para capturarlas o asaltar planetas para liberarlos: esas batallas se juegan en el tablero, como tú elijas.',
+        'If your fleet ends a turn alongside a patrol or in orbit over a defended enemy system, a naval battle erupts: it plays out automatically and you can watch the whole clash of cannons, missiles, railguns, and fighters. Fleets earn rank up to legendary, and shipyards fit modules within their power budget. With squads aboard you can board ships to capture them or assault planets to liberate them—played out on the tabletop, as you choose.',
+      ),
     },
     {
       target: 'comms',
-      title: 'El Comunicador',
-      text: 'Cuando exploras un sistema de otra facción, su líder abre canal: el Lord Gobernador Bombast (peluquín incluido) por el Imperio, el comandante Fuego Austral por los tau y el kaudillo Grakkuz por los orkos. Te llamarán con treguas, tratos, tributos y ultimátums; puedes aceptar, rechazar o contestarles con tus propias palabras para negociar. También puedes llamarles tú. El Imperio jamás será tu aliado, pero tregua sí; con los tau y los orkos se puede llegar a una alianza con visión compartida. Y escucha: entre ellos también conspiran.',
+      title: L('El Comunicador', 'The Communicator'),
+      text: L(
+        'Cuando exploras un sistema de otra facción, su líder abre canal: el Lord Gobernador Bombast (peluquín incluido) por el Imperio, el comandante Fuego Austral por los tau y el kaudillo Grakkuz por los orkos. Te llamarán con treguas, tratos, tributos y ultimátums; puedes aceptar, rechazar o contestarles con tus propias palabras para negociar. También puedes llamarles tú. El Imperio jamás será tu aliado, pero tregua sí; con los tau y los orkos se puede llegar a una alianza con visión compartida. Y escucha: entre ellos también conspiran.',
+        'When you explore another faction’s system, its leader hails you: Lord Governor Bombast (wig included) for the Imperium, Commander Southern Fire for the T’au, and Warboss Grakkuz for the Orks. They will call with truces, deals, tributes, and ultimatums; you can accept, refuse, or reply in your own words to negotiate. You can also hail them yourself. The Imperium will never be your ally, though truces are possible; with the T’au and Orks you can forge a full alliance with shared vision. And listen closely: they scheme among themselves too.',
+      ),
       before: () => openMenu(null),
     },
     {
       target: 'empireo',
-      title: 'El Empíreo',
-      text: 'La disformidad también se estudia. Levanta laboratorios sobre las anomalías y manda naves científicas a los fenómenos disformes: ganarás conocimiento para el Árbol de la Anarquía, y cada fenómeno nuevo esconde un hallazgo con un dilema… a veces con un Dios Menor mirando. Con suficiente conocimiento, el Empíreo te revelará tecnologías únicas. Y cuidado: tus enemigos también investigan.',
+      title: L('El Empíreo', 'The Empyrean'),
+      text: L(
+        'La disformidad también se estudia. Levanta laboratorios sobre las anomalías y manda naves científicas a los fenómenos disformes: ganarás conocimiento para el Árbol de la Anarquía, y cada fenómeno nuevo esconde un hallazgo con un dilema… a veces con un Dios Menor mirando. Con suficiente conocimiento, el Empíreo te revelará tecnologías únicas. Y cuidado: tus enemigos también investigan.',
+        'The Warp can also be studied. Build laboratories over anomalies and send science ships to Warp phenomena: you will gain knowledge for the Tree of Anarchy, and every new phenomenon hides a discovery with a dilemma… sometimes with a Minor God watching. With enough knowledge, the Empyrean reveals unique technologies. Beware: your enemies are researching too.',
+      ),
       before: () => openMenu(null),
     },
     {
       target: 'map',
-      title: 'Obras, monumentos y la Bomba',
-      text: 'En la ficha de cada sistema tuyo hay Obras: cuarteles que abaratan tus escuadras, baterías orbitales que protegen a tus flotas y un monumento a uno de los cuatro dioses, que bendice todo tu territorio a dos saltos. Las batallas terrestres crecen con el objetivo: escaramuzas, guarniciones, fortalezas y capitales defendidas por dos ejércitos, cada una con su formación y su misión. Y al final de la guerra, en un astillero de nivel tres, podrás botar fortalezas móviles capaces de cargar una Bomba de Vacío Caótico. Úsala con cuidado: la galaxia entera lo verá.',
+      title: L('Obras, monumentos y la Bomba', 'Works, monuments, and the Bomb'),
+      text: L(
+        'En la ficha de cada sistema tuyo hay Obras: cuarteles que abaratan tus escuadras, baterías orbitales que protegen a tus flotas y un monumento a uno de los cuatro dioses, que bendice todo tu territorio a dos saltos. Las batallas terrestres crecen con el objetivo: escaramuzas, guarniciones, fortalezas y capitales defendidas por dos ejércitos, cada una con su formación y su misión. Y al final de la guerra, en un astillero de nivel tres, podrás botar fortalezas móviles capaces de cargar una Bomba de Vacío Caótico. Úsala con cuidado: la galaxia entera lo verá.',
+        'In each of your system sheets you have Works: barracks that lower squad costs, orbital batteries protecting your fleets, and a monument to one of the four gods blessing your territory within two jumps. Ground battles scale with the target: skirmishes, garrisons, fortresses, and capitals defended by two armies, each with its own formation and mission. Late in the war, a level-three shipyard can launch mobile fortresses capable of carrying a Chaotic Void Bomb. Use it wisely: the entire galaxy will see it.',
+      ),
       before: () => openMenu(null),
     },
     {
       target: 'pasos',
-      title: 'Primeros pasos',
-      text: 'Y si no sabes por dónde empezar, aquí tienes tus primeros pasos: diez metas que te enseñan cada parte de la Cruzada. Cuando completes una, cobra su recompensa. Rise, choose, advance, mi Rey.',
+      title: L('Primeros pasos', 'First steps'),
+      text: L(
+        'Y si no sabes por dónde empezar, aquí tienes tus primeros pasos: diez metas que te enseñan cada parte de la Cruzada. Cuando completes una, cobra su recompensa. Rise, choose, advance, mi Rey.',
+        'And if you are unsure where to start, here are your first steps: ten milestones teaching every part of the Crusade. When you complete one, claim its reward. Rise, choose, advance, my King.',
+      ),
     },
     {
       target: 'fin',
-      title: 'Fin de turno',
-      text: 'Cuando hayas dado tus órdenes, pulsa Fin de turno: se cosecha lo producido, comen las colonias, llegan voluntarios, se botan naves, las flotas avanzan, las patrullas se mueven y las sondas se gastan.',
+      title: L('Fin de turno', 'End turn'),
+      text: L(
+        'Cuando hayas dado tus órdenes, pulsa Fin de turno: se cosecha lo producido, comen las colonias, llegan voluntarios, se botan naves, las flotas avanzan, las patrullas se mueven y las sondas se gastan.',
+        'Once you have given your orders, press End turn: output is harvested, colonies consume upkeep, volunteers arrive, ships launch, fleets advance, patrols move, and probes burn down.',
+      ),
       before: () => openMenu(null),
     },
-    { target: 'circe', title: 'Circe', text: 'Pulsa mi insignia y hablamos de por dónde explorar. Y los dioses lo ven todo: cuando logres una gesta, se manifestarán y el Templo abrirá sus puertas unos turnos.' },
-    { target: ['zoom', 'ayuda'], title: 'Controles', text: 'Acerca, aleja y vuelve a casa con estos botones. La interrogación repite este tutorial. A explorar, mi Rey.' },
+    {
+      target: 'circe',
+      title: 'Circe',
+      text: L(
+        'Pulsa mi insignia y hablamos de por dónde explorar. Y los dioses lo ven todo: cuando logres una gesta, se manifestarán y el Templo abrirá sus puertas unos turnos.',
+        'Click my sigil and we will discuss where to explore. And the gods see everything: when you achieve a great deed, they will manifest and the Temple will open its doors for a few turns.',
+      ),
+    },
+    {
+      target: ['zoom', 'ayuda'],
+      title: L('Controles', 'Controls'),
+      text: L(
+        'Acerca, aleja y vuelve a casa con estos botones. La interrogación repite este tutorial. A explorar, mi Rey.',
+        'Zoom in, zoom out, and return home with these buttons. The question mark replays this tutorial. Go explore, my King.',
+      ),
+    },
   ];
 
   const iconBtn = 'rounded-md px-2 py-1 text-[15px] text-slate-300 hover:bg-white/10';
@@ -3373,7 +3640,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
       <div className="fixed inset-0 z-[120] flex flex-col bg-[#0A0405] text-slate-100">
         <div className="flex h-11 shrink-0 items-center gap-1 border-b border-white/10 bg-[#140A0B] px-2">
           <div className="mr-2 max-w-[220px] truncate font-display text-sm font-bold uppercase tracking-widest text-red-400" title={temple().name ?? ''}>
-            🌌 {temple().name ?? 'Cruzada'} <span className="ml-1 text-slate-400">T{g.turn}</span>
+            🌌 {temple().name ?? L('Cruzada', 'Crusade')} <span className="ml-1 text-slate-400">T{g.turn}</span>
           </div>
           {MENUS.map((m) => (
             <button
@@ -3392,9 +3659,12 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
             <button
               onClick={() => (setMenu(null), setTemplo(true))}
               className="animate-pulse whitespace-nowrap rounded-md border border-fuchsia-500/60 bg-fuchsia-950/60 px-2 py-1 text-[12px] font-bold uppercase tracking-wider text-fuchsia-200 hover:bg-fuchsia-900/60"
-              title={`Los Dioses del Caos se manifiestan por tu gesta «${aud.hito.title}». El Templo cierra al acabar el turno ${aud.until}.`}
+              title={L(
+                `Los Dioses del Caos se manifiestan por tu gesta «${aud.hito.title}». El Templo cierra al acabar el turno ${aud.until}.`,
+                `The Chaos Gods manifest for your deed "${aud.hito.title}". The Temple closes at the end of turn ${aud.until}.`,
+              )}
             >
-              ⛧ Los Dioses te llaman
+              ⛧ {L('Los Dioses te llaman', 'The Gods call')}
             </button>
           )}
           <button
@@ -3402,33 +3672,36 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
             onClick={() => (setMenu(null), setComms(true))}
             className="whitespace-nowrap rounded-md px-2 py-1 text-[12px] font-bold uppercase tracking-wider text-orange-300 hover:bg-red-950/50"
           >
-            📡 Comunicador
+            📡 {L('Comunicador', 'Communicator')}
             {pendingCalls(g).length + unreadTalk(g) > 0 && <span className="ml-1 animate-pulse rounded bg-red-600 px-1 text-[10px] text-white">{pendingCalls(g).length + unreadTalk(g)}</span>}
           </button>
           <button
             data-tour="guerra"
             onClick={() => (setMenu(null), setGuerra(true))}
             className="whitespace-nowrap rounded-md px-2 py-1 text-[12px] font-bold uppercase tracking-wider text-red-300 hover:bg-red-950/50"
-            title="Legiones (creador de ejércitos), taller naval y guarniciones"
+            title={L('Legiones (creador de ejércitos), taller naval y guarniciones', 'Legions (army builder), naval workshop and garrisons')}
           >
-            🛡 Guerra
+            🛡 {L('Guerra', 'War')}
           </button>
           <button
             data-tour="gobierno"
             onClick={() => (setMenu(null), setGobierno(true))}
             className="whitespace-nowrap rounded-md px-2 py-1 text-[12px] font-bold uppercase tracking-wider text-red-300 hover:bg-red-950/50"
-            title={`Respeto al Rey ${pol(g).respect}/100 · ${Object.keys(pol(g).gov).length} gobernadores · ${pol(g).synd.length} exigencias sindicales`}
+            title={L(
+              `Respeto al Rey ${pol(g).respect}/100 · ${Object.keys(pol(g).gov).length} gobernadores · ${pol(g).synd.length} exigencias sindicales`,
+              `King's Respect ${pol(g).respect}/100 · ${Object.keys(pol(g).gov).length} governors · ${pol(g).synd.length} union demands`,
+            )}
           >
-            ⚖ Gobierno
+            ⚖ {L('Gobierno', 'Government')}
             {(pol(g).synd.length > 0 || (!!pol(g).assembly.last && pol(g).seen !== pol(g).assembly.last?.turn)) && <span className="ml-1 animate-pulse text-[11px] text-amber-300">●</span>}
           </button>
           <button
             data-tour="intel"
             onClick={() => (setMenu(null), setIntel(true))}
             className="whitespace-nowrap rounded-md px-2 py-1 text-[12px] font-bold uppercase tracking-wider text-red-300 hover:bg-red-950/50"
-            title="Centro de Inteligencia: naves espía y misiones"
+            title={L('Centro de Inteligencia: naves espía y misiones', 'Intelligence Center: spy ships and missions')}
           >
-            🕵 Inteligencia
+            🕵 {L('Inteligencia', 'Intelligence')}
             {esp(g).spies.some((x) => !x.mission && !x.path.length && targetFac(g, x.at)) && <span className="ml-1 text-[11px] text-amber-300">●</span>}
           </button>
           <button
@@ -3437,10 +3710,10 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
             className="whitespace-nowrap rounded-md px-2 py-1 text-[12px] font-bold uppercase tracking-wider text-violet-300 hover:bg-violet-950/50"
             title={(() => {
               const n = researchNow(g);
-              return `${n ? `En curso: ${n.tech.name} (${n.prog}/${n.cost} pts)` : 'Sin investigación en curso'} · +${researchSources(g).total}/turno · reserva ${emp(g).research}`;
+              return `${n ? `${L('En curso:', 'In progress:')} ${n.tech.name} (${n.prog}/${n.cost} pts)` : L('Sin investigación en curso', 'No active research')} · +${researchSources(g).total}/${L('turno', 'turn')} · ${L('reserva', 'pool')} ${emp(g).research}`;
             })()}
           >
-            🔮 Empíreo{' '}
+            🔮 {L('Empíreo', 'Empyrean')}{' '}
             {(() => {
               const n = researchNow(g);
               return n ? <span className="font-mono text-[11px] text-violet-200">{Math.floor((100 * n.prog) / n.cost)}%</span> : <span className="animate-pulse text-[11px] text-amber-300">⚠</span>;
@@ -3481,8 +3754,6 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                     setCogLine(t);
                     speak(t, 'cogitador');
                   });
-                // tras el turno, DeepSeek escribe las llamadas entrantes y decide las doctrinas enemigas
-                // y el turno no termina hasta que los imperios han deliberado (se ve en la ventana de deliberación)
                 const pend = pendingAgents(g);
                 const st: Delib = {
                   calls: unwritten(g).length ? 'run' : 'ok',
@@ -3504,13 +3775,12 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                     const a = await commandAgents((f) => upd((x) => (x.facs[f] = 'ok')));
                     if (a.length) setNotes((x) => [...x, ...a]);
                     await councilTurn((f) => upd((x) => (x.council = { ...(x.council ?? {}), [f]: 'ok' })));
-                    // los caudillos pueden abrirte el intercom por su cuenta y Circe pedirte audiencia
                     const v = await leadersSpeak();
                     const cm = circeMissionTurn();
                     if (cm.length) setNotes((x) => [...x, ...cm]);
                     const aud = await circeAudience();
                     upd((x) => (x.voices = 'ok'));
-                    if (v.length || aud) setNotes((x) => [...x, ...v, ...(aud ? ['🜏 Circe te pide audiencia: pulsa su sigilo, abajo a la derecha.'] : [])]);
+                    if (v.length || aud) setNotes((x) => [...x, ...v, ...(aud ? [L('🜏 Circe te pide audiencia: pulsa su sigilo, abajo a la derecha.', '🜏 Circe requests an audience: click her sigil at the bottom right.')] : [])]);
                     if (await writeAssembly()) setGobierno(true);
                   } finally {
                     await new Promise((r) => setTimeout(r, Math.max(0, 1500 - (Date.now() - t0))));
@@ -3520,7 +3790,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
               }}
               className="mr-2 rounded-lg bg-red-700 px-3 py-1 font-display text-[12px] font-bold uppercase tracking-wider hover:bg-red-600 disabled:cursor-wait disabled:opacity-50"
             >
-              {delib ? 'Los imperios deliberan…' : 'Fin de turno ▸'}
+              {delib ? L('Los imperios deliberan…', 'Empires deliberate…') : L('Fin de turno ▸', 'End turn ▸')}
             </button>
             <button
               onClick={() => {
@@ -3529,17 +3799,17 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                 setMusicOn(!music);
               }}
               className={`${iconBtn} ${music ? '' : 'opacity-40'}`}
-              title="Música"
+              title={L('Música', 'Music')}
             >
               🎵
             </button>
-            <button onClick={() => setVoiceEnabled(!voiceOn)} disabled={!voiceOk} className={`${iconBtn} ${voiceOn && voiceOk ? '' : 'opacity-40'}`} title="Voces">
+            <button onClick={() => setVoiceEnabled(!voiceOn)} disabled={!voiceOk} className={`${iconBtn} ${voiceOn && voiceOk ? '' : 'opacity-40'}`} title={L('Voces', 'Voices')}>
               {voiceOn ? '🔊' : '🔇'}
             </button>
-            <button data-tour="ayuda" onClick={() => (setMenu(null), setTour(true))} className={iconBtn} title="Tutorial narrado">
+            <button data-tour="ayuda" onClick={() => (setMenu(null), setTour(true))} className={iconBtn} title={L('Tutorial narrado', 'Narrated tutorial')}>
               ❓
             </button>
-            <button onClick={onClose} className={iconBtn} title="Volver al menú">
+            <button onClick={onClose} className={iconBtn} title={L('Volver al menú', 'Back to menu')}>
               ✕
             </button>
           </div>
@@ -3555,7 +3825,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                 </div>
               ) : (
                 <div data-tour="orbital" className="flex h-full items-center justify-center text-slate-500">
-                  Sin datos de {`este sistema`}: lanza una sonda.
+                  {L('Sin datos de este sistema: lanza una sonda.', 'No data for this system: launch a probe.')}
                 </div>
               )
             ) : (
@@ -3566,7 +3836,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
 
           {s && (
             <button onClick={() => setSys(null)} className="absolute left-2 top-2 z-[6] rounded-lg border border-white/15 bg-black/70 px-3 py-1 text-[12px] hover:bg-white/10">
-              ← Galaxia
+              ← {L('Galaxia', 'Galaxy')}
             </button>
           )}
           {!s && (
@@ -3581,7 +3851,12 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                   key={t as string}
                   onClick={f as () => void}
                   className="h-8 w-8 rounded-lg border border-white/15 bg-black/70 text-[14px] hover:bg-white/10"
-                  title={{ '＋': 'Acercar', '－': 'Alejar', '⌂': 'Volver a Roca Negra', '▣': 'Ver toda la galaxia' }[t as string]}
+                  title={{
+                    '＋': L('Acercar', 'Zoom in'),
+                    '－': L('Alejar', 'Zoom out'),
+                    '⌂': L('Volver a Roca Negra', 'Back to Black Rock'),
+                    '▣': L('Ver toda la galaxia', 'View entire galaxy'),
+                  }[t as string]}
                 >
                   {t as string}
                 </button>
@@ -3600,27 +3875,32 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                 {menu === 'estado' && (
                   <div className="space-y-1.5">
                     <div>
-                      Turno <b>{g.turn}</b> · Sistemas tuyos <b>{mineSys(g).length}</b>/{gal.systems.length}
+                      {L('Turno', 'Turn')} <b>{g.turn}</b> · {L('Sistemas tuyos', 'Your systems')} <b>{mineSys(g).length}</b>/{gal.systems.length}
                     </div>
                     <div>
-                      Explorados <b>{ex.size}</b> ({Math.round((ex.size / gal.systems.length) * 100)} %)
+                      {L('Explorados', 'Explored')} <b>{ex.size}</b> ({Math.round((ex.size / gal.systems.length) * 100)} %)
                     </div>
                     <div>
-                      Amenaza imperial <b>{g.threat}</b>{' '}
-                      <span className="text-[11px] text-slate-500">{g.threat < 10 ? '· no te ven' : g.threat < 20 ? '· sospechan: algunas patrullas te buscan' : '· te cazan'}</span>
+                      {L('Amenaza imperial', 'Imperial Threat')} <b>{g.threat}</b>{' '}
+                      <span className="text-[11px] text-slate-500">
+                        {g.threat < 10 ? L('· no te ven', '· unseen') : g.threat < 20 ? L('· sospechan: algunas patrullas te buscan', '· suspicious: some patrols are looking for you') : L('· te cazan', '· hunting you')}
+                      </span>
                     </div>
                     <div className="text-[11px] text-slate-500">
-                      Sube cada vez que tus flotas usan rutas con alarma o destruyen patrullas; baja 1 por turno. Con Amenaza alta, la Armada imperial patrulla hacia tus fronteras.
+                      {L(
+                        'Sube cada vez que tus flotas usan rutas con alarma o destruyen patrullas; baja 1 por turno. Con Amenaza alta, la Armada imperial patrulla hacia tus fronteras.',
+                        'Rises whenever your fleets use alarmed lanes or destroy patrols; drops by 1 each turn. At high Threat, the Imperial Navy patrols toward your borders.',
+                      )}
                     </div>
-                    <div className="text-[11px] text-slate-500">Galaxia nº {g.seed}</div>
+                    <div className="text-[11px] text-slate-500">{L('Galaxia nº', 'Galaxy #')} {g.seed}</div>
                     <button onClick={() => (setMenu(null), setIntro(true))} className="block text-[11px] text-slate-400 hover:text-red-300">
-                      ▶ ver la intro de la Cruzada
+                      ▶ {L('ver la intro de la Cruzada', 'watch Crusade intro')}
                     </button>
                     <button
-                      onClick={() => confirm('¿Reiniciar esta cruzada desde cero? Se pierden la galaxia, la legión y el Templo de esta cruzada.') && (restartCrusade(), setMenu(null))}
+                      onClick={() => confirm(L('¿Reiniciar esta cruzada desde cero? Se pierden la galaxia, la legión y el Templo de esta cruzada.', 'Restart this crusade from scratch? Its galaxy, legion, and Temple will be lost.')) && (restartCrusade(), setMenu(null))}
                       className="text-[11px] text-slate-500 hover:text-red-300"
                     >
-                      ↺ reiniciar esta cruzada
+                      ↺ {L('reiniciar esta cruzada', 'restart this crusade')}
                     </button>
                   </div>
                 )}
@@ -3639,12 +3919,15 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                     })}
                     <div className="mt-1 flex items-center gap-2 border-t border-white/10 pt-1">
                       <span>👥</span>
-                      <span className="flex-1">Mano de obra libre</span>
+                      <span className="flex-1">{L('Mano de obra libre', 'Free workforce')}</span>
                       <b className="font-mono">{econ.laborFree}</b>
                       <span className="w-10 text-right font-mono text-[11px] text-emerald-300">+{econ.workers}</span>
                     </div>
                     <div className="text-[11px] text-slate-500">
-                      {econ.laborUsed} trabajando. La columna derecha es lo que entra (o falta) cada turno; las colonias comen y beben, y si falta comida o agua llegan la mitad de voluntarios.
+                      {L(
+                        `${econ.laborUsed} trabajando. La columna derecha es lo que entra (o falta) cada turno; las colonias comen y beben, y si falta comida o agua llegan la mitad de voluntarios.`,
+                        `${econ.laborUsed} working. The right column is net income (or deficit) per turn; colonies eat and drink, and if food or water is short, half as many volunteers arrive.`,
+                      )}
                     </div>
                   </div>
                 )}
@@ -3666,17 +3949,17 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                           <div className="text-[11px] text-slate-500">
                             {gal.byId[f.at].name}
                             {f.path.length ? ` ➤ ${gal.byId[f.path[f.path.length - 1]].name}` : ''}
-                            {f.convoy ? ' · convoy' : ''}
-                            {f.wait ? ' · ⏸ parada' : ''}
+                            {f.convoy ? ` · ${L('convoy', 'convoy')}` : ''}
+                            {f.wait ? ` · ⏸ ${L('parada', 'halted')}` : ''}
                           </div>
                         </span>
                         <span className="text-[11px] text-slate-400">⚔ {armada(f)}</span>
                       </button>
                     ))}
-                    {!fl(g).fleets.length && <div className="text-slate-400">No te queda ninguna flota. Construye naves en un astillero.</div>}
+                    {!fl(g).fleets.length && <div className="text-slate-400">{L('No te queda ninguna flota. Construye naves en un astillero.', 'You have no fleets left. Build ships at a shipyard.')}</div>}
                     {(fl(g).naval ?? []).length > 0 && (
                       <div className="border-t border-white/10 pt-1">
-                        <div className="text-[11px] uppercase tracking-wider text-slate-400">Batallas navales</div>
+                        <div className="text-[11px] uppercase tracking-wider text-slate-400">{L('Batallas navales', 'Naval battles')}</div>
                         {[...(fl(g).naval ?? [])]
                           .reverse()
                           .slice(0, 8)
@@ -3684,7 +3967,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                             <button key={r.id} onClick={() => (setMenu(null), setViewNaval(r))} className="flex w-full items-center gap-2 rounded px-1 text-left text-[12px] hover:bg-white/5">
                               <span>{r.result?.winner === 'P' ? '⚓' : '💀'}</span>
                               <span className="flex-1 truncate">
-                                T{r.turn} {r.where}: {r.ours.name} contra {r.theirs.name}
+                                T{r.turn} {r.where}: {r.ours.name} {L('contra', 'vs')} {r.theirs.name}
                               </span>
                               <span className="text-sky-300">▶</span>
                             </button>
@@ -3692,10 +3975,10 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                       </div>
                     )}
                     <div className="border-t border-white/10 pt-1 text-[11px] text-slate-500">
-                      Astilleros:{' '}
+                      {L('Astilleros:', 'Shipyards:')}{' '}
                       {Object.entries(fl(g).yards)
-                        .map(([id, y]) => `${gal.byId[id].name} (nivel ${y.lvl}${y.queue.length ? `, ${y.queue.length} en grada` : ''})`)
-                        .join(' · ') || 'ninguno'}
+                        .map(([id, y]) => `${gal.byId[id].name} (${L(`nivel ${y.lvl}`, `level ${y.lvl}`)}${y.queue.length ? L(`, ${y.queue.length} en grada`, `, ${y.queue.length} building`) : ''})`)
+                        .join(' · ') || L('ninguno', 'none')}
                     </div>
                   </div>
                 )}
@@ -3709,16 +3992,16 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                         </div>
                       ))}
                       <div className="flex items-center gap-2 text-[12px]">
-                        <span className="inline-block h-3 w-3 rounded-full border border-dashed border-fuchsia-500" /> Fenómeno de la disformidad
+                        <span className="inline-block h-3 w-3 rounded-full border border-dashed border-fuchsia-500" /> {L('Fenómeno de la disformidad', 'Warp phenomenon')}
                       </div>
                       <div className="flex items-center gap-2 text-[12px]">
                         <span className="text-yellow-300">▲</span>
                         <span className="text-sky-300">▲</span>
-                        <span className="text-red-400">▲</span> Tus flotas: civil, transporte, combate
+                        <span className="text-red-400">▲</span> {L('Tus flotas: civil, transporte, combate', 'Your fleets: civilian, transport, combat')}
                       </div>
                       <div className="flex items-center gap-2 text-[12px]">
                         <span style={{ color: '#E2B865' }}>◆</span>
-                        <span style={{ color: '#c084fc' }}>◆</span> Patrullas enemigas y piratas (solo a la vista)
+                        <span style={{ color: '#c084fc' }}>◆</span> {L('Patrullas enemigas y piratas (solo a la vista)', 'Enemy and pirate patrols (when in sight)')}
                       </div>
                     </div>
                     <div className="space-y-1">
@@ -3755,7 +4038,9 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
               className="absolute bottom-2 right-2 top-2 z-[5] flex w-[min(380px,calc(100%-1rem))] flex-col rounded-xl border border-white/10 bg-[#140A0B]/95 shadow-2xl backdrop-blur"
             >
               <div className="flex items-center gap-2 border-b border-white/10 px-3 py-1.5">
-                <span className="font-display text-xs font-bold uppercase tracking-widest text-slate-400">{side === 'circe' ? '🜏 Circe' : lane ? 'Ruta' : s ? 'Sistema' : 'Flota'}</span>
+                <span className="font-display text-xs font-bold uppercase tracking-widest text-slate-400">
+                  {side === 'circe' ? '🜏 Circe' : lane ? L('Ruta', 'Lane') : s ? L('Sistema', 'System') : L('Flota', 'Fleet')}
+                </span>
                 <button onClick={() => (side ? setSide(null) : lane ? setLane(null) : s ? setSys(null) : setFleet(null))} className="ml-auto text-slate-400 hover:text-white">
                   ✕
                 </button>
@@ -3776,32 +4061,38 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
 
           {fo && !aim && !s && !tour && (
             <div className="pointer-events-none absolute left-1/2 top-2 z-[7] -translate-x-1/2 rounded-lg border border-red-500/50 bg-black/80 px-3 py-1 text-[12px] text-slate-200 shadow-lg">
-              ➤ <b className="text-red-200">{fo.name}</b> en la mano · clic izquierdo en un sistema: fijar rumbo · <b>clic derecho: soltarla</b>
+              ➤ <b className="text-red-200">{fo.name}</b>{' '}
+              {L('en la mano · clic izquierdo en un sistema: fijar rumbo · ', 'selected · left-click a system: set course · ')}
+              <b>{L('clic derecho: soltarla', 'right-click: release')}</b>
             </div>
           )}
           {aim && (
             <div className="absolute left-1/2 top-2 z-[7] -translate-x-1/2 rounded-lg border border-amber-500/60 bg-amber-950/90 px-3 py-1.5 text-[12px] text-amber-100 shadow-lg">
               {aim.kind === 'move'
-                ? '➤ Elige el destino de la flota en el mapa'
+                ? L('➤ Elige el destino de la flota en el mapa', '➤ Pick the fleet destination on the map')
                 : !aim.a
-                  ? '📦 Ruta libre: elige el primer sector del convoy'
-                  : `📦 ${gal.byId[aim.a].name} ⇄ … elige el segundo sector`}{' '}
+                  ? L('📦 Ruta libre: elige el primer sector del convoy', '📦 Free route: pick the first convoy sector')
+                  : L(`📦 ${gal.byId[aim.a].name} ⇄ … elige el segundo sector`, `📦 ${gal.byId[aim.a].name} ⇄ … pick the second sector`)}{' '}
               ·{' '}
               <button onClick={() => setAim(null)} className="underline">
-                cancelar
+                {L('cancelar', 'cancel')}
               </button>{' '}
-              <span className="opacity-70">(o clic derecho)</span>
+              <span className="opacity-70">{L('(o clic derecho)', '(or right-click)')}</span>
             </div>
           )}
           {pendingBattle(g) && (
             <div className="absolute left-1/2 top-12 z-[7] -translate-x-1/2 rounded-lg border border-red-500/60 bg-red-950/90 px-3 py-1.5 text-[12px] text-red-100 shadow-lg">
-              {battleTitle(pendingBattle(g)!.kind)} en {gal.byId[pendingBattle(g)!.sys].name} a medias ·{' '}
+              {L(
+                `${battleTitle(pendingBattle(g)!.kind)} en ${gal.byId[pendingBattle(g)!.sys].name} a medias`,
+                `${battleTitle(pendingBattle(g)!.kind)} at ${gal.byId[pendingBattle(g)!.sys].name} in progress`,
+              )}{' '}
+              ·{' '}
               <button onClick={() => pendingCfg() && onLaunch(pendingCfg()!)} className="font-bold underline">
-                volver a la batalla
+                {L('volver a la batalla', 'return to battle')}
               </button>{' '}
               ·{' '}
-              <button onClick={() => confirm('¿Abandonar la batalla? Se cancela sin consecuencias.') && cancelBattle()} className="underline">
-                abandonarla
+              <button onClick={() => confirm(L('¿Abandonar la batalla? Se cancela sin consecuencias.', 'Abandon the battle? It will be canceled with no penalty.')) && cancelBattle()} className="underline">
+                {L('abandonarla', 'abandon it')}
               </button>
             </div>
           )}
@@ -3813,7 +4104,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                   onClick={() => setViewNaval(r)}
                   className="pointer-events-auto rounded-lg border border-amber-500/60 bg-amber-950/85 px-3 py-1.5 text-left text-[12px] font-bold text-amber-100 shadow-lg hover:bg-amber-900"
                 >
-                  ▶ Ver la batalla naval en {r.where} ({r.ours.name} contra {r.theirs.name})
+                  ▶ {L(`Ver la batalla naval en ${r.where} (${r.ours.name} contra ${r.theirs.name})`, `Watch the naval battle at ${r.where} (${r.ours.name} vs ${r.theirs.name})`)}
                 </button>
               ))}
               {notes.map((n, i) => (
@@ -3846,7 +4137,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                 }
               }}
               className={`relative flex h-16 w-16 items-center justify-center rounded-full border-2 bg-fuchsia-950/80 text-2xl shadow-[0_0_16px_rgba(217,70,239,0.5)] transition hover:scale-105 ${side === 'circe' ? 'border-fuchsia-300' : 'border-fuchsia-500/60'}`}
-              title={`Habla con Circe, tu hija y lugarteniente · moral ${circeMood(g).moral} (${moraleLabel(circeMood(g).moral)})`}
+              title={L(`Habla con Circe, tu hija y lugarteniente · moral ${circeMood(g).moral} (${moraleLabel(circeMood(g).moral)})`, `Talk to Circe, your daughter and lieutenant · morale ${circeMood(g).moral} (${moraleLabel(circeMood(g).moral)})`)}
             >
               <Foto dir="retratos" k="circe" sign={<span>🜏</span>} name="Circe" className="h-full w-full !border-0" round label={false} />
               {circeMood(g).unread && <span className="absolute -right-1 -top-1 animate-pulse rounded-full bg-fuchsia-500 px-1.5 text-[11px] font-bold text-white">!</span>}

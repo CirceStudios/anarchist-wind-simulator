@@ -2,6 +2,8 @@
 // La hondura amplifica lo que cada conversación suma o resta: con un viejo conocido, un acierto vale el doble… y un insulto, también.
 // Sin importaciones: lo usan el Templo (fuera de la Cruzada), los caudillos, la Llama Negra y Circe.
 
+import { L } from '../../i18n';
+
 export interface Bond {
   n: number; // conversaciones
   depth: number; // 0..100
@@ -11,15 +13,15 @@ export interface Bond {
 export const freshBond = (): Bond => ({ n: 0, depth: 0, turn: -1, inTurn: 0 });
 export const bondMult = (b?: Bond) => 1 + Math.min(100, b?.depth ?? 0) / 100;
 export function bondLabel(depth: number): string {
-  if (depth < 8) return 'desconocidos';
-  if (depth < 25) return 'conocidos';
-  if (depth < 50) return 'trato frecuente';
-  if (depth < 80) return 'vínculo hondo';
-  return 'inseparables';
+  if (depth < 8) return L('desconocidos', 'strangers');
+  if (depth < 25) return L('conocidos', 'acquaintances');
+  if (depth < 50) return L('trato frecuente', 'frequent contact');
+  if (depth < 80) return L('vínculo hondo', 'deep bond');
+  return L('inseparables', 'inseparable');
 }
 /** Más de este número de conversaciones en un mismo turno empieza a hacerles perder el tiempo. */
 export const PATIENCE = 3;
-const EMPTY = /^(hola|holi|hey|ey|buenas|qué tal|que tal|ok|vale|sí|si|no|jaja+|jeje+|xd|test|prueba|\?+|\.+)[\s!.?¡¿]*$/i;
+const EMPTY = /^(hola|holi|hey|ey|hi|hello|sup|yo|buenas|qué tal|que tal|ok|okay|vale|sí|si|yes|yeah|no|nope|thanks|thx|gracias|jaja+|jeje+|haha+|hehe+|xd|test|prueba|\?+|\.+)[\s!.?¡¿]*$/i;
 
 /** Antes de juzgar: lo vacío o lo insistente resta por sí solo (aunque al modelo le haga gracia). */
 export function trivialPenalty(b: Bond, text: string, turn: number): { pen: number; why?: string } {
@@ -33,11 +35,11 @@ export function trivialPenalty(b: Bond, text: string, turn: number): { pen: numb
   let why: string | undefined;
   if (t.length < 10 || EMPTY.test(t)) {
     pen -= 1;
-    why = 'trivialidad';
+    why = L('trivialidad', 'triviality');
   }
   if (b.inTurn > PATIENCE) {
     pen -= b.inTurn - PATIENCE;
-    why = 'les haces perder el tiempo (demasiadas veces este turno)';
+    why = L('les haces perder el tiempo (demasiadas veces este turno)', 'you are wasting their time (too many messages this turn)');
   }
   return { pen, why };
 }
@@ -60,6 +62,14 @@ export function remember(list: string[] | undefined, fact: unknown): string[] {
   return [...l, f].slice(-MEM_MAX);
 }
 /** Instrucción común: chats vivos, que se interesen por él como persona y recuerden su historia. */
-export const MEM_PROMPT = `CHARLA VIVA: no hables solo de la partida. Interésate también por EL REY como persona: su historia, su pasado, de dónde viene, qué le mueve, qué siente, qué le preocupa, sus gustos. De vez en cuando (no en cada mensaje: casi nunca termines con una pregunta) pregúntale algo de sí mismo, a tu manera y según tu carácter, y saca lo que ya sabes de él ("lo_que_sabes_del_rey") cuando venga a cuento. No inventes nada de su vida: usa solo lo que él te cuente. Si en este mensaje te cuenta algo NUEVO de sí mismo (no de la partida), resúmelo en "recuerdo" (una frase en tercera persona); si no, deja "recuerdo" vacío.`;
+export const MEM_PROMPT = () =>
+  L(
+    `CHARLA VIVA: no hables solo de la partida. Interésate también por EL REY como persona: su historia, su pasado, de dónde viene, qué le mueve, qué siente, qué le preocupa, sus gustos. De vez en cuando (no en cada mensaje: casi nunca termines con una pregunta) pregúntale algo de sí mismo, a tu manera y según tu carácter, y saca lo que ya sabes de él ("lo_que_sabes_del_rey") cuando venga a cuento. No inventes nada de su vida: usa solo lo que él te cuente. Si en este mensaje te cuenta algo NUEVO de sí mismo (no de la partida), resúmelo en "recuerdo" (una frase en tercera persona); si no, deja "recuerdo" vacío.`,
+    `LIVELY CONVERSATION: do not talk only about the campaign. Take an interest in THE KING as a person: his history, his past, where he comes from, what drives him, what he feels, what worries him, his tastes. Every now and then (not in every message: almost never end with a question) ask him something about himself, in your own style, and bring up what you already know ("lo_que_sabes_del_rey") when fitting. Never invent anything about his life: only use what he tells you. If in this message he shares something NEW about himself (not the game), summarize it in "recuerdo" (one third-person sentence in English); otherwise leave "recuerdo" empty.`,
+  );
 /** Para los canales de intercom: el personaje puede dar la conversación por terminada. */
-export const CLOSE_PROMPT = `CIERRE: no alargues la charla por alargarla. Si la conversación ha llegado a su fin (el Rey se despide o da las gracias, ya está todo dicho, se repite, o te aburre o te ofende), despídete en una frase en tu estilo, SIN hacer ninguna pregunta, y pon "cerrar": true: cortas el canal hasta el turno que viene. Si no, "cerrar": false.`;
+export const CLOSE_PROMPT = () =>
+  L(
+    `CIERRE: no alargues la charla por alargarla. Si la conversación ha llegado a su fin (el Rey se despide o da las gracias, ya está todo dicho, se repite, o te aburre o te ofende), despídete en una frase en tu estilo, SIN hacer ninguna pregunta, y pon "cerrar": true: cortas el canal hasta el turno que viene. Si no, "cerrar": false.`,
+    `CLOSING: do not drag the chat out for nothing. If the conversation has reached a natural end (the King says goodbye or thanks, everything is said, he repeats himself, or bores/offends you), bid farewell in one in-character sentence with NO question, and set "cerrar": true to close the channel until next turn. Otherwise "cerrar": false.`,
+  );

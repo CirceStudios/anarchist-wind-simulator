@@ -6,6 +6,7 @@ import { DOCTRINE_NAME, DOCTRINE_TEXT, detachmentDoc } from '../data/codex11';
 import { battle } from './battle';
 import { Game, other, Side, squads, unitName } from './game';
 import * as Mi from './missions';
+import { L } from '../i18n';
 import { ORIENTACION, VISION_COBERTURAS } from './cogitatorAI';
 import { SM_STRATS } from './smStrats';
 

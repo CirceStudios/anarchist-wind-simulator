@@ -2,6 +2,7 @@
 // y un resumen de las guarniciones.
 import Foto from './Foto';
 import { useState } from 'react';
+import { L, useLang } from '../i18n';
 import * as sfx from './sfx';
 import UnitPhoto from './UnitPhoto';
 import { UnitTray } from './UnitCards';
@@ -44,8 +45,18 @@ import {
 import { deleteTpl, HULL_SLOTS, newTpl, renameTpl, setSlot, SLOT_INFO, SLOT_ORDER, ta, tplCost, type Slot } from './galaxia/taller';
 
 type Tab = 'legiones' | 'veteranos' | 'taller' | 'guarnicion' | 'galeria';
+const roleLabel = (r: string) =>
+  ({
+    'Cuartel general': L('Cuartel general', 'HQ'),
+    Línea: L('Línea', 'Troops'),
+    Élite: L('Élite', 'Elites'),
+    'Ataque rápido': L('Ataque rápido', 'Fast Attack'),
+    'Apoyo pesado': L('Apoyo pesado', 'Heavy Support'),
+    Transporte: L('Transporte', 'Transport'),
+  })[r] ?? r;
 
 export default function GuerraPanel({ g, onClose, onSys, onFleet }: { g: GState; onClose: () => void; onSys: (id: string) => void; onFleet: (id: string) => void }) {
+  useLang();
   const [tab, setTab] = useState<Tab>('legiones');
   const [sel, setSel] = useState<string | null>(gu(g).legions[0]?.id ?? null);
   const [tsel, setTsel] = useState<string | null>(ta(g).tpl[0]?.id ?? null);
@@ -59,8 +70,8 @@ export default function GuerraPanel({ g, onClose, onSys, onFleet }: { g: GState;
     <div className="fixed inset-0 z-[160] flex items-center justify-center bg-black/70 p-3" onClick={onClose}>
       <div className="flex max-h-[94vh] w-[min(1150px,100%)] flex-col rounded-xl border border-red-700/50 bg-[#0D0607] text-slate-100 shadow-2xl" onClick={(ev) => ev.stopPropagation()}>
         <div className="flex items-center gap-3 border-b border-white/10 px-4 py-2">
-          <div className="font-display text-lg font-bold uppercase tracking-widest text-red-300">🛡 Guerra</div>
-          <div className="text-[12px] text-slate-400">Legiones, veteranos, taller naval y guarniciones</div>
+          <div className="font-display text-lg font-bold uppercase tracking-widest text-red-300">{L('🛡 Guerra', '🛡 War')}</div>
+          <div className="text-[12px] text-slate-400">{L('Legiones, veteranos, taller naval y guarniciones', 'Legions, veterans, naval workshop & garrisons')}</div>
           <button onClick={onClose} className="ml-auto rounded px-2 py-0.5 text-slate-400 hover:bg-white/10">
             ✕
           </button>
@@ -68,11 +79,11 @@ export default function GuerraPanel({ g, onClose, onSys, onFleet }: { g: GState;
         <div className="flex gap-1 border-b border-white/10 px-3 pt-2">
           {(
             [
-              ['legiones', '⚔ Legiones'],
-              ['veteranos', '🎖 Veteranos'],
-              ['taller', '🔧 Taller naval'],
-              ['guarnicion', '🧱 Guarniciones'],
-              ['galeria', '📷 Galería'],
+              ['legiones', L('⚔ Legiones', '⚔ Legions')],
+              ['veteranos', L('🎖 Veteranos', '🎖 Veterans')],
+              ['taller', L('🔧 Taller naval', '🔧 Naval Workshop')],
+              ['guarnicion', L('🧱 Guarniciones', '🧱 Garrisons')],
+              ['galeria', L('📷 Galería', '📷 Gallery')],
             ] as [Tab, string][]
           ).map(([id, name]) => (
             <button
@@ -98,7 +109,14 @@ export default function GuerraPanel({ g, onClose, onSys, onFleet }: { g: GState;
                   >
                     <b>{x.name}</b>
                     <div className="text-slate-400">
-                      {legionPts(x)}/{x.cap} pts · {x.recruited ? (x.training ? '🏰 en cuarteles' : x.fleet ? '🚀 embarcada' : `📍 ${x.at ? galaxy(g).byId[x.at].name : '—'}`) : '✎ borrador'}
+                      {legionPts(x)}/{x.cap} pts ·{' '}
+                      {x.recruited
+                        ? x.training
+                          ? L('🏰 en cuarteles', '🏰 in barracks')
+                          : x.fleet
+                            ? L('🚀 embarcada', '🚀 embarked')
+                            : `📍 ${x.at ? galaxy(g).byId[x.at].name : '—'}`
+                        : L('✎ borrador', '✎ draft')}
                     </div>
                   </button>
                 ))}
@@ -113,9 +131,11 @@ export default function GuerraPanel({ g, onClose, onSys, onFleet }: { g: GState;
                     </button>
                   ))}
                 </div>
-                <div className="text-[11px] text-slate-500">Crea una legión de 1.000, 2.000 o 3.000 puntos, llénala de unidades y recrútala en Roca Negra.</div>
+                <div className="text-[11px] text-slate-500">
+                  {L('Crea una legión de 1.000, 2.000 o 3.000 puntos, llénala de unidades y recrútala en Roca Negra.', 'Create a 1,000, 2,000, or 3,000-point legion, fill it with units, and recruit it at Black Rock.')}
+                </div>
               </div>
-              <div className="min-w-0 flex-1">{l ? <LegionEditor g={g} l={l} run={run} onFleet={onFleet} /> : <div className="text-slate-400">Crea tu primera legión.</div>}</div>
+              <div className="min-w-0 flex-1">{l ? <LegionEditor g={g} l={l} run={run} onFleet={onFleet} /> : <div className="text-slate-400">{L('Crea tu primera legión.', 'Create your first legion.')}</div>}</div>
             </div>
           )}
           {tab === 'galeria' && <Galeria />}
@@ -124,8 +144,10 @@ export default function GuerraPanel({ g, onClose, onSys, onFleet }: { g: GState;
           {tab === 'guarnicion' && (
             <div className="space-y-1.5">
               <div className="text-[12px] text-slate-400">
-                La defensa de cada mundo (búnkeres, antiaéreos, escudo, minas, batería orbital y legiones de guarnición) desgasta a los asediadores, reduce los saqueos y hace falta más fuerza para
-                conquistarlo. Se construye en la ficha de cada sistema.
+                {L(
+                  'La defensa de cada mundo (búnkeres, antiaéreos, escudo, minas, batería orbital y legiones de guarnición) desgasta a los asediadores, reduce los saqueos y hace falta más fuerza para conquistarlo. Se construye en la ficha de cada sistema.',
+                  'Each world’s defense (bunkers, flak, shields, mines, orbital battery, and garrisoned legions) wears down besiegers, reduces looting, and requires greater force to conquer. Built in each system’s panel.',
+                )}
               </div>
               {galaxy(g)
                 .systems.filter((s) => ownerOf(g, s.id) === 'anarquia')
@@ -136,12 +158,12 @@ export default function GuerraPanel({ g, onClose, onSys, onFleet }: { g: GState;
                       key={s.id}
                       tone={here.length ? 'sky' : 'red'}
                       title={
-                        <button onClick={() => (onSys(s.id), onClose())} className="uppercase hover:underline" title="Abrir el sistema">
+                        <button onClick={() => (onSys(s.id), onClose())} className="uppercase hover:underline" title={L('Abrir el sistema', 'Open system')}>
                           {s.name} ▸
                         </button>
                       }
-                      right={`🛡 Defensa ${defenseOf(g, s.id)}${here.length ? ` · ${here.map((x) => x.name).join(' · ')}` : ''}`}
-                      empty="Sin legiones acuarteladas: solo las defensas del mundo."
+                      right={`${L('🛡 Defensa', '🛡 Defense')} ${defenseOf(g, s.id)}${here.length ? ` · ${here.map((x) => x.name).join(' · ')}` : ''}`}
+                      empty={L('Sin legiones acuarteladas: solo las defensas del mundo.', 'No legions stationed: world defenses only.')}
                     >
                       {here.map((x) => (
                         <LegionCards key={x.id} l={x} />
@@ -159,6 +181,7 @@ export default function GuerraPanel({ g, onClose, onSys, onFleet }: { g: GState;
 }
 
 function LegionEditor({ g, l, run, onFleet }: { g: GState; l: Legion; run: (r: string | null, ok?: string) => void; onFleet: (id: string) => void }) {
+  useLang();
   const [adding, setAdding] = useState(false);
   const [embark, setEmbark] = useState<string | null>(null);
   const pts = legionPts(l);
@@ -182,10 +205,10 @@ function LegionEditor({ g, l, run, onFleet }: { g: GState; l: Legion; run: (r: s
         <span className={`font-mono ${pts > l.cap ? 'text-red-400' : 'text-emerald-300'}`}>
           {pts}/{l.cap}
         </span>
-        <span className="text-[12px] text-slate-400">· ocupa {legionSquads(l)} escuadras de bodega</span>
+        <span className="text-[12px] text-slate-400">· {L(`ocupa ${legionSquads(l)} escuadras de bodega`, `takes ${legionSquads(l)} hold squads`)}</span>
         {!l.fleet && (
-          <button onClick={() => run(deleteLegion(l.id), 'Legión disuelta.')} className="ml-auto text-[11px] text-slate-500 hover:text-red-300">
-            disolver
+          <button onClick={() => run(deleteLegion(l.id), L('Legión disuelta.', 'Legion disbanded.'))} className="ml-auto text-[11px] text-slate-500 hover:text-red-300">
+            {L('disolver', 'disband')}
           </button>
         )}
       </div>
@@ -203,7 +226,7 @@ function LegionEditor({ g, l, run, onFleet }: { g: GState; l: Legion; run: (r: s
               <div className="min-w-0 flex-1 text-[12px]">
                 <div className="flex items-center gap-1">
                   <button
-                    title="Señor de la Guerra"
+                    title={L('Señor de la Guerra', 'Warlord')}
                     disabled={!s.character}
                     onClick={() => run(setEntry(l.id, e.uid, { warlord: true }))}
                     className={`${e.warlord ? 'text-amber-300' : 'text-slate-600'} disabled:opacity-20`}
@@ -211,7 +234,7 @@ function LegionEditor({ g, l, run, onFleet }: { g: GState; l: Legion; run: (r: s
                     ★
                   </button>
                   <b className="truncate">{s.name}</b>
-                  {s.engine && <span className="rounded bg-red-900/60 px-1 text-[9px]">TU MINIATURA</span>}
+                  {s.engine && <span className="rounded bg-red-900/60 px-1 text-[9px]">{L('TU MINIATURA', 'YOUR MODEL')}</span>}
                   <span className="ml-auto font-mono text-amber-200">{entryPts(e)} pts</span>
                   {!l.recruited && (
                     <button onClick={() => run(removeEntry(l.id, e.uid))} className="text-slate-500 hover:text-red-300">
@@ -220,7 +243,7 @@ function LegionEditor({ g, l, run, onFleet }: { g: GState; l: Legion; run: (r: s
                   )}
                 </div>
                 <div className="text-[10px] text-slate-400">
-                  {s.role} · M {s.stats.M} T {s.stats.T} Sv {s.stats.Sv} W {s.stats.W} Ld {s.stats.Ld} OC {s.stats.OC}
+                  {roleLabel(s.role)} · M {s.stats.M} T {s.stats.T} Sv {s.stats.Sv} W {s.stats.W} Ld {s.stats.Ld} OC {s.stats.OC}
                 </div>
                 {s.sizes.length > 1 && (
                   <div className="mt-0.5 flex gap-1">
@@ -241,17 +264,21 @@ function LegionEditor({ g, l, run, onFleet }: { g: GState; l: Legion; run: (r: s
                     <div
                       key={sl.name}
                       className="mt-0.5 text-[10px] text-slate-400"
-                      title={sl.options.map((o) => `${o.name}: ${o.range} A${o.a} ${o.skill} F${o.s} FP${o.ap} D${o.d}${o.kw ? ` [${o.kw}]` : ''}`).join('\n')}
+                      title={sl.options.map((o) => `${o.name}: ${o.range} A${o.a} ${o.skill} ${L('F', 'S')}${o.s} ${L('FP', 'AP')}${o.ap} D${o.d}${o.kw ? ` [${o.kw}]` : ''}`).join('\n')}
                     >
-                      🔫 {sl.options.map((o) => o.name).join(' · ')} <span className="text-slate-600">(equipo en la Legión del Templo)</span>
+                      🔫 {sl.options.map((o) => o.name).join(' · ')} <span className="text-slate-600">{L('(equipo en la Legión del Templo)', '(gear in Temple Legion)')}</span>
                     </div>
                   ) : (
                     <label key={sl.name} className="mt-0.5 flex items-center gap-1 text-[10px]">
-                      <span className="w-16 text-slate-400">{sl.name}</span>
+                      <span className="w-16 text-slate-400">
+                        {({ Distancia: L('Distancia', 'Ranged'), Especial: L('Especial', 'Special'), Melé: L('Melé', 'Melee'), Armas: L('Armas', 'Weapons'), 'Brazo de fuego': L('Brazo de fuego', 'Ranged arm'), 'Brazo de melé': L('Brazo de melé', 'Melee arm') } as Record<string, string>)[sl.name] ?? sl.name}
+                      </span>
                       <select value={e.gear[sl.name]} onChange={(ev) => run(setEntry(l.id, e.uid, { gear: { ...e.gear, [sl.name]: ev.target.value } }))} className="flex-1 rounded bg-black/60 px-1">
                         {sl.options.map((o) => (
                           <option key={o.name} value={o.name}>
-                            {o.name} — {o.range} A{o.a} {o.skill} F{o.s} FP{o.ap} D{o.d}
+                            {o.name} — {o.range === 'Melé' ? L('Melé', 'Melee') : o.range} A{o.a} {o.skill} {L('F', 'S')}
+                            {o.s} {L('FP', 'AP')}
+                            {o.ap} D{o.d}
                             {o.kw ? ` [${o.kw}]` : ''}
                           </option>
                         ))}
@@ -266,14 +293,14 @@ function LegionEditor({ g, l, run, onFleet }: { g: GState; l: Legion; run: (r: s
       </div>
       {!l.recruited && (
         <button onClick={() => setAdding(!adding)} className="rounded border border-dashed border-red-500/50 px-3 py-1 text-[12px] text-red-200 hover:bg-red-950/40">
-          ＋ Añadir unidad
+          {L('＋ Añadir unidad', '＋ Add unit')}
         </button>
       )}
       {adding && !l.recruited && (
         <div className="space-y-1 rounded border border-red-800/50 bg-black/50 p-2">
           {ROLE_ORDER.map((role) => (
             <div key={role}>
-              <div className="text-[10px] uppercase tracking-wider text-slate-500">{role}</div>
+              <div className="text-[10px] uppercase tracking-wider text-slate-500">{roleLabel(role)}</div>
               <div className="flex flex-wrap gap-1">
                 {SHEETS()
                   .filter((s) => s.role === role)
@@ -291,7 +318,12 @@ function LegionEditor({ g, l, run, onFleet }: { g: GState; l: Legion; run: (r: s
               </div>
             </div>
           ))}
-          <div className="text-[10px] text-slate-500">★ = tus miniaturas (juegan en el tablero; una de cada). El resto refuerza la legión en la galaxia (guarnición y poder).</div>
+          <div className="text-[10px] text-slate-500">
+            {L(
+              '★ = tus miniaturas (juegan en el tablero; una de cada). El resto refuerza la legión en la galaxia (guarnición y poder).',
+              '★ = your models (playable on the tabletop; one of each). The rest bolster the legion across the galaxy (garrison and power).',
+            )}
+          </div>
         </div>
       )}
       {errs.length > 0 && <div className="text-[12px] text-amber-300">⚠ {errs.join(' · ')}</div>}
@@ -300,40 +332,44 @@ function LegionEditor({ g, l, run, onFleet }: { g: GState; l: Legion; run: (r: s
           <button
             disabled={!!rb}
             title={rb ?? ''}
-            onClick={() => run(recruitLegion(l.id), `🏰 ${l.name} entra en los cuarteles de Roca Negra: lista en ${legionTurns(l)} turnos.`)}
+            onClick={() => run(recruitLegion(l.id), L(`🏰 ${l.name} entra en los cuarteles de Roca Negra: lista en ${legionTurns(l)} turnos.`, `🏰 ${l.name} enters Black Rock barracks: ready in ${legionTurns(l)} turns.`))}
             className="rounded bg-red-700 px-3 py-1 font-bold hover:bg-red-600 disabled:opacity-35"
           >
-            Reclutar en Roca Negra
+            {L('Reclutar en Roca Negra', 'Recruit at Black Rock')}
           </button>
           <span className="text-[12px] text-slate-400">
-            {bagText(legionCost(l))} · {fmt(legionLabor(l))} 👥 · 🏰 {legionTurns(l)} turnos de instrucción
+            {bagText(legionCost(l))} · {fmt(legionLabor(l))} 👥 · 🏰 {legionTurns(l)} {L('turnos de instrucción', 'turns of training')}
           </span>
         </div>
       ) : l.training ? (
         <div className="rounded border border-amber-700/40 bg-amber-950/20 p-2 text-[12px] text-amber-200">
-          🏰 En los cuarteles de Roca Negra:{' '}
-          {barr(g).queue.findIndex((q) => q.id === l.id) < barr(g).lvl ? `lista en ${l.training} turno${l.training > 1 ? 's' : ''}` : 'esperando plaza (amplía los cuarteles)'}.
+          {L('🏰 En los cuarteles de Roca Negra:', '🏰 In Black Rock barracks:')}{' '}
+          {barr(g).queue.findIndex((q) => q.id === l.id) < barr(g).lvl
+            ? L(`lista en ${l.training} turno${l.training > 1 ? 's' : ''}`, `ready in ${l.training} turn${l.training > 1 ? 's' : ''}`)
+            : L('esperando plaza (amplía los cuarteles)', 'awaiting slot (upgrade barracks)')}
+          .
         </div>
       ) : l.fleet ? (
         <div className="rounded border border-sky-700/40 bg-sky-950/20 p-2 text-[12px]">
-          🚀 Embarcada en <b>{fl(g).fleets.find((f) => f.id === l.fleet)?.name}</b>.{' '}
+          {L('🚀 Embarcada en', '🚀 Embarked in')} <b>{fl(g).fleets.find((f) => f.id === l.fleet)?.name}</b>.{' '}
           <button onClick={() => onFleet(l.fleet!)} className="text-sky-300 underline">
-            Ver la flota
+            {L('Ver la flota', 'View fleet')}
           </button>{' '}
-          (allí: «Desembarcar» en un mundo tuyo, o «Asalto planetario» en uno enemigo).
+          {L('(allí: «Desembarcar» en un mundo tuyo, o «Asalto planetario» en uno enemigo).', '(there: “Disembark” on your world, or “Planetary Assault” on an enemy one).')}
         </div>
       ) : (
         <div className="space-y-1 rounded border border-sky-700/40 bg-sky-950/20 p-2 text-[12px]" data-tour="embarcar-legion">
           <div>
-            📍 En tierra en <b>{l.at ? galaxy(g).byId[l.at].name : '—'}</b> (guarnición). Necesita {legionSquads(l)} escuadras de bodega.
+            {L('📍 En tierra en', '📍 Stationed on')} <b>{l.at ? galaxy(g).byId[l.at].name : '—'}</b> {L('(guarnición).', '(garrison).')}{' '}
+            {L(`Necesita ${legionSquads(l)} escuadras de bodega.`, `Needs ${legionSquads(l)} hold squads.`)}
           </div>
           {!embark ? (
             <button onClick={() => setEmbark('?')} className="rounded bg-sky-800 px-3 py-1 font-bold hover:bg-sky-700">
-              🪖 Embarcar Legión
+              {L('🪖 Embarcar Legión', '🪖 Embark Legion')}
             </button>
           ) : here.length ? (
             <div className="space-y-1">
-              <div>Transportes en órbita con sitio:</div>
+              <div>{L('Transportes en órbita con sitio:', 'Transports in orbit with capacity:')}</div>
               {here.map((f) => (
                 <label key={f.id} className="flex items-center gap-2">
                   <input type="radio" checked={embark === f.id} onChange={() => setEmbark(f.id)} />
@@ -349,31 +385,38 @@ function LegionEditor({ g, l, run, onFleet }: { g: GState; l: Legion; run: (r: s
               ))}
               <button
                 disabled={embark === '?'}
-                onClick={() => (run(embarkLegion(l.id, embark), `🪖 ${l.name} a bordo. Ya puedes llevarla a la guerra.`), setEmbark(null))}
+                onClick={() => (run(embarkLegion(l.id, embark), L(`🪖 ${l.name} a bordo. Ya puedes llevarla a la guerra.`, `🪖 ${l.name} aboard. Ready to sail to war.`)), setEmbark(null))}
                 className="rounded bg-sky-700 px-3 py-1 font-bold hover:bg-sky-600 disabled:opacity-35"
               >
-                Confirmar Embarque
+                {L('Confirmar Embarque', 'Confirm Embarkation')}
               </button>
             </div>
           ) : (
             <div className="space-y-1">
               <div className="text-amber-300">
-                ⚠ No hay ningún transporte en órbita con {legionSquads(l)} escuadras libres de bodega (lanzadera 2, barcaza 5, crucero de asalto 10; las cápsulas de abordaje del taller suman).
+                ⚠{' '}
+                {L(
+                  `No hay ningún transporte en órbita con ${legionSquads(l)} escuadras libres de bodega (lanzadera 2, barcaza 5, crucero de asalto 10; las cápsulas de abordaje del taller suman).`,
+                  `No transport in orbit has ${legionSquads(l)} free hold squads (shuttle 2, barge 5, assault cruiser 10; workshop boarding pods add capacity).`,
+                )}
               </div>
               {near.length ? (
                 near.map((f) => (
                   <div key={f.id} className="flex items-center gap-2">
-                    🚀 {f.name} <span className="text-slate-400">en {galaxy(g).byId[f.at].name}</span>
+                    🚀 {f.name}{' '}
+                    <span className="text-slate-400">
+                      {L('en', 'at')} {galaxy(g).byId[f.at].name}
+                    </span>
                     <button
-                      onClick={() => run(callTransport(f.id, l), `${f.name} pone rumbo a por la legión.`)}
+                      onClick={() => run(callTransport(f.id, l), L(`${f.name} pone rumbo a por la legión.`, `${f.name} sets course to pick up the legion.`))}
                       className="rounded border border-sky-500/50 px-2 text-[11px] text-sky-100 hover:bg-sky-900/40"
                     >
-                      Llamarla
+                      {L('Llamarla', 'Summon')}
                     </button>
                   </div>
                 ))
               ) : (
-                <div className="text-slate-400">Ninguna flota tuya puede llevarla: encarga una barcaza o un crucero de asalto en un astillero.</div>
+                <div className="text-slate-400">{L('Ninguna flota tuya puede llevarla: encarga una barcaza o un crucero de asalto en un astillero.', 'None of your fleets can carry it: order a barge or assault cruiser at a shipyard.')}</div>
               )}
             </div>
           )}
@@ -384,6 +427,7 @@ function LegionEditor({ g, l, run, onFleet }: { g: GState; l: Legion; run: (r: s
 }
 
 function Taller({ g, sel, setSel, run }: { g: GState; sel: string | null; setSel: (id: string) => void; run: (r: string | null, ok?: string) => void }) {
+  useLang();
   const tpls = ta(g).tpl;
   const t = tpls.find((x) => x.id === sel);
   const [hull, setHull] = useState<ShipCls>('corbeta');
@@ -398,7 +442,7 @@ function Taller({ g, sel, setSel, run }: { g: GState; sel: string | null; setSel
           >
             <b>{x.name}</b>
             <div className="text-slate-400">
-              {SHIPS[x.hull].name} · {x.slots.map((s) => SLOT_INFO[s].sign).join('') || 'sin módulos'}
+              {SHIPS[x.hull].name} · {x.slots.map((s) => SLOT_INFO[s].sign).join('') || L('sin módulos', 'no modules')}
             </div>
           </button>
         ))}
@@ -406,19 +450,21 @@ function Taller({ g, sel, setSel, run }: { g: GState; sel: string | null; setSel
           <select value={hull} onChange={(e) => setHull(e.target.value as ShipCls)} className="flex-1 rounded bg-black/60 px-1 text-[11px]">
             {SHIP_ORDER.map((c) => (
               <option key={c} value={c}>
-                {SHIPS[c].name} ({HULL_SLOTS[c]} huecos)
+                {SHIPS[c].name} ({HULL_SLOTS[c]} {L('huecos', 'slots')})
               </option>
             ))}
           </select>
           <button onClick={() => (run(newTpl(hull)), setSel(ta(g).tpl.at(-1)?.id ?? ''))} className="rounded border border-red-600/50 px-2 text-[11px] text-red-100 hover:bg-red-900/40">
-            ＋ Plantilla
+            {L('＋ Plantilla', '＋ Template')}
           </button>
         </div>
-        <div className="text-[11px] text-slate-500">Diseña subclases: cada casco tiene sus huecos. Luego, en el astillero, encarga naves con la plantilla o reacondiciona una flota.</div>
+        <div className="text-[11px] text-slate-500">
+          {L('Diseña subclases: cada casco tiene sus huecos. Luego, en el astillero, encarga naves con la plantilla o reacondiciona una flota.', 'Design subclasses: each hull has its own slots. Then, at the shipyard, order ships from the template or refit a fleet.')}
+        </div>
       </div>
       <div className="min-w-0 flex-1">
         {!t ? (
-          <div className="text-slate-400">Crea una plantilla.</div>
+          <div className="text-slate-400">{L('Crea una plantilla.', 'Create a template.')}</div>
         ) : (
           <div className="space-y-2">
             <div className="flex items-center gap-2">
@@ -430,7 +476,7 @@ function Taller({ g, sel, setSel, run }: { g: GState; sel: string | null; setSel
               <Foto dir="naves" k={t.hull} sign="🚀" name={SHIPS[t.hull].name} className="h-10 w-14" />
               <span className="text-slate-400">{SHIPS[t.hull].name}</span>
               <button onClick={() => run(deleteTpl(t.id))} className="ml-auto text-[11px] text-slate-500 hover:text-red-300">
-                borrar
+                {L('borrar', 'delete')}
               </button>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -439,10 +485,11 @@ function Taller({ g, sel, setSel, run }: { g: GState; sel: string | null; setSel
                 return (
                   <div key={i} className={`w-40 rounded border p-1.5 text-[11px] ${s ? 'border-red-600/60 bg-red-950/30' : 'border-dashed border-white/20'}`}>
                     <div className="flex items-center gap-1 text-slate-500">
-                      <Foto dir="modulos" k={s ?? 'vacio'} sign={s ? SLOT_INFO[s].sign : '·'} name={s ? SLOT_INFO[s].name : 'vacío'} className="h-8 w-8" label={!!s} /> Hueco {i + 1}
+                      <Foto dir="modulos" k={s ?? 'vacio'} sign={s ? SLOT_INFO[s].sign : '·'} name={s ? SLOT_INFO[s].name : L('vacío', 'empty')} className="h-8 w-8" label={!!s} />{' '}
+                      {L('Hueco', 'Slot')} {i + 1}
                     </div>
                     <select value={s ?? ''} onChange={(e) => run(setSlot(t.id, s ? i : t.slots.length, (e.target.value || null) as Slot | null))} className="w-full rounded bg-black/60 px-1">
-                      <option value="">— vacío —</option>
+                      <option value="">{L('— vacío —', '— empty —')}</option>
                       {SLOT_ORDER.filter((k) => SHIPS[t.hull].kind !== 'civil' || SLOT_INFO[k].civil).map((k) => (
                         <option key={k} value={k}>
                           {SLOT_INFO[k].sign} {SLOT_INFO[k].name}
@@ -455,7 +502,8 @@ function Taller({ g, sel, setSel, run }: { g: GState; sel: string | null; setSel
               })}
             </div>
             <div className="text-[12px]">
-              Coste por nave: casco {bagText(SHIPS[t.hull].cost)} + módulos <b className="text-amber-200">{bagText(tplCost(t)) || 'nada'}</b>
+              {L('Coste por nave: casco', 'Cost per ship: hull')} {bagText(SHIPS[t.hull].cost)} + {L('módulos', 'modules')}{' '}
+              <b className="text-amber-200">{bagText(tplCost(t)) || L('nada', 'none')}</b>
             </div>
           </div>
         )}

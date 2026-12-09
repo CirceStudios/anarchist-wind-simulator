@@ -1,6 +1,7 @@
 // 🛡 Piezas de guerra para las fichas de sistema, flota y astillero: guarnición, legión a bordo, cascos, plantillas y chatarra.
 import Foto from './Foto';
 import { useState } from 'react';
+import { L, useLang } from '../i18n';
 import * as sfx from './sfx';
 import { bagText, galaxy, ownerOf, type GState } from './galaxia/estado';
 import type { Sys } from './galaxia/gen';
@@ -12,9 +13,19 @@ import { refit, refitBlock, refitCost, SLOT_INFO, sumBags, ta, tplById, tplCost,
 import { OBRAS, obras } from './galaxia/obras';
 
 const btn = 'rounded border px-1.5 py-0.5 text-[11px] disabled:opacity-35';
+const roleLabel = (r: string) =>
+  ({
+    'Cuartel general': L('Cuartel general', 'HQ'),
+    Línea: L('Línea', 'Troops'),
+    Élite: L('Élite', 'Elites'),
+    'Ataque rápido': L('Ataque rápido', 'Fast Attack'),
+    'Apoyo pesado': L('Apoyo pesado', 'Heavy Support'),
+    Transporte: L('Transporte', 'Transport'),
+  })[r] ?? r;
 
 /** Las unidades de una legión como cartas (foto, rol, miniaturas, señor de la guerra con marco dorado). */
 export function LegionCards({ l }: { l: Legion }) {
+  useLang();
   return (
     <>
       {l.entries.map((e) => {
@@ -29,7 +40,7 @@ export function LegionCards({ l }: { l: Legion }) {
             corner={e.warlord ? '♛' : ROLE_SIGN[sh.role]}
             gold={!!e.warlord}
             count={e.size > 1 ? e.size : undefined}
-            title={`${sh.name}${e.warlord ? ' · Señor de la guerra' : ''}\n${sh.role} · ${e.size} miniatura${e.size > 1 ? 's' : ''} · ${entryPts(e)} pts\nM ${st.M} · R ${st.T} · Sv ${st.Sv} · H ${st.W} · L ${st.Ld} · CO ${st.OC}`}
+            title={`${sh.name}${e.warlord ? L(' · Señor de la guerra', ' · Warlord') : ''}\n${roleLabel(sh.role)} · ${e.size} ${L(`miniatura${e.size > 1 ? 's' : ''}`, `model${e.size > 1 ? 's' : ''}`)} · ${entryPts(e)} pts\nM ${st.M} · ${L('R', 'T')} ${st.T} · Sv ${st.Sv} · ${L('H', 'W')} ${st.W} · L ${st.Ld} · ${L('CO', 'OC')} ${st.OC}`}
           />
         );
       })}
@@ -39,13 +50,23 @@ export function LegionCards({ l }: { l: Legion }) {
 
 /** Escuadras genéricas (las que se reclutan en Roca Negra): una carta por escuadra; si son muchas, la última lleva el resto. */
 export function SquadCards({ n, max = 8 }: { n: number; max?: number }) {
+  useLang();
   if (n <= 0) return null;
   const shown = Math.min(n, max);
   return (
     <>
       {Array.from({ length: shown }, (_, i) => {
         const rest = i === shown - 1 && n > max ? n - max + 1 : 0;
-        return <UnitCard key={i} k="legionaries" name="Escuadra" corner={ROLE_SIGN['Línea']} count={rest ? `×${rest}` : undefined} title={rest ? `${rest} escuadras más` : 'Escuadra de legionarios'} />;
+        return (
+          <UnitCard
+            key={i}
+            k="legionaries"
+            name={L('Escuadra', 'Squad')}
+            corner={ROLE_SIGN['Línea']}
+            count={rest ? `×${rest}` : undefined}
+            title={rest ? L(`${rest} escuadras más`, `${rest} more squads`) : L('Escuadra de legionarios', 'Legionaries squad')}
+          />
+        );
       })}
     </>
   );
@@ -53,6 +74,7 @@ export function SquadCards({ n, max = 8 }: { n: number; max?: number }) {
 
 /** Ficha de sistema: guarnición como en los Total War — defensas y legiones acuarteladas en bandejas de cartas. */
 export function GuarnicionBox({ g, s, onWar }: { g: GState; s: Sys; onWar: () => void }) {
+  useLang();
   const [msg, setMsg] = useState('');
   const [, bump] = useState(0);
   const d = gu(g).def[s.id] ?? {};
@@ -64,12 +86,12 @@ export function GuarnicionBox({ g, s, onWar }: { g: GState; s: Sys; onWar: () =>
       <UnitTray
         title={
           <>
-            🧱 Guarnición <span className="normal-case tracking-normal text-red-100">· defensa {defenseOf(g, s.id)}</span>
+            {L('🧱 Guarnición', '🧱 Garrison')} <span className="normal-case tracking-normal text-red-100">· {L('defensa', 'defense')} {defenseOf(g, s.id)}</span>
           </>
         }
         right={
           <button onClick={onWar} className="text-sky-300 hover:underline">
-            legiones ▸
+            {L('legiones ▸', 'legions ▸')}
           </button>
         }
       >
@@ -87,19 +109,19 @@ export function GuarnicionBox({ g, s, onWar }: { g: GState; s: Sys; onWar: () =>
               bar={lvl / DEF_MAX}
               barColor="#f59e0b"
               dim={!lvl}
-              title={`${DEFS[k].name} · nivel ${lvl}/${DEF_MAX}\n${DEFS[k].text}`}
+              title={`${DEFS[k].name} · ${L('nivel', 'level')} ${lvl}/${DEF_MAX}\n${DEFS[k].text}`}
               footer={
                 lvl < DEF_MAX ? (
                   <button
                     disabled={!!why}
-                    title={why ?? `Nivel ${lvl + 1}: ${bagText(defCost(k, lvl + 1))}`}
-                    onClick={() => act(buildDef(s.id, k), `${DEFS[k].name} reforzados.`)}
+                    title={why ?? `${L('Nivel', 'Level')} ${lvl + 1}: ${bagText(defCost(k, lvl + 1))}`}
+                    onClick={() => act(buildDef(s.id, k), `${DEFS[k].name} ${L('reforzados.', 'reinforced.')}`)}
                     className={`${btn} w-full border-red-500/40 text-red-100 hover:bg-red-900/40`}
                   >
                     ＋
                   </button>
                 ) : (
-                  <span className="text-[10px] text-amber-300">máx.</span>
+                  <span className="text-[10px] text-amber-300">{L('máx.', 'max.')}</span>
                 )
               }
             />
@@ -108,22 +130,27 @@ export function GuarnicionBox({ g, s, onWar }: { g: GState; s: Sys; onWar: () =>
         <UnitCard
           dir="edificios"
           k="bateria"
-          name="Batería orbital"
+          name={L('Batería orbital', 'Orbital battery')}
           sign="🛰"
           count={`${bat}/${OBRAS.bateria.max}`}
           bar={bat / OBRAS.bateria.max}
           barColor="#f59e0b"
           dim={!bat}
-          title={`Batería orbital · nivel ${bat}/${OBRAS.bateria.max}\nSe levanta en Obras.`}
-          footer={<span className="text-[10px] text-slate-500">obras</span>}
+          title={L(`Batería orbital · nivel ${bat}/${OBRAS.bateria.max}\nSe levanta en Obras.`, `Orbital battery · level ${bat}/${OBRAS.bateria.max}\nBuilt in Works.`)}
+          footer={<span className="text-[10px] text-slate-500">{L('obras', 'works')}</span>}
         />
       </UnitTray>
       {legs.map((l) => (
-        <UnitTray key={l.id} tone="sky" title={<>⚔ {l.name}</>} right={`${legionPts(l)} pts · +${(legionPts(l) / 250).toFixed(1)} defensa`}>
+        <UnitTray key={l.id} tone="sky" title={<>⚔ {l.name}</>} right={`${legionPts(l)} pts · +${(legionPts(l) / 250).toFixed(1)} ${L('defensa', 'defense')}`}>
           <LegionCards l={l} />
         </UnitTray>
       ))}
-      <div className="text-[10px] text-slate-500">Cuanta más defensa, menos saquean, más se desgastan los asediadores y más fuerza necesitan para conquistarlo.</div>
+      <div className="text-[10px] text-slate-500">
+        {L(
+          'Cuanta más defensa, menos saquean, más se desgastan los asediadores y más fuerza necesitan para conquistarlo.',
+          'The higher the defense, the less they plunder, the faster besiegers wear down, and the more force they need to conquer it.',
+        )}
+      </div>
       {msg && <div className="text-[11px] text-sky-200">{msg}</div>}
     </div>
   );
@@ -131,10 +158,11 @@ export function GuarnicionBox({ g, s, onWar }: { g: GState; s: Sys; onWar: () =>
 
 /** Bodega de tropas de una flota: la legión a bordo y las escuadras sueltas, en cartas. */
 export function TroopTray({ g, f }: { g: GState; f: Fleet }) {
+  useLang();
   const l = f.legion ? legionById(g, f.legion) : undefined;
   const loose = f.troops - (l ? legionSquads(l) : 0);
   return (
-    <UnitTray tone="sky" title="🪖 A bordo" right={`${f.troops}/${troopCap(f)} escuadras de bodega`} empty="Bodegas vacías.">
+    <UnitTray tone="sky" title={L('🪖 A bordo', '🪖 Aboard')} right={`${f.troops}/${troopCap(f)} ${L('escuadras de bodega', 'hold squads')}`} empty={L('Bodegas vacías.', 'Holds empty.')}>
       {l && <LegionCards l={l} />}
       <SquadCards n={loose} />
     </UnitTray>
@@ -143,6 +171,7 @@ export function TroopTray({ g, f }: { g: GState; f: Fleet }) {
 
 /** Ficha de flota: legión a bordo, integridad de cascos, plantillas y remolque de chatarra. */
 export function FleetWar({ g, f, onAssault, onWar }: { g: GState; f: Fleet; onAssault: () => void; onWar: () => void }) {
+  useLang();
   const [msg, setMsg] = useState('');
   const [, bump] = useState(0);
   const act = (r: string | null, ok: string) => (sfx.click(r ? 'deny' : 'build'), setMsg(r ?? ok), bump((x) => x + 1));
@@ -156,25 +185,28 @@ export function FleetWar({ g, f, onAssault, onWar }: { g: GState; f: Fleet; onAs
     <div className="space-y-1 text-[12px]">
       {l && (
         <div className="rounded border border-sky-600/50 bg-sky-950/30 p-1.5">
-          🪖 Legión a bordo: <b>{l.name}</b> ({legionPts(l)} pts · {legionSquads(l)} escuadras de bodega)
+          {L('🪖 Legión a bordo:', '🪖 Legion aboard:')} <b>{l.name}</b> ({legionPts(l)} pts · {legionSquads(l)} {L('escuadras de bodega', 'hold squads')})
           <div className="mt-1 flex gap-1">
-            <button onClick={() => act(disembarkLegion(f.id), `${l.name} desembarca como guarnición.`)} className={`${btn} border-sky-500/50 text-sky-100`}>
-              Desembarcar
+            <button onClick={() => act(disembarkLegion(f.id), L(`${l.name} desembarca como guarnición.`, `${l.name} disembarks as garrison.`))} className={`${btn} border-sky-500/50 text-sky-100`}>
+              {L('Desembarcar', 'Disembark')}
             </button>
             <button disabled={!!ab} title={ab ?? ''} onClick={onAssault} className={`${btn} border-red-500/60 font-bold text-red-100`}>
-              ⚔ Asaltar
+              {L('⚔ Asaltar', '⚔ Assault')}
             </button>
           </div>
         </div>
       )}
       {!l && f.troops < 99 && Object.keys(f.ships).some((c) => SHIPS[c as ShipCls].troops > 0) && (
         <button onClick={onWar} className="text-[11px] text-sky-300 hover:underline">
-          🪖 Embarcar una legión (pestaña Guerra)
+          {L('🪖 Embarcar una legión (pestaña Guerra)', '🪖 Embark a legion (War tab)')}
         </button>
       )}
       {hull < 100 && (
         <div className={hull < 50 ? 'text-red-300' : 'text-amber-300'}>
-          🔧 Cascos al {hull} %: se reparan en un astillero tuyo (+25 %/turno, 200 de cerámica) o con una nave de construcción cerca (+10 %/turno).
+          {L(
+            `🔧 Cascos al ${hull} %: se reparan en un astillero tuyo (+25 %/turno, 200 de cerámica) o con una nave de construcción cerca (+10 %/turno).`,
+            `🔧 Hulls at ${hull}%: repaired at your shipyard (+25%/turn, 200 ceramics) or with a nearby construction ship (+10%/turn).`,
+          )}
         </div>
       )}
       {f.tpl && (
@@ -200,8 +232,8 @@ export function FleetWar({ g, f, onAssault, onWar }: { g: GState; f: Fleet; onAs
               <button
                 key={t.id}
                 disabled={!!why}
-                title={why ?? `Coste: ${bagText(refitCost(f, t))}`}
-                onClick={() => act(refit(f.id, t.id), `Reacondicionada como «${t.name}».`)}
+                title={why ?? `${L('Coste:', 'Cost:')} ${bagText(refitCost(f, t))}`}
+                onClick={() => act(refit(f.id, t.id), L(`Reacondicionada como «${t.name}».`, `Refitted as “${t.name}”.`))}
                 className={`${btn} border-amber-500/40 text-amber-100`}
               >
                 🔧 {t.name}
@@ -212,16 +244,18 @@ export function FleetWar({ g, f, onAssault, onWar }: { g: GState; f: Fleet; onAs
       )}
       {wreck && (
         <div className="rounded border border-white/10 p-1">
-          <Foto dir="defensas" k="chatarra" sign="♻" name="Chatarra" className="mr-1 inline-flex h-8 w-8 align-middle" label={false} /> Restos{wreck.xeno ? ` (${wreck.xeno})` : ''}:{' '}
-          {bagText(wreck.value)} {wreck.tow ? `· remolcando (${wreck.tow.left} t)` : `· se dispersan en ${wreck.left} t`}
+          <Foto dir="defensas" k="chatarra" sign="♻" name={L('Chatarra', 'Salvage')} className="mr-1 inline-flex h-8 w-8 align-middle" label={false} />{' '}
+          {L('Restos', 'Wreckage')}
+          {wreck.xeno ? ` (${wreck.xeno})` : ''}: {bagText(wreck.value)}{' '}
+          {wreck.tow ? L(`· remolcando (${wreck.tow.left} t)`, `· towing (${wreck.tow.left} t)`) : L(`· se dispersan en ${wreck.left} t`, `· disperses in ${wreck.left} t`)}
           {!wreck.tow && (
             <button
               disabled={!!towBlock(g, f.at)}
               title={towBlock(g, f.at) ?? ''}
-              onClick={() => act(towWreck(f.at), 'Remolcando los restos.')}
+              onClick={() => act(towWreck(f.at), L('Remolcando los restos.', 'Towing wreckage.'))}
               className={`${btn} ml-1 border-emerald-500/50 text-emerald-100`}
             >
-              Remolcar
+              {L('Remolcar', 'Tow')}
             </button>
           )}
         </div>
@@ -233,6 +267,7 @@ export function FleetWar({ g, f, onAssault, onWar }: { g: GState; f: Fleet; onAs
 
 /** Astillero: encargar naves con una plantilla del taller. */
 export function YardTemplates({ g, s, setMsg }: { g: GState; s: Sys; setMsg: (m: string) => void }) {
+  useLang();
   const tpls = ta(g).tpl;
   if (!tpls.length) return null;
   return (
@@ -244,8 +279,8 @@ export function YardTemplates({ g, s, setMsg }: { g: GState; s: Sys; setMsg: (m:
           <button
             key={t.id}
             disabled={!!why}
-            title={`${t.name}: ${t.slots.map((x) => SLOT_INFO[x].name).join(', ') || 'sin módulos'}\nCoste: ${bagText(cost)}${why ? `\n✗ ${why}` : ''}`}
-            onClick={() => (sfx.click('build'), setMsg(orderShip(s.id, t.hull, t.id) ?? `⚙ ${t.name} en grada en ${galaxy(g).byId[s.id].name}.`))}
+            title={`${t.name}: ${t.slots.map((x) => SLOT_INFO[x].name).join(', ') || L('sin módulos', 'no modules')}\n${L('Coste:', 'Cost:')} ${bagText(cost)}${why ? `\n✗ ${why}` : ''}`}
+            onClick={() => (sfx.click('build'), setMsg(orderShip(s.id, t.hull, t.id) ?? `⚙ ${t.name} ${L('en grada en', 'laid down at')} ${galaxy(g).byId[s.id].name}.`))}
             className={`${btn} border-amber-500/40 text-amber-100`}
           >
             ⚙ {t.name}

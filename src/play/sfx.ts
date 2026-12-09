@@ -40,18 +40,10 @@ const TRACKS = {
   veterans: `${import.meta.env.BASE_URL}music/veterans-of-the-long-war.mp3`,
   chaos: `${import.meta.env.BASE_URL}music/chaos.mp3`,
   entropy: `${import.meta.env.BASE_URL}music/enthropy-will-win.mp3`,
-  details: `${import.meta.env.BASE_URL}music/chaotic-details.mp3`,
-  ceremony: `${import.meta.env.BASE_URL}music/dark-ceremony.mp3`,
-  octopus: `${import.meta.env.BASE_URL}music/octopus-rage.mp3`,
-  change: `${import.meta.env.BASE_URL}music/winds-of-anarchic-change.mp3`,
 };
 export type Track = keyof typeof TRACKS;
 // En batalla se alternan los temas; en el menú suena el himno de la banda.
 const BATTLE_LIST: Track[] = ['veterans', 'chaos', 'anarchy', 'entropy'];
-// En la Cruzada suena toda la BSO, empezando por Enthropy Will Win.
-const CAMPAIGN_LIST: Track[] = ['entropy', 'details', 'ceremony', 'veterans', 'octopus', 'change', 'chaos', 'anarchy'];
-/** Pantallas con lista de reproducción propia en vez de un tema en bucle. */
-const SCENE_LISTS: Partial<Record<Track, Track[]>> = { entropy: CAMPAIGN_LIST };
 let current: Track | null = null;
 let playlist: Track[] | null = null;
 
@@ -100,7 +92,6 @@ function retryOnGesture() {
 
 /** Música de batalla: lista de reproducción con los temas de la BSO. */
 export function startMusic() {
-  sceneOwner = null;
   playlist = BATTLE_LIST;
   if (current && BATTLE_LIST.includes(current) && music && !music.paused) {
     music.loop = false;
@@ -111,48 +102,30 @@ export function startMusic() {
 
 /** Música del menú: Wind of Anarchy en bucle. */
 export function menuMusic() {
-  sceneOwner = null;
   playlist = null;
   play('anarchy');
   if (music) music.loop = true;
 }
 
-/** Música de una pantalla (Templo: Chaos en bucle · Cruzada: toda la BSO, empezando por Enthropy Will Win). */
+/** Música de una pantalla (Templo: Chaos · Cruzada: Enthropy Will Win), en bucle. */
 const scenes: Track[] = []; // pantallas abiertas una encima de otra (Cruzada → Templo)
-let sceneOwner: Track | null = null; // la pantalla cuya música suena ahora
-
-function playScene(track: Track) {
-  sceneOwner = track;
-  const list = SCENE_LISTS[track];
-  if (list) {
-    playlist = list;
-    // si ya suena un tema de su lista, sigue sonando sin cortarlo
-    if (current && list.includes(current) && music && !music.paused) {
-      music.loop = false;
-      return;
-    }
-    play(list[0]);
-    return;
-  }
+export function sceneMusic(track: Track) {
+  if (scenes[scenes.length - 1] !== track) scenes.push(track);
   playlist = null;
   play(track);
   if (music) music.loop = true;
 }
 
-export function sceneMusic(track: Track) {
-  if (scenes[scenes.length - 1] !== track) scenes.push(track);
-  playScene(track);
-}
-
-/** Al cerrar esa pantalla vuelve la de debajo o el himno del menú (salvo que ya haya empezado la batalla). */
+/** Al cerrar esa pantalla vuelve el himno del menú (salvo que ya haya empezado la batalla). */
 export function leaveScene(track: Track) {
   const i = scenes.lastIndexOf(track);
   if (i >= 0) scenes.splice(i, 1);
-  if (sceneOwner !== track) return;
-  sceneOwner = null;
+  if (current !== track || playlist) return;
   const under = scenes[scenes.length - 1];
-  if (under) playScene(under);
-  else menuMusic();
+  if (under) {
+    play(under);
+    if (music) music.loop = true;
+  } else menuMusic();
 }
 
 export function stopMusic() {

@@ -2,6 +2,7 @@
 // sus escudos, su energía y sus armas (cinéticas, misiles, cañones de riel, cazas). Es determinista: con la misma
 // semilla y la misma foto de las flotas sale siempre la misma batalla, así que se guarda solo la foto y se vuelve a
 // simular para verla. Las flotas ganan experiencia: rango y, al final, legendariedad.
+import { getLang, L } from '../../i18n';
 import { rng } from './gen';
 import type { ShipCls } from './flotas';
 
@@ -29,27 +30,27 @@ const M = (dmg: number, range = 300, cd = 3.2): Weapon => ({ kind: 'misil', dmg,
 
 /** Tus naves en combate. */
 export const HULLS: Record<ShipCls, HullDef> = {
-  carguero: { name: 'Carguero', hp: 30, shield: 0, energy: 2, speed: 38, size: 7, weapons: [], civil: true, str: 0 },
-  granCarguero: { name: 'Gran carguero', hp: 60, shield: 8, energy: 3, speed: 30, size: 10, weapons: [], civil: true, str: 0 },
-  lanzadera: { name: 'Lanzadera de asalto', hp: 34, shield: 6, energy: 3, speed: 55, size: 6, weapons: [K(2, 120)], str: 0.5 },
-  barcaza: { name: 'Barcaza de desembarco', hp: 55, shield: 12, energy: 3, speed: 36, size: 10, weapons: [K(3, 140)], str: 1 },
-  crucero: { name: 'Crucero de asalto', hp: 120, shield: 30, energy: 5, speed: 32, size: 13, weapons: [K(4), M(6)], str: 3 },
-  corbeta: { name: 'Corbeta', hp: 42, shield: 10, energy: 4, speed: 62, size: 7, weapons: [K(3, 150, 0.8), M(5)], str: 2 },
-  destructor: { name: 'Destructor', hp: 105, shield: 25, energy: 6, speed: 46, size: 10, weapons: [K(4), M(7, 320, 3), M(7, 320, 3.4)], str: 4 },
-  constructora: { name: 'Nave de construcción', hp: 40, shield: 4, energy: 2, speed: 40, size: 8, weapons: [], civil: true, str: 0 },
-  colonia: { name: 'Nave colonia', hp: 50, shield: 6, energy: 2, speed: 34, size: 9, weapons: [], civil: true, str: 0 },
-  cientifica: { name: 'Nave científica', hp: 35, shield: 18, energy: 4, speed: 50, size: 7, weapons: [], civil: true, str: 0 },
-  fortaleza: { name: 'Fortaleza móvil', hp: 420, shield: 140, energy: 16, speed: 26, size: 20, weapons: [K(6, 200), K(6, 200), K(6, 200), M(10, 360), M(10, 360, 3.6)], hangar: 6, str: 14 },
-  fragata: { name: 'Fragata', hp: 165, shield: 50, energy: 9, speed: 38, size: 14, weapons: [K(5, 190), K(5, 190), M(8, 340)], hangar: 4, str: 7 },
+  carguero: { get name() { return L('Carguero', 'Freighter'); }, hp: 30, shield: 0, energy: 2, speed: 38, size: 7, weapons: [], civil: true, str: 0 },
+  granCarguero: { get name() { return L('Gran carguero', 'Heavy Freighter'); }, hp: 60, shield: 8, energy: 3, speed: 30, size: 10, weapons: [], civil: true, str: 0 },
+  lanzadera: { get name() { return L('Lanzadera de asalto', 'Assault Lander'); }, hp: 34, shield: 6, energy: 3, speed: 55, size: 6, weapons: [K(2, 120)], str: 0.5 },
+  barcaza: { get name() { return L('Barcaza de desembarco', 'Landing Barge'); }, hp: 55, shield: 12, energy: 3, speed: 36, size: 10, weapons: [K(3, 140)], str: 1 },
+  crucero: { get name() { return L('Crucero de asalto', 'Assault Cruiser'); }, hp: 120, shield: 30, energy: 5, speed: 32, size: 13, weapons: [K(4), M(6)], str: 3 },
+  corbeta: { get name() { return L('Corbeta', 'Corvette'); }, hp: 42, shield: 10, energy: 4, speed: 62, size: 7, weapons: [K(3, 150, 0.8), M(5)], str: 2 },
+  destructor: { get name() { return L('Destructor', 'Destroyer'); }, hp: 105, shield: 25, energy: 6, speed: 46, size: 10, weapons: [K(4), M(7, 320, 3), M(7, 320, 3.4)], str: 4 },
+  constructora: { get name() { return L('Nave de construcción', 'Construction Ship'); }, hp: 40, shield: 4, energy: 2, speed: 40, size: 8, weapons: [], civil: true, str: 0 },
+  colonia: { get name() { return L('Nave colonia', 'Colony Ship'); }, hp: 50, shield: 6, energy: 2, speed: 34, size: 9, weapons: [], civil: true, str: 0 },
+  cientifica: { get name() { return L('Nave científica', 'Science Vessel'); }, hp: 35, shield: 18, energy: 4, speed: 50, size: 7, weapons: [], civil: true, str: 0 },
+  fortaleza: { get name() { return L('Fortaleza móvil', 'Mobile Fortress'); }, hp: 420, shield: 140, energy: 16, speed: 26, size: 20, weapons: [K(6, 200), K(6, 200), K(6, 200), M(10, 360), M(10, 360, 3.6)], hangar: 6, str: 14 },
+  fragata: { get name() { return L('Fragata', 'Frigate'); }, hp: 165, shield: 50, energy: 9, speed: 38, size: 14, weapons: [K(5, 190), K(5, 190), M(8, 340)], hangar: 4, str: 7 },
 };
 
 /** Las naves de los demás, por facción y peso. */
 export type EnemyFac = 'imperio' | 'tau' | 'orkos' | 'piratas' | 'defensa';
 export const ENEMY_HULLS: Record<EnemyFac, HullDef[]> = {
   imperio: [
-    { name: 'Escolta Cobra', hp: 40, shield: 12, energy: 0, speed: 58, size: 7, weapons: [K(3), M(6, 320, 4)], str: 1 },
-    { name: 'Fragata Sword', hp: 80, shield: 25, energy: 0, speed: 44, size: 10, weapons: [K(4, 200), K(4, 200)], str: 2 },
-    { name: 'Crucero Lunar', hp: 200, shield: 55, energy: 0, speed: 30, size: 16, weapons: [K(5, 210), K(5, 210), M(9, 360)], str: 4 },
+    { get name() { return L('Escolta Cobra', 'Cobra Escort'); }, hp: 40, shield: 12, energy: 0, speed: 58, size: 7, weapons: [K(3), M(6, 320, 4)], str: 1 },
+    { get name() { return L('Fragata Sword', 'Sword Frigate'); }, hp: 80, shield: 25, energy: 0, speed: 44, size: 10, weapons: [K(4, 200), K(4, 200)], str: 2 },
+    { get name() { return L('Crucero Lunar', 'Lunar Cruiser'); }, hp: 200, shield: 55, energy: 0, speed: 30, size: 16, weapons: [K(5, 210), K(5, 210), M(9, 360)], str: 4 },
   ],
   tau: [
     { name: 'Orca', hp: 36, shield: 18, energy: 0, speed: 64, size: 7, weapons: [K(3, 220, 1)], str: 1 },
@@ -62,12 +63,12 @@ export const ENEMY_HULLS: Record<EnemyFac, HullDef[]> = {
     { name: 'Kroozer', hp: 230, shield: 10, energy: 0, speed: 32, size: 17, weapons: [K(5, 150), K(5, 150), M(8)], hangar: 3, str: 4 },
   ],
   piratas: [
-    { name: 'Corsario', hp: 34, shield: 6, energy: 0, speed: 64, size: 7, weapons: [K(3, 140)], str: 1 },
-    { name: 'Incursor', hp: 58, shield: 12, energy: 0, speed: 50, size: 10, weapons: [K(4), M(4)], str: 2 },
+    { get name() { return L('Corsario', 'Corsair'); }, hp: 34, shield: 6, energy: 0, speed: 64, size: 7, weapons: [K(3, 140)], str: 1 },
+    { get name() { return L('Incursor', 'Raider'); }, hp: 58, shield: 12, energy: 0, speed: 50, size: 10, weapons: [K(4), M(4)], str: 2 },
   ],
   defensa: [
-    { name: 'Monitor del sistema', hp: 70, shield: 20, energy: 0, speed: 40, size: 9, weapons: [K(4), M(6)], str: 1 },
-    { name: 'Plataforma de defensa', hp: 90, shield: 28, energy: 0, speed: 0, size: 13, weapons: [K(4, 220), M(7, 360, 4)], str: 2 },
+    { get name() { return L('Monitor del sistema', 'System Monitor'); }, hp: 70, shield: 20, energy: 0, speed: 40, size: 9, weapons: [K(4), M(6)], str: 1 },
+    { get name() { return L('Plataforma de defensa', 'Defense Platform'); }, hp: 90, shield: 28, energy: 0, speed: 0, size: 13, weapons: [K(4, 220), M(7, 360, 4)], str: 2 },
   ],
 };
 /** Una patrulla de fuerza n se descompone en naves (de mayor a menor; cada lista va de menor a mayor fuerza). */
@@ -88,32 +89,61 @@ export function enemyFleet(fac: EnemyFac, str: number): number[] {
 export type ModKind = 'postquemadores' | 'riel' | 'misiles' | 'escudos' | 'reactor';
 export const MODS: Record<ModKind, { name: string; sign: string; text: string; energy: number; cost: Partial<Record<string, number>> }> = {
   postquemadores: {
-    name: 'Postquemadores',
+    get name() { return L('Postquemadores', 'Afterburners'); },
     sign: '🔥',
-    text: '+25 % de velocidad y +6 % de evasión por nivel (también en la galaxia: +15 % de velocidad).',
+    get text() { return L('+25 % de velocidad y +6 % de evasión por nivel (también en la galaxia: +15 % de velocidad).', '+25% speed and +6% evasion per level (also on the galaxy map: +15% speed).'); },
     energy: 1,
     cost: { materia: 1, adamantium: 1 },
   },
   riel: {
-    name: 'Cañones de riel',
+    get name() { return L('Cañones de riel', 'Railguns'); },
     sign: '⚡',
-    text: 'Un cañón de riel por nave de combate: atraviesa los escudos desde muy lejos. 8 de daño por nivel.',
+    get text() { return L('Un cañón de riel por nave de combate: atraviesa los escudos desde muy lejos. 8 de daño por nivel.', 'One railgun per combat ship: pierces shields from afar. 8 damage per level.'); },
     energy: 2,
     cost: { adamantium: 2, diamantes: 1 },
   },
-  misiles: { name: 'Bahías de misiles', sign: '🚀', text: '+30 % de daño de misiles por nivel.', energy: 1, cost: { explosivos: 3, armas: 2 } },
-  escudos: { name: 'Escudos reforzados', sign: '🛡', text: '+25 % de escudos por nivel y regeneran más rápido.', energy: 2, cost: { diamantes: 1, materia: 1 } },
-  reactor: { name: 'Reactor sobrealimentado', sign: '⚛', text: '+3 de energía por nave y nivel: alimenta los demás módulos.', energy: 0, cost: { materia: 2, adamantium: 1 } },
+  misiles: {
+    get name() { return L('Bahías de misiles', 'Missile Bays'); },
+    sign: '🚀',
+    get text() { return L('+30 % de daño de misiles por nivel.', '+30% missile damage per level.'); },
+    energy: 1,
+    cost: { explosivos: 3, armas: 2 },
+  },
+  escudos: {
+    get name() { return L('Escudos reforzados', 'Reinforced Shields'); },
+    sign: '🛡',
+    get text() { return L('+25 % de escudos por nivel y regeneran más rápido.', '+25% shields per level and faster recharge.'); },
+    energy: 2,
+    cost: { diamantes: 1, materia: 1 },
+  },
+  reactor: {
+    get name() { return L('Reactor sobrealimentado', 'Overcharged Reactor'); },
+    sign: '⚛',
+    get text() { return L('+3 de energía por nave y nivel: alimenta los demás módulos.', '+3 power per ship and level: powers the other modules.'); },
+    energy: 0,
+    cost: { materia: 2, adamantium: 1 },
+  },
 };
 export const MOD_ORDER: ModKind[] = ['reactor', 'escudos', 'misiles', 'riel', 'postquemadores'];
 export const MOD_MAX = 3;
 
 // ───────── rangos ─────────
-export const NAVAL_RANKS = ['Novata', 'Curtida', 'Veterana', 'De élite', 'Legendaria'];
+const NAVAL_RANKS_ES = ['Novata', 'Curtida', 'Veterana', 'De élite', 'Legendaria'];
+const NAVAL_RANKS_EN = ['Rookie', 'Seasoned', 'Veteran', 'Elite', 'Legendary'];
+export const NAVAL_RANKS: string[] = new Proxy([] as string[], {
+  get(_, p) {
+    const arr = getLang() === 'en' ? NAVAL_RANKS_EN : NAVAL_RANKS_ES;
+    return Reflect.get(arr, p);
+  },
+});
 export const NAVAL_XP = [0, 8, 22, 45, 80];
 export const navalRank = (xp = 0) => NAVAL_XP.filter((t) => xp >= t).length - 1;
-const EPITHETS = ['la Imparable', 'Rompecadenas', 'la Sin Amo', 'Devoraflotas', 'la Que No Se Rinde', 'Martillo del Vacío', 'la Pesadilla de la Armada', 'Viento de Fuego'];
-export const epithet = (id: string) => EPITHETS[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % EPITHETS.length];
+const EPITHETS_ES = ['la Imparable', 'Rompecadenas', 'la Sin Amo', 'Devoraflotas', 'la Que No Se Rinde', 'Martillo del Vacío', 'la Pesadilla de la Armada', 'Viento de Fuego'];
+const EPITHETS_EN = ['the Unstoppable', 'Chainbreaker', 'the Masterless', 'Fleet-Eater', 'the Unyielding', 'Hammer of the Void', 'Bane of the Navy', 'Wind of Fire'];
+export const epithet = (id: string) => {
+  const arr = getLang() === 'en' ? EPITHETS_EN : EPITHETS_ES;
+  return arr[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % arr.length];
+};
 
 /** Aplica una plantilla al casco base (lo usa el combate naval). */
 export function applyTpl(h: HullDef, slots: string[] | undefined, hullPct = 100): HullDef {
@@ -355,11 +385,11 @@ export function simulate(rec: NavalRecord, record = false): { result: NavalResul
       if (e.hangar > 0 && t >= e.launchT) {
         e.hangar -= 1;
         e.launchT = t + 1.5;
-        const fh: HullDef = { name: 'Caza', hp: 7, shield: 0, energy: 0, speed: 120, size: 3, weapons: [{ kind: 'caza', dmg: 1.6, range: 40, cd: 0.6 }], str: 0 };
+        const fh: HullDef = { get name() { return L('Caza', 'Fighter'); }, hp: 7, shield: 0, energy: 0, speed: 120, size: 3, weapons: [{ kind: 'caza', dmg: 1.6, range: 40, cd: 0.6 }], str: 0 };
         ents.push({
           id: nextId++,
           side: e.side,
-          name: 'Caza',
+          name: fh.name,
           cls: 'caza',
           hull: fh,
           hp: 7,

@@ -4,6 +4,7 @@
 // sistema y un turno concretos, mejoras piratas para sus naves y mercenarios. Con respeto y muchos tratos turbios,
 // la Bahía se declara anarquista: pasa a ser tuya y los piratas de todo el mapa se ponen a tu servicio.
 // Azar propio (semilla + turno): no toca el de las batallas ni las flotas.
+import { getLang, L } from '../../i18n';
 import { canPay, galaxy, gstate, log, ownerOf, pay, save, type GRes, type GState, garrisonOf } from './estado';
 import { ECO, x100 } from './escala';
 import { other, rng } from './gen';
@@ -12,9 +13,9 @@ import { dip, LEADER, RIVALS, type Rival } from './diplomacia';
 import { CLOSE_PROMPT, freshBond, MEM_PROMPT, remember, settle, trivialPenalty, type Bond } from './vinculos';
 
 type Bag = Partial<Record<GRes, number>>;
-export const ENCLAVE = 'La Bahía Sin Estrellas';
-export const PIRATE_GOD = 'Morvax Corona-de-Óxido';
-export const GOD_TITLE = 'el Dios Pirata';
+export const enclaveName = () => L('La Bahía Sin Estrellas', 'The Starless Bay');
+export const pirateGod = () => L('Morvax Corona-de-Óxido', 'Morvax Rust-Crown');
+export const godTitle = () => L('el Dios Pirata', 'the Pirate God');
 /** Pistas para dar con la Bahía (al menos una de espía y una de nave científica). */
 export const CLUES_NEED = 4;
 /** Para que la Bahía se declare anarquista. */
@@ -106,18 +107,27 @@ export const enFound = (g: GState) => en(g).found !== undefined;
 export const enAnarchist = (g: GState) => en(g).anarchist !== undefined;
 
 // ───────── el rastro ─────────
-const DIRS = ['el este', 'el sureste', 'el sur', 'el suroeste', 'el oeste', 'el noroeste', 'el norte', 'el noreste'];
+const dirs = () => [
+  L('el este', 'east'),
+  L('el sureste', 'southeast'),
+  L('el sur', 'south'),
+  L('el suroeste', 'southwest'),
+  L('el oeste', 'west'),
+  L('el noroeste', 'northwest'),
+  L('el norte', 'north'),
+  L('el noreste', 'northeast'),
+];
 function bearing(g: GState, from: string, to: string): string {
   const gal = galaxy(g);
   const a = gal.byId[from];
   const b = gal.byId[to];
   const ang = Math.atan2(b.y - a.y, b.x - a.x);
-  return DIRS[(Math.round(ang / (Math.PI / 4)) + 8) % 8];
+  return dirs()[(Math.round(ang / (Math.PI / 4)) + 8) % 8];
 }
 export function traceBlock(g: GState, sys: string): string | null {
   const e = en(g);
-  if (e.found !== undefined) return 'La Bahía ya está encontrada.';
-  if (e.traced.includes(sys)) return 'Este sistema ya está rastreado: prueba en otro (las pistas de varios sitios triangulan).';
+  if (e.found !== undefined) return L('La Bahía ya está encontrada.', 'The Bay has already been found.');
+  if (e.traced.includes(sys)) return L('Este sistema ya está rastreado: prueba en otro (las pistas de varios sitios triangulan).', 'This system has already been traced: try another (clues from several sites triangulate).');
   return null;
 }
 /** Una pista nueva. Si con ella se completa el rastro, la Bahía aparece. */
@@ -128,12 +138,20 @@ export function addClue(g: GState, by: Clue['by'], sys: string, who: string): st
   e.traced.push(sys);
   const hops = hopsFrom(g, sys).get(e.sys) ?? 99;
   const fuzz = Math.max(1, hops + ((g.turn + sys.length) % 3) - 1);
+  const sname = gal.byId[sys].name;
+  const dir = bearing(g, sys, e.sys);
   const text =
     by === 'espia'
-      ? `🕵 «${who}» soborna a un contrabandista en ${gal.byId[sys].name}: hay un fondeadero pirata a unos ${fuzz} saltos, hacia ${bearing(g, sys, e.sys)}.`
-      : `📡 La nave científica de ${who} sigue firmas de salto desde ${gal.byId[sys].name}: convergen a ${hops} saltos exactos.`;
+      ? L(
+          `🕵 «${who}» soborna a un contrabandista en ${sname}: hay un fondeadero pirata a unos ${fuzz} saltos, hacia ${dir}.`,
+          `🕵 "${who}" bribes a smuggler in ${sname}: there is a pirate anchorage roughly ${fuzz} jumps ${dir}.`,
+        )
+      : L(
+          `📡 La nave científica de ${who} sigue firmas de salto desde ${sname}: convergen a ${hops} saltos exactos.`,
+          `📡 ${who}'s science ship tracks jump signatures from ${sname}: they converge exactly ${hops} jumps away.`,
+        );
   e.clues.push({ turn: g.turn, by, sys, hops, text });
-  const notes = [`☠ Pista ${Math.min(e.clues.length, CLUES_NEED)}/${CLUES_NEED} del enclave pirata. ${text}`];
+  const notes = [L(`☠ Pista ${Math.min(e.clues.length, CLUES_NEED)}/${CLUES_NEED} del enclave pirata. ${text}`, `☠ Pirate enclave clue ${Math.min(e.clues.length, CLUES_NEED)}/${CLUES_NEED}. ${text}`)];
   const kinds = new Set(e.clues.map((c) => c.by));
   const close = by === 'ciencia' && hops <= 1 && e.clues.length >= 2;
   if ((e.clues.length >= CLUES_NEED && kinds.size === 2) || close) {
@@ -141,25 +159,34 @@ export function addClue(g: GState, by: Clue['by'], sys: string, who: string): st
     e.rel = 25;
     e.chat.push({
       who: 'el',
-      text: `«Vaya, vaya… el Rey Anarquista ha encontrado mi Bahía. Muy pocos llegan hasta aquí, y casi ninguno se marcha. Tú puedes quedarte a negociar. Soy ${PIRATE_GOD}, y todo lo que brilla en este vacío acaba pasando por mis manos.»`,
+      text: L(
+        `«Vaya, vaya… el Rey Anarquista ha encontrado mi Bahía. Muy pocos llegan hasta aquí, y casi ninguno se marcha. Tú puedes quedarte a negociar. Soy ${pirateGod()}, y todo lo que brilla en este vacío acaba pasando por mis manos.»`,
+        `"Well, well… the Anarchist King has found my Bay. Few ever make it this far, and fewer still leave. You may stay and bargain. I am ${pirateGod()}, and everything that glitters in this void ends up passing through my hands."`,
+      ),
       turn: g.turn,
     });
-    notes.push(`☠ ¡${ENCLAVE}! Las pistas encajan: el enclave pirata secreto está en ${gal.byId[e.sys].name}. ${PIRATE_GOD}, ${GOD_TITLE}, te espera en el Comunicador.`);
-    log(g, 'sistema', `☠ Encontrado el enclave pirata secreto: ${ENCLAVE}, en ${gal.byId[e.sys].name}.`);
-  } else if (e.clues.length >= CLUES_NEED) notes.push('☠ Te falta una pista de otro tipo (espía o nave científica) para triangular la Bahía.');
+    notes.push(
+      L(
+        `☠ ¡${enclaveName()}! Las pistas encajan: el enclave pirata secreto está en ${gal.byId[e.sys].name}. ${pirateGod()}, ${godTitle()}, te espera en el Comunicador.`,
+        `☠ ${enclaveName()}! The clues match: the secret pirate enclave lies in ${gal.byId[e.sys].name}. ${pirateGod()}, ${godTitle()}, awaits you in Comms.`,
+      ),
+    );
+    log(g, 'sistema', L(`☠ Encontrado el enclave pirata secreto: ${enclaveName()}, en ${gal.byId[e.sys].name}.`, `☠ Secret pirate enclave found: ${enclaveName()}, in ${gal.byId[e.sys].name}.`));
+  } else if (e.clues.length >= CLUES_NEED)
+    notes.push(L('☠ Te falta una pista de otro tipo (espía o nave científica) para triangular la Bahía.', '☠ You still need a clue of the other type (spy or science ship) to triangulate the Bay.'));
   return notes;
 }
 /** Nave científica: rastrea las firmas de salto piratas del sistema donde está (una vez por sistema y turno). */
 export function scanBlock(g: GState, f: Fleet): string | null {
-  if (!(f.ships.cientifica ?? 0)) return 'Hace falta una nave científica.';
-  if (f.prog) return 'La flota está en ruta.';
-  if (en(g).scanTurn[f.id] === g.turn) return 'Ya ha rastreado este turno.';
+  if (!(f.ships.cientifica ?? 0)) return L('Hace falta una nave científica.', 'A science ship is required.');
+  if (f.prog) return L('La flota está en ruta.', 'The fleet is in transit.');
+  if (en(g).scanTurn[f.id] === g.turn) return L('Ya ha rastreado este turno.', 'Already traced this turn.');
   return traceBlock(g, f.at);
 }
 export function scanTrail(fleetId: string): { err?: string; notes?: string[] } {
   const g = gstate();
   const f = g && fl(g).fleets.find((x) => x.id === fleetId);
-  if (!g || !f) return { err: 'Esa flota ya no existe.' };
+  if (!g || !f) return { err: L('Esa flota ya no existe.', 'That fleet no longer exists.') };
   const why = scanBlock(g, f);
   if (why) return { err: why };
   en(g).scanTurn[f.id] = g.turn;
@@ -190,9 +217,9 @@ export function market(g: GState): Deal[] {
   });
 }
 export function dealBlock(g: GState, d: Deal): string | null {
-  if (!enFound(g)) return 'Primero encuentra la Bahía.';
-  if (en(g).takenTurn === g.turn && en(g).taken.includes(d.id)) return 'Ya cerrado este turno.';
-  return canPay(g, d.give) ? null : 'No te llega para pagarlo.';
+  if (!enFound(g)) return L('Primero encuentra la Bahía.', 'Find the Bay first.');
+  if (en(g).takenTurn === g.turn && en(g).taken.includes(d.id)) return L('Ya cerrado este turno.', 'Already closed this turn.');
+  return canPay(g, d.give) ? null : L('No te llega para pagarlo.', 'You cannot afford it.');
 }
 function closeDeal(g: GState, d: Deal, relGain: number) {
   const e = en(g);
@@ -208,50 +235,84 @@ function closeDeal(g: GState, d: Deal, relGain: number) {
 }
 export function takeDeal(id: string): string | null {
   const g = gstate();
-  if (!g) return 'No hay cruzada.';
+  if (!g) return L('No hay cruzada.', 'No active crusade.');
   const d = market(g).find((x) => x.id === id);
-  if (!d) return 'Ese trato ya no está.';
+  if (!d) return L('Ese trato ya no está.', 'That deal is gone.');
   const why = dealBlock(g, d);
   if (why) return why;
   closeDeal(g, d, 3);
-  log(g, 'sistema', `☠ Mercado negro de ${ENCLAVE}: trato cerrado.`);
+  log(g, 'sistema', L(`☠ Mercado negro de ${enclaveName()}: trato cerrado.`, `☠ ${enclaveName()} black market: deal struck.`));
   save();
   return null;
 }
 export function takeOffer(): string | null {
   const g = gstate();
   const o = g && en(g).offer;
-  if (!g || !o) return 'No hay trato sobre la mesa.';
-  if (o.turn !== g.turn) return 'Esa oferta ya caducó.';
-  if (!canPay(g, o.give)) return 'No te llega para pagarlo.';
+  if (!g || !o) return L('No hay trato sobre la mesa.', 'No deal on the table.');
+  if (o.turn !== g.turn) return L('Esa oferta ya caducó.', 'That offer has expired.');
+  if (!canPay(g, o.give)) return L('No te llega para pagarlo.', 'You cannot afford it.');
   closeDeal(g, o, 4);
   en(g).offer = undefined;
-  en(g).chat.push({ who: 'el', text: '«Trato hecho. Así me gusta: rápido y sin preguntas.»', turn: g.turn });
+  en(g).chat.push({ who: 'el', text: L('«Trato hecho. Así me gusta: rápido y sin preguntas.»', '"Deal struck. Just how I like it: fast and no questions."'), turn: g.turn });
   save();
   return null;
 }
 
 // ───────── encargos: que ataque a una facción en un sistema y un turno ─────────
-export const RAID: { name: string; sign: string; text: string; gold: number; rel: number; hit: number }[] = [
-  { name: 'Incursión', sign: '🗡', text: 'Una banda rápida: quema muelles y baja la guarnición.', gold: 20 * ECO, rel: 20, hit: 2 },
-  { name: 'Saqueo', sign: '🔥', text: 'Media flota pirata: arrasa la guarnición y roba lo que pueda.', gold: 45 * ECO, rel: 40, hit: 4 },
-  { name: 'Asedio', sign: '💀', text: 'Lo peor de la Bahía: si la guarnición cae, el sistema queda libre.', gold: 90 * ECO, rel: 60, hit: 7 },
+export const RAID: { readonly name: string; sign: string; readonly text: string; gold: number; rel: number; hit: number }[] = [
+  {
+    get name() {
+      return L('Incursión', 'Raid');
+    },
+    sign: '🗡',
+    get text() {
+      return L('Una banda rápida: quema muelles y baja la guarnición.', 'A fast warband: torches docks and lowers the garrison.');
+    },
+    gold: 20 * ECO,
+    rel: 20,
+    hit: 2,
+  },
+  {
+    get name() {
+      return L('Saqueo', 'Plunder');
+    },
+    sign: '🔥',
+    get text() {
+      return L('Media flota pirata: arrasa la guarnición y roba lo que pueda.', 'Half a pirate fleet: devastates the garrison and loots what it can.');
+    },
+    gold: 45 * ECO,
+    rel: 40,
+    hit: 4,
+  },
+  {
+    get name() {
+      return L('Asedio', 'Siege');
+    },
+    sign: '💀',
+    get text() {
+      return L('Lo peor de la Bahía: si la guarnición cae, el sistema queda libre.', 'The worst of the Bay: if the garrison falls, the system becomes free.');
+    },
+    gold: 90 * ECO,
+    rel: 60,
+    hit: 7,
+  },
 ];
 export const raidCost = (lvl: number, payWith: 'oro' | 'diamantes'): Bag => (payWith === 'oro' ? { oro: RAID[lvl - 1].gold } : { diamantes: Math.round(RAID[lvl - 1].gold / PRICE.diamantes) });
 export function raidBlock(g: GState, sys: string, lvl: number, turn: number, payWith: 'oro' | 'diamantes'): string | null {
   const e = en(g);
-  if (!enFound(g)) return 'Primero encuentra la Bahía.';
+  if (!enFound(g)) return L('Primero encuentra la Bahía.', 'Find the Bay first.');
   const own = ownerOf(g, sys);
-  if (!(RIVALS as string[]).includes(own)) return 'Solo contra sistemas del Imperio, los t’au o los orkos.';
-  if (galaxy(g).byId[sys].capital && lvl < 3) return 'Contra una capital solo sirve un asedio.';
-  if (e.rel < RAID[lvl - 1].rel) return `${PIRATE_GOD} no se juega a su gente por ti con tan poco respeto (necesita ${RAID[lvl - 1].rel}).`;
-  if (turn <= g.turn || turn > g.turn + 8) return 'Elige un turno entre el próximo y dentro de 8.';
-  if (e.contracts.filter((c) => c.state === 'pendiente').length >= 3) return 'Ya tiene tres encargos tuyos en marcha.';
-  return canPay(g, raidCost(lvl, payWith)) ? null : 'No te llega para pagarlo.';
+  if (!(RIVALS as string[]).includes(own)) return L('Solo contra sistemas del Imperio, los t’au o los orkos.', 'Only against Imperium, T’au, or Ork systems.');
+  if (galaxy(g).byId[sys].capital && lvl < 3) return L('Contra una capital solo sirve un asedio.', 'Against a capital, only a siege will do.');
+  if (e.rel < RAID[lvl - 1].rel)
+    return L(`${pirateGod()} no se juega a su gente por ti con tan poco respeto (necesita ${RAID[lvl - 1].rel}).`, `${pirateGod()} will not risk his crews for you with so little respect (needs ${RAID[lvl - 1].rel}).`);
+  if (turn <= g.turn || turn > g.turn + 8) return L('Elige un turno entre el próximo y dentro de 8.', 'Pick a turn between next turn and 8 turns from now.');
+  if (e.contracts.filter((c) => c.state === 'pendiente').length >= 3) return L('Ya tiene tres encargos tuyos en marcha.', 'He already has three contracts from you underway.');
+  return canPay(g, raidCost(lvl, payWith)) ? null : L('No te llega para pagarlo.', 'You cannot afford it.');
 }
 export function hireRaid(sys: string, lvl: number, turn: number, payWith: 'oro' | 'diamantes'): string | null {
   const g = gstate();
-  if (!g) return 'No hay cruzada.';
+  if (!g) return L('No hay cruzada.', 'No active crusade.');
   const why = raidBlock(g, sys, lvl, turn, payWith);
   if (why) return why;
   const e = en(g);
@@ -259,26 +320,65 @@ export function hireRaid(sys: string, lvl: number, turn: number, payWith: 'oro' 
   e.contracts.push({ id: `c${++e.n}`, fac: ownerOf(g, sys) as Rival, sys, turn, lvl, state: 'pendiente' });
   e.trades += 1;
   e.rel = Math.min(100, e.rel + 2);
-  e.chat.push({ who: 'el', text: `«${RAID[lvl - 1].name} contra ${galaxy(g).byId[sys].name}, turno ${turn}. Mis chicos estarán puntuales… más o menos.»`, turn: g.turn });
+  const sname = galaxy(g).byId[sys].name;
+  e.chat.push({
+    who: 'el',
+    text: L(
+      `«${RAID[lvl - 1].name} contra ${sname}, turno ${turn}. Mis chicos estarán puntuales… más o menos.»`,
+      `"${RAID[lvl - 1].name} on ${sname}, turn ${turn}. My lads will be on time… more or less."`,
+    ),
+    turn: g.turn,
+  });
   save();
   return null;
 }
 
 // ───────── astillero pirata: mejoras para tus naves ─────────
-export const PIR_MODS: Record<PirMod, { name: string; sign: string; text: string; per: Bag; rel: number }> = {
+export const PIR_MODS: Record<PirMod, { readonly name: string; sign: string; readonly text: string; per: Bag; rel: number }> = {
   baliza: {
-    name: 'Baliza de salvoconducto',
+    get name() {
+      return L('Baliza de salvoconducto', 'Safe-conduct beacon');
+    },
     sign: '🏴',
-    text: 'Los piratas reconocen la señal: no atacan a esta flota y las rutas peligrosas le hacen la mitad de daño.',
+    get text() {
+      return L('Los piratas reconocen la señal: no atacan a esta flota y las rutas peligrosas le hacen la mitad de daño.', 'Pirates recognize the signal: they do not attack this fleet and dangerous lanes deal half damage.');
+    },
     per: x100({ oro: 4 }),
     rel: 10,
   },
-  chatarra: { name: 'Blindaje de chatarra', sign: '🔩', text: 'Planchas soldadas a lo bruto: +15 % de casco en combate naval.', per: x100({ oro: 3, diamantes: 1 }), rel: 25 },
-  canones: { name: 'Cañones de saqueo', sign: '💥', text: 'Baterías robadas y sobrecargadas: +15 % de daño en combate naval.', per: x100({ oro: 4, diamantes: 2 }), rel: 40 },
+  chatarra: {
+    get name() {
+      return L('Blindaje de chatarra', 'Scrap plating');
+    },
+    sign: '🔩',
+    get text() {
+      return L('Planchas soldadas a lo bruto: +15 % de casco en combate naval.', 'Crudely welded hull plates: +15% hull in naval combat.');
+    },
+    per: x100({ oro: 3, diamantes: 1 }),
+    rel: 25,
+  },
+  canones: {
+    get name() {
+      return L('Cañones de saqueo', 'Looted cannons');
+    },
+    sign: '💥',
+    get text() {
+      return L('Baterías robadas y sobrecargadas: +15 % de daño en combate naval.', 'Stolen, overcharged batteries: +15% damage in naval combat.');
+    },
+    per: x100({ oro: 4, diamantes: 2 }),
+    rel: 40,
+  },
   garfios: {
-    name: 'Garfios magnéticos',
+    get name() {
+      return L('Garfios magnéticos', 'Magnetic grapples');
+    },
     sign: '🪝',
-    text: 'Abordaje pirata: basta con tres cuartos de la fuerza pirata en Armada para abordar a piratas, y con 1,5 veces (en vez del doble) para abordar a los demás.',
+    get text() {
+      return L(
+        'Abordaje pirata: basta con tres cuartos de la fuerza pirata en Armada para abordar a piratas, y con 1,5 veces (en vez del doble) para abordar a los demás.',
+        'Pirate boarding: three-quarters of pirate Fleet Power suffices to board pirates, and 1.5x (instead of double) to board all others.',
+      );
+    },
     per: x100({ diamantes: 3, oro: 2 }),
     rel: 55,
   },
@@ -286,16 +386,16 @@ export const PIR_MODS: Record<PirMod, { name: string; sign: string; text: string
 export const PIR_ORDER: PirMod[] = ['baliza', 'chatarra', 'canones', 'garfios'];
 export const pirCost = (f: Fleet, k: PirMod): Bag => Object.fromEntries(Object.entries(PIR_MODS[k].per).map(([r, v]) => [r, (v ?? 0) * Math.max(1, shipCount(f))]));
 export function pirBlock(g: GState, f: Fleet, k: PirMod): string | null {
-  if (!enFound(g)) return 'Primero encuentra la Bahía.';
-  if (f.pir?.includes(k)) return 'Ya la lleva.';
-  if (f.prog) return 'La flota está en ruta: los mecánicos piratas no alcanzan a una nave en marcha.';
-  if (en(g).rel < PIR_MODS[k].rel) return `Necesitas ${PIR_MODS[k].rel} de respeto del Dios Pirata.`;
-  return canPay(g, pirCost(f, k)) ? null : 'No te llega para pagarlo.';
+  if (!enFound(g)) return L('Primero encuentra la Bahía.', 'Find the Bay first.');
+  if (f.pir?.includes(k)) return L('Ya la lleva.', 'Already installed.');
+  if (f.prog) return L('La flota está en ruta: los mecánicos piratas no alcanzan a una nave en marcha.', 'The fleet is in transit: pirate mechanics cannot catch a ship underway.');
+  if (en(g).rel < PIR_MODS[k].rel) return L(`Necesitas ${PIR_MODS[k].rel} de respeto del Dios Pirata.`, `You need ${PIR_MODS[k].rel} Pirate God respect.`);
+  return canPay(g, pirCost(f, k)) ? null : L('No te llega para pagarlo.', 'You cannot afford it.');
 }
 export function buyPir(fleetId: string, k: PirMod): string | null {
   const g = gstate();
   const f = g && fl(g).fleets.find((x) => x.id === fleetId);
-  if (!g || !f) return 'Esa flota ya no existe.';
+  if (!g || !f) return L('Esa flota ya no existe.', 'That fleet no longer exists.');
   const why = pirBlock(g, f, k);
   if (why) return why;
   pay(g, pirCost(f, k));
@@ -303,40 +403,62 @@ export function buyPir(fleetId: string, k: PirMod): string | null {
   const e = en(g);
   e.trades += 1;
   e.rel = Math.min(100, e.rel + 2);
-  log(g, 'flota', `${PIR_MODS[k].sign} ${PIR_MODS[k].name} instalada en la flota ${f.name} (mecánicos de ${ENCLAVE}).`);
+  log(g, 'flota', L(`${PIR_MODS[k].sign} ${PIR_MODS[k].name} instalada en la flota ${f.name} (mecánicos de ${enclaveName()}).`, `${PIR_MODS[k].sign} ${PIR_MODS[k].name} installed on fleet ${f.name} (${enclaveName()} mechanics).`));
   save();
   return null;
 }
 
 // ───────── mercenarios ─────────
-export const MERC = {
-  flotilla: { name: 'Flotilla mercenaria', sign: '⚓', text: '2 corbetas y 1 destructor piratas a tus órdenes durante 12 turnos. Llegan a Roca Negra.', gold: 40 * ECO, turns: 12, rel: 30 },
-  matones: { name: 'Matones a sueldo', sign: '🗡', text: '+2 escuadras de abordaje para siempre, en Roca Negra.', gold: 25 * ECO, turns: 0, rel: 15 },
-} as const;
+export const MERC: Record<'flotilla' | 'matones', { readonly name: string; sign: string; readonly text: string; gold: number; turns: number; rel: number }> = {
+  flotilla: {
+    get name() {
+      return L('Flotilla mercenaria', 'Mercenary flotilla');
+    },
+    sign: '⚓',
+    get text() {
+      return L('2 corbetas y 1 destructor piratas a tus órdenes durante 12 turnos. Llegan a Roca Negra.', '2 pirate corvettes and 1 destroyer under your command for 12 turns. Arrives at Black Rock.');
+    },
+    gold: 40 * ECO,
+    turns: 12,
+    rel: 30,
+  },
+  matones: {
+    get name() {
+      return L('Matones a sueldo', 'Hired cutthroats');
+    },
+    sign: '🗡',
+    get text() {
+      return L('+2 escuadras de abordaje para siempre, en Roca Negra.', '+2 permanent boarding squads at Black Rock.');
+    },
+    gold: 25 * ECO,
+    turns: 0,
+    rel: 15,
+  },
+};
 export type MercKind = keyof typeof MERC;
 export const mercCost = (k: MercKind, payWith: 'oro' | 'diamantes'): Bag => (payWith === 'oro' ? { oro: MERC[k].gold } : { diamantes: Math.round(MERC[k].gold / PRICE.diamantes) });
 export function mercBlock(g: GState, k: MercKind, payWith: 'oro' | 'diamantes'): string | null {
-  if (!enFound(g)) return 'Primero encuentra la Bahía.';
-  if (en(g).rel < MERC[k].rel) return `Necesitas ${MERC[k].rel} de respeto del Dios Pirata.`;
-  if (k === 'flotilla' && en(g).mercs.filter((m) => m.until > g.turn).length >= 2) return 'Ya tienes dos flotillas mercenarias.';
-  return canPay(g, mercCost(k, payWith)) ? null : 'No te llega para pagarlo.';
+  if (!enFound(g)) return L('Primero encuentra la Bahía.', 'Find the Bay first.');
+  if (en(g).rel < MERC[k].rel) return L(`Necesitas ${MERC[k].rel} de respeto del Dios Pirata.`, `You need ${MERC[k].rel} Pirate God respect.`);
+  if (k === 'flotilla' && en(g).mercs.filter((m) => m.until > g.turn).length >= 2) return L('Ya tienes dos flotillas mercenarias.', 'You already have two mercenary flotillas.');
+  return canPay(g, mercCost(k, payWith)) ? null : L('No te llega para pagarlo.', 'You cannot afford it.');
 }
 export function hireMerc(k: MercKind, payWith: 'oro' | 'diamantes'): string | null {
   const g = gstate();
-  if (!g) return 'No hay cruzada.';
+  if (!g) return L('No hay cruzada.', 'No active crusade.');
   const why = mercBlock(g, k, payWith);
   if (why) return why;
   const e = en(g);
   pay(g, mercCost(k, payWith));
   if (k === 'flotilla') {
-    const f = newFleet(g, galaxy(g).home, { corbeta: 2, destructor: 1 }, `Mercenarios de Morvax ${e.mercs.length + 1}`);
+    const f = newFleet(g, galaxy(g).home, { corbeta: 2, destructor: 1 }, L(`Mercenarios de Morvax ${e.mercs.length + 1}`, `Morvax's Mercs ${e.mercs.length + 1}`));
     f.merc = g.turn + MERC.flotilla.turns;
     f.pir = ['baliza'];
     e.mercs.push({ fleet: f.id, until: f.merc });
   } else fl(g).troops += 2;
   e.trades += 1;
   e.rel = Math.min(100, e.rel + 2);
-  log(g, 'flota', `☠ ${MERC[k].name} contratados en ${ENCLAVE}.`);
+  log(g, 'flota', L(`☠ ${MERC[k].name} contratados en ${enclaveName()}.`, `☠ ${MERC[k].name} hired from ${enclaveName()}.`));
   save();
   return null;
 }
@@ -349,7 +471,10 @@ export function enclaveTurn(g: GState): string[] {
   if (!e.rumor && g.turn >= 6) {
     e.rumor = true;
     notes.push(
-      `📜 En las cantinas de Roca Negra se habla de ${ENCLAVE}: un enclave pirata que no sale en ningún mapa, gobernado por un tal ${PIRATE_GOD}. Tus espías («Seguir el rastro pirata») y tus naves científicas («Rastrear firmas de salto») podrían dar con él.`,
+      L(
+        `📜 En las cantinas de Roca Negra se habla de ${enclaveName()}: un enclave pirata que no sale en ningún mapa, gobernado por un tal ${pirateGod()}. Tus espías («Seguir el rastro pirata») y tus naves científicas («Rastrear firmas de salto») podrían dar con él.`,
+        `📜 In the taverns of Black Rock, whispers speak of ${enclaveName()}: a pirate enclave on no chart, ruled by one ${pirateGod()}. Your spies (“Follow pirate trail”) and science ships (“Trace jump signatures”) might track it down.`,
+      ),
     );
   }
   if (e.found === undefined) return notes;
@@ -358,7 +483,10 @@ export function enclaveTurn(g: GState): string[] {
     const name = gal.byId[c.sys].name;
     if (ownerOf(g, c.sys) !== c.fac) {
       c.state = 'fallido';
-      c.text = `${name} ya no es de ${LEADER[c.fac].name}: los piratas se quedan el pago y se encogen de hombros.`;
+      c.text = L(
+        `${name} ya no es de ${LEADER[c.fac].name}: los piratas se quedan el pago y se encogen de hombros.`,
+        `${name} no longer belongs to ${LEADER[c.fac].name}: the pirates pocket your payment and shrug.`,
+      );
       notes.push(`☠ ${c.text}`);
       continue;
     }
@@ -371,21 +499,28 @@ export function enclaveTurn(g: GState): string[] {
       g.owner[c.sys] = 'libre';
       if (g.explored.includes(c.sys)) g.known[c.sys] = 'libre';
       g.garrison[c.sys] = 1;
-      c.text = `💀 Asedio pirata en ${name}: la guarnición de ${LEADER[c.fac].name} cae y el sistema queda libre (y fácil de tomar).`;
+      c.text = L(
+        `💀 Asedio pirata en ${name}: la guarnición de ${LEADER[c.fac].name} cae y el sistema queda libre (y fácil de tomar).`,
+        `💀 Pirate siege at ${name}: ${LEADER[c.fac].name}'s garrison collapses and the system is left free (and ripe for the taking).`,
+      );
     } else {
       g.garrison[c.sys] = Math.max(1, left);
-      c.text = `${RAID[c.lvl - 1].sign} ${RAID[c.lvl - 1].name} pirata en ${name}: la guarnición de ${LEADER[c.fac].name} baja de ${gar} a ${Math.max(1, left)}.`;
+      c.text = L(
+        `${RAID[c.lvl - 1].sign} ${RAID[c.lvl - 1].name} pirata en ${name}: la guarnición de ${LEADER[c.fac].name} baja de ${gar} a ${Math.max(1, left)}.`,
+        `${RAID[c.lvl - 1].sign} Pirate ${RAID[c.lvl - 1].name} at ${name}: ${LEADER[c.fac].name}'s garrison drops from ${gar} to ${Math.max(1, left)}.`,
+      );
     }
     notes.push(`☠ ${c.text}`);
     log(g, 'sistema', c.text);
     // ¿se sabe quién pagó?
     if (r() < 0.3) {
       dip(g).rel[c.fac].att = Math.max(-100, dip(g).rel[c.fac].att - 6);
-      notes.push(`🕵 ${LEADER[c.fac].name} descubre que el ataque lo pagaste tú: su actitud empeora.`);
+      notes.push(L(`🕵 ${LEADER[c.fac].name} descubre que el ataque lo pagaste tú: su actitud empeora.`, `🕵 ${LEADER[c.fac].name} learns you funded the raid: their attitude worsens.`));
     }
   }
   // mercenarios que cumplen contrato (también las partes que separaste de una flotilla)
-  for (const f of fl(g).fleets.filter((x) => x.merc !== undefined && x.merc <= g.turn)) notes.push(`☠ La flota ${f.name} cumple su contrato y vuelve a ${ENCLAVE}. Puedes volver a contratarla.`);
+  for (const f of fl(g).fleets.filter((x) => x.merc !== undefined && x.merc <= g.turn))
+    notes.push(L(`☠ La flota ${f.name} cumple su contrato y vuelve a ${enclaveName()}. Puedes volver a contratarla.`, `☠ Fleet ${f.name} finishes its contract and returns to ${enclaveName()}. You may hire it again.`));
   fl(g).fleets = fl(g).fleets.filter((x) => x.merc === undefined || x.merc > g.turn);
   e.mercs = e.mercs.filter((m) => m.until > g.turn);
   // la Bahía se declara anarquista
@@ -401,13 +536,19 @@ export function enclaveTurn(g: GState): string[] {
     for (const s of gal.systems) if (ownerOf(g, s.id) === 'libre' && garrisonOf(g, s.id) > 0) g.garrison[s.id] = 0;
     e.chat.push({
       who: 'el',
-      text: '«Tantos tratos, tanto oro sucio… Al final eres de los nuestros, Rey. Desde hoy la Bahía ondea la bandera negra de la Anarquía, y cada pirata de este vacío navega para ti.»',
+      text: L(
+        '«Tantos tratos, tanto oro sucio… Al final eres de los nuestros, Rey. Desde hoy la Bahía ondea la bandera negra de la Anarquía, y cada pirata de este vacío navega para ti.»',
+        '"So many deals, so much dirty gold… Turns out you’re one of us, King. From today on, the Bay flies the black banner of Anarchy, and every pirate in this void sails for you."',
+      ),
       turn: g.turn,
     });
     notes.push(
-      `🏴 ¡${ENCLAVE} se declara ANARQUISTA! ${PIRATE_GOD} iza tu bandera: el enclave funciona como uno de tus mundos y los piratas de todo el mapa pasan a tu servicio (no atacan tus naves ni tus rutas, los atrincherados abren sus puertas y te pagan un diezmo).`,
+      L(
+        `🏴 ¡${enclaveName()} se declara ANARQUISTA! ${pirateGod()} iza tu bandera: el enclave funciona como uno de tus mundos y los piratas de todo el mapa pasan a tu servicio (no atacan tus naves ni tus rutas, los atrincherados abren sus puertas y te pagan un diezmo).`,
+        `🏴 ${enclaveName()} declares itself ANARCHIST! ${pirateGod()} raises your banner: the enclave operates as one of your worlds and pirates across the map enter your service (they spare your ships and lanes, entrenched pirates open their gates, and they pay you a tithe).`,
+      ),
     );
-    log(g, 'sistema', `🏴 ${ENCLAVE} se une a The Anarchist Wind: los piratas pasan a tu servicio.`);
+    log(g, 'sistema', L(`🏴 ${enclaveName()} se une a The Anarchist Wind: los piratas pasan a tu servicio.`, `🏴 ${enclaveName()} joins The Anarchist Wind: pirates enter your service.`));
   }
   // diezmo pirata
   if (e.anarchist !== undefined) {
@@ -416,13 +557,24 @@ export function enclaveTurn(g: GState): string[] {
     const gems = Math.round(ECO * (1 + bands / 4));
     g.res.oro = (g.res.oro ?? 0) + gold;
     g.res.diamantes = (g.res.diamantes ?? 0) + gems;
-    if (g.turn % 5 === 0) notes.push(`🏴 Diezmo pirata: +${gold.toLocaleString('es-ES')} de oro y +${gems.toLocaleString('es-ES')} de diamantes por turno.`);
+    const loc = getLang() === 'en' ? 'en-US' : 'es-ES';
+    if (g.turn % 5 === 0)
+      notes.push(
+        L(
+          `🏴 Diezmo pirata: +${gold.toLocaleString(loc)} de oro y +${gems.toLocaleString(loc)} de diamantes por turno.`,
+          `🏴 Pirate tithe: +${gold.toLocaleString(loc)} gold and +${gems.toLocaleString(loc)} diamonds per turn.`,
+        ),
+      );
   }
   return notes;
 }
 
 // ───────── el canal con el Dios Pirata ─────────
-const PERSONA = `Eres ${PIRATE_GOD}, ${GOD_TITLE}: el señor de ${ENCLAVE}, un enclave pirata secreto escondido en la zona muerta de la galaxia (Warhammer 40.000). Hablas con el Rey Anarquista (el jugador), caudillo de The Anarchist Wind. Eres un viejo renegado aumentado con implantes oxidados y una corona de chatarra, codicioso, burlón, elegante a su manera, desconfiado y peligroso; adoras el oro, los diamantes y los buenos tratos, odias al Imperio (te puso precio a la cabeza) y desprecias a los t'au por remilgados. Respetas a quien cumple y paga. Hablas en español de España, con frases cortas, ironía y jerga de muelle. No rompes el personaje.`;
+const persona = () =>
+  L(
+    `Eres ${pirateGod()}, ${godTitle()}: el señor de ${enclaveName()}, un enclave pirata secreto escondido en la zona muerta de la galaxia (Warhammer 40.000). Hablas con el Rey Anarquista (el jugador), caudillo de The Anarchist Wind. Eres un viejo renegado aumentado con implantes oxidados y una corona de chatarra, codicioso, burlón, elegante a su manera, desconfiado y peligroso; adoras el oro, los diamantes y los buenos tratos, odias al Imperio (te puso precio a la cabeza) y desprecias a los t'au por remilgados. Respetas a quien cumple y paga. Hablas en español de España, con frases cortas, ironía y jerga de muelle. No rompes el personaje.`,
+    `You are ${pirateGod()}, ${godTitle()}: lord of ${enclaveName()}, a secret pirate enclave hidden in the dead zone of the galaxy (Warhammer 40,000). You are speaking with the Anarchist King (the player), warlord of The Anarchist Wind. You are an old renegade augmented with rusted implants and a crown of scrap—greedy, mocking, rakish in your own way, distrustful, and dangerous. You love gold, diamonds, and good bargains, hate the Imperium (they put a bounty on your head), and despise the T'au for being prim. You respect those who keep their word and pay up. Speak in crisp English with short sentences, dry irony, and void-dock slang. Never break character.`,
+  );
 async function ask(system: string, user: unknown): Promise<Record<string, unknown> | null> {
   try {
     const r = await fetch('/api/cogitador', {
@@ -449,11 +601,14 @@ export async function talkPirate(text: string): Promise<string | null> {
   const g0 = gstate();
   if (!g0) return null;
   const e0 = en(g0);
-  if (e0.closed === g0.turn) return `«${PIRATE_GOD} ha cortado la vox. Vuelve el turno que viene, Rey.»`;
+  if (e0.closed === g0.turn) return L(`«${pirateGod()} ha cortado la vox. Vuelve el turno que viene, Rey.»`, `"${pirateGod()} cut the vox. Come back next turn, King."`);
   e0.chat.push({ who: 'tu', text: text.slice(0, 400), turn: g0.turn });
   save();
   const j = await ask(
-    `${PERSONA} Responde SOLO con JSON: {"texto": "tu respuesta (máximo 70 palabras)", "respeto": número entre -5 y 5 según te haya agradado o molestado (las trivialidades, la insistencia y la debilidad te aburren; el descaro con gracia te gusta), "trato": null o {"das": {recurso: cantidad}, "pides": {recurso: cantidad}} si el Rey pide o negocia un intercambio de mercado negro (recursos: ${RES_KEYS.join(', ')}; cantidades de 100 a 8000; que salga ganando tu bolsillo, más cuanto menos respeto le tengas), "recuerdo": "", "cerrar": false}. Si el Rey pide ataques, mejoras para sus naves o mercenarios, dile que lo encargue en las pestañas del canal (Encargos, Astillero pirata, Mercenarios) y regatea con gracia. ${MEM_PROMPT} ${CLOSE_PROMPT}`,
+    `${persona()} ${L(
+      `Responde SOLO con JSON: {"texto": "tu respuesta (máximo 70 palabras)", "respeto": número entre -5 y 5 según te haya agradado o molestado (las trivialidades, la insistencia y la debilidad te aburren; el descaro con gracia te gusta), "trato": null o {"das": {recurso: cantidad}, "pides": {recurso: cantidad}} si el Rey pide o negocia un intercambio de mercado negro (recursos: ${RES_KEYS.join(', ')}; cantidades de 100 a 8000; que salga ganando tu bolsillo, más cuanto menos respeto le tengas), "recuerdo": "", "cerrar": false}. Si el Rey pide ataques, mejoras para sus naves o mercenarios, dile que lo encargue en las pestañas del canal (Encargos, Astillero pirata, Mercenarios) y regatea con gracia.`,
+      `Reply ONLY with JSON (keep all JSON keys in Spanish, write "texto" and "recuerdo" in English): {"texto": "your reply (max 70 words)", "respeto": number from -5 to 5 depending on whether you were pleased or annoyed (trivialities, pestering, and weakness bore you; witty nerve pleases you), "trato": null or {"das": {resource: amount}, "pides": {resource: amount}} if the King asks for or negotiates a black-market trade (resources: ${RES_KEYS.join(', ')}; amounts 100 to 8000; favor your own pocket, more so the less you respect them), "recuerdo": "", "cerrar": false}. If the King asks for raids, ship mods, or mercenaries, tell them to use the channel tabs (Raids, Pirate Yard, Mercenaries) and banter with flair.`,
+    )} ${MEM_PROMPT()} ${CLOSE_PROMPT()}`,
     {
       vinculo_0_100: e0.bond?.depth ?? 0,
       lo_que_sabes_del_rey: e0.mem ?? [],
@@ -470,7 +625,9 @@ export async function talkPirate(text: string): Promise<string | null> {
   const g = gstate();
   if (!g) return null;
   const e = en(g);
-  const out = j?.texto ? String(j.texto).slice(0, 600) : '«La vox escupe estática… Los nervios de la disformidad, Rey. Vuelve a llamar.»';
+  const out = j?.texto
+    ? String(j.texto).slice(0, 600)
+    : L('«La vox escupe estática… Los nervios de la disformidad, Rey. Vuelve a llamar.»', '"The vox spits static… Warp jitters, King. Call back."');
   const pen = trivialPenalty((e.bond ??= freshBond()), text, g.turn);
   e.rel = Math.max(0, Math.min(100, e.rel + settle(e.bond, (Number(j?.respeto) || 0) + pen.pen, 5)));
   e.mem = remember(e.mem, j?.recuerdo);
@@ -492,6 +649,11 @@ export const enclaveSnapshot = (g: GState) => {
   const e = en(g);
   if (!e.rumor) return null;
   return e.found === undefined
-    ? { enclave_pirata: `sin encontrar: ${e.clues.length}/${CLUES_NEED} pistas (espías «Seguir el rastro pirata», naves científicas «Rastrear firmas de salto»)` }
-    : { enclave_pirata: `${ENCLAVE} en ${galaxy(g).byId[e.sys].name}`, respeto_dios_pirata: e.rel, tratos: e.trades, anarquista: e.anarchist !== undefined };
+    ? {
+        enclave_pirata: L(
+          `sin encontrar: ${e.clues.length}/${CLUES_NEED} pistas (espías «Seguir el rastro pirata», naves científicas «Rastrear firmas de salto»)`,
+          `unlocated: ${e.clues.length}/${CLUES_NEED} clues (spies "Follow pirate trail", science ships "Trace jump signatures")`,
+        ),
+      }
+    : { enclave_pirata: `${enclaveName()} in ${galaxy(g).byId[e.sys].name}`, respeto_dios_pirata: e.rel, tratos: e.trades, anarquista: e.anarchist !== undefined };
 };

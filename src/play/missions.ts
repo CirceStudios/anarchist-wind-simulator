@@ -26,6 +26,7 @@ import {
   kindOf,
 } from './game';
 import type { Pos } from '../tutorial/scenes';
+import { L } from '../i18n';
 
 export const PRIMARY_CAP = 50;
 export const SECONDARY_CAP = 40;
@@ -34,36 +35,47 @@ export const SECONDARY_CAP = 40;
 
 export type PrimKey = 'takehold' | 'hidden' | 'trust' | 'linchpin' | 'purge' | 'scorched' | 'supply' | 'terraform';
 export const PRIMARIES: Record<PrimKey, { name: string; text: string; action?: { key: string; label: string; hint: string } }> = {
-  takehold: { name: 'Take and Hold', text: 'Al final de tu Fase de Mando (desde la ronda 2): 5 PV por objetivo que controles (máx. 15).' },
+  takehold: {
+    name: 'Take and Hold',
+    get text() { return L('Al final de tu Fase de Mando (desde la ronda 2): 5 PV por objetivo que controles (máx. 15).', 'At the end of your Command phase (from Round 2): 5 VP per objective you control (max 15).'); },
+  },
   hidden: {
     name: 'Hidden Supplies',
-    text: 'El objetivo central se desplaza 6" hacia una esquina y aparece otro en la diagonal opuesta. Al final de tu Mando: 5 PV si controlas 1 objetivo fuera de tu zona, +5 si son 2, +5 si controlas más que el rival.',
+    get text() { return L('El objetivo central se desplaza 6" hacia una esquina y aparece otro en la diagonal opuesta. Al final de tu Mando: 5 PV si controlas 1 objetivo fuera de tu zona, +5 si son 2, +5 si controlas más que el rival.', 'Center objective shifts 6" toward a corner and another spawns opposite. End of your Command: 5 VP if you control 1 away objective, +5 for 2, +5 if you control more than your opponent.'); },
   },
   trust: {
     name: 'Burden of Trust',
-    text: 'Al final de tu Mando: 4 PV por objetivo que controles fuera de tu zona, y cada objetivo tuyo queda vigilado por una unidad. Al final del turno rival: 2 PV por cada unidad tuya que siga vigilando un objetivo que controlas.',
+    get text() { return L('Al final de tu Mando: 4 PV por objetivo que controles fuera de tu zona, y cada objetivo tuyo queda vigilado por una unidad. Al final del turno rival: 2 PV por cada unidad tuya que siga vigilando un objetivo que controlas.', 'End of your Command: 4 VP per away objective controlled, and each objective is guarded by a unit. End of opponent’s turn: 2 VP per guarding unit still holding a controlled objective.'); },
   },
   linchpin: {
     name: 'Linchpin',
-    text: 'Al final de tu Mando: si controlas el objetivo de tu zona, 3 PV por él y 5 PV por cada otro objetivo (máx. 15). Si no, solo 3 PV por objetivo.',
+    get text() { return L('Al final de tu Mando: si controlas el objetivo de tu zona, 3 PV por él y 5 PV por cada otro objetivo (máx. 15). Si no, solo 3 PV por objetivo.', 'End of your Command: if you control your home objective, 3 VP for it and 5 VP per other objective (max 15). Otherwise only 3 VP per objective.'); },
   },
   purge: {
     name: 'Purge the Foe',
-    text: 'Al final de tu Mando: 4 PV si controlas algún objetivo, +4 si controlas más que el rival. Al final de cada ronda: 4 PV si destruiste alguna unidad, +4 si destruiste más de las que perdiste.',
+    get text() { return L('Al final de tu Mando: 4 PV si controlas algún objetivo, +4 si controlas más que el rival. Al final de cada ronda: 4 PV si destruiste alguna unidad, +4 si destruiste más de las que perdiste.', 'End of your Command: 4 VP if you control any objective, +4 if more than opponent. End of each round: 4 VP if you destroyed any unit, +4 if more than you lost.'); },
   },
   scorched: {
     name: 'Scorched Earth',
-    text: 'Al final de tu Mando: 5 PV por objetivo controlado (máx. 10). Acción QUEMAR (desde la ronda 2): si al final del siguiente turno rival sigues ahí y lo controlas, el objetivo arde y desaparece: 5 PV si estaba en tierra de nadie, 10 si estaba en la zona rival.',
-    action: { key: 'burn', label: '🔥 Quemar objetivo', hint: 'acción: no dispara; arde al final del próximo turno rival si lo sigues controlando' },
+    get text() { return L('Al final de tu Mando: 5 PV por objetivo controlado (máx. 10). Acción QUEMAR (desde la ronda 2): si al final del siguiente turno rival sigues ahí y lo controlas, el objetivo arde y desaparece: 5 PV si estaba en tierra de nadie, 10 si estaba en la zona rival.', 'End of your Command: 5 VP per objective controlled (max 10). BURN Action (from Round 2): if still there and controlling it at end of next enemy turn, burn and remove it: 5 VP in No Man’s Land, 10 VP in enemy zone.'); },
+    action: {
+      key: 'burn',
+      get label() { return L('🔥 Quemar objetivo', '🔥 Burn Objective'); },
+      get hint() { return L('acción: no dispara; arde al final del próximo turno rival si lo sigues controlando', 'action: cannot shoot; burns at end of next enemy turn if still controlled'); },
+    },
   },
   supply: {
     name: 'Supply Drop',
-    text: 'Dos objetivos de tierra de nadie (Alfa y Omega) desaparecen al empezar las rondas 4 y 5. Al final de tu Mando, por cada objetivo de tierra de nadie que controles: 5 PV en las rondas 2-3, 8 en la 4 y 15 en la 5.',
+    get text() { return L('Dos objetivos de tierra de nadie (Alfa y Omega) desaparecen al empezar las rondas 4 y 5. Al final de tu Mando, por cada objetivo de tierra de nadie que controles: 5 PV en las rondas 2-3, 8 en la 4 y 15 en la 5.', 'Two No Man’s Land objectives (Alpha and Omega) disappear at the start of Rounds 4 and 5. End of your Command, per No Man’s Land objective controlled: 5 VP in Rounds 2–3, 8 in Round 4, 15 in Round 5.'); },
   },
   terraform: {
     name: 'Terraform',
-    text: 'Al final de tu Mando: 4 PV por objetivo controlado (máx. 12). Acción TERRAFORMAR en objetivos fuera de tu zona: al final de cada turno, 1 PV por objetivo terraformado por ti.',
-    action: { key: 'terraform', label: '🌋 Terraformar', hint: 'acción: no dispara; al final del turno el objetivo queda terraformado si lo controlas' },
+    get text() { return L('Al final de tu Mando: 4 PV por objetivo controlado (máx. 12). Acción TERRAFORMAR en objetivos fuera de tu zona: al final de cada turno, 1 PV por objetivo terraformado por ti.', 'End of your Command: 4 VP per objective controlled (max 12). TERRAFORM Action on away objectives: end of each turn, 1 VP per objective terraformed by you.'); },
+    action: {
+      key: 'terraform',
+      get label() { return L('🌋 Terraformar', '🌋 Terraform'); },
+      get hint() { return L('acción: no dispara; al final del turno el objetivo queda terraformado si lo controlas', 'action: cannot shoot; objective becomes terraformed at turn end if controlled'); },
+    },
   },
 };
 
@@ -97,81 +109,111 @@ interface SecDef {
 }
 
 export const SECONDARIES: Record<SecKey, SecDef> = {
-  tempting: { name: 'A Tempting Target', text: 'El rival elige un objetivo de tierra de nadie. Al final de cualquier turno, si lo controlas: 5 PV.' },
+  tempting: {
+    name: 'A Tempting Target',
+    get text() { return L('El rival elige un objetivo de tierra de nadie. Al final de cualquier turno, si lo controlas: 5 PV.', 'Opponent picks a No Man’s Land objective. At the end of any turn, if you control it: 5 VP.'); },
+  },
   recover: {
     name: 'Recover Assets',
-    text: 'Acción con 2-3 unidades, cada una ENTERA en una zona distinta (tu zona, tierra de nadie, zona rival). Al final de tu turno: 3 PV con 2 unidades, 5 PV con 3.',
-    action: { label: '📦 Recover Assets', hint: 'acción: la unidad no dispara; cuenta su zona (tuya, centro o rival)' },
+    get text() { return L('Acción con 2-3 unidades, cada una ENTERA en una zona distinta (tu zona, tierra de nadie, zona rival). Al final de tu turno: 3 PV con 2 unidades, 5 PV con 3.', 'Action with 2–3 units, each WHOLLY in a different zone (home, No Man’s Land, enemy zone). End of your turn: 3 VP for 2 units, 5 VP for 3.'); },
+    action: {
+      get label() { return '📦 Recover Assets'; },
+      get hint() { return L('acción: la unidad no dispara; cuenta su zona (tuya, centro o rival)', 'action: unit cannot shoot; counts its battlefield zone (home, center, or enemy)'); },
+    },
   },
   assassination: {
     name: 'Assassination',
     fixed: true,
-    text: 'Al final de cualquier turno: 5 PV si murió un PERSONAJE enemigo este turno, o si ya no le queda ninguno.',
-    fixedText: 'Cada PERSONAJE enemigo destruido: 4 PV si tenía 4+ heridas, 3 PV si menos.',
+    get text() { return L('Al final de cualquier turno: 5 PV si murió un PERSONAJE enemigo este turno, o si ya no le queda ninguno.', 'End of any turn: 5 VP if an enemy CHARACTER was destroyed this turn, or none remain.'); },
+    get fixedText() { return L('Cada PERSONAJE enemigo destruido: 4 PV si tenía 4+ heridas, 3 PV si menos.', 'Each enemy CHARACTER destroyed: 4 VP if 4+ Wounds, 3 VP if fewer.'); },
   },
   cull: {
     name: 'Cull the Horde',
     fixed: true,
-    text: 'Al final de cualquier turno: 5 PV si destruiste una unidad de INFANTERÍA enemiga de 13+ miniaturas.',
-    fixedText: 'Cada unidad de INFANTERÍA enemiga de 13+ miniaturas destruida: 5 PV.',
+    get text() { return L('Al final de cualquier turno: 5 PV si destruiste una unidad de INFANTERÍA enemiga de 13+ miniaturas.', 'End of any turn: 5 VP if you destroyed an enemy INFANTRY unit of 13+ models.'); },
+    get fixedText() { return L('Cada unidad de INFANTERÍA enemiga de 13+ miniaturas destruida: 5 PV.', 'Each enemy INFANTRY unit of 13+ models destroyed: 5 VP.'); },
   },
   behind: {
     name: 'Behind Enemy Lines',
     fixed: true,
-    text: 'Al final de tu turno: 3 PV con una unidad ENTERA en la zona rival; 4 PV con dos o más.',
+    get text() { return L('Al final de tu turno: 3 PV con una unidad ENTERA en la zona rival; 4 PV con dos o más.', 'End of your turn: 3 VP with 1 unit WHOLLY inside the enemy zone; 4 VP with 2 or more.'); },
   },
   denial: {
     name: 'Area Denial',
-    text: 'Al final de tu turno, con una unidad a 3" del centro: 2 PV si no hay enemigos a 3" del centro; 5 PV si no los hay a 6".',
+    get text() { return L('Al final de tu turno, con una unidad a 3" del centro: 2 PV si no hay enemigos a 3" del centro; 5 PV si no los hay a 6".', 'End of your turn, with a unit within 3" of center: 2 VP if no enemies within 3" of center; 5 VP if none within 6".'); },
   },
   bringdown: {
     name: 'Bring It Down',
     fixed: true,
-    text: 'Al final de cualquier turno: 4 PV si destruiste un VEHÍCULO o MONSTRUO enemigo.',
-    fixedText: 'Cada VEHÍCULO o MONSTRUO destruido: 2 PV, +2 si tenía 15+ heridas en total, +2 más si 20+.',
+    get text() { return L('Al final de cualquier turno: 4 PV si destruiste un VEHÍCULO o MONSTRUO enemigo.', 'End of any turn: 4 VP if you destroyed an enemy VEHICLE or MONSTER.'); },
+    get fixedText() { return L('Cada VEHÍCULO o MONSTRUO destruido: 2 PV, +2 si tenía 15+ heridas en total, +2 más si 20+.', 'Each VEHICLE or MONSTER destroyed: 2 VP, +2 if 15+ total Wounds, +2 more if 20+.'); },
   },
   cleanse: {
     name: 'Cleanse',
     fixed: true,
-    text: 'Acción en objetivos fuera de tu zona. Al final de tu turno, si sigues ahí y lo controlas: 1 objetivo purificado = 4 PV, 2 o más = 5 PV.',
-    fixedText: 'Igual, pero 4 PV tanto con 1 como con 2 objetivos purificados.',
-    action: { label: '✨ Cleanse', hint: 'acción: la unidad no dispara; purifica el objetivo al final de tu turno' },
+    get text() { return L('Acción en objetivos fuera de tu zona. Al final de tu turno, si sigues ahí y lo controlas: 1 objetivo purificado = 4 PV, 2 o más = 5 PV.', 'Action on objectives outside your zone. End of your turn, if still there & controlled: 1 cleansed = 4 VP, 2+ = 5 VP.'); },
+    get fixedText() { return L('Igual, pero 4 PV tanto con 1 como con 2 objetivos purificados.', 'Same, but 4 VP for either 1 or 2 objectives cleansed.'); },
+    action: {
+      label: '✨ Cleanse',
+      get hint() { return L('acción: la unidad no dispara; purifica el objetivo al final de tu turno', 'action: unit cannot shoot; cleanses the objective at end of your turn'); },
+    },
   },
-  might: { name: 'Display of Might', text: 'Al final de cualquier turno: 4 PV si tienes más unidades ENTERAS en tierra de nadie que el rival.' },
-  stronghold: { name: 'Defend Stronghold', text: 'Desde la ronda 2, al final del turno rival: 3 PV si controlas algún objetivo de tu zona.' },
+  might: {
+    name: 'Display of Might',
+    get text() { return L('Al final de cualquier turno: 4 PV si tienes más unidades ENTERAS en tierra de nadie que el rival.', 'End of any turn: 4 VP if you have more units WHOLLY in No Man’s Land than your opponent.'); },
+  },
+  stronghold: {
+    name: 'Defend Stronghold',
+    get text() { return L('Desde la ronda 2, al final del turno rival: 3 PV si controlas algún objetivo de tu zona.', 'From Round 2, end of opponent’s turn: 3 VP if you control any objective in your deployment zone.'); },
+  },
   fronts: {
     name: 'Engage on All Fronts',
     fixed: true,
-    text: 'Al final de tu turno, presencia (unidad entera en un cuarto de mesa y a más de 6" del centro): 2 cuartos = 1 PV, 3 = 2 PV, 4 = 4 PV.',
+    get text() { return L('Al final de tu turno, presencia (unidad entera en un cuarto de mesa y a más de 6" del centro): 2 cuartos = 1 PV, 3 = 2 PV, 4 = 4 PV.', 'End of your turn, presence (unit wholly in a table quarter and >6" from center): 2 quarters = 1 VP, 3 = 2 VP, 4 = 4 VP.'); },
   },
   locus: {
     name: 'Establish Locus',
     fixed: true,
-    text: 'Acción con una unidad. Al final de tu turno: 2 PV si está a 6" del centro; 4 PV si está en la zona rival.',
-    action: { label: '🔯 Establish Locus', hint: 'acción: la unidad no dispara; puntúa si acaba en el centro o en zona rival' },
+    get text() { return L('Acción con una unidad. Al final de tu turno: 2 PV si está a 6" del centro; 4 PV si está en la zona rival.', 'Action with one unit. End of your turn: 2 VP if within 6" of center; 4 VP if inside enemy zone.'); },
+    action: {
+      label: '🔯 Establish Locus',
+      get hint() { return L('acción: la unidad no dispara; puntúa si acaba en el centro o en zona rival', 'action: unit cannot shoot; scores at center or in enemy zone'); },
+    },
   },
-  lines: { name: 'Extend Battle Lines', text: 'Al final de tu turno: 4 PV si controlas un objetivo de tu zona Y otro de tierra de nadie; 2 PV solo con el de tierra de nadie.' },
+  lines: {
+    name: 'Extend Battle Lines',
+    get text() { return L('Al final de tu turno: 4 PV si controlas un objetivo de tu zona Y otro de tierra de nadie; 2 PV solo con el de tierra de nadie.', 'End of your turn: 4 VP if you control both a home objective AND a No Man’s Land objective; 2 VP with No Man’s Land only.'); },
+  },
   marked: {
     name: 'Marked for Death',
-    text: 'El rival elige 3 unidades suyas (Alfa) y tú una más (Gamma). Al final de cualquier turno: 5 PV si cayó una Alfa; si no, 2 PV si cayó la Gamma.',
+    get text() { return L('El rival elige 3 unidades suyas (Alfa) y tú una más (Gamma). Al final de cualquier turno: 5 PV si cayó una Alfa; si no, 2 PV si cayó la Gamma.', 'Opponent picks 3 of their units (Alpha) and you pick 1 more (Gamma). End of any turn: 5 VP if an Alpha fell; else 2 VP if Gamma fell.'); },
   },
   prisoners: {
     name: 'No Prisoners',
     fixed: true,
-    text: 'Mientras esté activa: 2 PV por cada unidad enemiga destruida (máx. 5).',
-    fixedText: 'Cada unidad enemiga destruida que no sea un PERSONAJE suelto: 2 PV (máx. 5 por turno).',
+    get text() { return L('Mientras esté activa: 2 PV por cada unidad enemiga destruida (máx. 5).', 'While active: 2 VP per enemy unit destroyed (max 5).'); },
+    get fixedText() { return L('Cada unidad enemiga destruida que no sea un PERSONAJE suelto: 2 PV (máx. 5 por turno).', 'Each enemy unit destroyed (excluding lone CHARACTERS): 2 VP (max 5 per turn).'); },
   },
-  overwhelming: { name: 'Overwhelming Force', text: 'Mientras esté activa: 3 PV por cada unidad enemiga destruida que empezó el turno sobre un objetivo (máx. 5).' },
+  overwhelming: {
+    name: 'Overwhelming Force',
+    get text() { return L('Mientras esté activa: 3 PV por cada unidad enemiga destruida que empezó el turno sobre un objetivo (máx. 5).', 'While active: 3 VP per enemy unit destroyed that started the turn within range of an objective (max 5).'); },
+  },
   sabotage: {
     name: 'Sabotage',
-    text: 'Acción con una unidad dentro de una pieza de terreno y fuera de tu zona. Al final del siguiente turno rival, si sigue viva: 3 PV, o 6 PV si está en la zona rival.',
-    action: { label: '💥 Sabotage', hint: 'acción: la unidad no dispara; puntúa al final del siguiente turno rival' },
+    get text() { return L('Acción con una unidad dentro de una pieza de terreno y fuera de tu zona. Al final del siguiente turno rival, si sigue viva: 3 PV, o 6 PV si está en la zona rival.', 'Action inside a terrain feature outside your deployment zone. End of next enemy turn if alive: 3 VP, or 6 VP if inside enemy zone.'); },
+    action: {
+      label: '💥 Sabotage',
+      get hint() { return L('acción: la unidad no dispara; puntúa al final del siguiente turno rival', 'action: unit cannot shoot; scores at end of next enemy turn'); },
+    },
   },
-  nml: { name: "Secure No Man's Land", text: 'Al final de tu turno: 2 PV con un objetivo de tierra de nadie; 5 PV con dos o más.' },
+  nml: {
+    name: "Secure No Man's Land",
+    get text() { return L('Al final de tu turno: 2 PV con un objetivo de tierra de nadie; 5 PV con dos o más.', 'End of your turn: 2 VP with 1 No Man’s Land objective; 5 VP with 2 or more.'); },
+  },
   storm: {
     name: 'Storm Hostile Objective',
     fixed: true,
-    text: 'Al final de tu turno: 4 PV si controlas un objetivo que era del rival al empezar el turno (o, si el rival no tenía ninguno, uno nuevo para ti).',
+    get text() { return L('Al final de tu turno: 4 PV si controlas un objetivo que era del rival al empezar el turno (o, si el rival no tenía ninguno, uno nuevo para ti).', 'End of your turn: 4 VP if you control an objective controlled by your opponent at turn start (or a newly captured one if they held none).'); },
   },
 };
 
@@ -179,34 +221,119 @@ export const FIXED_SECONDARIES = (Object.keys(SECONDARIES) as SecKey[]).filter((
 
 export type TwistKey = 'adapt' | 'bloodlust' | 'octane' | 'lords' | 'pride' | 'night' | 'blank' | 'escalation';
 export const TWISTS: Record<TwistKey, { name: string; text: string }> = {
-  adapt: { name: 'Adapt or Die', text: 'Tácticas: dos veces por batalla, al robar una secundaria puedes robar otra y quedarte con la que prefieras. Fijas: una vez, al final de tu turno, cambias una por otra fija.' },
-  bloodlust: { name: 'Bloodlust', text: 'Se puede cargar desde 18" (no 12") y las cargas se tiran con 3D6.' },
-  octane: { name: 'High Octane', text: 'Al Avanzar no se tira dado: siempre +6".' },
-  lords: { name: 'Lords of War', text: 'Las armas de los SEÑORES DE LA GUERRA (no vehículos) tienen +3 Ataques.' },
-  pride: { name: 'Martial Pride', text: 'Las unidades BATTLELINE pueden empezar acciones tras Avanzar, y empezar una acción no les impide disparar.' },
-  night: { name: 'Night Fighting', text: 'Solo se puede disparar a unidades a 18" o menos.' },
-  blank: { name: 'Point Blank', text: 'Las armas a distancia (salvo [BLAST]) tienen [PISTOL]: se puede disparar trabado en combate, contra quien te traba.' },
-  escalation: { name: 'Rapid Escalation', text: 'En la ronda 1 puedes bajar unidades de la Reserva (hasta 400 pts) a 6" de un borde, fuera de la zona rival. No vale Deep Strike.' },
+  adapt: {
+    name: 'Adapt or Die',
+    get text() { return L('Tácticas: dos veces por batalla, al robar una secundaria puedes robar otra y quedarte con la que prefieras. Fijas: una vez, al final de tu turno, cambias una por otra fija.', 'Tactical: twice per battle when drawing a secondary, draw an extra and keep one. Fixed: once at end of your turn, swap one for another fixed mission.'); },
+  },
+  bloodlust: {
+    name: 'Bloodlust',
+    get text() { return L('Se puede cargar desde 18" (no 12") y las cargas se tiran con 3D6.', 'Units can declare Charges from up to 18" (instead of 12") and roll 3D6.'); },
+  },
+  octane: {
+    name: 'High Octane',
+    get text() { return L('Al Avanzar no se tira dado: siempre +6".', 'Do not roll when Advancing: always add +6" to Move.'); },
+  },
+  lords: {
+    name: 'Lords of War',
+    get text() { return L('Las armas de los SEÑORES DE LA GUERRA (no vehículos) tienen +3 Ataques.', 'Weapons of WARLORDS (non-Vehicle) gain +3 Attacks.'); },
+  },
+  pride: {
+    name: 'Martial Pride',
+    get text() { return L('Las unidades BATTLELINE pueden empezar acciones tras Avanzar, y empezar una acción no les impide disparar.', 'BATTLELINE units can perform Actions after Advancing, and performing an Action does not stop them from shooting.'); },
+  },
+  night: {
+    name: 'Night Fighting',
+    get text() { return L('Solo se puede disparar a unidades a 18" o menos.', 'Units can only shoot targets within 18".'); },
+  },
+  blank: {
+    name: 'Point Blank',
+    get text() { return L('Las armas a distancia (salvo [BLAST]) tienen [PISTOL]: se puede disparar trabado en combate, contra quien te traba.', 'Ranged weapons (except [BLAST]) gain [PISTOL]: can shoot while engaged against units in Engagement Range.'); },
+  },
+  escalation: {
+    name: 'Rapid Escalation',
+    get text() { return L('En la ronda 1 puedes bajar unidades de la Reserva (hasta 400 pts) a 6" de un borde, fuera de la zona rival. No vale Deep Strike.', 'In Round 1, you can arrive Reserves (up to 400 pts) within 6" of a board edge outside enemy zone (no Deep Strike).'); },
+  },
 };
 
 export type ChKey = 'attrition' | 'dugin' | 'comms' | 'focused' | 'overline' | 'extraction' | 'selfpres' | 'sow' | 'zone';
 export const CHALLENGERS: Record<ChKey, { name: string; text: string; strat: string; stratText: string; stratKey?: string }> = {
-  attrition: { name: 'Attrition', text: 'Al final de tu turno: 3 PV si destruiste alguna unidad enemiga este turno.', strat: 'Pivotal Moment', stratKey: 'pivotal', stratText: 'Movimiento: una unidad puede disparar y cargar aunque haya Avanzado o Retrocedido.' },
-  dugin: { name: 'Dug In', text: 'Al final de tu turno: 1 PV por objetivo que controles (máx. 3).', strat: 'Harbored Power', stratKey: 'harbored', stratText: 'Disparo o Combate: las armas de una unidad ganan [HAZARDOUS] y Lethal o Sustained Hits.' },
-  comms: { name: 'Establish Comms', text: 'Acción con una unidad a más de 15" de todas tus otras unidades: 3 PV al momento.', strat: 'Renewed Focus', stratKey: 'focus', stratText: 'Disparo o Combate: una unidad repite los 1 al impactar y los 1 al herir.' },
-  focused: { name: 'Focused Effort', text: 'Al final de tu turno: 3 PV si dos o más de tus unidades hirieron a la misma unidad enemiga.', strat: 'Burst of Speed', stratKey: 'burst', stratText: 'Final del Disparo: una unidad se mueve D6".' },
-  overline: { name: 'Over the Line', text: 'Al final de tu turno: 3 PV si tienes una unidad en la zona rival.', strat: 'Great Haste', stratKey: 'haste', stratText: 'Movimiento: una unidad suma D6" a su Movimiento.' },
-  extraction: { name: 'Secure Extraction Zone', text: 'Acción con una unidad fuera de tu zona y ENTERA a 9" de un borde: 3 PV al momento.', strat: 'Force a Breach', stratText: 'Mover atravesando miniaturas y terreno (en este simulador no cambia nada).' },
-  selfpres: { name: 'Self Preservation', text: 'Acción con una unidad: 3 PV al final de tu turno si está a más de 18" de todos los enemigos.', strat: 'All In', stratText: 'Agruparse 6" en combate (en este simulador no cambia nada).' },
-  sow: { name: 'Sow Chaos', text: 'Al final de tu turno: 3 PV si mataste miniaturas de dos o más unidades enemigas distintas.', strat: 'Opportunistic Strike', stratKey: 'opstrike', stratText: 'Disparo: elige un enemigo a 6" y visible; tira 6D6, cada 4+ es una herida mortal.' },
-  zone: { name: 'Zone Defence', text: 'Al final de tu turno, 1 PV por zona con una unidad tuya entera: tu zona, 6" del centro, tierra de nadie, zona rival (máx. 3, 1 por unidad).', strat: 'Strategic Retreat', stratKey: 'retreat', stratText: 'Disparo: una unidad (no vehículo ni monstruo) vuelve a la Reserva.' },
+  attrition: {
+    name: 'Attrition',
+    get text() { return L('Al final de tu turno: 3 PV si destruiste alguna unidad enemiga este turno.', 'End of your turn: 3 VP if you destroyed any enemy unit this turn.'); },
+    strat: 'Pivotal Moment',
+    stratKey: 'pivotal',
+    get stratText() { return L('Movimiento: una unidad puede disparar y cargar aunque haya Avanzado o Retrocedido.', 'Movement: a unit can shoot and charge even after Advancing or Falling Back.'); },
+  },
+  dugin: {
+    name: 'Dug In',
+    get text() { return L('Al final de tu turno: 1 PV por objetivo que controles (máx. 3).', 'End of your turn: 1 VP per objective you control (max 3).'); },
+    strat: 'Harbored Power',
+    stratKey: 'harbored',
+    get stratText() { return L('Disparo o Combate: las armas de una unidad ganan [HAZARDOUS] y Lethal o Sustained Hits.', 'Shooting or Fight: a unit’s weapons gain [HAZARDOUS] and Lethal or Sustained Hits.'); },
+  },
+  comms: {
+    name: 'Establish Comms',
+    get text() { return L('Acción con una unidad a más de 15" de todas tus otras unidades: 3 PV al momento.', 'Action with a unit >15" from all your other units: 3 VP immediately.'); },
+    strat: 'Renewed Focus',
+    stratKey: 'focus',
+    get stratText() { return L('Disparo o Combate: una unidad repite los 1 al impactar y los 1 al herir.', 'Shooting or Fight: a unit re-rolls Hit and Wound rolls of 1.'); },
+  },
+  focused: {
+    name: 'Focused Effort',
+    get text() { return L('Al final de tu turno: 3 PV si dos o más de tus unidades hirieron a la misma unidad enemiga.', 'End of your turn: 3 VP if two or more of your units inflicted wounds on the same enemy unit.'); },
+    strat: 'Burst of Speed',
+    stratKey: 'burst',
+    get stratText() { return L('Final del Disparo: una unidad se mueve D6".', 'End of Shooting: a unit moves D6".'); },
+  },
+  overline: {
+    name: 'Over the Line',
+    get text() { return L('Al final de tu turno: 3 PV si tienes una unidad en la zona rival.', 'End of your turn: 3 VP if you have a unit in the enemy deployment zone.'); },
+    strat: 'Great Haste',
+    stratKey: 'haste',
+    get stratText() { return L('Movimiento: una unidad suma D6" a su Movimiento.', 'Movement: a unit adds D6" to its Move characteristic.'); },
+  },
+  extraction: {
+    name: 'Secure Extraction Zone',
+    get text() { return L('Acción con una unidad fuera de tu zona y ENTERA a 9" de un borde: 3 PV al momento.', 'Action with a unit outside your zone and WHOLLY within 9" of a board edge: 3 VP immediately.'); },
+    strat: 'Force a Breach',
+    get stratText() { return L('Mover atravesando miniaturas y terreno (en este simulador no cambia nada).', 'Move through models and terrain (no mechanical change in this simulator).'); },
+  },
+  selfpres: {
+    name: 'Self Preservation',
+    get text() { return L('Acción con una unidad: 3 PV al final de tu turno si está a más de 18" de todos los enemigos.', 'Action with one unit: 3 VP at end of turn if >18" from all enemy units.'); },
+    strat: 'All In',
+    get stratText() { return L('Agruparse 6" en combate (en este simulador no cambia nada).', 'Pile In 6" in combat (no mechanical change in this simulator).'); },
+  },
+  sow: {
+    name: 'Sow Chaos',
+    get text() { return L('Al final de tu turno: 3 PV si mataste miniaturas de dos o más unidades enemigas distintas.', 'End of your turn: 3 VP if you destroyed models from two or more different enemy units.'); },
+    strat: 'Opportunistic Strike',
+    stratKey: 'opstrike',
+    get stratText() { return L('Disparo: elige un enemigo a 6" y visible; tira 6D6, cada 4+ es una herida mortal.', 'Shooting: pick a visible enemy within 6"; roll 6D6, each 4+ deals 1 mortal wound.'); },
+  },
+  zone: {
+    name: 'Zone Defence',
+    get text() { return L('Al final de tu turno, 1 PV por zona con una unidad tuya entera: tu zona, 6" del centro, tierra de nadie, zona rival (máx. 3, 1 por unidad).', 'End of your turn, 1 VP per area with a unit wholly inside: home zone, 6" of center, No Man’s Land, enemy zone (max 3, 1 per unit).'); },
+    strat: 'Strategic Retreat',
+    stratKey: 'retreat',
+    get stratText() { return L('Disparo: una unidad (no vehículo ni monstruo) vuelve a la Reserva.', 'Shooting: one non-Vehicle/non-Monster unit returns to Strategic Reserves.'); },
+  },
 };
 
 /** Las acciones del Challenger se resuelven al momento o al final del turno. */
 export const CH_ACTIONS: Partial<Record<ChKey, { label: string; hint: string }>> = {
-  comms: { label: '📡 Establish Comms', hint: 'acción: a más de 15" de tus otras unidades; 3 PV al momento' },
-  extraction: { label: '🚁 Secure Extraction Zone', hint: 'acción: fuera de tu zona y entera a 9" de un borde; 3 PV al momento' },
-  selfpres: { label: '🛡 Self Preservation', hint: 'acción: 3 PV si al final del turno está a más de 18" de los enemigos' },
+  comms: {
+    label: '📡 Establish Comms',
+    get hint() { return L('acción: a más de 15" de tus otras unidades; 3 PV al momento', 'action: >15" from your other units; 3 VP immediately'); },
+  },
+  extraction: {
+    label: '🚁 Secure Extraction Zone',
+    get hint() { return L('acción: fuera de tu zona y entera a 9" de un borde; 3 PV al momento', 'action: outside your zone and wholly within 9" of an edge; 3 VP immediately'); },
+  },
+  selfpres: {
+    label: '🛡 Self Preservation',
+    get hint() { return L('acción: 3 PV si al final del turno está a más de 18" de los enemigos', 'action: 3 VP if >18" from enemies at turn end'); },
+  },
 };
 
 // ───────────── estado en la partida ─────────────
@@ -475,7 +602,7 @@ export function setupMissions(g: Game, mc: MissionConfig) {
     const d = dirTo(k);
     c.x = CENTER.x + d.x * 6;
     c.y = CENTER.y + d.y * 6;
-    g.objs.push({ id: 'obj_hidden', num: Math.max(0, ...g.objs.map((o, i) => o.num ?? i + 1)) + 1, label: 'Suministros ocultos', x: CENTER.x - d.x * 6, y: CENTER.y - d.y * 6, radiusInches: c.radiusInches, kind: 'DIAMOND' });
+    g.objs.push({ id: 'obj_hidden', num: Math.max(0, ...g.objs.map((o, i) => o.num ?? i + 1)) + 1, label: L('Suministros ocultos', 'Hidden Supplies'), x: CENTER.x - d.x * 6, y: CENTER.y - d.y * 6, radiusInches: c.radiusInches, kind: 'DIAMOND' });
   }
   if (primary === 'supply') {
     const cands = g.objs.filter((o) => objArea(o) === 'NML' && Math.hypot(o.x - CENTER.x, o.y - CENTER.y) > 2);
@@ -515,18 +642,18 @@ export function scorePrimaryCommand(g: Game, side: Side): string[] {
   const theirs = controlled(g, other(side));
   switch (g.ms.primary) {
     case 'takehold':
-      add(Math.min(15, mine.length * 5), `${mine.length} objetivo(s) controlado(s)`);
+      add(Math.min(15, mine.length * 5), L(`${mine.length} objetivo(s) controlado(s)`, `${mine.length} objective(s) controlled`));
       break;
     case 'hidden': {
       const away = mine.filter((o) => objZoneFor(o, side) !== 'P').length;
-      if (away >= 1) add(5, '1 objetivo fuera de tu zona');
-      if (away >= 2) add(5, '2 objetivos fuera de tu zona');
-      if (mine.length > theirs.length) add(5, 'más objetivos que el rival');
+      if (away >= 1) add(5, L('1 objetivo fuera de tu zona', '1 away objective'));
+      if (away >= 2) add(5, L('2 objetivos fuera de tu zona', '2 away objectives'));
+      if (mine.length > theirs.length) add(5, L('más objetivos que el rival', 'more objectives than opponent'));
       break;
     }
     case 'trust': {
       const away = mine.filter((o) => objZoneFor(o, side) !== 'P').length;
-      add(away * 4, `${away} objetivo(s) fuera de tu zona`);
+      add(away * 4, L(`${away} objetivo(s) fuera de tu zona`, `${away} away objective(s)`));
       // vigilancia: una unidad por objetivo controlado
       g.ms.guards[side] = {};
       for (const o of mine) {
@@ -537,28 +664,28 @@ export function scorePrimaryCommand(g: Game, side: Side): string[] {
     }
     case 'linchpin': {
       const home = mine.filter((o) => objZoneFor(o, side) === 'P');
-      if (!home.length) add(mine.length * 3, `${mine.length} objetivo(s) (sin el de tu zona)`);
+      if (!home.length) add(mine.length * 3, L(`${mine.length} objetivo(s) (sin el de tu zona)`, `${mine.length} objective(s) (without home)`));
       else {
-        add(3, 'el objetivo de tu zona');
-        add(Math.min(15, (mine.length - home.length) * 5), `${mine.length - home.length} objetivo(s) más`);
+        add(3, L('el objetivo de tu zona', 'home objective'));
+        add(Math.min(15, (mine.length - home.length) * 5), L(`${mine.length - home.length} objetivo(s) más`, `${mine.length - home.length} more objective(s)`));
       }
       break;
     }
     case 'purge':
-      if (mine.length) add(4, 'controlas algún objetivo');
-      if (mine.length > theirs.length) add(4, 'más objetivos que el rival');
+      if (mine.length) add(4, L('controlas algún objetivo', 'control at least 1 objective'));
+      if (mine.length > theirs.length) add(4, L('más objetivos que el rival', 'more objectives than opponent'));
       break;
     case 'scorched':
-      add(Math.min(10, mine.length * 5), `${mine.length} objetivo(s) controlado(s)`);
+      add(Math.min(10, mine.length * 5), L(`${mine.length} objetivo(s) controlado(s)`, `${mine.length} objective(s) controlled`));
       break;
     case 'supply': {
       const n = controlled(g, side, 'NML').length;
       const per = g.round >= 5 ? 15 : g.round === 4 ? 8 : 5;
-      add(n * per, `${n} objetivo(s) de tierra de nadie × ${per}`);
+      add(n * per, L(`${n} objetivo(s) de tierra de nadie × ${per}`, `${n} No Man's Land objective(s) × ${per}`));
       break;
     }
     case 'terraform':
-      add(Math.min(12, mine.length * 4), `${mine.length} objetivo(s) controlado(s)`);
+      add(Math.min(12, mine.length * 4), L(`${mine.length} objetivo(s) controlado(s)`, `${mine.length} objective(s) controlled`));
       break;
   }
   return out;
@@ -573,15 +700,15 @@ export function scorePrimaryEndTurn(g: Game, turn: Side): string[] {
     const side = other(turn);
     scoreAt = 'finTurnoRival';
     const n = Object.entries(g.ms.guards[side]).filter(([unit, obj]) => g.units[unit]?.alive > 0 && g.control[obj] === side && objInRange(g, unit).some((o) => o.id === obj)).length;
-    const got = addVP(g, side, 'prim', n * 2, 'Burden of Trust: unidades vigilando');
-    if (got) out.push(`${side === 'P' ? 'Tú' : 'El rival'}: +${got} por ${n} unidad(es) vigilando`);
+    const got = addVP(g, side, 'prim', n * 2, L('Burden of Trust: unidades vigilando', 'Burden of Trust: guarding units'));
+    if (got) out.push(L(`${side === 'P' ? 'Tú' : 'El rival'}: +${got} por ${n} unidad(es) vigilando`, `${side === 'P' ? 'You' : 'Enemy'}: +${got} for ${n} guarding unit(s)`));
   }
   if (g.ms.primary === 'terraform') {
     for (const side of ['P', 'E'] as Side[]) {
       scoreAt = side === turn ? 'finTurno' : 'finTurnoRival';
       const n = Object.entries(g.ms.terra).filter(([obj, s]) => s === side && g.objs.some((o) => o.id === obj)).length;
-      const got = addVP(g, side, 'prim', n, 'Terraform: objetivos terraformados');
-      if (got) out.push(`${side === 'P' ? 'Tú' : 'El rival'}: +${got} por ${n} objetivo(s) terraformado(s)`);
+      const got = addVP(g, side, 'prim', n, L('Terraform: objetivos terraformados', 'Terraform: terraformed objectives'));
+      if (got) out.push(L(`${side === 'P' ? 'Tú' : 'El rival'}: +${got} por ${n} objetivo(s) terraformado(s)`, `${side === 'P' ? 'You' : 'Enemy'}: +${got} for ${n} terraformed objective(s)`));
     }
   }
   return out;
@@ -595,9 +722,9 @@ export function scorePrimaryEndRound(g: Game): string[] {
     const killed = g.ms.roundKills[other(side)];
     const lost = g.ms.roundKills[side];
     let got = 0;
-    if (killed >= 1) got += addVP(g, side, 'prim', 4, 'Purge the Foe: destruiste alguna unidad');
-    if (killed > lost) got += addVP(g, side, 'prim', 4, 'Purge the Foe: destruiste más de las que perdiste');
-    if (got) out.push(`${side === 'P' ? 'Tú' : 'El rival'}: +${got}`);
+    if (killed >= 1) got += addVP(g, side, 'prim', 4, L('Purge the Foe: destruiste alguna unidad', 'Purge the Foe: destroyed an enemy unit'));
+    if (killed > lost) got += addVP(g, side, 'prim', 4, L('Purge the Foe: destruiste más de las que perdiste', 'Purge the Foe: destroyed more than lost'));
+    if (got) out.push(`${side === 'P' ? L('Tú', 'You') : L('El rival', 'Enemy')}: +${got}`);
   }
   return out;
 }
@@ -657,8 +784,8 @@ type MFlow<T = void> = Generator<Step, T, Answer>;
 function cardText(g: Game, c: Card): string {
   const d = SECONDARIES[c.key];
   const base = g.ms.secMode === 'fixed' && d.fixedText ? d.fixedText : d.text;
-  if (c.key === 'tempting' && c.obj) return `${base} (objetivo: ${objLabel(g, c.obj)})`;
-  if (c.key === 'marked' && c.alpha) return `${base} (Alfa: ${c.alpha.map(unitName).join(', ')}${c.gamma ? ` · Gamma: ${unitName(c.gamma)}` : ''})`;
+  if (c.key === 'tempting' && c.obj) return `${base} (${L('objetivo', 'objective')}: ${objLabel(g, c.obj)})`;
+  if (c.key === 'marked' && c.alpha) return `${base} (${L('Alfa', 'Alpha')}: ${c.alpha.map(unitName).join(', ')}${c.gamma ? ` · Gamma: ${unitName(c.gamma)}` : ''})`;
   return base;
 }
 
@@ -674,7 +801,10 @@ export function scorePressure(g: Game, side: Side): string | undefined {
   if (gap < 8) return undefined;
   const nml = g.objs.filter((o) => areaOfPoint(o) === 'NML');
   const mineNml = nml.filter((o) => g.control[o.id] === side).length;
-  return `Vas PERDIENDO por ${gap} PV y quedan ${left} ronda${left === 1 ? '' : 's'} (contando esta). Defender tu zona no da puntos: la primaria solo puntúa objetivos de tierra de nadie (controlas ${mineNml} de ${nml.length}) y tus secundarias piden salir (acciones fuera de tu zona, quitarle objetivos). Necesitas arriesgar: disputa tierra de nadie, quítale objetivos y haz tus acciones de misión aunque cueste bajas.`;
+  return L(
+    `Vas PERDIENDO por ${gap} PV y quedan ${left} ronda${left === 1 ? '' : 's'} (contando esta). Defender tu zona no da puntos: la primaria solo puntúa objetivos de tierra de nadie (controlas ${mineNml} de ${nml.length}) y tus secundarias piden salir (acciones fuera de tu zona, quitarle objetivos). Necesitas arriesgar: disputa tierra de nadie, quítale objetivos y haz tus acciones de misión aunque cueste bajas.`,
+    `You are LOSING by ${gap} VP with ${left} round${left === 1 ? '' : 's'} remaining (including this one). Camping your home zone gives no points: primary mainly scores No Man's Land objectives (you hold ${mineNml} of ${nml.length}) and your secondaries require pushing out (away actions, flipping objectives). Take risks: contest No Man's Land, steal objectives, and complete mission actions even if it costs models.`,
+  );
 }
 
 /** Datos concretos de la primaria que el texto general no dice (para los prompts de la IA). */
@@ -683,22 +813,25 @@ export function primaryDetail(g: Game, side: Side): string | undefined {
   const { alpha, omega } = g.ms.supply;
   const gone = (id: string | null | undefined) => !id || !g.objs.some((o) => o.id === id);
   const bits: string[] = [];
-  bits.push(gone(alpha) ? 'Alfa ya ha desaparecido' : `Alfa = ${objLabel(g, alpha!, side)}, desaparece al empezar la ronda 4`);
-  bits.push(gone(omega) ? 'Omega ya ha desaparecido' : `Omega = ${objLabel(g, omega!, side)}, desaparece al empezar la ronda 5`);
+  bits.push(gone(alpha) ? L('Alfa ya ha desaparecido', 'Alpha has disappeared') : L(`Alfa = ${objLabel(g, alpha!, side)}, desaparece al empezar la ronda 4`, `Alpha = ${objLabel(g, alpha!, side)}, disappears at start of Round 4`));
+  bits.push(gone(omega) ? L('Omega ya ha desaparecido', 'Omega has disappeared') : L(`Omega = ${objLabel(g, omega!, side)}, desaparece al empezar la ronda 5`, `Omega = ${objLabel(g, omega!, side)}, disappears at start of Round 5`));
   const nml = g.objs.filter((o) => areaOfPoint(o) === 'NML').length;
-  return `${bits.join('; ')}. Ahora mismo quedan ${nml} objetivo${nml === 1 ? '' : 's'} de tierra de nadie en la mesa: solo esos puntúan la primaria.`;
+  return L(
+    `${bits.join('; ')}. Ahora mismo quedan ${nml} objetivo${nml === 1 ? '' : 's'} de tierra de nadie en la mesa: solo esos puntúan la primaria.`,
+    `${bits.join('; ')}. Currently ${nml} No Man's Land objective${nml === 1 ? '' : 's'} remain on the table: only those score primary.`,
+  );
 }
 
 /** «objetivo 3 (tu zona)». `side` = desde qué bando se habla: el Imperio (E) ve su zona como «tu zona»;
  *  `null` = narrador neutral («zona del Caos» / «zona del Imperio»). */
 export function objLabel(g: Game, id: string, side: Side | null = 'P'): string {
   const o = g.objs.find((x) => x.id === id);
-  if (!o) return 'objetivo retirado';
+  if (!o) return L('objetivo retirado', 'removed objective');
   const a = areaOfPoint(o);
   const i = o.num ?? g.objs.indexOf(o) + 1;
-  if (a === 'NML') return `objetivo ${i} (tierra de nadie)`;
-  if (side === null) return `objetivo ${i} (${a === 'P' ? 'zona del Caos' : 'zona del Imperio'})`;
-  return `objetivo ${i} (${a === side ? 'tu zona' : 'zona rival'})`;
+  if (a === 'NML') return L(`objetivo ${i} (tierra de nadie)`, `objective ${i} (No Man's Land)`);
+  if (side === null) return L(`objetivo ${i} (${a === 'P' ? 'zona del Caos' : 'zona del Imperio'})`, `objective ${i} (${a === 'P' ? 'Chaos zone' : 'Imperial zone'})`);
+  return L(`objetivo ${i} (${a === side ? 'tu zona' : 'zona rival'})`, `objective ${i} (${a === side ? 'your zone' : 'enemy zone'})`);
 }
 
 /** Cartas que no sirven al robarlas en esta situación. */
@@ -739,8 +872,8 @@ export const aiDrives = (g: Game, s: Side) => !!g.cfg.aiFull && (s === 'P' ? !!g
 
 /** Pregunta a DeepSeek (queda en el registro). Devuelve su elección por cada clave, validada; null si no contesta. */
 export function* askAi(g: Game, side: Side, title: string, units: { id: string; name: string; options: { id: string; label: string }[] }[], note: string): MFlow<Record<string, string> | null> {
-  const who = side === 'P' ? 'Circe' : g.cfg.film ? 'El Cogitador' : 'El rival';
-  const a = yield { title: `${who} · ${title}`, aiAsk: { phase: 'MANDO', side: side === 'P' ? 'P' : undefined, units, note }, say: `${who} decide: ${title}.`, mood: 'pensando' };
+  const who = side === 'P' ? 'Circe' : g.cfg.film ? L('El Cogitador', 'The Cogitator') : L('El rival', 'Opponent');
+  const a = yield { title: `${who} · ${title}`, aiAsk: { phase: 'MANDO', side: side === 'P' ? 'P' : undefined, units, note }, say: `${who} ${L('decide', 'decides')}: ${title}.`, mood: 'pensando' };
   try {
     const o = (JSON.parse(typeof a === 'string' ? a : '') as { o?: Record<string, string> }).o ?? {};
     const out: Record<string, string> = {};
@@ -753,8 +886,8 @@ export function* askAi(g: Game, side: Side, title: string, units: { id: string; 
 
 /** Elige N unidades distintas con DeepSeek (huecos __n1, __n2…); lo que falte lo completa `fill`. */
 function* askAiUnits(g: Game, side: Side, title: string, pool: string[], n: number, note: string, fill: (left: string[]) => string[]): MFlow<string[]> {
-  const opts = pool.map((id) => ({ id, label: `${unitName(id)} (${g.units[id].alive} miniatura(s)${objectiveOf(g, id) ? ', en un objetivo' : ''})` }));
-  const slots = Array.from({ length: Math.min(n, pool.length) }, (_, i) => ({ id: `__n${i + 1}`, name: `${title}: elección ${i + 1} de ${Math.min(n, pool.length)} (distinta de las demás)`, options: opts }));
+  const opts = pool.map((id) => ({ id, label: `${unitName(id)} (${g.units[id].alive} ${L('miniatura(s)', 'model(s)')}${objectiveOf(g, id) ? L(', en un objetivo', ', on an objective') : ''})` }));
+  const slots = Array.from({ length: Math.min(n, pool.length) }, (_, i) => ({ id: `__n${i + 1}`, name: `${title}: ${L('elección', 'pick')} ${i + 1} ${L('de', 'of')} ${Math.min(n, pool.length)} (${L('distinta de las demás', 'distinct from others')})`, options: opts }));
   const o = yield* askAi(g, side, title, slots, note);
   const chosen = [...new Set(Object.values(o ?? {}))].slice(0, n);
   const left = pool.filter((x) => !chosen.includes(x));
@@ -766,21 +899,24 @@ function* prepareCard(g: Game, side: Side, c: Card): MFlow {
   const opp = other(side);
   if (c.key === 'tempting') {
     const nml = g.objs.filter((o) => objArea(o) === 'NML');
-    const objOpts = () => nml.map((o) => ({ id: o.id, label: `${objLabel(g, o.id, opp)} · a ${Math.round(nearestDist(g, side, o))}" de sus unidades y a ${Math.round(nearestDist(g, opp, o))}" de las tuyas` }));
-    const note = `Tu rival ha robado A TEMPTING TARGET (si controla el objetivo que TÚ elijas al final de cualquier turno, gana 5 PV). Elige el objetivo de tierra de nadie que más le cueste coger: lejos de sus unidades, cerca de las tuyas o bien defendido por ti.`;
+    const objOpts = () => nml.map((o) => ({ id: o.id, label: L(`${objLabel(g, o.id, opp)} · a ${Math.round(nearestDist(g, side, o))}" de sus unidades y a ${Math.round(nearestDist(g, opp, o))}" de las tuyas`, `${objLabel(g, o.id, opp)} · ${Math.round(nearestDist(g, side, o))}" from their units and ${Math.round(nearestDist(g, opp, o))}" from yours`) }));
+    const note = L(
+      'Tu rival ha robado A TEMPTING TARGET (si controla el objetivo que TÚ elijas al final de cualquier turno, gana 5 PV). Elige el objetivo de tierra de nadie que más le cueste coger: lejos de sus unidades, cerca de las tuyas o bien defendido por ti.',
+      'Your opponent drew A TEMPTING TARGET (if they control the objective YOU pick at the end of any turn, they score 5 VP). Choose the No Man’s Land objective hardest for them to take.',
+    );
     if (side === 'P') {
-      if (nml.length && aiDrives(g, 'E')) c.obj = (yield* askAi(g, 'E', 'A Tempting Target del rival', [{ id: '__obj', name: 'Objetivo tentador que le das al rival', options: objOpts() }], note))?.__obj;
+      if (nml.length && aiDrives(g, 'E')) c.obj = (yield* askAi(g, 'E', L('A Tempting Target del rival', "Enemy's A Tempting Target"), [{ id: '__obj', name: L('Objetivo tentador que le das al rival', 'Tempting objective you give opponent'), options: objOpts() }], note))?.__obj;
       if (!c.obj) {
         // el rival te da el que más le conviene: el más lejano a ti
         const far = nml.sort((a, b) => nearestDist(g, 'P', b) - nearestDist(g, 'P', a))[0];
         c.obj = far?.id;
       }
     } else if (nml.length) {
-      if (aiDrives(g, 'P')) c.obj = (yield* askAi(g, 'P', 'A Tempting Target del rival', [{ id: '__obj', name: 'Objetivo tentador que le das al rival', options: objOpts() }], note))?.__obj;
+      if (aiDrives(g, 'P')) c.obj = (yield* askAi(g, 'P', L('A Tempting Target del rival', "Enemy's A Tempting Target"), [{ id: '__obj', name: L('Objetivo tentador que le das al rival', 'Tempting objective you give opponent'), options: objOpts() }], note))?.__obj;
       if (!c.obj) {
         const a = yield {
           title: 'A Tempting Target',
-          say: 'El rival ha robado A TEMPTING TARGET: TÚ eliges qué objetivo de tierra de nadie será su tentación. Elige el que más le cueste coger (lejos de él o bien defendido por ti).',
+          say: L('El rival ha robado A TEMPTING TARGET: TÚ eliges qué objetivo de tierra de nadie será su tentación. Elige el que más le cueste coger (lejos de él o bien defendido por ti).', 'The enemy drew A TEMPTING TARGET: YOU choose which No Man’s Land objective will be their target. Pick the hardest one for them to hold.'),
           choice: nml.map((o) => ({ id: o.id, label: objLabel(g, o.id), tone: 'gold' as const })),
           guide: nml[0].id,
           mood: 'pensando',
@@ -791,22 +927,31 @@ function* prepareCard(g: Game, side: Side, c: Card): MFlow {
   }
   if (c.key === 'marked') {
     const theirs = squads(g, opp);
-    const alphaNote = `Tu rival ha robado MARKED FOR DEATH. TÚ eliges 3 de TUS unidades como ALFA: si el rival destruye una, gana 5 PV. Elige las que estén más a salvo (lejos de sus armas, en reserva de fuerzas, difíciles de matar).`;
-    const gammaNote = (alpha: string[]) => `Has robado MARKED FOR DEATH. El rival ha marcado como ALFA (5 PV si cae una): ${alpha.map(unitName).join(', ')}. Ahora TÚ eliges una unidad rival más como GAMMA: si no cae ninguna Alfa, destruir la Gamma te da 2 PV. Elige la que tengas más a mano para matar.`;
+    const alphaNote = L(
+      'Tu rival ha robado MARKED FOR DEATH. TÚ eliges 3 de TUS unidades como ALFA: si el rival destruye una, gana 5 PV. Elige las que estén más a salvo (lejos de sus armas, en reserva de fuerzas, difíciles de matar).',
+      'Your opponent drew MARKED FOR DEATH. YOU choose 3 of YOUR units as ALPHA: if they destroy one, they score 5 VP. Pick your safest, hardest-to-kill units.',
+    );
+    const gammaNote = (alpha: string[]) => L(
+      `Has robado MARKED FOR DEATH. El rival ha marcado como ALFA (5 PV si cae una): ${alpha.map(unitName).join(', ')}. Ahora TÚ eliges una unidad rival más como GAMMA: si no cae ninguna Alfa, destruir la Gamma te da 2 PV. Elige la que tengas más a mano para matar.`,
+      `You drew MARKED FOR DEATH. Opponent marked as ALPHA (5 VP if one falls): ${alpha.map(unitName).join(', ')}. Now YOU choose one extra enemy unit as GAMMA: if no Alpha falls, destroying Gamma gives 2 VP. Pick the easiest target to kill.`,
+    );
     if (side === 'P') {
       // el rival (Cogitador) elige sus 3 Alfa; Circe / tú, la Gamma
       const safest = (left: string[]) => left.sort((a, b) => nearestUnitDist(g, b, 'P') - nearestUnitDist(g, a, 'P'));
-      c.alpha = aiDrives(g, 'E') ? yield* askAiUnits(g, 'E', 'Marked for Death: tus 3 unidades Alfa', theirs, 3, alphaNote, safest) : safest([...theirs]).slice(0, 3);
+      c.alpha = aiDrives(g, 'E') ? yield* askAiUnits(g, 'E', L('Marked for Death: tus 3 unidades Alfa', 'Marked for Death: your 3 Alpha units'), theirs, 3, alphaNote, safest) : safest([...theirs]).slice(0, 3);
       const rest = theirs.filter((x) => !c.alpha!.includes(x)).sort((a, b) => nearestUnitDist(g, a, 'P') - nearestUnitDist(g, b, 'P'));
       c.gamma = rest[0] ?? null;
       if (rest.length > 1 && aiDrives(g, 'P')) {
-        const o = yield* askAi(g, 'P', 'Marked for Death: la Gamma', [{ id: '__gamma', name: 'Unidad Gamma del rival', options: rest.map((id) => ({ id, label: `${unitName(id)} (${g.units[id].alive} miniatura(s))` })) }], gammaNote(c.alpha));
+        const o = yield* askAi(g, 'P', L('Marked for Death: la Gamma', 'Marked for Death: Gamma'), [{ id: '__gamma', name: L('Unidad Gamma del rival', 'Enemy Gamma unit'), options: rest.map((id) => ({ id, label: `${unitName(id)} (${g.units[id].alive} ${L('miniatura(s)', 'model(s)')})` })) }], gammaNote(c.alpha));
         if (o?.__gamma) c.gamma = o.__gamma;
       } else if (g.cfg.missionMarks && rest.length > 1) {
         // la Gamma la elige quien roba la carta (partidas antiguas: la elegía la máquina por ti)
         const a = yield {
-          title: 'Marked for Death · Gamma',
-          say: `El rival ha marcado como ALFA: ${c.alpha.map(unitName).join(', ')} (5 PV si cae una). Ahora TÚ eliges su unidad GAMMA: si no cae ninguna Alfa, matar la Gamma te da 2 PV. Elige la que tengas más a mano.`,
+          title: L('Marked for Death · Gamma', 'Marked for Death · Gamma'),
+          say: L(
+            `El rival ha marcado como ALFA: ${c.alpha.map(unitName).join(', ')} (5 PV si cae una). Ahora TÚ eliges su unidad GAMMA: si no cae ninguna Alfa, matar la Gamma te da 2 PV. Elige la que tengas más a mano.`,
+            `Enemy marked as ALPHA: ${c.alpha.map(unitName).join(', ')} (5 VP if one falls). Now YOU pick their GAMMA unit: if no Alpha falls, killing Gamma scores 2 VP.`,
+          ),
           choice: rest.map((id) => ({ id, label: unitName(id), tone: 'gold' as const })),
           focus: [...c.alpha, ...rest],
           mood: 'pensando',
@@ -816,7 +961,7 @@ function* prepareCard(g: Game, side: Side, c: Card): MFlow {
     } else {
       // tú / Circe eliges tus 3 Alfa; el Cogitador, la Gamma
       let chosen: string[] = [];
-      if (aiDrives(g, 'P')) chosen = yield* askAiUnits(g, 'P', 'Marked for Death: tus 3 unidades Alfa', theirs, 3, alphaNote, (left) => left.sort((a, b) => nearestUnitDist(g, b, 'E') - nearestUnitDist(g, a, 'E')));
+      if (aiDrives(g, 'P')) chosen = yield* askAiUnits(g, 'P', L('Marked for Death: tus 3 unidades Alfa', 'Marked for Death: your 3 Alpha units'), theirs, 3, alphaNote, (left) => left.sort((a, b) => nearestUnitDist(g, b, 'E') - nearestUnitDist(g, a, 'E')));
       else
         while (chosen.length < Math.min(3, theirs.length)) {
           const left = theirs.filter((x) => !chosen.includes(x));
@@ -826,7 +971,10 @@ function* prepareCard(g: Game, side: Side, c: Card): MFlow {
           }
           const a = yield {
             title: 'Marked for Death',
-            say: `El rival ha robado MARKED FOR DEATH: elige ${3 - chosen.length} de tus unidades como objetivos Alfa (si mata una, gana 5 PV). Elige las que estén más a salvo.`,
+            say: L(
+              `El rival ha robado MARKED FOR DEATH: elige ${3 - chosen.length} de tus unidades como objetivos Alfa (si mata una, gana 5 PV). Elige las que estén más a salvo.`,
+              `Enemy drew MARKED FOR DEATH: choose ${3 - chosen.length} of your units as Alpha targets (5 VP if destroyed). Pick your safest units.`,
+            ),
             choice: left.map((id) => ({ id, label: unitName(id), tone: 'gold' as const })),
             focus: left,
             mood: 'pensando',
@@ -837,7 +985,7 @@ function* prepareCard(g: Game, side: Side, c: Card): MFlow {
       const rest = theirs.filter((x) => !chosen.includes(x));
       c.gamma = rest.sort((a, b) => nearestUnitDist(g, a, 'E') - nearestUnitDist(g, b, 'E'))[0] ?? null;
       if (rest.length > 1 && aiDrives(g, 'E')) {
-        const o = yield* askAi(g, 'E', 'Marked for Death: la Gamma', [{ id: '__gamma', name: 'Unidad Gamma del rival', options: rest.map((id) => ({ id, label: `${unitName(id)} (${g.units[id].alive} miniatura(s))` })) }], gammaNote(chosen));
+        const o = yield* askAi(g, 'E', L('Marked for Death: la Gamma', 'Marked for Death: Gamma'), [{ id: '__gamma', name: L('Unidad Gamma del rival', 'Enemy Gamma unit'), options: rest.map((id) => ({ id, label: `${unitName(id)} (${g.units[id].alive} ${L('miniatura(s)', 'model(s)')})` })) }], gammaNote(chosen));
         if (o?.__gamma) c.gamma = o.__gamma;
       }
     }
@@ -867,15 +1015,24 @@ export function* drawSecondaries(g: Game, side: Side): MFlow<Card[]> {
         let keep = k;
         if (side === 'P') {
           const adaptAi = aiDrives(g, 'P')
-            ? (yield* askAi(g, 'P', 'Adapt or Die', [{ id: '__carta', name: 'Secundaria con la que te quedas (la otra vuelve al mazo)', options: [k, alt].map((x) => ({ id: x, label: `${SECONDARIES[x].name}: ${SECONDARIES[x].text}` })) }], 'ADAPT OR DIE: has robado dos secundarias; quédate con la que mejor puedas cumplir con tu ejército y la mesa de ahora.'))?.__carta
+            ? (yield* askAi(
+                g,
+                'P',
+                'Adapt or Die',
+                [{ id: '__carta', name: L('Secundaria con la que te quedas (la otra vuelve al mazo)', 'Secondary card to keep (other returns to deck)'), options: [k, alt].map((x) => ({ id: x, label: `${SECONDARIES[x].name}: ${SECONDARIES[x].text}` })) }],
+                L('ADAPT OR DIE: has robado dos secundarias; quédate con la que mejor puedas cumplir con tu ejército y la mesa de ahora.', 'ADAPT OR DIE: you drew two secondaries; keep the one easiest to score with your army and current board.'),
+              ))?.__carta
             : undefined;
           const a = adaptAi !== undefined ? adaptAi : yield {
             title: 'Adapt or Die',
-            say: `ADAPT OR DIE (te quedan ${g.ms.adaptLeft.P} usos): has robado ${SECONDARIES[k].name}. ¿Robas otra y eliges? Ya la he robado: ${SECONDARIES[alt].name}. Quédate con una.`,
+            say: L(
+              `ADAPT OR DIE (te quedan ${g.ms.adaptLeft.P} usos): has robado ${SECONDARIES[k].name}. ¿Robas otra y eliges? Ya la he robado: ${SECONDARIES[alt].name}. Quédate con una.`,
+              `ADAPT OR DIE (${g.ms.adaptLeft.P} uses left): you drew ${SECONDARIES[k].name}. Draw a second and choose? Already drawn: ${SECONDARIES[alt].name}. Keep one.`,
+            ),
             choice: [
               { id: k, label: SECONDARIES[k].name, hint: SECONDARIES[k].text },
               { id: alt, label: SECONDARIES[alt].name, hint: SECONDARIES[alt].text },
-              { id: 'skip', label: 'Quedarme la primera sin gastar el uso', tone: 'gray' },
+              { id: 'skip', label: L('Quedarme la primera sin gastar el uso', 'Keep the first without spending Adapt or Die'), tone: 'gray' },
             ],
             mood: 'pensando',
           };
@@ -887,7 +1044,13 @@ export function* drawSecondaries(g: Game, side: Side): MFlow<Card[]> {
           g.ms.adaptLeft.E--;
           keep = aiPrefers(g, k, alt);
           if (aiDrives(g, 'E')) {
-            const pick = (yield* askAi(g, 'E', 'Adapt or Die', [{ id: '__carta', name: 'Secundaria con la que te quedas (la otra vuelve al mazo)', options: [k, alt].map((x) => ({ id: x, label: `${SECONDARIES[x].name}: ${SECONDARIES[x].text}` })) }], 'ADAPT OR DIE: has robado dos secundarias; quédate con la que mejor puedas cumplir con tu ejército y la mesa de ahora.'))?.__carta;
+            const pick = (yield* askAi(
+              g,
+              'E',
+              'Adapt or Die',
+              [{ id: '__carta', name: L('Secundaria con la que te quedas (la otra vuelve al mazo)', 'Secondary card to keep (other returns to deck)'), options: [k, alt].map((x) => ({ id: x, label: `${SECONDARIES[x].name}: ${SECONDARIES[x].text}` })) }],
+              L('ADAPT OR DIE: has robado dos secundarias; quédate con la que mejor puedas cumplir con tu ejército y la mesa de ahora.', 'ADAPT OR DIE: you drew two secondaries; keep the one easiest to score with your army and current board.'),
+            ))?.__carta;
             if (pick === k || pick === alt) keep = pick;
           }
           g.ms.deck.E.splice(Math.floor(Math.random() * (g.ms.deck.E.length + 1)), 0, keep === k ? alt : k);
@@ -1116,93 +1279,93 @@ function evalCard(g: Game, side: Side, c: Card, turn: Side): { vp: number; why: 
   const r = (vp: number, why: string) => ({ vp, why });
   switch (c.key) {
     case 'tempting':
-      return c.obj && g.control[c.obj] === side ? r(5, 'controlas el objetivo tentador') : r(0, '');
+      return c.obj && g.control[c.obj] === side ? r(5, L('controlas el objetivo tentador', 'control the tempting objective')) : r(0, '');
     case 'recover': {
       const n = done.filter((d) => d.key === 'recover' && g.units[d.unit]?.alive > 0).length;
-      return n >= 3 ? r(5, '3 unidades recuperaron suministros') : n === 2 ? r(3, '2 unidades recuperaron suministros') : r(0, '');
+      return n >= 3 ? r(5, L('3 unidades recuperaron suministros', '3 units recovered assets')) : n === 2 ? r(3, L('2 unidades recuperaron suministros', '2 units recovered assets')) : r(0, '');
     }
     case 'assassination': {
       const chars = ev.filter((e) => e.character);
-      if (fixed) return r(chars.reduce((s, e) => s + (e.charWounds >= 4 ? 4 : 3), 0), `${chars.length} personaje(s) eliminado(s)`);
-      if (chars.length) return r(5, 'un personaje enemigo cayó este turno');
-      if (charactersAlive(g, opp) === 0) return r(5, 'ya no le quedan personajes');
+      if (fixed) return r(chars.reduce((s, e) => s + (e.charWounds >= 4 ? 4 : 3), 0), L(`${chars.length} personaje(s) eliminado(s)`, `${chars.length} character(s) slain`));
+      if (chars.length) return r(5, L('un personaje enemigo cayó este turno', 'enemy character slain this turn'));
+      if (charactersAlive(g, opp) === 0) return r(5, L('ya no le quedan personajes', 'no enemy characters left'));
       return r(0, '');
     }
     case 'cull': {
       const n = ev.filter((e) => e.unit && e.horde).length;
-      return fixed ? r(n * 5, `${n} horda(s) destruida(s)`) : n ? r(5, 'una horda destruida') : r(0, '');
+      return fixed ? r(n * 5, L(`${n} horda(s) destruida(s)`, `${n} horde(s) culled`)) : n ? r(5, L('una horda destruida', 'horde unit destroyed')) : r(0, '');
     }
     case 'behind': {
       const n = mine.filter((id) => whollyIn(g, id, 'E', side)).length;
-      return n >= 2 ? r(4, `${n} unidades en la zona rival`) : n === 1 ? r(3, '1 unidad en la zona rival') : r(0, '');
+      return n >= 2 ? r(4, L(`${n} unidades en la zona rival`, `${n} units in enemy zone`)) : n === 1 ? r(3, L('1 unidad en la zona rival', '1 unit in enemy zone')) : r(0, '');
     }
     case 'denial': {
       const near = mine.some((id) => distToCenter(g, id) <= 3);
       if (!near) return r(0, '');
       const e = Math.min(99, ...theirs.map((id) => distToCenter(g, id)));
-      return e > 6 ? r(5, 'centro tuyo y sin enemigos a 6"') : e > 3 ? r(2, 'centro tuyo y sin enemigos a 3"') : r(0, '');
+      return e > 6 ? r(5, L('centro tuyo y sin enemigos a 6"', 'center clear within 6"')) : e > 3 ? r(2, L('centro tuyo y sin enemigos a 3"', 'center clear within 3"')) : r(0, '');
     }
     case 'bringdown': {
       const big = ev.filter((e) => e.unit && e.big);
-      if (!fixed) return big.length ? r(4, 'un vehículo o monstruo destruido') : r(0, '');
-      return r(big.reduce((s, e) => s + 2 + (e.totalWounds >= 15 ? 2 : 0) + (e.totalWounds >= 20 ? 2 : 0), 0), `${big.length} vehículo(s)/monstruo(s)`);
+      if (!fixed) return big.length ? r(4, L('un vehículo o monstruo destruido', 'vehicle or monster destroyed')) : r(0, '');
+      return r(big.reduce((s, e) => s + 2 + (e.totalWounds >= 15 ? 2 : 0) + (e.totalWounds >= 20 ? 2 : 0), 0), L(`${big.length} vehículo(s)/monstruo(s)`, `${big.length} vehicle(s)/monster(s)`));
     }
     case 'cleanse': {
       const n = done.filter((d) => d.key === 'cleanse').length;
-      return n >= 2 ? r(fixed ? 4 : 5, `${n} objetivos purificados`) : n === 1 ? r(4, '1 objetivo purificado') : r(0, '');
+      return n >= 2 ? r(fixed ? 4 : 5, L(`${n} objetivos purificados`, `${n} objectives cleansed`)) : n === 1 ? r(4, L('1 objetivo purificado', '1 objective cleansed')) : r(0, '');
     }
     case 'might': {
       const a = mine.filter((id) => whollyIn(g, id, 'NML', side)).length;
       const b = theirs.filter((id) => whollyIn(g, id, 'NML', opp)).length;
-      return a > b ? r(4, `${a} contra ${b} unidades en tierra de nadie`) : r(0, '');
+      return a > b ? r(4, L(`${a} contra ${b} unidades en tierra de nadie`, `${a} vs ${b} units in No Man's Land`)) : r(0, '');
     }
     case 'stronghold':
-      return g.round >= 2 && controlled(g, side, 'P').length ? r(3, 'tu fortaleza resiste') : r(0, '');
+      return g.round >= 2 && controlled(g, side, 'P').length ? r(3, L('tu fortaleza resiste', 'stronghold defended')) : r(0, '');
     case 'fronts': {
       const n = quarters(g, side);
-      return n >= 4 ? r(4, 'presencia en los 4 cuartos') : n === 3 ? r(2, 'presencia en 3 cuartos') : n === 2 ? r(1, 'presencia en 2 cuartos') : r(0, '');
+      return n >= 4 ? r(4, L('presencia en los 4 cuartos', 'all 4 table quarters')) : n === 3 ? r(2, L('presencia en 3 cuartos', '3 table quarters')) : n === 2 ? r(1, L('presencia en 2 cuartos', '2 table quarters')) : r(0, '');
     }
     case 'locus': {
       const d = done.find((x) => x.key === 'locus');
       if (!d || !g.units[d.unit] || g.units[d.unit].alive <= 0) return r(0, '');
-      if (anyIn(g, d.unit, 'E', side)) return r(4, 'locus en la zona rival');
-      if (distToCenter(g, d.unit) <= 6) return r(2, 'locus en el centro');
+      if (anyIn(g, d.unit, 'E', side)) return r(4, L('locus en la zona rival', 'locus in enemy zone'));
+      if (distToCenter(g, d.unit) <= 6) return r(2, L('locus en el centro', 'locus at center'));
       return r(0, '');
     }
     case 'lines': {
       const home = controlled(g, side, 'P').length;
       const nml = controlled(g, side, 'NML').length;
-      return home && nml ? r(4, 'tu zona y tierra de nadie') : nml ? r(2, 'un objetivo de tierra de nadie') : r(0, '');
+      return home && nml ? r(4, L('tu zona y tierra de nadie', 'home and No Man’s Land')) : nml ? r(2, L('un objetivo de tierra de nadie', 'No Man’s Land objective')) : r(0, '');
     }
     case 'marked': {
       const dead = ev.filter((e) => e.unit).map((e) => e.id);
-      if (c.alpha?.some((a) => dead.includes(a))) return r(5, 'cayó un objetivo Alfa');
-      if (c.gamma && dead.includes(c.gamma)) return r(2, 'cayó el objetivo Gamma');
+      if (c.alpha?.some((a) => dead.includes(a))) return r(5, L('cayó un objetivo Alfa', 'Alpha target destroyed'));
+      if (c.gamma && dead.includes(c.gamma)) return r(2, L('cayó el objetivo Gamma', 'Gamma target destroyed'));
       return r(0, '');
     }
     case 'prisoners': {
       const n = ev.filter((e) => e.unit && (!fixed || e.bodyguardOrTroop)).length;
-      return r(Math.min(5, n * 2), `${n} unidad(es) destruida(s)`);
+      return r(Math.min(5, n * 2), L(`${n} unidad(es) destruida(s)`, `${n} unit(s) destroyed`));
     }
     case 'overwhelming': {
       const n = ev.filter((e) => e.unit && e.startedOnObj).length;
-      return r(Math.min(5, n * 3), `${n} unidad(es) arrancada(s) de un objetivo`);
+      return r(Math.min(5, n * 3), L(`${n} unidad(es) arrancada(s) de un objetivo`, `${n} unit(s) cleared from objective`));
     }
     case 'sabotage': {
       const d = done.find((x) => x.key === 'sabotage');
       if (!d || !(g.units[d.unit]?.alive > 0)) return r(0, '');
-      return anyIn(g, d.unit, 'E', side) ? r(6, 'sabotaje en la zona rival') : r(3, 'sabotaje completado');
+      return anyIn(g, d.unit, 'E', side) ? r(6, L('sabotaje en la zona rival', 'sabotage in enemy zone')) : r(3, L('sabotaje completado', 'sabotage completed'));
     }
     case 'nml': {
       const n = controlled(g, side, 'NML').length;
-      return n >= 2 ? r(5, `${n} objetivos de tierra de nadie`) : n === 1 ? r(2, '1 objetivo de tierra de nadie') : r(0, '');
+      return n >= 2 ? r(5, L(`${n} objetivos de tierra de nadie`, `${n} No Man’s Land objectives`)) : n === 1 ? r(2, L('1 objetivo de tierra de nadie', '1 No Man’s Land objective')) : r(0, '');
     }
     case 'storm': {
       const stolen = g.objs.some((o) => g.ms.startControl[o.id] === opp && g.control[o.id] === side);
-      if (stolen) return r(4, 'le has arrebatado un objetivo');
+      if (stolen) return r(4, L('le has arrebatado un objetivo', 'captured enemy objective'));
       const oppHad = g.objs.some((o) => g.ms.startControl[o.id] === opp);
       const fresh = g.objs.some((o) => g.ms.startControl[o.id] !== side && g.control[o.id] === side);
-      return g.round >= 2 && !oppHad && fresh ? r(4, 'objetivo nuevo sin rival que defender') : r(0, '');
+      return g.round >= 2 && !oppHad && fresh ? r(4, L('objetivo nuevo sin rival que defender', 'new objective captured')) : r(0, '');
     }
   }
   void turn;
@@ -1276,7 +1439,12 @@ export function actionOffers(g: Game, id: string, side: Side): ActionOffer[] {
       const used = g.ms.actions.filter((a) => a.key === 'recover' && a.side === side).map((a) => a.area);
       for (const area of ['P', 'NML', 'E'] as Area[]) {
         if (!used.includes(area) && whollyIn(g, id, area, side)) {
-          out.push({ key: 'recover', label: def.action.label, hint: `${def.action.hint} · ahora cuenta: ${area === 'P' ? 'tu zona' : area === 'E' ? 'zona rival' : 'tierra de nadie'}`, area });
+          out.push({
+            key: 'recover',
+            label: def.action.label,
+            hint: `${def.action.hint} · ${L('ahora cuenta', 'currently counts')}: ${area === 'P' ? L('tu zona', 'your zone') : area === 'E' ? L('zona rival', 'enemy zone') : L('tierra de nadie', "No Man's Land")}`,
+            area,
+          });
         }
       }
     }
@@ -1300,11 +1468,14 @@ export function startAction(g: Game, side: Side, id: string, off: ActionOffer): 
   if (!pride) u.shot = true; // quien hace una acción no dispara
   if (off.key === 'comms' || off.key === 'extraction') {
     scoreAt = 'accion';
-    const got = addVP(g, side, 'sec', 3, `${CHALLENGERS[off.key as ChKey].name}: acción completada`);
-    return `${CHALLENGERS[off.key as ChKey].name}: acción completada al momento. +${got} PV.`;
+    const got = addVP(g, side, 'sec', 3, `${CHALLENGERS[off.key as ChKey].name}: ${L('acción completada', 'action completed')}`);
+    return `${CHALLENGERS[off.key as ChKey].name}: ${L('acción completada al momento', 'action completed immediately')}. +${got} ${L('PV', 'VP')}.`;
   }
   g.ms.actions.push({ side, key: off.key, unit: id, obj: off.obj, area: off.area, round: g.round, until: off.key === 'burn' || off.key === 'sabotage' ? 'oppTurn' : 'turn' });
-  return `${unitName(id)} empieza la acción: ${off.label.replace(/^\S+\s/, '')}. ${off.key === 'burn' || off.key === 'sabotage' ? 'Se completa al final del PRÓXIMO turno rival si sigue ahí.' : 'Se completa al final de este turno si sigue ahí.'}${pride ? ' (Martial Pride: aún puede disparar.)' : ' Ya no podrá disparar este turno.'}`;
+  return L(
+    `${unitName(id)} empieza la acción: ${off.label.replace(/^\S+\s/, '')}. ${off.key === 'burn' || off.key === 'sabotage' ? 'Se completa al final del PRÓXIMO turno rival si sigue ahí.' : 'Se completa al final de este turno si sigue ahí.'}${pride ? ' (Martial Pride: aún puede disparar.)' : ' Ya no podrá disparar este turno.'}`,
+    `${unitName(id)} starts action: ${off.label.replace(/^\S+\s/, '')}. ${off.key === 'burn' || off.key === 'sabotage' ? 'Completes at the end of the NEXT enemy turn if still alive there.' : 'Completes at the end of this turn if still in place.'}${pride ? ' (Martial Pride: can still shoot.)' : ' Cannot shoot this turn.'}`,
+  );
 }
 
 /** Al final del turno de `turn`: completa las acciones que tocan. */
@@ -1321,9 +1492,9 @@ export function completeActions(g: Game, turn: Side): string[] {
     const u = g.units[a.unit];
     const alive = u && u.alive > 0 && onTable(u);
     const stillOn = a.obj ? alive && objInRange(g, a.unit).some((o) => o.id === a.obj) && g.control[a.obj] === a.side : alive;
-    const who = a.side === 'P' ? '' : 'El rival: ';
+    const who = a.side === 'P' ? '' : L('El rival: ', 'Enemy: ');
     if (!stillOn) {
-      out.push(`${who}la acción de ${unitName(a.unit)} falla (ya no está o no controla el objetivo).`);
+      out.push(L(`${who}la acción de ${unitName(a.unit)} falla (ya no está o no controla el objetivo).`, `${who}${unitName(a.unit)}'s action fails (no longer in range or controlling objective).`));
       continue;
     }
     switch (a.key) {
@@ -1332,23 +1503,23 @@ export function completeActions(g: Game, turn: Side): string[] {
         const zone = objZoneFor(o, a.side);
         g.objs = g.objs.filter((x) => x.id !== a.obj);
         delete g.control[a.obj!];
-        const got = zone === 'P' ? 0 : addVP(g, a.side, 'prim', zone === 'E' ? 10 : 5, 'Scorched Earth: objetivo quemado');
-        out.push(`${who}🔥 ${unitName(a.unit)} quema el objetivo: desaparece de la mesa. +${got} PV.`);
+        const got = zone === 'P' ? 0 : addVP(g, a.side, 'prim', zone === 'E' ? 10 : 5, L('Scorched Earth: objetivo quemado', 'Scorched Earth: objective burned'));
+        out.push(L(`${who}🔥 ${unitName(a.unit)} quema el objetivo: desaparece de la mesa. +${got} PV.`, `${who}🔥 ${unitName(a.unit)} burns the objective: removed from the table. +${got} VP.`));
         break;
       }
       case 'terraform':
         g.ms.terra[a.obj!] = a.side;
-        out.push(`${who}🌋 ${unitName(a.unit)} terraforma el objetivo (1 PV por turno mientras exista).`);
+        out.push(L(`${who}🌋 ${unitName(a.unit)} terraforma el objetivo (1 PV por turno mientras exista).`, `${who}🌋 ${unitName(a.unit)} terraforms the objective (1 VP per turn while active).`));
         break;
       case 'selfpres':
         if (minEnemyDist(g, a.unit, a.side) > 18) {
-          const got = addVP(g, a.side, 'sec', 3, 'Self Preservation: acción completada');
-          out.push(`${who}🛡 ${unitName(a.unit)} se pone a salvo: +${got} PV.`);
-        } else out.push(`${who}Self Preservation falla: hay enemigos a 18".`);
+          const got = addVP(g, a.side, 'sec', 3, L('Self Preservation: acción completada', 'Self Preservation: action completed'));
+          out.push(L(`${who}🛡 ${unitName(a.unit)} se pone a salvo: +${got} PV.`, `${who}🛡 ${unitName(a.unit)} is safe: +${got} VP.`));
+        } else out.push(L(`${who}Self Preservation falla: hay enemigos a 18".`, `${who}Self Preservation failed: enemies within 18".`));
         break;
       default:
         g.ms.done.push({ side: a.side, key: a.key, unit: a.unit, obj: a.obj, area: a.area });
-        out.push(`${who}${unitName(a.unit)} completa la acción ${SECONDARIES[a.key as SecKey]?.name ?? a.key}.`);
+        out.push(L(`${who}${unitName(a.unit)} completa la acción ${SECONDARIES[a.key as SecKey]?.name ?? a.key}.`, `${who}${unitName(a.unit)} completes action ${SECONDARIES[a.key as SecKey]?.name ?? a.key}.`));
     }
   }
   g.ms.actions = keep;
@@ -1376,24 +1547,24 @@ export function scoreChallenger(g: Game, side: Side): { vp: number; why: string 
   let why = '';
   switch (ch) {
     case 'attrition':
-      if (ev.some((e) => e.unit)) [vp, why] = [3, 'destruiste una unidad'];
+      if (ev.some((e) => e.unit)) [vp, why] = [3, L('destruiste una unidad', 'destroyed a unit')];
       break;
     case 'dugin': {
       const n = controlled(g, side).length;
-      [vp, why] = [Math.min(3, n), `${n} objetivo(s)`];
+      [vp, why] = [Math.min(3, n), L(`${n} objetivo(s)`, `${n} objective(s)`)];
       break;
     }
     case 'focused':
-      if (Object.entries(g.ms.hits).some(([t, list]) => g.units[t]?.side === opp && list.filter((a) => g.units[a]?.side === side).length >= 2)) [vp, why] = [3, 'fuego concentrado'];
+      if (Object.entries(g.ms.hits).some(([t, list]) => g.units[t]?.side === opp && list.filter((a) => g.units[a]?.side === side).length >= 2)) [vp, why] = [3, L('fuego concentrado', 'focused fire')];
       break;
     case 'overline':
-      if (squads(g, side).some((id) => anyIn(g, id, 'E', side))) [vp, why] = [3, 'has cruzado la línea'];
+      if (squads(g, side).some((id) => anyIn(g, id, 'E', side))) [vp, why] = [3, L('has cruzado la línea', 'over the enemy line')];
       break;
     case 'sow': {
       const units = new Set(ev.map((e) => e.id));
       // también cuentan las miniaturas sueltas: unidades rivales heridas con bajas
       for (const u of Object.values(g.units)) if (u.side === opp && g.ms.hits[u.id]?.length && u.alive < u.max) units.add(u.id);
-      if (units.size >= 2) [vp, why] = [3, 'bajas en dos o más unidades'];
+      if (units.size >= 2) [vp, why] = [3, L('bajas en dos o más unidades', 'kills across 2+ enemy units')];
       break;
     }
     case 'zone': {
@@ -1406,10 +1577,10 @@ export function scoreChallenger(g: Game, side: Side): { vp: number; why: string 
           areas.push(name);
         }
       };
-      test('tu zona', (id) => whollyIn(g, id, 'P', side));
-      test('centro', (id) => squadModels(g, id).every((m) => Math.hypot(m.x - CENTER.x, m.y - CENTER.y) + m.r <= 6));
-      test('tierra de nadie', (id) => whollyIn(g, id, 'NML', side));
-      test('zona rival', (id) => whollyIn(g, id, 'E', side));
+      test(L('tu zona', 'home zone'), (id) => whollyIn(g, id, 'P', side));
+      test(L('centro', 'center'), (id) => squadModels(g, id).every((m) => Math.hypot(m.x - CENTER.x, m.y - CENTER.y) + m.r <= 6));
+      test(L('tierra de nadie', "No Man's Land"), (id) => whollyIn(g, id, 'NML', side));
+      test(L('zona rival', 'enemy zone'), (id) => whollyIn(g, id, 'E', side));
       [vp, why] = [Math.min(3, areas.length), areas.join(', ')];
       break;
     }
@@ -1447,50 +1618,72 @@ export function missionMarks(g: Game): MissionMark[] {
     const opp = other(side);
     for (const c of g.ms.hand[side]) {
       if (c.key === 'tempting' && objOk(c.obj))
-        out.push({ kind: 'obj', id: c.obj, tag: 'Tentación', card: SECONDARIES.tempting.name, chosenBy: opp, forSide: side, why: 'Si lo controla al final de cualquier turno: 5 PV.' });
+        out.push({ kind: 'obj', id: c.obj, tag: L('Tentación', 'Tempting'), card: SECONDARIES.tempting.name, chosenBy: opp, forSide: side, why: L('Si lo controla al final de cualquier turno: 5 PV.', 'If controlled at end of any turn: 5 VP.') });
       if (c.key === 'marked') {
-        for (const id of c.alpha ?? []) if (alive(id)) out.push({ kind: 'unit', id, tag: 'Alfa', card: SECONDARIES.marked.name, chosenBy: opp, forSide: side, why: 'Si cae: 5 PV para quien tiene la carta.' });
-        if (alive(c.gamma)) out.push({ kind: 'unit', id: c.gamma, tag: 'Gamma', card: SECONDARIES.marked.name, chosenBy: g.cfg.missionMarks ? side : 'mision', forSide: side, why: 'Si cae (y ninguna Alfa): 2 PV.' });
+        for (const id of c.alpha ?? []) if (alive(id)) out.push({ kind: 'unit', id, tag: L('Alfa', 'Alpha'), card: SECONDARIES.marked.name, chosenBy: opp, forSide: side, why: L('Si cae: 5 PV para quien tiene la carta.', 'If destroyed: 5 VP for card holder.') });
+        if (alive(c.gamma)) out.push({ kind: 'unit', id: c.gamma, tag: 'Gamma', card: SECONDARIES.marked.name, chosenBy: g.cfg.missionMarks ? side : 'mision', forSide: side, why: L('Si cae (y ninguna Alfa): 2 PV.', 'If destroyed (and no Alpha fell): 2 VP.') });
       }
     }
     if (g.ms.primary === 'trust')
       for (const [unit, obj] of Object.entries(g.ms.guards[side]))
-        if (alive(unit) && objOk(obj)) out.push({ kind: 'unit', id: unit, tag: `Vigía ${objLabel(g, obj, null)}`, card: PRIMARIES.trust.name, chosenBy: side, forSide: side, why: 'Si sigue vigilando su objetivo al final del turno rival: 2 PV.' });
+        if (alive(unit) && objOk(obj)) out.push({ kind: 'unit', id: unit, tag: `${L('Vigía', 'Guard')} ${objLabel(g, obj, null)}`, card: PRIMARIES.trust.name, chosenBy: side, forSide: side, why: L('Si sigue vigilando su objetivo al final del turno rival: 2 PV.', 'If still guarding objective at end of opponent turn: 2 VP.') });
     for (const [obj, who] of Object.entries(g.ms.terra))
-      if (who === side && objOk(obj)) out.push({ kind: 'obj', id: obj, tag: 'Terraformado', card: PRIMARIES.terraform.name, chosenBy: side, forSide: side, why: '1 PV al final de cada turno mientras exista.' });
+      if (who === side && objOk(obj)) out.push({ kind: 'obj', id: obj, tag: L('Terraformado', 'Terraformed'), card: PRIMARIES.terraform.name, chosenBy: side, forSide: side, why: L('1 PV al final de cada turno mientras exista.', '1 VP at end of each turn while it remains.') });
     void opp;
   }
   for (const a of g.ms.actions) {
     const name = a.key === 'burn' ? PRIMARIES.scorched.name : a.key === 'terraform' ? PRIMARIES.terraform.name : (SECONDARIES[a.key as SecKey]?.name ?? CHALLENGERS[a.key as ChKey]?.name ?? a.key);
-    const verb = a.key === 'burn' ? 'Quemando' : a.key === 'terraform' ? 'Terraformando' : 'En acción';
-    if (alive(a.unit)) out.push({ kind: 'unit', id: a.unit, tag: verb, card: name, chosenBy: a.side, forSide: a.side, why: `Está haciendo la acción ${name}: si sigue viva${a.obj ? ' y en su objetivo' : ''} hasta que se complete, puntúa.` });
-    if (objOk(a.obj)) out.push({ kind: 'obj', id: a.obj, tag: a.key === 'burn' ? 'Ardiendo' : verb, card: name, chosenBy: a.side, forSide: a.side, why: a.key === 'burn' ? 'Si sigue controlado al final del próximo turno rival, arde y desaparece.' : 'Objetivo de una acción en curso.' });
+    const verb = a.key === 'burn' ? L('Quemando', 'Burning') : a.key === 'terraform' ? L('Terraformando', 'Terraforming') : L('En acción', 'In Action');
+    if (alive(a.unit))
+      out.push({
+        kind: 'unit',
+        id: a.unit,
+        tag: verb,
+        card: name,
+        chosenBy: a.side,
+        forSide: a.side,
+        why: L(`Está haciendo la acción ${name}: si sigue viva${a.obj ? ' y en su objetivo' : ''} hasta que se complete, puntúa.`, `Performing action ${name}: scores if alive${a.obj ? ' on the objective' : ''} until completion.`),
+      });
+    if (objOk(a.obj))
+      out.push({
+        kind: 'obj',
+        id: a.obj,
+        tag: a.key === 'burn' ? L('Ardiendo', 'Burning') : verb,
+        card: name,
+        chosenBy: a.side,
+        forSide: a.side,
+        why: a.key === 'burn' ? L('Si sigue controlado al final del próximo turno rival, arde y desaparece.', 'If still controlled at end of next enemy turn, burns and vanishes.') : L('Objetivo de una acción en curso.', 'Target of an ongoing action.'),
+      });
   }
   if (g.ms.primary === 'supply') {
-    if (objOk(g.ms.supply.alpha)) out.push({ kind: 'obj', id: g.ms.supply.alpha, tag: 'Alfa · ronda 4', card: PRIMARIES.supply.name, chosenBy: 'mision', forSide: 'P', why: 'Desaparece al empezar la ronda 4.' });
-    if (objOk(g.ms.supply.omega)) out.push({ kind: 'obj', id: g.ms.supply.omega, tag: 'Omega · ronda 5', card: PRIMARIES.supply.name, chosenBy: 'mision', forSide: 'P', why: 'Desaparece al empezar la ronda 5.' });
+    if (objOk(g.ms.supply.alpha)) out.push({ kind: 'obj', id: g.ms.supply.alpha, tag: L('Alfa · ronda 4', 'Alpha · round 4'), card: PRIMARIES.supply.name, chosenBy: 'mision', forSide: 'P', why: L('Desaparece al empezar la ronda 4.', 'Removed at start of Round 4.') });
+    if (objOk(g.ms.supply.omega)) out.push({ kind: 'obj', id: g.ms.supply.omega, tag: L('Omega · ronda 5', 'Omega · round 5'), card: PRIMARIES.supply.name, chosenBy: 'mision', forSide: 'P', why: L('Desaparece al empezar la ronda 5.', 'Removed at start of Round 5.') });
   }
-  if (g.ms.primary === 'hidden' && objOk('obj_hidden')) out.push({ kind: 'obj', id: 'obj_hidden', tag: 'Suministros ocultos', card: PRIMARIES.hidden.name, chosenBy: 'mision', forSide: 'P', why: 'Objetivo extra que aparece en la diagonal del central desplazado.' });
+  if (g.ms.primary === 'hidden' && objOk('obj_hidden')) out.push({ kind: 'obj', id: 'obj_hidden', tag: L('Suministros ocultos', 'Hidden Supplies'), card: PRIMARIES.hidden.name, chosenBy: 'mision', forSide: 'P', why: L('Objetivo extra que aparece en la diagonal del central desplazado.', 'Extra objective spawned opposite the shifted center objective.') });
   return out;
 }
 
 // ───────────── calendario de puntuación (para que las IA sepan CUÁNDO cuenta cada cosa) ─────────────
 
-const PRIM_WHEN: Record<PrimKey, string> = {
-  takehold: 'al final de TU Fase de Mando (desde la ronda 2): cuenta lo que controlas en ese instante, así que hay que llegar a los objetivos en tu turno anterior y aguantarlos durante el turno rival',
-  hidden: 'al final de TU Fase de Mando (desde la ronda 2): cuenta lo que controlas en ese instante',
-  trust: 'al final de TU Fase de Mando (4 PV por objetivo fuera de tu zona) y, además, al final del turno RIVAL (2 PV por cada unidad tuya que siga vigilando su objetivo): no muevas a los vigías',
-  linchpin: 'al final de TU Fase de Mando (desde la ronda 2): el objetivo de tu zona multiplica lo demás',
-  purge: 'al final de TU Fase de Mando (objetivos) y al final de CADA RONDA (unidades destruidas en la ronda, comparadas con las perdidas)',
-  scorched: 'al final de TU Fase de Mando (objetivos); la acción QUEMAR puntúa al final del SIGUIENTE turno rival si la unidad sigue ahí y controla el objetivo',
-  supply: 'al final de TU Fase de Mando (desde la ronda 2), solo los objetivos de tierra de nadie; Alfa y Omega desaparecen al empezar las rondas 4 y 5',
-  terraform: 'al final de TU Fase de Mando (objetivos) y al final de CADA turno (1 PV por objetivo terraformado por ti)',
+const primWhen = (k: PrimKey): string => {
+  switch (k) {
+    case 'takehold': return L('al final de TU Fase de Mando (desde la ronda 2): cuenta lo que controlas en ese instante, así que hay que llegar a los objetivos en tu turno anterior y aguantarlos durante el turno rival', 'at the end of YOUR Command phase (from Round 2): counts what you hold right then');
+    case 'hidden': return L('al final de TU Fase de Mando (desde la ronda 2): cuenta lo que controlas en ese instante', 'at the end of YOUR Command phase (from Round 2): counts controlled objectives');
+    case 'trust': return L('al final de TU Fase de Mando (4 PV por objetivo fuera de tu zona) y, además, al final del turno RIVAL (2 PV por cada unidad tuya que siga vigilando su objetivo): no muevas a los vigías', 'at the end of YOUR Command phase (4 VP per away objective) AND at the end of OPPONENT turn (2 VP per guard still on its objective): keep guards still');
+    case 'linchpin': return L('al final de TU Fase de Mando (desde la ronda 2): el objetivo de tu zona multiplica lo demás', 'at the end of YOUR Command phase (from Round 2): home objective unlocks 5 VP for others');
+    case 'purge': return L('al final de TU Fase de Mando (objetivos) y al final de CADA RONDA (unidades destruidas en la ronda, comparadas con las perdidas)', 'at the end of YOUR Command phase (objectives) and end of EACH ROUND (units destroyed vs lost)');
+    case 'scorched': return L('al final de TU Fase de Mando (objetivos); la acción QUEMAR puntúa al final del SIGUIENTE turno rival si la unidad sigue ahí y controla el objetivo', 'at the end of YOUR Command phase (objectives); BURN scores at end of NEXT enemy turn if held');
+    case 'supply': return L('al final de TU Fase de Mando (desde la ronda 2), solo los objetivos de tierra de nadie; Alfa y Omega desaparecen al empezar las rondas 4 y 5', 'at the end of YOUR Command phase (from Round 2), No Man’s Land only; Alpha/Omega disappear Rounds 4 & 5');
+    case 'terraform': return L('al final de TU Fase de Mando (objetivos) y al final de CADA turno (1 PV por objetivo terraformado por ti)', 'at the end of YOUR Command phase (objectives) and end of EACH turn (1 VP per terraformed objective)');
+  }
 };
-const SEC_WHEN: Record<When, string> = {
-  yourEnd: 'al final de TU turno',
-  oppEnd: 'al final del turno del RIVAL',
-  eitherEnd: 'al final de CUALQUIER turno (el tuyo o el del rival)',
-  active: 'cada vez que ocurre mientras la tienes en la mano (se anota al final del turno)',
+const secWhen = (w: When): string => {
+  switch (w) {
+    case 'yourEnd': return L('al final de TU turno', 'at the end of YOUR turn');
+    case 'oppEnd': return L('al final del turno del RIVAL', 'at the end of OPPONENT turn');
+    case 'eitherEnd': return L('al final de CUALQUIER turno (el tuyo o el del rival)', 'at the end of EITHER turn');
+    case 'active': return L('cada vez que ocurre mientras la tienes en la mano (se anota al final del turno)', 'whenever triggered while active (tallied at turn end)');
+  }
 };
 
 /** Cuándo puntúa cada cosa en ESTA partida, visto desde un bando. */
@@ -1498,15 +1691,15 @@ export function scoringGuide(g: Game, side: Side): Record<string, unknown> {
   const opp = other(side);
   const lastRound = g.round >= ROUNDS - 1;
   return {
-    primaria: `${PRIMARIES[g.ms.primary].name}: puntúa ${PRIM_WHEN[g.ms.primary]}.`,
+    primaria: `${PRIMARIES[g.ms.primary].name}: ${L('puntúa', 'scores')} ${primWhen(g.ms.primary)}.`,
     ronda_final:
       side === 'E'
-        ? `En la ronda ${ROUNDS}, como juegas SEGUNDO, la primaria no se puntúa en tu Mando sino al FINAL de tu turno: tu último turno entero cuenta para la primaria.`
-        : `En la ronda ${ROUNDS} juegas primero: tu primaria de esa ronda se puntúa en tu Mando, como siempre; después solo puedes puntuar secundarias.`,
-    ...(lastRound ? { aviso: `Quedan ${ROUNDS - g.round + 1} ronda(s): planifica lo que puntúa en cada momento que te queda.` } : {}),
-    tus_secundarias: g.ms.hand[side].map((c) => `${SECONDARIES[c.key].name}: puntúa ${SEC_WHEN[WHEN[c.key]]}${g.ms.secMode === 'tactical' ? ' (táctica: se descarta al cumplirla y robas otra)' : ''}.`),
-    secundarias_del_rival: `El rival tiene ${g.ms.hand[opp].length} carta(s); no sabes cuáles, pero sus marcas de misión (abajo) delatan algunas.`,
+        ? L(`En la ronda ${ROUNDS}, como juegas SEGUNDO, la primaria no se puntúa en tu Mando sino al FINAL de tu turno: tu último turno entero cuenta para la primaria.`, `In Round ${ROUNDS}, going SECOND, primary scores at the END of your turn instead of Command phase.`)
+        : L(`En la ronda ${ROUNDS} juegas primero: tu primaria de esa ronda se puntúa en tu Mando, como siempre; después solo puedes puntuar secundarias.`, `In Round ${ROUNDS}, going first, your primary scores in Command phase as usual; afterwards only secondaries score.`),
+    ...(lastRound ? { aviso: L(`Quedan ${ROUNDS - g.round + 1} ronda(s): planifica lo que puntúa en cada momento que te queda.`, `${ROUNDS - g.round + 1} round(s) left: plan every remaining scoring window.`) } : {}),
+    tus_secundarias: g.ms.hand[side].map((c) => `${SECONDARIES[c.key].name}: ${L('puntúa', 'scores')} ${secWhen(WHEN[c.key])}${g.ms.secMode === 'tactical' ? L(' (táctica: se descarta al cumplirla y robas otra)', ' (tactical: discards on completion)') : ''}.`),
+    secundarias_del_rival: L(`El rival tiene ${g.ms.hand[opp].length} carta(s); no sabes cuáles, pero sus marcas de misión (abajo) delatan algunas.`, `Enemy holds ${g.ms.hand[opp].length} card(s); hidden, though board marks below reveal some.`),
     ...(g.ms.challenger[side] ? { tu_challenger: `${CHALLENGERS[g.ms.challenger[side]!].name}: ${CHALLENGERS[g.ms.challenger[side]!].text}` } : {}),
-    limites: `Máximo ${PRIMARY_CAP} PV de primaria y ${SECONDARY_CAP} de secundarias por bando en toda la partida (llevas ${g.ms.vpPrim[side]} y ${g.ms.vpSec[side]}).`,
+    limites: L(`Máximo ${PRIMARY_CAP} PV de primaria y ${SECONDARY_CAP} de secundarias por bando en toda la partida (llevas ${g.ms.vpPrim[side]} y ${g.ms.vpSec[side]}).`, `Cap of ${PRIMARY_CAP} Primary VP and ${SECONDARY_CAP} Secondary VP total (currently ${g.ms.vpPrim[side]} and ${g.ms.vpSec[side]}).`),
   };
 }

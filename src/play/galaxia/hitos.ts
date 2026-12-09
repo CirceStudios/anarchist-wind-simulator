@@ -1,6 +1,7 @@
 // ⛧ HITOS DE LA CRUZADA: los Dioses del Caos no están siempre a mano. Se manifiestan cuando el Rey logra una gesta
 // (mundos, la primera victoria naval, la primera legión, un monumento…) y el Templo abre sus puertas durante unos
 // turnos: audiencia, bendiciones y ofrendas. Luego vuelven a callar hasta la siguiente gesta.
+import { L } from '../../i18n';
 import { galaxy, mineSys, ownerOf, save, type GState } from './estado';
 import { fl } from './flotas';
 import { gu } from './guerra';
@@ -23,24 +24,43 @@ export interface HitosState {
 export const AUDIENCE_TURNS = 2;
 
 const worlds = (n: number) => (g: GState) => mineSys(g).length >= n;
-export const HITOS: Hito[] = [
-  { id: 'mundos_2', title: 'El primer mundo', text: 'El Rey ha plantado su bandera en un mundo más allá de Roca Negra.', test: worlds(2) },
-  { id: 'legion', title: 'La primera legión', text: 'Una legión entera ha jurado la causa anarquista en los cuarteles de Roca Negra.', test: (g) => gu(g).legions.some((l) => l.recruited && !l.training) },
-  { id: 'naval', title: 'Sangre en el vacío', text: 'La flota del Rey ha ganado su primera batalla naval.', test: (_g, st) => st.navalWins >= 1 },
-  {
-    id: 'xeno',
-    title: 'Botín de un imperio',
-    text: 'El Rey ha arrebatado su primer mundo a uno de los grandes imperios rivales.',
-    test: (g) => mineSys(g).some((s) => ['imperio', 'tau', 'orkos'].includes(galaxy(g).byId[s.id].owner)),
+const h = (id: string, titleEs: string, titleEn: string, textEs: string, textEn: string, test: (g: GState, st: HitosState) => boolean): Hito => ({
+  id,
+  get title() {
+    return L(titleEs, titleEn);
   },
-  { id: 'mundos_5', title: 'Cinco mundos', text: 'Cinco mundos obedecen ya al Rey Anarquista.', test: worlds(5) },
-  { id: 'monumento', title: 'Piedra para un dios', text: 'El Rey ha levantado su primer monumento a un dios del Caos.', test: (g) => Object.entries(obras(g).sys).some(([id, o]) => o.monumento && ownerOf(g, id) === 'anarquia') },
-  { id: 'naval_5', title: 'Señor del vacío', text: 'Cinco victorias navales: las rutas tiemblan al paso de su flota.', test: (_g, st) => st.navalWins >= 5 },
-  { id: 'mundos_10', title: 'Diez mundos', text: 'Diez mundos: la Cruzada ya es un imperio.', test: worlds(10) },
-  { id: 'mundos_20', title: 'Veinte mundos', text: 'Veinte mundos: los imperios rivales pronuncian su nombre con miedo.', test: worlds(20) },
-  { id: 'mundos_35', title: 'La galaxia arde', text: 'Treinta y cinco mundos: la mitad del sector arde bajo la bandera negra.', test: worlds(35) },
+  get text() {
+    return L(textEs, textEn);
+  },
+  test,
+});
+export const HITOS: Hito[] = [
+  h('mundos_2', 'El primer mundo', 'The First World', 'El Rey ha plantado su bandera en un mundo más allá de Roca Negra.', 'The King has planted his banner on a world beyond Black Rock.', worlds(2)),
+  h('legion', 'La primera legión', 'The First Legion', 'Una legión entera ha jurado la causa anarquista en los cuarteles de Roca Negra.', 'An entire legion has sworn the anarchist cause in the barracks of Black Rock.', (g) => gu(g).legions.some((l) => l.recruited && !l.training)),
+  h('naval', 'Sangre en el vacío', 'Blood in the Void', 'La flota del Rey ha ganado su primera batalla naval.', "The King's fleet has won its first naval battle.", (_g, st) => st.navalWins >= 1),
+  h(
+    'xeno',
+    'Botín de un imperio',
+    'Spoils of an Empire',
+    'El Rey ha arrebatado su primer mundo a uno de los grandes imperios rivales.',
+    'The King has seized his first world from one of the great rival empires.',
+    (g) => mineSys(g).some((s) => ['imperio', 'tau', 'orkos'].includes(galaxy(g).byId[s.id].owner)),
+  ),
+  h('mundos_5', 'Cinco mundos', 'Five Worlds', 'Cinco mundos obedecen ya al Rey Anarquista.', 'Five worlds now obey the Anarchist King.', worlds(5)),
+  h(
+    'monumento',
+    'Piedra para un dios',
+    'Stone for a God',
+    'El Rey ha levantado su primer monumento a un dios del Caos.',
+    'The King has raised his first monument to a Chaos god.',
+    (g) => Object.entries(obras(g).sys).some(([id, o]) => o.monumento && ownerOf(g, id) === 'anarquia'),
+  ),
+  h('naval_5', 'Señor del vacío', 'Lord of the Void', 'Cinco victorias navales: las rutas tiemblan al paso de su flota.', 'Five naval victories: the lanes tremble at the passing of his fleet.', (_g, st) => st.navalWins >= 5),
+  h('mundos_10', 'Diez mundos', 'Ten Worlds', 'Diez mundos: la Cruzada ya es un imperio.', 'Ten worlds: the Crusade is now an empire.', worlds(10)),
+  h('mundos_20', 'Veinte mundos', 'Twenty Worlds', 'Veinte mundos: los imperios rivales pronuncian su nombre con miedo.', 'Twenty worlds: the rival empires whisper his name in fear.', worlds(20)),
+  h('mundos_35', 'La galaxia arde', 'The Galaxy Burns', 'Treinta y cinco mundos: la mitad del sector arde bajo la bandera negra.', 'Thirty-five worlds: half the sector burns beneath the black banner.', worlds(35)),
 ];
-export const hitoById = (id: string) => HITOS.find((h) => h.id === id);
+export const hitoById = (id: string) => HITOS.find((x) => x.id === id);
 
 export function hitos(g: GState): HitosState {
   const e = g as GState & { hitos?: HitosState };
@@ -48,7 +68,7 @@ export function hitos(g: GState): HitosState {
     // cruzadas ya empezadas: lo logrado cuenta, sin audiencias atrasadas… salvo la última gesta, que abre una ahora
     const st: HitosState = { got: [], open: null, navalWins: 0, navalSeen: [] };
     countNaval(g, st);
-    st.got = HITOS.filter((h) => h.test(g, st)).map((h) => h.id);
+    st.got = HITOS.filter((x) => x.test(g, st)).map((x) => x.id);
     if (st.got.length) st.open = { id: st.got.at(-1)!, until: g.turn + AUDIENCE_TURNS - 1 };
     e.hitos = st;
   }
@@ -65,8 +85,8 @@ function countNaval(g: GState, st: HitosState) {
 /** La audiencia abierta (o null si los dioses callan). */
 export function audience(g: GState): (HitosState['open'] & { hito: Hito }) | null {
   const o = hitos(g).open;
-  const h = o && o.until >= g.turn ? hitoById(o.id) : undefined;
-  return o && h ? { ...o, hito: h } : null;
+  const x = o && o.until >= g.turn ? hitoById(o.id) : undefined;
+  return o && x ? { ...o, hito: x } : null;
 }
 
 /** Comprueba las gestas (al acabar el turno, con ahead = 1 porque el turno aún no ha avanzado, y al volver de una batalla). */
@@ -75,15 +95,18 @@ export function hitosCheck(g: GState, ahead = 0): string[] {
   const now = g.turn + ahead;
   if (st.open && st.open.until < now) st.open = null;
   countNaval(g, st);
-  const fresh = HITOS.filter((h) => !st.got.includes(h.id) && h.test(g, st));
+  const fresh = HITOS.filter((x) => !st.got.includes(x.id) && x.test(g, st));
   if (!fresh.length) return [];
-  st.got.push(...fresh.map((h) => h.id));
+  st.got.push(...fresh.map((x) => x.id));
   const last = fresh.at(-1)!;
   st.open = { id: last.id, until: now + AUDIENCE_TURNS - 1 };
   st.greeted = undefined;
   return [
-    ...fresh.map((h) => `🏆 Hito: ${h.title}. ${h.text}`),
-    `⛧ Los Dioses del Caos se manifiestan: el Templo abre sus puertas durante ${AUDIENCE_TURNS} turnos (botón ⛧ arriba).`,
+    ...fresh.map((x) => L(`🏆 Hito: ${x.title}. ${x.text}`, `🏆 Milestone: ${x.title}. ${x.text}`)),
+    L(
+      `⛧ Los Dioses del Caos se manifiestan: el Templo abre sus puertas durante ${AUDIENCE_TURNS} turnos (botón ⛧ arriba).`,
+      `⛧ The Chaos Gods manifest: the Temple opens its doors for ${AUDIENCE_TURNS} turns (⛧ button above).`,
+    ),
   ];
 }
 /** Igual que hitosCheck, pero guarda (para llamarlo fuera del fin de turno). */

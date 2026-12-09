@@ -10,8 +10,9 @@
 // · Pactos ruinosos: sacrificar población (burócratas y CEOs primero) a cambio de infraestructura o conocimiento.
 // · Gran Asamblea de gobernadores cada 25 turnos: el resultado se decide aquí (determinista); DeepSeek pone las palabras.
 // Azar propio (semilla + turno + sal).
+import { getLang, L } from '../../i18n';
 import { lessMult } from './tecnologia';
-import { bagText, canPay, galaxy, gstate, log, mineSys, ownerOf, pay, save, type GRes, type GState } from './estado';
+import { bagText, canPay, FAC_NAME, galaxy, GRES_INFO, gstate, log, mineSys, ownerOf, pay, save, type GRes, type GState } from './estado';
 import { ECO, x100 } from './escala';
 import { eco, INST, moralOf, network, type InstDef } from './economia';
 import { fl, PATROL_NAME, SHIPS, type ShipCls } from './flotas';
@@ -23,27 +24,54 @@ import { talkedToLlama } from './llama';
 
 type Bag = Partial<Record<GRes, number>>;
 export type Agenda = 'pan' | 'bienes' | 'moral' | 'ciencia' | 'guerra' | 'templos' | 'defensa' | 'expansion';
+const agDef = (nEs: string, nEn: string, sign: string, tEs: string, tEn: string) => ({
+  get name() {
+    return L(nEs, nEn);
+  },
+  sign,
+  get text() {
+    return L(tEs, tEn);
+  },
+});
 export const AGENDA: Record<Agenda, { name: string; sign: string; text: string }> = {
-  pan: { name: 'Pan para todos', sign: '🌾', text: 'Que a su mundo no le falten alimentos ni agua.' },
-  bienes: { name: 'Bienes para el pueblo', sign: '📦', text: 'Bienes de consumo en abundancia (más de 1.000 en reserva) y que no falten en su mundo.' },
-  moral: { name: 'Pan y circo', sign: '🎭', text: 'Moral 2 o más en su sistema (administración, ocio, altares, coliseos).' },
-  ciencia: { name: 'Saber prohibido', sign: '🔬', text: 'Una investigación en curso y al menos 6 de conocimiento por turno.' },
-  guerra: { name: 'Guerra al tirano', sign: '⚔', text: 'Una victoria naval o una conquista en los últimos 10 turnos.' },
-  templos: { name: 'Los dioses miran', sign: '🩸', text: 'Un altar de sacrificios o un coliseo en su sistema.' },
-  defensa: { name: 'Muros y cañones', sign: '🛡', text: 'Sin piratería en su sistema y con alguna defensa (batería o naves de batalla).' },
-  expansion: { name: 'Más mundos libres', sign: '⚑', text: 'Que tu territorio haya crecido en los últimos 15 turnos.' },
+  pan: agDef('Pan para todos', 'Bread for All', '🌾', 'Que a su mundo no le falten alimentos ni agua.', 'Keep their world supplied with food and water.'),
+  bienes: agDef('Bienes para el pueblo', 'Goods for the People', '📦', 'Bienes de consumo en abundancia (más de 1.000 en reserva) y que no falten en su mundo.', 'Abundant consumer goods (over 1,000 in stock) and none missing on their world.'),
+  moral: agDef('Pan y circo', 'Bread and Circuses', '🎭', 'Moral 2 o más en su sistema (administración, ocio, altares, coliseos).', 'Morale 2 or higher in their system (admin, leisure, altars, coliseums).'),
+  ciencia: agDef('Saber prohibido', 'Forbidden Lore', '🔬', 'Una investigación en curso y al menos 6 de conocimiento por turno.', 'Active research and at least 6 knowledge per turn.'),
+  guerra: agDef('Guerra al tirano', 'War on the Tyrant', '⚔', 'Una victoria naval o una conquista en los últimos 10 turnos.', 'A naval victory or conquest in the last 10 turns.'),
+  templos: agDef('Los dioses miran', 'The Gods Watch', '🩸', 'Un altar de sacrificios o un coliseo en su sistema.', 'A sacrificial altar or coliseum in their system.'),
+  defensa: agDef('Muros y cañones', 'Walls and Cannons', '🛡', 'Sin piratería en su sistema y con alguna defensa (batería o naves de batalla).', 'No piracy in their system and some defense (battery or warships).'),
+  expansion: agDef('Más mundos libres', 'More Free Worlds', '⚑', 'Que tu territorio haya crecido en los últimos 15 turnos.', 'Your territory has grown in the last 15 turns.'),
 };
 export type BudgetKey = InstDef['cat'] | 'flota_civil' | 'flota_militar' | 'tropas';
 export const BUDGET_NAME: Record<BudgetKey, string> = {
-  poblacion: 'Colonias',
-  extraccion: 'Extracción',
-  industria: 'Industria',
-  ciencia: 'Ciencia',
-  logistica: 'Logística',
-  moral: 'Moral y ocio',
-  flota_civil: 'Flota civil',
-  flota_militar: 'Flota militar',
-  tropas: 'Tropas',
+  get poblacion() {
+    return L('Colonias', 'Colonies');
+  },
+  get extraccion() {
+    return L('Extracción', 'Extraction');
+  },
+  get industria() {
+    return L('Industria', 'Industry');
+  },
+  get ciencia() {
+    return L('Ciencia', 'Science');
+  },
+  get logistica() {
+    return L('Logística', 'Logistics');
+  },
+  get moral() {
+    return L('Moral y ocio', 'Morale & Leisure');
+  },
+  get flota_civil() {
+    return L('Flota civil', 'Civil Fleet');
+  },
+  get flota_militar() {
+    return L('Flota militar', 'War Fleet');
+  },
+  get tropas() {
+    return L('Tropas', 'Troops');
+  },
 };
 const WAGE = 0.1; // oro por unidad de mano de obra empleada
 const UPKEEP_CIVIL = 30;
@@ -51,18 +79,32 @@ const UPKEEP_ARMADA = 20; // por punto de Armada
 const UPKEEP_TROOP = 20;
 
 export type PactId = 'guillotina' | 'armas' | 'cimientos' | 'ofrenda';
-export const PACTS: Record<PactId, { name: string; sign: string; text: string; labor: number; cd: number; prefer: 'burocratas' | 'ceos' }> = {
-  guillotina: { name: 'Guillotina para los burócratas', sign: '🪓', text: 'La burocracia sube al cadalso: +60 de conocimiento y +3 de Respeto.', labor: 3 * ECO, cd: 10, prefer: 'burocratas' },
-  armas: { name: 'Armas para el obrero', sign: '🔫', text: 'Se expropia a los CEOs y se reparte su arsenal: +3.000 armas y 2 escuadras.', labor: 2 * ECO, cd: 10, prefer: 'ceos' },
-  cimientos: {
-    name: 'Cimientos de sangre',
-    sign: '🧱',
-    text: 'Los sacrificados se emparedan en los cimientos: todas las obras en marcha avanzan 2 turnos.',
-    labor: 4 * ECO,
-    cd: 12,
-    prefer: 'burocratas',
+const pactDef = (nEs: string, nEn: string, sign: string, tEs: string, tEn: string, labor: number, cd: number, prefer: 'burocratas' | 'ceos') => ({
+  get name() {
+    return L(nEs, nEn);
   },
-  ofrenda: { name: 'Ofrenda a la disformidad', sign: '🌀', text: 'Una hecatombe para los dioses: +1.500 materia oscura y +40 de conocimiento.', labor: 6 * ECO, cd: 15, prefer: 'ceos' },
+  sign,
+  get text() {
+    return L(tEs, tEn);
+  },
+  labor,
+  cd,
+  prefer,
+});
+export const PACTS: Record<PactId, { name: string; sign: string; text: string; labor: number; cd: number; prefer: 'burocratas' | 'ceos' }> = {
+  guillotina: pactDef('Guillotina para los burócratas', 'Guillotine for Bureaucrats', '🪓', 'La burocracia sube al cadalso: +60 de conocimiento y +3 de Respeto.', 'Send the bureaucracy to the scaffold: +60 knowledge and +3 Respect.', 3 * ECO, 10, 'burocratas'),
+  armas: pactDef('Armas para el obrero', 'Arms for the Workers', '🔫', 'Se expropia a los CEOs y se reparte su arsenal: +3.000 armas y 2 escuadras.', 'Expropriate the CEOs and arm the workers: +3,000 weapons and 2 squads.', 2 * ECO, 10, 'ceos'),
+  cimientos: pactDef(
+    'Cimientos de sangre',
+    'Foundations of Blood',
+    '🧱',
+    'Los sacrificados se emparedan en los cimientos: todas las obras en marcha avanzan 2 turnos.',
+    'Wall the sacrifices into the foundations: all active construction advances 2 turns.',
+    4 * ECO,
+    12,
+    'burocratas',
+  ),
+  ofrenda: pactDef('Ofrenda a la disformidad', 'Offering to the Warp', '🌀', 'Una hecatombe para los dioses: +1.500 materia oscura y +40 de conocimiento.', 'A hecatomb for the gods: +1,500 dark matter and +40 knowledge.', 6 * ECO, 15, 'ceos'),
 };
 
 export interface Gov {
@@ -190,8 +232,16 @@ const NOMBRES = [
   'Fermín',
 ];
 const APELLIDOS = ['Kessel', 'Vhane', 'Óxido', 'Brasa', 'Durruti-9', 'Morrow', 'Ceniza', 'Ferro', 'Sal', 'Grieta', 'Hollín', 'Vex', 'Aldaba', 'Quemada', 'Rastro', 'Turba', 'Yunque', 'Escoria'];
-const SINDICATOS = ['Sindicato de la Llama Hambrienta', 'Hermandad del Engranaje Roto', 'Gremio de los Ocho Dolores', 'Colectivo Sangre y Pan', 'Comuna de los Ojos Cosidos'];
-const GREMIOS = ['Gremio de Saqueadores del Vacío', 'Logia de Cartógrafos Herejes', 'Cofradía de la Pólvora Negra', 'Liga de Contrabandistas de Sal', 'Hermandad de Arqueólogos Malditos'];
+const sindicatos = () =>
+  L(
+    ['Sindicato de la Llama Hambrienta', 'Hermandad del Engranaje Roto', 'Gremio de los Ocho Dolores', 'Colectivo Sangre y Pan', 'Comuna de los Ojos Cosidos'],
+    ['Hungry Flame Syndicate', 'Brotherhood of the Broken Gear', 'Guild of Eight Sorrows', 'Blood & Bread Collective', 'Commune of Stitched Eyes'],
+  );
+const gremios = () =>
+  L(
+    ['Gremio de Saqueadores del Vacío', 'Logia de Cartógrafos Herejes', 'Cofradía de la Pólvora Negra', 'Liga de Contrabandistas de Sal', 'Hermandad de Arqueólogos Malditos'],
+    ['Void Raiders Guild', 'Heretic Cartographers Lodge', 'Black Powder Brotherhood', 'Salt Smugglers League', 'Cursed Archaeologists Guild'],
+  );
 const govName = (g: GState, sys: string, n: number) => `${pick(NOMBRES, hashN(g.seed, `gn${sys}${n}`))} ${pick(APELLIDOS, hashN(g.seed, `ga${sys}${n}`))}`;
 const hasColony = (g: GState, sys: string) => Object.entries(eco(g).inst).some(([k, l]) => k.startsWith(`${sys}:`) && l.some((i) => i.k === 'colonia'));
 const instCount = (g: GState, k: string, sys?: string) =>
@@ -205,18 +255,21 @@ function elect(g: GState, sys: string, notes: string[], n = 0) {
   pol(g).gov[sys] = gv;
   if (g.turn > 1)
     notes.push(
-      `🗳 La asamblea de ${galaxy(g).byId[sys].name} elige gobernador a ${gv.name}. Su agenda: ${AGENDA[gv.agenda].sign} «${AGENDA[gv.agenda].name}» — ${AGENDA[gv.agenda].text} Si la cumples, su lealtad sube cada turno (la ves en 📜 Misiones).`,
+      L(
+        `🗳 La asamblea de ${galaxy(g).byId[sys].name} elige gobernador a ${gv.name}. Su agenda: ${AGENDA[gv.agenda].sign} «${AGENDA[gv.agenda].name}» — ${AGENDA[gv.agenda].text} Si la cumples, su lealtad sube cada turno (la ves en 📜 Misiones).`,
+        `🗳 The assembly of ${galaxy(g).byId[sys].name} elects ${gv.name} as governor. Agenda: ${AGENDA[gv.agenda].sign} “${AGENDA[gv.agenda].name}” — ${AGENDA[gv.agenda].text} Fulfilling it raises loyalty every turn (see 📜 Missions).`,
+      ),
     );
 }
 
 /** Aplacar una rebelión con oro: +15 de lealtad. */
 export function calmRebel(sys: string): string | null {
   const g = gstate();
-  if (!g) return 'No hay cruzada.';
+  if (!g) return L('No hay cruzada.', 'No active crusade.');
   const gv = pol(g).gov[sys];
-  if (!gv) return 'No hay gobernador.';
+  if (!gv) return L('No hay gobernador.', 'No governor.');
   const c = calmCost(g);
-  if (!canPay(g, c)) return `Necesitas ${bagText(c)}.`;
+  if (!canPay(g, c)) return L(`Necesitas ${bagText(c)}.`, `You need ${bagText(c)}.`);
   pay(g, c);
   gv.loyalty = Math.min(100, gv.loyalty + 15);
   if (gv.rebel !== undefined && gv.loyalty >= REBEL_AT) gv.rebel = undefined;
@@ -226,10 +279,10 @@ export function calmRebel(sys: string): string | null {
 /** Reprimir con una escuadra: la rebelión acaba ya (+10 de lealtad por miedo), pero el Rey pierde 3 de Respeto. */
 export function crushRebel(sys: string): string | null {
   const g = gstate();
-  if (!g) return 'No hay cruzada.';
+  if (!g) return L('No hay cruzada.', 'No active crusade.');
   const gv = pol(g).gov[sys];
-  if (!gv || gv.rebel === undefined) return 'No hay rebelión.';
-  if (fl(g).troops < 1) return 'Necesitas una escuadra libre en Roca Negra.';
+  if (!gv || gv.rebel === undefined) return L('No hay rebelión.', 'No rebellion.');
+  if (fl(g).troops < 1) return L('Necesitas una escuadra libre en Roca Negra.', 'You need an idle squad on Black Rock.');
   fl(g).troops -= 1;
   gv.loyalty = Math.min(100, Math.max(gv.loyalty + 10, REBEL_AT));
   gv.rebel = undefined;
@@ -240,8 +293,8 @@ export function crushRebel(sys: string): string | null {
 
 /** ¿Cumple el mundo la agenda de su gobernador? */
 export function agendaMet(g: GState, sys: string, a: Agenda): boolean {
-  const L = lg(g);
-  const short = L.short[sys] ?? [];
+  const Lg = lg(g);
+  const short = Lg.short[sys] ?? [];
   const p = pol(g);
   switch (a) {
     case 'pan':
@@ -294,21 +347,24 @@ export function upkeepOf(g: GState) {
 }
 export function pactBlock(g: GState, id: PactId): string | null {
   const last = pol(g).pacts[id];
-  if (last !== undefined && g.turn - last < PACTS[id].cd) return `Los dioses aún digieren el último: faltan ${PACTS[id].cd - (g.turn - last)} turnos.`;
-  if (eco(g).labor < PACTS[id].labor) return `Hacen falta ${PACTS[id].labor.toLocaleString('es-ES')} almas (mano de obra libre).`;
+  const loc = getLang() === 'en' ? 'en-US' : 'es-ES';
+  if (last !== undefined && g.turn - last < PACTS[id].cd)
+    return L(`Los dioses aún digieren el último: faltan ${PACTS[id].cd - (g.turn - last)} turnos.`, `The gods are still digesting the last one: ${PACTS[id].cd - (g.turn - last)} turns left.`);
+  if (eco(g).labor < PACTS[id].labor)
+    return L(`Hacen falta ${PACTS[id].labor.toLocaleString(loc)} almas (mano de obra libre).`, `Requires ${PACTS[id].labor.toLocaleString(loc)} souls (free labor).`);
   return null;
 }
 export function pact(id: PactId): string {
   const g = gstate();
-  if (!g) return 'No hay cruzada.';
+  if (!g) return L('No hay cruzada.', 'No active crusade.');
   const why = pactBlock(g, id);
   if (why) return why;
   const p = pol(g);
   const P = PACTS[id];
   let who = '';
   const other_ = P.prefer === 'burocratas' ? 'ceos' : 'burocratas';
-  if (p.strata[P.prefer] > 0) ((p.strata[P.prefer] -= 1), (who = P.prefer === 'burocratas' ? 'burócratas' : 'CEOs'));
-  else if (p.strata[other_] > 0) ((p.strata[other_] -= 1), (who = other_ === 'burocratas' ? 'burócratas' : 'CEOs'));
+  if (p.strata[P.prefer] > 0) ((p.strata[P.prefer] -= 1), (who = P.prefer === 'burocratas' ? L('los burócratas', 'bureaucrats') : L('los CEOs', 'CEOs')));
+  else if (p.strata[other_] > 0) ((p.strata[other_] -= 1), (who = other_ === 'burocratas' ? L('los burócratas', 'bureaucrats') : L('los CEOs', 'CEOs')));
   else {
     who = 'obreros';
     p.respect = Math.max(0, p.respect - 4);
@@ -329,17 +385,20 @@ export function pact(id: PactId): string {
     for (const y of Object.values(fl(g).yards)) for (const b of y.queue) b.left = Math.max(1, b.left - 2);
   }
   if (id === 'ofrenda') ((g.res.materia = (g.res.materia ?? 0) + 1500), research(40));
-  const msg = `${P.sign} ${P.name}: se sacrifica a ${who === 'obreros' ? 'obreros (¡no quedaban burócratas ni CEOs!: la gente se indigna)' : `los ${who}`}. ${P.text}`;
+  const msg = L(
+    `${P.sign} ${P.name}: se sacrifica a ${who === 'obreros' ? 'obreros (¡no quedaban burócratas ni CEOs!: la gente se indigna)' : who}. ${P.text}`,
+    `${P.sign} ${P.name}: ${who === 'obreros' ? 'workers are sacrificed (no bureaucrats or CEOs left — the people are outraged!)' : `${who} are sacrificed`}. ${P.text}`,
+  );
   log(g, 'sistema', msg);
   save();
   return msg;
 }
 export function payDemand(id: string): string | null {
   const g = gstate();
-  if (!g) return 'No hay cruzada.';
+  if (!g) return L('No hay cruzada.', 'No active crusade.');
   const d = pol(g).synd.find((x) => x.id === id);
-  if (!d || d.kind !== 'pago' || !d.pay) return 'Esa exigencia ya no está.';
-  if (!canPay(g, d.pay)) return `Necesitas ${bagText(d.pay)}.`;
+  if (!d || d.kind !== 'pago' || !d.pay) return L('Esa exigencia ya no está.', 'That demand is gone.');
+  if (!canPay(g, d.pay)) return L(`Necesitas ${bagText(d.pay)}.`, `You need ${bagText(d.pay)}.`);
   pay(g, d.pay);
   fulfil(g, d, []);
   save();
@@ -352,7 +411,11 @@ function fulfil(g: GState, d: Demand, notes: string[]) {
   p.arsenal = Math.min(5, p.arsenal + 1);
   g.res.armas = (g.res.armas ?? 0) + 1000;
   p.respect = Math.min(100, p.respect + 2);
-  const t = `⛓ ${d.synd} cumple su palabra: +${d.reward.toLocaleString('es-ES')} de mano de obra libre y armas mejores (arsenal ${p.arsenal}).`;
+  const loc = getLang() === 'en' ? 'en-US' : 'es-ES';
+  const t = L(
+    `⛓ ${d.synd} cumple su palabra: +${d.reward.toLocaleString(loc)} de mano de obra libre y armas mejores (arsenal ${p.arsenal}).`,
+    `⛓ ${d.synd} keeps its word: +${d.reward.toLocaleString(loc)} free labor and better weapons (arsenal ${p.arsenal}).`,
+  );
   notes.push(t);
   log(g, 'sistema', t);
 }
@@ -361,29 +424,61 @@ function fulfil(g: GState, d: Demand, notes: string[]) {
 function newDemand(g: GState): Demand | null {
   const p = pol(g);
   const r = tr(g, 'synd');
-  const synd = pick(SINDICATOS, tr(g, 'syndn'));
+  const synd = pick(sindicatos(), tr(g, 'syndn'));
   const id = `d${p.next++}`;
   const reward = (3 + Math.floor(tr(g, 'syndr') * 4)) * ECO;
+  const loc = getLang() === 'en' ? 'en-US' : 'es-ES';
   if (r < 0.35) {
     const k = pick(['ceramita', 'oro', 'alimentos', 'bienes'] as GRes[], tr(g, 'syndk'));
     const n = Math.max(500, Math.round(((g.res[k] ?? 0) * 0.3) / 100) * 100);
-    return { id, synd, kind: 'pago', text: `Exige ${n.toLocaleString('es-ES')} de ${k} para «la caja de resistencia».`, pay: { [k]: n }, until: g.turn + 6, reward };
+    return {
+      id,
+      synd,
+      kind: 'pago',
+      text: L(
+        `Exige ${n.toLocaleString(loc)} de ${GRES_INFO[k].name.toLowerCase()} para «la caja de resistencia».`,
+        `Demands ${n.toLocaleString(loc)} ${GRES_INFO[k].name.toLowerCase()} for "the resistance chest".`,
+      ),
+      pay: { [k]: n },
+      until: g.turn + 6,
+      reward,
+    };
   }
   if (r < 0.7) {
     const b = pick(['altar', 'coliseo', 'fabrica', 'ocio'] as const, tr(g, 'syndb'));
-    return { id, synd, kind: 'edificio', text: `Exige que levantes un ${INST[b].name.toLowerCase()} en cualquiera de tus mundos.`, build: b, base: instCount(g, b), until: g.turn + 8, reward };
+    return {
+      id,
+      synd,
+      kind: 'edificio',
+      text: L(
+        `Exige que levantes un ${INST[b].name.toLowerCase()} en cualquiera de tus mundos.`,
+        `Demands that you build a ${INST[b].name.toLowerCase()} on any of your worlds.`,
+      ),
+      build: b,
+      base: instCount(g, b),
+      until: g.turn + 8,
+      reward,
+    };
   }
   if (r < 0.85)
     return {
       id,
       synd,
       kind: 'pacto',
-      text: 'Exige un pacto ruinoso: que corra la sangre de los poderosos.',
+      text: L('Exige un pacto ruinoso: que corra la sangre de los poderosos.', 'Demands a ruinous pact: spill the blood of the mighty.'),
       base: Object.keys(p.pacts).length + Object.values(p.pacts).reduce((a, v) => a + (v ?? 0), 0),
       until: g.turn + 8,
       reward,
     };
-  return { id, synd, kind: 'victoria', text: 'Exige una victoria naval: que el vacío tiemble.', base: p.prev.lastWin, until: g.turn + 10, reward };
+  return {
+    id,
+    synd,
+    kind: 'victoria',
+    text: L('Exige una victoria naval: que el vacío tiemble.', 'Demands a naval victory: make the void tremble.'),
+    base: p.prev.lastWin,
+    until: g.turn + 10,
+    reward,
+  };
 }
 interface Cand {
   kind: Mission['kind'];
@@ -400,17 +495,35 @@ function missionCands(g: GState): Cand[] {
     const o = ownerOf(g, id);
     if (o === 'imperio' || o === 'tau' || o === 'orkos') {
       const forge = gal.byId[id].bodies.some((b) => b.type === 'forja');
-      out.push({ kind: 'conquistar', target: id, label: `${forge ? 'Asalta el mundo forja' : 'Conquista'} ${gal.byId[id].name} (${o})` });
+      out.push({
+        kind: 'conquistar',
+        target: id,
+        label: L(
+          `${forge ? 'Asalta el mundo forja' : 'Conquista'} ${gal.byId[id].name} (${FAC_NAME[o]})`,
+          `${forge ? 'Storm the forge world of' : 'Conquer'} ${gal.byId[id].name} (${FAC_NAME[o]})`,
+        ),
+      });
     }
   }
   const vis = g.explored;
   for (const p of fl(g).patrols)
     if (vis.includes(p.at) && p.fac !== 'anarquia' && p.fac !== 'llama')
-      out.push({ kind: 'patrulla', target: p.id, label: `Destruye ${PATROL_NAME[p.fac]} (fuerza ${p.str}) en ${gal.byId[p.at].name}` });
-  for (const f of ['imperio', 'tau', 'orkos']) out.push({ kind: 'golpe', target: f, label: `Golpea a la flota personal del líder ${f}: gana una batalla naval contra ellos` });
-  const L = lg(g);
-  for (const id of L.found) if (L.sites[id]?.kind === 'ruinas' && !L.sites[id]?.done) out.push({ kind: 'excavar', target: id, label: `Excava las ruinas de ${gal.byId[id].name}` });
-  out.push({ kind: 'colonizar', target: '', label: 'Funda un mundo libre más' });
+      out.push({
+        kind: 'patrulla',
+        target: p.id,
+        label: L(`Destruye ${PATROL_NAME[p.fac]} (fuerza ${p.str}) en ${gal.byId[p.at].name}`, `Destroy ${PATROL_NAME[p.fac]} (strength ${p.str}) at ${gal.byId[p.at].name}`),
+      });
+  for (const f of ['imperio', 'tau', 'orkos'] as const)
+    out.push({
+      kind: 'golpe',
+      target: f,
+      label: L(`Golpea a la flota de ${FAC_NAME[f]}: gana una batalla naval contra ellos`, `Strike ${FAC_NAME[f]}'s fleet: win a naval battle against them`),
+    });
+  const Lg = lg(g);
+  for (const id of Lg.found)
+    if (Lg.sites[id]?.kind === 'ruinas' && !Lg.sites[id]?.done)
+      out.push({ kind: 'excavar', target: id, label: L(`Excava las ruinas de ${gal.byId[id].name}`, `Excavate the ruins on ${gal.byId[id].name}`) });
+  out.push({ kind: 'colonizar', target: '', label: L('Funda un mundo libre más', 'Found another free world') });
   return out.slice(0, 14);
 }
 function missionDone(g: GState, m: Mission): boolean {
@@ -441,11 +554,11 @@ function newMission(g: GState, c: Cand): Mission {
   const reward = x100({ [rk]: Math.round((rk === 'diamantes' ? 6 : rk === 'adamantium' ? 10 : 25) * k) });
   return {
     id: `m${p.next++}`,
-    guild: pick(GREMIOS, tr(g, `mg${c.target}`)),
+    guild: pick(gremios(), tr(g, `mg${c.target}`)),
     kind: c.kind,
     target: c.target,
     title: c.label,
-    text: 'El gremio paga bien y no hace preguntas.',
+    text: L('El gremio paga bien y no hace preguntas.', 'The guild pays well and asks no questions.'),
     until: g.turn + (c.kind === 'conquistar' ? 20 : 14),
     reward,
     base: c.kind === 'golpe' ? (p.wins[c.target] ?? 0) : c.kind === 'colonizar' ? mineSys(g).length : undefined,
@@ -458,9 +571,10 @@ export function seedStarters(g: GState, notes: string[] = []) {
   const p = pol(g);
   if (!p.starter && g.turn <= 10) {
     p.starter = true;
+    const gr = gremios();
     const W = (guild: number, kind: Mission['kind'], target: string, title: string, text: string, oro: number, base?: number): Mission => ({
       id: `m${p.next++}`,
-      guild: GREMIOS[guild],
+      guild: gr[guild],
       kind,
       target,
       title,
@@ -471,14 +585,62 @@ export function seedStarters(g: GState, notes: string[] = []) {
       state: 'activa',
     });
     const starters = [
-      W(3, 'contacto', 'llama', 'Habla con la Señora de la Pira (📡 Comunicador)', 'Los contrabandistas quieren saber si la alianza con la Llama Negra es firme. Abre el canal y háblale.', 10),
-      W(0, 'contacto', 'orkos', 'Establece contacto con los orkos', 'Los saqueadores quieren venderles chatarra a los pielesverdes. Explora uno de sus sistemas para abrir canal.', 20),
-      W(1, 'explorar', '', 'Explora tres sistemas más', 'Los cartógrafos pagan por cada estrella nueva en sus mapas. Lanza sondas o mueve flotas.', 15, g.explored.length),
-      W(3, 'convoy', '', 'Monta tu primer convoy', 'Sin rutas de suministro no hay comercio. Ordena a un carguero un convoy entre dos mundos.', 15),
-      W(2, 'colonizar', '', 'Funda un segundo mundo libre', 'La Cofradía necesita otro puerto. Coloniza un sistema libre con una nave colonia.', 25, mineSys(g).length),
+      W(
+        3,
+        'contacto',
+        'llama',
+        L('Habla con la Señora de la Pira (📡 Comunicador)', 'Speak with the Pyre-Lady (📡 Comms)'),
+        L(
+          'Los contrabandistas quieren saber si la alianza con la Llama Negra es firme. Abre el canal y háblale.',
+          'The smugglers want to know if the alliance with the Black Flame holds firm. Open the channel and speak to her.',
+        ),
+        10,
+      ),
+      W(
+        0,
+        'contacto',
+        'orkos',
+        L('Establece contacto con los orkos', 'Make contact with the Orks'),
+        L(
+          'Los saqueadores quieren venderles chatarra a los pielesverdes. Explora uno de sus sistemas para abrir canal.',
+          'The raiders want to sell scrap to the greenskins. Explore one of their systems to open a channel.',
+        ),
+        20,
+      ),
+      W(
+        1,
+        'explorar',
+        '',
+        L('Explora tres sistemas más', 'Explore three more systems'),
+        L('Los cartógrafos pagan por cada estrella nueva en sus mapas. Lanza sondas o mueve flotas.', 'The cartographers pay for every new star on their charts. Launch probes or move fleets.'),
+        15,
+        g.explored.length,
+      ),
+      W(
+        3,
+        'convoy',
+        '',
+        L('Monta tu primer convoy', 'Set up your first convoy'),
+        L('Sin rutas de suministro no hay comercio. Ordena a un carguero un convoy entre dos mundos.', 'Without supply lanes there is no trade. Order a cargo ship to run a convoy between two worlds.'),
+        15,
+      ),
+      W(
+        2,
+        'colonizar',
+        '',
+        L('Funda un segundo mundo libre', 'Found a second free world'),
+        L('La Cofradía necesita otro puerto. Coloniza un sistema libre con una nave colonia.', 'The Brotherhood needs another port. Colonize a free system with a colony ship.'),
+        25,
+        mineSys(g).length,
+      ),
     ];
     p.missions.push(...starters);
-    notes.push(`📜 Los gremios te ofrecen ${starters.length} encargos de bienvenida pagados en oro: míralos en ⚖ Gobierno → Misiones.`);
+    notes.push(
+      L(
+        `📜 Los gremios te ofrecen ${starters.length} encargos de bienvenida pagados en oro: míralos en ⚖ Gobierno → Misiones.`,
+        `📜 The guilds offer ${starters.length} welcome contracts paid in gold: view them in ⚖ Government → Missions.`,
+      ),
+    );
   }
 }
 
@@ -487,22 +649,22 @@ export function politicsTurn(g: GState, turnNotes: string[]): string[] {
   const notes: string[] = [];
   const p = pol(g);
   const gal = galaxy(g);
-  const name = (id: string) => gal.byId[id].name;
+  const loc = getLang() === 'en' ? 'en-US' : 'es-ES';
   // hechos del turno: victorias, derrotas, territorio
   for (const n of turnNotes) {
-    if (n.startsWith('⚓ Victoria naval')) {
+    if (n.startsWith('⚓ Victoria naval') || n.startsWith('⚓ Naval victory')) {
       p.respect = Math.min(100, p.respect + 2);
       p.prev.lastWin = g.turn;
       for (const [fac, nm] of Object.entries(PATROL_NAME)) if (nm && n.includes(nm)) p.wins[fac] = (p.wins[fac] ?? 0) + 1;
     }
-    if (n.startsWith('💀 Derrota naval')) p.respect = Math.max(0, p.respect - 2);
-    if (n.startsWith('✝ La flota')) p.respect = Math.max(0, p.respect - 3);
+    if (n.startsWith('💀 Derrota naval') || n.startsWith('💀 Naval defeat')) p.respect = Math.max(0, p.respect - 2);
+    if (n.startsWith('✝ La flota') || n.startsWith('✝ Fleet')) p.respect = Math.max(0, p.respect - 3);
   }
   const owned = mineSys(g).length;
   if (owned > p.prev.owned)
     ((p.respect = Math.min(100, p.respect + 3 * (owned - p.prev.owned))),
       (p.prev.lastGrow = g.turn),
-      (p.prev.lastWin = Math.max(p.prev.lastWin, g.log.some((l) => l.turn >= g.turn - 1 && l.text.startsWith('⚑ Asalto victorioso')) ? g.turn : -99)));
+      (p.prev.lastWin = Math.max(p.prev.lastWin, g.log.some((l) => l.turn >= g.turn - 1 && (l.text.startsWith('⚑ Asalto victorioso') || l.text.startsWith('⚑ Victorious assault'))) ? g.turn : -99)));
   if (owned < p.prev.owned) p.respect = Math.max(0, p.respect - 5 * (p.prev.owned - owned));
   p.prev.owned = owned;
   // gobernadores: elecciones, agendas, lealtad
@@ -516,7 +678,13 @@ export function politicsTurn(g: GState, turnNotes: string[]): string[] {
   p.upkeep = { ...up, paid };
   const broke = paid < up.total;
   if (broke) {
-    if (!wasBroke || g.turn % 5 === 0) notes.push(`🪙 No hay oro para pagar sueldos y mantenimiento (faltan ${(up.total - paid).toLocaleString('es-ES')}): los gobernadores y las tropas murmuran.`);
+    if (!wasBroke || g.turn % 5 === 0)
+      notes.push(
+        L(
+          `🪙 No hay oro para pagar sueldos y mantenimiento (faltan ${(up.total - paid).toLocaleString(loc)}): los gobernadores y las tropas murmuran.`,
+          `🪙 Not enough gold for wages and upkeep (short by ${(up.total - paid).toLocaleString(loc)}): governors and troops grumble.`,
+        ),
+      );
     p.respect = Math.max(0, p.respect - 1);
   }
   let met = 0;
@@ -533,30 +701,40 @@ export function politicsTurn(g: GState, turnNotes: string[]): string[] {
     if (gv.rebel === undefined && gv.loyalty < REBEL_AT) {
       gv.rebel = g.turn;
       notes.push(
-        `🔥 REBELIÓN en ${nm}: el gobernador ${gv.name} (lealtad ${gv.loyalty}) se subleva. El sector produce la mitad y no construye. Aplácalo con oro o reprímelo con tropas (ficha del sistema), o cumple su agenda. En ${REBEL_MAX} turnos se independizará.`,
+        L(
+          `🔥 REBELIÓN en ${nm}: el gobernador ${gv.name} (lealtad ${gv.loyalty}) se subleva. El sector produce la mitad y no construye. Aplácalo con oro o reprímelo con tropas (ficha del sistema), o cumple su agenda. En ${REBEL_MAX} turnos se independizará.`,
+          `🔥 REBELLION in ${nm}: governor ${gv.name} (loyalty ${gv.loyalty}) revolts. Output is halved and building stops. Appease with gold, crush with troops (system panel), or fulfill their agenda. Independence in ${REBEL_MAX} turns.`,
+        ),
       );
     } else if (gv.rebel !== undefined && gv.loyalty >= REBEL_END) {
       gv.rebel = undefined;
-      notes.push(`🕊 La rebelión de ${nm} se apaga: ${gv.name} vuelve a obedecer (lealtad ${gv.loyalty}).`);
+      notes.push(L(`🕊 La rebelión de ${nm} se apaga: ${gv.name} vuelve a obedecer (lealtad ${gv.loyalty}).`, `🕊 The rebellion in ${nm} dies down: ${gv.name} obeys again (loyalty ${gv.loyalty}).`));
     } else if (gv.rebel !== undefined) {
       const t = g.turn - gv.rebel;
       if (t >= REBEL_MAX) {
         g.owner[sys] = 'libre';
         delete p.gov[sys];
         p.respect = Math.max(0, p.respect - 5);
-        notes.push(`⛓ ${nm} se declara independiente tras ${t} turnos de rebelión: pierdes el sector (−5 de Respeto).`);
-        log(g, 'sistema', `⛓ ${nm} se independiza.`);
+        notes.push(L(`⛓ ${nm} se declara independiente tras ${t} turnos de rebelión: pierdes el sector (−5 de Respeto).`, `⛓ ${nm} declares independence after ${t} turns of rebellion: sector lost (−5 Respect).`));
+        log(g, 'sistema', L(`⛓ ${nm} se independiza.`, `⛓ ${nm} breaks away.`));
         continue;
       }
-      if (t === Math.floor(REBEL_MAX / 2)) notes.push(`🔥 ${nm} lleva ${t} turnos sublevado: en ${REBEL_MAX - t} más se independizará.`);
+      if (t === Math.floor(REBEL_MAX / 2))
+        notes.push(L(`🔥 ${nm} lleva ${t} turnos sublevado: en ${REBEL_MAX - t} más se independizará.`, `🔥 ${nm} has been in revolt for ${t} turns: independence in ${REBEL_MAX - t} more.`));
     }
     // avisar solo cuando cambia (y no en el primer turno del gobernador)
     if (was !== undefined && was !== gv.ok) {
       const A = AGENDA[gv.agenda];
       notes.push(
         gv.ok
-          ? `🏛 ${galaxy(g).byId[sys].name}: el gobernador ${gv.name} ve cumplida su agenda ${A.sign} «${A.name}». Su lealtad sube cada turno (${gv.loyalty}).`
-          : `🏛 ${galaxy(g).byId[sys].name}: la agenda de ${gv.name}, ${A.sign} «${A.name}», ha dejado de cumplirse y su lealtad baja cada turno (${gv.loyalty}). Necesita: ${A.text}`,
+          ? L(
+              `🏛 ${galaxy(g).byId[sys].name}: el gobernador ${gv.name} ve cumplida su agenda ${A.sign} «${A.name}». Su lealtad sube cada turno (${gv.loyalty}).`,
+              `🏛 ${galaxy(g).byId[sys].name}: governor ${gv.name}’s agenda ${A.sign} “${A.name}” is met. Loyalty rises each turn (${gv.loyalty}).`,
+            )
+          : L(
+              `🏛 ${galaxy(g).byId[sys].name}: la agenda de ${gv.name}, ${A.sign} «${A.name}», ha dejado de cumplirse y su lealtad baja cada turno (${gv.loyalty}). Necesita: ${A.text}`,
+              `🏛 ${galaxy(g).byId[sys].name}: ${gv.name}’s agenda, ${A.sign} “${A.name}”, is no longer met and loyalty falls each turn (${gv.loyalty}). Needs: ${A.text}`,
+            ),
       );
     }
   }
@@ -568,7 +746,12 @@ export function politicsTurn(g: GState, turnNotes: string[]): string[] {
     const troops = fl(g).troops > 0 ? 1 : 0;
     fl(g).troops -= troops;
     eco(g).labor = Math.max(0, eco(g).labor - ECO);
-    notes.push(`🏃 Deserciones: ${troops ? 'una escuadra abandona Roca Negra y ' : ''}parte de la gente se marcha. Sin respeto al Rey, nadie se queda.`);
+    notes.push(
+      L(
+        `🏃 Deserciones: ${troops ? 'una escuadra abandona Roca Negra y ' : ''}parte de la gente se marcha. Sin respeto al Rey, nadie se queda.`,
+        `🏃 Desertions: ${troops ? 'a squad abandons Black Rock and ' : ''}some workers leave. Without respect for the King, nobody stays.`,
+      ),
+    );
   }
   // los poderosos vuelven a medrar: cada 20 turnos, más burócratas y CEOs que sacrificar
   if (g.turn % 20 === 0) ((p.strata.burocratas += 1 + Math.floor(owned / 4)), (p.strata.ceos += Math.floor(owned / 3)));
@@ -586,12 +769,14 @@ export function politicsTurn(g: GState, turnNotes: string[]): string[] {
     else if (g.turn > d.until) {
       p.synd = p.synd.filter((x) => x !== d);
       p.respect = Math.max(0, p.respect - 2);
-      notes.push(`⛓ ${d.synd} rompe contigo: no cumpliste su exigencia (−2 de Respeto).`);
+      notes.push(L(`⛓ ${d.synd} rompe contigo: no cumpliste su exigencia (−2 de Respeto).`, `⛓ ${d.synd} breaks with you: you failed their demand (−2 Respect).`));
     }
   }
   if (g.turn >= 6 && g.turn % 8 === 6 && p.synd.length < 2) {
     const d = newDemand(g);
-    if (d) (p.synd.push(d), notes.push(`⛓ ${d.synd}: ${d.text} Plazo: ${d.until - g.turn} turnos. Recompensa: gente y armas.`));
+    if (d)
+      (p.synd.push(d),
+        notes.push(L(`⛓ ${d.synd}: ${d.text} Plazo: ${d.until - g.turn} turnos. Recompensa: gente y armas.`, `⛓ ${d.synd}: ${d.text} Deadline: ${d.until - g.turn} turns. Reward: labor and weapons.`)));
   }
   // misiones de gremio
   for (const m of p.missions.filter((x) => x.state === 'activa')) {
@@ -599,11 +784,11 @@ export function politicsTurn(g: GState, turnNotes: string[]): string[] {
       m.state = 'cumplida';
       for (const [k, v] of Object.entries(m.reward)) g.res[k as GRes] = (g.res[k as GRes] ?? 0) + (v ?? 0);
       p.respect = Math.min(100, p.respect + 3);
-      notes.push(`📜 Misión cumplida para ${m.guild}: «${m.title}». Recompensa: ${bagText(m.reward)} y +3 de Respeto.`);
+      notes.push(L(`📜 Misión cumplida para ${m.guild}: «${m.title}». Recompensa: ${bagText(m.reward)} y +3 de Respeto.`, `📜 Contract completed for ${m.guild}: “${m.title}”. Reward: ${bagText(m.reward)} and +3 Respect.`));
     } else if (g.turn > m.until) {
       m.state = 'fallida';
       p.respect = Math.max(0, p.respect - 1);
-      notes.push(`📜 Plazo vencido: ${m.guild} da por perdida «${m.title}».`);
+      notes.push(L(`📜 Plazo vencido: ${m.guild} da por perdida «${m.title}».`, `📜 Deadline expired: ${m.guild} writes off “${m.title}”.`));
     }
   }
   p.missions = p.missions.filter((m) => m.state === 'activa' || g.turn - m.until < 10);
@@ -613,7 +798,7 @@ export function politicsTurn(g: GState, turnNotes: string[]): string[] {
     if (cands.length) {
       const m = newMission(g, pick(cands, tr(g, 'mis')));
       p.missions.push(m);
-      notes.push(`📜 ${m.guild} ofrece un encargo: «${m.title}». Plazo: ${m.until - g.turn} turnos.`);
+      notes.push(L(`📜 ${m.guild} ofrece un encargo: «${m.title}». Plazo: ${m.until - g.turn} turnos.`, `📜 ${m.guild} offers a contract: “${m.title}”. Deadline: ${m.until - g.turn} turns.`));
       void writeMission(m.id, cands);
     }
   }
@@ -641,23 +826,26 @@ function grandAssembly(g: GState): string[] {
   for (const sys of defect) {
     g.owner[sys] = 'imperio';
     delete p.gov[sys];
-    notes.push(`🦅 TRAICIÓN: el gobernador de ${gal.byId[sys].name} se pasa al Imperio con su mundo.`);
-    log(g, 'sistema', `🦅 ${gal.byId[sys].name} deserta al Imperio en la Gran Asamblea.`);
+    notes.push(L(`🦅 TRAICIÓN: el gobernador de ${gal.byId[sys].name} se pasa al Imperio con su mundo.`, `🦅 TREASON: the governor of ${gal.byId[sys].name} defects to the Imperium with their world.`));
+    log(g, 'sistema', L(`🦅 ${gal.byId[sys].name} deserta al Imperio en la Gran Asamblea.`, `🦅 ${gal.byId[sys].name} defects to the Imperium at the Great Assembly.`));
   }
   const leal = lines.filter((l) => l.stance === 'leal').length;
   p.respect = Math.max(0, Math.min(100, p.respect + (leal * 2 >= lines.length ? 3 : -3)));
   const summary = lines.length
-    ? `${leal} de ${lines.length} gobernadores juran lealtad al Rey${defect.length ? `; ${defect.length} se pasan al Imperio` : ''}.`
-    : 'La Gran Asamblea se reúne… y solo está el Rey. Funda colonias para que haya gobernadores.';
+    ? L(
+        `${leal} de ${lines.length} gobernadores juran lealtad al Rey${defect.length ? `; ${defect.length} se pasan al Imperio` : ''}.`,
+        `${leal} of ${lines.length} governors swear loyalty to the King${defect.length ? `; ${defect.length} defect to the Imperium` : ''}.`,
+      )
+    : L('La Gran Asamblea se reúne… y solo está el Rey. Funda colonias para que haya gobernadores.', 'The Great Assembly convenes… and only the King sits in the hall. Found colonies to elect governors.');
   p.assembly.last = { turn: g.turn, lines, defect, summary, pending: lines.length > 0 };
-  notes.push(`🏛 GRAN ASAMBLEA DE GOBERNADORES: ${summary} Ábrela en ⚖ Gobierno.`);
+  notes.push(L(`🏛 GRAN ASAMBLEA DE GOBERNADORES: ${summary} Ábrela en ⚖ Gobierno.`, `🏛 GREAT ASSEMBLY OF GOVERNORS: ${summary} Open it in ⚖ Government.`));
   return notes;
 }
 function fallbackLine(gv: Gov, world: string, stance: AssemblyLine['stance']): string {
   const a = AGENDA[gv.agenda].name.toLowerCase();
-  if (stance === 'leal') return `${world} está con el Rey. Pedimos solo una cosa: ${a}. Y la tenemos.`;
-  if (stance === 'traidor') return `${world} no seguirá a un rey que no cumple. Mejor el águila que el hambre.`;
-  return `${world} obedece, de momento. Prometiste ${a} y seguimos esperando.`;
+  if (stance === 'leal') return L(`${world} está con el Rey. Pedimos solo una cosa: ${a}. Y la tenemos.`, `${world} stands with the King. We ask for one thing: ${a}. And we have it.`);
+  if (stance === 'traidor') return L(`${world} no seguirá a un rey que no cumple. Mejor el águila que el hambre.`, `${world} will not follow a king who breaks promises. Better the eagle than hunger.`);
+  return L(`${world} obedece, de momento. Prometiste ${a} y seguimos esperando.`, `${world} obeys, for now. You promised ${a} and we are still waiting.`);
 }
 
 // ───────── DeepSeek: palabras para la asamblea y los encargos ─────────
@@ -681,7 +869,10 @@ async function writeMission(id: string, cands: Cand[]) {
   const m0 = g0 && pol(g0).missions.find((x) => x.id === id);
   if (!m0) return;
   const r = await ask(
-    'Eres el narrador de un juego de estrategia grimdark (Warhammer 40k, facción anarquista del Caos, el jugador es "el Rey Anarquista"). Escribe en español un encargo breve de un gremio. Responde SOLO JSON: {"titulo": string (máx 70 car.), "texto": string (máx 300 car., voz del gremio, cínica y vívida)}.',
+    L(
+      'Eres el narrador de un juego de estrategia grimdark (Warhammer 40k, facción anarquista del Caos, el jugador es "el Rey Anarquista"). Escribe en español un encargo breve de un gremio. Responde SOLO JSON: {"titulo": string (máx 70 car.), "texto": string (máx 300 car., voz del gremio, cínica y vívida)}.',
+      'You are the narrator of a grimdark strategy game (Warhammer 40k, anarchist Chaos faction, player is "the Anarchist King"). Write a brief guild contract in English. Respond ONLY JSON (keep JSON keys in Spanish): {"titulo": string (max 70 chars), "texto": string (max 300 chars, cynical, vivid guild voice)}.',
+    ),
     { gremio: m0.guild, encargo: m0.title, plazo_turnos: m0.until - g0.turn, recompensa: bagText(m0.reward), otras_opciones_que_no_eligio: cands.slice(0, 4).map((c) => c.label) },
     300,
   );
@@ -709,7 +900,10 @@ async function writeAssembly_(): Promise<boolean> {
   if (!g0 || !a0?.pending) return false;
   const p0 = pol(g0);
   const r = await ask(
-    'Eres el narrador de la Gran Asamblea de gobernadores de un imperio anarquista del Caos (Warhammer 40k grimdark). El Rey Anarquista preside. Cada gobernador habla UNA vez (máx 220 car.), en español, en primera persona, según su postura (leal: jura lealtad y pide algo; díscolo: reprocha y amenaza veladamente; traidor: anuncia que se pasa al Imperio y escupe en el suelo). Menciona su mundo y su agenda. Añade un resumen de cronista (máx 300 car.). Responde SOLO JSON: {"discursos": [{"sistema": id, "texto": string}], "resumen": string}.',
+    L(
+      'Eres el narrador de la Gran Asamblea de gobernadores de un imperio anarquista del Caos (Warhammer 40k grimdark). El Rey Anarquista preside. Cada gobernador habla UNA vez (máx 220 car.), en español, en primera persona, según su postura (leal: jura lealtad y pide algo; díscolo: reprocha y amenaza veladamente; traidor: anuncia que se pasa al Imperio y escupe en el suelo). Menciona su mundo y su agenda. Añade un resumen de cronista (máx 300 car.). Responde SOLO JSON: {"discursos": [{"sistema": id, "texto": string}], "resumen": string}.',
+      'You are the narrator of the Great Assembly of governors of an anarchist Chaos empire (Warhammer 40k grimdark). The Anarchist King presides. Each governor speaks ONCE (max 220 chars), in English, first person, matching their stance (leal: swears loyalty and asks for something; díscolo: reproaches and veiled threats; traidor: announces defection to the Imperium and spits on the floor). Mention their world and agenda. Add a chronicler summary (max 300 chars). Respond ONLY JSON (keep JSON keys in Spanish): {"discursos": [{"sistema": id, "texto": string}], "resumen": string}.',
+    ),
     {
       respeto_al_rey: p0.respect,
       turno: g0.turn,

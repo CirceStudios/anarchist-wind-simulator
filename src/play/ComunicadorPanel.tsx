@@ -2,8 +2,9 @@
 import Foto from './Foto';
 import AliadoCanal from './AliadoCanal';
 import EnclaveCanal from './EnclaveCanal';
-import { en, enFound, PIRATE_GOD } from './galaxia/enclave';
-import { LLAMA_LEADER, st as llamaSt } from './galaxia/llama';
+import { getLang, L, useLang } from '../i18n';
+import { en, enFound, pirateGod } from './galaxia/enclave';
+import { llamaLeader, st as llamaSt } from './galaxia/llama';
 import { useEffect, useRef, useState } from 'react';
 import {
   answer,
@@ -38,6 +39,7 @@ type Tab = 'canales' | 'intercepciones' | 'doctrinas';
 type Bag = Partial<Record<GRes, number>>;
 
 function BagPick({ value, onChange, label }: { value: Bag; onChange: (b: Bag) => void; label: string }) {
+  useLang();
   const [k, setK] = useState<GRes>('oro');
   const [n, setN] = useState(10);
   return (
@@ -64,16 +66,26 @@ function BagPick({ value, onChange, label }: { value: Bag; onChange: (b: Bag) =>
   );
 }
 
-const INTER_KIND: Record<string, string> = {
-  coalicion: 'coalición contra ti',
-  guerra: 'choque fronterizo',
-  comercio: 'acuerdo',
-  pacto: 'pacto de no agresión',
-  paz: 'tratado de paz',
-  rumor: 'rumores',
-};
+const interKind = (k: string): string =>
+  ({
+    coalicion: L('coalición contra ti', 'coalition against you'),
+    guerra: L('choque fronterizo', 'border clash'),
+    comercio: L('acuerdo', 'agreement'),
+    pacto: L('pacto de no agresión', 'non-aggression pact'),
+    paz: L('tratado de paz', 'peace treaty'),
+    rumor: L('rumores', 'rumors'),
+  })[k] ?? k;
+
+const callStateLabel = (s: string): string =>
+  ({
+    pendiente: L('pendiente', 'pending'),
+    aceptado: L('aceptado', 'accepted'),
+    rechazado: L('rechazado', 'rejected'),
+    caducado: L('caducado', 'expired'),
+  })[s] ?? s;
 
 export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; onClose: () => void; onNotes: (n: string[]) => void }) {
+  useLang();
   const d = dip(g);
   const firstPending = d.calls.find((c) => c.state === 'pendiente' && !c.mine)?.fac ?? RIVALS.find((f) => (d.rel[f].talk ?? []).some((m) => m.new));
   const [fac, setFac] = useState<Rival>(firstPending ?? RIVALS.find((f) => d.rel[f].contact) ?? 'imperio');
@@ -90,7 +102,7 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
   const refresh = () => bump((x) => x + 1);
   const log = useRef<HTMLDivElement>(null);
   const rel = d.rel[fac];
-  const L = LEADER[fac];
+  const ld = LEADER[fac];
   const calls = d.calls.filter((c) => c.fac === fac);
   const pend = calls.find((c) => c.state === 'pendiente' && !c.mine);
   const opts = myOptions(g, fac);
@@ -101,7 +113,7 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
     setBusy(true);
     void writeCall(pend.id).then((t) => {
       setBusy(false);
-      if (t) speak(t, L.voice);
+      if (t) speak(t, ld.voice);
       refresh();
     });
   }, [fac, pend?.id]);
@@ -112,7 +124,7 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
   useEffect(() => {
     if (ally) return;
     const said = readTalk(g, fac);
-    if (said.length) speak(said.join(' '), L.voice);
+    if (said.length) speak(said.join(' '), ld.voice);
   }, [fac, ally]);
   useEffect(() => {
     setKind('');
@@ -127,7 +139,7 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
     const t = await reply(c.id, text.trim());
     setText('');
     setBusy(false);
-    if (t) speak(t, L.voice);
+    if (t) speak(t, ld.voice);
     refresh();
   };
   const doTalk = async () => {
@@ -138,11 +150,14 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
     const r = await talkLeader(fac, t0);
     setBusy(false);
     if (r) {
-      speak(r.text, L.voice);
+      speak(r.text, ld.voice);
       setMsg(
         r.closed
-          ? `📴 ${L.name} da la conversación por terminada y corta el intercom hasta el próximo turno.`
-          : `${r.delta > 0 ? '▲' : r.delta < 0 ? '▼' : '='} actitud ${r.delta > 0 ? '+' : ''}${r.delta}${r.why ? ` · ${r.why}` : ''}`,
+          ? L(
+              `📴 ${ld.name} da la conversación por terminada y corta el intercom hasta el próximo turno.`,
+              `📴 ${ld.name} ends the conversation and cuts the intercom until next turn.`,
+            )
+          : `${r.delta > 0 ? '▲' : r.delta < 0 ? '▼' : '='} ${L('actitud', 'attitude')} ${r.delta > 0 ? '+' : ''}${r.delta}${r.why ? ` · ${r.why}` : ''}`,
       );
     }
     refresh();
@@ -162,7 +177,7 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
     setGive({});
     setTake({});
     setKind('');
-    if (r.text && r.ok !== undefined) speak(r.text, L.voice);
+    if (r.text && r.ok !== undefined) speak(r.text, ld.voice);
     setMsg(r.notes.join(' · ') || r.text);
     if (r.notes.length) onNotes(r.notes);
     refresh();
@@ -179,13 +194,13 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
     <div className="fixed inset-0 z-[160] flex items-center justify-center bg-black/70 p-3" onClick={onClose}>
       <div className="flex h-[88vh] w-[min(1050px,100%)] flex-col rounded-xl border border-red-500/30 bg-[#0B0505] text-slate-100 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-3 border-b border-white/10 px-4 py-2">
-          <div className="font-display text-lg font-bold uppercase tracking-widest text-red-300">📡 Comunicador</div>
+          <div className="font-display text-lg font-bold uppercase tracking-widest text-red-300">{L('📡 Comunicador', '📡 Comms')}</div>
           <div className="flex gap-1">
             {(
               [
-                ['canales', '📞 Canales'],
-                ['intercepciones', '🎧 Intercepciones'],
-                ['doctrinas', '⚙ Doctrinas enemigas'],
+                ['canales', L('📞 Canales', '📞 Channels')],
+                ['intercepciones', L('🎧 Intercepciones', '🎧 Intercepts')],
+                ['doctrinas', L('⚙ Doctrinas enemigas', '⚙ Enemy Doctrines')],
               ] as const
             ).map(([id, l]) => (
               <button key={id} onClick={() => setTab(id)} className={`rounded px-2 py-0.5 text-[12px] font-bold ${tab === id ? 'bg-red-900/50 text-red-100' : 'text-slate-400 hover:bg-white/5'}`}>
@@ -208,12 +223,14 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
                 className={`block w-full rounded-lg border p-2 text-left ${ally && !pirate ? 'border-orange-500/70 bg-orange-950/30' : 'border-orange-800/40 hover:bg-white/5'}`}
               >
                 <div className="flex items-center gap-1 font-bold text-orange-300">
-                  <Foto dir="retratos" k="llama" sign={<span className="text-lg">🔥</span>} name={LLAMA_LEADER} className="h-9 w-9" round /> {LLAMA_LEADER}
+                  <Foto dir="retratos" k="llama" sign={<span className="text-lg">🔥</span>} name={llamaLeader()} className="h-9 w-9" round /> {llamaLeader()}
                 </div>
-                <div className="text-[10px] text-slate-500">Señora de la guerra de la Llama Negra · tu aliada</div>
+                <div className="text-[10px] text-slate-500">{L('Señora de la guerra de la Llama Negra · tu aliada', 'Warlord of the Black Flame · your ally')}</div>
                 <div className="mt-1 flex items-center justify-between text-[11px]">
-                  <span className="text-orange-300">Alianza eterna</span>
-                  <span className="font-mono text-slate-400">favor {llamaSt(g).favor}</span>
+                  <span className="text-orange-300">{L('Alianza eterna', 'Eternal alliance')}</span>
+                  <span className="font-mono text-slate-400">
+                    {L('favor', 'favor')} {llamaSt(g).favor}
+                  </span>
                 </div>
               </button>
               {enFound(g) && (
@@ -223,12 +240,16 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
                   className={`block w-full rounded-lg border p-2 text-left ${pirate ? 'border-purple-500/70 bg-purple-950/30' : 'border-purple-800/40 hover:bg-white/5'}`}
                 >
                   <div className="flex items-center gap-1 font-bold text-purple-300">
-                    <Foto dir="retratos" k="morvax" sign={<span className="text-lg">🏴‍☠️</span>} name={PIRATE_GOD} className="h-9 w-9" round /> {PIRATE_GOD}
+                    <Foto dir="retratos" k="morvax" sign={<span className="text-lg">🏴‍☠️</span>} name={pirateGod()} className="h-9 w-9" round /> {pirateGod()}
                   </div>
-                  <div className="text-[10px] text-slate-500">El Dios Pirata · enclave secreto</div>
+                  <div className="text-[10px] text-slate-500">{L('El Dios Pirata · enclave secreto', 'The Pirate God · secret enclave')}</div>
                   <div className="mt-1 flex items-center justify-between text-[11px]">
-                    <span className={en(g).anarchist !== undefined ? 'text-red-300' : 'text-purple-300'}>{en(g).anarchist !== undefined ? '🏴 Anarquista' : 'Mercado negro'}</span>
-                    <span className="font-mono text-slate-400">respeto {en(g).rel}</span>
+                    <span className={en(g).anarchist !== undefined ? 'text-red-300' : 'text-purple-300'}>
+                      {en(g).anarchist !== undefined ? L('🏴 Anarquista', '🏴 Anarchist') : L('Mercado negro', 'Black market')}
+                    </span>
+                    <span className="font-mono text-slate-400">
+                      {L('respeto', 'respect')} {en(g).rel}
+                    </span>
                   </div>
                 </button>
               )}
@@ -244,23 +265,25 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
                   >
                     <div className="flex items-center gap-1 font-bold" style={{ color: LEADER[f].color }}>
                       <Foto dir="retratos" k={f} sign={<span className="text-lg">{LEADER[f].sign}</span>} name={LEADER[f].name} className="h-9 w-9" round /> {LEADER[f].name}
-                      {p && <span className="ml-auto animate-pulse rounded bg-red-600 px-1 text-[10px] text-white">llamada</span>}
-                      {!p && (r.talk ?? []).some((m) => m.new) && <span className="ml-auto animate-pulse rounded bg-amber-600 px-1 text-[10px] text-white">te habla</span>}
+                      {p && <span className="ml-auto animate-pulse rounded bg-red-600 px-1 text-[10px] text-white">{L('llamada', 'call')}</span>}
+                      {!p && (r.talk ?? []).some((m) => m.new) && <span className="ml-auto animate-pulse rounded bg-amber-600 px-1 text-[10px] text-white">{L('te habla', 'speaking')}</span>}
                     </div>
                     <div className="text-[10px] text-slate-500">{LEADER[f].title}</div>
                     {r.contact ? (
                       <>
                         <div className="mt-1 flex items-center justify-between text-[11px]">
                           <span style={{ color: TREATY_INFO[r.treaty].color }}>{TREATY_INFO[r.treaty].name}</span>
-                          <span className="font-mono text-slate-400">actitud {r.att}</span>
+                          <span className="font-mono text-slate-400">
+                            {L('actitud', 'attitude')} {r.att}
+                          </span>
                         </div>
                         {attBar(r.att)}
-                        <div className="mt-0.5 text-[10px] text-slate-500" title="Cuanto más habláis, más pesa cada conversación: para bien o para mal">
+                        <div className="mt-0.5 text-[10px] text-slate-500" title={L('Cuanto más habláis, más pesa cada conversación: para bien o para mal', 'The more you talk, the more each conversation weighs: for better or worse')}>
                           🗣 {bondLabel(r.bond?.depth ?? 0)}
                         </div>
                       </>
                     ) : (
-                      <div className="mt-1 text-[11px] text-slate-500">Sin contacto: explora uno de sus sistemas.</div>
+                      <div className="mt-1 text-[11px] text-slate-500">{L('Sin contacto: explora uno de sus sistemas.', 'No contact: explore one of their systems.')}</div>
                     )}
                   </button>
                 );
@@ -277,52 +300,75 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
                   {(rel.treaty === 'comercio' || rel.treaty === 'alianza') && (
                     <span className="text-emerald-300">
                       {' '}
-                      · te da {dipBag(Object.fromEntries(Object.entries(TRADE[fac]).map(([k, v]) => [k, (v ?? 0) * (rel.treaty === 'alianza' ? 2 : 1)])))} por turno
+                      ·{' '}
+                      {L(
+                        `te da ${dipBag(Object.fromEntries(Object.entries(TRADE[fac]).map(([k, v]) => [k, (v ?? 0) * (rel.treaty === 'alianza' ? 2 : 1)])))} por turno`,
+                        `gives you ${dipBag(Object.fromEntries(Object.entries(TRADE[fac]).map(([k, v]) => [k, (v ?? 0) * (rel.treaty === 'alianza' ? 2 : 1)])))} per turn`,
+                      )}
                     </span>
                   )}
-                  <span className="text-slate-500"> · como mucho: {TREATY_INFO[MAX_TREATY[fac]].name.toLowerCase()}</span>
+                  <span className="text-slate-500">
+                    {' '}
+                    · {L('como mucho:', 'at most:')} {TREATY_INFO[MAX_TREATY[fac]].name.toLowerCase()}
+                  </span>
                 </div>
                 <div ref={log} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3 text-[12px]">
-                  {!calls.length && !rel.talk?.length && <div className="text-slate-500">Canal en silencio. Háblale abajo sin proponer nada, o elige una propuesta.</div>}
+                  {!calls.length && !rel.talk?.length && (
+                    <div className="text-slate-500">{L('Canal en silencio. Háblale abajo sin proponer nada, o elige una propuesta.', 'Channel silent. Talk below without proposing anything, or pick a proposal.')}</div>
+                  )}
                   {calls.map((c) => (
                     <div key={c.id} className="space-y-1">
                       <div className="text-center text-[10px] uppercase tracking-wider text-slate-500">
-                        turno {c.turn} · {c.mine ? 'tu llamada' : 'llamada entrante'} · {PKIND[c.p.kind]} · {c.state}
+                        {L('turno', 'turn')} {c.turn} · {c.mine ? L('tu llamada', 'your call') : L('llamada entrante', 'incoming call')} · {PKIND[c.p.kind]} · {callStateLabel(c.state)}
                       </div>
                       {c.msgs.map((m, i) => (
                         <div key={i} className={`flex ${m.who === 'tu' ? 'justify-end' : ''}`}>
                           <div
                             className={`max-w-[80%] whitespace-pre-line rounded-lg px-3 py-1.5 ${m.who === 'tu' ? 'bg-red-950/60 text-red-100' : 'border bg-black/40'}`}
-                            style={m.who === 'ellos' ? { borderColor: L.color + '66' } : {}}
+                            style={m.who === 'ellos' ? { borderColor: ld.color + '66' } : {}}
                           >
                             {m.who === 'ellos' && (
-                              <div className="flex items-center gap-1 text-[10px] font-bold" style={{ color: L.color }}>
-                                <Foto dir="retratos" k={fac} sign={L.sign} name={L.name} className="h-5 w-5" round icon /> {L.name}
+                              <div className="flex items-center gap-1 text-[10px] font-bold" style={{ color: ld.color }}>
+                                <Foto dir="retratos" k={fac} sign={ld.sign} name={ld.name} className="h-5 w-5" round icon /> {ld.name}
                               </div>
                             )}
                             {m.text}
                           </div>
                         </div>
                       ))}
-                      {c === pend && !c.msgs.length && <div className="text-slate-500">… estableciendo enlace …</div>}
+                      {c === pend && !c.msgs.length && <div className="text-slate-500">{L('… estableciendo enlace …', '… establishing link …')}</div>}
                       {c === pend && c.msgs.length > 0 && (
                         <div className="rounded-lg border border-red-500/40 bg-red-950/20 p-2">
-                          <div className="font-bold text-red-200">Propuesta: {PKIND[c.p.kind]}</div>
+                          <div className="font-bold text-red-200">
+                            {L('Propuesta:', 'Proposal:')} {PKIND[c.p.kind]}
+                          </div>
                           <div className="text-[11px] text-slate-300">
-                            {Object.keys(c.p.give).length > 0 && <>Te ofrece: {dipBag(c.p.give)} · </>}
-                            {Object.keys(c.p.take).length > 0 ? <>Te pide: {dipBag(c.p.take)}</> : 'No pide nada.'}
+                            {Object.keys(c.p.give).length > 0 && (
+                              <>
+                                {L('Te ofrece:', 'Offers:')} {dipBag(c.p.give)} ·{' '}
+                              </>
+                            )}
+                            {Object.keys(c.p.take).length > 0 ? (
+                              <>
+                                {L('Te pide:', 'Asks for:')} {dipBag(c.p.take)}
+                              </>
+                            ) : (
+                              L('No pide nada.', 'Asks for nothing.')
+                            )}
                             {(c.p.kind === 'tregua' || c.p.kind === 'comercio' || c.p.kind === 'alianza') && <> · {TREATY_INFO[c.p.kind].text}</>}
-                            {c.p.kind === 'ultimatum' && <span className="text-red-300"> · si lo rechazas: guerra y +3 Amenaza</span>}
-                            {c.p.kind === 'informacion' && <> · te revela sistemas de la galaxia</>}
+                            {c.p.kind === 'ultimatum' && <span className="text-red-300"> · {L('si lo rechazas: guerra y +3 Amenaza', 'if refused: war and +3 Threat')}</span>}
+                            {c.p.kind === 'informacion' && <> · {L('te revela sistemas de la galaxia', 'reveals systems in the galaxy')}</>}
                           </div>
                           <div className="mt-1 flex gap-2">
                             <button onClick={() => doAnswer(c, true)} className="rounded bg-emerald-700 px-3 py-0.5 font-bold hover:bg-emerald-600">
-                              Aceptar
+                              {L('Aceptar', 'Accept')}
                             </button>
                             <button onClick={() => doAnswer(c, false)} className="rounded bg-red-800 px-3 py-0.5 font-bold hover:bg-red-700">
-                              Rechazar
+                              {L('Rechazar', 'Decline')}
                             </button>
-                            <span className="self-center text-[10px] text-slate-500">o contesta abajo para negociar ({3 - c.replies} réplicas)</span>
+                            <span className="self-center text-[10px] text-slate-500">
+                              {L(`o contesta abajo para negociar (${3 - c.replies} réplicas)`, `or reply below to negotiate (${3 - c.replies} replies left)`)}
+                            </span>
                           </div>
                         </div>
                       )}
@@ -330,16 +376,18 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
                   ))}
                   {(rel.talk?.length ?? 0) > 0 && (
                     <div className="space-y-1">
-                      <div className="text-center text-[10px] uppercase tracking-wider text-slate-500">charla · vínculo: {bondLabel(rel.bond?.depth ?? 0)}</div>
+                      <div className="text-center text-[10px] uppercase tracking-wider text-slate-500">
+                        {L('charla · vínculo:', 'chat · bond:')} {bondLabel(rel.bond?.depth ?? 0)}
+                      </div>
                       {rel.talk!.map((m, i) => (
                         <div key={i} className={`flex ${m.who === 'tu' ? 'justify-end' : ''}`}>
                           <div
                             className={`max-w-[80%] whitespace-pre-line rounded-lg px-3 py-1.5 ${m.who === 'tu' ? 'bg-red-950/60 text-red-100' : 'border bg-black/40'}`}
-                            style={m.who === 'ellos' ? { borderColor: L.color + '66' } : {}}
+                            style={m.who === 'ellos' ? { borderColor: ld.color + '66' } : {}}
                           >
                             {m.who === 'ellos' && (
-                              <div className="text-[10px] font-bold" style={{ color: L.color }}>
-                                {L.name}
+                              <div className="text-[10px] font-bold" style={{ color: ld.color }}>
+                                {ld.name}
                               </div>
                             )}
                             {m.text}
@@ -353,7 +401,7 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
                   <div className="space-y-1 border-t border-white/10 p-2">
                     {!pend && (
                       <div className="flex flex-wrap items-center gap-1 text-[11px]">
-                        <span className="text-slate-400">Proponer:</span>
+                        <span className="text-slate-400">{L('Proponer:', 'Propose:')}</span>
                         {opts.map((k) => (
                           <button
                             key={k}
@@ -365,15 +413,16 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
                         ))}
                         {kind && kind !== 'romper' && (
                           <span className="ml-2 text-slate-500">
-                            inclinación: <b className={inclination(g, fac, { kind, give, take }) > 0 ? 'text-red-300' : 'text-red-300'}>{inclination(g, fac, { kind, give, take })}</b>
+                            {L('inclinación:', 'inclination:')}{' '}
+                            <b className={inclination(g, fac, { kind, give, take }) > 0 ? 'text-red-300' : 'text-red-300'}>{inclination(g, fac, { kind, give, take })}</b>
                           </span>
                         )}
                       </div>
                     )}
                     {!pend && kind && kind !== 'romper' && (
                       <div className="space-y-1">
-                        <BagPick label="Ofreces" value={give} onChange={setGive} />
-                        {kind === 'intercambio' && <BagPick label="Pides" value={take} onChange={setTake} />}
+                        <BagPick label={L('Ofreces', 'You offer')} value={give} onChange={setGive} />
+                        {kind === 'intercambio' && <BagPick label={L('Pides', 'You ask')} value={take} onChange={setTake} />}
                       </div>
                     )}
                     <div className="flex gap-1">
@@ -383,12 +432,12 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
                         onKeyDown={(e) => e.key === 'Enter' && !busy && (pend ? doReply(pend) : kind ? doPropose() : doTalk())}
                         placeholder={
                           pend
-                            ? `Contesta a ${L.name}…`
+                            ? L(`Contesta a ${ld.name}…`, `Reply to ${ld.name}…`)
                             : kind
-                              ? `Tus palabras para ${L.name} (opcional)…`
+                              ? L(`Tus palabras para ${ld.name} (opcional)…`, `Your words to ${ld.name} (optional)…`)
                               : rel.closed === g.turn
-                                ? `📴 ${L.name} cortó el intercom: vuelve el próximo turno`
-                                : `Habla con ${L.name} (sin proponer nada): te juzgará…`
+                                ? L(`📴 ${ld.name} cortó el intercom: vuelve el próximo turno`, `📴 ${ld.name} cut the intercom: come back next turn`)
+                                : L(`Habla con ${ld.name} (sin proponer nada): te juzgará…`, `Talk to ${ld.name} (without proposing): they will judge you…`)
                         }
                         disabled={busy || (pend && pend.replies >= 3) || (!pend && !kind && rel.closed === g.turn)}
                         className="flex-1 rounded bg-black/60 px-2 py-1 text-[12px] disabled:opacity-40"
@@ -399,7 +448,15 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
                         onClick={() => (pend ? doReply(pend) : kind ? doPropose() : doTalk())}
                         className="rounded bg-red-800 px-3 py-1 text-[12px] font-bold hover:bg-red-700 disabled:opacity-40"
                       >
-                        {busy ? '…' : pend ? 'Responder' : kind === 'romper' ? 'Romper el tratado' : kind ? 'Transmitir' : '🗣 Hablar'}
+                        {busy
+                          ? '…'
+                          : pend
+                            ? L('Responder', 'Reply')
+                            : kind === 'romper'
+                              ? L('Romper el tratado', 'Break treaty')
+                              : kind
+                                ? L('Transmitir', 'Transmit')
+                                : L('🗣 Hablar', '🗣 Talk')}
                       </button>
                     </div>
                   </div>
@@ -412,17 +469,20 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
         {tab === 'intercepciones' && (
           <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-4 text-[12px]">
             <div className="text-slate-400">
-              Las facciones también hablan entre ellas. Lees lo que capten tus socios comerciales y aliados; lo demás llega cifrado, y descifrarlo cuesta {DECIPHER_COST} 🔮 de conocimiento.
+              {L(
+                `Las facciones también hablan entre ellas. Lees lo que capten tus socios comerciales y aliados; lo demás llega cifrado, y descifrarlo cuesta ${DECIPHER_COST} 🔮 de conocimiento.`,
+                `Factions also talk among themselves. You can read whatever your trade partners and allies catch; everything else arrives encrypted, and decrypting it costs ${DECIPHER_COST} 🔮 research.`,
+              )}
             </div>
-            {!d.inter.length && <div className="text-slate-500">Nada captado todavía.</div>}
+            {!d.inter.length && <div className="text-slate-500">{L('Nada captado todavía.', 'Nothing intercepted yet.')}</div>}
             {[...d.inter].reverse().map((i) => {
               const idx = d.inter.indexOf(i);
               const ok = canRead(g, i);
               return (
                 <div key={idx} className="rounded-lg border border-white/10 p-2">
                   <div className="text-[11px] text-slate-400">
-                    turno {i.turn} · <span style={{ color: LEADER[i.a].color }}>{LEADER[i.a].name}</span> ↔ <span style={{ color: LEADER[i.b].color }}>{LEADER[i.b].name}</span>
-                    {ok && <> · {INTER_KIND[i.kind]}</>}
+                    {L('turno', 'turn')} {i.turn} · <span style={{ color: LEADER[i.a].color }}>{LEADER[i.a].name}</span> ↔ <span style={{ color: LEADER[i.b].color }}>{LEADER[i.b].name}</span>
+                    {ok && <> · {interKind(i.kind)}</>}
                   </div>
                   {i.text ? (
                     <div className="mt-1 whitespace-pre-line font-mono text-[11px] text-red-100">{i.text}</div>
@@ -438,7 +498,7 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
                       }}
                       className="mt-1 rounded border border-red-500/40 px-2 py-0.5 text-red-200 hover:bg-red-900/30 disabled:opacity-40"
                     >
-                      {busy ? '…' : ok ? '🎧 Escuchar' : `🔐 Descifrar (${DECIPHER_COST} 🔮)`}
+                      {busy ? '…' : ok ? L('🎧 Escuchar', '🎧 Listen') : L(`🔐 Descifrar (${DECIPHER_COST} 🔮)`, `🔐 Decrypt (${DECIPHER_COST} 🔮)`)}
                     </button>
                   )}
                 </div>
@@ -450,7 +510,10 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
         {tab === 'doctrinas' && (
           <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 text-[12px]">
             <div className="text-slate-400">
-              Cada vez que una facción sube de nivel tecnológico, su alto mando elige una doctrina pensando en cómo luchas tú. Sus naves la llevan a todas las batallas.
+              {L(
+                'Cada vez que una facción sube de nivel tecnológico, su alto mando elige una doctrina pensando en cómo luchas tú. Sus naves la llevan a todas las batallas.',
+                'Each time a faction raises its tech level, its high command picks a doctrine tailored against how you fight. Their ships carry it into every battle.',
+              )}
             </div>
             {RIVALS.map((f) => (
               <div key={f}>
@@ -462,12 +525,15 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
                     .filter((x) => x.fac === f)
                     .map((x, i) => (
                       <div key={i} className="ml-5 mt-1 rounded border border-white/10 p-1.5">
-                        <b>{x.name}</b> <span className="text-red-300">· {DOC[x.kind]}</span> <span className="text-slate-500">· turno {x.turn}</span>
+                        <b>{x.name}</b> <span className="text-red-300">· {DOC[x.kind]}</span>{' '}
+                        <span className="text-slate-500">
+                          · {L('turno', 'turn')} {x.turn}
+                        </span>
                         {x.text && <div className="italic text-slate-400">{x.text}</div>}
                       </div>
                     ))
                 ) : (
-                  <div className="ml-5 text-slate-500">Ninguna todavía.</div>
+                  <div className="ml-5 text-slate-500">{L('Ninguna todavía.', 'None yet.')}</div>
                 )}
               </div>
             ))}
@@ -477,3 +543,4 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
     </div>
   );
 }
+void getLang;

@@ -1,5 +1,6 @@
 // 📷 GALERÍA: todas las fotos del juego, las que ya existen y las que faltan, con contador por carpeta.
 import { useState } from 'react';
+import { L } from '../i18n';
 import { FOTO_KEYS, fotoPath, useFoto, type FotoDir } from './Foto';
 
 const base = import.meta.env.BASE_URL;
@@ -12,10 +13,10 @@ function Cell({ dir, k, onOpen, onState }: { dir: FotoDir; k: string; onOpen: (u
       <div className="truncate bg-black/70 px-1 text-[10px] text-emerald-300">✓ {k}</div>
     </button>
   ) : (
-    <div className="flex h-[118px] flex-col items-center justify-center rounded border border-dashed border-white/20 bg-black/40 px-1 text-center" title={`Pon la imagen en ${fotoPath(dir, k)}`}>
+    <div className="flex h-[118px] flex-col items-center justify-center rounded border border-dashed border-white/20 bg-black/40 px-1 text-center" title={L(`Pon la imagen en ${fotoPath(dir, k)}`, `Place image at ${fotoPath(dir, k)}`)}>
       <span className="text-[20px] opacity-40">📷</span>
       <span className="break-all text-[10px] text-slate-400">{k}</span>
-      <span className="text-[9px] text-slate-600">{url === undefined ? 'buscando…' : 'pendiente'}</span>
+      <span className="text-[9px] text-slate-600">{url === undefined ? L('buscando…', 'checking…') : L('pendiente', 'missing')}</span>
     </div>
   );
 }
@@ -30,7 +31,10 @@ export default function Galeria() {
   return (
     <div className="space-y-2">
       <div className="text-[12px] text-slate-400">
-        Llevas <b className="text-red-200">{have}</b> de {total} fotos. Las pendientes se ponen en <code>public/&lt;carpeta&gt;/&lt;clave&gt;.jpg</code> (o .png/.webp) y aparecen solas al recargar.
+        {L(
+          <>Llevas <b className="text-red-200">{have}</b> de {total} fotos. Las pendientes se ponen en <code>public/&lt;carpeta&gt;/&lt;clave&gt;.jpg</code> (o .png/.webp) y aparecen solas al recargar.</>,
+          <>You have <b className="text-red-200">{have}</b> of {total} photos. Missing ones go in <code>public/&lt;folder&gt;/&lt;key&gt;.jpg</code> (or .png/.webp) and appear on reload.</>,
+        )}
       </div>
       <div className="flex flex-wrap gap-1">
         {(Object.keys(FOTO_KEYS) as FotoDir[]).map((d) => (
@@ -42,7 +46,7 @@ export default function Galeria() {
           </button>
         ))}
       </div>
-      <div className="text-[11px] text-slate-500">Carpeta: public/{dir}/</div>
+      <div className="text-[11px] text-slate-500">{L('Carpeta', 'Folder')}: public/{dir}/</div>
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-7">
         {FOTO_KEYS[dir].keys.map((k) => (
           <Cell key={`${dir}/${k}`} dir={dir} k={k} onOpen={(u, kk) => setBig({ u, k: kk })} onState={onState} />

@@ -3,6 +3,7 @@
 // rutas. Cada ruta usada sube la Amenaza según su alarma. Los convoyes civiles solo zarpan si su Armada (escolta)
 // iguala el Nivel de Amenaza de la ruta. En la niebla vagan patrullas imperiales, t'au, orkas y piratas: solo las
 // ves con tus sistemas, tus flotas o tus sondas. Si te cazan, batalla naval simulada (naval.ts), que luego puedes ver.
+import { getLang, L } from '../../i18n';
 import { afterNaval, fleetTpl, podsOf, sumBags, tplById, tplCost, xenoEdge } from './taller';
 import { civilMult } from './politica';
 import { isSite, lg, pirateToll, supplyWant } from './logistica';
@@ -37,7 +38,9 @@ export interface ShipDef {
 }
 export const SHIPS: Record<ShipCls, ShipDef> = {
   carguero: {
-    name: 'Carguero',
+    get name() {
+      return L('Carguero', 'Freighter');
+    },
     kind: 'civil',
     yard: 1,
     cost: { ceramita: 12, oro: 4 },
@@ -47,10 +50,14 @@ export const SHIPS: Record<ShipCls, ShipDef> = {
     troops: 0,
     armada: 0,
     speed: 180,
-    text: 'Bodega pequeña, motores viejos. La sangre de la logística.',
+    get text() {
+      return L('Bodega pequeña, motores viejos. La sangre de la logística.', 'Small hold, aging engines. The lifeblood of logistics.');
+    },
   },
   granCarguero: {
-    name: 'Gran carguero',
+    get name() {
+      return L('Gran carguero', 'Heavy Freighter');
+    },
     kind: 'civil',
     yard: 2,
     cost: { ceramita: 25, adamantium: 4, oro: 8 },
@@ -60,10 +67,14 @@ export const SHIPS: Record<ShipCls, ShipDef> = {
     troops: 0,
     armada: 0,
     speed: 150,
-    text: 'Un vientre de hierro para tres convoyes.',
+    get text() {
+      return L('Un vientre de hierro para tres convoyes.', 'An iron belly built for three convoys.');
+    },
   },
   lanzadera: {
-    name: 'Lanzadera de asalto',
+    get name() {
+      return L('Lanzadera de asalto', 'Assault Lander');
+    },
     kind: 'transporte',
     yard: 1,
     cost: { ceramita: 10, armas: 4 },
@@ -73,10 +84,14 @@ export const SHIPS: Record<ShipCls, ShipDef> = {
     troops: 2,
     armada: 0,
     speed: 210,
-    text: 'Dos escuadras y un piloto suicida.',
+    get text() {
+      return L('Dos escuadras y un piloto suicida.', 'Two squads and a suicidal pilot.');
+    },
   },
   barcaza: {
-    name: 'Barcaza de desembarco',
+    get name() {
+      return L('Barcaza de desembarco', 'Landing Barge');
+    },
     kind: 'transporte',
     yard: 2,
     cost: { ceramita: 22, adamantium: 5, armas: 6 },
@@ -86,10 +101,14 @@ export const SHIPS: Record<ShipCls, ShipDef> = {
     troops: 5,
     armada: 1,
     speed: 160,
-    text: 'Cinco escuadras y torretas de defensa.',
+    get text() {
+      return L('Cinco escuadras y torretas de defensa.', 'Five squads and defense turrets.');
+    },
   },
   crucero: {
-    name: 'Crucero de asalto',
+    get name() {
+      return L('Crucero de asalto', 'Assault Cruiser');
+    },
     kind: 'transporte',
     yard: 3,
     cost: { ceramita: 40, adamantium: 12, armas: 10, diamantes: 4 },
@@ -99,10 +118,14 @@ export const SHIPS: Record<ShipCls, ShipDef> = {
     troops: 10,
     armada: 3,
     speed: 150,
-    text: 'Diez escuadras, cápsulas de abordaje y blindaje de verdad.',
+    get text() {
+      return L('Diez escuadras, cápsulas de abordaje y blindaje de verdad.', 'Ten squads, boarding pods, and real armor.');
+    },
   },
   corbeta: {
-    name: 'Corbeta',
+    get name() {
+      return L('Corbeta', 'Corvette');
+    },
     kind: 'combate',
     yard: 1,
     cost: { ceramita: 14, armas: 8, explosivos: 4 },
@@ -112,10 +135,14 @@ export const SHIPS: Record<ShipCls, ShipDef> = {
     troops: 0,
     armada: 2,
     speed: 240,
-    text: 'Rápida y barata: escolta de convoyes y caza de piratas.',
+    get text() {
+      return L('Rápida y barata: escolta de convoyes y caza de piratas.', 'Fast and cheap: convoy escort and pirate hunting.');
+    },
   },
   destructor: {
-    name: 'Destructor',
+    get name() {
+      return L('Destructor', 'Destroyer');
+    },
     kind: 'combate',
     yard: 2,
     cost: { ceramita: 30, adamantium: 8, armas: 14, explosivos: 6 },
@@ -125,10 +152,14 @@ export const SHIPS: Record<ShipCls, ShipDef> = {
     troops: 0,
     armada: 4,
     speed: 200,
-    text: 'Torpedos y baterías: el músculo de la flota.',
+    get text() {
+      return L('Torpedos y baterías: el músculo de la flota.', 'Torpedoes and batteries: the muscle of the fleet.');
+    },
   },
   cientifica: {
-    name: 'Nave científica',
+    get name() {
+      return L('Nave científica', 'Science Vessel');
+    },
     kind: 'civil',
     yard: 1,
     cost: { ceramita: 16, oro: 8, diamantes: 2 },
@@ -138,10 +169,14 @@ export const SHIPS: Record<ShipCls, ShipDef> = {
     troops: 0,
     armada: 0,
     speed: 200,
-    text: 'Augures, cogitadores y tripulantes que sueñan raro. Estudia anomalías: conocimiento y hallazgos.',
+    get text() {
+      return L('Augures, cogitadores y tripulantes que sueñan raro. Estudia anomalías: conocimiento y hallazgos.', 'Augurs, cogitators, and crews who dream strangely. Studies anomalies for lore and findings.');
+    },
   },
   fragata: {
-    name: 'Fragata',
+    get name() {
+      return L('Fragata', 'Frigate');
+    },
     kind: 'combate',
     yard: 3,
     cost: { ceramita: 55, adamantium: 16, armas: 20, explosivos: 10, diamantes: 6, materia: 4 },
@@ -151,10 +186,14 @@ export const SHIPS: Record<ShipCls, ShipDef> = {
     troops: 0,
     armada: 7,
     speed: 170,
-    text: 'Lleva cazas en su hangar. Se nota cuando llega.',
+    get text() {
+      return L('Lleva cazas en su hangar. Se nota cuando llega.', 'Carries fighters in its hangar. Its arrival is felt.');
+    },
   },
   fortaleza: {
-    name: 'Fortaleza móvil',
+    get name() {
+      return L('Fortaleza móvil', 'Mobile Fortress');
+    },
     kind: 'combate',
     yard: 3,
     cost: { ceramita: 120, adamantium: 40, armas: 50, explosivos: 25, diamantes: 15, materia: 12 },
@@ -164,10 +203,14 @@ export const SHIPS: Record<ShipCls, ShipDef> = {
     troops: 0,
     armada: 14,
     speed: 110,
-    text: 'Una ciudad blindada que cruza el vacío. Buque insignia: puede cargar una Bomba de Vacío Caótico.',
+    get text() {
+      return L('Una ciudad blindada que cruza el vacío. Buque insignia: puede cargar una Bomba de Vacío Caótico.', 'An armored city crossing the void. Flagship: can carry a Chaos Void Bomb.');
+    },
   },
   constructora: {
-    name: 'Nave de construcción',
+    get name() {
+      return L('Nave de construcción', 'Construction Ship');
+    },
     kind: 'civil',
     yard: 1,
     cost: { ceramita: 15, oro: 6 },
@@ -177,10 +220,14 @@ export const SHIPS: Record<ShipCls, ShipDef> = {
     troops: 0,
     armada: 0,
     speed: 160,
-    text: 'Grúas, drones y cuadrillas sindicadas. Sin ella no se levanta nada: cada una construye una obra a la vez en el sistema donde esté parada.',
+    get text() {
+      return L('Grúas, drones y cuadrillas sindicadas. Sin ella no se levanta nada: cada una construye una obra a la vez en el sistema donde esté parada.', 'Cranes, drones, and union crews. Nothing gets built without it: each builds one project at a time in its stationed system.');
+    },
   },
   colonia: {
-    name: 'Nave colonia',
+    get name() {
+      return L('Nave colonia', 'Colony Ship');
+    },
     kind: 'civil',
     yard: 1,
     cost: { ceramita: 30, alimentos: 20, agua: 20, oro: 10 },
@@ -190,7 +237,9 @@ export const SHIPS: Record<ShipCls, ShipDef> = {
     troops: 0,
     armada: 0,
     speed: 140,
-    text: 'Colonos, semillas y una asamblea en una lata. Llévala a un sistema libre vecino y pulsa Colonizar: se convierte en el nuevo mundo.',
+    get text() {
+      return L('Colonos, semillas y una asamblea en una lata. Llévala a un sistema libre vecino y pulsa Colonizar: se convierte en el nuevo mundo.', 'Colonists, seeds, and an assembly in a tin can. Fly it to a neighboring unclaimed system and press Colonize: it becomes the new world.');
+    },
   },
 };
 // todo a escala ×100 (costes, tripulación, bodegas)
@@ -203,9 +252,27 @@ for (const d of Object.values(SHIPS)) {
 export const una = (c: ShipCls) => (c === 'destructor' || c === 'crucero' || c === 'carguero' || c === 'granCarguero' ? 'un' : 'una');
 export const SHIP_ORDER: ShipCls[] = ['constructora', 'colonia', 'carguero', 'granCarguero', 'cientifica', 'lanzadera', 'barcaza', 'crucero', 'corbeta', 'destructor', 'fragata', 'fortaleza'];
 export const KIND_INFO: Record<ShipKind, { name: string; color: string; sign: string }> = {
-  civil: { name: 'Civil', color: '#facc15', sign: '📦' },
-  transporte: { name: 'Transporte', color: '#38bdf8', sign: '🛸' },
-  combate: { name: 'Combate', color: '#f87171', sign: '⚔' },
+  civil: {
+    get name() {
+      return L('Civil', 'Civilian');
+    },
+    color: '#facc15',
+    sign: '📦',
+  },
+  transporte: {
+    get name() {
+      return L('Transporte', 'Transport');
+    },
+    color: '#38bdf8',
+    sign: '🛸',
+  },
+  combate: {
+    get name() {
+      return L('Combate', 'Combat');
+    },
+    color: '#f87171',
+    sign: '⚔',
+  },
 };
 
 export const YARD_COST: Bag[] = [{}, { ceramita: 20, armas: 5 }, { ceramita: 40, adamantium: 10 }, { ceramita: 70, adamantium: 25, diamantes: 5 }].map((b) => x100(b));
@@ -311,7 +378,7 @@ export const troopCap = (f: Fleet) => {
 export const speedOf = (f: Fleet) => Math.round(Math.min(...each(f).map(([c]) => SHIPS[c].speed), 999) * (1 + 0.15 * (f.mods?.postquemadores ?? 0)) * speedMult());
 export const cargoOf = (f: Fleet) => Object.values(f.cargo).reduce((a, v) => a + (v ?? 0), 0);
 export const fleetKind = (f: Fleet): ShipKind => (cargoCap(f) ? 'civil' : troopCap(f) ? 'transporte' : 'combate');
-const PLURAL: Record<ShipCls, string> = {
+const PLURAL_ES: Record<ShipCls, string> = {
   carguero: 'cargueros',
   granCarguero: 'grandes cargueros',
   lanzadera: 'lanzaderas de asalto',
@@ -325,9 +392,23 @@ const PLURAL: Record<ShipCls, string> = {
   constructora: 'naves de construcción',
   colonia: 'naves colonia',
 };
+const PLURAL_EN: Record<ShipCls, string> = {
+  carguero: 'freighters',
+  granCarguero: 'heavy freighters',
+  lanzadera: 'assault landers',
+  barcaza: 'landing barges',
+  crucero: 'assault cruisers',
+  corbeta: 'corvettes',
+  destructor: 'destroyers',
+  fragata: 'frigates',
+  cientifica: 'science vessels',
+  fortaleza: 'mobile fortresses',
+  constructora: 'construction ships',
+  colonia: 'colony ships',
+};
 export const fleetText = (f: Fleet) =>
   each(f)
-    .map(([c, n]) => `${n} ${n > 1 ? PLURAL[c] : SHIPS[c].name.toLowerCase()}`)
+    .map(([c, n]) => `${n} ${n > 1 ? (getLang() === 'en' ? PLURAL_EN[c] : PLURAL_ES[c]) : SHIPS[c].name.toLowerCase()}`)
     .join(', ');
 export const fleetById = (g: GState, id: string) => fl(g).fleets.find((f) => f.id === id);
 
@@ -395,17 +476,17 @@ export function yardSite(g: GState, sys: string): string | null {
 }
 export const yardLvl = (g: GState, sys: string) => fl(g).yards[sys]?.lvl ?? 0;
 export function yardBlock(g: GState, sys: string): string | null {
-  if (ownerOf(g, sys) !== 'anarquia') return 'El sistema no es tuyo.';
-  if (!yardSite(g, sys)) return 'Necesita un mundo forja, volcánico o minero, o un cinturón de asteroides rico.';
+  if (ownerOf(g, sys) !== 'anarquia') return L('El sistema no es tuyo.', 'This system is not yours.');
+  if (!yardSite(g, sys)) return L('Necesita un mundo forja, volcánico o minero, o un cinturón de asteroides rico.', 'Requires a forge, volcanic, or mining world, or a rich asteroid belt.');
   const lvl = yardLvl(g, sys) + 1;
-  if (lvl > 3) return 'El astillero ya está al máximo.';
-  if (eco(g).labor < YARD_LABOR[lvl]) return `Necesitas ${YARD_LABOR[lvl]} de mano de obra libre.`;
+  if (lvl > 3) return L('El astillero ya está al máximo.', 'Shipyard is already at max level.');
+  if (eco(g).labor < YARD_LABOR[lvl]) return L(`Necesitas ${YARD_LABOR[lvl]} de mano de obra libre.`, `You need ${YARD_LABOR[lvl]} free labor.`);
   if (!canPayAt(g, sys, YARD_COST[lvl])) return lackAt(g, sys, YARD_COST[lvl]);
   return null;
 }
 export function buildYard(sys: string): string | null {
   const g = gstate();
-  if (!g) return 'No hay cruzada.';
+  if (!g) return L('No hay cruzada.', 'No active crusade.');
   const why = yardBlock(g, sys);
   if (why) return why;
   const lvl = yardLvl(g, sys) + 1;
@@ -413,16 +494,22 @@ export function buildYard(sys: string): string | null {
   eco(g).labor -= YARD_LABOR[lvl];
   const y = (fl(g).yards[sys] ??= { lvl: 0, queue: [] });
   y.lvl = lvl;
-  log(g, 'flota', `⚓ Astillero de ${galaxy(g).byId[sys].name} ${lvl > 1 ? `ampliado a nivel ${lvl}` : 'construido'}.`);
+  log(
+    g,
+    'flota',
+    lvl > 1
+      ? L(`⚓ Astillero de ${galaxy(g).byId[sys].name} ampliado a nivel ${lvl}.`, `⚓ Shipyard at ${galaxy(g).byId[sys].name} upgraded to level ${lvl}.`)
+      : L(`⚓ Astillero de ${galaxy(g).byId[sys].name} construido.`, `⚓ Shipyard built at ${galaxy(g).byId[sys].name}.`),
+  );
   save();
   return null;
 }
 export function shipBlock(g: GState, sys: string, cls: ShipCls): string | null {
   const d = SHIPS[cls];
   const y = fl(g).yards[sys];
-  if (!y || y.lvl < d.yard) return `Necesita un astillero de nivel ${d.yard}.`;
-  if (y.queue.length >= yardQueueMax(y.lvl)) return `La cola del astillero está llena (${yardQueueMax(y.lvl)}): amplía el astillero para más gradas.`;
-  if (eco(g).labor < d.labor) return `Necesitas ${d.labor} de mano de obra para la tripulación.`;
+  if (!y || y.lvl < d.yard) return L(`Necesita un astillero de nivel ${d.yard}.`, `Requires a level ${d.yard} shipyard.`);
+  if (y.queue.length >= yardQueueMax(y.lvl)) return L(`La cola del astillero está llena (${yardQueueMax(y.lvl)}): amplía el astillero para más gradas.`, `Shipyard queue is full (${yardQueueMax(y.lvl)}): upgrade the shipyard for more slipways.`);
+  if (eco(g).labor < d.labor) return L(`Necesitas ${d.labor} de mano de obra para la tripulación.`, `You need ${d.labor} labor for the crew.`);
   if (!canPayAt(g, sys, shipCost(cls))) return lackAt(g, sys, shipCost(cls));
   return null;
 }
@@ -439,7 +526,7 @@ export function moveYard(sys: string, i: number, dir: -1 | 1): void {
 }
 export function orderShip(sys: string, cls: ShipCls, tplId?: string): string | null {
   const g = gstate();
-  if (!g) return 'No hay cruzada.';
+  if (!g) return L('No hay cruzada.', 'No active crusade.');
   const why = shipBlock(g, sys, cls);
   if (why) return why;
   const t = tplById(g, tplId);
@@ -507,12 +594,12 @@ export function seedFleets(g: GState) {
 // ───────── órdenes ─────────
 export function moveFleet(id: string, to: string): string | null {
   const g = gstate();
-  if (!g) return 'No hay cruzada.';
+  if (!g) return L('No hay cruzada.', 'No active crusade.');
   const f = fleetById(g, id);
-  if (!f) return 'Esa flota ya no existe.';
-  if (f.prog) return 'Está en mitad de una ruta: espera a que llegue al siguiente sistema.';
+  if (!f) return L('Esa flota ya no existe.', 'That fleet no longer exists.');
+  if (f.prog) return L('Está en mitad de una ruta: espera a que llegue al siguiente sistema.', 'Fleet is mid-lane: wait until it reaches the next system.');
   const p = pathFor(g, f, to);
-  if (!p) return 'No hay ruta hasta allí.';
+  if (!p) return L('No hay ruta hasta allí.', 'No route to that destination.');
   f.path = p;
   f.convoy = undefined;
   f.wait = undefined;
@@ -561,15 +648,15 @@ export function etaTurns(g: GState, f: Fleet, path: string[] = f.path): number {
 /** Convoy: va y viene entre un sector tuyo y Roca Negra; en cada extremo carga lo que sobra y el otro necesita (automático). */
 export function setConvoy(id: string, a: string, b_?: string): string | null {
   const g = gstate();
-  if (!g) return 'No hay cruzada.';
+  if (!g) return L('No hay cruzada.', 'No active crusade.');
   const f = fleetById(g, id);
-  if (!f) return 'Esa flota ya no existe.';
-  if (!cargoCap(f)) return 'Hace falta al menos un carguero.';
-  if (ownerOf(g, a) !== 'anarquia' && !isSite(g, a)) return 'El otro extremo del convoy tiene que ser un sector tuyo, una atalaya o un puesto avanzado.';
+  if (!f) return L('Esa flota ya no existe.', 'That fleet no longer exists.');
+  if (!cargoCap(f)) return L('Hace falta al menos un carguero.', 'At least one freighter is required.');
+  if (ownerOf(g, a) !== 'anarquia' && !isSite(g, a)) return L('El otro extremo del convoy tiene que ser un sector tuyo, una atalaya o un puesto avanzado.', 'The other end of the convoy must be one of your sectors, a watchtower, or an outpost.');
   const b = b_ ?? galaxy(g).home;
-  if (ownerOf(g, b) !== 'anarquia' && !isSite(g, b)) return 'Los dos extremos del convoy tienen que ser sectores tuyos, atalayas o puestos.';
-  if (a === b) return 'Elige dos sectores distintos.';
-  if (!pathFor(g, f, a) && f.at !== a) return 'No hay ruta hasta el primer extremo.';
+  if (ownerOf(g, b) !== 'anarquia' && !isSite(g, b)) return L('Los dos extremos del convoy tienen que ser sectores tuyos, atalayas o puestos.', 'Both ends of the convoy must be your sectors, watchtowers, or outposts.');
+  if (a === b) return L('Elige dos sectores distintos.', 'Choose two different sectors.');
+  if (!pathFor(g, f, a) && f.at !== a) return L('No hay ruta hasta el primer extremo.', 'No route to the first endpoint.');
   f.convoy = { a, b };
   f.wait = undefined;
   if (!f.prog) f.path = pathFor(g, f, a) ?? [];
@@ -595,15 +682,19 @@ export function stopFleet(id: string) {
 }
 export function mergeFleets(into: string, from: string): string | null {
   const g = gstate();
-  if (!g) return 'No hay cruzada.';
+  if (!g) return L('No hay cruzada.', 'No active crusade.');
   const a = fleetById(g, into);
   const b = fleetById(g, from);
-  if (!a || !b || a.at !== b.at || a.prog || b.prog) return 'Tienen que estar en el mismo sistema.';
-  if (a === b) return 'Es la misma flota.';
-  if (a.legion && b.legion) return 'Las dos llevan una legión: desembarca una antes de unirlas.';
-  if ((a.merc ?? 0) !== (b.merc ?? 0)) return 'Los mercenarios piratas navegan aparte: no se mezclan con tus tripulaciones.';
+  if (!a || !b || a.at !== b.at || a.prog || b.prog) return L('Tienen que estar en el mismo sistema.', 'They must be stationed in the same system.');
+  if (a === b) return L('Es la misma flota.', 'That is the same fleet.');
+  if (a.legion && b.legion) return L('Las dos llevan una legión: desembarca una antes de unirlas.', 'Both carry a legion: disembark one before merging.');
+  if ((a.merc ?? 0) !== (b.merc ?? 0)) return L('Los mercenarios piratas navegan aparte: no se mezclan con tus tripulaciones.', 'Pirate mercenaries sail apart: they do not mix with your crews.');
   for (const [c] of each(b))
-    if ((a.ships[c] ?? 0) > 0 && (a.tpl?.[c] ?? '') !== (b.tpl?.[c] ?? '')) return `Sus ${SHIPS[c].name.toLowerCase()} llevan plantillas distintas: reacondiciónalas igual en un astillero antes.`;
+    if ((a.ships[c] ?? 0) > 0 && (a.tpl?.[c] ?? '') !== (b.tpl?.[c] ?? ''))
+      return L(
+        `Sus ${SHIPS[c].name.toLowerCase()} llevan plantillas distintas: reacondiciónalas igual en un astillero antes.`,
+        `Their ${SHIPS[c].name.toLowerCase()} use different templates: refit them identically at a shipyard first.`,
+      );
   const [na, nb] = [shipCount(a), shipCount(b)];
   // cascos: media ponderada; plantillas y legión pasan a la flota que queda
   if ((a.hull ?? 100) < 100 || (b.hull ?? 100) < 100) a.hull = Math.round(((a.hull ?? 100) * na + (b.hull ?? 100) * nb) / Math.max(1, na + nb));
@@ -634,18 +725,18 @@ export function mergeFleets(into: string, from: string): string | null {
 /** Reúne en una sola flota todas las tuyas paradas en un sistema (la mayor se queda el nombre). */
 export function formFleet(sys: string): string | null {
   const g = gstate();
-  if (!g) return 'No hay cruzada.';
+  if (!g) return L('No hay cruzada.', 'No active crusade.');
   const here = fl(g)
     .fleets.filter((f) => f.at === sys && !f.prog && shipCount(f))
     .sort((x, y) => SHIP_RANK.indexOf(flagship(x)) - SHIP_RANK.indexOf(flagship(y)) || shipCount(y) - shipCount(x));
-  if (here.length < 2) return 'Necesitas al menos dos flotas paradas aquí.';
+  if (here.length < 2) return L('Necesitas al menos dos flotas paradas aquí.', 'You need at least two fleets stationed here.');
   const [head, ...rest] = here;
   const left: string[] = [];
   for (const f of rest) {
     const why = mergeFleets(head.id, f.id);
     if (why) left.push(`${f.name} (${why})`);
   }
-  return left.length ? `Unidas en ${head.name}, salvo: ${left.join(' · ')}` : null;
+  return left.length ? L(`Unidas en ${head.name}, salvo: ${left.join(' · ')}`, `Merged into ${head.name}, except: ${left.join(' · ')}`) : null;
 }
 /** Rango de las naves (de más a menos): la de mayor rango da la foto e identidad a la flota. */
 export const SHIP_RANK: ShipCls[] = ['fortaleza', 'crucero', 'fragata', 'destructor', 'corbeta', 'barcaza', 'lanzadera', 'granCarguero', 'colonia', 'cientifica', 'constructora', 'carguero'];
@@ -662,16 +753,16 @@ export function splitFleet(id: string, cls: ShipCls, n?: number): string | null 
 export function splitShips(id: string, pick: Partial<Record<ShipCls, number>>): string | null {
   const g = gstate();
   const f = g && fleetById(g, id);
-  if (!g || !f) return 'Esa flota ya no existe.';
-  if (f.prog) return 'Espera a que llegue a un sistema.';
+  if (!g || !f) return L('Esa flota ya no existe.', 'That fleet no longer exists.');
+  if (f.prog) return L('Espera a que llegue a un sistema.', 'Wait until it arrives at a system.');
   const take: Partial<Record<ShipCls, number>> = {};
   let n = 0;
   for (const [c, v] of Object.entries(pick) as [ShipCls, number | undefined][]) {
     const k = Math.max(0, Math.min(f.ships[c] ?? 0, Math.floor(v ?? 0)));
     if (k) ((take[c] = k), (n += k));
   }
-  if (!n) return 'No has elegido ninguna nave.';
-  if (n >= shipCount(f)) return 'Esas son todas las naves de la flota: no queda nada que separar.';
+  if (!n) return L('No has elegido ninguna nave.', 'You have not selected any ship.');
+  if (n >= shipCount(f)) return L('Esas son todas las naves de la flota: no queda nada que separar.', 'Those are all the ships in the fleet: nothing left to split.');
   for (const [c, k] of Object.entries(take) as [ShipCls, number][]) {
     f.ships[c] = (f.ships[c] ?? 0) - k;
     if (!f.ships[c]) delete f.ships[c];
@@ -708,26 +799,26 @@ export function splitShips(id: string, pick: Partial<Record<ShipCls, number>>): 
 /** Une en una sola flota un conjunto concreto de flotas paradas en el mismo sistema (la de mayor rango la encabeza). */
 export function formFrom(ids: string[]): string | null {
   const g = gstate();
-  if (!g) return 'No hay cruzada.';
+  if (!g) return L('No hay cruzada.', 'No active crusade.');
   const fs = ids.map((id) => fleetById(g, id)).filter((f): f is Fleet => !!f);
-  if (fs.length < 2) return 'Elige al menos dos flotas (Ctrl + clic).';
-  if (fs.some((f) => f.prog || f.at !== fs[0].at)) return 'Tienen que estar todas paradas en el mismo sistema.';
+  if (fs.length < 2) return L('Elige al menos dos flotas (Ctrl + clic).', 'Select at least two fleets (Ctrl + click).');
+  if (fs.some((f) => f.prog || f.at !== fs[0].at)) return L('Tienen que estar todas paradas en el mismo sistema.', 'All selected fleets must be stationed in the same system.');
   const [head, ...rest] = [...fs].sort((x, y) => SHIP_RANK.indexOf(flagship(x)) - SHIP_RANK.indexOf(flagship(y)) || shipCount(y) - shipCount(x));
   const left: string[] = [];
   for (const f of rest) {
     const why = mergeFleets(head.id, f.id);
     if (why) left.push(`${f.name} (${why})`);
   }
-  return left.length ? `Unidas en ${head.name}, salvo: ${left.join(' · ')}` : null;
+  return left.length ? L(`Unidas en ${head.name}, salvo: ${left.join(' · ')}`, `Merged into ${head.name}, except: ${left.join(' · ')}`) : null;
 }
 export function recruitBlock(g: GState): string | null {
-  if (eco(g).labor < TROOP_LABOR) return `Necesitas ${TROOP_LABOR} de mano de obra.`;
-  if (!canPay(g, troopCost())) return `Necesitas ${bagText(troopCost())}.`;
+  if (eco(g).labor < TROOP_LABOR) return L(`Necesitas ${TROOP_LABOR} de mano de obra.`, `You need ${TROOP_LABOR} labor.`);
+  if (!canPay(g, troopCost())) return L(`Necesitas ${bagText(troopCost())}.`, `You need ${bagText(troopCost())}.`);
   return null;
 }
 export function recruit(): string | null {
   const g = gstate();
-  if (!g) return 'No hay cruzada.';
+  if (!g) return L('No hay cruzada.', 'No active crusade.');
   const why = recruitBlock(g);
   if (why) return why;
   pay(g, troopCost());
@@ -740,12 +831,12 @@ export function recruit(): string | null {
 export function embark(id: string, on: boolean): string | null {
   const g = gstate();
   const f = g && fleetById(g, id);
-  if (!g || !f) return 'Esa flota ya no existe.';
-  if (f.at !== galaxy(g).home || f.prog) return 'Solo en Roca Negra.';
+  if (!g || !f) return L('Esa flota ya no existe.', 'That fleet no longer exists.');
+  if (f.at !== galaxy(g).home || f.prog) return L('Solo en Roca Negra.', 'Only at Black Rock.');
   const s = fl(g);
   if (on) {
     const n = Math.min(s.troops, troopCap(f) - f.troops);
-    if (!n) return s.troops ? 'Las bodegas van llenas.' : 'No hay escuadras en Roca Negra: recluta.';
+    if (!n) return s.troops ? L('Las bodegas van llenas.', 'Troop bays are full.') : L('No hay escuadras en Roca Negra: recluta.', 'No squads at Black Rock: recruit some.');
     f.troops += n;
     s.troops -= n;
   } else {
@@ -766,13 +857,25 @@ function hash(s: string) {
 const turnRng = (g: GState, salt: string) => rng((g.seed ^ Math.imul(g.turn, 7919) ^ hash(salt)) >>> 0);
 const PATROL_STR: Record<Patrol['fac'], [number, number]> = { imperio: [3, 6], tau: [3, 5], orkos: [2, 7], piratas: [1, 4], anarquia: [0, 0], libre: [1, 4], llama: [0, 0] };
 export const PATROL_NAME: Record<Patrol['fac'], string> = {
-  imperio: 'Patrulla de la Armada',
-  tau: 'Escuadrilla de la Flota Aérea',
-  orkos: 'Chatarreroz orkoz',
-  piratas: 'Piratas',
+  get imperio() {
+    return L('Patrulla de la Armada', 'Navy Patrol');
+  },
+  get tau() {
+    return L('Escuadrilla de la Flota Aérea', 'Air Caste Squadron');
+  },
+  get orkos() {
+    return L('Chatarreroz orkoz', 'Ork Freebooterz');
+  },
+  get piratas() {
+    return L('Piratas', 'Pirates');
+  },
   anarquia: '',
-  libre: 'Piratas',
-  llama: 'Hueste de la Llama Negra',
+  get libre() {
+    return L('Piratas', 'Pirates');
+  },
+  get llama() {
+    return L('Hueste de la Llama Negra', 'Black Flame Host');
+  },
 };
 export const PATROL_COLOR: Record<Patrol['fac'], string> = { imperio: '#E2B865', tau: '#38bdf8', orkos: '#84cc16', piratas: '#c084fc', anarquia: '#ef4444', libre: '#c084fc', llama: '#f97316' };
 const homeTurf = (g: GState, p: Patrol, sys: string) => (p.fac === 'piratas' ? galaxy(g).byId[sys].region === 'muerta' && ownerOf(g, sys) === 'libre' : ownerOf(g, sys) === p.fac);
@@ -885,8 +988,20 @@ export function fleetsTurn(g: GState): string[] {
       // cada nave botada sale sola, como flota propia: tú decides después a qué flota se une (Formar flota / unir)
       const nf = newFleet(g, sys, { [b.cls]: 1 });
       if (b.tpl) nf.tpl = { [b.cls]: b.tpl };
-      notes.push(`⚓ Botad${una(b.cls) === 'un' ? 'o' : 'a'} ${una(b.cls)} ${SHIPS[b.cls].name.toLowerCase()} en ${gal.byId[sys].name}: la flota ${nf.name} espera tus órdenes.`);
-      log(g, 'flota', `⚓ Botad${una(b.cls) === 'un' ? 'o' : 'a'} ${una(b.cls)} ${SHIPS[b.cls].name.toLowerCase()} en ${gal.byId[sys].name}.`);
+      notes.push(
+        L(
+          `⚓ Botad${una(b.cls) === 'un' ? 'o' : 'a'} ${una(b.cls)} ${SHIPS[b.cls].name.toLowerCase()} en ${gal.byId[sys].name}: la flota ${nf.name} espera tus órdenes.`,
+          `⚓ Launched a ${SHIPS[b.cls].name.toLowerCase()} at ${gal.byId[sys].name}: fleet ${nf.name} awaits your orders.`,
+        ),
+      );
+      log(
+        g,
+        'flota',
+        L(
+          `⚓ Botad${una(b.cls) === 'un' ? 'o' : 'a'} ${una(b.cls)} ${SHIPS[b.cls].name.toLowerCase()} en ${gal.byId[sys].name}.`,
+          `⚓ Launched a ${SHIPS[b.cls].name.toLowerCase()} at ${gal.byId[sys].name}.`,
+        ),
+      );
     }
     y.queue = y.queue.filter((x) => x.left > 0);
   }
@@ -915,7 +1030,13 @@ export function fleetsTurn(g: GState): string[] {
         }
       f.cargo = {};
       f.sup = {};
-      if (Object.values(got).some((v) => v)) notes.push(`📦 El convoy ${f.name} descarga ${bagText(got)} en ${gal.byId[here].name}.${lost ? ` No caben ${fmt(lost)}: faltan silos.` : ''}`);
+      if (Object.values(got).some((v) => v))
+        notes.push(
+          L(
+            `📦 El convoy ${f.name} descarga ${bagText(got)} en ${gal.byId[here].name}.${lost ? ` No caben ${fmt(lost)}: faltan silos.` : ''}`,
+            `📦 Convoy ${f.name} unloads ${bagText(got)} at ${gal.byId[here].name}.${lost ? ` ${fmt(lost)} lost: not enough silos.` : ''}`,
+          ),
+        );
       // carga lo que aquí sobra y allí hace falta, repartiendo la bodega en proporción
       const plan: Bag = {};
       for (const k of GRES) {
@@ -944,7 +1065,10 @@ export function fleetsTurn(g: GState): string[] {
       }
       // los convoyes zarpan solos por rutas tranquilas (Amenaza 3 o menos, con algo de riesgo); por las peligrosas, solo con escolta
       if (!f.prog && f.convoy && cargoCap(f) > 0 && l.danger > Math.max(SAFE_DANGER, armada(f))) {
-        f.wait = `Amenaza ${l.danger} en la ruta a ${gal.byId[f.path[0]].name} y solo ${armada(f)} de Armada: los cargueros no zarpan sin escolta. Únele naves de combate.`;
+        f.wait = L(
+          `Amenaza ${l.danger} en la ruta a ${gal.byId[f.path[0]].name} y solo ${armada(f)} de Armada: los cargueros no zarpan sin escolta. Únele naves de combate.`,
+          `Threat ${l.danger} on the lane to ${gal.byId[f.path[0]].name} with only ${armada(f)} Fleet Power: freighters won't sail unescorted. Merge combat ships in.`,
+        );
         break;
       }
       const c = laneCost(g, f, l);
@@ -963,7 +1087,12 @@ export function fleetsTurn(g: GState): string[] {
       const risk = Math.max(0, (pirateSafe(g, f) ? l.danger / 2 : l.danger) - armada(f)) * 0.04;
       if (risk && r() < risk) {
         const lost = loseShips(f, 1, r);
-        notes.push(`☠ La flota ${f.name} sufre la ruta a ${gal.byId[f.at].name}: pierde ${lost.join(', ') || 'parte de la carga'}.`);
+        notes.push(
+          L(
+            `☠ La flota ${f.name} sufre la ruta a ${gal.byId[f.at].name}: pierde ${lost.join(', ') || 'parte de la carga'}.`,
+            `☠ Fleet ${f.name} takes losses on the lane to ${gal.byId[f.at].name}: lost ${lost.join(', ') || 'part of its cargo'}.`,
+          ),
+        );
       }
       if (!f.path.length) convoyStep();
     }
@@ -974,12 +1103,18 @@ export function fleetsTurn(g: GState): string[] {
     const lone = Object.entries(eco(g).stock).filter(
       ([id, b]) => id !== gal.home && ownerOf(g, id) === 'anarquia' && !hasColony(g, id) && !served.has(id) && Object.values(b).some((v) => (v ?? 0) > 5 * ECO),
     );
-    if (lone.length) notes.push(`📦 ${lone.map(([id]) => gal.byId[id].name).join(', ')} acumula${lone.length > 1 ? 'n' : ''} recursos sin convoy que los traiga.`);
+    if (lone.length)
+      notes.push(
+        L(
+          `📦 ${lone.map(([id]) => gal.byId[id].name).join(', ')} acumula${lone.length > 1 ? 'n' : ''} recursos sin convoy que los traiga.`,
+          `📦 ${lone.map(([id]) => gal.byId[id].name).join(', ')} ${lone.length > 1 ? 'are' : 'is'} stockpiling resources with no convoy to haul them.`,
+        ),
+      );
   }
   // Amenaza: sube con lo que se mueve a la vista, baja sola poco a poco
   alarm = Math.round(alarm * alarmMult(g));
   g.threat = Math.max(0, g.threat + alarm - threatDecay());
-  if (alarm >= 4) notes.push(`🚨 Tus movimientos por rutas vigiladas suben la Amenaza en ${alarm}.`);
+  if (alarm >= 4) notes.push(L(`🚨 Tus movimientos por rutas vigiladas suben la Amenaza en ${alarm}.`, `🚨 Moving through patrolled lanes raises Threat by ${alarm}.`));
   // patrullas y encuentros: batalla naval simulada
   movePatrols(g);
   for (const f of s.fleets) {
@@ -1002,21 +1137,34 @@ export function fleetsTurn(g: GState): string[] {
         const who = FAC_NAME[p.fac as keyof typeof FAC_NAME] ?? PATROL_NAME[p.fac];
         if (p.civil === 'colonia') {
           f.ships.colonia = (f.ships.colonia ?? 0) + 1;
-          notes.push(`🚩 La flota ${f.name} aborda una nave colonia (${who}) sin escolta en ${gal.byId[f.at].name}: los colonos se rinden y la nave pasa a la causa.`);
+          notes.push(
+            L(
+              `🚩 La flota ${f.name} aborda una nave colonia (${who}) sin escolta en ${gal.byId[f.at].name}: los colonos se rinden y la nave pasa a la causa.`,
+              `🚩 Fleet ${f.name} boards an unescorted ${who} colony ship at ${gal.byId[f.at].name}: the colonists surrender and the ship joins the cause.`,
+            ),
+          );
         } else {
           const loot = civilLoot(p);
           for (const [k, v] of Object.entries(loot)) g.res[k as GRes] = (g.res[k as GRes] ?? 0) + (v ?? 0);
           f.ships.carguero = (f.ships.carguero ?? 0) + 1;
-          notes.push(`📦 La flota ${f.name} aborda un convoy (${who}) sin escolta en ${gal.byId[f.at].name}: el carguero pasa a la causa y saqueas ${bagText(loot) || 'sus bodegas vacías'}.`);
+          notes.push(
+            L(
+              `📦 La flota ${f.name} aborda un convoy (${who}) sin escolta en ${gal.byId[f.at].name}: el carguero pasa a la causa y saqueas ${bagText(loot) || 'sus bodegas vacías'}.`,
+              `📦 Fleet ${f.name} boards an unescorted ${who} convoy at ${gal.byId[f.at].name}: the freighter joins the cause and you plunder ${bagText(loot) || 'its empty holds'}.`,
+            ),
+          );
         }
-        log(g, 'flota', `${p.civil === 'colonia' ? '🚩 Nave colonia' : '📦 Convoy'} rival abordado en ${gal.byId[f.at].name}.`);
+        log(g, 'flota', L(`${p.civil === 'colonia' ? '🚩 Nave colonia' : '📦 Convoy'} rival abordado en ${gal.byId[f.at].name}.`, `Rival ${p.civil === 'colonia' ? '🚩 colony ship' : '📦 convoy'} boarded at ${gal.byId[f.at].name}.`));
         continue;
       }
       // una flota con tropas y superioridad traba a los piratas en vez de hundirlos: un turno para ordenar el abordaje
       if (isPirate(p) && f.troops > 0 && armada(f) >= pirateBoardNeed(f, p.str) && p.held?.f !== f.id) {
         p.held = { f: f.id, turn: g.turn };
         notes.push(
-          `🪝 ${f.name} traba a los piratas (fuerza ${p.str}) en ${gal.byId[f.at].name}: ábrela y pulsa «Abordar» para quedarte su nave. Si no, al acabar el turno los hundirá en combate naval.`,
+          L(
+            `🪝 ${f.name} traba a los piratas (fuerza ${p.str}) en ${gal.byId[f.at].name}: ábrela y pulsa «Abordar» para quedarte su nave. Si no, al acabar el turno los hundirá en combate naval.`,
+            `🪝 ${f.name} pins down pirates (strength ${p.str}) at ${gal.byId[f.at].name}: open the fleet and press “Board” to seize their ship. Otherwise it will sink them in naval combat at turn end.`,
+          ),
         );
         continue;
       }
@@ -1046,7 +1194,7 @@ export function fleetsTurn(g: GState): string[] {
     const own = ownerOf(g, f.at);
     if (shipCount(f) && HOSTILE.includes(own) && !atPeace(own, g) && orbitalDefense(g, f.at) > 0 && (s.orbit?.[f.at] ?? -9) < g.turn - 1 && armada(f) > 0) {
       notes.push(
-        ...navalBattle(g, f, `Defensas orbitales de ${gal.byId[f.at].name}`, 'defensa', orbitalDefense(g, f.at), (res) => {
+        ...navalBattle(g, f, L(`Defensas orbitales de ${gal.byId[f.at].name}`, `Orbital defenses of ${gal.byId[f.at].name}`), 'defensa', orbitalDefense(g, f.at), (res) => {
           if (res.winner === 'P') {
             (s.orbit ??= {})[f.at] = g.turn;
             g.threat += 2;
@@ -1056,7 +1204,7 @@ export function fleetsTurn(g: GState): string[] {
     }
   }
   const gone = s.fleets.filter((f) => !shipCount(f));
-  for (const f of gone) notes.push(`✝ La flota ${f.name} ha sido aniquilada.`);
+  for (const f of gone) notes.push(L(`✝ La flota ${f.name} ha sido aniquilada.`, `✝ Fleet ${f.name} has been wiped out.`));
   s.fleets = s.fleets.filter((f) => shipCount(f));
   // nuevas patrullas: los imperios reponen sus pérdidas despacio; los piratas renacen en la zona muerta
   if (g.turn % 12 === 0) {
@@ -1072,7 +1220,7 @@ export function fleetsTurn(g: GState): string[] {
       }
     }
     s.patrols.push(...extra);
-    if (s.patrols.length > before) log(g, 'imperio', 'Llegan refuerzos a las patrullas de la galaxia.');
+    if (s.patrols.length > before) log(g, 'imperio', L('Llegan refuerzos a las patrullas de la galaxia.', 'Reinforcements arrive for patrols across the galaxy.'));
   }
   return notes;
 }
@@ -1138,9 +1286,17 @@ function navalBattle(g: GState, f: Fleet, name: string, fac: EnemyFac, str: numb
   const after = navalRank(f.xp);
   apply(result);
   const out = [
-    `${result.winner === 'P' ? '⚓ Victoria naval' : '💀 Derrota naval'} en ${rec.where}: ${f.name} contra ${name}${lostText.length ? ` · pierdes ${lostText.join(', ')}` : ' · sin bajas'}.`,
+    L(
+      `${result.winner === 'P' ? '⚓ Victoria naval' : '💀 Derrota naval'} en ${rec.where}: ${f.name} contra ${name}${lostText.length ? ` · pierdes ${lostText.join(', ')}` : ' · sin bajas'}.`,
+      `${result.winner === 'P' ? '⚓ Naval victory' : '💀 Naval defeat'} at ${rec.where}: ${f.name} vs ${name}${lostText.length ? ` · lost ${lostText.join(', ')}` : ' · no losses'}.`,
+    ),
   ];
-  if (after > before) out.push(after === 4 ? `🌟 La flota ${f.name} es ya LEGENDARIA: «${f.name}, ${epithet(f.id)}».` : `⬆ La flota ${f.name} asciende a ${NAVAL_RANKS[after]}.`);
+  if (after > before)
+    out.push(
+      after === 4
+        ? L(`🌟 La flota ${f.name} es ya LEGENDARIA: «${f.name}, ${epithet(f.id)}».`, `🌟 Fleet ${f.name} is now LEGENDARY: “${f.name}, ${epithet(f.id)}”.`)
+        : L(`⬆ La flota ${f.name} asciende a ${NAVAL_RANKS[after]}.`, `⬆ Fleet ${f.name} is promoted to ${NAVAL_RANKS[after]}.`),
+    );
   log(g, 'flota', out[0]);
   return out;
 }
@@ -1151,26 +1307,26 @@ export const energyCap = (f: Fleet) => each(f).reduce((a, [c, n]) => a + (HULLS[
 export const energyUse = (f: Fleet, mods = f.mods ?? {}) => Object.entries(mods).reduce((a, [k, lvl]) => a + MODS[k as ModKind].energy * (lvl ?? 0) * shipCount(f), 0);
 export const modCost = (f: Fleet, k: ModKind): Bag => Object.fromEntries(Object.entries(MODS[k].cost).map(([r_, v]) => [r_, (v ?? 0) * ECO * shipCount(f) * ((f.mods?.[k] ?? 0) + 1)])) as Bag;
 export function modBlock(g: GState, f: Fleet, k: ModKind): string | null {
-  if (f.prog || !fl(g).yards[f.at] || ownerOf(g, f.at) !== 'anarquia') return 'Solo en un astillero tuyo.';
+  if (f.prog || !fl(g).yards[f.at] || ownerOf(g, f.at) !== 'anarquia') return L('Solo en un astillero tuyo.', 'Only at one of your shipyards.');
   const lvl = (f.mods?.[k] ?? 0) + 1;
-  if (lvl > MOD_MAX) return 'Ya está al máximo.';
-  if (lvl > yardLvl(g, f.at)) return `Necesita un astillero de nivel ${lvl}.`;
+  if (lvl > MOD_MAX) return L('Ya está al máximo.', 'Already at max level.');
+  if (lvl > yardLvl(g, f.at)) return L(`Necesita un astillero de nivel ${lvl}.`, `Requires a level ${lvl} shipyard.`);
   const next = { ...(f.mods ?? {}), [k]: lvl };
   const cap = k === 'reactor' ? energyCap(f) + 3 * shipCount(f) : energyCap(f);
-  if (energyUse(f, next) > cap) return `Falta energía: ${energyUse(f, next)} de ${cap}. Instala o mejora el reactor.`;
+  if (energyUse(f, next) > cap) return L(`Falta energía: ${energyUse(f, next)} de ${cap}. Instala o mejora el reactor.`, `Insufficient power: ${energyUse(f, next)} of ${cap}. Install or upgrade the reactor.`);
   const cost = modCost(f, k);
-  if (!canPay(g, cost)) return `Necesitas ${bagText(cost)}.`;
+  if (!canPay(g, cost)) return L(`Necesitas ${bagText(cost)}.`, `You need ${bagText(cost)}.`);
   return null;
 }
 export function installMod(id: string, k: ModKind): string | null {
   const g = gstate();
   const f = g && fleetById(g, id);
-  if (!g || !f) return 'Esa flota ya no existe.';
+  if (!g || !f) return L('Esa flota ya no existe.', 'That fleet no longer exists.');
   const why = modBlock(g, f, k);
   if (why) return why;
   pay(g, modCost(f, k));
   f.mods = { ...(f.mods ?? {}), [k]: (f.mods?.[k] ?? 0) + 1 };
-  log(g, 'flota', `${MODS[k].sign} ${MODS[k].name} nivel ${f.mods[k]} en la flota ${f.name}.`);
+  log(g, 'flota', L(`${MODS[k].sign} ${MODS[k].name} nivel ${f.mods[k]} en la flota ${f.name}.`, `${MODS[k].sign} ${MODS[k].name} level ${f.mods[k]} installed on fleet ${f.name}.`));
   save();
   return null;
 }

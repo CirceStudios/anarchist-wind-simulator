@@ -1,5 +1,6 @@
 // ⚓ Visor de batallas navales: vuelve a simular la batalla (determinista) y la reproduce. Se mira, no se controla.
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { L, useLang } from '../i18n';
 import { simulate, type NavalRecord, NAVAL_RANKS, MODS, type ModKind } from './galaxia/naval';
 import { PATROL_COLOR } from './galaxia/flotas';
 
@@ -7,6 +8,7 @@ const SHOT_COLOR = { cinetico: '#fde68a', misil: '#fb923c', riel: '#67e8f9', caz
 const FAC_COL: Record<string, string> = { ...PATROL_COLOR, defensa: '#94a3b8' };
 
 export default function NavalViewer({ rec, onClose }: { rec: NavalRecord; onClose: () => void }) {
+  useLang();
   const sim = useMemo(() => simulate(rec, true), [rec]);
   const end = sim.frames[sim.frames.length - 1].t;
   const [t, setT] = useState(0);
@@ -69,14 +71,14 @@ export default function NavalViewer({ rec, onClose }: { rec: NavalRecord; onClos
   return (
     <div className="fixed inset-0 z-[200] flex flex-col bg-black/95 text-slate-100">
       <div className="flex items-center gap-3 border-b border-white/10 px-3 py-2">
-        <div className="font-display text-sm font-bold uppercase tracking-widest text-sky-300">⚓ Batalla naval · {rec.where}</div>
+        <div className="font-display text-sm font-bold uppercase tracking-widest text-sky-300">⚓ {L('Batalla naval', 'Naval Battle')} · {rec.where}</div>
         <div className="text-[12px] text-slate-400">
-          Turno {rec.turn} · <span className="text-red-300">{rec.ours.name}</span> ({NAVAL_RANKS[rec.ours.rank]}
-          {mods.length ? ` · ${mods.map(([k, v]) => `${MODS[k as ModKind].sign}${v}`).join(' ')}` : ''}) contra <span style={{ color: FAC_COL[rec.theirs.fac] }}>{rec.theirs.name}</span>
+          {L('Turno', 'Turn')} {rec.turn} · <span className="text-red-300">{rec.ours.name}</span> ({NAVAL_RANKS[rec.ours.rank]}
+          {mods.length ? ` · ${mods.map(([k, v]) => `${MODS[k as ModKind].sign}${v}`).join(' ')}` : ''}) {L('contra', 'vs')} <span style={{ color: FAC_COL[rec.theirs.fac] }}>{rec.theirs.name}</span>
         </div>
         <div className="ml-auto flex items-center gap-1 text-[12px]">
           <button onClick={() => (done ? (setT(0), setPlay(true)) : setPlay(!play))} className="rounded px-2 py-0.5 hover:bg-white/10">
-            {done ? '↺ otra vez' : play ? '⏸' : '▶'}
+            {done ? L('↺ otra vez', '↺ replay') : play ? '⏸' : '▶'}
           </button>
           {[1, 2, 4].map((s) => (
             <button key={s} onClick={() => setSpeed(s)} className={`rounded px-2 py-0.5 ${speed === s ? 'bg-white/15' : 'hover:bg-white/10'}`}>
@@ -84,7 +86,7 @@ export default function NavalViewer({ rec, onClose }: { rec: NavalRecord; onClos
             </button>
           ))}
           <button onClick={() => (setT(end), setPlay(false))} className="rounded px-2 py-0.5 hover:bg-white/10">
-            ⏭ final
+            ⏭ {L('final', 'end')}
           </button>
           <button onClick={onClose} className="ml-2 rounded px-2 py-0.5 text-slate-400 hover:bg-white/10">
             ✕
@@ -158,7 +160,7 @@ export default function NavalViewer({ rec, onClose }: { rec: NavalRecord; onClos
               return (
                 <div key={e.id} className={`flex items-center gap-1 ${dead ? 'text-slate-600 line-through' : h?.fled ? 'text-slate-500' : ''}`}>
                   <span className="flex-1 truncate">{e.name}</span>
-                  {h?.fled ? <span>huye</span> : <span className="font-mono">{Math.max(0, h?.hp ?? 0)}</span>}
+                  {h?.fled ? <span>{L('huye', 'fled')}</span> : <span className="font-mono">{Math.max(0, h?.hp ?? 0)}</span>}
                 </div>
               );
             })}
@@ -172,16 +174,16 @@ export default function NavalViewer({ rec, onClose }: { rec: NavalRecord; onClos
             <div
               className={`mt-2 rounded-lg border px-3 py-2 text-center text-sm font-bold ${res.winner === 'P' ? 'border-emerald-500/60 bg-emerald-950/80 text-emerald-200' : 'border-red-500/60 bg-red-950/80 text-red-200'}`}
             >
-              {res.winner === 'P' ? '⚓ VICTORIA' : '💀 DERROTA'} · bajas propias: {Object.values(res.lostP).reduce((x, y) => x + y, 0)}
-              {res.fled ? ` · ${res.fled} civiles escapan` : ''} · fuerza enemiga destruida: {res.killedE}
+              {res.winner === 'P' ? L('⚓ VICTORIA', '⚓ VICTORY') : L('💀 DERROTA', '💀 DEFEAT')} · {L('bajas propias:', 'own losses:')} {Object.values(res.lostP).reduce((x, y) => x + y, 0)}
+              {res.fled ? L(` · ${res.fled} civiles escapan`, ` · ${res.fled} civilians fled`) : ''} · {L('fuerza enemiga destruida:', 'enemy strength destroyed:')} {res.killedE}
             </div>
           )}
           <div className="mt-1 flex justify-center gap-3 text-[10px] text-slate-500">
-            <span style={{ color: SHOT_COLOR.cinetico }}>— cinético</span>
-            <span style={{ color: SHOT_COLOR.misil }}>● misil</span>
-            <span style={{ color: SHOT_COLOR.riel }}>━ riel</span>
-            <span style={{ color: SHOT_COLOR.caza }}>· cazas</span>
-            <span className="text-sky-400">◯ escudos</span>
+            <span style={{ color: SHOT_COLOR.cinetico }}>— {L('cinético', 'kinetic')}</span>
+            <span style={{ color: SHOT_COLOR.misil }}>● {L('misil', 'missile')}</span>
+            <span style={{ color: SHOT_COLOR.riel }}>━ {L('riel', 'rail')}</span>
+            <span style={{ color: SHOT_COLOR.caza }}>· {L('cazas', 'fighters')}</span>
+            <span className="text-sky-400">◯ {L('escudos', 'shields')}</span>
           </div>
         </div>
       </div>

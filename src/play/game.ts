@@ -12,18 +12,19 @@ import { DEFAULT_MISSION, MissionState, recordDestroyed, recordHit, setupMission
 import { emit } from './tap';
 import { ocBonus, smAttack } from './smStrats';
 import { CSM11_STATS, CSM11_WEAPONS, Doctrine, FLESHMETAL_11, SM11_LEADER, SM11_STATS, isGravis, isTacticus, sm11Weapons } from '../data/codex11';
+import { L } from '../i18n';
 
 export type Side = 'P' | 'E';
 export type Phase = 'DESTACAMENTO' | 'DESPLIEGUE' | 'MANDO' | 'MOVIMIENTO' | 'DISPARO' | 'CARGA' | 'COMBATE';
 export type MoveMode = 'move' | 'advance' | 'fallback' | 'deep' | 'raid' | 'deploy' | 'edge' | 'scout';
 export const PHASE_NAME: Record<Phase, string> = {
-  DESTACAMENTO: 'Elección de destacamento',
-  DESPLIEGUE: 'Despliegue',
-  MANDO: 'Mando',
-  MOVIMIENTO: 'Movimiento',
-  DISPARO: 'Disparo',
-  CARGA: 'Carga',
-  COMBATE: 'Combate',
+  get DESTACAMENTO() { return L('Elección de destacamento', 'Detachment Selection'); },
+  get DESPLIEGUE() { return L('Despliegue', 'Deployment'); },
+  get MANDO() { return L('Mando', 'Command'); },
+  get MOVIMIENTO() { return L('Movimiento', 'Movement'); },
+  get DISPARO() { return L('Disparo', 'Shooting'); },
+  get CARGA() { return L('Carga', 'Charge'); },
+  get COMBATE() { return L('Combate', 'Fight'); },
 };
 export const ROUNDS = 5;
 export const W = 60;
@@ -133,9 +134,24 @@ export const doctrineOn = (g: Game, d: Doctrine) => smArmy() && g.doctrine === d
 
 export type Difficulty = 'recluta' | 'veterano' | 'senor';
 export const DIFFICULTY: Record<Difficulty, { label: string; hint: string; startCp: number; oathWounds: boolean }> = {
-  recluta: { label: 'Recluta', hint: 'el rival no usa su regla de ejército (Oath of Moment y similares)', startCp: 0, oathWounds: false },
-  veterano: { label: 'Veterano', hint: 'reglas completas del rival', startCp: 0, oathWounds: false },
-  senor: { label: 'Señor de la Guerra', hint: 'rival con +2 PM; su regla de ejército también repite los 1 al herir', startCp: 2, oathWounds: true },
+  recluta: {
+    get label() { return L('Recluta', 'Recruit'); },
+    get hint() { return L('el rival no usa su regla de ejército (Oath of Moment y similares)', 'the enemy does not use its army rule (Oath of Moment, etc.)'); },
+    startCp: 0,
+    oathWounds: false,
+  },
+  veterano: {
+    get label() { return L('Veterano', 'Veteran'); },
+    get hint() { return L('reglas completas del rival', 'full enemy rules'); },
+    startCp: 0,
+    oathWounds: false,
+  },
+  senor: {
+    get label() { return L('Señor de la Guerra', 'Warlord'); },
+    get hint() { return L('rival con +2 PM; su regla de ejército también repite los 1 al herir', 'enemy starts with +2 CP; their army rule also re-rolls Wound rolls of 1'); },
+    startCp: 2,
+    oathWounds: true,
+  },
 };
 
 // ───────────── perfiles ─────────────
@@ -152,7 +168,7 @@ export function bodyguards(u: Unit): number {
 }
 
 export function leaderName(id: string): string {
-  return enemyOf(id)?.leaderProfile?.name ?? 'el líder';
+  return enemyOf(id)?.leaderProfile?.name ?? L('el líder', 'the leader');
 }
 
 export function statsOf(u: Unit, part: 'auto' | 'leader' = 'auto'): UnitStats {
@@ -195,9 +211,9 @@ const SHOT_DEFAULT: Record<string, string> = {
 };
 
 export const FLESHMETAL = [
-  { id: 'oblit_focused', label: 'Focused Warp Fire', hint: 'antitanque: F12 FP-3 D6+1, Melta 2' },
-  { id: 'oblit_hail', label: 'Warp Hail', hint: 'contra élite: D6+3 disparos F8 FP-2 D2' },
-  { id: 'oblit_rupture', label: 'Warp Rupture', hint: 'lanzallamas: impacta solo, ignora cobertura' },
+  { id: 'oblit_focused', label: 'Focused Warp Fire', get hint() { return L('antitanque: F12 FP-3 D6+1, Melta 2', 'anti-tank: S12 AP-3 D6+1, Melta 2'); } },
+  { id: 'oblit_hail', label: 'Warp Hail', get hint() { return L('contra élite: D6+3 disparos F8 FP-2 D2', 'anti-elite: D6+3 shots S8 AP-2 D2'); } },
+  { id: 'oblit_rupture', label: 'Warp Rupture', get hint() { return L('lanzallamas: impacta solo, ignora cobertura', 'flamer: auto-hits, Ignores Cover'); } },
 ];
 
 /** Armas de carne de los Obliterators (perfiles de 11ª en las partidas nuevas). */
@@ -697,43 +713,59 @@ export function inZone(p: Pos, side: Side): boolean {
 export function checkDestination(g: Game, id: string, dest: Pos, max: number, mode: MoveMode): string | null {
   const head = g.units[squadOf(g, id)];
   if (mode !== 'deep' && mode !== 'deploy' && mode !== 'edge' && Math.hypot(dest.x - head.x, dest.y - head.y) > max + 0.05) {
-    return `Demasiado lejos: ahí hay ${Math.hypot(dest.x - head.x, dest.y - head.y).toFixed(1)}" y solo puedes mover ${max}".`;
+    return L(
+      `Demasiado lejos: ahí hay ${Math.hypot(dest.x - head.x, dest.y - head.y).toFixed(1)}" y solo puedes mover ${max}".`,
+      `Too far: that is ${Math.hypot(dest.x - head.x, dest.y - head.y).toFixed(1)}" away and you can only move ${max}".`,
+    );
   }
   const lay = battle().cfg.freeForm ? layoutFor(g, id, dest, layoutOptsFor(head, mode)) : null;
   const ms = lay ? layoutCircles(lay) : squadModels(g, id, dest);
-  if (ms.some((m) => m.x - m.r < 0 || m.y - m.r < 0 || m.x + m.r > W || m.y + m.r > H)) return 'Te sales de la mesa.';
-  if (battle().cfg.freeForm && ms.some(hitsWall)) return 'Ninguna miniatura puede quedarse encima de un muro (las líneas amarillas de cobertura alta).';
+  if (ms.some((m) => m.x - m.r < 0 || m.y - m.r < 0 || m.x + m.r > W || m.y + m.r > H)) return L('Te sales de la mesa.', 'Off the battlefield edge.');
+  if (battle().cfg.freeForm && ms.some(hitsWall)) return L('Ninguna miniatura puede quedarse encima de un muro (las líneas amarillas de cobertura alta).', 'No model can end on top of a wall (the yellow tall-cover lines).');
   if (mode === 'deploy') {
     const pts = ms.flatMap((m) => [m, { x: m.x - m.r, y: m.y }, { x: m.x + m.r, y: m.y }, { x: m.x, y: m.y - m.r }, { x: m.x, y: m.y + m.r }]);
-    if (!pts.every((p) => inZone(p, head.side))) return 'Tiene que quedar ENTERA dentro de tu zona de despliegue (la franja roja).';
+    if (!pts.every((p) => inZone(p, head.side))) return L('Tiene que quedar ENTERA dentro de tu zona de despliegue (la franja roja).', 'Must fit WHOLLY within your deployment zone (the red strip).');
   }
   if (mode === 'edge') {
     const pts = ms.flatMap((m) => [m, { x: m.x - m.r, y: m.y }, { x: m.x + m.r, y: m.y }, { x: m.x, y: m.y - m.r }, { x: m.x, y: m.y + m.r }]);
-    if (!pts.every((p) => Math.min(p.x, p.y, W - p.x, H - p.y) <= 6)) return 'Desde la Reserva Estratégica se entra ENTERA a 6" o menos de un borde de la mesa.';
-    if (pts.some((p) => inZone(p, other(head.side)))) return 'No puedes entrar dentro de la zona de despliegue rival.';
+    if (!pts.every((p) => Math.min(p.x, p.y, W - p.x, H - p.y) <= 6)) return L('Desde la Reserva Estratégica se entra ENTERA a 6" o menos de un borde de la mesa.', 'From Strategic Reserves you must set up WHOLLY within 6" of a battlefield edge.');
+    if (pts.some((p) => inZone(p, other(head.side)))) return L('No puedes entrar dentro de la zona de despliegue rival.', 'Cannot set up inside the enemy deployment zone.');
   }
   const mine = new Set(members(g, id).map((m) => m.id));
   for (const u of Object.values(g.units)) {
     if (!onTable(u) || mine.has(u.id)) continue;
     const d = edge(ms, unitModels(u));
-    if (d < 0) return `Ahí ya está ${u.name}: las peanas no se pueden pisar.`;
-    if (mode === 'deploy' && g.cfg.deployGap && u.side === head.side && d < DEPLOY_GAP - 0.01) return `Demasiado pegada a ${u.name}: al desplegar deja al menos 1" entre tus unidades (ninguna se cuela entre las miniaturas de otra).`;
+    if (d < 0) return L(`Ahí ya está ${u.name}: las peanas no se pueden pisar.`, `${u.name} is already there: bases cannot overlap.`);
+    if (mode === 'deploy' && g.cfg.deployGap && u.side === head.side && d < DEPLOY_GAP - 0.01)
+      return L(
+        `Demasiado pegada a ${u.name}: al desplegar deja al menos 1" entre tus unidades (ninguna se cuela entre las miniaturas de otra).`,
+        `Too close to ${u.name}: leave at least 1" between friendly units during deployment.`,
+      );
     if (u.side !== head.side && d < engageRange()) {
-      return 'No puedes acabar a menos de 1" de un enemigo moviendo: eso solo se hace CARGANDO.';
+      return L(
+        'No puedes acabar a menos de 1" de un enemigo moviendo: eso solo se hace CARGANDO.',
+        `Cannot end within ${engageRange()}" of an enemy during a Normal move: only CHARGES can enter Engagement Range.`,
+      );
     }
     // 9": contra cualquier miniatura enemiga (también los personajes unidos; las partidas antiguas medían solo a la cabeza)
     if ((mode === 'deep' || mode === 'edge') && u.side !== head.side && (g.cfg.altDeploy || squadOf(g, u.id) === u.id) && d <= 9) {
-      return `Los refuerzos tienen que caer a MÁS de 9" de cualquier enemigo (${u.name} está a ${d.toFixed(1)}").`;
+      return L(
+        `Los refuerzos tienen que caer a MÁS de 9" de cualquier enemigo (${u.name} está a ${d.toFixed(1)}").`,
+        `Reinforcements must land MORE than 9" from all enemies (${u.name} is ${d.toFixed(1)}" away).`,
+      );
     }
     if (mode === 'scout' && u.side !== head.side && d <= 9) {
-      return `El movimiento Scouts tiene que acabar a MÁS de 9" de cualquier enemigo (${u.name} está a ${d.toFixed(1)}").`;
+      return L(
+        `El movimiento Scouts tiene que acabar a MÁS de 9" de cualquier enemigo (${u.name} está a ${d.toFixed(1)}").`,
+        `Scouts move must end MORE than 9" from all enemies (${u.name} is ${d.toFixed(1)}" away).`,
+      );
     }
   }
   const bulky = tooBigForRuins(head.id);
   for (const { t, P, hard } of terrain()) {
-    if (hard && ms.some((m) => circleHitsPoly(m, P))) return `No puedes acabar encima de ${t.name.toLowerCase()}.`;
+    if (hard && ms.some((m) => circleHitsPoly(m, P))) return L(`No puedes acabar encima de ${t.name.toLowerCase()}.`, `Cannot end on top of ${t.name.toLowerCase()}.`);
     if (!hard && bulky && ms.some((m) => circleHitsPoly(m, P))) {
-      return `${head.name} es demasiado grande para meterse en una ruina (solo entra la INFANTERÍA).`;
+      return L(`${head.name} es demasiado grande para meterse en una ruina (solo entra la INFANTERÍA).`, `${head.name} is too large to enter ruins (INFANTRY only).`);
     }
   }
   return null;
@@ -1179,17 +1211,38 @@ export function pileIn(g: Game, id: string): number {
 /** Las consolidaciones posibles tras pegar (para DeepSeek o el jugador). */
 export function consolOptions(g: Game, id: string): { id: string; label: string }[] {
   const engaged = isEngaged(g, id);
-  const out = [{ id: 'pegarse', label: engaged ? 'seguir en combate: cada miniatura se pega hasta 3" a quien la traba (pegarán más en el próximo combate)' : 'quedarse donde está' }];
+  const out = [
+    {
+      id: 'pegarse',
+      label: engaged
+        ? L('seguir en combate: cada miniatura se pega hasta 3" a quien la traba (pegarán más en el próximo combate)', 'stay locked in combat: each model piles up to 3" closer to engaged foes')
+        : L('quedarse donde está', 'stay put'),
+    },
+  ];
   const ms = squadModels(g, id);
   const side = g.units[squadOf(g, id)].side;
   for (const o of g.objs) {
     const d = Math.min(...ms.map((m) => Math.hypot(m.x - o.x, m.y - o.y) - m.r - o.radiusInches));
-    if (d > 0 && d <= 3) out.push({ id: `obj:${o.id}`, label: `si su rival cae: consolidar hasta 3" para tomar el objetivo ${o.label} (acaba sin trabar)` });
+    if (d > 0 && d <= 3)
+      out.push({
+        id: `obj:${o.id}`,
+        label: L(
+          `si su rival cae: consolidar hasta 3" para tomar el objetivo ${o.label} (acaba sin trabar)`,
+          `if target falls: consolidate up to 3" onto objective ${o.label} (ends unengaged)`,
+        ),
+      });
   }
   for (const t of squads(g, other(side))) {
     if (engagedWith(g, id).includes(t)) continue;
     const d = squadEdge(g, id, t);
-    if (d <= 3 + engageRange()) out.push({ id: `foe:${t}`, label: `si su rival cae: consolidar hasta 3" para trabar a ${unitName(t)} (no podrá dispararle ni huir sin retirarse)` });
+    if (d <= 3 + engageRange())
+      out.push({
+        id: `foe:${t}`,
+        label: L(
+          `si su rival cae: consolidar hasta 3" para trabar a ${unitName(t)} (no podrá dispararle ni huir sin retirarse)`,
+          `if target falls: consolidate up to 3" into ${unitName(t)} (locks them in combat)`,
+        ),
+      });
   }
   return out;
 }
@@ -1197,19 +1250,19 @@ export function consolOptions(g: Game, id: string): { id: string; label: string 
 /** Consolidación tras pegar (hasta 3" cada miniatura). Trabada, siempre sigue pegada; libre, hace lo elegido. */
 export function consolidate(g: Game, id: string, mode: string): { moved: number; what: string } {
   if (!battle().cfg.freeForm || g.units[squadOf(g, id)].alive <= 0) return { moved: 0, what: '' };
-  if (isEngaged(g, id)) return { moved: pileIn(g, id), what: 'se pega más a quien la traba' };
+  if (isEngaged(g, id)) return { moved: pileIn(g, id), what: L('se pega más a quien la traba', 'closes in tighter on engaged foes') };
   const ms = () => squadModels(g, id);
   if (mode.startsWith('obj:')) {
     const o = g.objs.find((x) => x.id === mode.slice(4));
     if (o && Math.min(...ms().map((m) => Math.hypot(m.x - o.x, m.y - o.y) - m.r - o.radiusInches)) <= 3)
-      return { moved: stepModels(g, id, { goal: (c) => Math.max(0, Math.hypot(c.x - o.x, c.y - o.y) - c.r - o.radiusInches), allow: new Set(), avoidEngage: true }), what: `va a por el objetivo ${o.label}` };
+      return { moved: stepModels(g, id, { goal: (c) => Math.max(0, Math.hypot(c.x - o.x, c.y - o.y) - c.r - o.radiusInches), allow: new Set(), avoidEngage: true }), what: L(`va a por el objetivo ${o.label}`, `moves onto objective ${o.label}`) };
   }
   if (mode.startsWith('foe:')) {
     const t = mode.slice(4);
     if (g.units[t]?.alive > 0 && squadEdge(g, id, t) <= 3 + engageRange()) {
       const T = squadModels(g, t);
       const n = stepModels(g, id, { goal: (c) => Math.max(0, Math.min(...T.map((q) => Math.hypot(c.x - q.x, c.y - q.y) - c.r - q.r))), allow: new Set([t]), stopAt: 0.1 });
-      return { moved: n, what: engagedWith(g, id).includes(t) ? `traba a ${unitName(t)}` : `se acerca a ${unitName(t)}` };
+      return { moved: n, what: engagedWith(g, id).includes(t) ? L(`traba a ${unitName(t)}`, `engages ${unitName(t)}`) : L(`se acerca a ${unitName(t)}`, `moves toward ${unitName(t)}`) };
     }
   }
   return { moved: 0, what: '' };
@@ -1447,7 +1500,7 @@ export function weaponsInRange(g: Game, id: string, target: string, type: 'RANGE
           // colocación libre: solo pegan las miniaturas a su alcance (las de delante y las que tocan a una de delante)
           const n = meleeCount(g, m, target, mw);
           if (n <= 0) continue;
-          if (n < mw.countInUnit) mw = { ...withCount(mw, n), name: `${mw.name.replace(/\s*\(×\d+\)/, '')} (×${n} en alcance)` };
+          if (n < mw.countInUnit) mw = { ...withCount(mw, n), name: `${mw.name.replace(/\s*\(×\d+\)/, '')} (×${n} ${L('en alcance', 'in range')})` };
         }
         out.push(mw);
         continue;
@@ -1487,10 +1540,10 @@ export function planAttack(g: Game, id: string, target: string, type: 'RANGED' |
     : members(g, id);
   if (attacker.side === 'P' && onObj) {
     mods.apBonus = 1;
-    notes.push('Asalto a Objetivos: +1 FP (el rival pisa un objetivo)');
+    notes.push(L('Asalto a Objetivos: +1 FP (el rival pisa un objetivo)', 'Objectives Assault: +1 AP (target on an objective)'));
     if (members(g, id).some((m) => isKind(m, 'legionaries')) && !battle().cfg.legionHits && (!battle().cfg.rerolls || type === 'MELEE')) {
       mods.rerollWounds = true;
-      notes.push('Veterans of the Long War: repites TODAS las heridas');
+      notes.push(L('Veterans of the Long War: repites TODAS las heridas', 'Veterans of the Long War: re-roll ALL failed Wounds'));
     }
   }
   const full = battle().cfg.rerolls; // reglas de repetir completas (partidas nuevas)
@@ -1499,7 +1552,7 @@ export function planAttack(g: Game, id: string, target: string, type: 'RANGED' |
     // Veterans of the Long War: en CaC repiten los 1 al herir (todas si el rival pisa objetivo, arriba)
     if (!onObj && !battle().cfg.legionHits && crew.some((m) => isKind(m, 'legionaries'))) {
       mods.rerollWoundOnes = true;
-      notes.push('Veterans of the Long War: repites los 1 al herir en combate');
+      notes.push(L('Veterans of the Long War: repites los 1 al herir en combate', 'Veterans of the Long War: re-roll Wound rolls of 1 in melee'));
     }
     // Warp-sighted Butcher (Master of Executions y su unidad): rival tocado → repite impactos; bajo la mitad → también heridas
     if (crew.some((m) => isKind(m, 'master_of_executions'))) {
@@ -1509,11 +1562,11 @@ export function planAttack(g: Game, id: string, target: string, type: 'RANGED' |
       const half = T.max > 1 ? T.alive * 2 <= T.max : T.wounds * 2 <= tw;
       if (hurt) {
         mods.rerollHits = true;
-        notes.push(`Warp-sighted Butcher: ${unitName(target)} ha perdido fuerzas, repites los impactos fallados`);
+        notes.push(L(`Warp-sighted Butcher: ${unitName(target)} ha perdido fuerzas, repites los impactos fallados`, `Warp-sighted Butcher: ${unitName(target)} is below Starting Strength, re-roll Hits`));
       }
       if (half) {
         mods.rerollWounds = true;
-        notes.push('Warp-sighted Butcher: está por debajo de la mitad, repites también las heridas falladas');
+        notes.push(L('Warp-sighted Butcher: está por debajo de la mitad, repites también las heridas falladas', 'Warp-sighted Butcher: target is Below Half-strength, re-roll Wounds too'));
       }
     }
   }
@@ -1521,68 +1574,73 @@ export function planAttack(g: Game, id: string, target: string, type: 'RANGED' |
   if (battle().cfg.legionHits && attacker.side === 'P' && bearers.some((m) => isKind(m, 'legionaries'))) {
     if (onObj) {
       mods.rerollHits = true;
-      notes.push('Veterans of the Long War: el blanco pisa un objetivo, repites TODOS los impactos fallados');
+      notes.push(L('Veterans of the Long War: el blanco pisa un objetivo, repites TODOS los impactos fallados', 'Veterans of the Long War: target on objective, re-roll ALL failed Hits'));
     } else {
       mods.rerollHitOnes = true;
-      notes.push('Veterans of the Long War: repites los 1 al impactar');
+      notes.push(L('Veterans of the Long War: repites los 1 al impactar', 'Veterans of the Long War: re-roll Hit rolls of 1'));
     }
   }
   if (attacker.side === 'E' && smArmy()) sm11Mods(g, id, target, type, mods, notes);
   if (attacker.side === 'P' && smArmy() && hasDet(g, 'gravis_sf') && isGravis(target, g.units[target].name) && objectiveOf(g, target)) {
     mods.woundPenaltyStrGtT = true;
-    notes.push('Indomitable Defence (Gravis Siege Force): -1 al herir con F mayor que su R');
+    notes.push(L('Indomitable Defence (Gravis Siege Force): -1 al herir con F mayor que su R', 'Indomitable Defence (Gravis Siege Force): -1 to wound when S > T'));
   }
   if (attacker.side === 'E' && g.oath === target && g.difficulty !== 'recluta') {
     mods.rerollHits = true;
     if (DIFFICULTY[g.difficulty].oathWounds) mods.rerollWoundOnes = true;
-    notes.push(`${battle().commander.mark}: el rival repite los impactos contra esta unidad`);
+    notes.push(`${battle().commander.mark}: ${L('el rival repite los impactos contra esta unidad', 'enemy re-rolls Hits against this unit')}`);
   }
   if (members(g, id).some((m) => m.focus)) {
     mods.rerollHitOnes = true;
     mods.rerollWoundOnes = true;
-    notes.push('Renewed Focus: repites los 1 al impactar y al herir');
+    notes.push(L('Renewed Focus: repites los 1 al impactar y al herir', 'Renewed Focus: re-roll Hit and Wound rolls of 1'));
   }
   if (attacker.side === 'P' && g.marked === target) {
     mods.rerollWoundOnes = true;
-    notes.push('Spirit Thief: repites los 1 al herir');
+    notes.push(L('Spirit Thief: repites los 1 al herir', 'Spirit Thief: re-roll Wound rolls of 1'));
   }
   if (type === 'RANGED' && inCover(g, id, target)) {
     mods.cover = true;
-    notes.push('El objetivo está a cubierto: +1 a su salvación (salvo FP 0 con 3+ o mejor)');
+    notes.push(L('El objetivo está a cubierto: +1 a su salvación (salvo FP 0 con 3+ o mejor)', 'Target has Benefit of Cover: +1 to save (except AP 0 vs 3+ or better)'));
   }
   if (type === 'RANGED' && !attacker.moved && weapons.some((w) => w.abilities.includes('HEAVY'))) {
     mods.hitMod = 1;
-    notes.push('Heavy: +1 al impactar por no haber movido');
+    notes.push(L('Heavy: +1 al impactar por no haber movido', 'Heavy: +1 to hit for Remaining Stationary'));
   }
   if (type === 'RANGED' && attacker.side === 'E' && attacker.moved && !attacker.advanced && hasDet(g, 'gravis_lb') && isGravis(id, attacker.name)) {
     mods.hitMod = 1;
-    notes.push('Walking Fortress (Gravis Linebreaker): pierde Heavy y +1 al impactar tras mover');
+    notes.push(L('Walking Fortress (Gravis Linebreaker): pierde Heavy y +1 al impactar tras mover', 'Walking Fortress (Gravis Linebreaker): loses Heavy, +1 to hit after moving'));
   }
   if (type === 'RANGED' && bigGuns(g, id) && isEngaged(g, id)) {
     mods.bigGuns = true;
-    notes.push(`Big Guns Never Tire: dispara trabado en combate, con −1 al impactar${weapons.some((w) => w.abilities.includes('CLOSE_QUARTERS')) ? ' (las pistolas, sin penalización)' : ''}`);
+    notes.push(
+      L(
+        `Big Guns Never Tire: dispara trabado en combate, con −1 al impactar${weapons.some((w) => w.abilities.includes('CLOSE_QUARTERS')) ? ' (las pistolas, sin penalización)' : ''}`,
+        `Big Guns Never Tire: shoots while engaged, −1 to hit${weapons.some((w) => w.abilities.includes('CLOSE_QUARTERS')) ? ' (Pistols unaffected)' : ''}`,
+      ),
+    );
   }
-  if (weapons.some((w) => w.name.includes('Melta +2'))) notes.push('Melta: +2 al daño a media distancia');
-  if (o.precision) notes.push(`Precision: los ataques van directos a ${leaderName(target)}`);
+  if (weapons.some((w) => w.name.includes('Melta +2'))) notes.push(L('Melta: +2 al daño a media distancia', 'Melta: +2 damage within half range'));
+  if (o.precision) notes.push(L(`Precision: los ataques van directos a ${leaderName(target)}`, `Precision: attacks allocated directly to ${leaderName(target)}`));
   if (o.apPenalty) {
     mods.apPenalty = 1;
-    notes.push(attacker.side === 'E' ? 'Unfailingly Obdurate: su FP empeora en 1' : `${battle().commander.defense}: tu FP empeora en 1`);
+    notes.push(attacker.side === 'E' ? L('Unfailingly Obdurate: su FP empeora en 1', 'Unfailingly Obdurate: attacker AP worsened by 1') : `${battle().commander.defense}: ${L('tu FP empeora en 1', 'your AP worsened by 1')}`);
   }
   if (o.pact && attacker.side === 'P' && battle().cfg.rerolls && members(g, id).some((m) => isKind(m, 'chaos_terminators'))) {
     mods.rerollHits = true;
-    notes.push('Despoilers: con Pacto Oscuro los Terminators repiten los impactos fallados');
+    notes.push(L('Despoilers: con Pacto Oscuro los Terminators repiten los impactos fallados', 'Despoilers: with Dark Pact, Terminators re-roll failed Hits'));
   }
   if (o.pact === 'LETHAL') {
     mods.lethal = true;
-    notes.push('Pacto Oscuro: Lethal Hits (los 6 al impactar hieren solos)');
+    notes.push(L('Pacto Oscuro: Lethal Hits (los 6 al impactar hieren solos)', 'Dark Pact: Lethal Hits (critical hits auto-wound)'));
   }
   if (o.pact === 'SUSTAINED') {
     mods.sustained = true;
-    notes.push('Pacto Oscuro: Sustained Hits (los 6 al impactar dan uno extra)');
+    notes.push(L('Pacto Oscuro: Sustained Hits (los 6 al impactar dan uno extra)', 'Dark Pact: Sustained Hits (critical hits score 1 extra hit)'));
   }
   if (o.bloodshed) {
     mods.devastating = true;
-    notes.push('Unholy Bloodshed: los críticos al herir son mortales');
+    notes.push(L('Unholy Bloodshed: los críticos al herir son mortales', 'Unholy Bloodshed: Critical Wounds inflict mortal wounds'));
   }
   return { weapons: smAttack(g, id, target, type, weapons, mods, notes, !!o.commit), mods, notes };
 }
@@ -1592,21 +1650,21 @@ function sm11Mods(g: Game, id: string, target: string, type: 'RANGED' | 'MELEE',
   const u = g.units[id];
   if (id === 'en_sm_intercessors' && type === 'RANGED' && g.phase === 'DISPARO' && g.turn === 'E' && (objectiveOf(g, target) || objectiveOf(g, id))) {
     mods.hitMod = 1;
-    notes.push('Bolter Discipline: +1 al impactar (ellos o su blanco están en un objetivo)');
+    notes.push(L('Bolter Discipline: +1 al impactar (ellos o su blanco están en un objetivo)', 'Bolter Discipline: +1 to hit (they or target on an objective)'));
   }
   if (id === 'en_sm_terminators' && squadEdge(g, id, target) <= 9) {
     mods.apBonus = (mods.apBonus ?? 0) + 1;
-    notes.push('Fury of the First: +1 FP a 9" o menos');
+    notes.push(L('Fury of the First: +1 FP a 9" o menos', 'Fury of the First: +1 AP within 9"'));
   }
   if (id === 'en_sm_eradicators' && type === 'RANGED' && isVehicle(target)) {
     mods.rerollHits = true;
     mods.rerollWounds = true;
-    notes.push('Total Obliteration: repiten impactos y heridas contra vehículos y monstruos');
+    notes.push(L('Total Obliteration: repiten impactos y heridas contra vehículos y monstruos', 'Total Obliteration: re-roll Hits & Wounds vs Vehicles and Monsters'));
   }
   if (type === 'RANGED' && hasDet(g, 'ironstorm') && keywordsOf(id).includes('VEHICLE') && !/dreadnought/i.test(u.name)) {
     mods.rerollOneHit = true;
     mods.rerollOneWound = true;
-    notes.push('Ironstorm Auto-targeters: repite un impacto y una herida fallados');
+    notes.push(L('Ironstorm Auto-targeters: repite un impacto y una herida fallados', 'Ironstorm Auto-targeters: re-roll one failed Hit and one failed Wound'));
   }
 }
 
@@ -1622,7 +1680,7 @@ export function attack(g: Game, id: string, target: string, type: 'RANGED' | 'ME
   if (result.cmdRerollUsed) {
     useStrat(g, 'P', 'reroll');
     g.cmdArmed = false;
-    plan.notes.push(g.units[id].side === 'P' ? 'Command Re-roll (1 PM): repites un dado fallido' : 'Command Re-roll (1 PM): repites una salvación fallada');
+    plan.notes.push(g.units[id].side === 'P' ? L('Command Re-roll (1 PM): repites un dado fallido', 'Command Re-roll (1 CP): re-roll one failed die') : L('Command Re-roll (1 PM): repites una salvación fallada', 'Command Re-roll (1 CP): re-roll one failed save'));
   }
   // quién empuña cada arma (para la Sala de Resolución); no toca los dados
   const crew = members(g, id);
@@ -1722,7 +1780,7 @@ function finishDamage(g: Game, id: string, before: number, leaderBefore: boolean
         freedLeaders.push(m.id);
       }
     }
-    g.log.push(`${u.name} destruida`);
+    g.log.push(`${u.name} ${L('destruida', 'destroyed')}`);
   }
   updateControl(g);
   return { destroyed, leaderKilled, warlordKilled, freedLeaders };
@@ -1770,16 +1828,16 @@ export function chargeBonus(g: Game, id: string, target: string, haste: boolean)
     const fx = Math.max(...members(g, id).map((m) => chargeFx(g.cfg.vets?.[m.id])), 0);
     if (fx) {
       bonus += fx;
-      why.push(`+${fx} veteranía de la legión`);
+      why.push(`+${fx} ${L('veteranía de la legión', 'legion veterancy')}`);
     }
   }
   if (g.units[id].side === 'P' && boon('k+')) {
     bonus++;
-    why.push('+1 bendición de Khorne');
+    why.push(L('+1 bendición de Khorne', '+1 Khorne blessing'));
   }
   if (g.units[id].side === 'P' && boon('k-')) {
     bonus--;
-    why.push('−1 maldición de Khorne');
+    why.push(L('−1 maldición de Khorne', '−1 Khorne curse'));
   }
   if (g.units[id].side === 'E' && hasDet(g, 'terminator_sf') && keywordsOf(id).includes('TERMINATOR')) {
     bonus++;
@@ -1787,7 +1845,7 @@ export function chargeBonus(g: Game, id: string, target: string, haste: boolean)
   }
   if (haste && objectiveOf(g, target)) {
     bonus++;
-    why.push("+1 Reavers' Haste (objetivo sobre un marcador)");
+    why.push(L("+1 Reavers' Haste (objetivo sobre un marcador)", "+1 Reavers' Haste (target on an objective)"));
   }
   return { bonus, why };
 }
@@ -1806,8 +1864,8 @@ export function objectivesHeld(g: Game, side: Side): number {
 export function checkWipe(g: Game): boolean {
   if (g.over) return true;
   const alive = (s: Side) => Object.values(g.units).some((u) => u.side === s && u.alive > 0);
-  if (!alive('E')) g.over = { winner: 'P', reason: 'Has aniquilado al ejército enemigo.' };
-  else if (!alive('P')) g.over = { winner: 'E', reason: 'Tu ejército ha sido aniquilado.' };
+  if (!alive('E')) g.over = { winner: 'P', reason: L('Has aniquilado al ejército enemigo.', 'You have wiped out the enemy army.') };
+  else if (!alive('P')) g.over = { winner: 'E', reason: L('Tu ejército ha sido aniquilado.', 'Your army has been wiped out.') };
   return !!g.over;
 }
 

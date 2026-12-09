@@ -16,6 +16,3 @@ reglamento/
 
 # Archivo Táctico de las IAs (perfiles y estadísticas del jugador): solo en local
 /data/
-
-# frases ya dichas por ElevenLabs (caché local de audio)
-/.voz-cache/

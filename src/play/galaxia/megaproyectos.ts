@@ -1,5 +1,6 @@
 // 🏗 Fase 6: megaproyectos y terraformación (cumbres del árbol del Tratado), y el sondeo automático de las naves científicas.
 // Todo se paga turno a turno con el almacén del sector: si los convoyes no llegan, la obra se para.
+import { L } from '../../i18n';
 import { bagText, galaxy, gstate, log, ownerOf, save, type GRes, type GState } from './estado';
 import { x100 } from './escala';
 import { buildersAt, eco, habitable, inhospito, isSurveyed } from './economia';
@@ -44,26 +45,26 @@ function drawTurn(g: GState, sys: string, b: Bag): string | null {
 
 // ───────── Esfera de Dyson Oscura ─────────
 export const DYSON_STAGES: { name: string; cost: Bag; turns: number }[] = [
-  { name: 'Colectores negros', cost: x100({ ceramita: 80, adamantium: 20 }), turns: 5 },
-  { name: 'Anillos de captura', cost: x100({ ceramita: 100, adamantium: 30, diamantes: 5 }), turns: 6 },
-  { name: 'Captadores de radiación', cost: x100({ adamantium: 40, diamantes: 10, materia: 10 }), turns: 6 },
-  { name: 'Cierre de la esfera', cost: x100({ adamantium: 50, materia: 20, explosivos: 20 }), turns: 8 },
+  { get name() { return L('Colectores negros', 'Black Collectors'); }, cost: x100({ ceramita: 80, adamantium: 20 }), turns: 5 },
+  { get name() { return L('Anillos de captura', 'Capture Rings'); }, cost: x100({ ceramita: 100, adamantium: 30, diamantes: 5 }), turns: 6 },
+  { get name() { return L('Captadores de radiación', 'Radiation Harvesters'); }, cost: x100({ adamantium: 40, diamantes: 10, materia: 10 }), turns: 6 },
+  { get name() { return L('Cierre de la esfera', 'Sphere Closure'); }, cost: x100({ adamantium: 50, materia: 20, explosivos: 20 }), turns: 8 },
 ];
 /** Lo que da la esfera según las etapas terminadas (los saltos grandes que el Tratado reserva a las obras únicas). */
 export const dysonFx = (stage: number) => ({ sector: { industria: 10 * stage, extraccion: 5 * stage }, global: { conocimiento: 4 * stage, casco: 2 * stage, industria: stage >= 4 ? 10 : 0 } });
 export function dysonBlock(g: GState, sys: string): string | null {
-  if (!hasTech(g, 'proyecto_dyson_oscura')) return 'Investiga el Proyecto de la Esfera de Dyson Oscura (Megaproyectos, tier V).';
-  if (mega(g).dyson) return 'Solo hay una esfera: ya está iniciada.';
-  if (ownerOf(g, sys) !== 'anarquia') return 'Solo alrededor de la estrella de un sector tuyo.';
+  if (!hasTech(g, 'proyecto_dyson_oscura')) return L('Investiga el Proyecto de la Esfera de Dyson Oscura (Megaproyectos, tier V).', 'Research the Dark Dyson Sphere Project (Megaprojects, tier V).');
+  if (mega(g).dyson) return L('Solo hay una esfera: ya está iniciada.', 'Only one sphere can exist: already started.');
+  if (ownerOf(g, sys) !== 'anarquia') return L('Solo alrededor de la estrella de un sector tuyo.', 'Only around the star of one of your sectors.');
   return null;
 }
 export function startDyson(sys: string): string | null {
   const g = gstate();
-  if (!g) return 'No hay cruzada.';
+  if (!g) return L('No hay cruzada.', 'No active crusade.');
   const why = dysonBlock(g, sys);
   if (why) return why;
   mega(g).dyson = { sys, stage: 0, prog: 0 };
-  log(g, 'sistema', `🏗 Se inicia la Esfera de Dyson Oscura alrededor de la estrella de ${galaxy(g).byId[sys].name}.`);
+  log(g, 'sistema', L(`🏗 Se inicia la Esfera de Dyson Oscura alrededor de la estrella de ${galaxy(g).byId[sys].name}.`, `🏗 Dark Dyson Sphere begun around the star of ${galaxy(g).byId[sys].name}.`));
   save();
   return null;
 }
@@ -76,35 +77,35 @@ export const JUMP_COST: Bag = x100({ materia: 2 });
 export const relayReady = (g: GState, sys: string) => mega(g).relays[sys]?.left === 0 && ownerOf(g, sys) === 'anarquia';
 export const readyRelays = (g: GState) => Object.keys(mega(g).relays).filter((s) => relayReady(g, s));
 export function relayBlock(g: GState, sys: string): string | null {
-  if (!hasTech(g, 'reles_transporte')) return 'Investiga los Relés de Transporte Interplanetarios (Megaproyectos, tier V).';
-  if (ownerOf(g, sys) !== 'anarquia') return 'Solo en sectores tuyos.';
-  if (mega(g).relays[sys]) return 'Ya hay un relé aquí.';
-  if (Object.keys(mega(g).relays).length >= RELAY_MAX) return `Como mucho ${RELAY_MAX} relés.`;
+  if (!hasTech(g, 'reles_transporte')) return L('Investiga los Relés de Transporte Interplanetarios (Megaproyectos, tier V).', 'Research Interplanetary Transport Relays (Megaprojects, tier V).');
+  if (ownerOf(g, sys) !== 'anarquia') return L('Solo en sectores tuyos.', 'Only in your own sectors.');
+  if (mega(g).relays[sys]) return L('Ya hay un relé aquí.', 'There is already a relay here.');
+  if (Object.keys(mega(g).relays).length >= RELAY_MAX) return L(`Como mucho ${RELAY_MAX} relés.`, `At most ${RELAY_MAX} relays.`);
   return null;
 }
 /** Se paga turno a turno desde el almacén del sector, con una nave de construcción en órbita. */
 export function buildRelay(sys: string): string | null {
   const g = gstate();
-  if (!g) return 'No hay cruzada.';
+  if (!g) return L('No hay cruzada.', 'No active crusade.');
   const why = relayBlock(g, sys);
   if (why) return why;
   mega(g).relays[sys] = { left: RELAY_TURNS };
-  log(g, 'sistema', `🏗 Obras de un relé de transporte en ${galaxy(g).byId[sys].name}.`);
+  log(g, 'sistema', L(`🏗 Obras de un relé de transporte en ${galaxy(g).byId[sys].name}.`, `🏗 Transport relay construction started at ${galaxy(g).byId[sys].name}.`));
   save();
   return null;
 }
 export function jumpBlock(g: GState, f: Fleet, to: string): string | null {
-  if (f.prog || f.path.length) return 'La flota tiene que estar parada.';
-  if (!relayReady(g, f.at)) return 'No está en un relé terminado.';
-  if (!relayReady(g, to) || to === f.at) return 'El destino tiene que ser otro relé tuyo terminado.';
+  if (f.prog || f.path.length) return L('La flota tiene que estar parada.', 'The fleet must be stationary.');
+  if (!relayReady(g, f.at)) return L('No está en un relé terminado.', 'Not at a completed relay.');
+  if (!relayReady(g, to) || to === f.at) return L('El destino tiene que ser otro relé tuyo terminado.', 'Destination must be another completed relay of yours.');
   const st = f.at === galaxy(g).home ? g.res : (eco(g).stock[f.at] ?? {});
-  if ((st.materia ?? 0) < (JUMP_COST.materia ?? 0)) return `El salto quema ${bagText(JUMP_COST)} del almacén de este sector.`;
+  if ((st.materia ?? 0) < (JUMP_COST.materia ?? 0)) return L(`El salto quema ${bagText(JUMP_COST)} del almacén de este sector.`, `The jump burns ${bagText(JUMP_COST)} from this sector's warehouse.`);
   return null;
 }
 export function relayJump(fleetId: string, to: string): string | null {
   const g = gstate();
   const f = g && fleetById(g, fleetId);
-  if (!g || !f) return 'Esa flota ya no existe.';
+  if (!g || !f) return L('Esa flota ya no existe.', 'That fleet no longer exists.');
   const why = jumpBlock(g, f, to);
   if (why) return why;
   drawTurn(g, f.at, JUMP_COST);
@@ -130,70 +131,70 @@ export const TERRA: Record<
   }
 > = {
   respirabilidad: {
-    name: 'Respirabilidad atmosférica',
+    get name() { return L('Respirabilidad atmosférica', 'Atmospheric Breathability'); },
     sign: '🌬',
     tech: 'respirabilidad_basica',
-    text: 'Filtra y sella la atmósfera: +30 de habitabilidad poco a poco. Un mundo inhóspito puede volverse habitable (y colonizable).',
+    get text() { return L('Filtra y sella la atmósfera: +30 de habitabilidad poco a poco. Un mundo inhóspito puede volverse habitable (y colonizable).', 'Filters and seals the atmosphere: +30 habitability over time. An inhospitable world can become habitable (and colonizable).'); },
     cost: x100({ agua: 40, ceramita: 30, materia: 5 }),
     turns: 8,
     gain: { habit: 30 },
     fx: {},
-    ok: (b) => (inhospito(b) ? null : 'Solo en mundos inhóspitos.'),
+    ok: (b) => (inhospito(b) ? null : L('Solo en mundos inhóspitos.', 'Only on inhospitable worlds.')),
   },
   tectonica: {
-    name: 'Estabilización tectónica',
+    get name() { return L('Estabilización tectónica', 'Tectonic Stabilization'); },
     sign: '🪨',
     tech: 'estabilizacion_tectonica',
-    text: 'Calma la corteza: +20 de minerales en el planeta y +10 % de construcción en el sector al terminar.',
+    get text() { return L('Calma la corteza: +20 de minerales en el planeta y +10 % de construcción en el sector al terminar.', 'Calms the crust: +20 minerals on the planet and +10% construction in the sector upon completion.'); },
     cost: x100({ ceramita: 50, explosivos: 20, adamantium: 10 }),
     turns: 6,
     gain: { minerals: 20 },
     fx: { construccion: 10 },
-    ok: (b) => (b.kind === 'planeta' ? null : 'Solo en planetas.'),
+    ok: (b) => (b.kind === 'planeta' ? null : L('Solo en planetas.', 'Only on planets.')),
   },
   siembra: {
-    name: 'Siembra biológica',
+    get name() { return L('Siembra biológica', 'Biological Seeding'); },
     sign: '🌿',
     tech: 'siembra_biologica',
-    text: 'Ciclos de agua y biomasa: +15 de habitabilidad, +25 de agua y +15 % de cosechas en el sector al terminar.',
+    get text() { return L('Ciclos de agua y biomasa: +15 de habitabilidad, +25 de agua y +15 % de cosechas en el sector al terminar.', 'Water and biomass cycles: +15 habitability, +25 water, and +15% harvests in the sector upon completion.'); },
     cost: x100({ alimentos: 40, agua: 40, bienes: 10 }),
     turns: 6,
     gain: { habit: 15, water: 25 },
     fx: { agro: 15 },
-    ok: (b) => (habitable(b) ? null : 'Solo en mundos habitables (respíralo antes).'),
+    ok: (b) => (habitable(b) ? null : L('Solo en mundos habitables (respíralo antes).', 'Only on habitable worlds (make it breathable first).')),
   },
   bastion: {
-    name: 'Mundo bastión',
+    get name() { return L('Mundo bastión', 'Bastion World'); },
     sign: '🏰',
     tech: 'bastion_fronterizo',
-    text: 'Ciudades enterradas y graneros blindados: +20 % de estabilidad en el sector y un nivel más de búnkeres al terminar.',
+    get text() { return L('Ciudades enterradas y graneros blindados: +20 % de estabilidad en el sector y un nivel más de búnkeres al terminar.', 'Buried cities and armored granaries: +20% stability in the sector and +1 bunker level upon completion.'); },
     cost: x100({ ceramita: 60, armas: 20, explosivos: 20 }),
     turns: 6,
     gain: {},
     fx: { estabilidad: 20 },
-    ok: (b) => (b.kind === 'planeta' ? null : 'Solo en planetas.'),
+    ok: (b) => (b.kind === 'planeta' ? null : L('Solo en planetas.', 'Only on planets.')),
   },
 };
 export const TERRA_ORDER = Object.keys(TERRA) as TerraKind[];
 export function terraBlock(g: GState, sys: string, b: Body, k: TerraKind): string | null {
   const d = TERRA[k];
-  if (!hasTech(g, d.tech)) return 'Falta la tecnología (rama de Terraformación).';
-  if (ownerOf(g, sys) !== 'anarquia') return 'Solo en sectores tuyos.';
-  if (!isSurveyed(g, sys)) return 'Prospecta antes el sistema.';
+  if (!hasTech(g, d.tech)) return L('Falta la tecnología (rama de Terraformación).', 'Missing technology (Terraforming branch).');
+  if (ownerOf(g, sys) !== 'anarquia') return L('Solo en sectores tuyos.', 'Only in your own sectors.');
+  if (!isSurveyed(g, sys)) return L('Prospecta antes el sistema.', 'Survey the system first.');
   const m = mega(g);
-  if (m.terra[key(sys, b.id)]) return 'Ya hay una terraformación en marcha en este mundo.';
-  if ((m.done[key(sys, b.id)] ?? []).includes(k)) return 'Ya se hizo aquí.';
+  if (m.terra[key(sys, b.id)]) return L('Ya hay una terraformación en marcha en este mundo.', 'Terraforming is already underway on this world.');
+  if ((m.done[key(sys, b.id)] ?? []).includes(k)) return L('Ya se hizo aquí.', 'Already completed here.');
   return d.ok(b);
 }
 export function startTerra(sys: string, bodyId: string, k: TerraKind): string | null {
   const g = gstate();
-  if (!g) return 'No hay cruzada.';
+  if (!g) return L('No hay cruzada.', 'No active crusade.');
   const b = galaxy(g).byId[sys].bodies.find((x) => x.id === bodyId);
-  if (!b) return 'No existe.';
+  if (!b) return L('No existe.', 'Does not exist.');
   const why = terraBlock(g, sys, b, k);
   if (why) return why;
   mega(g).terra[key(sys, bodyId)] = { kind: k, prog: 0 };
-  log(g, 'sistema', `🌱 ${TERRA[k].name}: comienza en ${b.name}.`);
+  log(g, 'sistema', L(`🌱 ${TERRA[k].name}: comienza en ${b.name}.`, `🌱 ${TERRA[k].name}: begun on ${b.name}.`));
   save();
   return null;
 }
@@ -203,9 +204,9 @@ export const autoOk = (g: GState) => hasTech(g, 'sondeo_automatico');
 export function toggleAuto(fleetId: string): string | null {
   const g = gstate();
   const f = g && fleetById(g, fleetId);
-  if (!g || !f) return 'Esa flota ya no existe.';
-  if (!autoOk(g)) return 'Investiga Espíritus Cartógrafos (Empíreo, tier IV, desde el turno 30).';
-  if (!f.ships.cientifica) return 'Hace falta una nave científica.';
+  if (!g || !f) return L('Esa flota ya no existe.', 'That fleet no longer exists.');
+  if (!autoOk(g)) return L('Investiga Espíritus Cartógrafos (Empíreo, tier IV, desde el turno 30).', 'Research Cartographer Spirits (Empyrean, tier IV, from turn 30).');
+  if (!f.ships.cientifica) return L('Hace falta una nave científica.', 'A science vessel is required.');
   const m = mega(g);
   m.auto = m.auto.includes(f.id) ? m.auto.filter((x) => x !== f.id) : [...m.auto, f.id];
   save();
@@ -256,7 +257,12 @@ export function megaPreTurn(g: GState): string[] {
     if (!path) continue;
     f.path = path;
     taken.add(target);
-    notes.push(`🛰 La nave científica de ${f.name} pone rumbo sola a ${gal.byId[target].name} para sondearlo.`);
+    notes.push(
+      L(
+        `🛰 La nave científica de ${f.name} pone rumbo sola a ${gal.byId[target].name} para sondearlo.`,
+        `🛰 Science ship in ${f.name} sets course automatically for ${gal.byId[target].name} to survey it.`,
+      ),
+    );
   }
   return notes;
 }
@@ -270,7 +276,12 @@ export function megaTurn(g: GState): string[] {
   for (const [id, to] of Object.entries(m.jumps)) {
     const f = fleetById(g, id);
     if (f && relayReady(g, to) && relayReady(g, f.at) && !f.prog) {
-      notes.push(`⚡ La flota ${f.name} salta por los relés de ${gal.byId[f.at].name} a ${gal.byId[to].name}.`);
+      notes.push(
+        L(
+          `⚡ La flota ${f.name} salta por los relés de ${gal.byId[f.at].name} a ${gal.byId[to].name}.`,
+          `⚡ Fleet ${f.name} jumps via relays from ${gal.byId[f.at].name} to ${gal.byId[to].name}.`,
+        ),
+      );
       f.at = to;
       f.path = [];
     }
@@ -286,28 +297,44 @@ export function megaTurn(g: GState): string[] {
     if (!buildersAt(g, sys)) continue;
     const miss = drawTurn(g, sys, share(RELAY_COST, RELAY_TURNS));
     if (miss) {
-      notes.push(`🏗 El relé de ${gal.byId[sys].name} se para: faltan ${miss} en el almacén del sector.`);
+      notes.push(
+        L(
+          `🏗 El relé de ${gal.byId[sys].name} se para: faltan ${miss} en el almacén del sector.`,
+          `🏗 Relay at ${gal.byId[sys].name} stalled: missing ${miss} in sector warehouse.`,
+        ),
+      );
       continue;
     }
-    if (--r.left === 0) notes.push(`⚡ Relé de transporte terminado en ${gal.byId[sys].name}.`);
+    if (--r.left === 0) notes.push(L(`⚡ Relé de transporte terminado en ${gal.byId[sys].name}.`, `⚡ Transport relay completed at ${gal.byId[sys].name}.`));
   }
   // esfera de Dyson
   const d = m.dyson;
   if (d && d.stage < DYSON_STAGES.length && ownerOf(g, d.sys) === 'anarquia') {
     const st = DYSON_STAGES[d.stage];
-    if (!buildersAt(g, d.sys)) d.stalled = 'sin nave de construcción en órbita';
+    if (!buildersAt(g, d.sys)) d.stalled = L('sin nave de construcción en órbita', 'no construction ship in orbit');
     else {
       const miss = drawTurn(g, d.sys, share(st.cost, st.turns));
       if (miss) {
-        if (!d.stalled || d.stalled.startsWith('sin nave')) notes.push(`☀ La Esfera de Dyson se para: faltan ${miss} en el almacén de ${gal.byId[d.sys].name}. Llévalo con convoyes.`);
+        if (!d.stalled || d.stalled.startsWith('sin nave') || d.stalled.startsWith('no construction'))
+          notes.push(
+            L(
+              `☀ La Esfera de Dyson se para: faltan ${miss} en el almacén de ${gal.byId[d.sys].name}. Llévalo con convoyes.`,
+              `☀ Dyson Sphere stalled: missing ${miss} in ${gal.byId[d.sys].name}'s warehouse. Deliver it by convoy.`,
+            ),
+          );
         d.stalled = miss;
       } else {
         d.stalled = undefined;
         if (++d.prog >= st.turns) {
           d.stage += 1;
           d.prog = 0;
-          notes.push(`☀ Esfera de Dyson Oscura: etapa ${d.stage}/${DYSON_STAGES.length} (${st.name}) terminada en ${gal.byId[d.sys].name}.`);
-          log(g, 'sistema', `☀ Esfera de Dyson: ${st.name} terminada.`);
+          notes.push(
+            L(
+              `☀ Esfera de Dyson Oscura: etapa ${d.stage}/${DYSON_STAGES.length} (${st.name}) terminada en ${gal.byId[d.sys].name}.`,
+              `☀ Dark Dyson Sphere: stage ${d.stage}/${DYSON_STAGES.length} (${st.name}) completed at ${gal.byId[d.sys].name}.`,
+            ),
+          );
+          log(g, 'sistema', L(`☀ Esfera de Dyson: ${st.name} terminada.`, `☀ Dyson Sphere: ${st.name} completed.`));
         }
       }
     }
@@ -323,7 +350,13 @@ export function megaTurn(g: GState): string[] {
     const miss = drawTurn(g, sys, share(def.cost, def.turns));
     const b = gal.byId[sys].bodies.find((x) => x.id === bid);
     if (miss) {
-      if (!t.stalled) notes.push(`🌱 ${def.name} en ${b?.name ?? sys} se para: faltan ${miss} en el almacén del sector.`);
+      if (!t.stalled)
+        notes.push(
+          L(
+            `🌱 ${def.name} en ${b?.name ?? sys} se para: faltan ${miss} en el almacén del sector.`,
+            `🌱 ${def.name} on ${b?.name ?? sys} stalled: missing ${miss} in sector warehouse.`,
+          ),
+        );
       t.stalled = miss;
       continue;
     }
@@ -338,8 +371,13 @@ export function megaTurn(g: GState): string[] {
         const dd = (gu(g).def[sys] ??= {});
         dd.bunker = Math.min(DEF_MAX, (dd.bunker ?? 0) + 1);
       }
-      notes.push(`🌱 ${def.name} completada en ${b?.name ?? sys}.${t.kind === 'respirabilidad' && b && habitable(b) ? ' ¡El mundo ya es habitable!' : ''}`);
-      log(g, 'sistema', `🌱 ${def.name} completada en ${b?.name}.`);
+      notes.push(
+        L(
+          `🌱 ${def.name} completada en ${b?.name ?? sys}.${t.kind === 'respirabilidad' && b && habitable(b) ? ' ¡El mundo ya es habitable!' : ''}`,
+          `🌱 ${def.name} completed on ${b?.name ?? sys}.${t.kind === 'respirabilidad' && b && habitable(b) ? ' The world is now habitable!' : ''}`,
+        ),
+      );
+      log(g, 'sistema', L(`🌱 ${def.name} completada en ${b?.name}.`, `🌱 ${def.name} completed on ${b?.name}.`));
     }
   }
   return notes;
