@@ -2,6 +2,8 @@
 // reparten favor, se ofenden y maldicen, y conceden bendiciones para la siguiente batalla.
 // The Anarchist Wind no adora a nadie: con los dioses se PACTA. Ni dioses ni amos… pero sí socios peligrosos.
 // Estado en el servidor local: data/cruzada.json (lo compartirá la Cruzada).
+import { aplicar, almaReglasCoro, almaResumen, freshAlma, type Alma, type Tono } from './alma/alma';
+import { DIOSES } from './alma/fichas';
 import { L } from '../i18n';
 import { archive, Dec, GameSum, Player } from './archivo';
 import { awHeaders, reloadIfStale } from './reset';
@@ -65,6 +67,8 @@ export interface TempleMsg {
   text: string;
   at: number;
   silent?: boolean; // el dios calla (solo un gesto)
+  tono?: Tono; // Turbopepino
+  secreto?: string;
 }
 export interface Verdict {
   g: string;
@@ -89,6 +93,7 @@ export interface CrusadeDoc {
   trato?: Partial<Record<God | 'templo', Bond>>; // vínculo con cada dios (y la paciencia del templo en este turno)
   juicio?: { deltas: Partial<Record<God, number>>; why?: string; at: number }; // lo que pensaron de tus últimas palabras
   recuerdos?: string[]; // lo que el Rey les ha contado de sí mismo (lo saben los cuatro)
+  almas?: Partial<Record<God, Alma>>; // Turbopepino: cómo se siente cada dios hacia el Rey y qué secretos le ha contado
   crusade?: unknown; // la campaña (fases siguientes)
   slot?: string; // ranura de guardado (varias cruzadas a la vez)
   name?: string;
@@ -463,6 +468,11 @@ HOW YOU SPEAK:
 Return ONLY JSON: {"recuerdo":"","respuestas":[{"dios":"khorne|tzeentch|nurgle|slaanesh","texto":"...","reto":"(optional) a new concrete challenge, or empty"}],"juicio":{"khorne":0,"tzeentch":0,"nurgle":0,"slaanesh":0},"motivo":"(brief) why"}`,
   );
 
+/** El alma de un dios (se crea la primera vez, a partir de su favor). */
+export function almaDios(god: God): Alma {
+  return ((doc.almas ??= {})[god] ??= freshAlma(Math.max(25, Math.min(80, 30 + doc.favor[god]))));
+}
+
 /** `prelude`: los dioses abren la audiencia de un hito por su cuenta (no hay palabras del Rey que juzgar). */
 export async function askGods(question: string, prelude = false): Promise<TempleMsg[]> {
   const order = [...GODS].sort((a, b) => doc.favor[b] - doc.favor[a]);
@@ -494,10 +504,10 @@ export async function askGods(question: string, prelude = false): Promise<Temple
     retos_pendientes: (doc.retos ?? []).slice(-8),
     estado_de_la_cruzada: await crusadeSnapshot(),
   };
-  const r = await fetch('/api/cogitador', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ system: getSystem(), user: JSON.stringify(ctx), max: 1100 }) });
+  const r = await fetch('/api/cogitador', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ system: `${getSystem()}\n${almaReglasCoro()}\n${GODS.map((gd) => almaResumen(DIOSES[gd], almaDios(gd))).join('\n')}`, user: JSON.stringify(ctx), max: 1400 }) });
   const data = (await r.json()) as { content?: string; error?: string };
   if (!r.ok || !data.content) throw new Error(data.error ?? `error ${r.status}`);
-  const j = JSON.parse(data.content) as { respuestas?: { dios?: string; calla?: boolean; texto?: string; reto?: string }[]; juicio?: Record<string, unknown>; motivo?: string; recuerdo?: unknown };
+  const j = JSON.parse(data.content) as { respuestas?: { dios?: string; calla?: boolean; texto?: string; reto?: string; tono?: string; cambios?: unknown; secreto?: unknown; pista?: unknown }[]; juicio?: Record<string, unknown>; motivo?: string; recuerdo?: unknown };
   doc.recuerdos = remember(doc.recuerdos, j.recuerdo);
   // el juicio: palabras dignas suben el favor; las trivialidades y la insistencia lo bajan (amplificado por el vínculo)
   const tr = (doc.trato ??= {});
@@ -519,9 +529,23 @@ export async function askGods(question: string, prelude = false): Promise<Temple
   const fresh = (j.respuestas ?? []).filter((x) => GODS.includes(x.dios as God) && typeof x.reto === 'string' && x.reto.trim().length > 5);
   if (fresh.length) doc.retos = [...(doc.retos ?? []), ...fresh.map((x) => ({ dios: x.dios as God, reto: x.reto!.trim().slice(0, 200), turno: crusadeTurn() }))].slice(-12);
   const now = Date.now();
+  // Turbopepino: cada dios que habla mueve su alma y puede soltar un secreto (con efecto en la Cruzada)
+  const secretos: { god: God; s: NonNullable<ReturnType<typeof aplicar>['secreto']> }[] = [];
   const got = (j.respuestas ?? [])
     .filter((x) => GODS.includes(x.dios as God) && typeof x.texto === 'string' && x.texto.trim())
-    .map((x) => ({ who: x.dios as God, text: x.texto!.trim().slice(0, 600), silent: !!x.calla, at: now }));
+    .map((x) => {
+      const god = x.dios as God;
+      const lect = aplicar(DIOSES[god], almaDios(god), x as Record<string, unknown>, turnKey, prelude ? 0 : pen.pen);
+      if (lect.secreto) secretos.push({ god, s: lect.secreto });
+      return { who: god, text: (lect.texto || x.texto!.trim()).slice(0, 600), silent: !!x.calla, at: now, tono: lect.tono, ...(lect.secreto ? { secreto: lect.secreto.id } : {}) };
+    });
+  if (secretos.length)
+    void Promise.all([import('./alma/efectos'), import('./galaxia/estado')]).then(([ef, est]) => {
+      const g = est.gstate();
+      for (const x of secretos) ef.aplicarSecreto(g, x.s, GOD_INFO[x.god].name);
+      if (g) est.save();
+      saveTemple();
+    });
   // por turnos, del favorito al despreciado (aunque el modelo los desordene); uno por dios
   const seen = new Set<God>();
   const out: TempleMsg[] = [];

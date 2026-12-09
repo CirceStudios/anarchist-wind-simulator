@@ -10,6 +10,7 @@ import Legion from './Legion';
 import { Ink, useInkQueue } from './Ink';
 import {
   askGods,
+  almaDios,
   bless,
   BLESS_COST,
   boonLabel,
@@ -30,6 +31,8 @@ import {
   TempleMsg,
 } from './templo';
 import { hush, speak, speaking } from './voice';
+import { AlmaBar, SecretoNota, TonoTag } from './alma/AlmaUI';
+import { DIOSES } from './alma/fichas';
 
 function useTemple() {
   const [, set] = useState(0);
@@ -67,6 +70,7 @@ function Altar({ god, onSay }: { god: God; onSay: (t: string) => void }) {
         <div className="h-full rounded-full transition-all duration-700" style={{ width: `${Math.max(2, fav)}%`, background: i.color }} />
       </div>
       <div className="mt-1 text-[10px] text-slate-500">{L('rival:', 'rival:')} {GOD_INFO[RIVAL[god]].name}</div>
+      <AlmaBar alma={almaDios(god)} ficha={DIOSES[god]} color={i.color} />
       {curse && (
         <div className="mt-2 rounded-md border border-red-500/40 bg-red-950/50 px-2 py-1 text-[11px] text-red-200">
           ☠ {L('Maldición', 'Curse')} ({curse.battles < 0 ? L('hasta una ofrenda', 'until an offering') : L(`${curse.battles} batalla${curse.battles > 1 ? 's' : ''}`, `${curse.battles} battle${curse.battles > 1 ? 's' : ''}`)}): {i.curse}
@@ -205,9 +209,10 @@ export default function Templo({ onClose, hito, onGreeted }: { onClose: () => vo
         >
           <div className="text-[10px] font-bold uppercase tracking-widest" style={{ color: g.color }}>
             {g.name}
-            {m.silent ? L(' · calla', ' · silent') : ''}
+            {m.silent ? L(' · calla', ' · silent') : ''} <TonoTag tono={m.tono} />
           </div>
           {i < ink.cursor || instant(i) ? <Rich text={m.text} /> : <Ink text={m.text} hurry={ink.hurry} onDone={ink.advance} render={(dry, wet) => <Rich text={dry} tail={wet} />} />}
+          <SecretoNota id={m.secreto} ficha={DIOSES[m.who]} />
         </div>
       </div>
     );

@@ -39,6 +39,8 @@ import GuerraPanel from './GuerraPanel';
 import InteligenciaPanel from './InteligenciaPanel';
 import { esp, targetFac } from './galaxia/espionaje';
 import Foto, { ShipBadge, useFoto } from './Foto';
+import { AlmaBar, SecretoNota, TonoTag } from './alma/AlmaUI';
+import { CIRCE } from './alma/fichas';
 import InformeSituacion from './InformeSituacion';
 import { FleetWar, GuarnicionBox, SquadCards, TroopTray, YardTemplates } from './GuerraBits';
 import { ROLE_SIGN, UnitCard, UnitTray } from './UnitCards';
@@ -3086,6 +3088,7 @@ function CirceChat() {
             {mood.moral} · {moraleLabel(mood.moral)}
           </span>
         </div>
+        {mood.alma && <AlmaBar alma={mood.alma} ficha={CIRCE} color="#e879f9" />}
         <div className="mt-1 text-slate-400">
           {mood.moral >= MORALE_HIGH
             ? L(
@@ -3128,7 +3131,15 @@ function CirceChat() {
                 round
                 label={false}
               />
-              <span className="min-w-0 flex-1">{m.text}</span>
+              <span className="min-w-0 flex-1">
+                {m.who === 'circe' && m.tono && m.tono !== 'neutral' && (
+                  <span className="mr-1 text-[10px]">
+                    <TonoTag tono={m.tono} />
+                  </span>
+                )}
+                {m.text}
+                {m.who === 'circe' && <SecretoNota id={m.secreto} ficha={CIRCE} />}
+              </span>
             </div>
           </div>
         ))}

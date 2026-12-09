@@ -10,6 +10,9 @@
 //  · Árboles de las facciones: cada vez que una facción sube de nivel tecnológico, DeepSeek elige su doctrina
 //    (de una lista cerrada) según cómo luches tú.
 import { L } from '../../i18n';
+import { almaPrompt, aplicar, freshAlma, type Alma, type Tono } from '../alma/alma';
+import { CAUDILLOS } from '../alma/fichas';
+import { aplicarSecreto } from '../alma/efectos';
 import { CLOSE_PROMPT, freshBond, MEM_PROMPT, remember, settle, trivialPenalty, type Bond } from './vinculos';
 import { FAC_NAME, galaxy, GRES, GRES_INFO, log, ownerOf, save, gstate, type GRes, type GState } from './estado';
 import { ECO, x100 } from './escala';
@@ -130,6 +133,8 @@ export interface Msg {
   text: string;
   turn: number;
   new?: boolean; // te habló por su cuenta y aún no lo has leído
+  tono?: Tono; // Turbopepino
+  secreto?: string;
 }
 export interface Call {
   id: string;
@@ -187,6 +192,7 @@ export interface Rel {
   mem?: string[]; // lo que el Rey le ha contado de sí mismo
   lastTalk?: number; // turno de su última iniciativa al intercom
   closed?: number; // turno en que cortó la charla (no contesta hasta el siguiente)
+  alma?: Alma; // Turbopepino: cómo se siente hacia el Rey y qué secretos le ha contado
 }
 export interface DipState {
   rel: Record<Rival, Rel>;
@@ -195,6 +201,11 @@ export interface DipState {
   docs: Doctrine[];
   docPending: Rival[];
   ai: Record<'imperio_tau' | 'imperio_orkos' | 'tau_orkos', number>; // cómo se llevan entre ellas (−100..100)
+}
+/** El alma del caudillo (se crea la primera vez, a partir de su actitud). */
+export function almaDe(g: GState, f: Rival): Alma {
+  const r = dip(g).rel[f];
+  return (r.alma ??= freshAlma(Math.max(15, Math.min(85, 50 + r.att / 2))));
 }
 const BASE_ATT: Record<Rival, number> = { imperio: -60, tau: -25, orkos: -15 };
 export function dip(g: GState): DipState {
@@ -541,27 +552,33 @@ export async function talkLeader(f: Rival, text: string): Promise<{ text: string
   (r0.talk ??= []).push({ who: 'tu', text: clip(text, 500), turn: g0.turn });
   save();
   const r = await ask(
-    L(
-      `${core()}\nTú eres ${LEADER[f].name}. El Rey Anarquista te habla por el comunicador sin proponerte ningún trato. Contesta en tu estilo, recordando lo que habéis hablado ("charla_reciente"). ${MEM_PROMPT()} Juzga sus palabras según TU carácter: si te interesan, te respetan, te intrigan o te dan información útil, tu actitud mejora; si te hace perder el tiempo con trivialidades, te insulta sin fuerza o te amenaza en vano, empeora. Cuanto más hondo el vínculo ("vinculo_0_100"), más personal es tu respuesta (amistad o enemistad).\n${CLOSE_PROMPT()}\nResponde SOLO con JSON: {"mensaje":"...","actitud":número entre -10 y 10,"motivo":"(breve)","recuerdo":"","cerrar":false}`,
-      `${core()}\nYou are ${LEADER[f].name}. The Anarchist King speaks to you over comms with no deal proposed. Reply in character, recalling your conversation ("charla_reciente"). ${MEM_PROMPT()} Judge his words by YOUR character: if they interest, respect, intrigue, or inform you, attitude improves; if he wastes your time with trivialities, insults weakly, or blusters, it worsens. The deeper your bond ("vinculo_0_100"), the more personal your response (friendship or enmity).\n${CLOSE_PROMPT()}\nRespond ONLY with JSON (keep JSON keys in Spanish, write string values in English): {"mensaje":"...","actitud":number between -10 and 10,"motivo":"(brief)","recuerdo":"","cerrar":false}`,
-    ),
+    `${L(
+      `${core()}\nTú eres ${LEADER[f].name}. El Rey Anarquista te habla por el comunicador sin proponerte ningún trato. Contesta en tu estilo, recordando lo que habéis hablado ("charla_reciente"). Cuanto más hondo el vínculo ("vinculo_0_100"), más personal es tu respuesta (amistad o enemistad).`,
+      `${core()}\nYou are ${LEADER[f].name}. The Anarchist King speaks to you over comms with no deal proposed. Reply in character, recalling your conversation ("charla_reciente"). The deeper your bond ("vinculo_0_100"), the more personal your response (friendship or enmity).`,
+    )}\n${almaPrompt(CAUDILLOS[f], almaDe(g0, f), { claves: L('"motivo": "por qué te ha gustado o molestado (breve)"', '"motivo": "why it pleased or annoyed you (brief)"') })}\n${MEM_PROMPT()} ${CLOSE_PROMPT()}`,
     {
       ...context(g0, f),
       lo_que_sabes_del_rey: r0.mem ?? [],
       vinculo_0_100: r0.bond?.depth ?? 0,
-      charla_reciente: r0.talk.slice(-8).map((m) => `${m.who === 'tu' ? L('Rey', 'King') : L('Tú', 'You')}: ${m.text}`),
+      charla_reciente: r0.talk.slice(-8).map((m) => `${m.who === 'tu' ? L('Rey', 'King') : L('Tú', 'You')}${m.tono ? ` (${m.tono})` : ''}: ${m.text}`),
       mensaje_del_rey: text,
     },
+    900,
   );
   const g = gstate();
   if (!g) return null;
   const rel = dip(g).rel[f];
   const pen = trivialPenalty((rel.bond ??= freshBond()), text, g.turn);
-  const delta = settle(rel.bond, (Number(r?.actitud) || 0) + pen.pen * 2, 10);
+  const lect = aplicar(CAUDILLOS[f], almaDe(g, f), r, g.turn, pen.pen);
+  const delta = settle(rel.bond, Math.round(lect.favor * 1.5) + pen.pen * 2, 10);
   rel.att = clamp(rel.att + delta);
   rel.mem = remember(rel.mem, r?.recuerdo);
-  const t = clip(r?.mensaje, 700) || L('…estática. «No tengo tiempo para esto.»', '…static. "I have no time for this."');
-  rel.talk = [...(rel.talk ?? []), { who: 'ellos' as const, text: t, turn: g.turn }].slice(-30);
+  if (lect.secreto) aplicarSecreto(g, lect.secreto, LEADER[f].name);
+  const t = clip(lect.texto, 700) || L('…estática. «No tengo tiempo para esto.»', '…static. "I have no time for this."');
+  rel.talk = [
+    ...(rel.talk ?? []),
+    { who: 'ellos' as const, text: t, turn: g.turn, ...(lect.texto ? { tono: lect.tono } : {}), ...(lect.secreto ? { secreto: lect.secreto.id } : {}) },
+  ].slice(-30);
   const closed = r?.cerrar === true;
   if (closed) rel.closed = g.turn;
   save();

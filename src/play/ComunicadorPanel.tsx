@@ -21,6 +21,7 @@ import {
   propose,
   reply,
   talkLeader,
+  almaDe,
   readTalk,
   RIVALS,
   TRADE,
@@ -33,6 +34,8 @@ import {
 } from './galaxia/diplomacia';
 import { GRES, GRES_INFO, type GRes, type GState } from './galaxia/estado';
 import { speak } from './voice';
+import { AlmaBar, SecretoNota, TonoTag } from './alma/AlmaUI';
+import { CAUDILLOS } from './alma/fichas';
 import { bondLabel } from './galaxia/vinculos';
 
 type Tab = 'canales' | 'intercepciones' | 'doctrinas';
@@ -311,6 +314,7 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
                     {' '}
                     · {L('como mucho:', 'at most:')} {TREATY_INFO[MAX_TREATY[fac]].name.toLowerCase()}
                   </span>
+                  {rel.contact && <AlmaBar alma={almaDe(g, fac)} ficha={CAUDILLOS[fac]} color={ld.color} />}
                 </div>
                 <div ref={log} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3 text-[12px]">
                   {!calls.length && !rel.talk?.length && (
@@ -387,10 +391,11 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
                           >
                             {m.who === 'ellos' && (
                               <div className="text-[10px] font-bold" style={{ color: ld.color }}>
-                                {ld.name}
+                                {ld.name} <TonoTag tono={m.tono} />
                               </div>
                             )}
                             {m.text}
+                            {m.who === 'ellos' && <SecretoNota id={m.secreto} ficha={CAUDILLOS[fac]} />}
                           </div>
                         </div>
                       ))}

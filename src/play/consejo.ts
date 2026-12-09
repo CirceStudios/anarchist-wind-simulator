@@ -2,6 +2,8 @@
 // estrategia o lo que se te ocurra. Ella ve el estado real de la galaxia y te aconseja con su voz (Polly).
 // La conversación se guarda en la campaña; no toca el RNG de ninguna batalla.
 import { L } from '../i18n';
+import { almaPrompt, aplicar, freshAlma, type Alma, type Tono } from './alma/alma';
+import { CIRCE } from './alma/fichas';
 import { FAC_NAME, galaxy, galaxySnapshot, gstate, mineSys, ownerOf, save, visibleSet, type GState } from './galaxia/estado';
 import { freshBond, MEM_PROMPT, remember, settle, trivialPenalty, type Bond } from './galaxia/vinculos';
 import { missionDone, missionMenu, type CMision } from './galaxia/circemision';
@@ -11,6 +13,8 @@ export interface ConsejoMsg {
   text: string;
   turn: number;
   audiencia?: boolean; // te la pidió ella
+  tono?: Tono; // Turbopepino
+  secreto?: string;
 }
 
 const ext = (c: object) => c as { consejo?: ConsejoMsg[]; circe?: CirceMood };
@@ -25,6 +29,7 @@ export interface CirceMood {
   intro?: boolean; // ya se presentó
   aud?: number; // turno de su última audiencia pedida
   unread?: boolean; // pidió audiencia y aún no la has abierto
+  alma?: Alma; // Turbopepino: confianza, afecto… y los secretos que le ha contado a su padre
   mision?: { text: string; turn: number; state: 'propuesta' | 'aceptada' | 'rechazada' | 'cumplida' | 'fallida'; spec?: CMision; until?: number };
 }
 export const MORALE_HIGH = 70;
@@ -36,6 +41,7 @@ export function circeMood(g: GState): CirceMood {
     m.moral = m.moral > 50 ? Math.max(50, m.moral - d) : Math.min(50, m.moral + d);
     m.at = g.turn;
   }
+  m.alma ??= freshAlma(70);
   return m;
 }
 export const moraleLabel = (m: number) =>
@@ -62,6 +68,12 @@ If you have an active mission ("tu_mision"), bring it up and note whether the da
 Respond ONLY with JSON: {"texto":"...","moral":number,"recuerdo":""}`,
   );
 
+/** Su prompt de charla con el alma: se quita el formato de respuesta antiguo (el alma trae el suyo, con "moral"). */
+const circeSystem = (m: CirceMood) =>
+  `${getSystem().replace(/\n(Responde SOLO|Respond ONLY)[^\n]*$/, '')}\n${almaPrompt(CIRCE, m.alma!, {
+    claves: L('"moral": número entre -8 y 8 (cómo te ha hecho sentir para tu moral de combate)', '"moral": number from -8 to 8 (how he made you feel, for your battle morale)'),
+  })}`;
+
 /** El Rey pregunta a Circe. Devuelve su respuesta (o un aviso si DeepSeek no contesta). */
 export async function circeTalk(text: string): Promise<string> {
   const g = gstate();
@@ -80,13 +92,15 @@ export async function circeTalk(text: string): Promise<string> {
     conversacion: chat.slice(-10).map((m) => ({ quien: m.who === 'rey' ? 'Rey Anarquista' : 'tú', texto: m.text })),
   });
   let reply = '';
+  let raw: Record<string, unknown> | null = null;
   let moral = 0;
   let recuerdo: unknown;
   try {
-    const r = await fetch('/api/cogitador', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ system: getSystem(), user, max: 350 }) });
+    const r = await fetch('/api/cogitador', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ system: circeSystem(mood0), user, max: 800 }) });
     const data = (await r.json()) as { content?: string };
     if (r.ok && data.content) {
       const j = JSON.parse(data.content) as { texto?: string; moral?: unknown; recuerdo?: unknown };
+      raw = j as Record<string, unknown>;
       reply = String(j.texto ?? '').trim();
       moral = Number(j.moral) || 0;
       recuerdo = j.recuerdo;
@@ -102,7 +116,16 @@ export async function circeTalk(text: string): Promise<string> {
     m.moral = Math.max(0, Math.min(100, m.moral + settle(m.bond, moral + pen.pen * 2, 8)));
     m.mem = remember(m.mem, recuerdo);
   }
-  ext(fresh).consejo = [...consejo(fresh), { who: 'circe' as const, text: reply.slice(0, 600), turn: fresh.turn }].slice(-30);
+  const lect = raw ? aplicar(CIRCE, circeMood(fresh).alma!, raw, fresh.turn) : null;
+  if (lect?.texto) reply = lect.texto;
+  if (lect?.secreto) {
+    const sec = lect.secreto;
+    void import('./alma/efectos').then((ef) => (ef.aplicarSecreto(gstate(), sec, 'Circe'), save()));
+  }
+  ext(fresh).consejo = [
+    ...consejo(fresh),
+    { who: 'circe' as const, text: reply.slice(0, 600), turn: fresh.turn, ...(lect?.texto ? { tono: lect.tono } : {}), ...(lect?.secreto ? { secreto: lect.secreto.id } : {}) },
+  ].slice(-30);
   save();
   return reply;
 }

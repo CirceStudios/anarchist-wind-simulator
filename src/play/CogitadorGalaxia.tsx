@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from 'react';
 import { L, useLang } from '../i18n';
 import Cogitator from '../tutorial/Cogitator';
 import { speak, speaking } from './voice';
+import { AlmaBar, SecretoNota, TonoTag } from './alma/AlmaUI';
+import { COGITADORA } from './alma/fichas';
 import { gstate, save } from './galaxia/estado';
 import { alerts, ase, askCog, type Alert, type Go, type Sev } from './galaxia/asesor';
 import { ag, AGENDAS, decipherPlan, INTEL_COST, leaderFull, ORDEN, planKnown, TRAIT_NAME, type Trait } from './galaxia/agentes';
@@ -148,10 +150,17 @@ export default function CogitadorGalaxia({
 
             {tab === 'pregunta' && (
               <div className="space-y-1.5">
+                {ase(g).alma && <AlmaBar alma={ase(g).alma!} ficha={COGITADORA} color="#ef4444" />}
                 {chat.length === 0 && <div className="text-slate-400">{L('Pregúntame lo que quieras: qué hacer, cómo funciona algo, qué trama el enemigo. Te contesto en voz alta.', 'Ask me anything: what to do, how something works, what the enemy is plotting. I answer aloud.')}</div>}
                 {chat.map((m, i) => (
                   <div key={i} className={`rounded px-2 py-1 text-[13px] ${m.who === 'rey' ? 'ml-8 bg-red-950/40 text-right text-red-100' : 'mr-4 bg-white/[0.04] text-slate-100'}`}>
+                    {m.who === 'cog' && m.tono && m.tono !== 'neutral' && (
+                      <div className="text-[10px]">
+                        <TonoTag tono={m.tono} />
+                      </div>
+                    )}
                     {m.text}
+                    {m.who === 'cog' && <SecretoNota id={m.secreto} ficha={COGITADORA} />}
                   </div>
                 ))}
                 {busy && <div className="animate-pulse text-red-300/70">{L('Sus tentáculos teclean…', 'Her tentacles type away…')}</div>}

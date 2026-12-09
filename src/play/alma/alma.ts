@@ -12,9 +12,19 @@ export type Medidor = (typeof MEDIDORES)[number];
 export const TONOS = ['neutral', 'burlon', 'coqueto', 'enfadado', 'comodo', 'confidente', 'amenazante', 'triste', 'euforico', 'asustado'] as const;
 export type Tono = (typeof TONOS)[number];
 
+/** Lo que gana el Rey en la partida al conocer un secreto (lo aplica cada canal; el alma no toca la galaxia). */
+export type EfectoSecreto =
+  | { k: 'res'; res: 'oro' | 'diamantes' | 'adamantium' | 'ceramita' | 'armas' | 'explosivos' | 'materia'; n: number }
+  | { k: 'saber'; n: number }
+  | { k: 'plan'; f: 'imperio' | 'tau' | 'orkos' }
+  | { k: 'amenaza'; n: number }
+  | { k: 'actitud'; f: 'imperio' | 'tau' | 'orkos'; n: number }
+  | { k: 'favor'; dios: 'khorne' | 'tzeentch' | 'nurgle' | 'slaanesh'; n: number };
+
 export interface Secreto {
   id: string;
   nivel: 'chisme' | 'jugoso' | 'peligroso';
+  efecto?: EfectoSecreto;
   /** Lo que sabe, en tercera persona (sirve para DeepSeek y para el Dosier del jugador). */
   readonly texto: string;
 }
@@ -95,7 +105,9 @@ const CONDICION: Record<Secreto['nivel'], () => string> = {
 };
 
 /** Instrucciones del alma para el system prompt: estado actual, cómo debe actuar y cómo etiquetar. */
-export function almaPrompt(f: Ficha, a: Alma): string {
+export function almaPrompt(f: Ficha, a: Alma, extra?: { claves?: string; reglas?: string }): string {
+  const mas = extra?.claves ? `, ${extra.claves}` : '';
+  const reglas = extra?.reglas ? `\n${extra.reglas}` : '';
   const m = a.m;
   const guardados = f.secretos.filter((s) => !a.revelados?.includes(s.id));
   const secretos = guardados.length
@@ -116,7 +128,7 @@ ${secretos}
 Con los secretos juegas con estrategia: puedes negarlo todo, insinuarlo para que pregunte más, regatear (pedir algo a cambio) o soltarlo. Si lo cuentas ENTERO en este mensaje, pon su id en "secreto"; si solo insinúas, resume la insinuación en "pista". No sueltes más de un secreto por mensaje.${sabidos.length ? ` Ya le contaste: ${sabidos.join(', ')}.` : ''}
 ENGANCHE: que la charla dé ganas de seguir: deja cebos (algo que sabes y no dices del todo, una provocación, una promesa). Pon "gancho": true cuando lo hagas. No acabes cada mensaje con una pregunta.
 MARCAS DE VOZ: puedes poner entre corchetes, en español, cómo lo dices: [susurra], [se ríe], [suspira], [grita], [con desprecio], [con sorna]. Como mucho dos por mensaje, y solo si encajan.
-Responde SOLO con JSON con estas claves: {"texto": "...", "tono": uno de ${TONOS.join('|')}, "cambios": {"confianza": n, "afecto": n, "irritacion": n, "comodidad": n, "respeto": n} (cada n entre -5 y 5: cómo te ha hecho sentir ESTE mensaje del Rey; 0 si nada), "secreto": "id" o null, "pista": "" , "recuerdo": "", "gancho": true|false, "cerrar": true|false}.`,
+Responde SOLO con JSON con estas claves: {"texto": "...", "tono": uno de ${TONOS.join('|')}, "cambios": {"confianza": n, "afecto": n, "irritacion": n, "comodidad": n, "respeto": n} (cada n entre -5 y 5: cómo te ha hecho sentir ESTE mensaje del Rey; 0 si nada), "secreto": "id" o null, "pista": "" , "recuerdo": "", "gancho": true|false, "cerrar": true|false${mas}}.${reglas}`,
     `SOUL (how you feel toward the King RIGHT NOW, 0 to 100): trust ${m.confianza}, affection ${m.afecto}, irritation ${m.irritacion}, ease ${m.comodidad}, respect ${m.respeto}.
 Act according to that state, never stating the numbers:
 - High irritation (60+): curt, cutting replies; if it continues, you hang up. Very low: patience.
@@ -130,9 +142,26 @@ ${secretos}
 Be strategic with secrets: deny everything, hint so he asks more, bargain (ask for something in return) or tell it. If you tell it IN FULL in this message, put its id in "secreto"; if you only hint, summarise the hint in "pista". Never more than one secret per message.${sabidos.length ? ` You already told him: ${sabidos.join(', ')}.` : ''}
 HOOK: make him want to keep talking: leave bait (something you know and don't fully say, a provocation, a promise). Set "gancho": true when you do. Do not end every message with a question.
 VOICE MARKS: you may put how you say it in square brackets, in English: [whispers], [laughs], [sighs], [shouts], [scornfully], [mockingly]. Two per message at most, only when fitting.
-Reply ONLY with JSON with these keys (keys stay in Spanish; "texto", "pista" and "recuerdo" in English): {"texto": "...", "tono": one of ${TONOS.join('|')}, "cambios": {"confianza": n, "afecto": n, "irritacion": n, "comodidad": n, "respeto": n} (each n from -5 to 5: how THIS message from the King made you feel; 0 if nothing), "secreto": "id" or null, "pista": "", "recuerdo": "", "gancho": true|false, "cerrar": true|false}.`,
+Reply ONLY with JSON with these keys (keys stay in Spanish; "texto", "pista" and "recuerdo" in English): {"texto": "...", "tono": one of ${TONOS.join('|')}, "cambios": {"confianza": n, "afecto": n, "irritacion": n, "comodidad": n, "respeto": n} (each n from -5 to 5: how THIS message from the King made you feel; 0 if nothing), "secreto": "id" or null, "pista": "", "recuerdo": "", "gancho": true|false, "cerrar": true|false${mas}}.${reglas}`,
   );
 }
+
+/** Versión compacta para escenas con varios personajes a la vez (el Templo): estado, carácter y secretos de UNO.
+ *  Las reglas comunes van una sola vez con `almaReglasCoro()`. */
+export function almaResumen(f: Ficha, a: Alma): string {
+  const m = a.m;
+  const guardados = f.secretos.filter((s) => !a.revelados?.includes(s.id));
+  const sec = guardados.map((s) => `${s.id} [${s.nivel}; ${CONDICION[s.nivel]()}]: ${s.texto}`).join(' | ') || '—';
+  return L(
+    `${f.nombre.toUpperCase()}: confianza ${m.confianza}, afecto ${m.afecto}, irritación ${m.irritacion}, comodidad ${m.comodidad}, respeto ${m.respeto}. Coqueteo: ${f.flirteo} Le gusta: ${f.gustos}. Le enfada: ${f.enfados}. Secretos: ${sec}`,
+    `${f.nombre.toUpperCase()}: trust ${m.confianza}, affection ${m.afecto}, irritation ${m.irritacion}, ease ${m.comodidad}, respect ${m.respeto}. Flirting: ${f.flirteo} Likes: ${f.gustos}. Angered by: ${f.enfados}. Secrets: ${sec}`,
+  );
+}
+export const almaReglasCoro = () =>
+  L(
+    `ALMAS: cada uno siente lo suyo hacia el Rey (0-100) y actúa según ello sin decir los números: irritación alta = seco; comodidad alta = suelto; afecto alto = cercano (coquetea solo quien tenga permitido); respeto bajo = condescendiente. Cada uno guarda sus secretos (en tercera persona; si lo cuenta, en primera) y decide con estrategia: negar, insinuar, regatear o soltarlo si se cumple su condición. En cada respuesta añade "tono" (${TONOS.join('|')}), "cambios" {"confianza","afecto","irritacion","comodidad","respeto"} (cada uno de -5 a 5: cómo le hizo sentir el Rey), "secreto" (id si lo cuenta ENTERO, si no null) y "pista" (resumen de una insinuación, o ""). Puede poner como mucho una marca de voz entre corchetes ([susurra], [ríe], [ruge]…). Como mucho un secreto por respuesta.`,
+    `SOULS: each feels their own way toward the King (0-100) and acts on it without stating numbers: high irritation = curt; high ease = loose; high affection = close (only those allowed flirt); low respect = condescending. Each keeps their secrets (third person; when told, first person) and plays them strategically: deny, hint, bargain, or tell if their condition is met. In each reply add "tono" (${TONOS.join('|')}), "cambios" {"confianza","afecto","irritacion","comodidad","respeto"} (each -5 to 5: how the King made them feel), "secreto" (id if told IN FULL, else null) and "pista" (summary of a hint, or ""). At most one voice mark in square brackets ([whispers], [laughs], [roars]…). At most one secret per reply.`,
+  );
 
 /** Quita las marcas de voz [..] para mostrar el texto (la voz v3 las usará en la fase 4). */
 export const sinMarcas = (t: string) => t.replace(/\s*\[[^\]\n]{1,40}\]\s*/g, ' ').replace(/\s{2,}/g, ' ').trim();

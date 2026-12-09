@@ -5,6 +5,9 @@
 //   campaña (o si no has hecho el turbotutorial) es EXHAUSTIVA; después, solo habla cuando hay algo serio o cada
 //   pocos turnos, y en una o dos frases.
 // - PREGUNTAS: chat directo con ella, contestado por DeepSeek y narrado por Polly.
+import { almaPrompt, aplicar, freshAlma, type Alma, type Tono } from '../alma/alma';
+import { COGITADORA } from '../alma/fichas';
+import { aplicarSecreto } from '../alma/efectos';
 import { L } from '../../i18n';
 import { MEM_PROMPT, remember } from './vinculos';
 import { galaxy, galaxySnapshot, GRES_INFO, gstate, mineSys, ownerOf, save, visibleSet, type GState } from './estado';
@@ -36,6 +39,8 @@ export interface CogMsg {
   who: 'rey' | 'cog';
   text: string;
   turn: number;
+  tono?: Tono; // Turbopepino
+  secreto?: string;
 }
 interface AseState {
   chat: CogMsg[];
@@ -45,10 +50,12 @@ interface AseState {
   troops: { n: number; since: number };
   lastAdvice: number;
   mem?: string[]; // lo que el Rey le ha contado de sí mismo
+  alma?: Alma; // Turbopepino
 }
 export function ase(g: GState): AseState {
   const x = g as GState & { ase?: AseState };
   x.ase ??= { chat: [], advice: [], said: {}, idle: {}, troops: { n: 0, since: 1 }, lastAdvice: 0 };
+  x.ase.alma ??= freshAlma(55);
   return x.ase;
 }
 
@@ -574,16 +581,18 @@ export async function askCog(q: string): Promise<string> {
         'Answer the question directly in 2 to 5 sentences. If he asks about rules or the UI, explain clearly. If he talks about himself, answer as the commissar who cares for him in her twisted way.',
       ),
     },
-    500,
-    MEM_PROMPT(),
-    '{"texto":"...","recuerdo":""}',
+    800,
+    `${MEM_PROMPT()}\n${almaPrompt(COGITADORA, a0.alma!)}`,
+    '{"texto":"...","tono":"...","cambios":{},"secreto":null,"pista":"","recuerdo":""}',
   );
-  const text = String(raw.texto ?? '').trim();
   const g = gstate() ?? g0;
+  const lect = aplicar(COGITADORA, ase(g).alma!, raw as Record<string, unknown>, g.turn);
+  if (lect.secreto) aplicarSecreto(g, lect.secreto, L('la Cogitadora', 'the Cogitator'));
+  const text = lect.texto;
   const out = text || L('Mis tentáculos no encuentran señal… DeepSeek no contesta, mi Rey. Pregúntame otra vez en un momento.', 'My tentacles find no signal… DeepSeek is not answering, my King. Ask me again in a moment.');
   const a = ase(g);
   a.mem = remember(a.mem, raw.recuerdo);
-  a.chat = [...a.chat, { who: 'cog' as const, text: out.slice(0, 900), turn: g.turn }].slice(-40);
+  a.chat = [...a.chat, { who: 'cog' as const, text: out.slice(0, 900), turn: g.turn, ...(text ? { tono: lect.tono } : {}), ...(lect.secreto ? { secreto: lect.secreto.id } : {}) }].slice(-40);
   save();
   return out;
 }

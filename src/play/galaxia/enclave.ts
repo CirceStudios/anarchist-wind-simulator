@@ -10,6 +10,9 @@ import { ECO, x100 } from './escala';
 import { other, rng } from './gen';
 import { fl, newFleet, shipCount, type Fleet, type PirMod } from './flotas';
 import { dip, LEADER, RIVALS, type Rival } from './diplomacia';
+import { almaPrompt, aplicar, freshAlma, type Alma, type Tono } from '../alma/alma';
+import { MORVAX } from '../alma/fichas';
+import { aplicarSecreto } from '../alma/efectos';
 import { CLOSE_PROMPT, freshBond, MEM_PROMPT, remember, settle, trivialPenalty, type Bond } from './vinculos';
 
 type Bag = Partial<Record<GRes, number>>;
@@ -42,6 +45,8 @@ export interface PirMsg {
   who: 'tu' | 'el';
   text: string;
   turn: number;
+  tono?: Tono; // Turbopepino
+  secreto?: string;
 }
 export interface Deal {
   id: string;
@@ -62,6 +67,7 @@ interface EnState {
   bond?: Bond;
   mem?: string[];
   closed?: number;
+  alma?: Alma; // Turbopepino: cómo se siente hacia el Rey y qué secretos le ha contado
   offer?: Deal & { turn: number }; // trato propuesto en el chat
   taken: string[]; // tratos del mercado ya cerrados este turno
   takenTurn: number;
@@ -101,6 +107,7 @@ function pickLair(g: GState): string {
 export function en(g: GState): EnState {
   const x = g as GState & { enclave?: EnState };
   x.enclave ??= { sys: pickLair(g), clues: [], traced: [], scanTurn: {}, rel: 0, trades: 0, chat: [], taken: [], takenTurn: -1, contracts: [], mercs: [], n: 0 };
+  x.enclave.alma ??= freshAlma(Math.max(30, x.enclave.rel));
   return x.enclave;
 }
 export const enFound = (g: GState) => en(g).found !== undefined;
@@ -580,7 +587,7 @@ async function ask(system: string, user: unknown): Promise<Record<string, unknow
     const r = await fetch('/api/cogitador', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ system, user: JSON.stringify(user), max: 600 }),
+      body: JSON.stringify({ system, user: JSON.stringify(user), max: 900 }),
       signal: AbortSignal.timeout(60000),
     });
     const d = (await r.json()) as { content?: string };
@@ -605,14 +612,20 @@ export async function talkPirate(text: string): Promise<string | null> {
   e0.chat.push({ who: 'tu', text: text.slice(0, 400), turn: g0.turn });
   save();
   const j = await ask(
-    `${persona()} ${L(
-      `Responde SOLO con JSON: {"texto": "tu respuesta (máximo 70 palabras)", "respeto": número entre -5 y 5 según te haya agradado o molestado (las trivialidades, la insistencia y la debilidad te aburren; el descaro con gracia te gusta), "trato": null o {"das": {recurso: cantidad}, "pides": {recurso: cantidad}} si el Rey pide o negocia un intercambio de mercado negro (recursos: ${RES_KEYS.join(', ')}; cantidades de 100 a 8000; que salga ganando tu bolsillo, más cuanto menos respeto le tengas), "recuerdo": "", "cerrar": false}. Si el Rey pide ataques, mejoras para sus naves o mercenarios, dile que lo encargue en las pestañas del canal (Encargos, Astillero pirata, Mercenarios) y regatea con gracia.`,
-      `Reply ONLY with JSON (keep all JSON keys in Spanish, write "texto" and "recuerdo" in English): {"texto": "your reply (max 70 words)", "respeto": number from -5 to 5 depending on whether you were pleased or annoyed (trivialities, pestering, and weakness bore you; witty nerve pleases you), "trato": null or {"das": {resource: amount}, "pides": {resource: amount}} if the King asks for or negotiates a black-market trade (resources: ${RES_KEYS.join(', ')}; amounts 100 to 8000; favor your own pocket, more so the less you respect them), "recuerdo": "", "cerrar": false}. If the King asks for raids, ship mods, or mercenaries, tell them to use the channel tabs (Raids, Pirate Yard, Mercenaries) and banter with flair.`,
-    )} ${MEM_PROMPT()} ${CLOSE_PROMPT()}`,
+    `${persona()} ${L('Respuestas de 70 palabras como mucho.', 'Replies of 70 words at most.')}\n${almaPrompt(MORVAX, e0.alma!, {
+      claves: L(
+        `"trato": null o {"das": {recurso: cantidad}, "pides": {recurso: cantidad}} si el Rey pide o negocia un intercambio de mercado negro (recursos: ${RES_KEYS.join(', ')}; cantidades de 100 a 8000; que salga ganando tu bolsillo, más cuanto menos confianza le tengas)`,
+        `"trato": null or {"das": {resource: amount}, "pides": {resource: amount}} if the King asks for or negotiates a black-market trade (resources: ${RES_KEYS.join(', ')}; amounts 100 to 8000; favour your own pocket, more so the less you trust him)`,
+      ),
+      reglas: L(
+        'Si el Rey pide ataques, mejoras para sus naves o mercenarios, dile que lo encargue en las pestañas del canal (Encargos, Astillero pirata, Mercenarios) y regatea con gracia. El descaro con gracia te gusta; la debilidad y la insistencia te aburren.',
+        'If the King asks for raids, ship mods, or mercenaries, tell him to use the channel tabs (Raids, Pirate Yard, Mercenaries) and banter with flair. Witty nerve pleases you; weakness and pestering bore you.',
+      ),
+    })}\n${MEM_PROMPT()} ${CLOSE_PROMPT()}`,
     {
       vinculo_0_100: e0.bond?.depth ?? 0,
       lo_que_sabes_del_rey: e0.mem ?? [],
-      historial: e0.chat.slice(-8),
+      historial: e0.chat.slice(-8).map((m) => ({ who: m.who, text: m.text, ...(m.tono ? { tono: m.tono } : {}) })),
       tu_respeto_al_rey_0_100: e0.rel,
       tratos_turbios_cerrados: e0.trades,
       para_hacerte_anarquista_hace_falta: `respeto ${ANARCHY_REL} y ${ANARCHY_TRADES} tratos`,
@@ -625,11 +638,13 @@ export async function talkPirate(text: string): Promise<string | null> {
   const g = gstate();
   if (!g) return null;
   const e = en(g);
-  const out = j?.texto
-    ? String(j.texto).slice(0, 600)
-    : L('«La vox escupe estática… Los nervios de la disformidad, Rey. Vuelve a llamar.»', '"The vox spits static… Warp jitters, King. Call back."');
   const pen = trivialPenalty((e.bond ??= freshBond()), text, g.turn);
-  e.rel = Math.max(0, Math.min(100, e.rel + settle(e.bond, (Number(j?.respeto) || 0) + pen.pen, 5)));
+  const lect = aplicar(MORVAX, e.alma!, j, g.turn, pen.pen);
+  const out = lect.texto
+    ? lect.texto.slice(0, 600)
+    : L('«La vox escupe estática… Los nervios de la disformidad, Rey. Vuelve a llamar.»', '"The vox spits static… Warp jitters, King. Call back."');
+  e.rel = Math.max(0, Math.min(100, e.rel + settle(e.bond, lect.favor + pen.pen, 5)));
+  if (lect.secreto) aplicarSecreto(g, lect.secreto, 'Morvax');
   e.mem = remember(e.mem, j?.recuerdo);
   if (j?.cerrar === true) e.closed = g.turn;
   const t = j?.trato as { das?: unknown; pides?: unknown } | null | undefined;
@@ -639,7 +654,7 @@ export async function talkPirate(text: string): Promise<string | null> {
     // tope: nunca más de lo que vale lo que pagas (con un poco de margen si te respeta)
     if (Object.keys(get).length && Object.keys(give).length && bagValue(get) <= bagValue(give) * (1 + e.rel / 400)) e.offer = { id: `o${g.turn}-${++e.n}`, give, get, turn: g.turn };
   }
-  e.chat.push({ who: 'el', text: out, turn: g.turn });
+  e.chat.push({ who: 'el', text: out, turn: g.turn, ...(lect.texto ? { tono: lect.tono } : {}), ...(lect.secreto ? { secreto: lect.secreto.id } : {}) });
   if (e.chat.length > 40) e.chat = e.chat.slice(-40);
   save();
   return out;

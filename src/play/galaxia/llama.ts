@@ -8,6 +8,7 @@ import { other } from './gen';
 import { ECO } from './escala';
 import { almaPrompt, aplicar, freshAlma, type Alma, type Tono } from '../alma/alma';
 import { VHORSKA } from '../alma/fichas';
+import { aplicarSecreto } from '../alma/efectos';
 
 export const llamaName = () => L('La Legión de la Llama Negra', 'The Black Flame Legion');
 export const llamaLeader = () => L('Señora de la Pira Vhorska', 'Pyre-Mistress Vhorska');
@@ -347,6 +348,7 @@ export async function talkLlama(text: string, context: unknown): Promise<string 
   s.favor = Math.max(0, Math.min(100, (s.favor ?? 50) + settle(s.bond, lect.favor + pen.pen, 5)));
   s.mem = remember(s.mem, j?.recuerdo);
   if (j?.cerrar === true) s.closed = g.turn;
+  if (lect.secreto) aplicarSecreto(g, lect.secreto, 'Vhorska');
   s.chat!.push({ who: 'ella', text: out, turn: g.turn, ...(lect.texto ? { tono: lect.tono } : {}), ...(lect.secreto ? { secreto: lect.secreto.id } : {}) });
   if (s.chat!.length > 40) s.chat = s.chat!.slice(-40);
   save();
