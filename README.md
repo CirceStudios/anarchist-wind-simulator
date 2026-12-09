@@ -1,42 +1,66 @@
-# The Anarchist Wind · Simulador de Warhammer 40k
+# The Anarchist Wind · Simulador táctico de Warhammer 40,000
 
-Herramienta personal para aprender a jugar con los **Anarchist Wind** (Chaos Space Marines, destacamento Renegade Raiders) contra 10 ejércitos distintos, sobre los 5 mapas oficiales de despliegue.
+Campo de entrenamiento interactivo para aprender y poner a prueba **The Anarchist Wind**, una fuerza de Chaos Space Marines con el destacamento Renegade Raiders. El proyecto combina un tablero 2D, resolución paso a paso y herramientas de aprendizaje con partidas contra la IA.
 
-## Modos
+> Proyecto personal en desarrollo. Algunas reglas y capacidades siguen pendientes; consulta la sección [Alcance y estado](#alcance-y-estado) antes de usarlo como referencia reglamentaria.
 
-- **Tutorial:** una secuencia de escenas con el Cogitador, que explica el ejército, sus sinergias y las estratagemas mientras se juega una partida en vivo con dados reales.
-- **Partida libre:** juegas tú contra la IA. Son 5 rondas con puntuación de objetivos y tres dificultades. El Cogitador te aconseja, pero decides tú.
-  - Eliges ejército rival (Space Marines, Orks, Necrons, Tiránidos...), cada uno con su comandante por radio y su regla, y uno de los 5 mapas oficiales.
-  - Despliegas tú y decides qué va a la Reserva. También eliges el equipo del Lord Discordant.
-  - Misiones del mazo 2025: 8 primarias y las 19 secundarias (tácticas o fijas, con sus acciones). Las cartas de giro y Challenger están programadas pero desactivadas.
-  - Reglas: Precision contra líderes, Melta, plasma en sobrecarga (Hazardous), Epic Challenge, Scour and Seize, Rapid Ingress, Counter-Offensive y Trophy Taker.
-  - Cogitador con IA (opcional): con `DEEPSEEK_API_KEY` en `.env.local`, la Comisaria Cogitador, en su panel a todo lo ancho bajo el mapa, lee toda la batalla (unidades, objetivos, misión, tiradas frente a lo esperado, tus errores y aciertos) y decide qué decirte, qué callarse y qué guardarse para más adelante. La clave solo la usa el servidor de Vite (`cogitador-proxy.ts`), nunca el navegador. Botón «🧠 IA» para activarlo o desactivarlo. Es un **chat** (morado y blanco, con su avatar): comenta la partida por iniciativa propia —DeepSeek decide cuándo merece la pena hablar y cuándo callar— y te contesta (o no, si le preguntas por sus planes de rival).
-  - Voces (opcional): con `AWS_ACCESS_KEY_ID` y `AWS_SECRET_ACCESS_KEY` en `.env.local` (usuario IAM con `polly:SynthesizeSpeech`), Amazon Polly pone voz al Cogitador (Lucia), a Circe (Conchita) y al comandante rival (Enrique); con `POLLY_ENGINE=neural`, Lucia, Lupe y Sergio. Las credenciales solo las usa el servidor de Vite (`voz-proxy.ts`). Botón «🔊 Voces» en la barra de la partida. Cada frase suena cuando empieza a escribirse.
-  - Códice de 11ª (partidas nuevas): perfiles de Wahapedia para Space Marines y The Anarchist Wind, Pacto Oscuro antes de atacar, Combat Doctrines del rival y destacamentos que elige el Cogitador con DeepSeek (2 DP en Incursión). Datos en `src/data/codex11.ts`.
-  - **🎬 Modo película** (DeepSeek contra DeepSeek): **Circe**, tu hija IA forjada con magia oscura y código binario, dirige a The Anarchist Wind (Caos) y **el Cogitador** dirige al Imperio. Cada una decide sus órdenes por fase con las opciones legales que calcula el motor; las preguntas menores (pactos, blancos, estratagemas) las contesta un piloto determinista. Se hablan y se maldicen por el **canal de vox**, aprenden entre películas (lecciones de cada una) y cada batalla queda en el **registro** con su grabación para volver a verla sin llamar a DeepSeek.
-  - Los textos de las IAs se escriben con **tinta viva**: letra a letra (el chat llega en streaming real desde DeepSeek), con las últimas letras aún húmedas, pausas en la puntuación y tiempo para leer antes del siguiente mensaje.
-  - Menú **📜 Estratagemas** (o clic en los PM): todas las del destacamento con su momento y estado. Botón **Usar ahora** cuando la partida te la ofrece (o, con Granadas y Reavers' Haste, con cada unidad que pueda) y **Preparar** para que se gaste sola al llegar su momento: Command Re-roll (próxima tirada fallida), Unfailingly Obdurate, Warpcharged Engines, Epic Challenge, Scour and Seize y Opportunistic Raiders.
-  - Reglas de repetir en partidas nuevas: Despoilers (Terminators con Pacto Oscuro), Warp-sighted Butcher (Master of Executions) y Veterans of the Long War (solo en combate). La Sala muestra el FP efectivo y si el objetivo está en alcance de un marcador. Cada miniatura mide su propio alcance: de un arma solo disparan las copias cuyos portadores llegan al blanco.
-  - Contrincante «El Cogitador (DeepSeek)»: tu comisaria, maestra y enemiga, dirige al ejército rival. En movimiento, disparo y carga elige entre las opciones legales que calcula el motor (daño esperado, probabilidades de carga, distancias), te explica cada jugada y lanza arengas por radio. Niveles Aprendiz, Beligerante y Agresivo. Al acabar apunta tus costumbres y escribe lecciones para la siguiente partida (expediente guardado en el navegador). Sus decisiones quedan en el registro, así que reanudar, deshacer y las repeticiones no vuelven a preguntarle. Si no responde, ese turno lo juega el motor clásico.
-  - Chat «💬» con la comisaria Cogitador para dudas y observaciones durante la partida.
-  - La partida se guarda sola. Al terminar, el Cogitador analiza tus errores y te da 3 lecciones. Puedes ver la repetición de las últimas batallas.
-  - Tus unidades ganan fama en la crónica de campaña.
-- **Modo avanzado:** el simulador completo original.
+## Qué puedes hacer
 
-## Arrancar
+- **Tutorial:** recorrer escenas guiadas sobre el ejército, sus sinergias y estratagemas mientras juegas.
+- **Partida libre:** jugar cinco rondas contra distintos ejércitos enemigos, elegir mapa y despliegue, gestionar objetivos y recibir consejos del Cogitador.
+- **Crear ejércitos:** construir y guardar listas de Caos o Space Marines, elegir formato, destacamentos, unidades, equipo, líderes y mejoras. El creador valida la lista y muestra sus puntos.
+- **Modo película:** ver a Circe y al Cogitador dirigir sus ejércitos. Si configuras DeepSeek, pueden formar listas y narrar la batalla.
+- **Cruzada y modo avanzado:** explorar las experiencias adicionales del simulador.
+- **Repeticiones y crónica:** consultar partidas guardadas, resultados y la historia de tus unidades.
+- **Voces opcionales:** Amazon Polly puede dar voz a los personajes y comandantes.
+
+La partida libre incluye escenarios enemigos y mapas de despliegue, selección de misiones y resolución de distintas reglas de combate. La disponibilidad concreta depende del modo de juego.
+
+## Requisitos
+
+- Node.js y npm. Se recomienda una versión compatible con las dependencias actuales de Vite y TypeScript.
+- Las claves de API son opcionales: sin DeepSeek, el Cogitador utiliza consejos predefinidos; sin credenciales de AWS, no se sintetiza voz.
+
+## Instalación y ejecución
 
 ```sh
-./start.sh
+npm install
+npm run dev
 ```
 
-Instala las dependencias la primera vez y abre el navegador. Necesita Node (en este equipo está en `~/.local/node`).
+Vite inicia el servidor de desarrollo en el puerto `3000` y abre la aplicación en el navegador. También puedes ejecutar `./start.sh`; el script instala dependencias si faltan y arranca el servidor.
 
-Otros comandos: `npm run build`, `npm run lint`.
+Para validar o compilar el proyecto:
 
-## Contenido
+```sh
+npm run lint
+npm run build
+npm run preview
+```
 
-- `src/tutorial/`: guion del tutorial, tablero, dados y el Cogitador.
-- `src/play/`: partida libre (reglas, IA, sonido y crónica).
-- `src/data/officialMaps.ts`: los mapas oficiales trazados en pulgadas.
-- `public/minis/`: fichas hechas con fotos de las miniaturas pintadas.
-- `public/music/`: banda sonora original (hecha con Suno).
+`npm run lint` ejecuta la comprobación de tipos de TypeScript. `npm run build` genera la versión de producción en `dist/`; `npm run preview` permite previsualizarla localmente.
+
+## Integraciones opcionales
+
+Copia `.env.example` como `.env.local` y añade solo las credenciales que quieras usar:
+
+- **DeepSeek:** `DEEPSEEK_API_KEY` activa las respuestas del Cogitador y las funciones de IA que dependen de este servicio.
+- **Amazon Polly:** `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION` y, opcionalmente, `POLLY_ENGINE` activan las voces. El usuario de AWS necesita permiso `polly:SynthesizeSpeech`; la disponibilidad de motores y voces depende de la región.
+
+Las claves las leen los puentes del servidor de desarrollo de Vite y no deben incluirse en el repositorio ni exponerse en el código del navegador. No publiques estos puentes en una red accesible sin añadir antes controles de acceso adecuados.
+
+## Organización del proyecto
+
+- `src/tutorial/`: tutorial, tablero y componentes relacionados.
+- `src/play/`: partida libre, creador de ejércitos y lógica de juego.
+- `src/data/`: datos de unidades, listas, mapas y configuración.
+- `public/`: recursos estáticos, como imágenes y música.
+- `docs/` y `Diseño/`: documentación y materiales de diseño.
+- `scripts/`: utilidades y pruebas del motor.
+- `cogitador-proxy.ts` y `voz-proxy.ts`: puentes locales para DeepSeek y Amazon Polly.
+
+## Alcance y estado
+
+El simulador está evolucionando junto con sus reglas y contenidos. Algunas capacidades se muestran como texto o recordatorios, pero todavía no tienen efecto completo en el motor; otras reglas, facciones y opciones están pendientes. Los puntos, límites y perfiles son los que utiliza esta implementación, y pueden no coincidir con una actualización oficial. No sustituye el reglamento ni las fuentes oficiales de Warhammer 40,000.
+
+El archivo [`TODO.md`](TODO.md) recoge el trabajo pendiente y el progreso detallado. Las contribuciones y los informes de errores son bienvenidos.
