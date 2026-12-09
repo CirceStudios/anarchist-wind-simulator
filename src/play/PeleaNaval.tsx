@@ -40,8 +40,34 @@ function osario(seed: number): Sys {
   } as Sys;
 }
 
+/** ?pelea=epica: dos armadas enormes con todas las mejoras del astillero. */
+const EPICA = typeof location !== 'undefined' && new URLSearchParams(location.search).get('pelea') === 'epica';
+
 export function peleaRec(seed: number): NavalRecord {
   const foe = FOES[seed % FOES.length];
+  if (EPICA)
+    return {
+      id: `epica-${seed}`,
+      v: 3,
+      turn: 0,
+      where: L('Cinturón de Osario', 'Ossuary Belt'),
+      seed,
+      ours: {
+        name: L('Gran Armada del Rey Anarquista', 'Grand Armada of the Anarchist King'),
+        ships: { fortaleza: 3, fragata: 5, destructor: 6, corbeta: 8, crucero: 4, barcaza: 2, carguero: 1 },
+        ordenes: { crucero: 'abordar', barcaza: 'abordar' },
+        orden: 'avance',
+        formacion: 'pinza',
+        retirada: 'muy',
+        troops: 48,
+        legion: true,
+        mods: { reactor: 3, escudos: 2, misiles: 2, defensa: 2, salto: 2, teleporte: 2, lanchas: 2, senuelos: 2, minas: 2 },
+        rank: 3,
+      },
+      // una armada a la altura: acorazados de primera línea y un enjambre de escoltas
+      theirs: { name: foe.name(), fac: foe.fac, hulls: [4, 4, 4, 3, 3, 3, 3, 3, 3, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], rank: 3 },
+      map: systemMap(osario(seed), seed),
+    };
   return {
     id: `pelea-${seed}`,
     v: 3,
