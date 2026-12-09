@@ -18,7 +18,7 @@ import { bagText, canPay, canPayAt, FAC_NAME, galaxy, GRES, lackAt, payAt, stock
 import { eco, hasColony, network, putAt, spareOf, wantOf } from './economia';
 /** Amenaza máxima de una ruta por la que un convoy zarpa sin escolta. */
 export const SAFE_DANGER = 3;
-import { enemyFleet, epithet, MOD_MAX, MODS, navalRank, NAVAL_RANKS, simulate, type EnemyFac, type ModKind, type NavalRecord, type Orden, type Formacion, type Retirada, HULLS } from './naval';
+import { enemyFleet, epithet, MOD_MAX, MODS, navalRank, NAVAL_RANKS, simulate, systemMap, type EnemyFac, type ModKind, type NavalRecord, type Orden, type Formacion, type Retirada, HULLS } from './naval';
 
 type Bag = Partial<Record<GRes, number>>;
 export type ShipKind = 'civil' | 'transporte' | 'combate';
@@ -1355,6 +1355,8 @@ function navalBattle(g: GState, f: Fleet, name: string, fac: EnemyFac, str: numb
     theirs: { name, fac, hulls: hulls?.length ? [...hulls] : enemyFleet(fac, Math.round(str * swarmMult(fac, g))), lvl: foeLevel(fac, g), doc: docsOf(fac, g), ...(enemyVet(g, fac) ? { rank: enemyVet(g, fac) } : {}) },
   };
   rec.ctx = ctx;
+  // se libra en el sistema solar donde está la flota, con sus planetas (si hay defensas orbitales, junto a ellas)
+  rec.map = systemMap(gal.byId[f.at], rec.seed, { defended: fac === 'defensa' });
   const sim = simulate(rec, false, { pause: true });
   if (sim.pausa) {
     // tus escuadras han reunido la masa crítica dentro de una nave: la batalla espera a que se libre el asalto

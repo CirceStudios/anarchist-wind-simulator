@@ -5,20 +5,22 @@
 // las órdenes de combate se cambian para la próxima batalla.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { L, useLang } from '../i18n';
-import Foto from './Foto';
+import Foto, { useFoto } from './Foto';
 import OrdenesNaval from './OrdenesNaval';
 import { gstate } from './galaxia/estado';
 import { fl, PATROL_COLOR } from './galaxia/flotas';
 import * as sfx from './sfx';
 import { speak, hush } from './voice';
 import { gritosBase, gritosIA, moments, type Grito } from './capitanes';
-import { simulate, MODS, NAVAL_RANKS, ORDEN_INFO, type Ent, type FrameEnt, type ModKind, type NavalEv, type NavalRecord, type Shot } from './galaxia/naval';
+import { simulate, type MapBody, type NavalMap, MODS, NAVAL_RANKS, ORDEN_INFO, type Ent, type FrameEnt, type ModKind, type NavalEv, type NavalRecord, type Shot } from './galaxia/naval';
 
 const SHOT_COLOR = { cinetico: '#fde68a', lanza: '#c084fc', misil: '#fb923c', riel: '#e0f2fe', caza: '#f9a8d4' } as const;
 const FAC_COL: Record<string, string> = { ...PATROL_COLOR, defensa: '#94a3b8' };
 const OURS = '#ef4444';
 const SWEEP = 70; // grados por segundo del barrido
 const ZOOM = 1.9; // las siluetas se dibujan más grandes que su tamaño de combate, para que se lean
+const SPEEDS = [1, 2, 4, 8, 16];
+const PLANET_STAND_IN: Record<string, string> = { helado: 'oceanico', agricola: 'oceanico', jardin: 'oceanico', muerto: 'desertico', tumba: 'desertico', colmena: 'minero', forja: 'volcanico' };
 
 /** Cómo se libra un asalto en plena batalla: en el tablero (tú eliges unidades y modo) o lo libra Circe al instante. */
 export type AsaltoHow = 'tablero' | 'circe';
@@ -106,7 +108,7 @@ function Radar({ rec, onClose, from, onAsalto }: { rec: NavalRecord; onClose: ()
     return b;
   }, [sim]);
   // encuadre: la zona donde de verdad se pelea (las naves grandes vivas en toda la batalla), con margen
-  const vb = useMemo(() => {
+  const vbFixed = useMemo(() => {
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (const fr of sim.frames)
       for (const e of fr.e) {
@@ -125,6 +127,34 @@ function Radar({ rec, onClose, from, onAsalto }: { rec: NavalRecord; onClose: ()
     else w = h * 2;
     return { cx, cy, w, h };
   }, [sim]);
+  // en el sistema solar: una cámara que sigue la pelea (y se aleja para ver el sistema entero)
+  const [wide, setWide] = useState(false);
+  const cam = useRef<{ cx: number; cy: number; w: number } | null>(null);
+  const wasWide = useRef(wide);
+  let vb = vbFixed;
+  if (rec.map) {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const e of f0.e) {
+      const en = sim.ents[e.id];
+      if (!e.alive || e.fled || en.fighter || en.boat || en.pod) continue;
+      x0 = Math.min(x0, e.x);
+      x1 = Math.max(x1, e.x);
+      y0 = Math.min(y0, e.y);
+      y1 = Math.max(y1, e.y);
+    }
+    const R = rec.map.R;
+    const fw = Math.max(1500, x1 - x0 + 700, (y1 - y0 + 700) * 2);
+    // la pelea algo por encima del centro: abajo están la línea de tiempo y los avisos
+    const want = wide || x0 === Infinity ? { cx: 0, cy: 0, w: R * 2.1 } : { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 + fw * 0.06, w: fw };
+    const c = cam.current ?? want;
+    // al cambiar de vista (o con la batalla parada) se salta directo; jugando, se desliza
+    const k = !cam.current || wasWide.current !== wide || !play ? 1 : 0.08;
+    wasWide.current = wide;
+    cam.current = { cx: c.cx + (want.cx - c.cx) * k, cy: c.cy + (want.cy - c.cy) * k, w: c.w + (want.w - c.w) * k };
+    vb = { cx: cam.current.cx, cy: cam.current.cy, w: cam.current.w, h: cam.current.w / 2 };
+  }
+  // al alejar la cámara, las siluetas crecen para que se sigan viendo
+  const zk = Math.max(1, Math.sqrt(vb.w / 1500));
   const pos = (id: number): FrameEnt | null => {
     const p = f0.e[id];
     const q = f1.e[id];
@@ -243,7 +273,12 @@ function Radar({ rec, onClose, from, onAsalto }: { rec: NavalRecord; onClose: ()
           <button onClick={() => (done ? (setT(0), setPlay(true)) : setPlay(!play))} className="rounded px-2 py-0.5 hover:bg-white/10">
             {done ? L('↺ otra vez', '↺ replay') : play ? '⏸' : '▶'}
           </button>
-          {[1, 2, 4].map((s) => (
+          {rec.map && (
+            <button onClick={() => setWide((x) => !x)} className={`rounded px-2 py-0.5 ${wide ? 'bg-white/15' : 'hover:bg-white/10'}`} title={L('Ver el sistema entero o seguir la batalla', 'See the whole system or follow the battle')}>
+              🪐 {wide ? L('seguir', 'follow') : L('sistema', 'system')}
+            </button>
+          )}
+          {(rec.map ? SPEEDS : [1, 2, 4]).map((s) => (
             <button key={s} onClick={() => setSpeed(s)} className={`rounded px-2 py-0.5 ${speed === s ? 'bg-white/15' : 'hover:bg-white/10'}`}>
               ×{s}
             </button>
@@ -289,8 +324,9 @@ function Radar({ rec, onClose, from, onAsalto }: { rec: NavalRecord; onClose: ()
               </filter>
             </defs>
             <rect x={vb.cx - vb.w} y={vb.cy - vb.h} width={vb.w * 2} height={vb.h * 2} fill="url(#rbg)" />
+            {rec.map && <SystemLayer map={rec.map} zk={zk} />}
             {/* rejilla y barrido, centrados en la batalla */}
-            <g transform={`translate(${vb.cx} ${vb.cy})`}>
+            <g transform={`translate(${vb.cx} ${vb.cy}) scale(${vb.w / 1400})`}>
             {[130, 260, 390, 520, 650, 780].map((r) => (
               <circle key={r} r={r} fill="none" stroke="#7f1d1d" strokeOpacity={0.45} strokeWidth={1} strokeDasharray={r % 260 ? '4 6' : undefined} />
             ))}
@@ -336,7 +372,7 @@ function Radar({ rec, onClose, from, onAsalto }: { rec: NavalRecord; onClose: ()
                 if (e.boat || e.pod) return null; // las lanchas y cápsulas que llegan desaparecen dentro de su nave
                 const k = (t - d.t) / 1.1;
                 if (k > 1) return null;
-                const z = e.hull.size * ZOOM;
+                const z = e.hull.size * ZOOM * zk;
                 return (
                   <g key={e.id} transform={`translate(${d.x} ${d.y})`}>
                     <circle r={z * (1 + k * 3)} fill="#fb923c" opacity={(1 - k) * 0.8} />
@@ -350,10 +386,10 @@ function Radar({ rec, onClose, from, onAsalto }: { rec: NavalRecord; onClose: ()
               }
               if (p.fled) return null;
               const col = colOf(p.side, e);
-              if (e.fighter) return <circle key={e.id} cx={p.x} cy={p.y} r={3.2} fill={col} />;
+              if (e.fighter) return <circle key={e.id} cx={p.x} cy={p.y} r={3.2 * zk} fill={col} />;
               if (e.pod)
                 return (
-                  <g key={e.id}>
+                  <g key={e.id} transform={`translate(${p.x} ${p.y}) scale(${zk}) translate(${-p.x} ${-p.y})`}>
                     <circle cx={p.x} cy={p.y} r={2.6} fill="#f8fafc" stroke={col} strokeWidth={1} />
                     {e.pod.troops > 0 && <circle cx={p.x} cy={p.y} r={5 + Math.sin(t * 8 + e.id) * 1.2} fill="none" stroke="#f8fafc" strokeOpacity={0.35} />}
                   </g>
@@ -362,20 +398,20 @@ function Radar({ rec, onClose, from, onAsalto }: { rec: NavalRecord; onClose: ()
                 const to = pos(e.boat.to);
                 const ang = to ? Math.atan2(to.y - p.y, to.x - p.x) : 0;
                 return (
-                  <g key={e.id} transform={`translate(${p.x} ${p.y}) rotate(${(ang * 180) / Math.PI})`}>
+                  <g key={e.id} transform={`translate(${p.x} ${p.y}) rotate(${(ang * 180) / Math.PI}) scale(${zk})`}>
                     <line x1={-34} y1={0} x2={-6} y2={0} stroke={col} strokeOpacity={0.55} strokeDasharray="3 4" />
                     <path d="M8 0 L-6 5.5 L-3 0 L-6 -5.5 Z" fill="#fde68a" stroke={col} strokeWidth={1} />
                   </g>
                 );
               }
-              return <Blip key={e.id} e={e} p={p} col={col} t={t} sel={sel === e.id} evs={sim.evs} onSel={setSel} />;
+              return <Blip key={e.id} e={e} p={p} col={col} t={t} sel={sel === e.id} evs={sim.evs} onSel={setSel} zk={zk} />;
             })}
             {/* saltos al hiperespacio: un destello y una estela */}
             {sim.evs
               .filter((x) => x.k === 'salto' && t >= x.t && t <= x.t + 0.9)
               .map((x, i) => {
                 const k = (t - x.t) / 0.9;
-                const z = ents[x.id].hull.size * ZOOM;
+                const z = ents[x.id].hull.size * ZOOM * zk;
                 return (
                   <g key={`j${i}`} transform={`translate(${x.x} ${x.y})`} opacity={1 - k}>
                     <circle r={z * (0.5 + k * 2.5)} fill="none" stroke="#a5f3fc" strokeWidth={2} />
@@ -389,7 +425,7 @@ function Radar({ rec, onClose, from, onAsalto }: { rec: NavalRecord; onClose: ()
               .map((x, i) => {
                 const p = pos(x.id);
                 return (
-                  <text key={`c${i}`} x={p?.x ?? x.x} y={(p?.y ?? x.y) - 48 - (t - x.t) * 10} textAnchor="middle" fontSize={20} fontWeight="bold" fill={x.side === 'P' ? '#fca5a5' : FAC_COL[fac]} opacity={1 - (t - x.t) / 2}>
+                  <text key={`c${i}`} x={p?.x ?? x.x} y={(p?.y ?? x.y) - (48 + (t - x.t) * 10) * zk} textAnchor="middle" fontSize={20 * zk} fontWeight="bold" fill={x.side === 'P' ? '#fca5a5' : FAC_COL[fac]} opacity={1 - (t - x.t) / 2}>
                     {x.side === 'P' ? L('⚑ ¡CAPTURADA!', '⚑ CAPTURED!') : L('⚑ ¡NOS LA TOMAN!', '⚑ SHIP LOST TO BOARDERS!')}
                   </text>
                 );
@@ -485,6 +521,73 @@ function Radar({ rec, onClose, from, onAsalto }: { rec: NavalRecord; onClose: ()
         <Roster title={rec.theirs.name} color={FAC_COL[fac]} list={ships('E')} pos={pos} t={t} deaths={deaths} sel={sel} onSel={setSel} fac={fac} rec={rec} evs={sim.evs} />
       </div>
     </div>
+  );
+}
+
+/** El sistema solar de fondo: la estrella, las órbitas y cada planeta con su foto (los mismos que el mapa orbital). */
+function SystemLayer({ map, zk }: { map: NavalMap; zk: number }) {
+  const star = map.bodies[0];
+  const black = map.star.kind === 'agujero negro';
+  return (
+    <g>
+      <defs>
+        <radialGradient id="nv-star">
+          <stop offset="0%" stopColor={black ? '#000' : '#fff'} />
+          <stop offset="35%" stopColor={map.star.color} />
+          <stop offset="100%" stopColor={map.star.color} stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      {map.bodies
+        .filter((b) => b.orbit > 0)
+        .map((b) => (
+          <circle key={`o${b.id}`} r={b.orbit} fill="none" stroke={b.kind === 'asteroides' ? 'rgba(168,162,158,0.22)' : 'rgba(173,139,139,0.12)'} strokeWidth={b.kind === 'asteroides' ? 60 : 2 * zk} />
+        ))}
+      <circle r={star.r * 2.6} fill="url(#nv-star)" opacity={0.8} />
+      <circle r={star.r} fill={black ? '#000' : map.star.color} stroke={black ? '#7c3aed' : 'none'} strokeWidth={4} />
+      {map.bodies.slice(1).map((b, i) => (
+        <BodyG key={b.id} b={b} anchor={i + 1 === map.anchor} zk={zk} />
+      ))}
+    </g>
+  );
+}
+function BodyG({ b, anchor, zk }: { b: MapBody; anchor: boolean; zk: number }) {
+  const own = useFoto('planetas', b.foto ?? 'x');
+  const alt = useFoto('planetas', PLANET_STAND_IN[b.foto ?? ''] ?? b.foto ?? 'x');
+  const url = b.foto ? own || alt : null;
+  const cid = `nvb-${b.id}`;
+  const d = Math.hypot(b.x, b.y) || 1;
+  const lx = 50 - (b.x / d) * 22;
+  const ly = 50 - (b.y / d) * 22;
+  return (
+    <g pointerEvents="none">
+      {b.kind === 'anomalia' ? (
+        <circle cx={b.x} cy={b.y} r={b.r} fill={b.col} opacity={0.14} />
+      ) : b.kind === 'estacion' ? (
+        <rect x={b.x - b.r * 0.7} y={b.y - b.r * 0.7} width={b.r * 1.4} height={b.r * 1.4} fill={b.col} transform={`rotate(45 ${b.x} ${b.y})`} />
+      ) : url ? (
+        <>
+          <defs>
+            <clipPath id={cid}>
+              <circle cx={b.x} cy={b.y} r={b.r} />
+            </clipPath>
+            <radialGradient id={`${cid}-s`} cx={`${lx}%`} cy={`${ly}%`} r="80%">
+              <stop offset="45%" stopColor="#000" stopOpacity="0" />
+              <stop offset="100%" stopColor="#000" stopOpacity="0.85" />
+            </radialGradient>
+          </defs>
+          <circle cx={b.x} cy={b.y} r={b.r * 1.15} fill={b.col} opacity={0.16} />
+          <image href={url} x={b.x - b.r * 1.35} y={b.y - b.r * 1.35} width={b.r * 2.7} height={b.r * 2.7} clipPath={`url(#${cid})`} preserveAspectRatio="xMidYMid slice" />
+          <circle cx={b.x} cy={b.y} r={b.r} fill={`url(#${cid}-s)`} />
+        </>
+      ) : (
+        <circle cx={b.x} cy={b.y} r={b.r} fill={b.col} opacity={0.85} />
+      )}
+      {b.kind === 'gigante' && <ellipse cx={b.x} cy={b.y} rx={b.r * 1.7} ry={b.r * 0.45} fill="none" stroke={b.col} strokeOpacity={0.5} strokeWidth={4} />}
+      {anchor && <circle cx={b.x} cy={b.y} r={b.r + 40} fill="none" stroke="#fbbf24" strokeOpacity={0.35} strokeDasharray="10 14" strokeWidth={2 * zk} />}
+      <text x={b.x} y={b.y + b.r + 26 * zk} textAnchor="middle" fontSize={14 * zk} fill="#94a3b8" opacity={0.8}>
+        {b.name}
+      </text>
+    </g>
   );
 }
 
@@ -584,7 +687,7 @@ function ShotFx({ s, t, frameAt }: { s: Shot; t: number; frameAt: (t: number) =>
 }
 
 /** Una nave en el radar: silueta, escudo (que se levanta, cae y se vuelve a levantar), vida y abordajes. */
-function Blip({ e, p, col, t, sel, evs, onSel }: { e: Ent; p: FrameEnt; col: string; t: number; sel: boolean; evs: NavalEv[]; onSel: (id: number) => void }) {
+function Blip({ e, p, col, t, sel, evs, onSel, zk = 1 }: { e: Ent; p: FrameEnt; col: string; t: number; sel: boolean; evs: NavalEv[]; onSel: (id: number) => void; zk?: number }) {
   const z = e.hull.size * ZOOM;
   const dir = e.orig === 'P' ? 1 : -1;
   const up = evs.find((x) => x.k === 'shUp' && x.id === e.id && t >= x.t && t <= x.t + 0.8);
@@ -593,7 +696,7 @@ function Blip({ e, p, col, t, sel, evs, onSel }: { e: Ent; p: FrameEnt; col: str
   const capNow = evs.some((x) => x.k === 'capture' && x.id === e.id && t >= x.t);
   const shk = e.maxSh ? p.sh / e.maxSh : 0;
   return (
-    <g transform={`translate(${p.x} ${p.y})`} onClick={(ev) => (ev.stopPropagation(), onSel(e.id))} style={{ cursor: 'pointer' }}>
+    <g transform={`translate(${p.x} ${p.y}) scale(${zk})`} onClick={(ev) => (ev.stopPropagation(), onSel(e.id))} style={{ cursor: 'pointer' }}>
       {sel && <circle r={z * 2.4} fill="none" stroke="#fff" strokeOpacity={0.6} strokeDasharray="2 3" />}
       {p.on && shk > 0 && <ellipse rx={z * 1.7} ry={z * 1.2} fill="#38bdf8" fillOpacity={0.05 + 0.08 * shk} stroke="#38bdf8" strokeOpacity={0.2 + 0.6 * shk} strokeWidth={1.3} />}
       {up && <ellipse rx={z * 1.7 * ((t - up.t) / 0.8)} ry={z * 1.2 * ((t - up.t) / 0.8)} fill="none" stroke="#7dd3fc" strokeWidth={2} opacity={1 - (t - up.t) / 0.8} />}

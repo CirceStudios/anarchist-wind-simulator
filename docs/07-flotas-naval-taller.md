@@ -57,6 +57,14 @@ astilleros se construyen en mundos forja, volcánicos, mineros o asteroides rico
   - La IA se acerca de proa y, a su distancia de andanada, se pone de costado y orbita al blanco.
   - Cada arma dispara al blanco si lo tiene en su arco; si no, al enemigo más cercano que sí tenga.
 - **Ritmo:** cada disparo hace el 70 % del daño y una batalla puede durar hasta 150 s, para que dé tiempo a ver a los capitanes.
+- **Campo de batalla: el sistema solar.**
+  - Cada batalla naval se libra en el sistema donde está la flota, con sus mismas órbitas y planetas, que salen con sus fotos (`systemMap` en `naval.ts`, escala 8).
+  - La estrella, los planetas, los gigantes y las estaciones son obstáculos: las naves los rodean y tapan la línea de tiro. Puedes esconderte detrás o flanquear al enemigo rodeándolos. Los cinturones y las anomalías son decorado.
+  - Se pelea junto a un mundo: con defensas, el más poblado; si no, uno cualquiera. Tu flota llega desde fuera, a unas 1500 unidades.
+  - Si hay defensas orbitales (`map.defE`), las plataformas están en órbita del mundo, del lado por el que llegas, y el defensor no se aleja más de 520 unidades de él.
+  - En el sistema la batalla va al 19 % de ritmo (daño, escudos, reactor y abordajes), con un máximo de 12 minutos. Una batalla normal dura unos 5 minutos.
+  - El radar sigue la pelea con la cámara, tiene un botón 🪐 para ver el sistema entero y velocidades ×1, ×2, ×4, ×8 y ×16.
+  - Sin mapa (calibración y batallas antiguas) se pelea en espacio abierto, al ritmo de siempre.
 - **IA de combate:**
   - **Formaciones** (panel de órdenes de la flota):
     - Pantalla de escoltas: corbetas delante, grandes en línea, portanaves y civiles detrás.

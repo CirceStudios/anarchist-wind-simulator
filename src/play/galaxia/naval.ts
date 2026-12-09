@@ -8,7 +8,7 @@
 // batalla, así que se guarda solo la foto y se vuelve a simular para verla. Las batallas antiguas (sin v: 2) se
 // libraron con el motor anterior: de ellas solo queda el parte.
 import { getLang, L } from '../../i18n';
-import { rng } from './gen';
+import { PHENOMENA, PLANET_TYPES, rng, type Sys } from './gen';
 import type { ShipCls } from './flotas';
 
 export type WKind = 'cinetico' | 'lanza' | 'misil' | 'riel' | 'caza';
@@ -288,6 +288,74 @@ export interface Pausa {
 /** Escuadras que lleva cada lancha de abordaje. */
 const BOAT_TROOPS = 4;
 
+// ───────── el campo de batalla: el sistema solar ─────────
+/** Un cuerpo del sistema en el mapa de batalla (unidades de combate). Los obstáculos tapan la línea de tiro. */
+export interface MapBody {
+  id: string;
+  name: string;
+  kind: 'estrella' | 'planeta' | 'gigante' | 'estacion' | 'asteroides' | 'anomalia';
+  x: number;
+  y: number;
+  r: number;
+  orbit: number;
+  col: string;
+  foto?: string; // tipo de planeta (foto en public/planetas)
+  obst: boolean;
+}
+export interface NavalMap {
+  sys: string;
+  name: string;
+  star: { kind: string; color: string };
+  bodies: MapBody[];
+  R: number; // radio del sistema
+  anchor: number; // índice del cuerpo junto al que se pelea
+  enter: number; // dirección (radianes) por la que llega el atacante
+  defE?: boolean; // el defensor tiene defensas orbitales en ese cuerpo: no se aleja de él
+}
+/** Escala: unidades del mapa orbital → unidades de combate. */
+const SYS_K = 8;
+/** Monta el campo de batalla a partir del sistema generado (las mismas órbitas y planetas que se ven en el mapa). */
+export function systemMap(sys: Sys, seed: number, opts: { defended?: boolean } = {}): NavalMap {
+  const r = rng(seed ^ 0x5eed);
+  const bodies: MapBody[] = [{ id: 'star', name: sys.star.kind, kind: 'estrella', x: 0, y: 0, r: sys.star.size * 1.6 * SYS_K * 0.8, orbit: 0, col: sys.star.color, obst: true }];
+  for (const b of sys.bodies) {
+    const a = (b.angle * Math.PI) / 180;
+    const o = b.orbit * SYS_K;
+    const x = Math.round(Math.cos(a) * o);
+    const y = Math.round(Math.sin(a) * o);
+    if (b.kind === 'asteroides') bodies.push({ id: b.id, name: b.name, kind: 'asteroides', x, y, r: 26, orbit: o, col: '#a8a29e', foto: 'asteroides', obst: false });
+    else if (b.kind === 'anomalia') bodies.push({ id: b.id, name: b.name, kind: 'anomalia', x, y, r: b.size * 2.4 * SYS_K * 0.5, orbit: o, col: PHENOMENA[b.phenomenon!].color, obst: false });
+    else if (b.kind === 'estacion') bodies.push({ id: b.id, name: b.name, kind: 'estacion', x, y, r: 26, orbit: o, col: '#94a3b8', obst: true });
+    else bodies.push({ id: b.id, name: b.name, kind: b.kind === 'gigante' ? 'gigante' : 'planeta', x, y, r: Math.round(b.size * SYS_K * (b.kind === 'gigante' ? 1.15 : 1.4)), orbit: o, col: PLANET_TYPES[b.type ?? 'gaseoso'].color, foto: b.type ?? 'gaseoso', obst: true });
+  }
+  const R = Math.max(900, ...bodies.map((b) => b.orbit + b.r)) + 500;
+  // se pelea junto a un mundo: el más poblado si se defiende, si no uno cualquiera (o la estación)
+  const cands = bodies.map((b, i) => ({ b, i })).filter(({ b }) => b.kind === 'planeta' || b.kind === 'gigante' || b.kind === 'estacion');
+  const popOf = (id: string) => sys.bodies.find((x) => x.id === id)?.pop ?? 0;
+  let anchor = 0;
+  if (cands.length) anchor = opts.defended ? cands.reduce((a, c) => (popOf(c.b.id) > popOf(a.b.id) || (popOf(c.b.id) === popOf(a.b.id) && c.b.r > a.b.r) ? c : a)).i : cands[Math.floor(r() * cands.length)].i;
+  const an = bodies[anchor];
+  // el atacante llega desde fuera del sistema (por el lado contrario a la estrella, más o menos)
+  const out = Math.hypot(an.x, an.y) > 1 ? Math.atan2(an.y, an.x) : r() * Math.PI * 2;
+  const enter = out + (r() - 0.5) * 1.6;
+  return { sys: sys.id, name: sys.name, star: { kind: sys.star.kind, color: sys.star.color }, bodies, R, anchor, enter, ...(opts.defended ? { defE: true } : {}) };
+}
+/** ¿Tapa algún cuerpo la línea entre dos puntos? */
+export function blocked(map: NavalMap | undefined, ax: number, ay: number, bx: number, by: number): boolean {
+  if (!map) return false;
+  const dx = bx - ax;
+  const dy = by - ay;
+  const L2 = dx * dx + dy * dy || 1;
+  for (const b of map.bodies) {
+    if (!b.obst) continue;
+    const k = Math.max(0, Math.min(1, ((b.x - ax) * dx + (b.y - ay) * dy) / L2));
+    const px = ax + dx * k - b.x;
+    const py = ay + dy * k - b.y;
+    if (px * px + py * py < (b.r * 0.92) ** 2) return true;
+  }
+  return false;
+}
+
 // ───────── la simulación ─────────
 export interface NavalSide {
   name: string;
@@ -321,6 +389,7 @@ export interface NavalRecord {
   };
   asaltos?: Asalto[]; // asaltos resueltos (la batalla se repite igual hasta cada uno y sigue con su resultado)
   pausa?: Pausa; // pendiente de librar el asalto
+  map?: NavalMap; // el sistema solar donde se libra (sin él: espacio abierto, como en la calibración)
   resumeAt?: number; // segundo desde el que reanudar el visor tras el último asalto
   ctx?: { k: 'patrulla' | 'defensa'; id: string }; // qué cambia en la galaxia al acabar
   theirs: { name: string; fac: EnemyFac; hulls: number[]; lvl?: number; doc?: string[]; rank?: number }; // doc: doctrinas de su facción (fase G) // lvl: nivel tecnológico enemigo (+10 % de casco cada uno)
@@ -435,6 +504,10 @@ export interface NavalResult {
 }
 const DT = 0.1;
 const MAX_T = 150;
+/** En el sistema solar la batalla va más despacio (menos daño por disparo, escudos y reactores al mismo ritmo): unos
+ *  5 minutos, para que se saboree. Sin mapa (calibración) va al ritmo de siempre. */
+const TEMPO_SYS = 0.19;
+const MAX_T_SYS = 720;
 const SPEED = { cinetico: 520, misil: 230, riel: 2600, lanza: 0, caza: 0 } as const;
 /** Más lento: cada disparo hace menos y la batalla dura más (para ver morir a los capitanes). */
 const DMG = 0.7;
@@ -622,6 +695,39 @@ function build(rec: NavalRecord): Ent[] {
       dmgK: 1,
     });
   });
+  if (rec.map) {
+    // al sistema: tu flota llega de fuera hacia el mundo junto al que se pelea; la suya lo cubre
+    const an = rec.map.bodies[rec.map.anchor];
+    const ux = Math.cos(rec.map.enter);
+    const uy = Math.sin(rec.map.enter);
+    const eD = an.r + (rec.map.defE ? 160 : 260);
+    const ec = { x: an.x + ux * eD, y: an.y + uy * eD };
+    const pc = { x: an.x + ux * (eD + 1500), y: an.y + uy * (eD + 1500) };
+    const thP = Math.atan2(-uy, -ux); // hacia el mundo
+    const thE = rec.map.enter; // hacia fuera
+    let k = 0;
+    const plat = ents.filter((e) => e.side === 'E' && e.speed === 0);
+    for (const e of ents) {
+      const P = e.side === 'P';
+      if (!P && e.speed === 0) {
+        // plataformas fijas: en órbita del mundo, del lado por el que llega el atacante
+        const sp = plat.length > 1 ? (k++ / (plat.length - 1) - 0.5) * 2.2 : 0;
+        const a = thE + sp;
+        e.x = an.x + Math.cos(a) * (an.r + 70);
+        e.y = an.y + Math.sin(a) * (an.r + 70);
+        e.h = a + Math.PI / 2;
+        continue;
+      }
+      // coordenadas locales de la formación (P mira a +x desde x≈−450; E es su reflejo)
+      const lx = P ? e.x + 450 : -e.x + 450;
+      const ly = P ? e.y : -e.y;
+      const th = P ? thP : thE;
+      const c = P ? pc : ec;
+      e.x = c.x + Math.cos(th) * lx - Math.sin(th) * ly;
+      e.y = c.y + Math.sin(th) * lx + Math.cos(th) * ly;
+      e.h = th;
+    }
+  }
   return ents;
 }
 
@@ -666,7 +772,7 @@ export function simulate(rec: NavalRecord, record = false, opts: { pause?: boole
   };
   const damage = (to: Ent, dmg: number, kind: WKind, by: number) => {
     if (!to.alive) return;
-    let d = dmg * DMG;
+    let d = dmg * DMG * TEMPO;
     if (kind !== 'riel' && to.sh > 0) {
       // los escudos se comen lo que pueden: las lanzas les hacen un 60 % más; los torpedos se cuelan en parte
       const mult = kind === 'lanza' ? 1.6 : 1;
@@ -700,11 +806,43 @@ export function simulate(rec: NavalRecord, record = false, opts: { pause?: boole
   const winOdds = (press: number, el: boolean) => Math.max(0.2, Math.min(0.93, 0.6 + 0.7 * (press - 1) + (el ? 0.08 : 0)));
   let pausa: Pausa | undefined;
   let nAsaltos = 0;
+  const map = rec.map;
+  const TEMPO = map ? TEMPO_SYS : 1;
+  const maxT = map ? MAX_T_SYS : MAX_T;
+  // límite del campo: el sistema (o más, si alguien empieza fuera de él)
+  const lim = map ? Math.max(map.R, ...ents.map((e) => Math.hypot(e.x, e.y) + 250)) : 0;
+  const obst = map ? map.bodies.filter((b) => b.obst) : [];
+  const anchorB = map ? map.bodies[map.anchor] : undefined;
+  /** Rumbo deseado corregido para rodear planetas, la estrella y estaciones en vez de atravesarlos. */
+  const avoid = (e: Ent, des: number) => {
+    for (const b of obst) {
+      const dx = b.x - e.x;
+      const dy = b.y - e.y;
+      const d = Math.hypot(dx, dy);
+      const clear = b.r + e.hull.size * 2 + 35;
+      if (d > clear + 260) continue;
+      const ang = Math.atan2(dy, dx);
+      const off = wrapA(des - ang);
+      const half = Math.asin(Math.min(1, clear / Math.max(d, 1)));
+      if (Math.abs(off) < half) des = ang + (off >= 0 ? 1 : -1) * half * 1.08;
+    }
+    return des;
+  };
+  /** Nadie atraviesa un cuerpo: si se mete, sale por la normal. */
+  const pushOut = (e: Ent) => {
+    for (const b of obst) {
+      const dx = e.x - b.x;
+      const dy = e.y - b.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const m = b.r + e.hull.size;
+      if (d < m) ((e.x = b.x + (dx / d) * m), (e.y = b.y + (dy / d) * m));
+    }
+  };
   const retAt = (e: Ent) => (e.side === 'P' && e.orig === 'P' ? RETIRADA_INFO[rec.ours.retirada ?? 'nunca'].at : e.orig === 'E' && e.side === 'E' ? RET_E[rec.theirs.fac] : 0);
   let t = 0;
   if (record) snap(0);
   for (const e of ents) if (e.shOn) ev('shUp', e);
-  for (let step = 0; t < MAX_T; step++) {
+  for (let step = 0; t < maxT; step++) {
     t = step * DT;
     // termina cuando a un bando no le quedan naves grandes (los cazas sueltos no sostienen la batalla, de ningún lado)
     if (pausa || !live('E').some((e) => big(e)) || !live('P').some((e) => big(e))) break;
@@ -745,7 +883,7 @@ export function simulate(rec: NavalRecord, record = false, opts: { pause?: boole
           if (f.hull.civil || f.jumped) continue;
           if (s === 'E' && f.hp > f.maxHp * 0.4) continue; // el enemigo solo remata pecios
           if (s === 'P' && f.hp < f.maxHp * 0.12 && f.hull.str < 3) continue; // una escolta a punto de estallar no vale el riesgo
-          const late = stage >= 0.45 || (stage >= 0.2 && f.hp <= f.maxHp * 0.55) || strong;
+          const late = stage >= 0.45 || (stage >= 0.2 && (f.hp <= f.maxHp * 0.55 || strong));
           const left = need(f, s) * 1.25 - inside(f, s) - flying(s, f.id); // un 25 % de margen por las que caigan
           if (!late || left > avail) continue;
           const sc = Math.hypot(f.x - bx, f.y - by) / 300 - f.hull.str / 2.5 + left / avail; // lo más gordo que se pueda tomar
@@ -758,7 +896,7 @@ export function simulate(rec: NavalRecord, record = false, opts: { pause?: boole
       if (!e.alive || e.fled) continue;
       const enemy = e.side === 'P' ? 'E' : 'P';
       // reactor y escudos
-      e.en = Math.min(e.maxEn, e.en + e.maxEn * 0.08 * DT);
+      e.en = Math.min(e.maxEn, e.en + e.maxEn * 0.08 * DT * TEMPO);
       if (e.maxSh) {
         if (!e.shOn) {
           e.shCd -= DT;
@@ -768,7 +906,7 @@ export function simulate(rec: NavalRecord, record = false, opts: { pause?: boole
           }
         } else if (e.sh < e.maxSh) {
           const first = t < 3; // al empezar se levantan deprisa
-          const rate = first ? 0.35 : (0.04 + 0.01 * (e.side === 'P' ? (rec.ours.mods.escudos ?? 0) : 0)) * (e.orden === 'escudos' ? 2.5 : 1);
+          const rate = first ? 0.35 : (0.04 + 0.01 * (e.side === 'P' ? (rec.ours.mods.escudos ?? 0) : 0)) * (e.orden === 'escudos' ? 2.5 : 1) * TEMPO;
           const add = Math.min(e.maxSh - e.sh, e.maxSh * rate * DT);
           const cost = first ? 0 : add * 0.15;
           if (e.en >= cost) {
@@ -870,7 +1008,7 @@ export function simulate(rec: NavalRecord, record = false, opts: { pause?: boole
       e.press = undefined;
       if (e.boarders) {
         const b = e.boarders;
-        b.troops -= crewEff(e) * 0.012 * DT * (0.6 + r() * 0.8);
+        b.troops -= crewEff(e) * 0.012 * DT * TEMPO * (0.6 + r() * 0.8);
         if (b.troops <= 0.05) {
           e.boarders = undefined;
           ev('repel', e);
@@ -930,7 +1068,7 @@ export function simulate(rec: NavalRecord, record = false, opts: { pause?: boole
       // retirada: por debajo del umbral, la nave carga el salto al hiperespacio (si la derriban antes, mala suerte)
       if (big(e) && !e.hull.civil && e.speed > 0 && e.jump === undefined && e.evac === undefined && !e.captured && retAt(e) > 0 && e.hp <= e.maxHp * retAt(e) && (e.press ?? 0) < 0.5) {
         e.jump0 = t;
-        e.jump = t + 4 + e.hull.size * 0.25;
+        e.jump = t + (4 + e.hull.size * 0.25) / Math.sqrt(TEMPO);
         ev('jumpStart', e);
       }
       if (e.jump !== undefined && t >= e.jump) {
@@ -942,6 +1080,17 @@ export function simulate(rec: NavalRecord, record = false, opts: { pause?: boole
       const foes = live(enemy).filter((f) => !f.pod);
       // los civiles huyen hacia su borde
       if (e.hull.civil) {
+        if (map) {
+          // en el sistema: se alejan del enemigo, rodeando lo que haya en medio
+          const ecx = foes.length ? foes.reduce((a2, f) => a2 + f.x, 0) / foes.length : e.x - 1;
+          const ecy = foes.length ? foes.reduce((a2, f) => a2 + f.y, 0) / foes.length : e.y;
+          e.h = avoid(e, Math.atan2(e.y - ecy, e.x - ecx));
+          e.x += Math.cos(e.h) * e.speed * DT;
+          e.y += Math.sin(e.h) * e.speed * DT;
+          pushOut(e);
+          if (Math.hypot(e.x - ecx, e.y - ecy) > 1900 || Math.hypot(e.x, e.y) > lim) e.fled = true;
+          continue;
+        }
         e.x += (e.orig === 'P' ? -1 : 1) * e.speed * DT;
         e.y += Math.sin(t * 0.7 + e.id) * 6 * DT;
         if (Math.abs(e.x) > 760) e.fled = true;
@@ -1070,6 +1219,12 @@ export function simulate(rec: NavalRecord, record = false, opts: { pause?: boole
           des = brg + fl * (Math.PI / 2 - err * 1.1);
           thr = 0.6;
         }
+        // el defensor de un mundo con defensas orbitales no se aleja de ellas
+        if (map?.defE && anchorB && e.side === 'E' && e.orig === 'E' && e.jump === undefined && Math.hypot(e.x - anchorB.x, e.y - anchorB.y) > anchorB.r + 520) {
+          des = Math.atan2(anchorB.y - e.y, anchorB.x - e.x);
+          thr = 0.8;
+        }
+        if (map) des = avoid(e, des);
         const turnRate = Math.max(0.35, Math.min(1.5, 2.1 - e.hull.size * 0.09)) * e.agil;
         const dh = wrapA(des - e.h);
         e.h = wrapA(e.h + Math.max(-turnRate * DT, Math.min(turnRate * DT, dh)));
@@ -1080,8 +1235,14 @@ export function simulate(rec: NavalRecord, record = false, opts: { pause?: boole
         e.x += e.vx * DT;
         e.y += e.vy * DT;
       } else e.h = Math.atan2(tgt.y - e.y, tgt.x - e.x) + (e.flank ?? 1) * (Math.PI / 2); // plataformas: de costado al blanco
-      e.y = Math.max(-340, Math.min(340, e.y));
-      e.x = Math.max(-780, Math.min(780, e.x));
+      if (map) {
+        pushOut(e);
+        const d0 = Math.hypot(e.x, e.y);
+        if (d0 > lim) ((e.x *= lim / d0), (e.y *= lim / d0));
+      } else {
+        e.y = Math.max(-340, Math.min(340, e.y));
+        e.x = Math.max(-780, Math.min(780, e.x));
+      }
       // lanchas de abordaje: solo hacia la presa del plan, y sin mandar más de las que hacen falta
       e.boardCd -= DT;
       if (asalto && presaP && tgt === presaP && dist < 300 && e.boardCd <= 0) {
@@ -1115,7 +1276,8 @@ export function simulate(rec: NavalRecord, record = false, opts: { pause?: boole
         w.t -= DT;
         if (w.t > 0) continue;
         const arco = e.fighter ? 'torreta' : ARCO[w.kind];
-        const fits = (f: Ent, d: number) => d <= w.range && enArco(arco, Math.atan2(f.y - e.y, f.x - e.x) - e.h);
+        // en el sistema, los planetas tapan la línea de tiro: se puede uno esconder detrás o rodearlos para flanquear
+        const fits = (f: Ent, d: number) => d <= w.range && enArco(arco, Math.atan2(f.y - e.y, f.x - e.x) - e.h) && !blocked(map, e.x, e.y, f.x, f.y);
         let wt: Ent | undefined;
         let dist = 0;
         if (ok(tgt) && fits(tgt, Math.hypot(tgt.x - e.x, tgt.y - e.y))) ((wt = tgt), (dist = Math.hypot(tgt.x - e.x, tgt.y - e.y)));
@@ -1153,7 +1315,7 @@ export function simulate(rec: NavalRecord, record = false, opts: { pause?: boole
         else damage(tgt2, dmg, w.kind, e.id);
       }
     }
-    if (record && step % 2 === 1) snap(t);
+    if (record && step % (map ? 3 : 2) === (map ? 2 : 1)) snap(t);
   }
   if (record) snap(t + DT);
   const origP = ents.filter((e) => e.orig === 'P' && big(e));

@@ -3,13 +3,42 @@
 import { useState } from 'react';
 import { L } from '../i18n';
 import NavalViewer from './NavalViewer';
-import { simulate, type EnemyFac, type NavalRecord } from './galaxia/naval';
+import { simulate, systemMap, type EnemyFac, type NavalRecord } from './galaxia/naval';
+import type { Body, Sys } from './galaxia/gen';
 
 const FOES: { fac: EnemyFac; name: () => string }[] = [
   { fac: 'imperio', name: () => L('Flota de batalla de Gótica', 'Gothic Battlefleet') },
   { fac: 'orkos', name: () => L('Waaagh! de Grakkuz', 'Grakkuz’s Waaagh!') },
   { fac: 'tau', name: () => L('Armada del Fuego Austral', 'Southern Fire Armada') },
 ];
+
+/** El Cinturón de Osario: un sistema inventado para la exhibición (con la misma estructura que los generados). */
+function osario(seed: number): Sys {
+  const B = (id: string, name: string, kind: Body['kind'], type: Body['type'], orbit: number, angle: number, size: number, pop = 0): Body => ({ id, name, kind, type, orbit, angle: (angle + seed * 37) % 360, size, minerals: 50, water: 20, gold: 10, diamonds: 5, habit: 20, moons: kind === 'gigante' ? 3 : 1, pop });
+  return {
+    id: 'osario',
+    name: L('Osario', 'Ossuary'),
+    x: 0,
+    y: 0,
+    region: 'imperial' as Sys['region'],
+    owner: 'imperio' as Sys['owner'],
+    capital: false,
+    garrison: 0,
+    star: { kind: 'gigante roja', color: '#fb923c', size: 12 },
+    bodies: [
+      B('o1', L('Osario I', 'Ossuary I'), 'planeta', 'volcanico', 46, 20, 6),
+      B('o2', L('Osario II', 'Ossuary II'), 'planeta', 'desertico', 74, 150, 7, 300),
+      B('o3', L('Cinturón de Osario', 'Ossuary Belt'), 'asteroides', undefined, 100, 250, 0),
+      B('o4', L('Osario IV', 'Ossuary IV'), 'gigante', 'gaseoso', 128, 330, 13),
+      B('o5', L('Osario V', 'Ossuary V'), 'planeta', 'toxico', 160, 80, 5),
+      B('o6', L('Osario VI', 'Ossuary VI'), 'planeta', 'oceanico', 190, 200, 8, 900),
+    ],
+    wealth: 50,
+    water: 30,
+    stability: 50,
+    corruption: 30,
+  } as Sys;
+}
 
 export function peleaRec(seed: number): NavalRecord {
   const foe = FOES[seed % FOES.length];
@@ -31,6 +60,7 @@ export function peleaRec(seed: number): NavalRecord {
     },
     // espejo de tu flota (los cruceros de asalto, como destructores): un combate igualado que deciden los abordajes
     theirs: { name: foe.name(), fac: foe.fac, hulls: [4, 3, 3, 2, 2, 2, 2, 2, 1, 1, 1, 1], rank: 2 },
+    map: systemMap(osario(seed), seed),
   };
 }
 
