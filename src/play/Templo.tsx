@@ -219,8 +219,11 @@ export default function Templo({ onClose, hito, onGreeted }: { onClose: () => vo
         className="mx-auto max-w-6xl rounded-2xl border border-red-900/50 bg-gradient-to-b from-[#160a0c] via-[#140A0B] to-[#140A0B] p-5 text-slate-100 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mb-4 flex flex-wrap items-center gap-3">
-          <div className="flex-1">
+        <div className="relative -mx-5 -mt-5 mb-4 flex min-h-[230px] flex-wrap items-end gap-3 overflow-hidden rounded-t-2xl px-5 pb-4 pt-5">
+          {/* Los Poderes Ruinosos: Khorne, Tzeentch, Nurgle y Slaanesh, de izquierda a derecha */}
+          <img src={`${import.meta.env.BASE_URL}art/poderes_ruinosos.jpg`} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[50%_30%]" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/10 via-black/45 to-[#160a0c]" />
+          <div className="relative flex-1 [text-shadow:0_2px_6px_#000]">
             <div className="font-display text-xs font-bold uppercase tracking-[0.35em] text-slate-400">{L('Ni dioses ni amos · aquí se negocia', 'No gods, no masters · here we bargain')}</div>
             <div className="font-display text-2xl font-bold uppercase tracking-wider text-red-400">🜏 {L('Templo de la Herejía', 'Temple of Heresy')}</div>
             {hito && (
@@ -229,7 +232,7 @@ export default function Templo({ onClose, hito, onGreeted }: { onClose: () => vo
                 {hito.left <= 1 ? L('último turno de audiencia', 'last turn of audience') : L(`la audiencia dura ${hito.left} turnos`, `audience lasts ${hito.left} turns`)}
               </div>
             )}
-            <div className="text-xs text-slate-400">
+            <div className="text-xs text-slate-300">
               {L(
                 'Los cuatro juzgan cada batalla con los datos de tu Expediente. Su favor compra bendiciones; sus ofensas traen maldiciones.',
                 'All four judge every battle using your Dossier data. Their favor buys blessings; offenses bring curses.',
@@ -237,7 +240,7 @@ export default function Templo({ onClose, hito, onGreeted }: { onClose: () => vo
               {backlog > 0 && <span className="text-amber-300"> {L(`Ya te conocen: han juzgado ${backlog} partidas antiguas.`, `They already know you: they have judged ${backlog} past games.`)}</span>}
             </div>
           </div>
-          <button onClick={onClose} className="rounded-lg border border-white/15 px-3 py-1.5 text-sm hover:bg-white/10">
+          <button onClick={onClose} className="relative self-start rounded-lg border border-white/25 bg-black/50 px-3 py-1.5 text-sm hover:bg-white/10">
             {L('Cerrar ✕', 'Close ✕')}
           </button>
         </div>
