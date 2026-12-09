@@ -30,7 +30,7 @@ import {
   temple,
   TempleMsg,
 } from './templo';
-import { hush, speak, speaking } from './voice';
+import { hush, speakMsg, speaking } from './voice';
 import { AlmaBar, SecretoNota, TonoTag } from './alma/AlmaUI';
 import { DIOSES } from './alma/fichas';
 
@@ -163,7 +163,7 @@ export default function Templo({ onClose, hito, onGreeted }: { onClose: () => vo
     const m = chat[i];
     if (first === null || !m || i < first || m.who === 'tu' || m.silent || spoken.current.has(i)) return;
     spoken.current.add(i);
-    speak(m.text, m.who);
+    speakMsg(m, m.who);
   }, [ink.cursor, chat, first]);
   useEffect(() => void bottom.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }), [ink.cursor, chat.length]);
 

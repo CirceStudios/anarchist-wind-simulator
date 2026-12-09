@@ -32,8 +32,8 @@ import {
   type PKind,
   type Rival,
 } from './galaxia/diplomacia';
-import { GRES, GRES_INFO, type GRes, type GState } from './galaxia/estado';
-import { speak } from './voice';
+import { GRES, GRES_INFO, gstate, type GRes, type GState } from './galaxia/estado';
+import { speak, speakMsg } from './voice';
 import { AlmaBar, SecretoNota, TonoTag } from './alma/AlmaUI';
 import { CAUDILLOS } from './alma/fichas';
 import { bondLabel } from './galaxia/vinculos';
@@ -153,7 +153,8 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
     const r = await talkLeader(fac, t0);
     setBusy(false);
     if (r) {
-      speak(r.text, ld.voice);
+      const said = gstate() && dip(gstate()!).rel[fac].talk?.at(-1);
+      speakMsg(said && said.who === 'ellos' && said.text === r.text ? said : { text: r.text }, ld.voice);
       setMsg(
         r.closed
           ? L(

@@ -10,9 +10,9 @@
 //  · Árboles de las facciones: cada vez que una facción sube de nivel tecnológico, DeepSeek elige su doctrina
 //    (de una lista cerrada) según cómo luches tú.
 import { L } from '../../i18n';
-import { almaPrompt, aplicar, freshAlma, type Alma, type Tono } from '../alma/alma';
+import { almaPrompt, almaResumen, aplicar, extraMsg, freshAlma, type Alma, type Tono } from '../alma/alma';
 import { CAUDILLOS } from '../alma/fichas';
-import { aplicarSecreto } from '../alma/efectos';
+import { contextoRed, trasCharla } from '../alma/red';
 import { CLOSE_PROMPT, freshBond, MEM_PROMPT, remember, settle, trivialPenalty, type Bond } from './vinculos';
 import { FAC_NAME, galaxy, GRES, GRES_INFO, log, ownerOf, save, gstate, type GRes, type GState } from './estado';
 import { ECO, x100 } from './escala';
@@ -135,6 +135,7 @@ export interface Msg {
   new?: boolean; // te habló por su cuenta y aún no lo has leído
   tono?: Tono; // Turbopepino
   secreto?: string;
+  voz?: string; // con marcas de voz
 }
 export interface Call {
   id: string;
@@ -555,7 +556,7 @@ export async function talkLeader(f: Rival, text: string): Promise<{ text: string
     `${L(
       `${core()}\nTú eres ${LEADER[f].name}. El Rey Anarquista te habla por el comunicador sin proponerte ningún trato. Contesta en tu estilo, recordando lo que habéis hablado ("charla_reciente"). Cuanto más hondo el vínculo ("vinculo_0_100"), más personal es tu respuesta (amistad o enemistad).`,
       `${core()}\nYou are ${LEADER[f].name}. The Anarchist King speaks to you over comms with no deal proposed. Reply in character, recalling your conversation ("charla_reciente"). The deeper your bond ("vinculo_0_100"), the more personal your response (friendship or enmity).`,
-    )}\n${almaPrompt(CAUDILLOS[f], almaDe(g0, f), { claves: L('"motivo": "por qué te ha gustado o molestado (breve)"', '"motivo": "why it pleased or annoyed you (brief)"') })}\n${MEM_PROMPT()} ${CLOSE_PROMPT()}`,
+    )}\n${almaPrompt(CAUDILLOS[f], almaDe(g0, f), { claves: L('"motivo": "por qué te ha gustado o molestado (breve)"', '"motivo": "why it pleased or annoyed you (brief)"') })}\n${contextoRed(g0, f)}\n${MEM_PROMPT()} ${CLOSE_PROMPT()}`,
     {
       ...context(g0, f),
       lo_que_sabes_del_rey: r0.mem ?? [],
@@ -573,11 +574,11 @@ export async function talkLeader(f: Rival, text: string): Promise<{ text: string
   const delta = settle(rel.bond, Math.round(lect.favor * 1.5) + pen.pen * 2, 10);
   rel.att = clamp(rel.att + delta);
   rel.mem = remember(rel.mem, r?.recuerdo);
-  if (lect.secreto) aplicarSecreto(g, lect.secreto, LEADER[f].name);
+  trasCharla(g, f, lect);
   const t = clip(lect.texto, 700) || L('…estática. «No tengo tiempo para esto.»', '…static. "I have no time for this."');
   rel.talk = [
     ...(rel.talk ?? []),
-    { who: 'ellos' as const, text: t, turn: g.turn, ...(lect.texto ? { tono: lect.tono } : {}), ...(lect.secreto ? { secreto: lect.secreto.id } : {}) },
+    { who: 'ellos' as const, text: t, turn: g.turn, ...extraMsg(lect) },
   ].slice(-30);
   const closed = r?.cerrar === true;
   if (closed) rel.closed = g.turn;
@@ -602,7 +603,7 @@ export async function leadersSpeak(): Promise<string[]> {
       L(
         `${core()}\nTú eres ${LEADER[f].name}. Puedes abrir el intercom con el Rey Anarquista POR INICIATIVA PROPIA, sin proponer ningún trato: provocarle, tantearle, presumir de algo, advertirle, burlarte de un revés suyo, felicitarle con veneno, contarle algo de ti, o preguntarle por él o por algo que te contó. Decide si TE APETECE hablar ahora según tu carácter, tu actitud y lo que ha pasado últimamente; a veces no. ${memSnippet}\nResponde SOLO con JSON: {"hablar":true|false,"mensaje":"..."}`,
         `${core()}\nYou are ${LEADER[f].name}. You may open the intercom to the Anarchist King ON YOUR OWN INITIATIVE, proposing no deal: provoke, probe, boast, warn, mock a setback, offer poisoned praise, share something about yourself, or ask about him. Decide whether you FEEL LIKE speaking now based on your character, attitude, and recent events; sometimes skip. ${memSnippet}\nRespond ONLY with JSON (keep JSON keys in Spanish, write "mensaje" in English): {"hablar":true|false,"mensaje":"..."}`,
-      ),
+      ) + `\n${L('Tu alma ahora mismo (actúa según ella):', 'Your soul right now (act on it):')} ${almaResumen(CAUDILLOS[f], almaDe(g0, f))}\n${contextoRed(g0, f)}`,
       {
         ...context(g0, f),
         lo_que_sabes_del_rey: r0.mem ?? [],

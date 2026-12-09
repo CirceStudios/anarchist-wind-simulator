@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { L, useLang } from '../i18n';
 import Foto from './Foto';
-import { speak } from './voice';
+import { speakMsg } from './voice';
 import { AlmaBar, SecretoNota, TonoTag } from './alma/AlmaUI';
 import { MORVAX } from './alma/fichas';
 import { bagText, galaxy, gstate, ownerOf, FAC_NAME, type GState } from './galaxia/estado';
@@ -75,7 +75,8 @@ export default function EnclaveCanal({ g, onNotes }: { g: GState; onNotes: (n: s
     setText('');
     const out = await talkPirate(t);
     setBusy(false);
-    if (out) speak(out.replace(/[«»]/g, ''), 'morvax');
+    const said = gstate() && en(gstate()!).chat.at(-1);
+    if (out) speakMsg(said && said.who === 'el' ? said : { text: out }, 'morvax');
     bump((x) => x + 1);
   };
   const targets = g.explored.filter((id) => ['imperio', 'tau', 'orkos'].includes(ownerOf(g, id))).sort((a, b) => gal.byId[a].name.localeCompare(gal.byId[b].name));
@@ -131,8 +132,8 @@ export default function EnclaveCanal({ g, onNotes }: { g: GState; onNotes: (n: s
                 <div className={`max-w-[80%] whitespace-pre-line rounded-lg px-3 py-1.5 ${m.who === 'tu' ? 'bg-red-950/60 text-red-100' : 'border border-purple-600/40 bg-black/40'}`}>
                   {m.who === 'el' && (
                     <div className="flex items-center gap-1 text-[10px] font-bold text-purple-300">
-                      🏴‍☠️ Morvax <TonoTag tono={m.tono} />
-                      <button onClick={() => speak(m.text.replace(/[«»]/g, ''), 'morvax')} className="ml-1 text-slate-500 hover:text-purple-200" title={L('Escuchar', 'Listen')}>
+                      🏴‍☠️ Morvax <TonoTag tono={m.tono} nuevo={m.nuevo} />
+                      <button onClick={() => speakMsg(m, 'morvax')} className="ml-1 text-slate-500 hover:text-purple-200" title={L('Escuchar', 'Listen')}>
                         🔊
                       </button>
                     </div>

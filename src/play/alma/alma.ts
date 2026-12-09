@@ -48,6 +48,8 @@ export interface Alma {
   acum?: { turn: number; d: Partial<Record<Medidor, number>> };
   /** Ids de los secretos que ya te ha contado. */
   revelados?: string[];
+  traiciones?: string[]; // secretos suyos que el Rey fue contando por ahí (Turbopepino, fase 5)
+  ini?: number; // turno de su última iniciativa (te escribió por su cuenta)
   /** Insinuaciones que ha dejado caer (rumores). */
   pistas?: string[];
 }
@@ -173,6 +175,8 @@ export interface Lectura {
   secreto?: Secreto;
   pista?: string;
   gancho: boolean;
+  /** Id de un secreto AJENO que el Rey le ha contado (lo etiqueta DeepSeek con «delata»). */
+  delata?: string;
   /** Cambio aplicado de verdad a cada medidor (tras los topes). */
   aplicado: Partial<Record<Medidor, number>>;
   /** Para los sistemas que aún usan «favor»: lo que la charla le suma o resta. */
@@ -211,5 +215,12 @@ export function aplicar(f: Ficha, a: Alma, j: Record<string, unknown> | null, tu
   if (pista) a.pistas = [...(a.pistas ?? []), pista].slice(-10);
   const d = (k: Medidor) => aplicado[k] ?? 0;
   const favor = Math.round((d('afecto') + d('respeto') + d('confianza') - d('irritacion')) / 2);
-  return { texto: sinMarcas(conMarcas), conMarcas, tono, secreto, pista, gancho: j?.gancho === true, aplicado, favor };
+  const delata = typeof j?.delata === 'string' && j.delata.trim() && !f.secretos.some((x) => x.id === j.delata) ? j.delata.trim().slice(0, 40) : undefined;
+  return { texto: sinMarcas(conMarcas), conMarcas, tono, secreto, pista, gancho: j?.gancho === true, delata, aplicado, favor };
+}
+
+/** Lo que guarda cada mensaje de un personaje con alma: su tono, el secreto que soltó y el texto con marcas para la voz. */
+export function extraMsg(lect: Lectura | null | undefined): { tono?: Tono; secreto?: string; voz?: string } {
+  if (!lect?.texto) return {};
+  return { tono: lect.tono, ...(lect.secreto ? { secreto: lect.secreto.id } : {}), ...(lect.conMarcas !== lect.texto ? { voz: lect.conMarcas } : {}) };
 }

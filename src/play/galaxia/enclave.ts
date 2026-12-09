@@ -10,9 +10,9 @@ import { ECO, x100 } from './escala';
 import { other, rng } from './gen';
 import { fl, newFleet, shipCount, type Fleet, type PirMod } from './flotas';
 import { dip, LEADER, RIVALS, type Rival } from './diplomacia';
-import { almaPrompt, aplicar, freshAlma, type Alma, type Tono } from '../alma/alma';
+import { almaPrompt, aplicar, extraMsg, freshAlma, type Alma, type Tono } from '../alma/alma';
 import { MORVAX } from '../alma/fichas';
-import { aplicarSecreto } from '../alma/efectos';
+import { contextoRed, trasCharla } from '../alma/red';
 import { CLOSE_PROMPT, freshBond, MEM_PROMPT, remember, settle, trivialPenalty, type Bond } from './vinculos';
 
 type Bag = Partial<Record<GRes, number>>;
@@ -47,6 +47,8 @@ export interface PirMsg {
   turn: number;
   tono?: Tono; // Turbopepino
   secreto?: string;
+  voz?: string; // con marcas de voz
+  nuevo?: boolean; // te escribió por su cuenta (Turbopepino, fase 5)
 }
 export interface Deal {
   id: string;
@@ -577,7 +579,7 @@ export function enclaveTurn(g: GState): string[] {
 }
 
 // ───────── el canal con el Dios Pirata ─────────
-const persona = () =>
+export const persona = () =>
   L(
     `Eres ${pirateGod()}, ${godTitle()}: el señor de ${enclaveName()}, un enclave pirata secreto escondido en la zona muerta de la galaxia (Warhammer 40.000). Hablas con el Rey Anarquista (el jugador), caudillo de The Anarchist Wind. Eres un viejo renegado aumentado con implantes oxidados y una corona de chatarra, codicioso, burlón, elegante a su manera, desconfiado y peligroso; adoras el oro, los diamantes y los buenos tratos, odias al Imperio (te puso precio a la cabeza) y desprecias a los t'au por remilgados. Respetas a quien cumple y paga. Hablas en español de España, con frases cortas, ironía y jerga de muelle. No rompes el personaje.`,
     `You are ${pirateGod()}, ${godTitle()}: lord of ${enclaveName()}, a secret pirate enclave hidden in the dead zone of the galaxy (Warhammer 40,000). You are speaking with the Anarchist King (the player), warlord of The Anarchist Wind. You are an old renegade augmented with rusted implants and a crown of scrap—greedy, mocking, rakish in your own way, distrustful, and dangerous. You love gold, diamonds, and good bargains, hate the Imperium (they put a bounty on your head), and despise the T'au for being prim. You respect those who keep their word and pay up. Speak in crisp English with short sentences, dry irony, and void-dock slang. Never break character.`,
@@ -621,7 +623,7 @@ export async function talkPirate(text: string): Promise<string | null> {
         'Si el Rey pide ataques, mejoras para sus naves o mercenarios, dile que lo encargue en las pestañas del canal (Encargos, Astillero pirata, Mercenarios) y regatea con gracia. El descaro con gracia te gusta; la debilidad y la insistencia te aburren.',
         'If the King asks for raids, ship mods, or mercenaries, tell him to use the channel tabs (Raids, Pirate Yard, Mercenaries) and banter with flair. Witty nerve pleases you; weakness and pestering bore you.',
       ),
-    })}\n${MEM_PROMPT()} ${CLOSE_PROMPT()}`,
+    })}\n${contextoRed(g0, 'morvax')}\n${MEM_PROMPT()} ${CLOSE_PROMPT()}`,
     {
       vinculo_0_100: e0.bond?.depth ?? 0,
       lo_que_sabes_del_rey: e0.mem ?? [],
@@ -644,7 +646,7 @@ export async function talkPirate(text: string): Promise<string | null> {
     ? lect.texto.slice(0, 600)
     : L('«La vox escupe estática… Los nervios de la disformidad, Rey. Vuelve a llamar.»', '"The vox spits static… Warp jitters, King. Call back."');
   e.rel = Math.max(0, Math.min(100, e.rel + settle(e.bond, lect.favor + pen.pen, 5)));
-  if (lect.secreto) aplicarSecreto(g, lect.secreto, 'Morvax');
+  trasCharla(g, 'morvax', lect);
   e.mem = remember(e.mem, j?.recuerdo);
   if (j?.cerrar === true) e.closed = g.turn;
   const t = j?.trato as { das?: unknown; pides?: unknown } | null | undefined;
@@ -654,7 +656,7 @@ export async function talkPirate(text: string): Promise<string | null> {
     // tope: nunca más de lo que vale lo que pagas (con un poco de margen si te respeta)
     if (Object.keys(get).length && Object.keys(give).length && bagValue(get) <= bagValue(give) * (1 + e.rel / 400)) e.offer = { id: `o${g.turn}-${++e.n}`, give, get, turn: g.turn };
   }
-  e.chat.push({ who: 'el', text: out, turn: g.turn, ...(lect.texto ? { tono: lect.tono } : {}), ...(lect.secreto ? { secreto: lect.secreto.id } : {}) });
+  e.chat.push({ who: 'el', text: out, turn: g.turn, ...extraMsg(lect) });
   if (e.chat.length > 40) e.chat = e.chat.slice(-40);
   save();
   return out;

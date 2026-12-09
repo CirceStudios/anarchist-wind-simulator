@@ -155,7 +155,12 @@ Los cuatro Poderes Ruinosos (Khorne, Tzeentch, Nurgle y Slaanesh) juzgan cada ba
 | **Khorne, Tzeentch, Nurgle, Slaanesh** | Los dioses del Templo |
 
 - **Vínculos y memoria:** cada personaje recuerda lo que el Rey le cuenta de sí mismo; el vínculo se ahonda con las charlas, las trivialidades y la insistencia aburren, y pueden cortar el canal hasta el turno siguiente.
-- **Módulo Turbopepino** (en desarrollo): estado emocional de cada personaje (confianza, afecto, irritación, comodidad, respeto), secretos que guardan y sueltan cuando quieren, coqueteo o enfado según el momento, todo etiquetado por DeepSeek en cada respuesta. Diseño: [`Diseño/Turbopepino - Personalidades.md`](Diseño/Turbopepino%20-%20Personalidades.md).
+- **Módulo Turbopepino** de personalidades. Los 12 personajes tienen alma: confianza, afecto, irritación, comodidad y respeto, movidos por las etiquetas de DeepSeek en cada respuesta.
+  - **Tono:** cada mensaje tiene el suyo y se oye en la voz (ElevenLabs v3 con marcas como [susurra]).
+  - **Secretos:** cada personaje guarda los suyos y los suelta cuando quiere. Los jugosos tienen efecto en la partida (oro, conocimiento, planes enemigos, Amenaza, favor de los dioses).
+  - **Coqueteo:** cada uno a su manera, o nunca.
+  - **Rumores y delaciones:** los rumores corren entre ellos, y las delaciones duelen.
+  - **Iniciativa:** te escriben por su cuenta cuando están celosos, dolidos o encariñados. Diseño: [`Diseño/Turbopepino - Personalidades.md`](Diseño/Turbopepino%20-%20Personalidades.md).
 - **Tinta viva:** los textos de las IAs se escriben letra a letra (streaming real desde DeepSeek), con pausas para leer.
 - **Archivo Táctico:** perfil del jugador como oponente, con etiquetas y arquetipos de los dioses del Caos, que las IAs usan para jugar contra ti.
 - **Idioma:** con el juego en inglés, el servidor indica a DeepSeek que responda en inglés.

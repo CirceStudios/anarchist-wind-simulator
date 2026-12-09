@@ -40,6 +40,7 @@ import InteligenciaPanel from './InteligenciaPanel';
 import { esp, targetFac } from './galaxia/espionaje';
 import Foto, { ShipBadge, useFoto } from './Foto';
 import { AlmaBar, SecretoNota, TonoTag } from './alma/AlmaUI';
+import { almasHablan } from './alma/red';
 import { CIRCE } from './alma/fichas';
 import InformeSituacion from './InformeSituacion';
 import { FleetWar, GuarnicionBox, SquadCards, TroopTray, YardTemplates } from './GuerraBits';
@@ -233,7 +234,7 @@ import {
   type InstKind,
 } from './galaxia/economia';
 import { fmt } from './galaxia/escala';
-import { speak } from './voice';
+import { speak, speakMsg } from './voice';
 
 const TOUR_KEY = 'aw-gal-tour';
 type View = { x: number; y: number; w: number };
@@ -3057,7 +3058,8 @@ function CirceChat() {
     setTxt('');
     setBusy(true);
     const r = await circeTalk(t).finally(() => setBusy(false));
-    speak(r, 'circe');
+    const said = consejo((gstate() ?? g) as never).at(-1);
+    speakMsg(said && said.who === 'circe' ? said : { text: r }, 'circe');
   };
   const mood = circeMood(g);
   return (
@@ -3787,6 +3789,8 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                     if (a.length) setNotes((x) => [...x, ...a]);
                     await councilTurn((f) => upd((x) => (x.council = { ...(x.council ?? {}), [f]: 'ok' })));
                     const v = await leadersSpeak();
+                    const gq = gstate();
+                    if (gq) v.push(...(await almasHablan(gq)));
                     const cm = circeMissionTurn();
                     if (cm.length) setNotes((x) => [...x, ...cm]);
                     const aud = await circeAudience();

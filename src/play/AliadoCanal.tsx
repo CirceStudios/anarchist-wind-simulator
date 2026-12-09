@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { getLang, L, useLang } from '../i18n';
 import Foto from './Foto';
-import { speak } from './voice';
+import { speakMsg } from './voice';
 import { gstate, mineSys, type GState } from './galaxia/estado';
 import { AlmaBar, SecretoNota, TonoTag } from './alma/AlmaUI';
 import { VHORSKA } from './alma/fichas';
@@ -40,7 +40,8 @@ export default function AliadoCanal({ g, onNotes }: { g: GState; onNotes: (n: st
     const gg = gstate() ?? g;
     const out = await talkLlama(t, { turno: gg.turn, mundos_del_rey: mineSys(gg).length, recursos_del_rey: gg.res, amenaza: gg.threat });
     setBusy(false);
-    if (out) speak(out.replace(/[«»]/g, ''), 'vhorska');
+    const said = gstate() && st(gstate()!).chat?.at(-1);
+    if (out) speakMsg(said && said.who === 'ella' ? said : { text: out }, 'vhorska');
     bump((x) => x + 1);
   };
   const gb = giftBlock(g);
@@ -73,8 +74,8 @@ export default function AliadoCanal({ g, onNotes }: { g: GState; onNotes: (n: st
               {m.who === 'ella' && (
                 <div className="flex items-center gap-1 text-[10px] font-bold text-orange-300">
                   <Foto dir="retratos" k="llama" sign="🔥" name={llamaLeader()} className="h-5 w-5" round icon /> Vhorska
-                  <TonoTag tono={m.tono} />
-                  <button onClick={() => speak(m.text.replace(/[«»]/g, ''), 'vhorska')} className="ml-1 text-slate-500 hover:text-orange-200" title={L('Escuchar', 'Listen')}>
+                  <TonoTag tono={m.tono} nuevo={m.nuevo} />
+                  <button onClick={() => speakMsg(m, 'vhorska')} className="ml-1 text-slate-500 hover:text-orange-200" title={L('Escuchar', 'Listen')}>
                     🔊
                   </button>
                 </div>

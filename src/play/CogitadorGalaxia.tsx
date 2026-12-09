@@ -4,7 +4,7 @@ import Foto from './Foto';
 import { useEffect, useRef, useState } from 'react';
 import { L, useLang } from '../i18n';
 import Cogitator from '../tutorial/Cogitator';
-import { speak, speaking } from './voice';
+import { speak, speakMsg, speaking } from './voice';
 import { AlmaBar, SecretoNota, TonoTag } from './alma/AlmaUI';
 import { COGITADORA } from './alma/fichas';
 import { gstate, save } from './galaxia/estado';
@@ -66,7 +66,8 @@ export default function CogitadorGalaxia({
     setBusy(true);
     setTab('pregunta');
     const r = await askCog(t).finally(() => setBusy(false));
-    speak(r, 'cogitador');
+    const said = gstate() && ase(gstate()!).chat.at(-1);
+    speakMsg(said && said.who === 'cog' ? said : { text: r }, 'cogitador');
   };
   const go = (a: Alert) => {
     if (!a.go) return;
@@ -154,9 +155,9 @@ export default function CogitadorGalaxia({
                 {chat.length === 0 && <div className="text-slate-400">{L('Pregúntame lo que quieras: qué hacer, cómo funciona algo, qué trama el enemigo. Te contesto en voz alta.', 'Ask me anything: what to do, how something works, what the enemy is plotting. I answer aloud.')}</div>}
                 {chat.map((m, i) => (
                   <div key={i} className={`rounded px-2 py-1 text-[13px] ${m.who === 'rey' ? 'ml-8 bg-red-950/40 text-right text-red-100' : 'mr-4 bg-white/[0.04] text-slate-100'}`}>
-                    {m.who === 'cog' && m.tono && m.tono !== 'neutral' && (
+                    {m.who === 'cog' && ((m.tono && m.tono !== 'neutral') || m.nuevo) && (
                       <div className="text-[10px]">
-                        <TonoTag tono={m.tono} />
+                        <TonoTag tono={m.tono} nuevo={m.nuevo} />
                       </div>
                     )}
                     {m.text}

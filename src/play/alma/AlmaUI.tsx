@@ -49,11 +49,17 @@ export function AlmaBar({ alma, ficha, color = '#fb923c' }: { alma: Alma; ficha:
   );
 }
 
-export function TonoTag({ tono }: { tono?: Tono }) {
-  if (!tono || tono === 'neutral') return null;
+export function TonoTag({ tono, nuevo }: { tono?: Tono; nuevo?: boolean }) {
+  const t = tono && tono !== 'neutral' ? tono : null;
+  if (!t && !nuevo) return null;
   return (
-    <span className="font-normal text-slate-400" title={TONO_INFO[tono].n()}>
-      {TONO_INFO[tono].e} {TONO_INFO[tono].n()}
+    <span className="font-normal text-slate-400">
+      {nuevo && <span title={L('Te escribió por su cuenta', 'Wrote to you unprompted')}>📡 {L('por su cuenta', 'unprompted')} </span>}
+      {t && (
+        <span title={TONO_INFO[t].n()}>
+          {TONO_INFO[t].e} {TONO_INFO[t].n()}
+        </span>
+      )}
     </span>
   );
 }

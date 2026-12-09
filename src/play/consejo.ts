@@ -2,7 +2,7 @@
 // estrategia o lo que se te ocurra. Ella ve el estado real de la galaxia y te aconseja con su voz (Polly).
 // La conversación se guarda en la campaña; no toca el RNG de ninguna batalla.
 import { L } from '../i18n';
-import { almaPrompt, aplicar, freshAlma, type Alma, type Tono } from './alma/alma';
+import { almaPrompt, aplicar, extraMsg, freshAlma, type Alma, type Tono } from './alma/alma';
 import { CIRCE } from './alma/fichas';
 import { FAC_NAME, galaxy, galaxySnapshot, gstate, mineSys, ownerOf, save, visibleSet, type GState } from './galaxia/estado';
 import { freshBond, MEM_PROMPT, remember, settle, trivialPenalty, type Bond } from './galaxia/vinculos';
@@ -15,6 +15,7 @@ export interface ConsejoMsg {
   audiencia?: boolean; // te la pidió ella
   tono?: Tono; // Turbopepino
   secreto?: string;
+  voz?: string; // con marcas de voz
 }
 
 const ext = (c: object) => c as { consejo?: ConsejoMsg[]; circe?: CirceMood };
@@ -96,7 +97,7 @@ export async function circeTalk(text: string): Promise<string> {
   let moral = 0;
   let recuerdo: unknown;
   try {
-    const r = await fetch('/api/cogitador', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ system: circeSystem(mood0), user, max: 800 }) });
+    const r = await fetch('/api/cogitador', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ system: `${circeSystem(mood0)}\n${(await import('./alma/red')).contextoRed(g, 'circe')}`, user, max: 800 }) });
     const data = (await r.json()) as { content?: string };
     if (r.ok && data.content) {
       const j = JSON.parse(data.content) as { texto?: string; moral?: unknown; recuerdo?: unknown };
@@ -118,13 +119,10 @@ export async function circeTalk(text: string): Promise<string> {
   }
   const lect = raw ? aplicar(CIRCE, circeMood(fresh).alma!, raw, fresh.turn) : null;
   if (lect?.texto) reply = lect.texto;
-  if (lect?.secreto) {
-    const sec = lect.secreto;
-    void import('./alma/efectos').then((ef) => (ef.aplicarSecreto(gstate(), sec, 'Circe'), save()));
-  }
+  if (lect?.texto) void import('./alma/red').then((red) => (red.trasCharla(fresh, 'circe', lect), save()));
   ext(fresh).consejo = [
     ...consejo(fresh),
-    { who: 'circe' as const, text: reply.slice(0, 600), turn: fresh.turn, ...(lect?.texto ? { tono: lect.tono } : {}), ...(lect?.secreto ? { secreto: lect.secreto.id } : {}) },
+    { who: 'circe' as const, text: reply.slice(0, 600), turn: fresh.turn, ...extraMsg(lect) },
   ].slice(-30);
   save();
   return reply;

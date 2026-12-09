@@ -17,6 +17,7 @@ export default defineConfig(({mode}) => {
         {
           key: env.ELEVENLABS_API_KEY?.trim(),
           model: env.ELEVENLABS_MODEL?.trim(),
+          modelVivo: env.ELEVENLABS_MODEL_VIVO?.trim(),
           voices: Object.fromEntries(Object.entries(env).filter(([k]) => k.startsWith('ELEVENLABS_VOZ_')).map(([k, v]) => [k.slice(15).toLowerCase(), v])),
         },
       ),

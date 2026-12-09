@@ -2,7 +2,7 @@
 // reparten favor, se ofenden y maldicen, y conceden bendiciones para la siguiente batalla.
 // The Anarchist Wind no adora a nadie: con los dioses se PACTA. Ni dioses ni amos… pero sí socios peligrosos.
 // Estado en el servidor local: data/cruzada.json (lo compartirá la Cruzada).
-import { aplicar, almaReglasCoro, almaResumen, freshAlma, type Alma, type Tono } from './alma/alma';
+import { aplicar, extraMsg, almaReglasCoro, almaResumen, freshAlma, type Alma, type Tono } from './alma/alma';
 import { DIOSES } from './alma/fichas';
 import { L } from '../i18n';
 import { archive, Dec, GameSum, Player } from './archivo';
@@ -69,6 +69,7 @@ export interface TempleMsg {
   silent?: boolean; // el dios calla (solo un gesto)
   tono?: Tono; // Turbopepino
   secreto?: string;
+  voz?: string; // con marcas de voz
 }
 export interface Verdict {
   g: string;
@@ -504,7 +505,11 @@ export async function askGods(question: string, prelude = false): Promise<Temple
     retos_pendientes: (doc.retos ?? []).slice(-8),
     estado_de_la_cruzada: await crusadeSnapshot(),
   };
-  const r = await fetch('/api/cogitador', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ system: `${getSystem()}\n${almaReglasCoro()}\n${GODS.map((gd) => almaResumen(DIOSES[gd], almaDios(gd))).join('\n')}`, user: JSON.stringify(ctx), max: 1400 }) });
+  // la red de almas (rumores, secretos ajenos): import dinámico, la Cruzada importa el Templo
+  const [redMod, est] = await Promise.all([import('./alma/red'), import('./galaxia/estado')]).catch(() => [null, null] as const);
+  const gq = est?.gstate() ?? null;
+  const rumores = redMod && gq ? `\n${redMod.contextoRed(gq, 'templo')}` : '';
+  const r = await fetch('/api/cogitador', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ system: `${getSystem()}${rumores}\n${almaReglasCoro()}\n${GODS.map((gd) => almaResumen(DIOSES[gd], almaDios(gd))).join('\n')}`, user: JSON.stringify(ctx), max: 1400 }) });
   const data = (await r.json()) as { content?: string; error?: string };
   if (!r.ok || !data.content) throw new Error(data.error ?? `error ${r.status}`);
   const j = JSON.parse(data.content) as { respuestas?: { dios?: string; calla?: boolean; texto?: string; reto?: string; tono?: string; cambios?: unknown; secreto?: unknown; pista?: unknown }[]; juicio?: Record<string, unknown>; motivo?: string; recuerdo?: unknown };
@@ -530,20 +535,22 @@ export async function askGods(question: string, prelude = false): Promise<Temple
   if (fresh.length) doc.retos = [...(doc.retos ?? []), ...fresh.map((x) => ({ dios: x.dios as God, reto: x.reto!.trim().slice(0, 200), turno: crusadeTurn() }))].slice(-12);
   const now = Date.now();
   // Turbopepino: cada dios que habla mueve su alma y puede soltar un secreto (con efecto en la Cruzada)
-  const secretos: { god: God; s: NonNullable<ReturnType<typeof aplicar>['secreto']> }[] = [];
+  const lecturas: { god: God; lect: ReturnType<typeof aplicar> }[] = [];
   const got = (j.respuestas ?? [])
     .filter((x) => GODS.includes(x.dios as God) && typeof x.texto === 'string' && x.texto.trim())
     .map((x) => {
       const god = x.dios as God;
       const lect = aplicar(DIOSES[god], almaDios(god), x as Record<string, unknown>, turnKey, prelude ? 0 : pen.pen);
-      if (lect.secreto) secretos.push({ god, s: lect.secreto });
-      return { who: god, text: (lect.texto || x.texto!.trim()).slice(0, 600), silent: !!x.calla, at: now, tono: lect.tono, ...(lect.secreto ? { secreto: lect.secreto.id } : {}) };
+      lecturas.push({ god, lect });
+      return { who: god, text: (lect.texto || x.texto!.trim()).slice(0, 600), silent: !!x.calla, at: now, ...extraMsg(lect) };
     });
-  if (secretos.length)
-    void Promise.all([import('./alma/efectos'), import('./galaxia/estado')]).then(([ef, est]) => {
-      const g = est.gstate();
-      for (const x of secretos) ef.aplicarSecreto(g, x.s, GOD_INFO[x.god].name);
-      if (g) est.save();
+  if (lecturas.length && (gq || lecturas.some((x) => x.lect.secreto)))
+    void Promise.all([import('./alma/red'), import('./alma/efectos'), import('./galaxia/estado')]).then(([rd, ef, es]) => {
+      const g = es.gstate();
+      for (const x of lecturas)
+        if (g) rd.trasCharla(g, x.god, x.lect);
+        else if (x.lect.secreto) ef.aplicarSecreto(null, x.lect.secreto, GOD_INFO[x.god].name);
+      if (g) es.save();
       saveTemple();
     });
   // por turnos, del favorito al despreciado (aunque el modelo los desordene); uno por dios

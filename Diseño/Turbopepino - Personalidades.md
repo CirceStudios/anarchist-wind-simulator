@@ -85,9 +85,13 @@ Y al revés: si cuentas a alguien lo que otro te confió, el otro puede enterars
 
 Todo con tono de videojuego para adultos, sin contenido explícito.
 
-## Fases (con parada para revisar en cada una)
+## Fases (todas hechas el 2026-12-09; el usuario pidió implementarlas seguidas)
 1. **Núcleo y piloto** (hecha, 2026-12-09): estado del alma, etiquetado, límites, guardado y la actitud visible junto al retrato, en `src/play/alma/`. Piloto: **Vhorska** (5 secretos, medidores, tono por mensaje, dosier de secretos y rumores en su canal).
-2. **Fichas y secretos:** documento con la ficha y los secretos de los 11 personajes para que los revises; después, se conectan todos.
-3. **Secretos con efecto y Dosier:** efectos reales en la partida, panel de lo que sabes, rumores, y las consecuencias de divulgar.
-4. **Voz viva:** tono → ajustes de voz y marcas de ElevenLabs v3.
-5. **Iniciativa y chismes:** los personajes te llaman ellos cuando su estado cambia mucho (furiosos tras una traición, eufóricos tras una victoria) y se cuentan cosas entre ellos.
+2. **Fichas y secretos** (hecha): las fichas de los 12 personajes están en `src/play/alma/fichas.ts` (Cogitadora, Circe, Vhorska, Morvax, Bombast, Austral, Grakkuz y los cuatro dioses). Cada canal muestra su barra de alma: Comunicador, Bahía de Morvax, Templo (un alma por altar), consejo de Circe y pestaña «Pregunta» de la Cogitadora. Los cuatro dioses comparten una llamada, con un resumen compacto por dios (`almaResumen`).
+3. **Secretos con efecto y Dosier** (hecha): `alma/efectos.ts`. Los secretos jugosos y peligrosos dan recursos, conocimiento, el plan de un caudillo descifrado, menos Amenaza, actitud de una facción o favor de un dios. El dosier de cada personaje muestra el efecto.
+4. **Voz viva** (hecha): el tono de cada mensaje ajusta la estabilidad, el estilo y la velocidad de su voz (`TONO_VOZ` en `voz-proxy.ts`). Las frases con marcas van a `eleven_v3` (`ELEVENLABS_MODEL_VIVO`; «no» lo apaga), que lee las marcas en español traducidas a sus etiquetas en inglés. Si v3 falla, se lee con el modelo normal sin marcas.
+5. **Iniciativa y chismes** (hecha): `alma/red.ts`.
+   - Los secretos contados, el coqueteo y los enfados se convierten en rumores que oyen los demás.
+   - Si le cuentas a uno un secreto ajeno (DeepSeek lo marca con «delata»), el dueño pierde 20 de confianza y 10 de afecto, gana 20 de irritación y se entera.
+   - Al pasar turno, como mucho uno de Vhorska, Morvax o la Cogitadora te escribe por su cuenta (📡) por traición, celos, irritación o cariño, con 5 turnos de espera entre iniciativas.
+   - Los caudillos ya abrían el intercom por su cuenta; ahora lo hacen con su alma y los rumores.

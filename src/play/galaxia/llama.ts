@@ -6,9 +6,9 @@ import { CLOSE_PROMPT, freshBond, MEM_PROMPT, remember, settle, trivialPenalty, 
 import { galaxy, GRES_INFO, gstate, log, ownerOf, save, type GState, type GRes } from './estado';
 import { other } from './gen';
 import { ECO } from './escala';
-import { almaPrompt, aplicar, freshAlma, type Alma, type Tono } from '../alma/alma';
+import { almaPrompt, aplicar, extraMsg, freshAlma, type Alma, type Tono } from '../alma/alma';
 import { VHORSKA } from '../alma/fichas';
-import { aplicarSecreto } from '../alma/efectos';
+import { contextoRed, trasCharla } from '../alma/red';
 
 export const llamaName = () => L('La Legión de la Llama Negra', 'The Black Flame Legion');
 export const llamaLeader = () => L('Señora de la Pira Vhorska', 'Pyre-Mistress Vhorska');
@@ -18,6 +18,8 @@ export interface LlamaMsg {
   turn: number;
   tono?: Tono; // Turbopepino: el tono con que lo dijo
   secreto?: string; // id del secreto que contó en este mensaje
+  voz?: string; // con marcas de voz (ElevenLabs v3)
+  nuevo?: boolean; // te escribió por su cuenta (Turbopepino, fase 5)
 }
 interface LlamaState {
   gifts: number; // tributos enviados
@@ -302,7 +304,7 @@ export function askAid(): { err?: string; got?: string } {
   save();
   return { got };
 }
-const persona = () =>
+export const persona = () =>
   L(
     "Eres la Señora de la Pira Vhorska, señora de la guerra de la Legión de la Llama Negra, una banda del Caos aliada del Rey Anarquista (el jugador) en Warhammer 40.000. Orgullosa, ardiente, teatral y leal a su manera: respetas la fuerza y desprecias la debilidad, odias al Imperio y a los t'au, y ves a los orkos como bestias útiles. Hablas en español de España, con frases cortas y poderosas, imágenes de fuego y ceniza. Das consejos militares concretos basándote en los datos que recibes. Nunca rompes el personaje.",
     "You are Pyre-Mistress Vhorska, warlord of the Black Flame Legion, a Chaos warband allied to the Anarchist King (the player) in Warhammer 40,000. Proud, fierce, theatrical, and loyal in your fashion: you respect strength and despise weakness, hate the Imperium and the T'au, and view Orks as useful beasts. Speak in crisp, powerful English with imagery of fire and ash. Give concrete military advice based on the data you receive. Never break character.",
@@ -329,7 +331,7 @@ export async function talkLlama(text: string, context: unknown): Promise<string 
   if (s0.closed === g0.turn) return L(`«${llamaLeader()} ha cerrado el canal. Hablaremos el próximo turno, Rey.»`, `"${llamaLeader()} has closed the channel. We will speak next turn, King."`);
   s0.chat!.push({ who: 'tu', text: text.slice(0, 400), turn: g0.turn });
   save();
-  const j = await ask(`${persona()} ${L('Respuestas de 70 palabras como mucho.', 'Replies of 70 words at most.')}\n${almaPrompt(VHORSKA, s0.alma!)}\n${MEM_PROMPT()} ${CLOSE_PROMPT()}`, {
+  const j = await ask(`${persona()} ${L('Respuestas de 70 palabras como mucho.', 'Replies of 70 words at most.')}\n${almaPrompt(VHORSKA, s0.alma!)}\n${contextoRed(g0, 'vhorska')}\n${MEM_PROMPT()} ${CLOSE_PROMPT()}`, {
     vinculo_0_100: s0.bond?.depth ?? 0,
     lo_que_sabes_del_rey: s0.mem ?? [],
     historial: s0.chat!.slice(-8).map((m) => ({ who: m.who, text: m.text, ...(m.tono ? { tono: m.tono } : {}) })),
@@ -348,8 +350,8 @@ export async function talkLlama(text: string, context: unknown): Promise<string 
   s.favor = Math.max(0, Math.min(100, (s.favor ?? 50) + settle(s.bond, lect.favor + pen.pen, 5)));
   s.mem = remember(s.mem, j?.recuerdo);
   if (j?.cerrar === true) s.closed = g.turn;
-  if (lect.secreto) aplicarSecreto(g, lect.secreto, 'Vhorska');
-  s.chat!.push({ who: 'ella', text: out, turn: g.turn, ...(lect.texto ? { tono: lect.tono } : {}), ...(lect.secreto ? { secreto: lect.secreto.id } : {}) });
+  trasCharla(g, 'vhorska', lect);
+  s.chat!.push({ who: 'ella', text: out, turn: g.turn, ...extraMsg(lect) });
   if (s.chat!.length > 40) s.chat = s.chat!.slice(-40);
   save();
   return out;

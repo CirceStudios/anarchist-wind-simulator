@@ -20,6 +20,7 @@ export interface ElevenEnv {
   key?: string;
   model?: string; // eleven_multilingual_v2 (por defecto), eleven_flash_v2_5 (mitad de créditos), eleven_v3…
   voices?: Record<string, string | undefined>; // ELEVENLABS_VOZ_<PAPEL>: id de voz que sustituye a la de serie
+  modelVivo?: string; // ELEVENLABS_MODEL_VIVO: modelo para las frases con marcas de voz (por defecto eleven_v3; «no» = sin marcas)
 }
 
 type Role = 'cogitador' | 'circe' | 'khorne' | 'tzeentch' | 'nurgle' | 'slaanesh' | 'brandt' | 'bombast' | 'austral' | 'grakkuz' | 'vhorska' | 'morvax';
@@ -142,6 +143,44 @@ const CACHE_DIR = join(process.cwd(), '.voz-cache');
 
 const MAX_CHARS = 1500;
 
+// ───────── Turbopepino: voz viva ─────────
+/** Cómo cambia la voz con el tono del mensaje (se suma a los ajustes de cada papel). */
+const TONO_VOZ: Record<string, { stability?: number; style?: number; speed?: number }> = {
+  burlon: { style: 0.2, speed: 1.03 },
+  coqueto: { style: 0.3, speed: 0.94, stability: -0.05 },
+  enfadado: { style: 0.35, speed: 1.06, stability: -0.2 },
+  comodo: { style: 0.1, stability: 0.05 },
+  confidente: { speed: 0.92, stability: 0.1 },
+  amenazante: { style: 0.25, speed: 0.9, stability: 0.1 },
+  triste: { speed: 0.9, stability: 0.1, style: 0.1 },
+  euforico: { style: 0.4, speed: 1.08, stability: -0.2 },
+  asustado: { speed: 1.1, stability: -0.25, style: 0.15 },
+};
+/** Las marcas que escribe DeepSeek en español, en las etiquetas que entiende ElevenLabs v3. */
+const MARCA_EN: [RegExp, string][] = [
+  [/^susurr/i, 'whispers'],
+  [/^(se )?r[ií]e|^carcaj|^risa/i, 'laughs'],
+  [/^suspir/i, 'sighs'],
+  [/^grit|^chill/i, 'shouts'],
+  [/^rug/i, 'growls'],
+  [/desprecio|desd[eé]n/i, 'scornfully'],
+  [/sorna|iron[ií]a|burl/i, 'sarcastically'],
+  [/^(con )?voz baja|^en voz baja/i, 'quietly'],
+  [/^(con )?rabia|^furios|^enfad/i, 'angrily'],
+  [/^ton?se|^tose/i, 'coughs'],
+  [/^pausa|^silencio/i, 'pause'],
+  [/^(con )?ternura|^dulce|^cari[ñn]/i, 'tenderly'],
+  [/^(con )?miedo|^nervios/i, 'nervously'],
+  [/^ronrone/i, 'purrs'],
+];
+const tagsV3 = (t: string) =>
+  t.replace(/\[([^\]\n]{1,40})\]/g, (_m, x: string) => {
+    const k = x.trim();
+    const hit = MARCA_EN.find(([re]) => re.test(k));
+    return `[${hit ? hit[1] : k}]`;
+  });
+const near = (v: number, opts: number[]) => opts.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
+
 function readBody(req: IncomingMessage, limit = 20_000): Promise<string> {
   return new Promise((resolve, reject) => {
     let size = 0;
@@ -221,11 +260,21 @@ function designed(r: Role, lang: string): string | undefined {
   }
 }
 
-async function eleven(env: ElevenEnv, model: string, r: Role, clean: string, lang = 'es'): Promise<Buffer> {
-  const v = ELEVEN[r];
+async function eleven(env: ElevenEnv, model: string, r: Role, clean: string, lang = 'es', tono?: string): Promise<Buffer> {
+  const base = ELEVEN[r];
+  const t = (tono && TONO_VOZ[tono]) || {};
+  const lim = (x: number, a: number, b: number) => Math.round(Math.max(a, Math.min(b, x)) * 100) / 100;
+  const v = {
+    id: base.id,
+    stability: lim((base.stability ?? 0.5) + (t.stability ?? 0), 0, 1),
+    style: lim((base.style ?? 0) + (t.style ?? 0), 0, 1),
+    speed: lim((base.speed ?? 1) * (t.speed ?? 1), 0.7, 1.2),
+  };
+  // v3 solo admite estabilidad 0 (creativa), 0,5 (natural) o 1 (robusta)
+  if (model.startsWith('eleven_v3')) v.stability = near(v.stability, [0, 0.5, 1]);
   // prioridad: ELEVENLABS_VOZ_<PAPEL> de .env.local → la voz diseñada para ese idioma → la de serie
   const id = env.voices?.[r]?.trim() || designed(r, lang) || v.id;
-  const file = join(CACHE_DIR, `${sha256(`${id}|${model}|${v.speed}|${v.stability}|${v.style}|${clean}`)}.mp3`);
+  const file = join(CACHE_DIR, `${sha256(`${id}|${model}|${tono ? `${v.speed}|${v.stability}|${v.style}` : `${base.speed}|${base.stability}|${base.style}`}|${clean}`)}.mp3`);
   if (existsSync(file)) return readFileSync(file);
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 30_000);
@@ -264,8 +313,9 @@ export function vozProxy(env: PollyEnv, el: ElevenEnv = {}): Plugin {
     const engine: Engine = rawEng === 'neural' || rawEng === 'generative' ? rawEng : 'standard';
     const elKey = process.env.ELEVENLABS_API_KEY?.trim() || el.key?.trim() || '';
     const model = process.env.ELEVENLABS_MODEL?.trim() || el.model?.trim() || 'eleven_multilingual_v2';
+    const modelVivo = process.env.ELEVENLABS_MODEL_VIVO?.trim() || el.modelVivo?.trim() || 'eleven_v3';
     const pollyReady = !!(keyId && secret);
-    return { keyId, secret, region, engine, elKey, model, pollyReady, elevenReady: !!elKey, ready: pollyReady || !!elKey };
+    return { keyId, secret, region, engine, elKey, model, modelVivo, pollyReady, elevenReady: !!elKey, ready: pollyReady || !!elKey };
   };
   let elevenDownUntil = 0; // tras un fallo de ElevenLabs (sin créditos…), un rato solo con Polly
   const handler = async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
@@ -275,7 +325,7 @@ export function vozProxy(env: PollyEnv, el: ElevenEnv = {}): Plugin {
     if (req.method !== 'POST') return sendJson(res, 405, { error: 'método no permitido' });
     if (!cfg.ready) return sendJson(res, 503, { error: 'Faltan ELEVENLABS_API_KEY o AWS_ACCESS_KEY_ID y AWS_SECRET_ACCESS_KEY en las variables de entorno del servidor' });
     try {
-      const { text, role, lang } = JSON.parse(await readBody(req)) as { text?: string; role?: string; lang?: string };
+      const { text, role, lang, tono, marcas } = JSON.parse(await readBody(req)) as { text?: string; role?: string; lang?: string; tono?: string; marcas?: string };
       const r = ROLES.find((x) => x === role);
       const clean = typeof text === 'string' ? text.replace(/\s+/g, ' ').trim().slice(0, MAX_CHARS) : '';
       if (!r || !clean) return sendJson(res, 400, { error: 'petición inválida' });
@@ -283,7 +333,19 @@ export function vozProxy(env: PollyEnv, el: ElevenEnv = {}): Plugin {
       let fail = '';
       if (cfg.elevenReady && Date.now() >= elevenDownUntil) {
         try {
-          audio = await eleven({ ...el, key: cfg.elKey }, cfg.model, r, clean, lang);
+          const env = { ...el, key: cfg.elKey };
+          const vivo = typeof marcas === 'string' && /\[[^\]]+\]/.test(marcas) && cfg.modelVivo !== 'no' ? marcas.replace(/\s+/g, ' ').trim().slice(0, MAX_CHARS) : '';
+          if (vivo) {
+            // con marcas: el modelo vivo (v3) las interpreta; si falla por otra cosa que la clave, el normal sin marcas
+            try {
+              audio = await eleven(env, cfg.modelVivo, r, tagsV3(vivo), lang, typeof tono === 'string' ? tono : undefined);
+            } catch (e) {
+              const m = e instanceof Error ? e.message : '';
+              if (/ 40[12]:|quota/i.test(m)) throw e;
+              console.warn(`[voz] ${cfg.modelVivo}: ${m} → ${cfg.model}`);
+            }
+          }
+          audio ??= await eleven(env, cfg.model, r, clean, lang, typeof tono === 'string' ? tono : undefined);
         } catch (e) {
           fail = e instanceof Error ? e.message : 'ElevenLabs falló';
           // sin créditos o clave mala: no insistir durante 10 minutos; otro fallo: solo esta frase

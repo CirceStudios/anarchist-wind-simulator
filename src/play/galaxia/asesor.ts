@@ -5,9 +5,9 @@
 //   campaña (o si no has hecho el turbotutorial) es EXHAUSTIVA; después, solo habla cuando hay algo serio o cada
 //   pocos turnos, y en una o dos frases.
 // - PREGUNTAS: chat directo con ella, contestado por DeepSeek y narrado por Polly.
-import { almaPrompt, aplicar, freshAlma, type Alma, type Tono } from '../alma/alma';
+import { almaPrompt, aplicar, extraMsg, freshAlma, type Alma, type Tono } from '../alma/alma';
 import { COGITADORA } from '../alma/fichas';
-import { aplicarSecreto } from '../alma/efectos';
+import { contextoRed, trasCharla } from '../alma/red';
 import { L } from '../../i18n';
 import { MEM_PROMPT, remember } from './vinculos';
 import { galaxy, galaxySnapshot, GRES_INFO, gstate, mineSys, ownerOf, save, visibleSet, type GState } from './estado';
@@ -41,6 +41,8 @@ export interface CogMsg {
   turn: number;
   tono?: Tono; // Turbopepino
   secreto?: string;
+  voz?: string; // con marcas de voz
+  nuevo?: boolean; // te escribió por su cuenta (Turbopepino, fase 5)
 }
 interface AseState {
   chat: CogMsg[];
@@ -582,17 +584,17 @@ export async function askCog(q: string): Promise<string> {
       ),
     },
     800,
-    `${MEM_PROMPT()}\n${almaPrompt(COGITADORA, a0.alma!)}`,
+    `${MEM_PROMPT()}\n${almaPrompt(COGITADORA, a0.alma!)}\n${contextoRed(g0, 'cogitadora')}`,
     '{"texto":"...","tono":"...","cambios":{},"secreto":null,"pista":"","recuerdo":""}',
   );
   const g = gstate() ?? g0;
   const lect = aplicar(COGITADORA, ase(g).alma!, raw as Record<string, unknown>, g.turn);
-  if (lect.secreto) aplicarSecreto(g, lect.secreto, L('la Cogitadora', 'the Cogitator'));
+  trasCharla(g, 'cogitadora', lect);
   const text = lect.texto;
   const out = text || L('Mis tentáculos no encuentran señal… DeepSeek no contesta, mi Rey. Pregúntame otra vez en un momento.', 'My tentacles find no signal… DeepSeek is not answering, my King. Ask me again in a moment.');
   const a = ase(g);
   a.mem = remember(a.mem, raw.recuerdo);
-  a.chat = [...a.chat, { who: 'cog' as const, text: out.slice(0, 900), turn: g.turn, ...(text ? { tono: lect.tono } : {}), ...(lect.secreto ? { secreto: lect.secreto.id } : {}) }].slice(-40);
+  a.chat = [...a.chat, { who: 'cog' as const, text: out.slice(0, 900), turn: g.turn, ...extraMsg(lect) }].slice(-40);
   save();
   return out;
 }

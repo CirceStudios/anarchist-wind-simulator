@@ -65,12 +65,12 @@ export function speakable(text: string): string {
 }
 
 const cache = new Map<string, Promise<string | null>>(); // texto → URL del MP3
-function fetchAudio(text: string, role: VoiceRole): Promise<string | null> {
+function fetchAudio(text: string, role: VoiceRole, viva?: Viva): Promise<string | null> {
   const lang = getLang();
-  const k = `${lang}|${role}|${text}`;
+  const k = `${lang}|${role}|${viva?.tono ?? ''}|${viva?.marcas ?? ''}|${text}`;
   let p = cache.get(k);
   if (!p) {
-    p = fetch('/api/voz', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, role, lang }) })
+    p = fetch('/api/voz', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, role, lang, ...(viva?.tono ? { tono: viva.tono } : {}), ...(viva?.marcas ? { marcas: viva.marcas } : {}) }) })
       .then((r) => (r.ok ? r.blob() : null))
       .then((b) => (b ? URL.createObjectURL(b) : null))
       .catch(() => null);
@@ -117,8 +117,17 @@ async function pump() {
   void pump();
 }
 
+/** Turbopepino: cómo lo dice. `tono` ajusta la voz; `marcas` es el texto con [susurra], [ríe]… para ElevenLabs v3. */
+export interface Viva {
+  tono?: string;
+  marcas?: string;
+}
+/** Habla un mensaje de un personaje con alma (con su tono y sus marcas si las tiene). */
+export const speakMsg = (m: { text: string; tono?: string; voz?: string }, role: VoiceRole) =>
+  speak(m.text, role, { tono: m.tono, marcas: m.voz ? speakable(m.voz) : undefined });
+
 /** Encola una frase. Si hay mucha cola, las más viejas se saltan para no ir por detrás de la partida. */
-export function speak(raw: string, role: VoiceRole) {
+export function speak(raw: string, role: VoiceRole, viva?: Viva) {
   if (!enabled) return;
   const text = speakable(raw);
   if (text.length < 2) return;
@@ -127,7 +136,7 @@ export function speak(raw: string, role: VoiceRole) {
   void voiceAvailable().then((ok) => {
     if (my === gen) pending = Math.max(0, pending - 1);
     if (!ok || !enabled || my !== gen) return;
-    queue.push({ text, role, audio: fetchAudio(text, role) });
+    queue.push({ text, role, audio: fetchAudio(text, role, viva) });
     while (queue.length > 10) queue.shift();
     void pump();
   });
