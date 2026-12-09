@@ -192,7 +192,6 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
       return n;
     });
   const [hovered, setHovered] = useState<string | null>(null);
-  const [hoverSay, setHoverSay] = useState(false); // ratón sobre la narración: espera a que acabes de leer
   const [voiceOk, voiceOn] = useVoice();
   const paceRef = useRef({ busy: false }); // película: ellas siguen comentando
   const phaseMark = useRef({ key: '', rolls: 0 }); // película: dónde empezó la fase actual
@@ -784,15 +783,15 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
 
   const interactive = !!step && (!!step.choice || !!step.pickPoint || !!step.pickUnit || !!step.free || !!step.aiAsk);
 
-  // Modo automático: los pasos sin decisiones avanzan solos.
+  // Los pasos sin decisiones avanzan solos (en la partida, siempre: sin narración que leer, solo se para en lo que decides tú;
+  // en la película, mientras no esté en pausa).
   useEffect(() => {
-    if (!auto || !step || interactive || revealing || roomBusy || holdBoard || stratShow || !running) return;
-    if (!sessionRef.current?.g.cfg.film) {
-      if (hoverSay) return; // estás leyendo con el ratón encima
-      // tiempo justo para leerlo: según lo largo que sea; las tiradas, tras la Sala de Resolución
-      const len = (step.say ?? '').length + (step.title ?? '').length;
+    const film = !!sessionRef.current?.g.cfg.film;
+    if ((film && !auto) || !step || interactive || revealing || roomBusy || holdBoard || stratShow || !running) return;
+    if (!film) {
+      // las tiradas ya se leyeron en la Sala de Resolución; los momentos clave, un instante más
       const important = /^(Hemos perdido|We lost|¡Tirada decisiva!|Decisive roll!|VICTORIA|VICTORY|DERROTA|DEFEAT|EMPATE|DRAW)/.test(step.title ?? step.say ?? '');
-      const wait = Math.min(5000, (step.roll ? 1400 : 900) + len * 22) + (important ? 1500 : 0);
+      const wait = important ? 2500 : step.roll ? 250 : 450;
       // y no avanza mientras el Cogitador habla: la partida no se le adelanta
       const t0 = Date.now();
       const id = setInterval(() => {
@@ -803,7 +802,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
       return () => clearInterval(id);
     }
     // Película: avanza sola todo el rato; no se adelanta mientras hablan ni mientras se analiza la fase
-    const gg = sessionRef.current.g;
+    const gg = sessionRef.current!.g;
     const key = `${gg.round}|${gg.turn}|${gg.phase}|${gg.over ? 1 : 0}`;
     const rolls = memRef.current.rolls.length;
     const phaseEnd = key !== phaseMark.current.key;
@@ -819,7 +818,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
       advance();
     }, 200);
     return () => clearInterval(id);
-  }, [auto, step, interactive, revealing, roomBusy, holdBoard, stratShow, advance, hoverSay]);
+  }, [auto, step, interactive, revealing, roomBusy, holdBoard, stratShow, advance]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -1211,7 +1210,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
                   talking={false}
                   cogitatorHidden
                   phaseBanner={phaseBanner}
-                  onUnitClick={onUnitClick}
+                  onUnitClick={step?.pickPoint ? undefined : onUnitClick /* eligiendo destino, el clic atraviesa las peanas (y el halo) y llega al tablero: si no, una unidad lenta y ancha no alcanza su propio círculo */}
                   pending={g.pendingDeploy}
                   onBoardClick={onBoardClick}
                   selected={selected}
@@ -1310,14 +1309,12 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
             </div>
           </div>
 
-          {/* diálogo (en la película sobra: lo cuentan Circe y el Cogitador en su canal de vox) */}
-          <div data-tour="battle-log" hidden={!!g?.cfg.film} onMouseEnter={() => setHoverSay(true)} onMouseLeave={() => setHoverSay(false)} className="relative mt-1 rounded-lg border border-emerald-500/40 bg-[#0d1a12] px-3 pb-1.5 pt-2.5">
-            <div className="absolute -top-2 left-3 rounded bg-emerald-600 px-1.5 font-display text-[10px] font-bold uppercase tracking-widest text-black">{L('Campo de batalla', 'Battlefield')}</div>
-            {auto && !interactive && running && !g?.cfg.film && (
-              <div className="absolute -top-2 right-3 rounded bg-black/80 px-1.5 text-[10px] text-emerald-300">{hoverSay ? L('⏸ leyendo…', '⏸ reading…') : L('▶▶ avanza solo', '▶▶ auto-advance')}</div>
-            )}
-            <p className="max-h-[4.5rem] min-h-[1.25rem] overflow-y-auto whitespace-pre-line font-mono text-[13px] leading-snug text-emerald-100">{revealing ? '...' : sayText}</p>
-          </div>
+          {/* sin caja de diálogo: solo los avisos de lo que no se puede hacer (✋) y la pregunta cuando te toca decidir */}
+          {!g?.cfg.film && !revealing && sayText && (sayText.startsWith('✋') ? (
+            <div className="mt-1 rounded-md border border-red-500/50 bg-red-950/60 px-3 py-1 text-[13px] text-red-100">{sayText}</div>
+          ) : (step?.choice || step?.pickPoint || step?.pickUnit) && !inRoom ? (
+            <div className="mt-1 max-h-[4.5rem] overflow-y-auto whitespace-pre-line rounded-md border border-amber-500/40 bg-amber-950/40 px-3 py-1 text-[13px] leading-snug text-amber-100">{sayText}</div>
+          ) : null)}
 
           {/* controles */}
           {replay ? (
@@ -1471,7 +1468,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
                   )}
                 </span>
               )}
-              {running && (
+              {running && g?.cfg.film && (
                 <button
                   onClick={() => setAuto((a) => !a)}
                   className={`rounded-lg px-4 py-1.5 font-semibold ${auto ? 'bg-emerald-600 text-black' : 'bg-white/5 hover:bg-white/10'}`}
@@ -1499,14 +1496,6 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
         </div>
 
         <aside className="flex min-h-0 flex-col gap-2 lg:overflow-y-auto lg:pr-1">
-          {radio && (
-            <div key={radio} className="tb-card rounded-xl border border-blue-400/40 bg-blue-950/50 p-3">
-              <div className="mb-1 flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-blue-300">
-                <span className="pl-breath">📡</span> {L('Canal rival interceptado', 'Intercepted enemy channel')}
-              </div>
-              <div className="text-sm italic text-blue-100">{radio}</div>
-            </div>
-          )}
           {g && selected && <UnitPanel g={g} id={selected} actions={actions} onAction={startAction} />}
           {g && <MissionPanel g={g} />}
           {lastRoll && !revealing && <DiceTray key={JSON.stringify(lastRoll.result.headline) + (step?.title ?? '')} result={lastRoll.result} enemy={!!lastRoll.enemy} />}

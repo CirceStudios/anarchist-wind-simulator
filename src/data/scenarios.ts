@@ -1,5 +1,6 @@
 import { TrainingScenario } from '../types/warhammer';
 import { officialObjectives, officialTerrain } from './officialMaps';
+import { L } from '../i18n';
 
 // Terreno y objetivos oficiales trazados desde /assets (ver officialMaps.ts).
 const buildGwTerrainLayout = officialTerrain;
@@ -9,13 +10,13 @@ export const TRAINING_SCENARIOS: TrainingScenario[] = [
   {
     id: 'sc_01_ultramarines_1000',
     number: 1,
-    title: 'Fuerza de Choque Ultramarines (Armageddon)',
+    title: L('Fuerza de Choque Ultramarines (Armageddon)', 'Ultramarines Strike Force (Armageddon)'),
     faction: 'Space Marines',
     totalEnemyPoints: 995,
     deploymentMap: 'Hammer and Anvil',
     difficulty: 'Estándar',
     tacticalBrief:
-      'Ejército completo de 1005 pts: Captain + 10× Intercessors (R5 Sv3+ H2, 2 lanzagranadas krak y martillo trueno) en centro, 5× Terminators con Cyclone, 3× Eradicators con multi-melta, 5× Vanguard Veterans Jump Pack (2 pistolas de plasma y martillo trueno) y Gladiator Lancer.',
+      L('Ejército completo de 1005 pts: Captain + 10× Intercessors (R5 Sv3+ H2, 2 lanzagranadas krak y martillo trueno) en centro, 5× Terminators con Cyclone, 3× Eradicators con multi-melta, 5× Vanguard Veterans Jump Pack (2 pistolas de plasma y martillo trueno) y Gladiator Lancer.', 'Full 1005 pts army: Captain + 10× Intercessors (T5 Sv3+ W2, 2 krak grenade launchers and thunder hammer) in the centre, 5× Terminators with Cyclone, 3× Eradicators with multi-melta, 5× Vanguard Veterans with Jump Packs (2 plasma pistols and thunder hammer) and a Gladiator Lancer.'),
     rulesHighlight11th:
       'Mapa oficial Hammer and Anvil (60"×44"). Prueba el +1 FP sobre los 5 objetivos y Stabilisation Talons contra Intercessors cubiertos en ruinas 12"×6".',
     recommendedUnitIds: ['havocs', 'legionaries', 'lord_discordant'],
@@ -33,7 +34,7 @@ export const TRAINING_SCENARIOS: TrainingScenario[] = [
         stats: { movement: 6, toughness: 5, save: 3, woundsPerModel: 2, leadership: 6, oc: 2 },
         keywords: ['INFANTRY'],
         leaderProfile: {
-          name: 'Captain con Escudo Reliquia',
+          name: L('Captain con Escudo Reliquia', 'Captain with Relic Shield'),
           points: 95,
           baseMm: 40,
           stats: { movement: 6, toughness: 5, save: 2, invuln: 4, woundsPerModel: 6, leadership: 6, oc: 1 },
@@ -91,15 +92,15 @@ export const TRAINING_SCENARIOS: TrainingScenario[] = [
   {
     id: 'sc_02_orks_armageddon_1000',
     number: 2,
-    title: 'Marea Verde de Armageddon (Orks 1000 pts)',
+    title: L('Marea Verde de Armageddon (Orks 1000 pts)', 'Green Tide of Armageddon (Orks 1000 pts)'),
     faction: 'Orks',
     totalEnemyPoints: 990,
     deploymentMap: 'Dawn of War',
     difficulty: 'Exigente',
     tacticalBrief:
-      'Ejército completo de 990 pts: 20× Ork Boyz con Warboss + Painboy (FNP 5+), 10× Boyz con Bigboss, 5× Nobz, Deff Dread y 10× Gretchin.',
+      L('Ejército completo de 990 pts: 20× Ork Boyz con Warboss + Painboy (FNP 5+), 10× Boyz con Bigboss, 5× Nobz, Deff Dread y 10× Gretchin.', 'Full 990 pts army: 20× Ork Boyz with Warboss + Painboy (FNP 5+), 10× Boyz with Bigboss, 5× Nobz, Deff Dread and 10× Gretchin.'),
     rulesHighlight11th:
-      'Con 20+ peanas en juego, vigila la coherencia estricta de 7+ miniaturas (cada peana necesita 2 vecinas a ≤2.0") mientras limpias la marea en 5 rondas.',
+      L('Con 20+ peanas en juego, vigila la coherencia estricta de 7+ miniaturas (cada peana necesita 2 vecinas a ≤2.0") mientras limpias la marea en 5 rondas.', 'With 20+ bases in play, watch the strict 7+ model coherency (each base needs 2 neighbours within 2.0") while you clear the tide over 5 rounds.'),
     recommendedUnitIds: ['obliterators', 'lord_discordant', 'chaos_terminators'],
     terrain: buildGwTerrainLayout('Dawn of War'),
     objectives: buildOfficialObjectives('Dawn of War'),
@@ -121,7 +122,7 @@ export const TRAINING_SCENARIOS: TrainingScenario[] = [
           baseMm: 40,
           stats: { movement: 6, toughness: 5, save: 4, invuln: 5, fnp: 5, woundsPerModel: 6, leadership: 6, oc: 1 },
           keywords: ['INFANTRY', 'CHARACTER'],
-          grantAbility: '+1 al Impactar en CaC y 10 ataques en Waaagh!',
+          grantAbility: L('+1 al Impactar en CaC y 10 ataques en Waaagh!', '+1 to Hit in melee and 10 attacks in the Waaagh!'),
         },
       },
       {
@@ -140,7 +141,7 @@ export const TRAINING_SCENARIOS: TrainingScenario[] = [
           baseMm: 40,
           stats: { movement: 6, toughness: 5, save: 4, invuln: 5, woundsPerModel: 5, leadership: 6, oc: 1 },
           keywords: ['INFANTRY', 'CHARACTER'],
-          grantAbility: 'Sustained Hits 1 + +1 a la Carga',
+          grantAbility: L('Sustained Hits 1 + +1 a la Carga', 'Sustained Hits 1 + +1 to Charge'),
         },
       },
       {
@@ -187,9 +188,9 @@ export const TRAINING_SCENARIOS: TrainingScenario[] = [
     deploymentMap: 'Search and Destroy',
     difficulty: 'Exigente',
     tacticalBrief:
-      'Ejército de élite de 1000 pts: Librarian + 5× Terminators, 5× Assault Terminators, Ballistus Dreadnought, 5× Intercessors y 5× Scouts.',
+      L('Ejército de élite de 1000 pts: Librarian + 5× Terminators, 5× Assault Terminators, Ballistus Dreadnought, 5× Intercessors y 5× Scouts.', '1000 pts elite army: Librarian + 5× Terminators, 5× Assault Terminators, Ballistus Dreadnought, 5× Intercessors and 5× Scouts.'),
     rulesHighlight11th:
-      'Despliegue en cuadrantes opuestos Search & Destroy. Evalúa armas Daño 3 y [DEVASTATING WOUNDS] contra 2+/4++ en ruinas centrales.',
+      L('Despliegue en cuadrantes opuestos Search & Destroy. Evalúa armas Daño 3 y [DEVASTATING WOUNDS] contra 2+/4++ en ruinas centrales.', 'Search & Destroy opposite-quarter deployment. Test Damage 3 weapons and [DEVASTATING WOUNDS] against 2+/4++ in the central ruins.'),
     recommendedUnitIds: ['possessed', 'lord_discordant', 'master_of_executions'],
     terrain: buildGwTerrainLayout('Search and Destroy'),
     objectives: buildOfficialObjectives('Search and Destroy'),
@@ -210,7 +211,7 @@ export const TRAINING_SCENARIOS: TrainingScenario[] = [
           baseMm: 40,
           stats: { movement: 5, toughness: 5, save: 2, invuln: 4, woundsPerModel: 5, leadership: 6, oc: 1 },
           keywords: ['INFANTRY', 'CHARACTER', 'PSYKER', 'TERMINATOR'],
-          grantAbility: 'Sustained Hits 1 + FNP 4+ vs Psíquico (vulnerable a MoP)',
+          grantAbility: L('Sustained Hits 1 + FNP 4+ vs Psíquico (vulnerable a MoP)', 'Sustained Hits 1 + FNP 4+ vs Psychic (vulnerable to the MoP)'),
         },
       },
       {
@@ -262,15 +263,15 @@ export const TRAINING_SCENARIOS: TrainingScenario[] = [
   {
     id: 'sc_04_astra_militarum_1000',
     number: 4,
-    title: 'Compañía Blindada Cadian (1000 pts)',
+    title: L('Compañía Blindada Cadian (1000 pts)', 'Cadian Armoured Company (1000 pts)'),
     faction: 'Astra Militarum',
     totalEnemyPoints: 995,
     deploymentMap: 'Hammer and Anvil',
     difficulty: 'Blindado',
     tacticalBrief:
-      'Ejército mecanizado de 995 pts: Tank Commander Leman Russ, 2º Leman Russ Battle Tank, Chimera, 20× Cadian Shock Troops + Command Squad y 10× Kasrkin.',
+      L('Ejército mecanizado de 995 pts: Tank Commander Leman Russ, 2º Leman Russ Battle Tank, Chimera, 20× Cadian Shock Troops + Command Squad y 10× Kasrkin.', '995 pts mechanised army: Leman Russ Tank Commander, a 2nd Leman Russ Battle Tank, Chimera, 20× Cadian Shock Troops + Command Squad and 10× Kasrkin.'),
     rulesHighlight11th:
-      'Escenario anti-blindaje a 5 turnos: usa Lord Discordant (Spirit Thief + Techno-virus 2+), Havoc Lascannons y Obliterators Melta 2.',
+      L('Escenario anti-blindaje a 5 turnos: usa Lord Discordant (Spirit Thief + Techno-virus 2+), Havoc Lascannons y Obliterators Melta 2.', '5-turn anti-armour scenario: use the Lord Discordant (Spirit Thief + Techno-virus 2+), Havoc Lascannons and Melta 2 Obliterators.'),
     recommendedUnitIds: ['lord_discordant', 'havocs', 'obliterators'],
     terrain: buildGwTerrainLayout('Hammer and Anvil'),
     objectives: buildOfficialObjectives('Hammer and Anvil'),
@@ -291,7 +292,7 @@ export const TRAINING_SCENARIOS: TrainingScenario[] = [
           baseMm: 28,
           stats: { movement: 6, toughness: 3, save: 5, invuln: 5, woundsPerModel: 4, leadership: 7, oc: 1 },
           keywords: ['INFANTRY', 'CHARACTER'],
-          grantAbility: 'Sustained Hits 1 a la pantalla de infantería',
+          grantAbility: L('Sustained Hits 1 a la pantalla de infantería', 'Sustained Hits 1 for the infantry screen'),
         },
       },
       {
@@ -352,9 +353,9 @@ export const TRAINING_SCENARIOS: TrainingScenario[] = [
     deploymentMap: 'Crucible of Battle',
     difficulty: 'Letal',
     tacticalBrief:
-      'Ejército de 1000 pts de élite dorada: Shield-Captain + 5× Custodian Guard, Blade Champion + 4× Wardens, 3× Allarus Custodians, 5× Prosecutors y Venerable Dreadnought.',
+      L('Ejército de 1000 pts de élite dorada: Shield-Captain + 5× Custodian Guard, Blade Champion + 4× Wardens, 3× Allarus Custodians, 5× Prosecutors y Venerable Dreadnought.', '1000 pts golden elite army: Shield-Captain + 5× Custodian Guard, Blade Champion + 4× Wardens, 3× Allarus Custodians, 5× Prosecutors and a Venerable Dreadnought.'),
     rulesHighlight11th:
-      'Alta salvación 2+/4++ y R6. Aprovecha marcadores con +1 FP y la regla Veterans of the Long War de Legionarios + MoE.',
+      L('Alta salvación 2+/4++ y R6. Aprovecha marcadores con +1 FP y la regla Veterans of the Long War de Legionarios + MoE.', 'High 2+/4++ saves and T6. Exploit markers with +1 AP and the Legionaries + MoE Veterans of the Long War rule.'),
     recommendedUnitIds: ['legionaries', 'master_of_executions', 'possessed'],
     terrain: buildGwTerrainLayout('Crucible of Battle'),
     objectives: buildOfficialObjectives('Crucible of Battle'),
@@ -375,7 +376,7 @@ export const TRAINING_SCENARIOS: TrainingScenario[] = [
           baseMm: 40,
           stats: { movement: 6, toughness: 6, save: 2, invuln: 4, woundsPerModel: 6, leadership: 6, oc: 2 },
           keywords: ['INFANTRY', 'CHARACTER'],
-          grantAbility: 'Katah doble + reducción de CP',
+          grantAbility: L('Katah doble + reducción de CP', 'Double Katah + CP reduction'),
         },
       },
       {
@@ -394,7 +395,7 @@ export const TRAINING_SCENARIOS: TrainingScenario[] = [
           baseMm: 40,
           stats: { movement: 6, toughness: 6, save: 2, invuln: 4, woundsPerModel: 6, leadership: 6, oc: 2 },
           keywords: ['INFANTRY', 'CHARACTER'],
-          grantAbility: 'Avance y Carga + Precisión en CaC',
+          grantAbility: L('Avance y Carga + Precisión en CaC', 'Advance and Charge + Precision in melee'),
         },
       },
       {
@@ -435,13 +436,13 @@ export const TRAINING_SCENARIOS: TrainingScenario[] = [
   {
     id: 'sc_06_tyranids_1000',
     number: 6,
-    title: 'Flota Enjambre Tiránida (1000 pts)',
+    title: L('Flota Enjambre Tiránida (1000 pts)', 'Tyranid Hive Fleet (1000 pts)'),
     faction: 'Tyranids',
     totalEnemyPoints: 995,
     deploymentMap: 'Sweeping Engagement',
     difficulty: 'Estándar',
     tacticalBrief:
-      'Ejército completo de 995 pts: Winged Hive Tyrant, Carnifex, Exocrine, 20× Termagants, 10× Hormagaunts y 3× Zoanthropes (PSYKER).',
+      L('Ejército completo de 995 pts: Winged Hive Tyrant, Carnifex, Exocrine, 20× Termagants, 10× Hormagaunts y 3× Zoanthropes (PSYKER).', 'Full 995 pts army: Winged Hive Tyrant, Carnifex, Exocrine, 20× Termagants, 10× Hormagaunts and 3× Zoanthropes (PSYKER).'),
     rulesHighlight11th:
       'Combina Monstruos grandes (T9-T10) con enjambres de 20 peanas y Zoanthropes PSYKER vulnerables al Master of Possession ([ANTI-PSYKER 2+]).',
     recommendedUnitIds: ['master_of_possession', 'chaos_terminators', 'lord_discordant'],
@@ -521,13 +522,13 @@ export const TRAINING_SCENARIOS: TrainingScenario[] = [
   {
     id: 'sc_07_necrons_1000',
     number: 7,
-    title: 'Dinastía Necrona Despertada (1000 pts)',
+    title: L('Dinastía Necrona Despertada (1000 pts)', 'Awakened Necron Dynasty (1000 pts)'),
     faction: 'Necrons',
     totalEnemyPoints: 995,
     deploymentMap: 'Search and Destroy',
     difficulty: 'Exigente',
     tacticalBrief:
-      'Ejército completo de 995 pts: Overlord + 10× Lychguard con Escudos, Plasmancer + 20× Necron Warriors, 6× Skorpekh Destroyers y Doomsday Ark.',
+      L('Ejército completo de 995 pts: Overlord + 10× Lychguard con Escudos, Plasmancer + 20× Necron Warriors, 6× Skorpekh Destroyers y Doomsday Ark.', 'Full 995 pts army: Overlord + 10× Lychguard with Shields, Plasmancer + 20× Necron Warriors, 6× Skorpekh Destroyers and a Doomsday Ark.'),
     rulesHighlight11th:
       'Usa [PRECISION] del Master of Executions y Scour and Seize para eliminar primero al Overlord y al Plasmancer.',
     recommendedUnitIds: ['master_of_executions', 'legionaries', 'havocs'],
@@ -536,7 +537,7 @@ export const TRAINING_SCENARIOS: TrainingScenario[] = [
     enemies: [
       {
         id: 'en_nec_lychguard',
-        name: 'Lychguard con Escudos (×10) + Overlord',
+        name: L('Lychguard con Escudos (×10) + Overlord', 'Lychguard with Shields (×10) + Overlord'),
         points: 255,
         faction: 'Necrons',
         modelsCount: 10,
@@ -550,7 +551,7 @@ export const TRAINING_SCENARIOS: TrainingScenario[] = [
           baseMm: 40,
           stats: { movement: 5, toughness: 5, save: 2, invuln: 4, woundsPerModel: 6, leadership: 6, oc: 1 },
           keywords: ['INFANTRY', 'CHARACTER'],
-          grantAbility: 'Reduce Daño en 1 y Protocolos de Reanimación',
+          grantAbility: L('Reduce Daño en 1 y Protocolos de Reanimación', 'Reduces Damage by 1 and Reanimation Protocols'),
         },
       },
       {
@@ -569,7 +570,7 @@ export const TRAINING_SCENARIOS: TrainingScenario[] = [
           baseMm: 32,
           stats: { movement: 5, toughness: 4, save: 4, woundsPerModel: 4, leadership: 6, oc: 1 },
           keywords: ['INFANTRY', 'CHARACTER'],
-          grantAbility: 'Críticos con 5+ a los Warriors',
+          grantAbility: L('Críticos con 5+ a los Warriors', 'Critical hits on 5+ for the Warriors'),
         },
       },
       {
@@ -606,9 +607,9 @@ export const TRAINING_SCENARIOS: TrainingScenario[] = [
     deploymentMap: 'Crucible of Battle',
     difficulty: 'Exigente',
     tacticalBrief:
-      'Ejército completo de 995 pts: Spiritseer + 10× Wraithguard, Farseer + 10× Guardian Defenders, Wraithlord, 5× Striking Scorpions y Wave Serpent.',
+      L('Ejército completo de 995 pts: Spiritseer + 10× Wraithguard, Farseer + 10× Guardian Defenders, Wraithlord, 5× Striking Scorpions y Wave Serpent.', 'Full 995 pts army: Spiritseer + 10× Wraithguard, Farseer + 10× Guardian Defenders, Wraithlord, 5× Striking Scorpions and a Wave Serpent.'),
     rulesHighlight11th:
-      'Los Wraithguard (R7 Sv2+) en ruinas aplican -1 al Impactar; prueba Havocs y Obliterators Warp Rupture contra ellos.',
+      L('Los Wraithguard (R7 Sv2+) en ruinas aplican -1 al Impactar; prueba Havocs y Obliterators Warp Rupture contra ellos.', 'Wraithguard (T7 Sv2+) in ruins apply -1 to Hit; test Havocs and Warp Rupture Obliterators against them.'),
     recommendedUnitIds: ['havocs', 'obliterators', 'possessed'],
     terrain: buildGwTerrainLayout('Crucible of Battle'),
     objectives: buildOfficialObjectives('Crucible of Battle'),
@@ -629,7 +630,7 @@ export const TRAINING_SCENARIOS: TrainingScenario[] = [
           baseMm: 25,
           stats: { movement: 7, toughness: 3, save: 6, invuln: 4, woundsPerModel: 3, leadership: 6, oc: 1 },
           keywords: ['INFANTRY', 'CHARACTER', 'PSYKER'],
-          grantAbility: 'Lethal Hits + regeneración de 1 Wraithguard',
+          grantAbility: L('Lethal Hits + regeneración de 1 Wraithguard', 'Lethal Hits + regenerates 1 Wraithguard'),
         },
       },
       {
@@ -648,7 +649,7 @@ export const TRAINING_SCENARIOS: TrainingScenario[] = [
           baseMm: 25,
           stats: { movement: 7, toughness: 3, save: 6, invuln: 4, woundsPerModel: 4, leadership: 6, oc: 1 },
           keywords: ['INFANTRY', 'CHARACTER', 'PSYKER'],
-          grantAbility: '-1 al Herir con Fortune y Manipulación de Dados',
+          grantAbility: L('-1 al Herir con Fortune y Manipulación de Dados', '-1 to Wound with Fortune and Dice Manipulation'),
         },
       },
       {
@@ -690,15 +691,15 @@ export const TRAINING_SCENARIOS: TrainingScenario[] = [
   {
     id: 'sc_09_tau_1000',
     number: 9,
-    title: "Cuadro de Caza T'au Empire (1000 pts)",
+    title: L("Cuadro de Caza T'au Empire (1000 pts)", 'T\'au Empire Hunter Cadre (1000 pts)'),
     faction: "T'au Empire",
     totalEnemyPoints: 990,
     deploymentMap: 'Hammer and Anvil',
     difficulty: 'Exigente',
     tacticalBrief:
-      'Ejército mecanizado de 990 pts: Coldstar Commander + 3× Crisis Fireknife, 3× Crisis Sunforge, 10× Breachers + Fireblade, Hammerhead Gunship y 10× Pathfinders.',
+      L('Ejército mecanizado de 990 pts: Coldstar Commander + 3× Crisis Fireknife, 3× Crisis Sunforge, 10× Breachers + Fireblade, Hammerhead Gunship y 10× Pathfinders.', '990 pts mechanised army: Coldstar Commander + 3× Crisis Fireknife, 3× Crisis Sunforge, 10× Breachers + Fireblade, Hammerhead Gunship and 10× Pathfinders.'),
     rulesHighlight11th:
-      'Todas las armaduras Crisis y el Hammerhead tienen palabra clave VEHICLE: terreno de prueba perfecto para Anti-Vehicle 2+ del Lord Discordant y Chainfists.',
+      L('Todas las armaduras Crisis y el Hammerhead tienen palabra clave VEHICLE: terreno de prueba perfecto para Anti-Vehicle 2+ del Lord Discordant y Chainfists.', 'Every Crisis suit and the Hammerhead have the VEHICLE keyword: the perfect test ground for the Lord Discordant\'s Anti-Vehicle 2+ and Chainfists.'),
     recommendedUnitIds: ['lord_discordant', 'chaos_terminators', 'obliterators'],
     terrain: buildGwTerrainLayout('Hammer and Anvil'),
     objectives: buildOfficialObjectives('Hammer and Anvil'),
@@ -719,7 +720,7 @@ export const TRAINING_SCENARIOS: TrainingScenario[] = [
           baseMm: 60,
           stats: { movement: 12, toughness: 5, save: 3, invuln: 4, woundsPerModel: 6, leadership: 7, oc: 2 },
           keywords: ['VEHICLE', 'CHARACTER', 'FLY'],
-          grantAbility: 'Movimiento 12" y [ASSAULT] a la unidad',
+          grantAbility: L('Movimiento 12" y [ASSAULT] a la unidad', '12" Move and [ASSAULT] for the unit'),
         },
       },
       {
@@ -749,7 +750,7 @@ export const TRAINING_SCENARIOS: TrainingScenario[] = [
           baseMm: 25,
           stats: { movement: 6, toughness: 3, save: 4, woundsPerModel: 3, leadership: 7, oc: 1 },
           keywords: ['INFANTRY', 'CHARACTER'],
-          grantAbility: '+1 Ataque a rifles y carabinas de la unidad',
+          grantAbility: L('+1 Ataque a rifles y carabinas de la unidad', '+1 Attack to the unit\'s rifles and carbines'),
         },
       },
       {
@@ -780,15 +781,15 @@ export const TRAINING_SCENARIOS: TrainingScenario[] = [
   {
     id: 'sc_10_death_guard_1000',
     number: 10,
-    title: 'Compañía de Plaga Death Guard (1000 pts)',
+    title: L('Compañía de Plaga Death Guard (1000 pts)', 'Death Guard Plague Company (1000 pts)'),
     faction: 'Death Guard',
     totalEnemyPoints: 1000,
     deploymentMap: 'Dawn of War',
     difficulty: 'Letal',
     tacticalBrief:
-      'Ejército completo de 1000 pts: Typhus + 20× Poxwalkers (FNP 5+), Biologus Putrifier + 7× Plague Marines, 3× Deathshroud Terminators, Plagueburst Crawler y Foetid Bloat-Drone.',
+      L('Ejército completo de 1000 pts: Typhus + 20× Poxwalkers (FNP 5+), Biologus Putrifier + 7× Plague Marines, 3× Deathshroud Terminators, Plagueburst Crawler y Foetid Bloat-Drone.', 'Full 1000 pts army: Typhus + 20× Poxwalkers (FNP 5+), Biologus Putrifier + 7× Plague Marines, 3× Deathshroud Terminators, Plagueburst Crawler and Foetid Bloat-Drone.'),
     rulesHighlight11th:
-      'Batalla maestra completa a 5 turnos con 40+ peanas sobre el tablero, Poxwalkers con coherencia 7+ y blindados demoníacos de Nurgle.',
+      L('Batalla maestra completa a 5 turnos con 40+ peanas sobre el tablero, Poxwalkers con coherencia 7+ y blindados demoníacos de Nurgle.', 'Full 5-turn master battle with 40+ bases on the table, Poxwalkers with 7+ coherency and Nurgle daemon engines.'),
     recommendedUnitIds: ['lord_discordant', 'havocs', 'obliterators', 'possessed', 'legionaries'],
     terrain: buildGwTerrainLayout('Dawn of War'),
     objectives: buildOfficialObjectives('Dawn of War'),
@@ -809,7 +810,7 @@ export const TRAINING_SCENARIOS: TrainingScenario[] = [
           baseMm: 50,
           stats: { movement: 5, toughness: 6, save: 2, invuln: 4, woundsPerModel: 6, leadership: 6, oc: 1 },
           keywords: ['INFANTRY', 'CHARACTER', 'PSYKER', 'TERMINATOR'],
-          grantAbility: '-1 al Impactar en CaC contra su unidad',
+          grantAbility: L('-1 al Impactar en CaC contra su unidad', '-1 to Hit in melee against its unit'),
         },
       },
       {
@@ -828,7 +829,7 @@ export const TRAINING_SCENARIOS: TrainingScenario[] = [
           baseMm: 40,
           stats: { movement: 5, toughness: 5, save: 3, woundsPerModel: 4, leadership: 6, oc: 1 },
           keywords: ['INFANTRY', 'CHARACTER'],
-          grantAbility: 'Lethal Hits + Críticos al 5+',
+          grantAbility: L('Lethal Hits + Críticos al 5+', 'Lethal Hits + Critical hits on 5+'),
         },
       },
       {
@@ -870,42 +871,42 @@ export const TRAINING_SCENARIOS: TrainingScenario[] = [
   {
     id: 'sc_11_piratas_vacio',
     number: 11,
-    title: 'Piratas del Vacío (abordaje)',
-    faction: 'Piratas del Vacío',
+    title: L('Piratas del Vacío (abordaje)', 'Void Pirates (boarding)'),
+    faction: L('Piratas del Vacío', 'Void Pirates'),
     totalEnemyPoints: 300,
     deploymentMap: 'Search and Destroy',
     difficulty: 'Estándar',
     tacticalBrief:
-      'Chusma del vacío: Saqueadores con un Capitán Pirata, Matones de Abordaje, Esclavos Mutantes, Servidores armados y una Moto de Saqueo. Muchos cuerpos, poca armadura y peor puntería.',
-    rulesHighlight11th: 'Datasheets de la Cruzada (inventados, débiles): pistolas y sables, salvaciones de 5+ a 7+, Liderazgo pobre. Aniquila la tripulación y la nave es tuya.',
+      L('Chusma del vacío: Saqueadores con un Capitán Pirata, Matones de Abordaje, Esclavos Mutantes, Servidores armados y una Moto de Saqueo. Muchos cuerpos, poca armadura y peor puntería.', 'Void rabble: Raiders with a Pirate Captain, Boarding Thugs, Mutant Slaves, armed Servitors and a Raider Bike. Lots of bodies, little armour and worse aim.'),
+    rulesHighlight11th: L('Datasheets de la Cruzada (inventados, débiles): pistolas y sables, salvaciones de 5+ a 7+, Liderazgo pobre. Aniquila la tripulación y la nave es tuya.', 'Crusade datasheets (made up, weak): pistols and sabres, 5+ to 7+ saves, poor Leadership. Wipe out the crew and the ship is yours.'),
     recommendedUnitIds: [],
     terrain: buildGwTerrainLayout('Search and Destroy'),
     objectives: buildOfficialObjectives('Search and Destroy'),
     enemies: [
       {
         id: 'en_pir_saqueadores',
-        name: 'Saqueadores del Vacío (×10) + Capitán Pirata',
+        name: L('Saqueadores del Vacío (×10) + Capitán Pirata', 'Void Raiders (×10) + Pirate Captain'),
         points: 95,
-        faction: 'Piratas del Vacío',
+        faction: L('Piratas del Vacío', 'Void Pirates'),
         modelsCount: 10,
         baseMm: 25,
         position: { x: 42, y: 20 },
         stats: { movement: 6, toughness: 3, save: 6, woundsPerModel: 1, leadership: 8, oc: 1 },
         keywords: ['INFANTRY'],
         leaderProfile: {
-          name: 'Capitán Pirata',
+          name: L('Capitán Pirata', 'Pirate Captain'),
           points: 35,
           baseMm: 28,
           stats: { movement: 6, toughness: 3, save: 4, invuln: 6, woundsPerModel: 4, leadership: 7, oc: 1 },
           keywords: ['INFANTRY', 'CHARACTER'],
-          grantAbility: '+1 a impactar en cuerpo a cuerpo a los Saqueadores',
+          grantAbility: L('+1 a impactar en cuerpo a cuerpo a los Saqueadores', '+1 to hit in melee for the Raiders'),
         },
         weapons: {
           ranged: [
             { id: 'en_pir_saq_pistol', name: 'Autopistola oxidada', type: 'RANGED', rangeInches: 12, attacks: 1, skill: 5, strength: 3, ap: 0, damage: 1, countInUnit: 9, abilities: ['ASSAULT'] },
             {
               id: 'en_pir_leader_plasma',
-              name: 'Pistola de plasma robada (Capitán)',
+              name: L('Pistola de plasma robada (Capitán)', 'Stolen plasma pistol (Captain)'),
               type: 'RANGED',
               rangeInches: 12,
               attacks: 1,
@@ -918,16 +919,16 @@ export const TRAINING_SCENARIOS: TrainingScenario[] = [
             },
           ],
           melee: [
-            { id: 'en_pir_saq_cutlass', name: 'Sable de abordaje', type: 'MELEE', rangeInches: 0, attacks: 2, skill: 4, strength: 3, ap: 0, damage: 1, countInUnit: 9, abilities: [] },
-            { id: 'en_pir_leader_sword', name: 'Espada de energía (Capitán)', type: 'MELEE', rangeInches: 0, attacks: 4, skill: 3, strength: 5, ap: -2, damage: 1, countInUnit: 1, abilities: [] },
+            { id: 'en_pir_saq_cutlass', name: L('Sable de abordaje', 'Boarding sabre'), type: 'MELEE', rangeInches: 0, attacks: 2, skill: 4, strength: 3, ap: 0, damage: 1, countInUnit: 9, abilities: [] },
+            { id: 'en_pir_leader_sword', name: L('Espada de energía (Capitán)', 'Power sword (Captain)'), type: 'MELEE', rangeInches: 0, attacks: 4, skill: 3, strength: 5, ap: -2, damage: 1, countInUnit: 1, abilities: [] },
           ],
         },
       },
       {
         id: 'en_pir_matones',
-        name: 'Matones de Abordaje (×5)',
+        name: L('Matones de Abordaje (×5)', 'Boarding Thugs (×5)'),
         points: 70,
-        faction: 'Piratas del Vacío',
+        faction: L('Piratas del Vacío', 'Void Pirates'),
         modelsCount: 5,
         baseMm: 32,
         position: { x: 46, y: 10 },
@@ -935,16 +936,16 @@ export const TRAINING_SCENARIOS: TrainingScenario[] = [
         keywords: ['INFANTRY'],
         weapons: {
           ranged: [
-            { id: 'en_pir_mat_shotgun', name: 'Escopeta de cubierta', type: 'RANGED', rangeInches: 12, attacks: 2, skill: 4, strength: 4, ap: 0, damage: 1, countInUnit: 5, abilities: ['ASSAULT'] },
+            { id: 'en_pir_mat_shotgun', name: L('Escopeta de cubierta', 'Deck shotgun'), type: 'RANGED', rangeInches: 12, attacks: 2, skill: 4, strength: 4, ap: 0, damage: 1, countInUnit: 5, abilities: ['ASSAULT'] },
           ],
-          melee: [{ id: 'en_pir_mat_axe', name: 'Hacha de mamparo', type: 'MELEE', rangeInches: 0, attacks: 2, skill: 4, strength: 5, ap: -1, damage: 1, countInUnit: 5, abilities: [] }],
+          melee: [{ id: 'en_pir_mat_axe', name: L('Hacha de mamparo', 'Bulkhead axe'), type: 'MELEE', rangeInches: 0, attacks: 2, skill: 4, strength: 5, ap: -1, damage: 1, countInUnit: 5, abilities: [] }],
         },
       },
       {
         id: 'en_pir_mutantes',
         name: 'Esclavos Mutantes (×10)',
         points: 45,
-        faction: 'Piratas del Vacío',
+        faction: L('Piratas del Vacío', 'Void Pirates'),
         modelsCount: 10,
         baseMm: 25,
         position: { x: 40, y: 30 },
@@ -952,14 +953,14 @@ export const TRAINING_SCENARIOS: TrainingScenario[] = [
         keywords: ['INFANTRY'],
         weapons: {
           ranged: [],
-          melee: [{ id: 'en_pir_mut_claws', name: 'Garras y cadenas', type: 'MELEE', rangeInches: 0, attacks: 2, skill: 5, strength: 3, ap: 0, damage: 1, countInUnit: 10, abilities: [] }],
+          melee: [{ id: 'en_pir_mut_claws', name: L('Garras y cadenas', 'Claws and chains'), type: 'MELEE', rangeInches: 0, attacks: 2, skill: 5, strength: 3, ap: 0, damage: 1, countInUnit: 10, abilities: [] }],
         },
       },
       {
         id: 'en_pir_servidores',
-        name: 'Servidores de Cubierta Armados (×3)',
+        name: L('Servidores de Cubierta Armados (×3)', 'Armed Deck Servitors (×3)'),
         points: 50,
-        faction: 'Piratas del Vacío',
+        faction: L('Piratas del Vacío', 'Void Pirates'),
         modelsCount: 3,
         baseMm: 40,
         position: { x: 50, y: 24 },
@@ -967,16 +968,16 @@ export const TRAINING_SCENARIOS: TrainingScenario[] = [
         keywords: ['INFANTRY'],
         weapons: {
           ranged: [
-            { id: 'en_pir_serv_stubber', name: 'Bólter pesado de saldo', type: 'RANGED', rangeInches: 36, attacks: 3, skill: 5, strength: 5, ap: -1, damage: 2, countInUnit: 3, abilities: ['HEAVY'] },
+            { id: 'en_pir_serv_stubber', name: L('Bólter pesado de saldo', 'Bargain heavy bolter'), type: 'RANGED', rangeInches: 36, attacks: 3, skill: 5, strength: 5, ap: -1, damage: 2, countInUnit: 3, abilities: ['HEAVY'] },
           ],
-          melee: [{ id: 'en_pir_serv_claw', name: 'Pinza de servidor', type: 'MELEE', rangeInches: 0, attacks: 1, skill: 5, strength: 6, ap: 0, damage: 1, countInUnit: 3, abilities: [] }],
+          melee: [{ id: 'en_pir_serv_claw', name: L('Pinza de servidor', 'Servitor claw'), type: 'MELEE', rangeInches: 0, attacks: 1, skill: 5, strength: 6, ap: 0, damage: 1, countInUnit: 3, abilities: [] }],
         },
       },
       {
         id: 'en_pir_jinete',
-        name: 'Moto de Saqueo',
+        name: L('Moto de Saqueo', 'Raider Bike'),
         points: 40,
-        faction: 'Piratas del Vacío',
+        faction: L('Piratas del Vacío', 'Void Pirates'),
         modelsCount: 1,
         baseMm: 60,
         position: { x: 52, y: 34 },

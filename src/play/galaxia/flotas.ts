@@ -1340,11 +1340,11 @@ export function fleetsSnapshot(g: GState, vis: Set<string>) {
   return {
     flotas: s.fleets.map(
       (f) =>
-        `${f.name}: ${fleetText(f)} en ${gal.byId[f.at].name}${f.path.length ? ` rumbo a ${gal.byId[f.path[f.path.length - 1]].name}` : ''}${f.convoy ? ' (convoy)' : ''}${f.wait ? ` — parada: ${f.wait}` : ''}`,
+        L(`${f.name}: ${fleetText(f)} en ${gal.byId[f.at].name}${f.path.length ? ` rumbo a ${gal.byId[f.path[f.path.length - 1]].name}` : ''}${f.convoy ? ' (convoy)' : ''}${f.wait ? ` — parada: ${f.wait}` : ''}`, `${f.name}: ${fleetText(f)} at ${gal.byId[f.at].name}${f.path.length ? ` heading for ${gal.byId[f.path[f.path.length - 1]].name}` : ''}${f.convoy ? ' (convoy)' : ''}${f.wait ? ` — stop: ${f.wait}` : ''}`),
     ),
     astilleros: Object.entries(s.yards).map(([id, y]) => `${gal.byId[id].name} nivel ${y.lvl}${y.queue.length ? `, construyendo ${y.queue.map((b) => SHIPS[b.cls].name).join(', ')}` : ''}`),
     escuadras_en_roca_negra: s.troops,
-    patrullas_enemigas_a_la_vista: s.patrols.filter((p) => vis.has(p.at)).map((p) => `${PATROL_NAME[p.fac]} (fuerza ${p.str}) en ${gal.byId[p.at].name}`),
+    patrullas_enemigas_a_la_vista: s.patrols.filter((p) => vis.has(p.at)).map((p) => L(`${PATROL_NAME[p.fac]} (fuerza ${p.str}) en ${gal.byId[p.at].name}`, `${PATROL_NAME[p.fac]} (strength ${p.str}) at ${gal.byId[p.at].name}`)),
   };
 }
 export const resSign = (k: GRes) => GRES_INFO[k].sign;

@@ -3,6 +3,7 @@
 import { CATALOGO, cuantas, fichasDe, validarEquipo } from './catalogo';
 import { DESTACAMENTOS, destacamento, FORMATOS, maxCopias, mejoras, puedeLlevar, puntosLista, validarLista, type Formato, type Lista, type UnidadLista } from './listas';
 import type { Eleccion, Faccion, Ficha } from './tipos';
+import { L } from '../../i18n';
 
 /** Generador pseudoaleatorio con semilla (mulberry32). */
 export function rng(seed: number): () => number {
@@ -38,7 +39,7 @@ export function listaAleatoria(faction: Faccion, seed: number, formato: Formato 
     // a veces, un segundo destacamento si cabe en el límite de DP
     const otro = pick(r, DESTACAMENTOS[faction]);
     if (r() < 0.4 && otro !== dets[0] && destacamento(faction, dets[0])!.dp + destacamento(faction, otro)!.dp <= FORMATOS[formato].dp) dets.push(otro);
-    const l: Lista = { id: `azar_${faction}_${seed}`, name: `Al azar ${seed}`, faction, format: formato, detachments: dets, units: [] };
+    const l: Lista = { id: `azar_${faction}_${seed}`, name: L(`Al azar ${seed}`, `Random ${seed}`), faction, format: formato, detachments: dets, units: [] };
     const fichas = fichasDe(faction);
     const chars = fichas.filter((f) => f.keywords.includes('CHARACTER'));
     const tropa = fichas.filter((f) => !f.keywords.includes('CHARACTER'));

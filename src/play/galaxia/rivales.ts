@@ -27,6 +27,7 @@ import { garrisonStep, remoteHops, shipMult, tecApply, tecIntel, tecMenu, tecSna
 import { spyApply, spyIntel, spyMenu, spySnapshot, spyTurn } from './rivesp';
 import { dipApply, dipIntelAI, dipMenu, dipSnapshotAI, rdipTurn } from './rivdip';
 import { legApply, legIntel, legionUpkeep, legMenu, legSnapshot, legTurn } from './rivleg';
+import { L as Lx } from '../../i18n';
 
 type Bag = Partial<Record<GRes, number>>;
 export type ActKind =
@@ -55,29 +56,29 @@ export type ActKind =
   | 'guarnecer'
   | 'ahorrar';
 export const ACT: Record<ActKind, { name: string; sign: string; units: number }> = {
-  guarnicion: { name: 'Reclutar guarnición', sign: '🛡', units: 12 * ECO },
-  flota: { name: 'Botar una flota', sign: '⚓', units: 26 * ECO },
-  reforzar: { name: 'Reforzar una flota', sign: '🔧', units: 8 * ECO },
-  astillero: { name: 'Levantar o ampliar astillero', sign: '🏗', units: 35 * ECO },
+  guarnicion: { name: Lx('Reclutar guarnición', 'Recruit garrison'), sign: '🛡', units: 12 * ECO },
+  flota: { name: Lx('Botar una flota', 'Launch a fleet'), sign: '⚓', units: 26 * ECO },
+  reforzar: { name: Lx('Reforzar una flota', 'Reinforce a fleet'), sign: '🔧', units: 8 * ECO },
+  astillero: { name: Lx('Levantar o ampliar astillero', 'Build or expand a shipyard'), sign: '🏗', units: 35 * ECO },
   investigar: { name: 'Investigar', sign: '🔬', units: 25 * ECO },
-  colonizar: { name: 'Enviar una nave colonia', sign: '🚩', units: 20 * ECO },
-  convoy: { name: 'Botar un convoy', sign: '📦', units: 10 * ECO },
-  mover: { name: 'Mover una flota', sign: '➜', units: 0 },
-  ley: { name: 'Cambiar de ley', sign: '📜', units: 6 * ECO },
-  calmar: { name: 'Comprar la lealtad de un gobernador', sign: '🪙', units: 8 * ECO },
-  aplastar: { name: 'Aplastar una rebelión', sign: '⚔', units: 5 * ECO },
-  nombrar: { name: 'Relevar a un gobernador', sign: '🏛', units: 5 * ECO },
-  tecno: { name: 'Proyecto de investigación', sign: '🔬', units: 20 * ECO },
-  espia: { name: 'Entrenar un agente', sign: '🗡', units: 8 * ECO },
-  mision: { name: 'Misión de espionaje contra el Rey', sign: '🗡', units: 2 * ECO },
-  pacto: { name: 'Proponer un pacto de no agresión', sign: '🤝', units: 4 * ECO },
-  coalicion: { name: 'Proponer una coalición contra el Rey', sign: '⛓', units: 6 * ECO },
-  guerra_ia: { name: 'Declarar la guerra a otro imperio', sign: '⚔', units: 5 * ECO },
-  paz: { name: 'Ofrecer la paz a otro imperio', sign: '🕊', units: 3 * ECO },
-  embajada: { name: 'Embajada al Rey Anarquista', sign: '📡', units: 2 * ECO },
-  legion: { name: 'Reclutar una legión', sign: '🪖', units: 14 * ECO },
-  asalto: { name: 'Lanzar un asalto terrestre', sign: '⚔', units: 3 * ECO },
-  guarnecer: { name: 'Disolver una legión en la guarnición', sign: '🛡', units: 0 },
+  colonizar: { name: Lx('Enviar una nave colonia', 'Send a colony ship'), sign: '🚩', units: 20 * ECO },
+  convoy: { name: Lx('Botar un convoy', 'Launch a convoy'), sign: '📦', units: 10 * ECO },
+  mover: { name: Lx('Mover una flota', 'Move a fleet'), sign: '➜', units: 0 },
+  ley: { name: Lx('Cambiar de ley', 'Change law'), sign: '📜', units: 6 * ECO },
+  calmar: { name: Lx('Comprar la lealtad de un gobernador', 'Buy a governor\'s loyalty'), sign: '🪙', units: 8 * ECO },
+  aplastar: { name: Lx('Aplastar una rebelión', 'Crush a rebellion'), sign: '⚔', units: 5 * ECO },
+  nombrar: { name: Lx('Relevar a un gobernador', 'Replace a governor'), sign: '🏛', units: 5 * ECO },
+  tecno: { name: Lx('Proyecto de investigación', 'Research project'), sign: '🔬', units: 20 * ECO },
+  espia: { name: Lx('Entrenar un agente', 'Train an agent'), sign: '🗡', units: 8 * ECO },
+  mision: { name: Lx('Misión de espionaje contra el Rey', 'Espionage mission against the King'), sign: '🗡', units: 2 * ECO },
+  pacto: { name: Lx('Proponer un pacto de no agresión', 'Propose a non-aggression pact'), sign: '🤝', units: 4 * ECO },
+  coalicion: { name: Lx('Proponer una coalición contra el Rey', 'Propose a coalition against the King'), sign: '⛓', units: 6 * ECO },
+  guerra_ia: { name: Lx('Declarar la guerra a otro imperio', 'Declare war on another empire'), sign: '⚔', units: 5 * ECO },
+  paz: { name: Lx('Ofrecer la paz a otro imperio', 'Offer peace to another empire'), sign: '🕊', units: 3 * ECO },
+  embajada: { name: Lx('Embajada al Rey Anarquista', 'Embassy to the Anarchist King'), sign: '📡', units: 2 * ECO },
+  legion: { name: Lx('Reclutar una legión', 'Recruit a legion'), sign: '🪖', units: 14 * ECO },
+  asalto: { name: Lx('Lanzar un asalto terrestre', 'Launch a ground assault'), sign: '⚔', units: 3 * ECO },
+  guarnecer: { name: Lx('Disolver una legión en la guarnición', 'Disband a legion into the garrison'), sign: '🛡', units: 0 },
   ahorrar: { name: 'Ahorrar', sign: '💰', units: 0 },
 };
 /** De qué vive cada facción (y en qué paga). */
@@ -197,7 +198,7 @@ function step(g: GState, from: string, to: string): string {
 }
 export const hullName = (f: Rival, i: number) => ENEMY_HULLS[f][i]?.name ?? 'nave';
 export const fleetDesc = (p: Patrol) => {
-  if (p.civil) return p.civil === 'colonia' ? 'nave colonia' : `convoy (${Math.round(p.cargo ?? 0)} a bordo)`;
+  if (p.civil) return p.civil === 'colonia' ? Lx('nave colonia', 'colony ship') : `convoy (${Math.round(p.cargo ?? 0)} a bordo)`;
   const c: Record<number, number> = {};
   for (const h of p.hulls ?? []) c[h] = (c[h] ?? 0) + 1;
   return Object.entries(c)
@@ -241,7 +242,7 @@ export function rivalMenu(g: GState, f: Rival): Act[] {
         id: `guarnicion:${x.id}`,
         kind: 'guarnicion',
         target: x.id,
-        text: `+${garrisonStep(g, f)} de guarnición en ${x.name} (tiene ${garrisonOf(g, x.id)})`,
+        text: Lx(`+${garrisonStep(g, f)} de guarnición en ${x.name} (tiene ${garrisonOf(g, x.id)})`, `+${garrisonStep(g, f)} garrison at ${x.name} (has ${garrisonOf(g, x.id)})`),
         score: 1 + v + t.paranoia / 25 + t.honor / 60,
       }),
     );
@@ -260,7 +261,7 @@ export function rivalMenu(g: GState, f: Rival): Act[] {
         target: best[0],
         cls: h,
         u: Math.round((4 * ECO + 2 * hs.str * HULL_U) * shipMult(g, f)),
-        text: `botar 2× ${hs.name} (fuerza ${2 * hs.str}) en el astillero de ${gal.byId[best[0]].name}`,
+        text: Lx(`botar 2× ${hs.name} (fuerza ${2 * hs.str}) en el astillero de ${gal.byId[best[0]].name}`, `launch 2× ${hs.name} (strength ${2 * hs.str}) at the shipyard of ${gal.byId[best[0]].name}`),
         score: 1.5 + t.agresion / 20 + t.ambicion / 40 + (war ? 1.5 : 0) - pats.length / 6 + h * (t.ambicion / 100 - 0.2),
       });
     }
@@ -277,7 +278,7 @@ export function rivalMenu(g: GState, f: Rival): Act[] {
         target: p.id,
         cls: addH,
         u: Math.round(ENEMY_HULLS[f][addH].str * HULL_U * shipMult(g, f)),
-        text: `añadir 1× ${hullName(f, addH)} a la flota de ${gal.byId[p.at].name} (${fleetDesc(p)})`,
+        text: Lx(`añadir 1× ${hullName(f, addH)} a la flota de ${gal.byId[p.at].name} (${fleetDesc(p)})`, `add 1× ${hullName(f, addH)} to the fleet at ${gal.byId[p.at].name} (${fleetDesc(p)})`),
         score: 1 + t.agresion / 30 + (p.str < 3 ? 1 : 0) - p.str / 5,
       }),
     );
@@ -297,7 +298,7 @@ export function rivalMenu(g: GState, f: Rival): Act[] {
         kind: 'mover',
         target: x.id,
         fleet: p.id,
-        text: `mover la flota de ${gal.byId[p.at].name} (${fleetDesc(p)}) a la frontera de ${x.name} (${d.get(p.at)} saltos)`,
+        text: Lx(`mover la flota de ${gal.byId[p.at].name} (${fleetDesc(p)}) a la frontera de ${x.name} (${d.get(p.at)} saltos)`, `move the fleet at ${gal.byId[p.at].name} (${fleetDesc(p)}) to the border of ${x.name} (${d.get(p.at)} jumps)`),
         score: 1 + t.paranoia / 30 + (war ? 1 : 0),
       });
   }
@@ -312,7 +313,7 @@ export function rivalMenu(g: GState, f: Rival): Act[] {
       kind: 'astillero',
       target: yardSite.id,
       u: ACT.astillero.units * (lvl + 1),
-      text: lvl ? `ampliar el astillero de ${yardSite.name} a nivel ${lvl + 1}` : `levantar un astillero en ${yardSite.name}`,
+      text: lvl ? Lx(`ampliar el astillero de ${yardSite.name} a nivel ${lvl + 1}`, `expand the shipyard at ${yardSite.name} to level ${lvl + 1}`) : Lx(`levantar un astillero en ${yardSite.name}`, `build a shipyard at ${yardSite.name}`),
       score: 0.8 + t.ambicion / 25 + t.codicia / 60 - Object.keys(s.yards).length / 3,
     });
   }
@@ -321,7 +322,7 @@ export function rivalMenu(g: GState, f: Rival): Act[] {
     add({
       id: 'investigar',
       kind: 'investigar',
-      text: `investigar (${s.tech}/${TECH_STEPS} hacia el nivel tecnológico ${(emp(g).foe[f] ?? 0) + 1})`,
+      text: Lx(`investigar (${s.tech}/${TECH_STEPS} hacia el nivel tecnológico ${(emp(g).foe[f] ?? 0) + 1})`, `research (${s.tech}/${TECH_STEPS} towards tech level ${(emp(g).foe[f] ?? 0) + 1})`),
       score: 1.6 + t.ambicion / 30 + (f === 'tau' ? 1.5 : 0) + (f === 'orkos' ? -0.5 : 0),
     });
   // colonizar sistemas libres vecinos (sin flota anarquista de guerra en órbita)
@@ -341,7 +342,7 @@ export function rivalMenu(g: GState, f: Rival): Act[] {
           kind: 'colonizar',
           target: id,
           u: colU,
-          text: `enviar una nave colonia a ${gal.byId[id].name} (riqueza ${gal.byId[id].wealth})`,
+          text: Lx(`enviar una nave colonia a ${gal.byId[id].name} (riqueza ${gal.byId[id].wealth})`, `send a colony ship to ${gal.byId[id].name} (wealth ${gal.byId[id].wealth})`),
           score: 1 + t.ambicion / 20 + t.codicia / 40 + gal.byId[id].wealth / 50,
         }),
       );
@@ -359,7 +360,7 @@ export function rivalMenu(g: GState, f: Rival): Act[] {
           id: `convoy:${id}`,
           kind: 'convoy',
           target: id,
-          text: `botar un convoy para ${gal.byId[id].name}: hay ${Math.round(v)} sin recoger en la zona`,
+          text: Lx(`botar un convoy para ${gal.byId[id].name}: hay ${Math.round(v)} sin recoger en la zona`, `launch a convoy for ${gal.byId[id].name}: ${Math.round(v)} uncollected in the area`),
           score: 2 + v / (5 * ECO) + t.codicia / 30,
         }),
       );
@@ -368,7 +369,7 @@ export function rivalMenu(g: GState, f: Rival): Act[] {
   // ciencia, sombras y diplomacia (fase D4)
   for (const a of [...tecMenu(g, f, t), ...spyMenu(g, f, t), ...dipMenu(g, f), ...legMenu(g, f)])
     add({ id: a.id, kind: a.kind, target: 'target' in a ? a.target : undefined, arg: a.arg, u: a.u * ECO, text: a.text, score: a.score + 2 });
-  add({ id: 'ahorrar', kind: 'ahorrar', text: 'ahorrar: no gastar este turno', score: 0.5 + t.codicia / 40 });
+  add({ id: 'ahorrar', kind: 'ahorrar', text: Lx('ahorrar: no gastar este turno', 'save: spend nothing this turn'), score: 0.5 + t.codicia / 40 });
   return out;
 }
 
@@ -381,35 +382,35 @@ function apply(g: GState, f: Rival, a: Act, vis: Set<string>, notes: string[]): 
   switch (a.kind) {
     case 'guarnicion':
       g.garrison[a.target!] = Math.min(8, garrisonOf(g, a.target!) + garrisonStep(g, f));
-      return `${L} refuerza la guarnición de ${gal.byId[a.target!].name}.`;
+      return Lx(`${L} refuerza la guarnición de ${gal.byId[a.target!].name}.`, `${L} reinforces the garrison of ${gal.byId[a.target!].name}.`);
     case 'flota': {
       const hulls = [a.cls ?? 0, a.cls ?? 0];
       const p: Patrol = { id: `pr${f[0]}${g.turn}${fl(g).next++}`, fac: f, at: a.target!, str: strOf(f, hulls), hulls };
       fl(g).patrols.push(p);
-      return `⚓ ${L} bota 2× ${hullName(f, a.cls ?? 0)} en ${gal.byId[a.target!].name}.`;
+      return Lx(`⚓ ${L} bota 2× ${hullName(f, a.cls ?? 0)} en ${gal.byId[a.target!].name}.`, `⚓ ${L} launches 2× ${hullName(f, a.cls ?? 0)} at ${gal.byId[a.target!].name}.`);
     }
     case 'reforzar': {
       const p = fl(g).patrols.find((x) => x.id === a.target);
       if (!p) return null;
       p.hulls = [...(p.hulls ?? enemyFleet(f, p.str)), a.cls ?? 0];
       p.str = strOf(f, p.hulls);
-      return `🔧 ${L} añade 1× ${hullName(f, a.cls ?? 0)} a su flota de ${gal.byId[p.at].name} (fuerza ${p.str}).`;
+      return Lx(`🔧 ${L} añade 1× ${hullName(f, a.cls ?? 0)} a su flota de ${gal.byId[p.at].name} (fuerza ${p.str}).`, `🔧 ${L} adds 1× ${hullName(f, a.cls ?? 0)} to its fleet at ${gal.byId[p.at].name} (strength ${p.str}).`);
     }
     case 'mover': {
       const p = fl(g).patrols.find((x) => x.id === a.fleet);
       if (!p || p.goal) return null;
       p.dest = a.target;
-      return `➜ ${L} manda su flota de ${gal.byId[p.at].name} a la frontera de ${gal.byId[a.target!].name}.`;
+      return Lx(`➜ ${L} manda su flota de ${gal.byId[p.at].name} a la frontera de ${gal.byId[a.target!].name}.`, `➜ ${L} sends its fleet from ${gal.byId[p.at].name} to the border of ${gal.byId[a.target!].name}.`);
     }
     case 'convoy': {
       const from = nearestYard(g, f, a.target!);
       if (!from) return null;
       fl(g).patrols.push({ id: `pv${f[0]}${g.turn}${fl(g).next++}`, fac: f, at: from, str: 0, civil: 'convoy', home: a.target, dest: a.target, cargo: 0 });
-      return `📦 ${L} bota un convoy para recoger la producción de ${gal.byId[a.target!].name}.`;
+      return Lx(`📦 ${L} bota un convoy para recoger la producción de ${gal.byId[a.target!].name}.`, `📦 ${L} launches a convoy to collect the production of ${gal.byId[a.target!].name}.`);
     }
     case 'astillero':
       s.yards[a.target!] = (s.yards[a.target!] ?? 0) + 1;
-      return `${L} ${s.yards[a.target!] > 1 ? 'amplía' : 'levanta'} un astillero en ${gal.byId[a.target!].name} (nivel ${s.yards[a.target!]}).`;
+      return Lx(`${L} ${s.yards[a.target!] > 1 ? 'amplía' : 'levanta'} un astillero en ${gal.byId[a.target!].name} (nivel ${s.yards[a.target!]}).`, `${L} ${s.yards[a.target!] > 1 ? 'expands' : 'builds'} a shipyard at ${gal.byId[a.target!].name} (level ${s.yards[a.target!]}).`);
     case 'investigar':
       return techStep(g, f);
     case 'colonizar': {
@@ -417,7 +418,7 @@ function apply(g: GState, f: Rival, a: Act, vis: Set<string>, notes: string[]): 
       const p = launchColony(g, f, a.target!);
       if (!p) return null;
       s.lastCol = g.turn;
-      return `🚩 ${L} envía una nave colonia desde ${gal.byId[p.at].name} hacia ${gal.byId[a.target!].name}.`;
+      return Lx(`🚩 ${L} envía una nave colonia desde ${gal.byId[p.at].name} hacia ${gal.byId[a.target!].name}.`, `🚩 ${L} sends a colony ship from ${gal.byId[p.at].name} towards ${gal.byId[a.target!].name}.`);
     }
     case 'ley':
     case 'calmar':
@@ -530,7 +531,7 @@ export function rivalsTurn(g: GState, vis: Set<string>): string[] {
           p.str = strOf(f, p.hulls);
         } else p.str -= 1;
         if (p.str <= 0) fl(g).patrols = fl(g).patrols.filter((x) => x !== p);
-        s.log = [...s.log, { turn: g.turn, text: `Sin fondos: ${LEADER[f].name} desmantela naves.`, vis: false }].slice(-30);
+        s.log = [...s.log, { turn: g.turn, text: Lx(`Sin fondos: ${LEADER[f].name} desmantela naves.`, `Out of funds: ${LEADER[f].name} scraps ships.`), vis: false }].slice(-30);
       }
       for (const k of Object.keys(s.res) as GRes[]) s.res[k] = Math.max(0, s.res[k] ?? 0);
     }
@@ -561,12 +562,12 @@ export function rivalsTurn(g: GState, vis: Set<string>): string[] {
 function techStep(g: GState, f: Rival): string {
   const s = rv(g)[f];
   const L = LEADER[f].name;
-  if ((emp(g).foe[f] ?? 0) >= TECH_CAP) return `${L} no saca nada nuevo de su investigación.`;
+  if ((emp(g).foe[f] ?? 0) >= TECH_CAP) return Lx(`${L} no saca nada nuevo de su investigación.`, `${L} gets nothing new out of its research.`);
   s.tech += 1;
-  if (s.tech < TECH_STEPS) return `${L} invierte en investigación (${s.tech}/${TECH_STEPS}).`;
+  if (s.tech < TECH_STEPS) return Lx(`${L} invierte en investigación (${s.tech}/${TECH_STEPS}).`, `${L} invests in research (${s.tech}/${TECH_STEPS}).`);
   s.tech = 0;
   emp(g).foe[f] = (emp(g).foe[f] ?? 0) + 1;
-  return `⚙ ${L} alcanza el nivel tecnológico ${emp(g).foe[f]}: sus naves son más duras.`;
+  return Lx(`⚙ ${L} alcanza el nivel tecnológico ${emp(g).foe[f]}: sus naves son más duras.`, `⚙ ${L} reaches tech level ${emp(g).foe[f]}: its ships are tougher.`);
 }
 
 /** Colonias, convoyes y flotas con rumbo: un salto por turno. */
@@ -601,9 +602,9 @@ function moveFleets(g: GState, f: Rival, vis: Set<string>): string[] {
         g.owner[t] = f as Fac;
         g.garrison[t] = 1;
         if (vis.has(t)) g.known[t] = f as Fac;
-        note(`🚩 La nave colonia de ${L} llega a ${gal.byId[t].name} y lo coloniza.`, vis.has(t));
+        note(Lx(`🚩 La nave colonia de ${L} llega a ${gal.byId[t].name} y lo coloniza.`, `🚩 ${L}'s colony ship reaches ${gal.byId[t].name} and colonises it.`), vis.has(t));
         log(g, 'imperio', `${L} coloniza ${gal.byId[t].name}.`);
-      } else note(`La nave colonia de ${L} encuentra ${gal.byId[t].name} ocupado y se pierde en el vacío.`, false);
+      } else note(Lx(`La nave colonia de ${L} encuentra ${gal.byId[t].name} ocupado y se pierde en el vacío.`, `${L}'s colony ship finds ${gal.byId[t].name} occupied and is lost in the void.`), false);
       continue;
     }
     if (p.civil === 'convoy') {
@@ -649,7 +650,7 @@ function moveFleets(g: GState, f: Rival, vis: Set<string>): string[] {
       p.at = step(g, p.at, p.dest);
       if (p.at === p.dest) {
         p.dest = undefined;
-        note(`⚓ La flota de ${L} (${fleetDesc(p)}) toma posición en ${gal.byId[p.at].name}.`, vis.has(p.at));
+        note(Lx(`⚓ La flota de ${L} (${fleetDesc(p)}) toma posición en ${gal.byId[p.at].name}.`, `⚓ ${L}'s fleet (${fleetDesc(p)}) takes position at ${gal.byId[p.at].name}.`), vis.has(p.at));
       }
     }
   }
@@ -684,7 +685,7 @@ export function empireSnapshot(g: GState, f: Rival) {
     astilleros: Object.entries(s.yards).map(([id, l]) => `${gal.byId[id].name} (nivel ${l})`),
     flotas: fl(g)
       .patrols.filter((p) => p.fac === f)
-      .map((p) => `${fleetDesc(p)}${p.civil ? '' : ` (fuerza ${p.str})`} en ${gal.byId[p.at].name}${p.goal ? ' (en misión)' : ''}${p.dest ? ` → ${gal.byId[p.dest].name}` : ''}`),
+      .map((p) => `${fleetDesc(p)}${p.civil ? '' : ` (fuerza ${p.str})`} en ${gal.byId[p.at].name}${p.goal ? Lx(' (en misión)', '(on a mission)') : ''}${p.dest ? ` → ${gal.byId[p.dest].name}` : ''}`),
     produccion_esperando_convoy: Object.fromEntries(
       Object.entries(s.stock ?? {})
         .filter(([, v]) => v >= ECO)

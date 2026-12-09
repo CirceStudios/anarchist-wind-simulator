@@ -20,6 +20,8 @@ const listeners = new Set<() => void>();
 function syncDocument(lang: Lang) {
   if (typeof document === 'undefined') return;
   document.documentElement.lang = lang;
+  // el servidor (DeepSeek, voces) sabe el idioma por esta cookie: va sola en cada petición
+  document.cookie = `aw-lang=${lang}; path=/; max-age=31536000; SameSite=Lax`;
   document.title =
     lang === 'es'
       ? 'The Anarchist Wind — Campo Táctico WH40K 11ª Ed.'
@@ -42,6 +44,8 @@ export function setLang(next: Lang) {
   }
   syncDocument(next);
   listeners.forEach((fn) => fn());
+  // los textos de las tablas (tecnologías, reglas, mapas…) se leen al cargar: recargar los deja todos en el idioma nuevo
+  if (typeof window !== 'undefined') setTimeout(() => window.location.reload(), 50);
 }
 
 export function subscribeLang(fn: () => void) {

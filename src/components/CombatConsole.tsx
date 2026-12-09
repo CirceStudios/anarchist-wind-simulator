@@ -43,6 +43,7 @@ import {
   TurnPhase,
   UnitLoadoutConfig,
 } from '../types/warhammer';
+import { L } from '../i18n';
 
 interface CombatConsoleProps {
   scenario: TrainingScenario;
@@ -108,9 +109,9 @@ interface CombatConsoleProps {
 
 const STEP_LABELS = [
   { key: 'DARK_PACT', label: '1. Pacto' },
-  { key: 'HIT_ROLLS', label: '2. Impactar' },
-  { key: 'WOUND_ROLLS', label: '3. Herir' },
-  { key: 'DAMAGE_APPLIED', label: '4. Salvación y Daño' },
+  { key: 'HIT_ROLLS', label: L('2. Impactar', '2. Hit') },
+  { key: 'WOUND_ROLLS', label: L('3. Herir', '3. Wound') },
+  { key: 'DAMAGE_APPLIED', label: L('4. Salvación y Daño', '4. Save and Damage') },
 ] as const;
 
 const DieChip: React.FC<{
@@ -131,7 +132,7 @@ const DieChip: React.FC<{
       onClick={onReroll}
       title={
         canReroll && !die.isSuccess
-          ? `${die.weaponName}: Clic para usar Command Re-roll (1 CP)`
+          ? L(`${die.weaponName}: Clic para usar Command Re-roll (1 CP)`, `${die.weaponName}: Click to use Command Re-roll (1 CP)`)
           : `${die.weaponName}${die.tag ? ` · ${die.tag}` : ''}`
       }
       className={`relative inline-flex items-center justify-center min-w-9 h-9 px-1.5 rounded border font-mono-num text-sm font-bold transition-transform ${baseClass} ${
@@ -147,7 +148,7 @@ const DieChip: React.FC<{
         </span>
       )}
       {die.isCrit && (
-        <span className="ml-0.5 text-[10px] text-amber-300" aria-label="Crítico">
+        <span className="ml-0.5 text-[10px] text-amber-300" aria-label={L("Crítico", 'Critical')}>
           ★
         </span>
       )}
@@ -276,12 +277,12 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
       : [];
 
   const phaseLabelsEs: Record<Exclude<TurnPhase, 'DEPLOYMENT'>, { title: string; skipAction: string; nextPhase: TurnPhase | 'ENEMY_TURN'; nextLabel: string }> = {
-    SCOUT: { title: 'Scouts 6"', skipAction: 'Finalizar Scout', nextPhase: 'COMMAND', nextLabel: 'Pasar a Mando (Ronda 1)' },
-    COMMAND: { title: 'Mando', skipAction: 'Marcar Mando Listo', nextPhase: 'MOVEMENT', nextLabel: 'Pasar a Fase de Movimiento' },
-    MOVEMENT: { title: 'Movimiento', skipAction: 'Finalizar Movimiento', nextPhase: 'SHOOTING', nextLabel: 'Pasar a Fase de Disparo' },
-    SHOOTING: { title: 'Disparo', skipAction: 'No Disparar / Lista', nextPhase: 'CHARGE', nextLabel: 'Pasar a Fase de Carga' },
-    CHARGE: { title: 'Carga', skipAction: 'No Cargar / Lista', nextPhase: 'FIGHT', nextLabel: 'Pasar a Fase de Combate' },
-    FIGHT: { title: 'Combate CaC', skipAction: 'Finalizar Combate', nextPhase: 'ENEMY_TURN', nextLabel: `Ejecutar Turno IA Enemiga (R${battleRound})` },
+    SCOUT: { title: 'Scouts 6"', skipAction: 'Finalizar Scout', nextPhase: 'COMMAND', nextLabel: L('Pasar a Mando (Ronda 1)', 'Go to Command (Round 1)') },
+    COMMAND: { title: 'Mando', skipAction: L('Marcar Mando Listo', 'Mark Command Done'), nextPhase: 'MOVEMENT', nextLabel: L('Pasar a Fase de Movimiento', 'Go to Movement Phase') },
+    MOVEMENT: { title: 'Movimiento', skipAction: L('Finalizar Movimiento', 'End Movement'), nextPhase: 'SHOOTING', nextLabel: L('Pasar a Fase de Disparo', 'Go to Shooting Phase') },
+    SHOOTING: { title: 'Disparo', skipAction: L('No Disparar / Lista', 'Don\'t Shoot / Done'), nextPhase: 'CHARGE', nextLabel: L('Pasar a Fase de Carga', 'Go to Charge Phase') },
+    CHARGE: { title: 'Carga', skipAction: L('No Cargar / Lista', 'Don\'t Charge / Done'), nextPhase: 'FIGHT', nextLabel: L('Pasar a Fase de Combate', 'Go to Fight Phase') },
+    FIGHT: { title: L('Combate CaC', 'Melee'), skipAction: L('Finalizar Combate', 'End Fight'), nextPhase: 'ENEMY_TURN', nextLabel: L(`Ejecutar Turno IA Enemiga (R${battleRound})`, `Run Enemy AI Turn (R${battleRound})`) },
   };
 
   const activePhaseKey = turnPhase !== 'DEPLOYMENT' ? turnPhase : null;
@@ -334,11 +335,11 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
           <p className="text-xs text-slate-400 mt-0.5">
             CP: <span className="font-mono-num text-amber-300 font-semibold">{cpRemaining}</span>
             <span aria-hidden="true" className="mx-1.5 text-slate-600">·</span>
-            11ª Ed.: {attackerState.usedStratagemThisPhase ? '1/1 estratagema en fase' : '0/1 estratagema en fase'}
+            11ª Ed.: {attackerState.usedStratagemThisPhase ? L('1/1 estratagema en fase', '1/1 stratagem this phase') : L('0/1 estratagema en fase', '0/1 stratagem this phase')}
             {attackerState.inReserve && (
               <>
                 <span aria-hidden="true" className="mx-1.5 text-slate-600">·</span>
-                <span className="text-amber-300 font-medium">En Deep Strike</span>
+                <span className="text-amber-300 font-medium">{L('En Deep Strike', 'In Deep Strike')}</span>
               </>
             )}
           </p>
@@ -347,7 +348,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
         <button
           type="button"
           onClick={onToggleSound}
-          title={soundEnabled ? 'Silenciar efectos de dados' : 'Activar sonidos de dados'}
+          title={soundEnabled ? L('Silenciar efectos de dados', 'Mute dice effects') : L('Activar sonidos de dados', 'Enable dice sounds')}
           className="p-2 rounded-md bg-[#271315] text-slate-300 hover:text-white border border-white/10 cursor-pointer shrink-0"
         >
           {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
@@ -381,7 +382,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
         <div className="px-4 py-3 bg-[#140A0B] border-b border-white/10 flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2 text-xs">
             <span className="font-semibold text-slate-200">
-              Unidades en Fase {activePhaseMeta.title}
+              {L('Unidades en Fase', 'Units in Phase')} {activePhaseMeta.title}
             </span>
             <span
               className={`font-mono-num font-bold ${
@@ -439,7 +440,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
               className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-md cursor-pointer transition-colors"
             >
               <CheckCircle2 className="w-4 h-4" />
-              <span>¡Todas listas! → {activePhaseMeta.nextLabel}</span>
+              <span>{L('¡Todas listas! →', 'All done! →')} {activePhaseMeta.nextLabel}</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           )}
@@ -450,7 +451,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
       <div className="p-4 flex flex-col gap-3 border-b border-white/10">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <label className="flex flex-col gap-1">
-            <span className="text-xs text-slate-400">Unidad Anarchist Wind</span>
+            <span className="text-xs text-slate-400">{L('Unidad Anarchist Wind', 'Anarchist Wind Unit')}</span>
             <select
               value={selectedAttackerId}
               onChange={(e) => onSelectAttacker(e.target.value)}
@@ -478,7 +479,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
           </label>
 
           <label className="flex flex-col gap-1">
-            <span className="text-xs text-slate-400">Unidad Enemiga Objetivo</span>
+            <span className="text-xs text-slate-400">{L('Unidad Enemiga Objetivo', 'Enemy Target Unit')}</span>
             <select
               value={selectedTargetId}
               onChange={(e) => onSelectTarget(e.target.value)}
@@ -504,7 +505,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
         {activeTurnSide === 'ANARCHIST_WIND' && activePhaseKey && activePhaseMeta && (
           <div className="flex flex-wrap items-center justify-between gap-2 bg-[#160B0D] border border-white/10 rounded-md px-3 py-2 text-xs">
             <span className="text-slate-300">
-              Estado de <strong className="text-white">{attackerTemplate.name}</strong> en{' '}
+              {L('Estado de', 'Status of')} <strong className="text-white">{attackerTemplate.name}</strong> en{' '}
               <strong className="text-slate-200">{activePhaseMeta.title}</strong>:
             </span>
             <button
@@ -518,7 +519,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
               <span>
-                {isSelectedUnitDone ? 'Finalizada (Clic para reactivar)' : activePhaseMeta.skipAction}
+                {isSelectedUnitDone ? L('Finalizada (Clic para reactivar)', 'Done (Click to reactivate)') : activePhaseMeta.skipAction}
               </span>
             </button>
           </div>
@@ -530,7 +531,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
             <div className="flex items-center justify-between text-xs">
               <span className="font-semibold text-sky-300 flex items-center gap-1.5">
                 <Shield className="w-3.5 h-3.5" />
-                Reacción Herética en Turno Enemigo (Ronda {battleRound})
+                {L('Reacción Herética en Turno Enemigo (Ronda', 'Heretic Reaction in the Enemy Turn (Round')} {battleRound})
               </span>
             </div>
             <div className="flex flex-wrap gap-1.5">
@@ -583,7 +584,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
             >
               {topSuggestion.canActivateNow
                 ? 'Activar'
-                : topSuggestion.disabledReason ?? 'No disp.'}
+                : topSuggestion.disabledReason ?? L('No disp.', 'N/A')}
             </button>
           </div>
         )}
@@ -593,19 +594,18 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
           <div className="bg-[#160B0D] border border-amber-500/40 rounded-md p-3.5 flex flex-col gap-2.5 text-xs">
             <div className="flex items-center gap-2 font-semibold text-amber-300">
               <Compass className="w-4 h-4" />
-              <span>Despliegue Alternado 1 a 1 en Curso</span>
+              <span>{L('Despliegue Alternado 1 a 1 en Curso', 'Alternating 1-for-1 Deployment in Progress')}</span>
             </div>
             <p className="text-slate-300 leading-relaxed">
-              Selecciona una unidad arriba del mapa táctico y haz clic dentro de tu Zona de Despliegue
-              (lado izquierdo). Cada vez que despliegas una unidad, la <strong>IA enemiga</strong>{' '}
-              colocará una unidad suya en respuesta.
+              {L('Selecciona una unidad arriba del mapa táctico y haz clic dentro de tu Zona de Despliegue (lado izquierdo). Cada vez que despliegas una unidad, la', 'Select a unit above the tactical map and click inside your Deployment Zone (left side). Each time you deploy a unit, the')} <strong>{L('IA enemiga', 'enemy AI')}</strong>{' '}
+              {L('colocará una unidad suya en respuesta.', 'will place one of its units in response.')}
             </p>
             <button
               type="button"
               onClick={onAutoDeployRemaining}
               className="self-start inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-white font-semibold rounded cursor-pointer"
             >
-              <span>Auto-Desplegar Todo y Empezar</span>
+              <span>{L('Auto-Desplegar Todo y Empezar', 'Auto-Deploy All and Start')}</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -618,16 +618,15 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
               <span>Fase Pre-Batalla: Scouts 6" (Mark of the Hound)</span>
             </div>
             <p className="text-slate-300 leading-relaxed">
-              Tu unidad portadora de <strong>Mark of the Hound</strong> puede mover{' '}
-              <strong className="text-emerald-300">hasta 6.0"</strong> antes de iniciar la Ronda 1.
-              Arrastra sus peanas dentro del halo azul en el tablero o pasa a Fase de Mando.
+              {L('Tu unidad portadora de', 'Your unit carrying')} <strong>Mark of the Hound</strong> {L('puede mover', 'can move')}{' '}
+              <strong className="text-emerald-300">{L('hasta 6.0"', 'up to 6.0"')}</strong> {L('antes de iniciar la Ronda 1. Arrastra sus peanas dentro del halo azul en el tablero o pasa a Fase de Mando.', 'before Round 1 starts. Drag its bases inside the blue halo on the board or go to the Command Phase.')}
             </p>
             <button
               type="button"
               onClick={() => onChangeTurnPhase('COMMAND')}
               className="self-start inline-flex items-center gap-1.5 px-3 py-1.5 bg-red-600 hover:bg-red-500 text-white font-semibold rounded cursor-pointer"
             >
-              <span>Continuar a Fase de Mando (Ronda 1)</span>
+              <span>{L('Continuar a Fase de Mando (Ronda 1)', 'Continue to Command Phase (Round 1)')}</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -638,7 +637,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 font-semibold text-amber-300">
                 <Crown className="w-4 h-4" />
-                <span>Fase de Mando · Ronda {battleRound}</span>
+                <span>{L('Fase de Mando · Ronda', 'Command Phase · Round')} {battleRound}</span>
               </div>
               <span className="font-mono-num text-slate-400">CP actual: {cpRemaining}</span>
             </div>
@@ -650,7 +649,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                   {ANARCHIST_WIND_UNITS.find((u) => u.id === enhancementHolderId)?.name}):
                 </span>
                 <p className="text-[11px] text-slate-400">
-                  Tira 1D6 (+1 si estás a ≤12" de la zona enemiga). Con 5+ ganas +1 CP extra.
+                  {L('Tira 1D6 (+1 si estás a ≤12" de la zona enemiga). Con 5+ ganas +1 CP extra.', 'Roll 1D6 (+1 if you are within 12" of the enemy zone). On a 5+ you gain +1 extra CP.')}
                 </p>
                 <button
                   type="button"
@@ -661,15 +660,14 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                   <Dices className="w-3.5 h-3.5" />
                   <span>
                     {despotsClaimRolledRound === battleRound
-                      ? `Ya tirado en Ronda ${battleRound}`
-                      : 'Tirar 1D6 por +1 CP'}
+                      ? L(`Ya tirado en Ronda ${battleRound}`, `Already rolled in Round ${battleRound}`)
+                      : L('Tirar 1D6 por +1 CP', 'Roll 1D6 for +1 CP')}
                   </span>
                 </button>
               </div>
             ) : (
               <p className="text-slate-300">
-                En Fase de Mando recibes +1 CP automático al inicio de tu turno y chequeas objetivos
-                desde la Ronda 2.
+                {L('En Fase de Mando recibes +1 CP automático al inicio de tu turno y chequeas objetivos desde la Ronda 2.', 'In the Command Phase you get +1 CP automatically at the start of your turn and check objectives from Round 2.')}
               </p>
             )}
 
@@ -684,7 +682,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
               onClick={() => onChangeTurnPhase('MOVEMENT')}
               className="self-start inline-flex items-center gap-1.5 px-3 py-1.5 bg-red-600 hover:bg-red-500 text-white font-semibold rounded cursor-pointer"
             >
-              <span>Pasar a Fase de Movimiento</span>
+              <span>{L('Pasar a Fase de Movimiento', 'Go to Movement Phase')}</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -705,12 +703,12 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
             {attackerState.inReserve ? (
               <div className="bg-amber-950/25 border border-amber-500/40 rounded p-3 flex flex-col gap-2">
                 <span className="text-amber-200 font-semibold">
-                  Unidad en Reserva (Deep Strike)
+                  {L('Unidad en Reserva (Deep Strike)', 'Unit in Reserves (Deep Strike)')}
                 </span>
                 <p className="text-[11px] text-slate-300">
                   {battleRound >= 2
-                    ? '¡Turno 2+! Haz clic abajo y luego pulsa en el mapa a >9.0" de toda miniatura enemiga.'
-                    : 'Las reservas de Deep Strike solo pueden desplegar a partir del Turno 2.'}
+                    ? L('¡Turno 2+! Haz clic abajo y luego pulsa en el mapa a >9.0" de toda miniatura enemiga.', 'Turn 2+! Click below and then click on the map >9.0" from every enemy model.')
+                    : L('Las reservas de Deep Strike solo pueden desplegar a partir del Turno 2.', 'Deep Strike reserves can only deploy from Turn 2.')}
                 </p>
                 <button
                   type="button"
@@ -719,7 +717,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                   className="self-start inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-600 hover:bg-amber-500 disabled:bg-slate-800 disabled:text-slate-500 text-white font-semibold rounded cursor-pointer"
                 >
                   <Anchor className="w-3.5 h-3.5" />
-                  <span>Desplegar por Deep Strike (&gt;9.0")</span>
+                  <span>{L('Desplegar por Deep Strike (>9.0")', 'Deploy by Deep Strike (>9.0")')}</span>
                 </button>
               </div>
             ) : (
@@ -733,7 +731,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                   <Dices className="w-3.5 h-3.5" />
                   <span>
                     {attackerState.advanced
-                      ? `Avanzó (+${attackerState.advanceBonusInches}")`
+                      ? L(`Avanzó (+${attackerState.advanceBonusInches}")`, `Advanced (+${attackerState.advanceBonusInches}")`)
                       : `Tirar Avance (1D6${movementBudget.hasDaemonkin ? '+1' : ''})`}
                   </span>
                 </button>
@@ -803,7 +801,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
               onClick={() => onChangeTurnPhase('SHOOTING')}
               className="self-start inline-flex items-center gap-1.5 px-3 py-1.5 bg-red-600 hover:bg-red-500 text-white font-semibold rounded cursor-pointer"
             >
-              <span>Pasar a Fase de Disparo</span>
+              <span>{L('Pasar a Fase de Disparo', 'Go to Shooting Phase')}</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -814,10 +812,10 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 font-semibold text-amber-300">
                 <Swords className="w-4 h-4" />
-                <span>Fase de Carga: {attackerTemplate.name}</span>
+                <span>{L('Fase de Carga:', 'Charge Phase:')} {attackerTemplate.name}</span>
               </div>
               <span className="font-mono-num text-amber-300 font-bold">
-                Dist. objetivo: {distanceInches.toFixed(1)}" (Necesitas ≥{' '}
+                {L('Dist. objetivo:', 'Target dist.:')} {distanceInches.toFixed(1)}" (Necesitas ≥{' '}
                 {Math.max(2, Math.ceil(distanceInches - 2))}+)
               </span>
             </div>
@@ -825,7 +823,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
             {attackerState.advanced && !attackerState.reaversHasteActive ? (
               <div className="bg-amber-950/25 border border-amber-500/40 rounded p-2.5 text-amber-200 flex flex-col gap-2">
                 <span>
-                  Esta unidad Avanzó este turno y no puede Cargar salvo usando{' '}
+                  {L('Esta unidad Avanzó este turno y no puede Cargar salvo usando', 'This unit Advanced this turn and cannot Charge unless it uses')}{' '}
                   <strong>Reavers&apos; Haste (1 CP)</strong>.
                 </span>
                 <button
@@ -847,8 +845,8 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                   <Dices className="w-3.5 h-3.5" />
                   <span>
                     {attackerState.chargeRollTotal > 0
-                      ? `Carga Actual: ${attackerState.chargeRollTotal}"`
-                      : `Tirar Carga (2D6${movementBudget.hasDaemonkin ? '+1 Daemonkin' : ''}${attackerState.reaversHasteActive && targetOnObjective ? '+1 Obj' : ''})`}
+                      ? L(`Carga Actual: ${attackerState.chargeRollTotal}"`, `Current Charge: ${attackerState.chargeRollTotal}"`)
+                      : L(`Tirar Carga (2D6${movementBudget.hasDaemonkin ? '+1 Daemonkin' : ''}${attackerState.reaversHasteActive && targetOnObjective ? '+1 Obj' : ''})`, `Roll Charge (2D6${movementBudget.hasDaemonkin ? '+1 Daemonkin' : ''}${attackerState.reaversHasteActive && targetOnObjective ? '+1 Obj' : ''})`)}
                   </span>
                 </button>
 
@@ -871,7 +869,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                     onClick={() => onActivateStratagemNow('reavers_haste')}
                     className="px-2.5 py-1.5 bg-[#271315] hover:bg-[#3A1A1D] border border-amber-500/40 text-amber-200 font-medium rounded cursor-pointer disabled:opacity-40"
                   >
-                    Reavers&apos; Haste (+1 Carga vs Obj · 1 CP)
+                    {L('Reavers\' Haste (+1 Carga vs Obj · 1 CP)', 'Reavers\' Haste (+1 Charge vs Obj · 1 CP)')}
                   </button>
                 )}
               </div>
@@ -879,8 +877,8 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
 
             {attackerState.chargeRollTotal > 0 && (
               <p className="text-[11px] text-emerald-300">
-                Arrastra las peanas en el tablero dentro del halo azul de{' '}
-                <strong>{attackerState.chargeRollTotal}"</strong> hasta ≤2.0" del enemigo.
+                {L('Arrastra las peanas en el tablero dentro del halo azul de', 'Drag the bases on the board inside the blue halo of')}{' '}
+                <strong>{attackerState.chargeRollTotal}"</strong> {L('hasta ≤2.0" del enemigo.', 'to within 2.0" of the enemy.')}
               </p>
             )}
 
@@ -895,7 +893,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
               onClick={() => onChangeTurnPhase('FIGHT')}
               className="self-start inline-flex items-center gap-1.5 px-3 py-1.5 bg-red-600 hover:bg-red-500 text-white font-semibold rounded cursor-pointer"
             >
-              <span>Pasar a Fase de Combate (CaC)</span>
+              <span>{L('Pasar a Fase de Combate (CaC)', 'Go to Fight Phase (Melee)')}</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -918,7 +916,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                       }
                       className="accent-red-600 rounded"
                     />
-                    <span>Cargó este turno ([LANCE])</span>
+                    <span>{L('Cargó este turno ([LANCE])', 'Charged this turn ([LANCE])')}</span>
                   </label>
                 )}
                 {combatPhase === 'SHOOTING' && (
@@ -935,7 +933,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                       }
                       className="accent-red-600 rounded"
                     />
-                    <span>Movió ≤3" ([HEAVY])</span>
+                    <span>{L('Movió ≤3" ([HEAVY])', 'Moved ≤3" ([HEAVY])')}</span>
                   </label>
                 )}
               </div>
@@ -947,8 +945,8 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                   }`}
                 >
                   {attackerState.unholyBloodshedUsed
-                    ? 'Unholy Bloodshed ya usada'
-                    : 'Unholy Bloodshed lista ([DEVASTATING] con Pacto)'}
+                    ? L('Unholy Bloodshed ya usada', 'Unholy Bloodshed already used')
+                    : L('Unholy Bloodshed lista ([DEVASTATING] con Pacto)', 'Unholy Bloodshed ready ([DEVASTATING] with Pact)')}
                 </span>
               )}
             </div>
@@ -981,7 +979,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                   <div className="flex flex-wrap gap-1.5">
                     {allActiveForUnit.length === 0 ? (
                       <span className="text-[11px] text-slate-500">
-                        Sin armas de {combatPhase === 'FIGHT' ? 'CaC' : 'disparo'} equipadas.
+                        {L('Sin armas de', 'No weapons of type')} {combatPhase === 'FIGHT' ? 'CaC' : 'disparo'} equipadas.
                       </span>
                     ) : (
                       allActiveForUnit.map((w) => (
@@ -1005,7 +1003,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                 <div className="flex flex-col gap-2 bg-[#160B0D] border border-white/10 rounded-md px-3 py-2">
                   {combatPhase === 'SHOOTING' && (
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs text-slate-300">Arma Principal:</span>
+                      <span className="text-xs text-slate-300">{L('Arma Principal:', 'Main Weapon:')}</span>
                       <div className="flex flex-wrap items-center gap-1.5">
                         <button
                           type="button"
@@ -1047,7 +1045,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                                 : 'border-white/10 bg-[#271315] text-slate-300'
                             }`}
                           >
-                            Spirit Thief (Rep. 1s Herir)
+                            {L('Spirit Thief (Rep. 1s Herir)', 'Spirit Thief (Re-roll 1s to Wound)')}
                           </button>
                         )}
                       </div>
@@ -1055,7 +1053,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                   )}
 
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs text-slate-300">Arma Opcional PDF:</span>
+                    <span className="text-xs text-slate-300">{L('Arma Opcional PDF:', 'Optional PDF Weapon:')}</span>
                     <div className="flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
@@ -1169,7 +1167,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                               : 'bg-[#271315] text-slate-300'
                           }`}
                         >
-                          Estándar (F7 D1)
+                          {L('Estándar (F7 D1)', 'Standard (S7 D1)')}
                         </button>
                         <button
                           type="button"
@@ -1241,7 +1239,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                 <div className="flex flex-col gap-2 bg-[#160B0D] border border-white/10 rounded-md px-3 py-2">
                   {hasChampPlasma && (
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs text-slate-300">Plasma gun Campeón:</span>
+                      <span className="text-xs text-slate-300">{L('Plasma gun Campeón:', 'Champion\'s plasma gun:')}</span>
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
@@ -1256,7 +1254,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                               : 'bg-[#271315] text-slate-300'
                           }`}
                         >
-                          Estándar (F7 D1)
+                          {L('Estándar (F7 D1)', 'Standard (S7 D1)')}
                         </button>
                         <button
                           type="button"
@@ -1379,7 +1377,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                       }
                       className="accent-red-600"
                     />
-                    <span>Sacrificial Dagger (+1 Impactar/+1 Herir Psíquico por 1 MW)</span>
+                    <span>{L('Sacrificial Dagger (+1 Impactar/+1 Herir Psíquico por 1 MW)', 'Sacrificial Dagger (+1 Hit/+1 Wound Psychic for 1 MW)')}</span>
                   </label>
                 </div>
               );
@@ -1415,7 +1413,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
               </div>
 
               <label className="flex flex-col gap-1">
-                <span className="text-xs text-slate-400">Estratagema (Máx. 1/fase)</span>
+                <span className="text-xs text-slate-400">{L('Estratagema (Máx. 1/fase)', 'Stratagem (Max. 1/phase)')}</span>
                 <select
                   value={selectedStratagemId ?? ''}
                   disabled={
@@ -1425,7 +1423,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                   onChange={(e) => onSelectStratagem(e.target.value || null)}
                   className="bg-[#140A0B] border border-white/15 rounded-md px-2.5 py-2 text-xs text-slate-100 focus:outline-none focus:border-red-500 disabled:opacity-50"
                 >
-                  <option value="">Ninguna (0 CP)</option>
+                  <option value="">{L('Ninguna (0 CP)', 'None (0 CP)')}</option>
                   {availableCombatStratagems.map((st) => (
                     <option
                       key={st.id}
@@ -1448,7 +1446,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
           <div className="px-4 py-3 bg-[#160B0D] border-b border-white/10 flex flex-wrap items-center justify-between gap-3">
             <div>
               <span className="text-xs text-slate-400 block">
-                Cálculo Rápido Esperado ({inRangeWeapons.length} armas en rango)
+                {L('Cálculo Rápido Esperado (', 'Quick Expected Calculation (')}{inRangeWeapons.length} {L('armas en rango)', 'weapons in range)')}
               </span>
               <div className="flex items-baseline gap-3 mt-0.5 font-mono-num">
                 <span className="text-base font-bold text-slate-100">
@@ -1465,14 +1463,14 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                 Dist: {distanceInches.toFixed(1)}" ·{' '}
                 {combatPhase === 'FIGHT'
                   ? distanceInches <= ENGAGEMENT_RANGE_INCHES
-                    ? 'En rango 2"'
-                    : 'Fuera de 2"'
-                  : `${inRangeWeapons.length}/${weaponEntries.length} en alcance`}
+                    ? L('En rango 2"', 'In range 2"')
+                    : L('Fuera de 2"', 'Beyond 2"')
+                  : L(`${inRangeWeapons.length}/${weaponEntries.length} en alcance`, `${inRangeWeapons.length}/${weaponEntries.length} in range`)}
               </div>
               <div className="text-[11px] text-slate-400 mt-0.5">
-                {targetOnObjective ? '+1 FP Objetivo' : 'Sin +1 FP'}
+                {targetOnObjective ? L('+1 FP Objetivo', '+1 AP Objective') : L('Sin +1 FP', 'No +1 AP')}
                 {' · '}
-                {targetInCover ? 'Cobertura -1 Hit' : 'Sin cobertura'}
+                {targetInCover ? L('Cobertura -1 Hit', 'Cover -1 Hit') : L('Sin cobertura', 'No cover')}
               </div>
             </div>
           </div>
@@ -1505,7 +1503,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
 
             {!targetAlive && (
               <div className="px-3 py-2 rounded-md border border-emerald-500/40 bg-emerald-500/10 text-xs text-emerald-200">
-                Todas las peanas de esta unidad enemiga han sido eliminadas.
+                {L('Todas las peanas de esta unidad enemiga han sido eliminadas.', 'All the bases of this enemy unit have been destroyed.')}
               </div>
             )}
 
@@ -1514,12 +1512,12 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                 <ShieldAlert className="w-4 h-4 shrink-0" />
                 <span>
                   {attackerState.inReserve
-                    ? 'Esta unidad está en Reserva (Deep Strike). Despliégala en Movimiento desde Ronda 2.'
+                    ? L('Esta unidad está en Reserva (Deep Strike). Despliégala en Movimiento desde Ronda 2.', 'This unit is in Reserves (Deep Strike). Deploy it in the Movement phase from Round 2.')
                     : combatPhase === 'FIGHT'
-                      ? 'Unidad a más de 2.0". Arrástrala dentro del anillo rojo de Zona de Amenaza (2") para combatir.'
+                      ? L('Unidad a más de 2.0". Arrástrala dentro del anillo rojo de Zona de Amenaza (2") para combatir.', 'Unit more than 2.0" away. Drag it inside the red Engagement Range ring (2") to fight.')
                       : attackerState.fellBack
-                        ? 'La unidad se Retiró (Fall Back) este turno y no puede disparar (requiere Tyrant\'s Lash).'
-                        : 'Ningún arma está dentro de su alcance o estás trabado a ≤2" sin armas Close-Quarters.'}
+                        ? L('La unidad se Retiró (Fall Back) este turno y no puede disparar (requiere Tyrant\'s Lash).', 'The unit Fell Back this turn and cannot shoot (requires Tyrant\'s Lash).')
+                        : L('Ningún arma está dentro de su alcance o estás trabado a ≤2" sin armas Close-Quarters.', 'No weapon is within range, or you are engaged within 2" without Close-Quarters weapons.')}
                 </span>
               </div>
             )}
@@ -1536,7 +1534,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                     <Dices className="w-4 h-4" />
                     <span>
                       {currentStep === 'DAMAGE_APPLIED'
-                        ? 'Nueva Secuencia: Paso 1 (Pacto)'
+                        ? L('Nueva Secuencia: Paso 1 (Pacto)', 'New Sequence: Step 1 (Pact)')
                         : 'Paso 1: Tirar Pacto Oscuro'}
                     </span>
                   </button>
@@ -1548,7 +1546,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                     className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 bg-[#271315] hover:bg-[#3A1A1D] disabled:opacity-40 border border-white/10 text-slate-200 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <Zap className="w-3.5 h-3.5 text-amber-400" />
-                    <span>Tirada Completa</span>
+                    <span>{L('Tirada Completa', 'Full Roll')}</span>
                   </button>
                 </>
               )}
@@ -1560,7 +1558,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                   className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-red-600 hover:bg-red-500 text-white text-sm font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <Dices className="w-4 h-4" />
-                  <span>Paso 2: Tirar para Impactar</span>
+                  <span>{L('Paso 2: Tirar para Impactar', 'Step 2: Roll to Hit')}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               )}
@@ -1573,7 +1571,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                 >
                   <Dices className="w-4 h-4" />
                   <span>
-                    Paso 3: Tirar para Herir ({combat.hitRolls.filter((h) => h.isSuccess).length} impactos)
+                    {L('Paso 3: Tirar para Herir (', 'Step 3: Roll to Wound (')}{combat.hitRolls.filter((h) => h.isSuccess).length} impactos)
                   </span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
@@ -1587,7 +1585,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                 >
                   <Dices className="w-4 h-4" />
                   <span>
-                    Paso 4: Salvaciones y Daño ({combat.woundRolls.filter((w) => w.isSuccess).length} heridas)
+                    {L('Paso 4: Salvaciones y Daño (', 'Step 4: Saves and Damage (')}{combat.woundRolls.filter((w) => w.isSuccess).length} heridas)
                   </span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
@@ -1617,7 +1615,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                 >
                   <Flame className="w-3.5 h-3.5 text-amber-400" />
                   <span>
-                    Fin Combate: Opportunistic Raiders (Mover{' '}
+                    {L('Fin Combate: Opportunistic Raiders (Mover', 'End of Fight: Opportunistic Raiders (Move')}{' '}
                     {attackerTemplate.keywords.includes('MOUNTED') ? '12"' : '6"'} · 1 CP)
                   </span>
                 </button>
@@ -1653,7 +1651,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                       </span>
                       {canUseCommandReroll && currentStep === 'HIT_ROLLS' && (
                         <span className="text-[11px] text-amber-300">
-                          Clic en dado fallido: Command Re-roll (1 CP)
+                          {L('Clic en dado fallido: Command Re-roll (1 CP)', 'Click a failed die: Command Re-roll (1 CP)')}
                         </span>
                       )}
                     </div>
@@ -1683,7 +1681,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                       </span>
                       {canUseCommandReroll && currentStep === 'WOUND_ROLLS' && (
                         <span className="text-[11px] text-amber-300">
-                          Clic en dado fallido: Command Re-roll (1 CP)
+                          {L('Clic en dado fallido: Command Re-roll (1 CP)', 'Click a failed die: Command Re-roll (1 CP)')}
                         </span>
                       )}
                     </div>
@@ -1704,7 +1702,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                   <div className="pt-2 border-t border-white/10">
                     <div className="flex items-center justify-between text-xs mb-1.5">
                       <span className="text-slate-300 font-medium">
-                        Salvaciones Enemigas ({combat.saveRolls.filter((s) => s.isSuccess).length} salvadas ·{' '}
+                        {L('Salvaciones Enemigas (', 'Enemy Saves (')}{combat.saveRolls.filter((s) => s.isSuccess).length} salvadas ·{' '}
                         {combat.saveRolls.filter((s) => !s.isSuccess).length} entran)
                       </span>
                     </div>
@@ -1748,7 +1746,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                     {combat.trophyTakerCpGained && (
                       <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-300 bg-amber-950/30 border border-amber-500/40 rounded px-2.5 py-1.5">
                         <Sparkles className="w-4 h-4" />
-                        <span>Trophy Taker (MoE): +1 CP obtenido por ejecutar al PERSONAJE enemigo.</span>
+                        <span>{L('Trophy Taker (MoE): +1 CP obtenido por ejecutar al PERSONAJE enemigo.', 'Trophy Taker (MoE): +1 CP gained for executing the enemy CHARACTER.')}</span>
                       </div>
                     )}
                   </div>
@@ -1759,7 +1757,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                   <div className="pt-2 border-t border-white/10 flex flex-col gap-1.5">
                     <div className="flex items-center gap-1.5 text-[11px] font-semibold text-sky-300">
                       <Info className="w-3.5 h-3.5" />
-                      <span>Reglas PDF aplicadas en esta tirada:</span>
+                      <span>{L('Reglas PDF aplicadas en esta tirada:', 'PDF rules applied to this roll:')}</span>
                     </div>
                     {activeStepExplanations.slice(0, 3).map((note, idx) => (
                       <div
@@ -1789,11 +1787,11 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 font-semibold text-sky-300">
                     <Swords className="w-4 h-4" />
-                    <span>Contraataque Enemigo en CaC (11ª Ed.)</span>
+                    <span>{L('Contraataque Enemigo en CaC (11ª Ed.)', 'Enemy Melee Counter-attack (11th Ed.)')}</span>
                   </div>
                   {canEnemyFightBack && (
                     <span className="text-[11px] text-amber-300 font-medium">
-                      Supervivientes a ≤2.0" devuelven el golpe
+                      {L('Supervivientes a ≤2.0" devuelven el golpe', 'Survivors within 2.0" strike back')}
                     </span>
                   )}
                 </div>
@@ -1801,8 +1799,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                 {canEnemyFightBack && (
                   <div className="flex flex-col gap-2">
                     <p className="text-slate-300 leading-relaxed">
-                      <strong>{targetTemplate.name}</strong> sigue con peanas vivas dentro de la Zona
-                      de Amenaza y debe responder en cuerpo a cuerpo contra{' '}
+                      <strong>{targetTemplate.name}</strong> {L('sigue con peanas vivas dentro de la Zona de Amenaza y debe responder en cuerpo a cuerpo contra', 'still has live bases within Engagement Range and must strike back in melee against')}{' '}
                       <strong>{attackerTemplate.name}</strong>.
                     </p>
                     <div className="flex flex-wrap items-center gap-2">
@@ -1822,7 +1819,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white font-semibold rounded cursor-pointer"
                       >
                         <Dices className="w-3.5 h-3.5" />
-                        <span>Resolver Contraataque de {targetTemplate.name}</span>
+                        <span>{L('Resolver Contraataque de', 'Resolve Counter-attack by')} {targetTemplate.name}</span>
                       </button>
                     </div>
                   </div>
@@ -1835,7 +1832,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                         {enemyFightBack.enemyName} → {enemyFightBack.targetFriendlyName}
                       </span>
                       <span className="font-mono-num text-red-300 font-bold">
-                        {enemyFightBack.totalWoundsInflicted} daño ·{' '}
+                        {enemyFightBack.totalWoundsInflicted} {L('daño ·', 'damage ·')}{' '}
                         {enemyFightBack.friendlyModelsDestroyed} baja(s)
                       </span>
                     </div>
@@ -1843,7 +1840,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                     {enemyFightBack.hitRolls.length > 0 && (
                       <div>
                         <span className="text-[11px] text-slate-400 block mb-1">
-                          Impactos Enemigos ({enemyFightBack.hitRolls.filter((h) => h.isSuccess).length}/
+                          {L('Impactos Enemigos (', 'Enemy Hits (')}{enemyFightBack.hitRolls.filter((h) => h.isSuccess).length}/
                           {enemyFightBack.hitRolls.length})
                         </span>
                         <div className="flex flex-wrap gap-1">
@@ -1857,7 +1854,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                     {enemyFightBack.woundRolls.length > 0 && (
                       <div>
                         <span className="text-[11px] text-slate-400 block mb-1">
-                          Heridas Enemigas ({enemyFightBack.woundRolls.filter((w) => w.isSuccess).length}/
+                          {L('Heridas Enemigas (', 'Enemy Wounds (')}{enemyFightBack.woundRolls.filter((w) => w.isSuccess).length}/
                           {enemyFightBack.woundRolls.length})
                         </span>
                         <div className="flex flex-wrap gap-1">
@@ -1871,7 +1868,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                     {enemyFightBack.saveRolls.length > 0 && (
                       <div>
                         <span className="text-[11px] text-slate-400 block mb-1">
-                          Tus Salvaciones ({enemyFightBack.saveRolls.filter((s) => s.isSuccess).length}{' '}
+                          {L('Tus Salvaciones (', 'Your Saves (')}{enemyFightBack.saveRolls.filter((s) => s.isSuccess).length}{' '}
                           salvadas · {enemyFightBack.saveRolls.filter((s) => !s.isSuccess).length} entran
                           {enemyFightBack.unfailinglyObdurateApplied ? ' · Obdurate -1 FP' : ''})
                         </span>
@@ -1896,7 +1893,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                 onClick={() => onChangeTurnPhase('CHARGE')}
                 className="self-start inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#271315] hover:bg-[#3A1A1D] border border-white/15 text-slate-200 text-xs font-medium rounded cursor-pointer"
               >
-                <span>Pasar a Fase de Carga</span>
+                <span>{L('Pasar a Fase de Carga', 'Go to Charge Phase')}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             )}
@@ -1907,7 +1904,7 @@ export const CombatConsole: React.FC<CombatConsoleProps> = ({
                 onClick={onPassToEnemyTurn}
                 className="self-start inline-flex items-center gap-1.5 px-3.5 py-2 bg-sky-700 hover:bg-sky-600 text-white text-xs font-semibold rounded cursor-pointer"
               >
-                <span>Fin de Combate: Ejecutar Turno IA Enemiga (R{battleRound})</span>
+                <span>{L('Fin de Combate: Ejecutar Turno IA Enemiga (R', 'End of Fight: Run Enemy AI Turn (R')}{battleRound})</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             )}

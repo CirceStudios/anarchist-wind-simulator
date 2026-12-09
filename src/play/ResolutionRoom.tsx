@@ -82,7 +82,8 @@ interface Props {
   leaving?: boolean; // copia que se desvanece hacia el tablero al salir: sin teclado ni efectos
 }
 
-type Stage = { kind: 'hit' | 'wound' | 'save' | 'dmg'; w: number } | { kind: 'dice' } | { kind: 'result' };
+// hitRe/woundRe/saveRe: la repetición de esa fase, como paso propio (primero caen los fallos, luego los dados nuevos)
+type Stage = { kind: 'hit' | 'hitRe' | 'wound' | 'woundRe' | 'save' | 'saveRe' | 'dmg'; w: number } | { kind: 'dice' } | { kind: 'diceRe' } | { kind: 'result' };
 
 export default function ResolutionRoom({ g, step, nameOf, speed, onSpeed, onContinue, onUndo, canUndo, onImpact, onBusy, replay, leaving }: Props) {
   const roll = step.roll!;
@@ -96,12 +97,16 @@ export default function ResolutionRoom({ g, step, nameOf, speed, onSpeed, onCont
       const out: Stage[] = [];
       (r.perWeapon ?? []).forEach((t, w) => {
         if (!t.attacks) return;
-        out.push({ kind: 'hit', w }, { kind: 'wound', w }, { kind: 'save', w }, { kind: 'dmg', w });
+        for (const k of ['hit', 'wound', 'save'] as const) {
+          out.push({ kind: k, w });
+          if (diceOf(r, { kind: k, w }).some((d) => d.first !== undefined)) out.push({ kind: `${k}Re`, w });
+        }
+        out.push({ kind: 'dmg', w });
       });
       out.push({ kind: 'result' });
       return out;
     }
-    return [{ kind: 'dice' }, { kind: 'result' }];
+    return r.rows.some((x) => x.dice.some((d) => d.first !== undefined)) ? [{ kind: 'dice' }, { kind: 'diceRe' }, { kind: 'result' }] : [{ kind: 'dice' }, { kind: 'result' }];
   }, [ctx, r]);
 
   const [si, setSi] = useState(speed === 'cine' ? 0 : stages.length - 1);
@@ -205,9 +210,9 @@ export default function ResolutionRoom({ g, step, nameOf, speed, onSpeed, onCont
           {ctx?.kind === 'attack' && odds ? (
             <AttackView g={g} r={r} ctx={ctx} odds={odds} stages={stages} si={si} enemy={!!enemy} speed={speed} nameOf={nameOf} />
           ) : ctx?.kind === 'charge' ? (
-            <ChargeView r={r} ctx={ctx} revealed={si >= 1 || speed !== 'cine'} animate={speed === 'cine'} enemy={!!enemy} nameOf={nameOf} />
+            <ChargeView r={r} ctx={ctx} revealed={si >= 1 || speed !== 'cine'} final={done || speed !== 'cine'} animate={speed === 'cine'} enemy={!!enemy} nameOf={nameOf} />
           ) : (
-            <GenericView r={r} revealed={si >= 1 || speed !== 'cine'} animate={speed === 'cine'} enemy={!!enemy} />
+            <GenericView r={r} revealed={si >= 1 || speed !== 'cine'} final={done || speed !== 'cine'} animate={speed === 'cine'} enemy={!!enemy} />
           )}
         </section>
         <aside className="min-h-0 overflow-y-auto">{defender && <UnitCard g={g} id={defender} nameOf={nameOf} role="defender" ctx={ctx} r={done ? r : undefined} />}</aside>
@@ -254,25 +259,48 @@ export default function ResolutionRoom({ g, step, nameOf, speed, onSpeed, onCont
 
 function diceOf(r: RollResult, st: Stage): Die[] {
   if (st.kind === 'dice') return r.rows.flatMap((x) => x.dice);
+  if (st.kind === 'diceRe') return r.rows.flatMap((x) => x.dice).filter((d) => d.first !== undefined);
   if (st.kind === 'result') return [];
-  const pat = st.kind === 'hit' ? /^(Impactar|Hit)/ : st.kind === 'wound' ? /^(Herir|Wound)/ : st.kind === 'save' ? /^(Salvar|Save)/ : null;
+  const base = st.kind.replace(/Re$/, '');
+  const pat = base === 'hit' ? /^(Impactar|Hit)/ : base === 'wound' ? /^(Herir|Wound)/ : base === 'save' ? /^(Salvar|Save)/ : null;
   if (!pat) return [];
   const row = r.rows.find((x) => pat.test(x.label));
-  return row ? row.dice.filter((d) => d.weapon === st.w) : [];
+  const dice = row ? row.dice.filter((d) => d.weapon === st.w) : [];
+  return st.kind.endsWith('Re') ? dice.filter((d) => d.first !== undefined) : dice;
 }
 
-function DieFace({ d, enemy, i, n, big, animate }: { d: Die; enemy: boolean; i: number; n: number; big?: boolean; animate: boolean }) {
+/** El dado tal como cayó la primera vez (antes de repetirlo): un fallo. */
+const firstFace = (d: Die): Die => (d.first === undefined ? d : { value: d.first, ok: false, weapon: d.weapon });
+
+/** Por qué se repite: la regla que lo permite (se deduce de los modificadores del ataque). */
+function rerollWhy(kind: 'hit' | 'wound' | 'save', mods: Extract<RollCtx, { kind: 'attack' }>['mods'], dice: Die[]): string {
+  const cmd = dice.some((d) => d.note === 'Command Re-roll');
+  const why: string[] = [];
+  if (kind === 'hit') {
+    if (mods.rerollHits) why.push(L('repite todos los fallos', 're-roll all misses'));
+    else if (mods.rerollHitOnes) why.push(L('repite los 1', 're-roll 1s'));
+    if (mods.rerollOneHit) why.push(L('repite un fallo', 're-roll one miss'));
+  } else if (kind === 'wound') {
+    if (mods.rerollWounds) why.push(L('repite todos los fallos', 're-roll all failures'));
+    else if (mods.rerollWoundOnes) why.push(L('repite los 1', 're-roll 1s'));
+    if (mods.rerollOneWound) why.push(L('repite un fallo', 're-roll one failure'));
+  }
+  if (cmd) why.push('Command Re-roll');
+  return why.join(' · ');
+}
+
+function DieFace({ d, enemy, i, n, big, animate, struck }: { d: Die; enemy: boolean; i: number; n: number; big?: boolean; animate: boolean; struck?: boolean }) {
   // d.ok = éxito de quien ataca: verde si atacas tú, rojo si ataca el rival
   const lit = d.ok ? (enemy ? 'bg-red-500 text-black' : 'bg-emerald-500 text-black') : 'bg-slate-700 text-slate-400';
   const step = Math.min(90, 1300 / Math.max(1, n));
   return (
     <div
       title={d.note}
-      className={`${animate ? 'tb-die' : ''} relative flex items-center justify-center rounded-md font-mono-num font-bold ${big ? 'h-16 w-16 text-3xl' : 'h-8 w-8 text-base'} ${lit} ${d.crit ? 'ring-2 ring-amber-300' : ''}`}
+      className={`${animate ? 'tb-die' : ''} relative flex items-center justify-center rounded-md font-mono-num font-bold ${big ? 'h-16 w-16 text-3xl' : 'h-8 w-8 text-base'} ${lit} ${d.crit ? 'ring-2 ring-amber-300' : ''} ${struck ? 'line-through opacity-40 ring-1 ring-amber-400/60' : ''}`}
       style={animate ? { animationDelay: `${i * step}ms` } : undefined}
     >
       {d.value || '?'}
-      {d.rerolled && <span className="absolute -right-1 -top-1 text-[10px] text-amber-300">↻</span>}
+      {(d.rerolled || struck) && <span className="absolute -right-1 -top-1 text-[10px] text-amber-300 no-underline">↻</span>}
       {(d.note === 'mortal' || d.note === 'mortal wound') && <span className="absolute -bottom-1 -right-1 text-[10px]">💀</span>}
       {(d.note === 'automática' || d.note === 'auto-wound') && <span className="absolute -bottom-1 -right-1 text-[10px]">⚡</span>}
       {(d.note === '+1 impacto' || d.note === '+1 hit') && <span className="absolute -bottom-1 -right-1 text-[10px] text-amber-200">+1</span>}
@@ -293,7 +321,10 @@ function Luck({ actual, expected, enemy }: { actual: number; expected: number; e
 
 function AttackView({ g, r, ctx, odds, stages, si, enemy, speed, nameOf }: { g: Game; r: RollResult; ctx: Extract<RollCtx, { kind: 'attack' }>; odds: AttackOdds; stages: Stage[]; si: number; enemy: boolean; speed: Speed; nameOf: (id: string) => string }) {
   const tally = r.perWeapon ?? [];
-  const shown = (w: number, kind: string) => stages.findIndex((s) => 'w' in s && s.w === w && s.kind === kind) <= si;
+  const shown = (w: number, kind: string) => {
+    const at = stages.findIndex((s) => 'w' in s && s.w === w && s.kind === kind);
+    return at >= 0 && at <= si;
+  };
   const active = stages[si];
   const final = si >= stages.length - 1;
   const animate = speed === 'cine';
@@ -328,21 +359,21 @@ function AttackView({ g, r, ctx, odds, stages, si, enemy, speed, nameOf }: { g: 
                 · D {String(wpn.damage)}
               </div>
             </div>
-            <StageRow label={L('🎯 Impactar', '🎯 Hit')} need={o.need.hit} dice={diceOf(r, { kind: 'hit', w })} enemy={enemy} animate={animate && isActive && active.kind === 'hit'}>
+            <StageRow label={L('🎯 Impactar', '🎯 Hit')} need={o.need.hit} dice={diceOf(r, { kind: 'hit', w })} enemy={enemy} animate={animate && isActive && active.kind === 'hit'} reShown={shown(w, 'hitRe')} reAnimate={animate && isActive && active.kind === 'hitRe'} reWhy={rerollWhy('hit', ctx.mods, diceOf(r, { kind: 'hit', w }))}>
               {wpn.skill === null
                 ? `Torrent: ${t.hits} ${L('impactos automáticos', 'auto-hits')}`
                 : L(`${t.hits} impactos de ${t.attacks} ataques (${pct(t.attacks ? Math.min(t.hits, t.attacks) / t.attacks : 0)})${t.critHits ? ` · ${t.critHits} seis` : ''}`, `${t.hits} hits from ${t.attacks} attacks (${pct(t.attacks ? Math.min(t.hits, t.attacks) / t.attacks : 0)})${t.critHits ? ` · ${t.critHits} sixes` : ''}`)}
               <span className="text-slate-500"> · {L('esperado', 'expected')} {f1(o.hits)}</span>
             </StageRow>
             {shown(w, 'wound') && (
-              <StageRow label={L('🩸 Herir', '🩸 Wound')} need={o.need.wound} dice={diceOf(r, { kind: 'wound', w })} enemy={enemy} animate={animate && isActive && active.kind === 'wound'}>
+              <StageRow label={L('🩸 Herir', '🩸 Wound')} need={o.need.wound} dice={diceOf(r, { kind: 'wound', w })} enemy={enemy} animate={animate && isActive && active.kind === 'wound'} reShown={shown(w, 'woundRe')} reAnimate={animate && isActive && active.kind === 'woundRe'} reWhy={rerollWhy('wound', ctx.mods, diceOf(r, { kind: 'wound', w }))}>
                 {t.wounds} {L('heridas', 'wounds')}{t.critWounds ? ` (${t.critWounds} ${L('críticas', 'critical')})` : ''}
                 {t.mortalPackets ? <span className="text-fuchsia-300"> · {t.mortalPackets} {L('mortales', 'mortals')}</span> : null}
                 <span className="text-slate-500"> · {L('esperado', 'expected')} {f1(o.wounds)} · {pct(o.pWound)} {L('por impacto', 'per hit')}</span>
               </StageRow>
             )}
             {shown(w, 'save') && (
-              <StageRow label={L('🛡 Salvar', '🛡 Save')} need={o.need.save} dice={diceOf(r, { kind: 'save', w })} enemy={enemy} animate={animate && isActive && active.kind === 'save'} defender>
+              <StageRow label={L('🛡 Salvar', '🛡 Save')} need={o.need.save} dice={diceOf(r, { kind: 'save', w })} enemy={enemy} animate={animate && isActive && active.kind === 'save'} reShown={shown(w, 'saveRe')} reAnimate={animate && isActive && active.kind === 'saveRe'} reWhy={rerollWhy('save', ctx.mods, diceOf(r, { kind: 'save', w }))} defender>
                 {t.saved + t.unsaved === 0
                   ? L('Nada que salvar', 'Nothing to save')
                   : L(
@@ -383,7 +414,8 @@ function AttackView({ g, r, ctx, odds, stages, si, enemy, speed, nameOf }: { g: 
   );
 }
 
-function StageRow({ label, need, dice, enemy, animate, defender, children }: { label: string; need: string; dice: Die[]; enemy: boolean; animate: boolean; defender?: boolean; children: React.ReactNode }) {
+function StageRow({ label, need, dice, enemy, animate, defender, reShown, reAnimate, reWhy, children }: { label: string; need: string; dice: Die[]; enemy: boolean; animate: boolean; defender?: boolean; reShown?: boolean; reAnimate?: boolean; reWhy?: string; children: React.ReactNode }) {
+  const again = dice.filter((d) => d.first !== undefined);
   return (
     <div className="mb-2">
       <div className="mb-1 flex flex-wrap items-baseline gap-2 text-sm">
@@ -395,7 +427,18 @@ function StageRow({ label, need, dice, enemy, animate, defender, children }: { l
       {dice.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {dice.map((d, i) => (
-            <DieFace key={i} d={d} enemy={enemy} i={i} n={dice.length} animate={animate} />
+            <DieFace key={i} d={firstFace(d)} enemy={enemy} i={i} n={dice.length} animate={animate} struck={reShown && d.first !== undefined} />
+          ))}
+        </div>
+      )}
+      {reShown && again.length > 0 && (
+        <div className="mt-1.5 flex flex-wrap items-center gap-1 rounded-md border border-amber-400/30 bg-amber-500/[0.06] px-2 py-1">
+          <span className="mr-1 text-xs font-bold uppercase tracking-wide text-amber-300">
+            ↻ {L('Repetición', 'Re-roll')} · {again.length} {L(again.length === 1 ? 'dado' : 'dados', again.length === 1 ? 'die' : 'dice')}
+            {reWhy ? <span className="ml-1 font-normal normal-case text-amber-200/80">({reWhy})</span> : null}
+          </span>
+          {again.map((d, i) => (
+            <DieFace key={i} d={d} enemy={enemy} i={i} n={again.length} animate={!!reAnimate} />
           ))}
         </div>
       )}
@@ -468,10 +511,13 @@ function AttackSummary({ r, ctx, odds, enemy, tally }: { r: RollResult; ctx: Ext
   );
 }
 
-function ChargeView({ r, ctx, revealed, animate, enemy, nameOf }: { r: RollResult; ctx: Extract<RollCtx, { kind: 'charge' }>; revealed: boolean; animate: boolean; enemy: boolean; nameOf: (id: string) => string }) {
+function ChargeView({ r, ctx, revealed, final, animate, enemy, nameOf }: { r: RollResult; ctx: Extract<RollCtx, { kind: 'charge' }>; revealed: boolean; final: boolean; animate: boolean; enemy: boolean; nameOf: (id: string) => string }) {
   const dice = r.rows[0]?.dice ?? [];
   const max = ctx.dice * 6 + ctx.bonus;
-  const total = r.total ?? 0;
+  const again = dice.some((d) => d.first !== undefined);
+  // con repetición: primero la tirada fallida, luego la nueva (y solo entonces el resultado)
+  const total = again && !final ? dice.reduce((x, d) => x + (d.first ?? d.value), 0) + ctx.bonus : (r.total ?? 0);
+  revealed = revealed && (final || again);
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
       <div className="text-sm text-slate-400">
@@ -479,12 +525,20 @@ function ChargeView({ r, ctx, revealed, animate, enemy, nameOf }: { r: RollResul
       </div>
       <div className="flex gap-3">
         {dice.map((d, i) => (
-          <DieFace key={i} d={revealed ? d : { ...d, value: 0, ok: false }} enemy={enemy} i={i} n={dice.length} big animate={revealed && animate} />
+          <DieFace key={i} d={revealed ? (again ? firstFace(d) : d) : { ...d, value: 0, ok: false }} enemy={enemy} i={i} n={dice.length} big animate={revealed && animate && !(again && final)} struck={again && final} />
         ))}
       </div>
+      {again && final && (
+        <div className="flex items-center gap-3">
+          <span className="text-sm font-bold uppercase text-amber-300">↻ {L('Repetición', 'Re-roll')}{dice.some((d) => d.rerolled) ? ' · Command Re-roll' : ''}</span>
+          {dice.map((d, i) => (
+            <DieFace key={i} d={d} enemy={enemy} i={i} n={dice.length} big animate={animate} />
+          ))}
+        </div>
+      )}
       <div className="w-full max-w-lg">
         <div className="relative h-5 overflow-hidden rounded-full bg-white/10">
-          <div className={`h-full rounded-full transition-all duration-700 ${r.success ? 'bg-emerald-500' : 'bg-red-600'}`} style={{ width: revealed ? `${(Math.min(total, max) / max) * 100}%` : '0%' }} />
+          <div className={`h-full rounded-full transition-all duration-700 ${(again && !final ? false : r.success) ? 'bg-emerald-500' : 'bg-red-600'}`} style={{ width: revealed ? `${(Math.min(total, max) / max) * 100}%` : '0%' }} />
           <div className="absolute inset-y-0 w-0.5 bg-amber-300" style={{ left: `${(ctx.needed / max) * 100}%` }} title={L('lo que necesita', 'distance needed')} />
         </div>
         <div className="mt-1 flex justify-between text-[11px] text-slate-400">
@@ -493,7 +547,8 @@ function ChargeView({ r, ctx, revealed, animate, enemy, nameOf }: { r: RollResul
           <span>{max}"</span>
         </div>
       </div>
-      {revealed && (
+      {revealed && again && !final && <div className="font-display text-3xl font-bold text-slate-300">{total}" · {L('no llega… ¡repite!', 'short… re-roll!')}</div>}
+      {revealed && final && (
         <div className="tb-card">
           <div className={`font-display text-5xl font-bold ${r.success !== enemy ? 'text-emerald-400' : 'text-red-400'}`}>
             {total}" · {r.success ? L('¡LLEGA!', 'CHARGE MADE!') : L('SE QUEDA CORTA', 'FAILED CHARGE')}
@@ -508,21 +563,34 @@ function ChargeView({ r, ctx, revealed, animate, enemy, nameOf }: { r: RollResul
   );
 }
 
-function GenericView({ r, revealed, animate, enemy }: { r: RollResult; revealed: boolean; animate: boolean; enemy: boolean }) {
+function GenericView({ r, revealed, final, animate, enemy }: { r: RollResult; revealed: boolean; final: boolean; animate: boolean; enemy: boolean }) {
+  const anyAgain = r.rows.some((row) => row.dice.some((d) => d.first !== undefined));
+  revealed = revealed && (final || anyAgain);
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
-      {r.rows.map((row) => (
-        <div key={row.label}>
-          <div className="text-sm font-bold uppercase text-slate-200">{row.label}</div>
-          <div className="mb-2 text-xs text-slate-400">{row.hint}</div>
-          <div className="flex flex-wrap justify-center gap-2">
-            {row.dice.map((d, i) => (
-              <DieFace key={i} d={revealed ? d : { ...d, value: 0, ok: false }} enemy={enemy} i={i} n={row.dice.length} big animate={revealed && animate} />
-            ))}
+      {r.rows.map((row) => {
+        const again = row.dice.some((d) => d.first !== undefined);
+        return (
+          <div key={row.label}>
+            <div className="text-sm font-bold uppercase text-slate-200">{row.label}</div>
+            {(!anyAgain || final) && <div className="mb-2 text-xs text-slate-400">{row.hint}</div>}
+            <div className="flex flex-wrap justify-center gap-2">
+              {row.dice.map((d, i) => (
+                <DieFace key={i} d={revealed ? (again ? firstFace(d) : d) : { ...d, value: 0, ok: false }} enemy={enemy} i={i} n={row.dice.length} big animate={revealed && animate && !(again && final)} struck={final && d.first !== undefined} />
+              ))}
+            </div>
+            {again && final && (
+              <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+                <span className="text-sm font-bold uppercase text-amber-300">↻ {L('Repetición', 'Re-roll')}</span>
+                {row.dice.filter((d) => d.first !== undefined).map((d, i, a) => (
+                  <DieFace key={i} d={d} enemy={enemy} i={i} n={a.length} big animate={animate} />
+                ))}
+              </div>
+            )}
           </div>
-        </div>
-      ))}
-      {revealed && <div className="tb-card font-display text-3xl font-bold text-amber-200">{r.headline}</div>}
+        );
+      })}
+      {revealed && final && <div className="tb-card font-display text-3xl font-bold text-amber-200">{r.headline}</div>}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { SimulationHistoryEntry } from '../types/warhammer';
+import { L } from '../i18n';
 
 const STORAGE_KEY = 'anarchist_wind_40k11_history_v1';
 
@@ -51,19 +52,19 @@ export function exportHistoryAsCsv(entries: SimulationHistoryEntry[]): string {
     'Ronda',
     'Turno',
     'Escenario',
-    'Facción Enemiga',
-    'Formación',
-    'Unidad Atacante',
+    L('Facción Enemiga', 'Enemy Faction'),
+    L('Formación', 'Formation'),
+    L('Unidad Atacante', 'Attacking Unit'),
     'Objetivo',
     'Fase',
     'Pacto Oscuro',
     'Estratagema',
-    'Distancia (pulg)',
+    L('Distancia (pulg)', 'Distance (in)'),
     'Heridas Reales',
     'Heridas Esperadas',
     'Monigotes Eliminados',
     'Heridas Mortales',
-    'Puntos Unidad',
+    L('Puntos Unidad', 'Unit Points'),
     'CP Gastados',
     'Eficiencia / 100 pts',
   ];

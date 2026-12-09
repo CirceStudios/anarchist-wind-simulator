@@ -46,6 +46,7 @@ import {
   TrainingScenario,
   TurnPhase,
 } from '../types/warhammer';
+import { L } from '../i18n';
 
 interface TacticalBoardProps {
   scenario: TrainingScenario;
@@ -391,7 +392,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
                   ? 'bg-red-600 text-white'
                   : 'text-slate-300 hover:text-white'
               }`}
-              title="Arrastra cada peana una por una"
+              title={L("Arrastra cada peana una por una", 'Drag each base one by one')}
             >
               <Move className="w-3 h-3" />
               <span>Peana 1×1</span>
@@ -404,7 +405,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
                   ? 'bg-red-600 text-white'
                   : 'text-slate-300 hover:text-white'
               }`}
-              title="Arrastra todas las peanas de la unidad juntas"
+              title={L("Arrastra todas las peanas de la unidad juntas", 'Drag all the unit\'s bases together')}
             >
               <Users className="w-3 h-3" />
               <span>Unidad</span>
@@ -417,8 +418,8 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
             onClick={onToggleEnforceMovementCap}
             title={
               enforceMovementCap
-                ? 'Límite estricto activo: ninguna miniatura puede moverse más de su M" legal'
-                : 'Modo Sandbox: movimiento libre sin límite'
+                ? L('Límite estricto activo: ninguna miniatura puede moverse más de su M" legal', 'Strict limit active: no model can move more than its legal M"')
+                : L('Modo Sandbox: movimiento libre sin límite', 'Sandbox Mode: free movement with no limit')
             }
             className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-md border cursor-pointer ${
               enforceMovementCap
@@ -427,7 +428,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
             }`}
           >
             {enforceMovementCap ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}
-            <span>{enforceMovementCap ? 'Límite M" Estricto' : 'Mov. Libre'}</span>
+            <span>{enforceMovementCap ? L('Límite M" Estricto', 'Strict M" Limit') : 'Mov. Libre'}</span>
           </button>
 
           {/* Zoom Controls */}
@@ -513,7 +514,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
               <div className="flex flex-wrap items-center gap-2">
                 <Sparkles className="w-4 h-4 text-emerald-400 shrink-0" />
                 <span className="font-semibold text-emerald-300">
-                  Alerta de Movimiento ({selectedFriendlyTemplate?.name}):
+                  {L('Alerta de Movimiento (', 'Movement Alert (')}{selectedFriendlyTemplate?.name}):
                 </span>
                 <span className="text-slate-200">
                   {primaryBoostAlerts.map((a) => a.title).join(' · ')}
@@ -534,11 +535,11 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="text-xs">
               <span className="font-semibold text-amber-300">
-                Despliegue Alternado (1 unidad tuya ↔ 1 unidad IA)
+                {L('Despliegue Alternado (1 unidad tuya ↔ 1 unidad IA)', 'Alternating Deployment (1 of your units ↔ 1 AI unit)')}
               </span>
               <span className="text-slate-400 ml-2 font-mono-num">
-                Pendientes — Tú: {undeployedFriendlyUnits.length} · IA: {undeployedEnemyCount}
-                {enemyReserveCount > 0 ? ` (+${enemyReserveCount} IA en Reserva)` : ''}
+                {L('Pendientes — Tú:', 'Pending — You:')} {undeployedFriendlyUnits.length} · IA: {undeployedEnemyCount}
+                {enemyReserveCount > 0 ? L(` (+${enemyReserveCount} IA en Reserva)`, `(+${enemyReserveCount} AI in Reserves)`) : ''}
               </span>
             </div>
             <button
@@ -546,7 +547,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
               onClick={onAutoDeployRemaining}
               className="px-3 py-1 bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold rounded-md cursor-pointer"
             >
-              Auto-Desplegar Todo
+              {L('Auto-Desplegar Todo', 'Auto-Deploy All')}
             </button>
           </div>
 
@@ -575,15 +576,14 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
             })}
             {undeployedFriendlyUnits.length === 0 && (
               <span className="text-xs text-emerald-300 font-medium">
-                Todas tus unidades en mesa han sido desplegadas.
+                {L('Todas tus unidades en mesa han sido desplegadas.', 'All your on-table units have been deployed.')}
               </span>
             )}
           </div>
           {deployingUnitId && (
             <p className="text-[11px] text-emerald-300">
-              Haz clic dentro de tu Zona de Despliegue (roja) para situar{' '}
-              <strong>{ANARCHIST_WIND_UNITS.find((u) => u.id === deployingUnitId)?.name}</strong>.
-              La IA desplegará inmediatamente una unidad rival en respuesta.
+              {L('Haz clic dentro de tu Zona de Despliegue (roja) para situar', 'Click inside your (red) Deployment Zone to place')}{' '}
+              <strong>{ANARCHIST_WIND_UNITS.find((u) => u.id === deployingUnitId)?.name}</strong>{L('. La IA desplegará inmediatamente una unidad rival en respuesta.', '. The AI will immediately deploy an enemy unit in response.')}
             </p>
           )}
         </div>
@@ -597,7 +597,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
             Reservas Deep Strike ({reserveUnits.length}):
           </span>
           {reserveUnits.length === 0 ? (
-            <span className="text-slate-400">Todas las unidades están desplegadas en mesa.</span>
+            <span className="text-slate-400">{L('Todas las unidades están desplegadas en mesa.', 'All units are deployed on the table.')}</span>
           ) : (
             reserveUnits.map((st) => {
               const tmpl = ANARCHIST_WIND_UNITS.find((u) => u.id === st.unitId)!;
@@ -611,8 +611,8 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
                   onClick={() => onStartDeepStrikeDeploy(isPicking ? null : st.unitId)}
                   title={
                     canDrop
-                      ? 'Haz clic y luego pulsa en el mapa a >9.0" de cualquier enemigo'
-                      : 'Disponible desde Turno 2 (o Turno Enemigo T2+ con Rapid Ingress 1 CP)'
+                      ? L('Haz clic y luego pulsa en el mapa a >9.0" de cualquier enemigo', 'Click, then click on the map >9.0" from any enemy')
+                      : L('Disponible desde Turno 2 (o Turno Enemigo T2+ con Rapid Ingress 1 CP)', 'Available from Turn 2 (or Enemy Turn T2+ with Rapid Ingress, 1 CP)')
                   }
                   className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded border text-xs font-medium cursor-pointer transition-colors ${
                     isPicking
@@ -625,7 +625,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
                   <span>{tmpl.name}</span>
                   <span className="font-mono-num text-[10px]">
                     {isPicking
-                      ? '(Clic en mapa >9")'
+                      ? L('(Clic en mapa >9")', '(Click map >9")')
                       : canNormalDeepStrikeNow
                         ? 'Desplegar T2+'
                         : canRapidIngressNow
@@ -653,7 +653,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
           <div className="flex items-center gap-2 text-xs font-semibold text-amber-300">
             <AlertTriangle className="w-4 h-4 shrink-0" />
             <span>
-              Aviso de Coherencia de Unidad (Regla oficial 2.0" · 7+ minis requieren 2 vecinas)
+              {L('Aviso de Coherencia de Unidad (Regla oficial 2.0" · 7+ minis requieren 2 vecinas)', 'Unit Coherency Warning (Official 2.0" rule · 7+ models need 2 neighbours)')}
             </span>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -686,9 +686,9 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
             <div className="flex items-center gap-2">
               <Sparkles className="w-3.5 h-3.5 text-sky-300 shrink-0" />
               <span>
-                Trazas tácticas en el mapa (
+                {L('Trazas tácticas en el mapa (', 'Tactical traces on the map (')}
                 <strong className="font-mono-num">{boardEvents.length}</strong>{' '}
-                {boardEvents.length === 1 ? 'acción' : 'acciones'}: movimiento, disparos, cargas y CaC).
+                {boardEvents.length === 1 ? L('acción', 'action') : 'acciones'}{L(': movimiento, disparos, cargas y CaC).', ': movement, shots, charges and melee).')}
               </span>
             </div>
             {onClearBoardEvents && (
@@ -706,8 +706,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
         {deepStrikeDeployUnitId && (
           <div className="px-4 py-2 bg-amber-600/20 border-b border-amber-500/40 flex items-center justify-between text-xs text-amber-200">
             <span>
-              <strong>Modo Deep Strike (&gt;9.0"):</strong> Pulsa en cualquier punto verde fuera
-              de las zonas rojas de 9" para desplegar{' '}
+              <strong>Modo Deep Strike (&gt;9.0"):</strong> {L('Pulsa en cualquier punto verde fuera de las zonas rojas de 9" para desplegar', 'Click any green point outside the red 9" zones to deploy')}{' '}
               <strong>
                 {ANARCHIST_WIND_UNITS.find((u) => u.id === deepStrikeDeployUnitId)?.name}
               </strong>
@@ -902,7 +901,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
             fontSize="1.0"
             fontFamily="JetBrains Mono, monospace"
           >
-            ENEMIGO ({scenario.totalEnemyPoints} PTS)
+            {L('ENEMIGO (', 'ENEMY (')}{scenario.totalEnemyPoints} PTS)
           </text>
 
           {/* Official GW Ruin Footprints */}
@@ -1096,7 +1095,7 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
                 fontWeight="700"
                 fontFamily="JetBrains Mono, monospace"
               >
-                {deploymentPreview.isValid ? 'DESPLEGAR AQUÍ' : 'FUERA DE ZONA'}
+                {deploymentPreview.isValid ? L('DESPLEGAR AQUÍ', 'DEPLOY HERE') : L('FUERA DE ZONA', 'OUT OF ZONE')}
               </text>
             </g>
           )}
@@ -1634,19 +1633,19 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
           <div className="flex flex-wrap items-center gap-3">
             <span>
               {moveWholeUnit
-                ? 'Modo Unidad: arrastra todas las peanas juntas'
-                : 'Modo Peana 1×1: arrastra cada miniatura'}
+                ? L('Modo Unidad: arrastra todas las peanas juntas', 'Unit Mode: drag all bases together')
+                : L('Modo Peana 1×1: arrastra cada miniatura', '1×1 Base Mode: drag each model')}
             </span>
             <span aria-hidden="true" className="text-slate-600">·</span>
             <span className="font-mono-num text-amber-300 font-medium">
-              Dist. más cercana: {closestMeasure.distanceInches.toFixed(1)}"
+              {L('Dist. más cercana:', 'Nearest dist.:')} {closestMeasure.distanceInches.toFixed(1)}"
             </span>
             {targetOnObjective && (
               <>
                 <span aria-hidden="true" className="text-slate-600">·</span>
                 <span className="inline-flex items-center gap-1 text-emerald-400 font-medium">
                   <Target className="w-3.5 h-3.5" />
-                  En Objetivo (+1 FP)
+                  {L('En Objetivo (+1 FP)', 'On Objective (+1 AP)')}
                 </span>
               </>
             )}
@@ -1655,14 +1654,14 @@ export const TacticalBoard: React.FC<TacticalBoardProps> = ({
                 <span aria-hidden="true" className="text-amber-600">·</span>
                 <span className="inline-flex items-center gap-1 text-amber-400 font-medium">
                   <Shield className="w-3.5 h-3.5" />
-                  En Cobertura (-1 Hit)
+                  {L('En Cobertura (-1 Hit)', 'In Cover (-1 Hit)')}
                 </span>
               </>
             )}
           </div>
 
           <span className="font-mono-num text-slate-400">
-            Halo azul: límite M" · Coherencia 2.0"
+            {L('Halo azul: límite M" · Coherencia 2.0"', 'Blue halo: M" limit · Coherency 2.0"')}
           </span>
         </div>
       </div>

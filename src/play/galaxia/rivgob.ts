@@ -11,18 +11,19 @@ import { atPeace, LEADER, RIVALS, type Rival } from './diplomacia';
 import { personaOf } from './agentes';
 import { pol } from './politica';
 import { hasTec } from './rivtec';
+import { L as Lx } from '../../i18n';
 
 export type LawId = 'tributo' | 'mano_dura' | 'pan' | 'propaganda';
 export const LAW_INFO: Record<LawId, { sign: string; text: string; inc: number; loy: number }> = {
-  tributo: { sign: '💰', text: '+20 % de ingresos; la lealtad baja en todo el imperio.', inc: 1.2, loy: -0.5 },
-  mano_dura: { sign: '⛓', text: 'Con guarnición de 2 o más, +1 de lealtad y sin contagio anarquista; sin ella, −1. Aplastar rebeliones no enfada al resto.', inc: 1, loy: 0 },
-  pan: { sign: '🍞', text: '−10 % de ingresos (se reparte al pueblo); +1 de lealtad por turno.', inc: 0.9, loy: 1 },
-  propaganda: { sign: '📯', text: '−5 % de ingresos; el contagio anarquista no les afecta.', inc: 0.95, loy: 0 },
+  tributo: { sign: '💰', text: Lx('+20 % de ingresos; la lealtad baja en todo el imperio.', '+20 % income; loyalty drops across the whole empire.'), inc: 1.2, loy: -0.5 },
+  mano_dura: { sign: '⛓', text: Lx('Con guarnición de 2 o más, +1 de lealtad y sin contagio anarquista; sin ella, −1. Aplastar rebeliones no enfada al resto.', 'With a garrison of 2 or more, +1 loyalty and no anarchist contagion; without one, −1. Crushing rebellions does not anger the rest.'), inc: 1, loy: 0 },
+  pan: { sign: '🍞', text: Lx('−10 % de ingresos (se reparte al pueblo); +1 de lealtad por turno.', '−10 % income (shared out among the people); +1 loyalty per turn.'), inc: 0.9, loy: 1 },
+  propaganda: { sign: '📯', text: Lx('−5 % de ingresos; el contagio anarquista no les afecta.', '−5 % income; anarchist contagion does not affect them.'), inc: 0.95, loy: 0 },
 };
 export const LAW_NAME: Record<Rival, Record<LawId, string>> = {
-  imperio: { tributo: 'Diezmo Imperial', mano_dura: 'Edicto de la Inquisición', pan: 'Limosna del Ministorum', propaganda: 'Credo Imperial' },
-  tau: { tributo: 'Cuota del Bien Supremo', mano_dura: 'Vigilancia de la Casta Etérea', pan: 'Reparto de la Casta del Agua', propaganda: 'Doctrina del Bien Supremo' },
-  orkos: { tributo: 'Diezmo del Jefe', mano_dura: '¡A palos!', pan: 'Juerga de Pelea', propaganda: '¡WAAAGH!' },
+  imperio: { tributo: 'Diezmo Imperial', mano_dura: Lx('Edicto de la Inquisición', 'Edict of the Inquisition'), pan: Lx('Limosna del Ministorum', 'Ministorum Alms'), propaganda: 'Credo Imperial' },
+  tau: { tributo: Lx('Cuota del Bien Supremo', 'Greater Good Quota'), mano_dura: Lx('Vigilancia de la Casta Etérea', 'Ethereal Caste Watch'), pan: Lx('Reparto de la Casta del Agua', 'Water Caste Distribution'), propaganda: Lx('Doctrina del Bien Supremo', 'Doctrine of the Greater Good') },
+  orkos: { tributo: Lx('Diezmo del Jefe', 'Da Boss\'s Tithe'), mano_dura: Lx('¡A palos!', 'Krump \'Em!'), pan: Lx('Juerga de Pelea', 'Fightin\' Party'), propaganda: Lx('¡WAAAGH!', 'WAAAGH!') },
 };
 export const REBEL_AT = 20;
 const REBEL_END = 35;
@@ -50,11 +51,11 @@ const NAMES: Record<Rival, [string[], string[]]> = {
   ],
   tau: [
     ["Por'el", "Por'o", "Shas'o", "Fio'el", "Kor'el", "Por'vre"],
-    ["Vash'ya Kais", "T'au Seren", "Dal'yth Mont", "Bork'an Ukos", "Vior'la Ro'kan", "Sa'cea Elsy'eir", "Ke'lshan Tash'var", "Fal'shia Myen", "Au'taal Lin", "Elsy'eir Kauyon"],
+    [Lx("Vash'ya Kais", 'Vash\'ya Kais'), "T'au Seren", "Dal'yth Mont", "Bork'an Ukos", Lx("Vior'la Ro'kan", 'Vior\'la Ro\'kan'), "Sa'cea Elsy'eir", "Ke'lshan Tash'var", "Fal'shia Myen", "Au'taal Lin", "Elsy'eir Kauyon"],
   ],
   orkos: [
-    ['Kaudillo', 'Jefe', 'Gran Jefe', 'Kapo', 'Mekániko Mayor', 'Nob'],
-    ['Gorgutz', 'Skragnash', 'Uzgob Muerdekráneos', 'Grotsnik', 'Badrukk', 'Snagrod', 'Zogwort', 'Krugga', 'Mogrok Diente-Roto', 'Gitsmasha', 'Rukkzog', 'Dregmek'],
+    ['Kaudillo', 'Jefe', 'Gran Jefe', 'Kapo', Lx('Mekániko Mayor', 'Big Mekboy'), 'Nob'],
+    ['Gorgutz', 'Skragnash', Lx('Uzgob Muerdekráneos', 'Uzgob Skullbiter'), 'Grotsnik', 'Badrukk', 'Snagrod', 'Zogwort', 'Krugga', 'Mogrok Diente-Roto', 'Gitsmasha', 'Rukkzog', 'Dregmek'],
   ],
 };
 const hash = (...xs: (string | number)[]) => {
@@ -125,20 +126,20 @@ export function loyaltyPush(g: GState, f: Rival, sys: string, capH = capitalHops
   const gar = garrisonOf(g, sys);
   const law = s.law;
   add(LAW_INFO[law].loy, 'ley');
-  if (law === 'mano_dura') add(gar >= 2 ? 1 : -1, gar >= 2 ? 'mano dura con guarnición' : 'mano dura sin guarnición');
-  else add(gar >= 2 ? 0.5 : gar === 0 ? -1 : 0, gar === 0 ? 'sin guarnición' : 'guarnición');
+  if (law === 'mano_dura') add(gar >= 2 ? 1 : -1, gar >= 2 ? Lx('mano dura con guarnición', 'iron fist with garrison') : Lx('mano dura sin guarnición', 'iron fist without garrison'));
+  else add(gar >= 2 ? 0.5 : gar === 0 ? -1 : 0, gar === 0 ? Lx('sin guarnición', 'no garrison') : Lx('guarnición', 'garrison'));
   const far = capH.get(sys) ?? 9;
-  if (far > 6) add(-0.5, 'lejos de la capital');
-  if (s.broke) add(-1, 'sin fondos');
+  if (far > 6) add(-0.5, Lx('lejos de la capital', 'far from the capital'));
+  if (s.broke) add(-1, Lx('sin fondos', 'no funds'));
   // contagio anarquista: junto a tus mundos, más cuanto mayor es tu Respeto
   const anarchy = nbrs(g, sys).filter((n) => ownerOf(g, n) === 'anarquia').length;
   const immune = law === 'propaganda' || (law === 'mano_dura' && gar >= 3);
   if (anarchy && !immune) add(-(1 + (pol(g).respect >= 60 ? 1 : 0) + (anarchy >= 2 ? 0.5 : 0)), 'ideas anarquistas');
   // los orkos son leales mientras haya pelea
   if (f === 'orkos') add(!atPeace(f, g) ? 1 : 0, 'pelea');
-  if (hasTec(g, f, 'administracion')) add(0.5, 'administración');
+  if (hasTec(g, f, 'administracion')) add(0.5, Lx('administración', 'administration'));
   const t = personaOf(g, f).t;
-  add(Math.round((t.honor - 50) / 50) / 2, 'carácter del caudillo');
+  add(Math.round((t.honor - 50) / 50) / 2, Lx('carácter del caudillo', 'warlord\'s character'));
   return { total: v, why };
 }
 
@@ -160,10 +161,10 @@ export function govTurn(g: GState, f: Rival, vis: Set<string>, broke: boolean, p
     const seen = vis.has(sys);
     if (gv.rebel === undefined && gv.loyalty < REBEL_AT) {
       gv.rebel = g.turn;
-      push(`🔥 Rebelión en ${nm}: ${gv.name} se subleva contra ${L} (lealtad ${Math.round(gv.loyalty)}).`, seen);
+      push(Lx(`🔥 Rebelión en ${nm}: ${gv.name} se subleva contra ${L} (lealtad ${Math.round(gv.loyalty)}).`, `🔥 Rebellion at ${nm}: ${gv.name} rises up against ${L} (loyalty ${Math.round(gv.loyalty)}).`), seen);
     } else if (gv.rebel !== undefined && gv.loyalty >= REBEL_END) {
       gv.rebel = undefined;
-      push(`🕊 La rebelión de ${nm} se apaga: ${gv.name} vuelve a obedecer a ${L}.`, seen);
+      push(Lx(`🕊 La rebelión de ${nm} se apaga: ${gv.name} vuelve a obedecer a ${L}.`, `🕊 The rebellion at ${nm} dies down: ${gv.name} obeys ${L} again.`), seen);
     } else if (gv.rebel !== undefined && g.turn - gv.rebel >= REBEL_MAX) {
       const toYou = nbrs(g, sys).some((n) => ownerOf(g, n) === 'anarquia');
       g.owner[sys] = 'libre';
@@ -171,8 +172,8 @@ export function govTurn(g: GState, f: Rival, vis: Set<string>, broke: boolean, p
       if (seen || g.explored.includes(sys)) g.known[sys] = 'libre';
       delete s.gov[sys];
       const text = toYou
-        ? `⛓ ${nm} se independiza de ${L} tras ${REBEL_MAX} turnos de rebelión. Los rebeldes miran a tus mundos y te abren las puertas: queda libre y sin guarnición.`
-        : `⛓ ${nm} se independiza de ${L} tras ${REBEL_MAX} turnos de rebelión.`;
+        ? Lx(`⛓ ${nm} se independiza de ${L} tras ${REBEL_MAX} turnos de rebelión. Los rebeldes miran a tus mundos y te abren las puertas: queda libre y sin guarnición.`, `⛓ ${nm} breaks away from ${L} after ${REBEL_MAX} turns of rebellion. The rebels look to your worlds and open their gates to you: it is left free and ungarrisoned.`)
+        : Lx(`⛓ ${nm} se independiza de ${L} tras ${REBEL_MAX} turnos de rebelión.`, `⛓ ${nm} breaks away from ${L} after ${REBEL_MAX} turns of rebellion.`);
       push(text, true);
       log(g, 'imperio', text);
     }
@@ -210,7 +211,7 @@ export function govMenu(g: GState, f: Rival): GovAct[] {
             : law === 'mano_dura'
               ? t.paranoia / 40 + (rebels.length ? 0.8 : 0) - 0.5
               : govs.filter(([id]) => nbrs(g, id).some((n) => ownerOf(g, n) === 'anarquia')).length / 4;
-      out.push({ id: `ley:${law}`, kind: 'ley', law, u: 6, text: `decretar «${LAW_NAME[f][law]}» (${LAW_INFO[law].text}) en lugar de «${LAW_NAME[f][s.law]}»`, score: 0.6 + want });
+      out.push({ id: `ley:${law}`, kind: 'ley', law, u: 6, text: Lx(`decretar «${LAW_NAME[f][law]}» (${LAW_INFO[law].text}) en lugar de «${LAW_NAME[f][s.law]}»`, `decree «${LAW_NAME[f][law]}» (${LAW_INFO[law].text}) instead of «${LAW_NAME[f][s.law]}»`), score: 0.6 + want });
     }
   // aplacar con oro a los más desleales
   govs
@@ -223,7 +224,7 @@ export function govMenu(g: GState, f: Rival): GovAct[] {
         kind: 'calmar',
         target: id,
         u: 8,
-        text: `${v.rebel !== undefined ? 'aplacar la rebelión de' : 'comprar la lealtad de'} ${v.name} en ${gal.byId[id].name} (lealtad ${Math.round(v.loyalty)}; +20)`,
+        text: Lx(`${v.rebel !== undefined ? 'aplacar la rebelión de' : 'comprar la lealtad de'} ${v.name} en ${gal.byId[id].name} (lealtad ${Math.round(v.loyalty)}; +20)`, `${v.rebel !== undefined ? 'appease the rebellion of' : 'buy the loyalty of'} ${v.name} at ${gal.byId[id].name} (loyalty ${Math.round(v.loyalty)}; +20)`),
         score: (v.rebel !== undefined ? 3 + (g.turn - v.rebel) / 3 : 1.2) + (40 - v.loyalty) / 20 + gal.byId[id].wealth / 100,
       }),
     );
@@ -236,7 +237,7 @@ export function govMenu(g: GState, f: Rival): GovAct[] {
         kind: 'aplastar',
         target: id,
         u: 5,
-        text: `aplastar la rebelión de ${gal.byId[id].name} a sangre y fuego (−1 de guarnición${s.law === 'mano_dura' ? '' : '; el resto de gobernadores se asusta: −3'})`,
+        text: Lx(`aplastar la rebelión de ${gal.byId[id].name} a sangre y fuego (−1 de guarnición${s.law === 'mano_dura' ? '' : '; el resto de gobernadores se asusta: −3'})`, `crush the rebellion at ${gal.byId[id].name} with fire and sword (−1 garrison${s.law === 'mano_dura' ? '' : '; the other governors get scared: −3'})`),
         score: 2.5 + t.agresion / 40 + t.paranoia / 60 + (g.turn - v.rebel!) / 3,
       });
   }
@@ -251,7 +252,7 @@ export function govMenu(g: GState, f: Rival): GovAct[] {
         kind: 'nombrar',
         target: id,
         u: 5,
-        text: `relevar a ${v.name} en ${gal.byId[id].name} (lealtad ${Math.round(v.loyalty)}) por alguien de confianza (50)`,
+        text: Lx(`relevar a ${v.name} en ${gal.byId[id].name} (lealtad ${Math.round(v.loyalty)}) por alguien de confianza (50)`, `replace ${v.name} at ${gal.byId[id].name} (loyalty ${Math.round(v.loyalty)}) with someone trustworthy (50)`),
         score: 1.3 + t.paranoia / 50,
       }),
     );
@@ -272,7 +273,7 @@ export function govApply(g: GState, f: Rival, a: GovAct): string | null {
       if (!gv) return null;
       gv.loyalty = Math.min(100, gv.loyalty + 20);
       if (gv.rebel !== undefined && gv.loyalty >= REBEL_END) gv.rebel = undefined;
-      return `🪙 ${L} compra la lealtad de ${gv.name} en ${gal.byId[a.target!].name}.`;
+      return Lx(`🪙 ${L} compra la lealtad de ${gv.name} en ${gal.byId[a.target!].name}.`, `🪙 ${L} buys the loyalty of ${gv.name} at ${gal.byId[a.target!].name}.`);
     case 'aplastar': {
       if (!gv || gv.rebel === undefined) return null;
       const id = a.target!;
@@ -280,12 +281,12 @@ export function govApply(g: GState, f: Rival, a: GovAct): string | null {
       gv.loyalty = 40;
       g.garrison[id] = Math.max(0, garrisonOf(g, id) - 1);
       if (s.law !== 'mano_dura') for (const o of Object.values(s.gov)) if (o !== gv) o.loyalty = Math.max(0, o.loyalty - 3);
-      return `⚔ ${L} aplasta a sangre y fuego la rebelión de ${gal.byId[id].name}.`;
+      return Lx(`⚔ ${L} aplasta a sangre y fuego la rebelión de ${gal.byId[id].name}.`, `⚔ ${L} crushes the rebellion at ${gal.byId[id].name} with fire and sword.`);
     }
     case 'nombrar':
       if (!gv) return null;
       s.gov[a.target!] = newGov(g, f, a.target! + '·', 50);
-      return `🏛 ${L} releva a ${gv.name} en ${gal.byId[a.target!].name}: ahora manda ${s.gov[a.target!].name}.`;
+      return Lx(`🏛 ${L} releva a ${gv.name} en ${gal.byId[a.target!].name}: ahora manda ${s.gov[a.target!].name}.`, `🏛 ${L} replaces ${gv.name} at ${gal.byId[a.target!].name}: ${s.gov[a.target!].name} is now in charge.`);
   }
 }
 export function govSnapshot(g: GState, f: Rival) {
@@ -296,12 +297,12 @@ export function govSnapshot(g: GState, f: Rival) {
     ley_vigente: `${LAW_NAME[f][s.law]}: ${LAW_INFO[s.law].text}`,
     turnos_para_poder_cambiar_de_ley: Math.max(0, LAW_GAP - (g.turn - s.lawSince)),
     lealtad_media: govs.length ? Math.round(govs.reduce((a, [, v]) => a + v.loyalty, 0) / govs.length) : 0,
-    rebeliones: govs.filter(([, v]) => v.rebel !== undefined).map(([id, v]) => `${gal.byId[id].name} (${v.name}, ${g.turn - v.rebel!}/${REBEL_MAX} turnos para independizarse)`),
+    rebeliones: govs.filter(([, v]) => v.rebel !== undefined).map(([id, v]) => Lx(`${gal.byId[id].name} (${v.name}, ${g.turn - v.rebel!}/${REBEL_MAX} turnos para independizarse)`, `${gal.byId[id].name} (${v.name}, ${g.turn - v.rebel!}/${REBEL_MAX} turns to independence)`)),
     gobernadores_desleales: govs
       .filter(([, v]) => v.rebel === undefined && v.loyalty < 35)
       .sort((a, b) => a[1].loyalty - b[1].loyalty)
       .slice(0, 6)
-      .map(([id, v]) => `${v.name} en ${gal.byId[id].name}: lealtad ${Math.round(v.loyalty)}`),
+      .map(([id, v]) => Lx(`${v.name} en ${gal.byId[id].name}: lealtad ${Math.round(v.loyalty)}`, `${v.name} at ${gal.byId[id].name}: loyalty ${Math.round(v.loyalty)}`)),
   };
 }
 /** Lo que sabe tu Inteligencia de su gobierno: todo si tienes espía en su territorio; si no, lo que ves. */

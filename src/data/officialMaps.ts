@@ -14,6 +14,7 @@
 //    tu zona; por eso estos dos mapas se ven como la imagen en espejo del oficial.
 import { DeploymentMapType, ObjectiveMarker, RuinWallStyle, TerrainZone } from '../types/warhammer';
 import { CRUSADE_MAPS, isCrusadeMap } from './crusadeMaps';
+import { L } from '../i18n';
 
 type Corner = 'L_TOP_LEFT' | 'L_TOP_RIGHT' | 'L_BOTTOM_LEFT' | 'L_BOTTOM_RIGHT';
 
@@ -73,14 +74,14 @@ const rect = (x: number, y: number, w: number, h: number): Pick<Piece, 'c' | 'w'
 
 // ─────────── Hammer and Anvil (assets/mapa_hammer-and-anvil.jpeg) ───────────
 const HA_HOME: Piece = { id: 'r_home_red', name: 'Ruina base roja 12"×6"', ...rect(13, 10.4, 12, 6.6), style: 'L_BOTTOM_LEFT', size: '12x6', los: true };
-const HA_DIAMOND: Piece = { id: 'r_obj_a', name: 'Ruina objetivo 12"×6"', ...rect(32, 19.2, 12, 6.6), style: 'L_BOTTOM_LEFT', size: '12x6', los: true };
-const HA_SMALL: Piece = { id: 'r_small_a', name: 'Ruina pequeña 6"×4"', ...rect(0, 19.6, 6.4, 4.4), style: 'L_TOP_LEFT', size: '6x4' };
+const HA_DIAMOND: Piece = { id: 'r_obj_a', name: L('Ruina objetivo 12"×6"', 'Objective ruin 12"×6"'), ...rect(32, 19.2, 12, 6.6), style: 'L_BOTTOM_LEFT', size: '12x6', los: true };
+const HA_SMALL: Piece = { id: 'r_small_a', name: L('Ruina pequeña 6"×4"', 'Small ruin 6"×4"'), ...rect(0, 19.6, 6.4, 4.4), style: 'L_TOP_LEFT', size: '6x4' };
 const HA_CONT: Piece = { id: 'c_a', name: 'Contenedores', ...rect(6.2, 23.6, 4, 6.2), style: 'CONTAINER', size: '6x4', los: true };
 const HA_BAR: Piece = { id: 'b_long_a', name: 'Barricada 10"', ...rect(27, 12.2, 10, 2.5), style: 'BAR_H', size: '10x3' };
 const HA_WALL: Piece = { id: 'w_a', name: 'Muro 7"', ...rect(4.8, 9.7, 2.3, 7.4), style: 'BAR_V', size: '10x3', los: true };
 const HA_BAR_S: Piece = { id: 'b_short_a', name: 'Barricada 6"', ...rect(7, 17, 6, 2.2), style: 'BAR_H', size: '6x4' };
 const HA_RED: Obj = { id: 'obj_home', label: 'Base Aliada', p: [19, 12.6], kind: 'HOME_RED', linked: 'r_home_red' };
-const HA_DIA: Obj = { id: 'obj_diamond_a', label: 'Objetivo Flanco', p: [37.7, 22.3], kind: 'DIAMOND', linked: 'r_obj_a' };
+const HA_DIA: Obj = { id: 'obj_diamond_a', label: L('Objetivo Flanco', 'Flank Objective'), p: [37.7, 22.3], kind: 'DIAMOND', linked: 'r_obj_a' };
 
 const HAMMER_AND_ANVIL: PortraitMap = {
   orient: 'ccw',
@@ -88,10 +89,10 @@ const HAMMER_AND_ANVIL: PortraitMap = {
     HA_HOME,
     twin(HA_HOME, 'r_home_blue', 'Ruina base azul 12"×6"'),
     HA_DIAMOND,
-    twin(HA_DIAMOND, 'r_obj_b', 'Ruina objetivo 12"×6"'),
+    twin(HA_DIAMOND, 'r_obj_b', L('Ruina objetivo 12"×6"', 'Objective ruin 12"×6"')),
     { id: 'r_center', name: 'Ruina central', c: [22, 30], w: 11.6, h: 10.4, style: 'L_TOP_LEFT', size: '10x10', los: true, split: true },
     HA_SMALL,
-    twin(HA_SMALL, 'r_small_b', 'Ruina pequeña 6"×4"'),
+    twin(HA_SMALL, 'r_small_b', L('Ruina pequeña 6"×4"', 'Small ruin 6"×4"')),
     HA_CONT,
     twin(HA_CONT, 'c_b', 'Contenedores'),
     HA_BAR,
@@ -103,23 +104,23 @@ const HAMMER_AND_ANVIL: PortraitMap = {
   ],
   objectives: [
     HA_RED,
-    twinObj(HA_RED, 'obj_enemy', 'Base Enemiga', 'HOME_BLUE', 'r_home_blue'),
+    twinObj(HA_RED, 'obj_enemy', L('Base Enemiga', 'Enemy Base'), 'HOME_BLUE', 'r_home_blue'),
     { id: 'obj_center', label: 'Nexo Central', p: [22, 30], kind: 'CENTER', linked: 'r_center' },
     HA_DIA,
-    twinObj(HA_DIA, 'obj_diamond_b', 'Objetivo Flanco', 'DIAMOND', 'r_obj_b'),
+    twinObj(HA_DIA, 'obj_diamond_b', L('Objetivo Flanco', 'Flank Objective'), 'DIAMOND', 'r_obj_b'),
   ],
 };
 
 // ─────────── Search and Destroy (assets/mapa_search-and-destroy.jpeg) ───────────
 const SD_HOME: Piece = { id: 'r_home_red', name: 'Ruina base roja 12"×6"', ...rect(5, 5, 7, 11.5), style: 'L_BOTTOM_RIGHT', size: '12x6', los: true };
-const SD_DIAMOND: Piece = { id: 'r_obj_a', name: 'Ruina objetivo 12"×6"', ...rect(28, 7, 12, 6.8), style: 'L_BOTTOM_LEFT', size: '12x6', los: true };
+const SD_DIAMOND: Piece = { id: 'r_obj_a', name: L('Ruina objetivo 12"×6"', 'Objective ruin 12"×6"'), ...rect(28, 7, 12, 6.8), style: 'L_BOTTOM_LEFT', size: '12x6', los: true };
 const SD_CONT: Piece = { id: 'c_a', name: 'Contenedores', ...rect(16, 15.1, 6.2, 3.9), style: 'CONTAINER', size: '6x4', los: true };
 const SD_BAR: Piece = { id: 'b_short_a', name: 'Barricada 6"', ...rect(22.1, 9.1, 1.9, 5.6), style: 'BAR_V', size: '6x4' };
 const SD_WALL: Piece = { id: 'w_a', name: 'Muro 7"', ...rect(10.2, 18.7, 1.9, 7.5), style: 'BAR_V', size: '10x3', los: true };
-const SD_SMALL: Piece = { id: 'r_small_a', name: 'Ruina pequeña 6"×4"', ...rect(4.1, 26, 6, 4), style: 'L_TOP_LEFT', size: '6x4' };
-const SD_ANGLED: Piece = { id: 'b_long_a', name: 'Barricada 10" en diagonal', c: [34.6, 23.4], w: 10.5, h: 2.6, a: -42, style: 'BAR_H', size: '10x3' };
+const SD_SMALL: Piece = { id: 'r_small_a', name: L('Ruina pequeña 6"×4"', 'Small ruin 6"×4"'), ...rect(4.1, 26, 6, 4), style: 'L_TOP_LEFT', size: '6x4' };
+const SD_ANGLED: Piece = { id: 'b_long_a', name: L('Barricada 10" en diagonal', '10" diagonal barricade'), c: [34.6, 23.4], w: 10.5, h: 2.6, a: -42, style: 'BAR_H', size: '10x3' };
 const SD_RED: Obj = { id: 'obj_home', label: 'Base Aliada', p: [8.5, 9.6], kind: 'HOME_RED', linked: 'r_home_red' };
-const SD_DIA: Obj = { id: 'obj_diamond_a', label: 'Objetivo Flanco', p: [34.4, 10], kind: 'DIAMOND', linked: 'r_obj_a' };
+const SD_DIA: Obj = { id: 'obj_diamond_a', label: L('Objetivo Flanco', 'Flank Objective'), p: [34.4, 10], kind: 'DIAMOND', linked: 'r_obj_a' };
 
 const SEARCH_AND_DESTROY: PortraitMap = {
   orient: 'mirror',
@@ -127,7 +128,7 @@ const SEARCH_AND_DESTROY: PortraitMap = {
     SD_HOME,
     twin(SD_HOME, 'r_home_blue', 'Ruina base azul 12"×6"'),
     SD_DIAMOND,
-    twin(SD_DIAMOND, 'r_obj_b', 'Ruina objetivo 12"×6"'),
+    twin(SD_DIAMOND, 'r_obj_b', L('Ruina objetivo 12"×6"', 'Objective ruin 12"×6"')),
     { id: 'r_center', name: 'Ruina central', c: [22, 30], w: 10, h: 11.5, style: 'L_TOP_LEFT', size: '10x10', los: true, split: true },
     SD_CONT,
     twin(SD_CONT, 'c_b', 'Contenedores'),
@@ -136,22 +137,22 @@ const SEARCH_AND_DESTROY: PortraitMap = {
     SD_WALL,
     twin(SD_WALL, 'w_b', 'Muro 7"'),
     SD_SMALL,
-    twin(SD_SMALL, 'r_small_b', 'Ruina pequeña 6"×4"'),
+    twin(SD_SMALL, 'r_small_b', L('Ruina pequeña 6"×4"', 'Small ruin 6"×4"')),
     SD_ANGLED,
-    twin(SD_ANGLED, 'b_long_b', 'Barricada 10" en diagonal'),
+    twin(SD_ANGLED, 'b_long_b', L('Barricada 10" en diagonal', '10" diagonal barricade')),
   ],
   objectives: [
     SD_RED,
-    twinObj(SD_RED, 'obj_enemy', 'Base Enemiga', 'HOME_BLUE', 'r_home_blue'),
+    twinObj(SD_RED, 'obj_enemy', L('Base Enemiga', 'Enemy Base'), 'HOME_BLUE', 'r_home_blue'),
     { id: 'obj_center', label: 'Nexo Central', p: [22, 30], kind: 'CENTER', linked: 'r_center' },
     SD_DIA,
-    twinObj(SD_DIA, 'obj_diamond_b', 'Objetivo Flanco', 'DIAMOND', 'r_obj_b'),
+    twinObj(SD_DIA, 'obj_diamond_b', L('Objetivo Flanco', 'Flank Objective'), 'DIAMOND', 'r_obj_b'),
   ],
 };
 
 // ─────────── Dawn of War (assets/mapa_dawn-of-war.jpeg) ───────────
 const DW_HOME: Piece = { id: 'r_home_red', name: 'Ruina base roja 12"×6"', ...rect(3, 16, 7, 11.5), style: 'L_BOTTOM_RIGHT', size: '12x6', los: true };
-const DW_DIAMOND: Piece = { id: 'r_obj_a', name: 'Ruina objetivo 12"×6"', ...rect(23, 4, 7, 11.5), style: 'L_TOP_LEFT', size: '12x6', los: true };
+const DW_DIAMOND: Piece = { id: 'r_obj_a', name: L('Ruina objetivo 12"×6"', 'Objective ruin 12"×6"'), ...rect(23, 4, 7, 11.5), style: 'L_TOP_LEFT', size: '12x6', los: true };
 const DW_CENTER: Piece = {
   id: 'r_center_a',
   name: 'Ruina central (trapecio)',
@@ -169,13 +170,13 @@ const DW_CENTER: Piece = {
     [15.9, 26.7],
   ],
 };
-const DW_BAR: Piece = { id: 'b_short_a', name: 'Barricada 6" en diagonal', c: [15.4, 7.9], w: 6, h: 2, a: 50, style: 'BAR_H', size: '6x4' };
+const DW_BAR: Piece = { id: 'b_short_a', name: L('Barricada 6" en diagonal', '6" diagonal barricade'), c: [15.4, 7.9], w: 6, h: 2, a: 50, style: 'BAR_H', size: '6x4' };
 const DW_CONT: Piece = { id: 'c_a', name: 'Contenedores', c: [14.75, 13.4], w: 6, h: 4, a: -36, style: 'CONTAINER', size: '6x4', los: true };
-const DW_SMALL: Piece = { id: 'r_small_a', name: 'Ruina pequeña 6"×4"', c: [37.7, 8.5], w: 6, h: 4, a: -50, style: 'L_TOP_RIGHT', size: '6x4' };
+const DW_SMALL: Piece = { id: 'r_small_a', name: L('Ruina pequeña 6"×4"', 'Small ruin 6"×4"'), c: [37.7, 8.5], w: 6, h: 4, a: -50, style: 'L_TOP_RIGHT', size: '6x4' };
 const DW_WALL: Piece = { id: 'w_a', name: 'Muro 7"', c: [37.35, 15.8], w: 7.6, h: 1.8, a: 64, style: 'BAR_H', size: '10x3', los: true };
-const DW_LONG: Piece = { id: 'b_long_a', name: 'Barricada 9" en diagonal', c: [34.6, 26.05], w: 9, h: 2.2, a: -58, style: 'BAR_H', size: '10x3' };
+const DW_LONG: Piece = { id: 'b_long_a', name: L('Barricada 9" en diagonal', '9" diagonal barricade'), c: [34.6, 26.05], w: 9, h: 2.2, a: -58, style: 'BAR_H', size: '10x3' };
 const DW_RED: Obj = { id: 'obj_home', label: 'Base Aliada', p: [6.1, 22], kind: 'HOME_RED', linked: 'r_home_red' };
-const DW_DIA: Obj = { id: 'obj_diamond_a', label: 'Objetivo Flanco', p: [26.1, 11.1], kind: 'DIAMOND', linked: 'r_obj_a' };
+const DW_DIA: Obj = { id: 'obj_diamond_a', label: L('Objetivo Flanco', 'Flank Objective'), p: [26.1, 11.1], kind: 'DIAMOND', linked: 'r_obj_a' };
 const DW_MID: Obj = { id: 'obj_center_a', label: 'Nexo Central A', p: [21.6, 25.4], kind: 'CENTER', linked: 'r_center_a' };
 
 const DAWN_OF_WAR: PortraitMap = {
@@ -184,25 +185,25 @@ const DAWN_OF_WAR: PortraitMap = {
     DW_HOME,
     twin(DW_HOME, 'r_home_blue', 'Ruina base azul 12"×6"'),
     DW_DIAMOND,
-    twin(DW_DIAMOND, 'r_obj_b', 'Ruina objetivo 12"×6"'),
+    twin(DW_DIAMOND, 'r_obj_b', L('Ruina objetivo 12"×6"', 'Objective ruin 12"×6"')),
     DW_CENTER,
     twin(DW_CENTER, 'r_center_b', 'Ruina central (trapecio)'),
     DW_BAR,
-    twin(DW_BAR, 'b_short_b', 'Barricada 6" en diagonal'),
+    twin(DW_BAR, 'b_short_b', L('Barricada 6" en diagonal', '6" diagonal barricade')),
     DW_CONT,
     twin(DW_CONT, 'c_b', 'Contenedores'),
     DW_SMALL,
-    twin(DW_SMALL, 'r_small_b', 'Ruina pequeña 6"×4"'),
+    twin(DW_SMALL, 'r_small_b', L('Ruina pequeña 6"×4"', 'Small ruin 6"×4"')),
     DW_WALL,
     twin(DW_WALL, 'w_b', 'Muro 7"'),
     DW_LONG,
-    twin(DW_LONG, 'b_long_b', 'Barricada 9" en diagonal'),
+    twin(DW_LONG, 'b_long_b', L('Barricada 9" en diagonal', '9" diagonal barricade')),
   ],
   objectives: [
     DW_RED,
-    twinObj(DW_RED, 'obj_enemy', 'Base Enemiga', 'HOME_BLUE', 'r_home_blue'),
+    twinObj(DW_RED, 'obj_enemy', L('Base Enemiga', 'Enemy Base'), 'HOME_BLUE', 'r_home_blue'),
     DW_DIA,
-    twinObj(DW_DIA, 'obj_diamond_b', 'Objetivo Flanco', 'DIAMOND', 'r_obj_b'),
+    twinObj(DW_DIA, 'obj_diamond_b', L('Objetivo Flanco', 'Flank Objective'), 'DIAMOND', 'r_obj_b'),
     DW_MID,
     twinObj(DW_MID, 'obj_center_b', 'Nexo Central B', 'CENTER', 'r_center_b'),
   ],
@@ -210,7 +211,7 @@ const DAWN_OF_WAR: PortraitMap = {
 
 // ─────────── Crucible of Battle (assets/mapa_crucible-of-battle.jpeg) ───────────
 const CB_HOME: Piece = { id: 'r_home_red', name: 'Ruina base roja 12"×6"', ...rect(5, 5, 12, 7), style: 'L_BOTTOM_RIGHT', size: '12x6', los: true };
-const CB_DIAMOND: Piece = { id: 'r_obj_a', name: 'Ruina objetivo 12"×6"', c: [34.1, 15.1], w: 11.5, h: 6.8, a: -34, style: 'L_TOP_RIGHT', size: '12x6', los: true };
+const CB_DIAMOND: Piece = { id: 'r_obj_a', name: L('Ruina objetivo 12"×6"', 'Objective ruin 12"×6"'), c: [34.1, 15.1], w: 11.5, h: 6.8, a: -34, style: 'L_TOP_RIGHT', size: '12x6', los: true };
 const CB_CENTER: Piece = {
   id: 'r_center_a',
   name: 'Ruina central (trapecio)',
@@ -228,13 +229,13 @@ const CB_CENTER: Piece = {
     [14.2, 26.9],
   ],
 };
-const CB_BAR: Piece = { id: 'b_long_a', name: 'Barricada 10" en diagonal', c: [23.8, 10.75], w: 11, h: 2.6, a: -33, style: 'BAR_H', size: '10x3' };
+const CB_BAR: Piece = { id: 'b_long_a', name: L('Barricada 10" en diagonal', '10" diagonal barricade'), c: [23.8, 10.75], w: 11, h: 2.6, a: -33, style: 'BAR_H', size: '10x3' };
 const CB_WALL: Piece = { id: 'w_a', name: 'Muro 7"', c: [14.2, 18.8], w: 7.5, h: 1.8, a: -40, style: 'BAR_H', size: '10x3', los: true };
-const CB_SMALL: Piece = { id: 'r_small_a', name: 'Ruina pequeña 6"×4"', c: [8.3, 21.9], w: 6, h: 4, a: -38, style: 'L_BOTTOM_LEFT', size: '6x4' };
+const CB_SMALL: Piece = { id: 'r_small_a', name: L('Ruina pequeña 6"×4"', 'Small ruin 6"×4"'), c: [8.3, 21.9], w: 6, h: 4, a: -38, style: 'L_BOTTOM_LEFT', size: '6x4' };
 const CB_BAR_S: Piece = { id: 'b_short_a', name: 'Barricada 6"', ...rect(34.1, 24, 6, 2), style: 'BAR_H', size: '6x4' };
 const CB_CONT: Piece = { id: 'c_a', name: 'Contenedores', ...rect(32.1, 26.1, 3.9, 6.1), style: 'CONTAINER', size: '6x4', los: true };
 const CB_RED: Obj = { id: 'obj_home', label: 'Base Aliada', p: [11.2, 8.2], kind: 'HOME_RED', linked: 'r_home_red' };
-const CB_DIA: Obj = { id: 'obj_diamond_a', label: 'Objetivo Flanco', p: [35.2, 14.4], kind: 'DIAMOND', linked: 'r_obj_a' };
+const CB_DIA: Obj = { id: 'obj_diamond_a', label: L('Objetivo Flanco', 'Flank Objective'), p: [35.2, 14.4], kind: 'DIAMOND', linked: 'r_obj_a' };
 const CB_MID: Obj = { id: 'obj_center_a', label: 'Nexo Central A', p: [19.9, 24.7], kind: 'CENTER', linked: 'r_center_a' };
 
 const CRUCIBLE_OF_BATTLE: PortraitMap = {
@@ -243,15 +244,15 @@ const CRUCIBLE_OF_BATTLE: PortraitMap = {
     CB_HOME,
     twin(CB_HOME, 'r_home_blue', 'Ruina base azul 12"×6"'),
     CB_DIAMOND,
-    twin(CB_DIAMOND, 'r_obj_b', 'Ruina objetivo 12"×6"'),
+    twin(CB_DIAMOND, 'r_obj_b', L('Ruina objetivo 12"×6"', 'Objective ruin 12"×6"')),
     CB_CENTER,
     twin(CB_CENTER, 'r_center_b', 'Ruina central (trapecio)'),
     CB_BAR,
-    twin(CB_BAR, 'b_long_b', 'Barricada 10" en diagonal'),
+    twin(CB_BAR, 'b_long_b', L('Barricada 10" en diagonal', '10" diagonal barricade')),
     CB_WALL,
     twin(CB_WALL, 'w_b', 'Muro 7"'),
     CB_SMALL,
-    twin(CB_SMALL, 'r_small_b', 'Ruina pequeña 6"×4"'),
+    twin(CB_SMALL, 'r_small_b', L('Ruina pequeña 6"×4"', 'Small ruin 6"×4"')),
     CB_BAR_S,
     twin(CB_BAR_S, 'b_short_b', 'Barricada 6"'),
     CB_CONT,
@@ -259,9 +260,9 @@ const CRUCIBLE_OF_BATTLE: PortraitMap = {
   ],
   objectives: [
     CB_RED,
-    twinObj(CB_RED, 'obj_enemy', 'Base Enemiga', 'HOME_BLUE', 'r_home_blue'),
+    twinObj(CB_RED, 'obj_enemy', L('Base Enemiga', 'Enemy Base'), 'HOME_BLUE', 'r_home_blue'),
     CB_DIA,
-    twinObj(CB_DIA, 'obj_diamond_b', 'Objetivo Flanco', 'DIAMOND', 'r_obj_b'),
+    twinObj(CB_DIA, 'obj_diamond_b', L('Objetivo Flanco', 'Flank Objective'), 'DIAMOND', 'r_obj_b'),
     CB_MID,
     twinObj(CB_MID, 'obj_center_b', 'Nexo Central B', 'CENTER', 'r_center_b'),
   ],

@@ -17,6 +17,7 @@ import {
   ModelBaseInstance,
   TurnPhase,
 } from '../types/warhammer';
+import { L } from '../i18n';
 
 interface PhaseTransitionModalProps {
   isOpen: boolean;
@@ -44,53 +45,53 @@ const PHASE_META: Record<
   { title: string; subtitle: string; color: string; ruleSummary: string }
 > = {
   DEPLOYMENT: {
-    title: 'Fase de Despliegue Alternado',
-    subtitle: 'Coloca 1 unidad tuya, la IA coloca 1 unidad suya hasta agotarse',
+    title: L('Fase de Despliegue Alternado', 'Alternating Deployment Phase'),
+    subtitle: L('Coloca 1 unidad tuya, la IA coloca 1 unidad suya hasta agotarse', 'Place 1 of your units, the AI places 1 of its own until exhausted'),
     color: 'text-amber-300',
     ruleSummary:
-      'Despliega dentro de tu zona roja marcada en el mapa. Las unidades en Deep Strike esperan al Turno 2+.',
+      L('Despliega dentro de tu zona roja marcada en el mapa. Las unidades en Deep Strike esperan al Turno 2+.', 'Deploy inside your red zone marked on the map. Units in Deep Strike wait until Turn 2+.'),
   },
   SCOUT: {
     title: 'Pre-Batalla · Scouts 6" (Mark of the Hound)',
-    subtitle: 'Movimiento gratuito de vanguardia antes de la Ronda 1',
+    subtitle: L('Movimiento gratuito de vanguardia antes de la Ronda 1', 'Free vanguard move before Round 1'),
     color: 'text-emerald-300',
     ruleSummary:
       'Tu unidad portadora de Mark of the Hound puede adelantarse hasta 6.0" gratuitos antes del primer turno para tomar cobertura u objetivos.',
   },
   COMMAND: {
-    title: 'Fase de Mando',
-    subtitle: '+1 CP para Anarchist Wind · Chequeos de Mando y Primaria',
+    title: L('Fase de Mando', 'Command Phase'),
+    subtitle: L('+1 CP para Anarchist Wind · Chequeos de Mando y Primaria', '+1 CP for the Anarchist Wind · Command and Primary checks'),
     color: 'text-amber-300',
     ruleSummary:
-      'Recibes +1 CP al inicio de la Fase de Mando (¡y otro +1 CP al iniciar la Fase de Mando enemiga!). Tira Despot\'s Claim si lo equipas y puntúa objetivos desde la Ronda 2.',
+      L('Recibes +1 CP al inicio de la Fase de Mando (¡y otro +1 CP al iniciar la Fase de Mando enemiga!). Tira Despot\'s Claim si lo equipas y puntúa objetivos desde la Ronda 2.', 'You receive +1 CP at the start of the Command Phase (and another +1 CP at the start of the enemy Command Phase!). Roll Despot\'s Claim if equipped and score objectives from Round 2.'),
   },
   MOVEMENT: {
-    title: 'Fase de Movimiento',
-    subtitle: 'Movimiento M", Avances (1D6) y Llegada de Deep Strike (Turno 2+)',
+    title: L('Fase de Movimiento', 'Movement Phase'),
+    subtitle: L('Movimiento M", Avances (1D6) y Llegada de Deep Strike (Turno 2+)', 'M" Movement, Advances (1D6) and Deep Strike Arrival (Turn 2+)'),
     color: 'text-sky-300',
     ruleSummary:
-      'Total Mobility [ASSAULT] permite Avanzar y seguir disparando con TODO tu ejército. Possessed (+MoP) suman +1 a Avance. Lord Discordant mueve 20" con Warpcharged Engines (1 CP).',
+      L('Total Mobility [ASSAULT] permite Avanzar y seguir disparando con TODO tu ejército. Possessed (+MoP) suman +1 a Avance. Lord Discordant mueve 20" con Warpcharged Engines (1 CP).', 'Total Mobility [ASSAULT] lets your WHOLE army Advance and keep shooting. Possessed (+MoP) add +1 to the Advance. The Lord Discordant moves 20" with Warpcharged Engines (1 CP).'),
   },
   SHOOTING: {
-    title: 'Fase de Disparo',
+    title: L('Fase de Disparo', 'Shooting Phase'),
     subtitle: 'Fuego completo · [ASSAULT] · Corrupt Machine Spirits · Granadas',
     color: 'text-red-300',
     ruleSummary:
-      'Recuerda +1 FP contra enemigos sobre marcadores de objetivo, Stabilisation Talons de los Havocs contra cobertura (-1 Hit) y Granadas (1 CP) a ≤8" con Legionaries/MoE.',
+      L('Recuerda +1 FP contra enemigos sobre marcadores de objetivo, Stabilisation Talons de los Havocs contra cobertura (-1 Hit) y Granadas (1 CP) a ≤8" con Legionaries/MoE.', 'Remember +1 AP against enemies on objective markers, the Havocs\' Stabilisation Talons against cover (-1 Hit) and Grenades (1 CP) within 8" with Legionaries/MoE.'),
   },
   CHARGE: {
-    title: 'Fase de Carga',
-    subtitle: 'Tiradas 2D6 para trabar a ≤2.0" · Reavers\' Haste',
+    title: L('Fase de Carga', 'Charge Phase'),
+    subtitle: L('Tiradas 2D6 para trabar a ≤2.0" · Reavers\' Haste', '2D6 rolls to engage within 2.0" · Reavers\' Haste'),
     color: 'text-amber-300',
     ruleSummary:
-      'Las unidades que declaran Carga tiran 2D6 (+1 con Daemonkin en Possessed, +1 vs objetivo con Reavers\' Haste). IMPORTANTE: en la Fase de Combate las unidades enemigas supervivientes devolverán el golpe!',
+      L('Las unidades que declaran Carga tiran 2D6 (+1 con Daemonkin en Possessed, +1 vs objetivo con Reavers\' Haste). IMPORTANTE: en la Fase de Combate las unidades enemigas supervivientes devolverán el golpe!', 'Units declaring a Charge roll 2D6 (+1 with Daemonkin on Possessed, +1 vs objective with Reavers\' Haste). IMPORTANT: in the Fight Phase surviving enemy units will strike back!'),
   },
   FIGHT: {
-    title: 'Fase de Combate (Cuerpo a Cuerpo)',
-    subtitle: 'Fights First (Cargas) + Contraataque Enemigo Obligatorio',
+    title: L('Fase de Combate (Cuerpo a Cuerpo)', 'Fight Phase (Melee)'),
+    subtitle: L('Fights First (Cargas) + Contraataque Enemigo Obligatorio', 'Fights First (Charges) + Mandatory Enemy Counter-attack'),
     color: 'text-red-400',
     ruleSummary:
-      'Primero golpean tus unidades que Cargaron este turno. Después de cada combate, cualquier unidad enemiga viva a ≤2.0" DEVUELVE EL GOLPE en tu mismo turno!',
+      L('Primero golpean tus unidades que Cargaron este turno. Después de cada combate, cualquier unidad enemiga viva a ≤2.0" DEVUELVE EL GOLPE en tu mismo turno!', 'Your units that Charged this turn strike first. After each fight, any live enemy unit within 2.0" STRIKES BACK in your own turn!'),
   },
 };
 
@@ -137,7 +138,7 @@ export const PhaseTransitionModal: React.FC<PhaseTransitionModalProps> = ({
 
   const rollBattleshockChecks = () => {
     if (unitsBelowHalf.length === 0) {
-      setBattleshockLog('Ninguna unidad por debajo de la mitad de efectivos: todos superan moral.');
+      setBattleshockLog(L('Ninguna unidad por debajo de la mitad de efectivos: todos superan moral.', 'No unit is Below Half-strength: everyone passes morale.'));
       return;
     }
     const results = unitsBelowHalf.map((u) => {
@@ -156,7 +157,7 @@ export const PhaseTransitionModal: React.FC<PhaseTransitionModalProps> = ({
         <div className="px-5 py-4 bg-[#160B0D] border-b border-white/10 flex items-center justify-between gap-4">
           <div>
             <div className="text-xs font-mono-num text-amber-300 uppercase tracking-wider">
-              Ronda {battleRound} / 5 · Turno Anarchist Wind
+              Ronda {battleRound} {L('/ 5 · Turno Anarchist Wind', '/ 5 · Anarchist Wind Turn')}
             </div>
             <h2 className={`font-display text-2xl font-bold mt-0.5 ${meta.color}`}>
               {meta.title}
@@ -181,8 +182,7 @@ export const PhaseTransitionModal: React.FC<PhaseTransitionModalProps> = ({
             <div className="bg-emerald-950/20 border border-emerald-500/35 rounded-md p-3.5 flex items-center gap-2.5 text-emerald-200">
               <Compass className="w-5 h-5 shrink-0" />
               <span>
-                El portador de <strong>Mark of the Hound</strong> ({ANARCHIST_WIND_UNITS.find((u) => u.id === enhancementHolderId)?.name})
-                tiene su halo de <strong>6.0"</strong> desbloqueado en el tablero.
+                {L('El portador de', 'The bearer of')} <strong>Mark of the Hound</strong> ({ANARCHIST_WIND_UNITS.find((u) => u.id === enhancementHolderId)?.name}{L(') tiene su halo de', ') has its halo of')} <strong>6.0"</strong> {L('desbloqueado en el tablero.', 'unlocked on the board.')}
               </span>
             </div>
           )}
@@ -192,7 +192,7 @@ export const PhaseTransitionModal: React.FC<PhaseTransitionModalProps> = ({
               <div className="bg-amber-950/20 border border-amber-500/35 rounded-md p-3 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-amber-200">
                   <Crown className="w-4 h-4" />
-                  <span>+1 CP recibido al inicio de tu Fase de Mando (Total: {cpRemaining} CP).</span>
+                  <span>{L('+1 CP recibido al inicio de tu Fase de Mando (Total:', '+1 CP received at the start of your Command Phase (Total:')} {cpRemaining} CP).</span>
                 </div>
               </div>
 
@@ -203,7 +203,7 @@ export const PhaseTransitionModal: React.FC<PhaseTransitionModalProps> = ({
                       Despot&apos;s Claim (1D6 · 5+ otorga +1 CP)
                     </strong>
                     <span className="text-slate-400">
-                      +1 al dado si el portador está a ≤12" de la zona enemiga.
+                      {L('+1 al dado si el portador está a ≤12" de la zona enemiga.', '+1 to the die if the bearer is within 12" of the enemy zone.')}
                     </span>
                   </div>
                   <button
@@ -220,12 +220,12 @@ export const PhaseTransitionModal: React.FC<PhaseTransitionModalProps> = ({
               <div className="bg-[#140A0B] border border-white/10 rounded-md p-3 flex items-center justify-between gap-3">
                 <div>
                   <strong className="text-slate-100 block">
-                    Chequeos de Acobardamiento (Battle-shock · L6+)
+                    {L('Chequeos de Acobardamiento (Battle-shock · L6+)', 'Battle-shock Tests (Ld 6+)')}
                   </strong>
                   <span className="text-slate-400">
                     {unitsBelowHalf.length > 0
-                      ? `${unitsBelowHalf.length} unidad(es) bajo la mitad de efectivos requieren 2D6 ≥ 6+.`
-                      : 'Todas tus unidades mantienen >50% de fuerza.'}
+                      ? L(`${unitsBelowHalf.length} unidad(es) bajo la mitad de efectivos requieren 2D6 ≥ 6+.`, `${unitsBelowHalf.length} unit(s) Below Half-strength require 2D6 ≥ 6+.`)
+                      : L('Todas tus unidades mantienen >50% de fuerza.', 'All your units keep >50% strength.')}
                   </span>
                 </div>
                 <button
@@ -248,7 +248,7 @@ export const PhaseTransitionModal: React.FC<PhaseTransitionModalProps> = ({
             <div className="flex flex-col gap-2.5">
               <div className="text-slate-300 font-semibold flex items-center gap-1.5">
                 <Footprints className="w-4 h-4 text-sky-400" />
-                <span>Tiradas Rápidas de Avance (todas tus armas tienen [ASSAULT]):</span>
+                <span>{L('Tiradas Rápidas de Avance (todas tus armas tienen [ASSAULT]):', 'Quick Advance Rolls (all your weapons have [ASSAULT]):')}</span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {onBoardUnits.map((u) => {
@@ -269,7 +269,7 @@ export const PhaseTransitionModal: React.FC<PhaseTransitionModalProps> = ({
                             : st.advanced
                               ? ` +${st.advanceBonusInches}" Avance`
                               : hasDaemonkin
-                                ? ' (+1 Daemonkin al Avanzar)'
+                                ? L(' (+1 Daemonkin al Avanzar)', '(+1 Daemonkin when Advancing)')
                                 : ''}
                         </div>
                       </div>
@@ -301,11 +301,11 @@ export const PhaseTransitionModal: React.FC<PhaseTransitionModalProps> = ({
 
               {reserveUnits.length > 0 && (
                 <div className="bg-amber-950/20 border border-amber-500/35 rounded p-2.5 text-amber-200">
-                  <strong>En Reserva Deep Strike:</strong>{' '}
+                  <strong>{L('En Reserva Deep Strike:', 'In Deep Strike Reserves:')}</strong>{' '}
                   {reserveUnits.map((u) => u.name).join(', ')} —{' '}
                   {battleRound >= 2
-                    ? '¡YA puedes desplegarlas en el mapa a >9.0" de enemigos!'
-                    : 'Se desbloquean en el Turno 2.'}
+                    ? L('¡YA puedes desplegarlas en el mapa a >9.0" de enemigos!', 'You can NOW deploy them on the map >9.0" from enemies!')
+                    : L('Se desbloquean en el Turno 2.', 'They unlock on Turn 2.')}
                 </div>
               )}
             </div>
@@ -315,15 +315,15 @@ export const PhaseTransitionModal: React.FC<PhaseTransitionModalProps> = ({
             <div className="bg-red-950/20 border border-red-500/35 rounded-md p-3 flex flex-col gap-1.5 text-slate-200">
               <div className="font-semibold text-red-300 flex items-center gap-1.5">
                 <Flame className="w-4 h-4" />
-                <span>Lista de Disparo Táctico</span>
+                <span>{L('Lista de Disparo Táctico', 'Tactical Shooting List')}</span>
               </div>
               <p>
-                • El <strong>Lord Discordant</strong> a ≤12" de un VEHICLE dispara automáticamente{' '}
-                <em>Corrupt Machine Spirits</em> y marca <em>Spirit Thief</em>.
+                {L('• El', '• The')} <strong>Lord Discordant</strong> {L('a ≤12" de un VEHICLE dispara automáticamente', 'within 12" of a VEHICLE automatically fires')}{' '}
+                <em>Corrupt Machine Spirits</em> {L('y marca', 'and marks')} <em>Spirit Thief</em>.
               </p>
               <p>
-                • <strong>Legionaries / MoE</strong> a ≤8" pueden usar <strong>Granadas (1 CP)</strong>{' '}
-                para 6D6 Mortales a 4+.
+                • <strong>Legionaries / MoE</strong> {L('a ≤8" pueden usar', 'within 8" can use')} <strong>Granadas (1 CP)</strong>{' '}
+                {L('para 6D6 Mortales a 4+.', 'for 6D6 Mortal Wounds on 4+.')}
               </p>
             </div>
           )}
@@ -333,8 +333,8 @@ export const PhaseTransitionModal: React.FC<PhaseTransitionModalProps> = ({
               <div className="bg-amber-950/25 border border-amber-500/40 rounded p-3 flex items-center gap-2 text-amber-200">
                 <AlertTriangle className="w-4 h-4 shrink-0" />
                 <span>
-                  Recuerda: toda unidad enemiga que sobreviva a tu carga{' '}
-                  <strong>devolverá el golpe en CaC</strong> en esta misma ronda!
+                  {L('Recuerda: toda unidad enemiga que sobreviva a tu carga', 'Remember: every enemy unit that survives your charge')}{' '}
+                  <strong>{L('devolverá el golpe en CaC', 'will strike back in melee')}</strong> {L('en esta misma ronda!', 'this very round!')}
                 </span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -350,10 +350,10 @@ export const PhaseTransitionModal: React.FC<PhaseTransitionModalProps> = ({
                         <div className="font-semibold text-slate-100">{u.name}</div>
                         <div className="text-[11px] font-mono-num text-amber-300">
                           {st.chargeRollTotal > 0
-                            ? `Carga: ${st.chargeRollTotal}"`
+                            ? L(`Carga: ${st.chargeRollTotal}"`, `Charge: ${st.chargeRollTotal}"`)
                             : blocked
-                              ? 'Avanzó (Requiere Reavers Haste)'
-                              : 'Listo para 2D6 Carga'}
+                              ? L('Avanzó (Requiere Reavers Haste)', 'Advanced (Requires Reavers\' Haste)')
+                              : L('Listo para 2D6 Carga', 'Ready for 2D6 Charge')}
                         </div>
                       </div>
                       <button
@@ -366,7 +366,7 @@ export const PhaseTransitionModal: React.FC<PhaseTransitionModalProps> = ({
                         className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] bg-red-600 hover:bg-red-500 disabled:bg-slate-800 disabled:text-slate-500 text-white rounded cursor-pointer"
                       >
                         <Dices className="w-3 h-3" />
-                        <span>{st.chargeRollTotal > 0 ? 'Repetir' : 'Cargar 2D6'}</span>
+                        <span>{st.chargeRollTotal > 0 ? 'Repetir' : L('Cargar 2D6', 'Charge 2D6')}</span>
                       </button>
                     </div>
                   );
@@ -379,19 +379,18 @@ export const PhaseTransitionModal: React.FC<PhaseTransitionModalProps> = ({
             <div className="bg-red-950/25 border border-red-500/40 rounded-md p-3.5 flex flex-col gap-1.5 text-slate-200">
               <div className="font-semibold text-red-300 flex items-center gap-1.5">
                 <Swords className="w-4 h-4" />
-                <span>Secuencia de Combate 11ª Ed. (Con Respuesta Enemiga)</span>
+                <span>{L('Secuencia de Combate 11ª Ed. (Con Respuesta Enemiga)', '11th Ed. Combat Sequence (With Enemy Response)')}</span>
               </div>
               <p>
-                1. Resuelve tus ataques paso a paso (Pacto → Impactar → Herir → Salvaciones) con{' '}
+                {L('1. Resuelve tus ataques paso a paso (Pacto → Impactar → Herir → Salvaciones) con', '1. Resolve your attacks step by step (Pact → Hit → Wound → Saves) with')}{' '}
                 <em>Unholy Bloodshed</em>, <em>Veterans</em> y <em>Trophy Taker</em>.
               </p>
               <p>
-                2. Si quedan enemigos vivos a ≤2.0", se abrirá automáticamente la{' '}
-                <strong>Respuesta Enemiga en CaC</strong> para tirar sus golpes contra tus peanas!
+                {L('2. Si quedan enemigos vivos a ≤2.0", se abrirá automáticamente la', '2. If live enemies remain within 2.0", the')}{' '}
+                <strong>{L('Respuesta Enemiga en CaC', 'Enemy Melee Response')}</strong> {L('para tirar sus golpes contra tus peanas!', 'opens automatically to roll their blows against your bases!')}
               </p>
               <p>
-                3. Al terminar puedes gastar 1 CP en <em>Opportunistic Raiders</em> para mover 6" (o 12"
-                el Lord Discordant).
+                {L('3. Al terminar puedes gastar 1 CP en', '3. When done you can spend 1 CP on')} <em>Opportunistic Raiders</em> {L('para mover 6" (o 12" el Lord Discordant).', 'to move 6" (or 12" the Lord Discordant).')}
               </p>
             </div>
           )}
@@ -411,7 +410,7 @@ export const PhaseTransitionModal: React.FC<PhaseTransitionModalProps> = ({
             className="inline-flex items-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-500 text-white text-xs font-semibold rounded-md cursor-pointer"
           >
             <Zap className="w-3.5 h-3.5" />
-            <span>Entrar en {meta.title}</span>
+            <span>{L('Entrar en', 'Enter')} {meta.title}</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>

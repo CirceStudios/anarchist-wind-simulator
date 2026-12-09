@@ -3,6 +3,7 @@ import { Download, History, Trash2 } from 'lucide-react';
 import { TRAINING_SCENARIOS } from '../data/scenarios';
 import { SimulationHistoryEntry } from '../types/warhammer';
 import { exportHistoryAsCsv } from '../utils/historyStorage';
+import { L } from '../i18n';
 
 interface HistoryViewProps {
   entries: SimulationHistoryEntry[];
@@ -68,11 +69,10 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
       <div className="bg-[#1C0E10] border border-white/10 rounded-lg p-5 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-display text-3xl font-bold tracking-wide text-slate-100">
-            Historial de Simulaciones
+            {L('Historial de Simulaciones', 'Simulation History')}
           </h1>
           <p className="text-sm text-slate-400 mt-1">
-            Registro automático en el navegador con estadísticas de heridas reales,
-            bajas de monigotes y comparación frente a la media teórica.
+            {L('Registro automático en el navegador con estadísticas de heridas reales, bajas de monigotes y comparación frente a la media teórica.', 'Automatic in-browser log with real wound stats, model casualties and comparison with the theoretical average.')}
           </p>
         </div>
 
@@ -82,7 +82,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
             onChange={(e) => setScenarioFilter(e.target.value)}
             className="bg-[#140A0B] border border-white/15 rounded-md px-3 py-2 text-xs text-slate-100"
           >
-            <option value="ALL">Todos los escenarios ({entries.length})</option>
+            <option value="ALL">{L('Todos los escenarios (', 'All scenarios (')}{entries.length})</option>
             {TRAINING_SCENARIOS.map((sc) => (
               <option key={sc.id} value={sc.id}>
                 #{sc.number} {sc.title}
@@ -107,7 +107,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
             className="inline-flex items-center gap-1.5 px-3 py-2 bg-red-600/15 hover:bg-red-600/30 disabled:opacity-40 border border-red-500/30 rounded-md text-xs font-medium text-red-300 cursor-pointer"
           >
             <Trash2 className="w-3.5 h-3.5" />
-            <span>Limpiar Todo</span>
+            <span>{L('Limpiar Todo', 'Clear All')}</span>
           </button>
         </div>
       </div>
@@ -133,7 +133,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
           </div>
         </div>
         <div className="bg-[#1C0E10] border border-white/10 rounded-lg p-4">
-          <div className="text-xs text-slate-400">Desviación Media vs Esperada</div>
+          <div className="text-xs text-slate-400">{L('Desviación Media vs Esperada', 'Average Deviation vs Expected')}</div>
           <div
             className={`font-mono-num text-2xl font-bold mt-1 ${
               stats.avgLuckDelta >= 0 ? 'text-emerald-400' : 'text-red-400'
@@ -150,11 +150,10 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
         <div className="bg-[#1C0E10] border border-white/10 rounded-lg p-12 text-center flex flex-col items-center gap-2">
           <History className="w-8 h-8 text-slate-500" />
           <h3 className="font-display text-xl font-semibold text-slate-200">
-            Aún no hay simulaciones registradas
+            {L('Aún no hay simulaciones registradas', 'No simulations recorded yet')}
           </h3>
           <p className="text-xs text-slate-400 max-w-md">
-            Completa una secuencia de combate en el Campo Táctico para que sus
-            estadísticas de heridas, bajas y eficiencia se guarden automáticamente aquí.
+            {L('Completa una secuencia de combate en el Campo Táctico para que sus estadísticas de heridas, bajas y eficiencia se guarden automáticamente aquí.', 'Complete a combat sequence on the Tactical Field so its wound, casualty and efficiency stats are saved here automatically.')}
           </p>
         </div>
       ) : (
@@ -164,9 +163,9 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
               <thead className="bg-[#160B0D] text-slate-400 border-b border-white/10">
                 <tr>
                   <th className="py-3 px-4 font-medium">Hora</th>
-                  <th className="py-3 px-4 font-medium">Escenario / Objetivo</th>
-                  <th className="py-3 px-4 font-medium">Atacante y Formación</th>
-                  <th className="py-3 px-4 font-medium">Fase / Pacto</th>
+                  <th className="py-3 px-4 font-medium">{L('Escenario / Objetivo', 'Scenario / Target')}</th>
+                  <th className="py-3 px-4 font-medium">{L('Atacante y Formación', 'Attacker and Formation')}</th>
+                  <th className="py-3 px-4 font-medium">{L('Fase / Pacto', 'Phase / Pact')}</th>
                   <th className="py-3 px-4 font-medium text-right font-mono-num">
                     Heridas (Real / Esp.)
                   </th>
@@ -176,7 +175,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                   <th className="py-3 px-4 font-medium text-right font-mono-num">
                     H / 100 pts
                   </th>
-                  <th className="py-3 px-4 font-medium text-right">Acción</th>
+                  <th className="py-3 px-4 font-medium text-right">{L('Acción', 'Action')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/5">
@@ -215,7 +214,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                       <td className="py-3 px-4 text-slate-300 whitespace-nowrap">
                         {item.phase === 'SHOOTING' ? 'Disparo' : 'Combate'} ·{' '}
                         {item.darkPact === 'NONE'
-                          ? 'Sin Pacto'
+                          ? L('Sin Pacto', 'No Pact')
                           : item.darkPact === 'LETHAL_HITS'
                             ? 'Lethal'
                             : 'Sustained'}

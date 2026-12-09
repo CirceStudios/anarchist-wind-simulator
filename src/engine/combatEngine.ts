@@ -30,6 +30,7 @@ import {
   TurnPhase,
   WeaponProfile,
 } from '../types/warhammer';
+import { L } from '../i18n';
 
 export const BOARD_WIDTH_INCHES = 60;
 export const BOARD_HEIGHT_INCHES = 44;
@@ -504,11 +505,11 @@ export function checkGroupCoherency(
   let reason: string | undefined;
   if (!isCoherent) {
     if (!isConnected && brokenSet.size === 0) {
-      reason = 'Unidad dividida en subgrupos desconectados (>2.0").';
+      reason = L('Unidad dividida en subgrupos desconectados (>2.0").', 'Unit split into disconnected subgroups (>2.0").');
     } else if (livingCount >= 7) {
-      reason = `${brokenSet.size} peana(s) sin 2 vecinas a ≤2.0" (regla 7+ minis).`;
+      reason = L(`${brokenSet.size} peana(s) sin 2 vecinas a ≤2.0" (regla 7+ minis).`, `${brokenSet.size} base(s) without 2 neighbours within 2.0" (7+ model rule).`);
     } else {
-      reason = `${brokenSet.size} peana(s) aislada(s) a >2.0" de su unidad.`;
+      reason = L(`${brokenSet.size} peana(s) aislada(s) a >2.0" de su unidad.`, `${brokenSet.size} base(s) isolated >2.0" from their unit.`);
     }
   }
 
@@ -1051,7 +1052,7 @@ export function initCombatResolution(params: {
     leaderDestroyed: false,
     ruleNotes: params.ruleNotes ?? [],
     logLines: [
-      `Combate iniciado (${params.phase === 'SHOOTING' ? 'Fase de Disparo' : 'Fase de Combate'}) · Distancia peana a peana ${params.distanceInches.toFixed(1)}"`,
+      L(`Combate iniciado (${params.phase === 'SHOOTING' ? 'Fase de Disparo' : 'Fase de Combate'}) · Distancia peana a peana ${params.distanceInches.toFixed(1)}"`, `Combat started (${params.phase === 'SHOOTING' ? 'Shooting Phase' : 'Fight Phase'}) · Base-to-base distance ${params.distanceInches.toFixed(1)}"`),
     ],
   };
 }
@@ -1077,7 +1078,7 @@ export function executeDarkPactStep(
     else if (spiritRoll >= 4) mw = 3;
     else if (spiritRoll >= 2) mw = rollD3();
     next.logLines.push(
-      `Corrupt Machine Spirits (1D6=${spiritRoll}): ${mw} Heridas Mortales directas al vehículo.`
+      L(`Corrupt Machine Spirits (1D6=${spiritRoll}): ${mw} Heridas Mortales directas al vehículo.`, `Corrupt Machine Spirits (1D6=${spiritRoll}): ${mw} direct Mortal Wounds to the vehicle.`)
     );
     next.corruptMachineSpiritsMortals = mw;
     next.totalDamageInflicted += mw;
@@ -1103,7 +1104,7 @@ export function executeDarkPactStep(
   if (combat.darkPact === 'NONE') {
     next.darkPactPassed = true;
     next.step = 'DARK_PACT';
-    next.logLines.push('Sin Pacto Oscuro declarado: ataques estándar.');
+    next.logLines.push(L('Sin Pacto Oscuro declarado: ataques estándar.', 'No Dark Pact declared: standard attacks.'));
     return next;
   }
 
@@ -1118,7 +1119,7 @@ export function executeDarkPactStep(
     const r2 = rollD6();
     const newTotal = r1 + r2;
     next.logLines.push(
-      `Pacto Oscuro fallido (${d1}+${d2}=${total} vs L${ldTarget}+) -> Chaos Icon repite: ${r1}+${r2}=${newTotal}`
+      L(`Pacto Oscuro fallido (${d1}+${d2}=${total} vs L${ldTarget}+) -> Chaos Icon repite: ${r1}+${r2}=${newTotal}`, `Dark Pact failed (${d1}+${d2}=${total} vs Ld${ldTarget}+) -> Chaos Icon re-roll: ${r1}+${r2}=${newTotal}`)
     );
     d1 = r1;
     d2 = r2;
@@ -1130,7 +1131,7 @@ export function executeDarkPactStep(
   if (!passed) {
     mwSelf = rollD3();
     next.logLines.push(
-      `Pacto Oscuro (${combat.darkPact === 'LETHAL_HITS' ? 'LETHAL HITS' : 'SUSTAINED HITS 1'}): ${d1}+${d2}=${total} vs L${ldTarget}+ → Fallado (${mwSelf} MW sufridas, bonificación activa).`
+      L(`Pacto Oscuro (${combat.darkPact === 'LETHAL_HITS' ? 'LETHAL HITS' : 'SUSTAINED HITS 1'}): ${d1}+${d2}=${total} vs L${ldTarget}+ → Fallado (${mwSelf} MW sufridas, bonificación activa).`, `Dark Pact (${combat.darkPact === 'LETHAL_HITS' ? 'LETHAL HITS' : 'SUSTAINED HITS 1'}): ${d1}+${d2}=${total} vs Ld${ldTarget}+ → Failed (${mwSelf} MW suffered, bonus active).`)
     );
   } else {
     next.logLines.push(
@@ -1220,9 +1221,9 @@ export function executeHitRollsStep(
 
       const isCrit = raw === 6;
       const tags: string[] = [];
-      if (e.hitModifier < 0) tags.push('Cobertura -1');
+      if (e.hitModifier < 0) tags.push(L('Cobertura -1', 'Cover -1'));
       if (e.weapon.abilities.includes('IGNORES_HIT_MODS') && combat.targetInCover) {
-        tags.push('Ignora Cobertura');
+        tags.push(L('Ignora Cobertura', 'Ignores Cover'));
       }
       if (isCrit && e.hasLethal) {
         tags.push('LETHAL HIT');
@@ -1273,7 +1274,7 @@ export function executeHitRollsStep(
 
   const hitsSuccess = next.hitRolls.filter((h) => h.isSuccess).length;
   next.logLines.push(
-    `Impactar: ${hitsSuccess}/${next.hitRolls.length} impactos (${next.lethalAutoWounds} Letales, ${next.sustainedBonusHits} Sostenidos).`
+    L(`Impactar: ${hitsSuccess}/${next.hitRolls.length} impactos (${next.lethalAutoWounds} Letales, ${next.sustainedBonusHits} Sostenidos).`, `Hit: ${hitsSuccess}/${next.hitRolls.length} hits (${next.lethalAutoWounds} Lethal, ${next.sustainedBonusHits} Sustained).`)
   );
   return next;
 }
@@ -1336,7 +1337,7 @@ export function executeWoundRollsStep(
 
     const isDev = isSuccess && isCrit && entry.hasDevastating;
     const tags: string[] = [];
-    if (entry.woundModifier > 0) tags.push('+1 Herir');
+    if (entry.woundModifier > 0) tags.push(L('+1 Herir', '+1 Wound'));
     if (entry.antiThreshold !== null && isCrit) tags.push(`ANTI ${entry.antiThreshold}+`);
     if (isDev) tags.push('DEVASTATING');
     if (entry.hasPrecision && isSuccess) tags.push('PRECISION');
@@ -1363,7 +1364,7 @@ export function executeWoundRollsStep(
   const totalWounds = next.woundRolls.filter((w) => w.isSuccess).length;
   const totalDev = next.woundRolls.filter((w) => w.isDevastating).length;
   next.logLines.push(
-    `Herir (vs R${enemyTemplate.stats.toughness}): ${totalWounds}/${next.woundRolls.length} heridas (${totalDev} Devastadoras).`
+    L(`Herir (vs R${enemyTemplate.stats.toughness}): ${totalWounds}/${next.woundRolls.length} heridas (${totalDev} Devastadoras).`, `Wound (vs T${enemyTemplate.stats.toughness}): ${totalWounds}/${next.woundRolls.length} wounds (${totalDev} Devastating).`)
   );
   return next;
 }
@@ -1427,7 +1428,7 @@ export function executeSavesAndDamageStep(
             needed: fnpThreshold,
             isCrit: r === 6,
             isSuccess: saved,
-            weaponName: 'No Hay Dolor',
+            weaponName: L('No Hay Dolor', 'Feel No Pain'),
             damageExpr: 1,
             ap: 0,
           });
@@ -1464,7 +1465,7 @@ export function executeSavesAndDamageStep(
             needed: fnpThreshold,
             isCrit: r === 6,
             isSuccess: saved,
-            weaponName: 'No Hay Dolor (Mortal)',
+            weaponName: L('No Hay Dolor (Mortal)', 'Feel No Pain (Mortal)'),
             damageExpr: 1,
             ap: 0,
           });
@@ -1566,7 +1567,7 @@ export function executeSavesAndDamageStep(
 
   const savedCount = next.saveRolls.filter((s) => s.isSuccess).length;
   next.logLines.push(
-    `Salvaciones: ${savedCount}/${next.saveRolls.length} salvadas · Daño real: ${next.totalWoundsLost} heridas (${next.modelsDestroyed} peanas abatidas${next.leaderDestroyed ? ', incluyendo LÍDER' : ''}).`
+    L(`Salvaciones: ${savedCount}/${next.saveRolls.length} salvadas · Daño real: ${next.totalWoundsLost} heridas (${next.modelsDestroyed} peanas abatidas${next.leaderDestroyed ? ', incluyendo LÍDER' : ''}).`, `Saves: ${savedCount}/${next.saveRolls.length} saved · Actual damage: ${next.totalWoundsLost} wounds (${next.modelsDestroyed} bases destroyed${next.leaderDestroyed ? ', including the LEADER' : ''}).`)
   );
 
   // Trophy Taker (Master of Executions): +1 CP when destroying an enemy CHARACTER in Fight
@@ -1577,13 +1578,13 @@ export function executeSavesAndDamageStep(
   if (combat.phase === 'FIGHT' && hasMoe && killedCharacterUnit) {
     next.trophyTakerCpGained = true;
     next.logLines.push(
-      'Trophy Taker (Master of Executions): ¡PERSONAJE enemigo ejecutado! Ganas +1 CP inmediato.'
+      L('Trophy Taker (Master of Executions): ¡PERSONAJE enemigo ejecutado! Ganas +1 CP inmediato.', 'Trophy Taker (Master of Executions): enemy CHARACTER executed! You gain +1 CP immediately.')
     );
   }
 
   if (next.hazardousMortals > 0) {
     next.logLines.push(
-      `Alerta Hazardous: tu unidad sufre ${next.hazardousMortals} Heridas Mortales.`
+      L(`Alerta Hazardous: tu unidad sufre ${next.hazardousMortals} Heridas Mortales.`, `Hazardous alert: your unit suffers ${next.hazardousMortals} Mortal Wounds.`)
     );
   }
 
@@ -1623,7 +1624,7 @@ export function rerollSingleDie(
 
   next.stratagemUsed = 'command_reroll';
   next.logLines.push(
-    `Command Re-roll en ${target.weaponName}: ${target.previousRaw} → ${newRaw} (${target.isSuccess ? 'Éxito' : 'Fallo'}).`
+    L(`Command Re-roll en ${target.weaponName}: ${target.previousRaw} → ${newRaw} (${target.isSuccess ? 'Éxito' : 'Fallo'}).`, `Command Re-roll on ${target.weaponName}: ${target.previousRaw} → ${newRaw} (${target.isSuccess ? 'Success' : 'Fail'}).`)
   );
 
   return next;
@@ -1830,7 +1831,7 @@ export function getUnitMovementBudget(params: {
       id: 'al_scout',
       severity: 'boost',
       title: 'Mark of the Hound — Scouts 6" Pre-Batalla',
-      detail: `${unit.name}${attachedLeader ? ` + ${attachedLeader.name}` : ''} puede mover hasta 6.0" gratuitos antes del Turno 1 para cazar cobertura u objetivos.`,
+      detail: L(`${unit.name}${attachedLeader ? ` + ${attachedLeader.name}` : ''} puede mover hasta 6.0" gratuitos antes del Turno 1 para cazar cobertura u objetivos.`, `${unit.name}${attachedLeader ? ` + ${attachedLeader.name}` : ''} can move up to 6.0" for free before Turn 1 to hunt for cover or objectives.`),
       pdfRef: 'PDF p. 10 · Mejoras',
     });
   }
@@ -1839,9 +1840,9 @@ export function getUnitMovementBudget(params: {
     alerts.push({
       id: 'al_daemonkin',
       severity: 'boost',
-      title: 'Daemonkin (+1 Avance y +1 Carga)',
-      detail: `Master of Possession suma +1" automático al Avance (${baseMoveInches}" + 1D6+1") y +1 a las tiradas de Carga.`,
-      pdfRef: 'PDF p. 4 y 7',
+      title: L('Daemonkin (+1 Avance y +1 Carga)', 'Daemonkin (+1 Advance and +1 Charge)'),
+      detail: L(`Master of Possession suma +1" automático al Avance (${baseMoveInches}" + 1D6+1") y +1 a las tiradas de Carga.`, `The Master of Possession adds an automatic +1" to the Advance (${baseMoveInches}" + 1D6+1") and +1 to Charge rolls.`),
+      pdfRef: L('PDF p. 4 y 7', 'PDF p. 4 and 7'),
     });
   }
 
@@ -1849,9 +1850,9 @@ export function getUnitMovementBudget(params: {
     alerts.push({
       id: 'al_warpcharged',
       severity: 'boost',
-      title: 'Lord Discordant MOUNTED — ¡Mueve 20" con Warpcharged Engines!',
-      detail: `Su M base es 14". Activa Warpcharged Engines (1 CP) antes de mover para sumar +6" fijos (20" totales) sin tirar dado de Avance.`,
-      pdfRef: 'PDF p. 2 y 11',
+      title: L('Lord Discordant MOUNTED — ¡Mueve 20" con Warpcharged Engines!', 'Lord Discordant MOUNTED — Moves 20" with Warpcharged Engines!'),
+      detail: L(`Su M base es 14". Activa Warpcharged Engines (1 CP) antes de mover para sumar +6" fijos (20" totales) sin tirar dado de Avance.`, `Its base M is 14". Activate Warpcharged Engines (1 CP) before moving to add a fixed +6" (20" in total) without rolling the Advance die.`),
+      pdfRef: L('PDF p. 2 y 11', 'PDF p. 2 and 11'),
     });
   }
 
@@ -1859,8 +1860,8 @@ export function getUnitMovementBudget(params: {
     alerts.push({
       id: 'al_tyrant',
       severity: 'boost',
-      title: "Tyrant's Lash — Repite Avances y Dispara tras Retirarte",
-      detail: 'Puedes repetir cualquier tirada de Avance fallida/baja y disparar incluso tras hacer Fall Back.',
+      title: L("Tyrant's Lash — Repite Avances y Dispara tras Retirarte", 'Tyrant\'s Lash — Re-roll Advances and Shoot after Falling Back'),
+      detail: L('Puedes repetir cualquier tirada de Avance fallida/baja y disparar incluso tras hacer Fall Back.', 'You can re-roll any failed/low Advance roll and shoot even after Falling Back.'),
       pdfRef: 'PDF p. 10 · Mejoras',
     });
   }
@@ -1869,8 +1870,8 @@ export function getUnitMovementBudget(params: {
     alerts.push({
       id: 'al_despot',
       severity: 'info',
-      title: "Despot's Claim — Generador de CP en Fase de Mando",
-      detail: 'Al inicio de tu Fase de Mando tira 1D6 (+1 a ≤12" de zona enemiga): con 5+ obtienes +1 CP.',
+      title: L("Despot's Claim — Generador de CP en Fase de Mando", 'Despot\'s Claim — CP generator in the Command Phase'),
+      detail: L('Al inicio de tu Fase de Mando tira 1D6 (+1 a ≤12" de zona enemiga): con 5+ obtienes +1 CP.', 'At the start of your Command phase roll 1D6 (+1 within 12" of the enemy zone): on a 5+ you get +1 CP.'),
       pdfRef: 'PDF p. 10 · Mejoras',
     });
   }
@@ -1879,8 +1880,8 @@ export function getUnitMovementBudget(params: {
     alerts.push({
       id: 'al_dread',
       severity: 'info',
-      title: 'Dread Reaver — Repeticiones Totales en Zona Enemiga',
-      detail: 'En CaC repite Impactar y Herir si estás completamente a ≤12" de la zona de despliegue enemiga.',
+      title: L('Dread Reaver — Repeticiones Totales en Zona Enemiga', 'Dread Reaver — Full Re-rolls in the Enemy Zone'),
+      detail: L('En CaC repite Impactar y Herir si estás completamente a ≤12" de la zona de despliegue enemiga.', 'In melee re-roll Hit and Wound rolls if wholly within 12" of the enemy deployment zone.'),
       pdfRef: 'PDF p. 10 · Mejoras',
     });
   }
@@ -1889,8 +1890,8 @@ export function getUnitMovementBudget(params: {
     alerts.push({
       id: 'al_assault',
       severity: 'info',
-      title: 'Total Mobility — Todas tus armas tienen [ASSAULT]',
-      detail: 'Regla Renegade Raiders: esta unidad puede Avanzar en Movimiento y seguir disparando todas sus armas a distancia.',
+      title: L('Total Mobility — Todas tus armas tienen [ASSAULT]', 'Total Mobility — All your weapons have [ASSAULT]'),
+      detail: L('Regla Renegade Raiders: esta unidad puede Avanzar en Movimiento y seguir disparando todas sus armas a distancia.', 'Renegade Raiders rule: this unit can Advance in the Movement phase and still fire all its ranged weapons.'),
       pdfRef: 'PDF p. 10 · Regla Destacamento',
     });
   }
@@ -1900,7 +1901,7 @@ export function getUnitMovementBudget(params: {
       id: 'al_havocs',
       severity: 'info',
       title: 'Havocs (M 5") — Stabilisation Talons',
-      detail: 'Ignoran penalizadores al Impactar (como Cobertura -1 de 11ª Ed.) incluso si avanzan para ganar ángulo de tiro.',
+      detail: L('Ignoran penalizadores al Impactar (como Cobertura -1 de 11ª Ed.) incluso si avanzan para ganar ángulo de tiro.', 'They ignore Hit penalties (like the 11th Ed. Cover -1) even if they advance to get a firing angle.'),
       pdfRef: 'PDF p. 8',
     });
   }
@@ -1910,12 +1911,12 @@ export function getUnitMovementBudget(params: {
       id: 'al_ds',
       severity: 'warning',
       title: state.inReserve
-        ? 'En Reserva Táctica (Deep Strike)'
+        ? L('En Reserva Táctica (Deep Strike)', 'In Tactical Reserves (Deep Strike)')
         : 'Deep Strike desplegado',
       detail: state.inReserve
-        ? 'Despliega a partir del Turno 2 (o en Movimiento enemigo T2+ con Rapid Ingress 1 CP) estrictamente a >9.0" de toda miniatura enemiga.'
-        : 'Ya desplegada en mesa. Si llegó este turno por Deep Strike no puede mover normalmente, pero SÍ disparar y Cargar.',
-      pdfRef: 'PDF p. 5, 9 y 11',
+        ? L('Despliega a partir del Turno 2 (o en Movimiento enemigo T2+ con Rapid Ingress 1 CP) estrictamente a >9.0" de toda miniatura enemiga.', 'Deploys from Turn 2 (or in the enemy Movement phase T2+ with Rapid Ingress, 1 CP) strictly more than 9.0" from every enemy model.')
+        : L('Ya desplegada en mesa. Si llegó este turno por Deep Strike no puede mover normalmente, pero SÍ disparar y Cargar.', 'Already deployed on the table. If it arrived this turn by Deep Strike it cannot move normally, but it CAN shoot and Charge.'),
+      pdfRef: L('PDF p. 5, 9 y 11', 'PDF p. 5, 9 and 11'),
     });
   }
 
@@ -1925,13 +1926,13 @@ export function getUnitMovementBudget(params: {
   if (enforceMovementCap) {
     if (state.inReserve) {
       maxMoveInches = 0;
-      moveLabel = 'En Reserva (Despliega T2+)';
+      moveLabel = L('En Reserva (Despliega T2+)', 'In Reserves (deploys T2+)');
     } else if (turnPhase === 'SCOUT') {
       maxMoveInches = hasScouts6 && !state.scoutsMoved ? 6 : 0;
-      moveLabel = hasScouts6 ? 'Scouts 6"' : '0" (Sin Scouts)';
+      moveLabel = hasScouts6 ? 'Scouts 6"' : L('0" (Sin Scouts)', '0" (No Scouts)');
     } else if (turnPhase === 'COMMAND' || turnPhase === 'SHOOTING') {
       maxMoveInches = 0;
-      moveLabel = '0" (Fase sin movimiento)';
+      moveLabel = L('0" (Fase sin movimiento)', '0" (Phase without movement)');
     } else if (turnPhase === 'MOVEMENT') {
       if (state.deepStrikeArrivedRound !== null && state.movedInches === 0 && !state.advanced) {
         // Note: on the exact turn a Deep Strike unit arrives, core rules forbid normal moves; handled via deepStrikeArrivedRound matching battleRound in App/Board if desired, otherwise standard M
@@ -1957,13 +1958,13 @@ export function getUnitMovementBudget(params: {
     } else if (turnPhase === 'CHARGE') {
       if (state.advanced && !state.reaversHasteActive) {
         maxMoveInches = 0;
-        moveLabel = '0" (Avanzó: requiere Reavers\' Haste 1 CP)';
+        moveLabel = L('0" (Avanzó: requiere Reavers\' Haste 1 CP)', '0" (Advanced: needs Reavers\' Haste, 1 CP)');
       } else {
         maxMoveInches = state.chargeRollTotal;
         moveLabel =
           state.chargeRollTotal > 0
-            ? `${state.chargeRollTotal}" (Carga)`
-            : '0" (Tira 2D6 Carga)';
+            ? L(`${state.chargeRollTotal}" (Carga)`, `${state.chargeRollTotal}" (Charge)`)
+            : L('0" (Tira 2D6 Carga)', '0" (Roll 2D6 Charge)');
       }
     } else if (turnPhase === 'FIGHT') {
       if (state.opportunisticRaidersActive) {
@@ -2024,7 +2025,7 @@ export function getSuggestedStratagems(params: {
   const checkReady = (cost: number, ignorePhaseLimit = false) => {
     if (cpRemaining < cost) return { ok: false, reason: `Requiere ${cost} CP` };
     if (!ignorePhaseLimit && usedPhaseStrat) {
-      return { ok: false, reason: 'Unidad ya usó 1 estratagema esta fase' };
+      return { ok: false, reason: L('Unidad ya usó 1 estratagema esta fase', 'Unit already used 1 stratagem this phase') };
     }
     return { ok: true, reason: undefined };
   };
@@ -2035,7 +2036,7 @@ export function getSuggestedStratagems(params: {
       suggestions.push({
         stratagem: RENEGADE_STRATAGEMS.find((s) => s.id === 'rapid_ingress')!,
         priority: 'ALTA',
-        reason: `Ronda ${battleRound} en Turno Enemigo: despliega Terminators u Obliterators tras cobertura (>9.0") al final de su Movimiento.`,
+        reason: L(`Ronda ${battleRound} en Turno Enemigo: despliega Terminators u Obliterators tras cobertura (>9.0") al final de su Movimiento.`, `Round ${battleRound} in the Enemy Turn: deploy Terminators or Obliterators behind cover (>9.0") at the end of their Movement.`),
         canActivateNow: r.ok,
         disabledReason: r.reason,
       });
@@ -2044,7 +2045,7 @@ export function getSuggestedStratagems(params: {
     suggestions.push({
       stratagem: RENEGADE_STRATAGEMS.find((s) => s.id === 'unfailingly_obdurate')!,
       priority: 'ALTA',
-      reason: `Reduce en 1 el FP enemigo contra ${attackerTemplate.name} (clave en Sv 2+ de Terminators o Possessed R6).`,
+      reason: L(`Reduce en 1 el FP enemigo contra ${attackerTemplate.name} (clave en Sv 2+ de Terminators o Possessed R6).`, `Reduces enemy AP by 1 against ${attackerTemplate.name} (key with the Terminators' Sv 2+ or the Possessed's T6).`),
       canActivateNow: ob.ok,
       disabledReason: ob.reason,
     });
@@ -2052,7 +2053,7 @@ export function getSuggestedStratagems(params: {
     suggestions.push({
       stratagem: RENEGADE_STRATAGEMS.find((s) => s.id === 'counter_offensive')!,
       priority: 'MEDIA',
-      reason: 'Si el rival carga con múltiples unidades, interrumpe el combate con MoE+Legionaries o Possessed.',
+      reason: L('Si el rival carga con múltiples unidades, interrumpe el combate con MoE+Legionaries o Possessed.', 'If the enemy charges with several units, interrupt the fight with MoE+Legionaries or Possessed.'),
       canActivateNow: co.ok,
       disabledReason: co.reason,
     });
@@ -2065,7 +2066,7 @@ export function getSuggestedStratagems(params: {
       suggestions.push({
         stratagem: RENEGADE_STRATAGEMS.find((s) => s.id === 'warpcharged_engines')!,
         priority: 'ALTA',
-        reason: 'Lord Discordant es MOUNTED: suma +6" automáticos en Avance para mover 20" exactos sin azar.',
+        reason: L('Lord Discordant es MOUNTED: suma +6" automáticos en Avance para mover 20" exactos sin azar.', 'The Lord Discordant is MOUNTED: adds an automatic +6" when Advancing to move exactly 20" with no randomness.'),
         canActivateNow: r.ok,
         disabledReason: r.reason,
       });
@@ -2081,7 +2082,7 @@ export function getSuggestedStratagems(params: {
       suggestions.push({
         stratagem: RENEGADE_STRATAGEMS.find((s) => s.id === 'grenades')!,
         priority: 'ALTA',
-        reason: `¡Estás a ${distanceInches.toFixed(1)}" (≤8") con clave GRENADES! Tira 6D6 y haz 1 Herida Mortal por cada 4+.`,
+        reason: L(`¡Estás a ${distanceInches.toFixed(1)}" (≤8") con clave GRENADES! Tira 6D6 y haz 1 Herida Mortal por cada 4+.`, `You are ${distanceInches.toFixed(1)}" away (≤8") with the GRENADES keyword! Roll 6D6 and inflict 1 Mortal Wound per 4+.`),
         canActivateNow: r.ok,
         disabledReason: r.reason,
       });
@@ -2098,11 +2099,11 @@ export function getSuggestedStratagems(params: {
         stratagem: RENEGADE_STRATAGEMS.find((s) => s.id === 'reavers_haste')!,
         priority: attackerState.advanced || targetOnObjective ? 'ALTA' : 'MEDIA',
         reason: attackerState.advanced
-          ? 'Permite Cargar tras haber Avanzado este turno' +
-            (targetOnObjective ? ' + otorga +1 a la tirada de Carga sobre objetivo.' : '.')
+          ? L('Permite Cargar tras haber Avanzado este turno', 'Lets the unit Charge after Advancing this turn') +
+            (targetOnObjective ? L(' + otorga +1 a la tirada de Carga sobre objetivo.', '+ gives +1 to the Charge roll against an objective.') : '.')
           : targetOnObjective
-            ? 'El objetivo pisa un marcador: otorga +1 a tu tirada de Carga.'
-            : 'Habilita Carga tras Avanzar y +1 Carga contra marcadores.',
+            ? L('El objetivo pisa un marcador: otorga +1 a tu tirada de Carga.', 'The target stands on a marker: gives +1 to your Charge roll.')
+            : L('Habilita Carga tras Avanzar y +1 Carga contra marcadores.', 'Enables Charging after Advancing and +1 Charge against markers.'),
         canActivateNow: r.ok,
         disabledReason: r.reason,
       });
@@ -2115,7 +2116,7 @@ export function getSuggestedStratagems(params: {
       suggestions.push({
         stratagem: RENEGADE_STRATAGEMS.find((s) => s.id === 'scour_and_seize')!,
         priority: 'ALTA',
-        reason: `${targetTemplate.name} tiene Líder (${targetTemplate.leaderProfile.name}) sobre un marcador: da [PRECISION] a todo tu CaC.`,
+        reason: L(`${targetTemplate.name} tiene Líder (${targetTemplate.leaderProfile.name}) sobre un marcador: da [PRECISION] a todo tu CaC.`, `${targetTemplate.name} has a Leader (${targetTemplate.leaderProfile.name}) on a marker: gives [PRECISION] to all your melee.`),
         canActivateNow: r.ok,
         disabledReason: r.reason,
       });
@@ -2127,7 +2128,7 @@ export function getSuggestedStratagems(params: {
       suggestions.push({
         stratagem: RENEGADE_STRATAGEMS.find((s) => s.id === 'epic_challenge')!,
         priority: 'MEDIA',
-        reason: `Duelo directo: otorga [PRECISION] al CHARACTER atacante para cazar a ${targetTemplate.leaderProfile.name}.`,
+        reason: L(`Duelo directo: otorga [PRECISION] al CHARACTER atacante para cazar a ${targetTemplate.leaderProfile.name}.`, `Direct duel: gives [PRECISION] to the attacking CHARACTER to hunt ${targetTemplate.leaderProfile.name}.`),
         canActivateNow: r.ok,
         disabledReason: r.reason,
       });
@@ -2138,8 +2139,8 @@ export function getSuggestedStratagems(params: {
       stratagem: RENEGADE_STRATAGEMS.find((s) => s.id === 'opportunistic_raiders')!,
       priority: attackerTemplate.keywords.includes('MOUNTED') ? 'ALTA' : 'MEDIA',
       reason: attackerTemplate.keywords.includes('MOUNTED')
-        ? 'Al terminar la pelea, el Lord Discordant puede reposicionarse 12" tras una ruina o hacia otro flanco.'
-        : 'Al terminar el combate, mueve 6" (o Fall Back) para tomar cobertura u otro marcador.',
+        ? L('Al terminar la pelea, el Lord Discordant puede reposicionarse 12" tras una ruina o hacia otro flanco.', 'When the fight ends, the Lord Discordant can reposition 12" behind a ruin or to another flank.')
+        : L('Al terminar el combate, mueve 6" (o Fall Back) para tomar cobertura u otro marcador.', 'When the fight ends, move 6" (or Fall Back) to take cover or another marker.'),
       canActivateNow: opp.ok,
       disabledReason: opp.reason,
     });
@@ -2151,7 +2152,7 @@ export function getSuggestedStratagems(params: {
     suggestions.push({
       stratagem: RENEGADE_STRATAGEMS.find((s) => s.id === 'command_reroll')!,
       priority: 'MEDIA',
-      reason: 'Guarda 1 CP para repetir un dado crítico de Impacto, Herida, Carga (2D6) o Salvación.',
+      reason: L('Guarda 1 CP para repetir un dado crítico de Impacto, Herida, Carga (2D6) o Salvación.', 'Keep 1 CP to re-roll a critical Hit, Wound, Charge (2D6) or Save die.'),
       canActivateNow: cr.ok,
       disabledReason: cr.reason,
     });
@@ -2207,9 +2208,9 @@ export function buildCombatRuleNotes(params: {
       source: 'PDF p. 10 · Regla de Ejército CSM',
       effect:
         (darkPact === 'LETHAL_HITS'
-          ? 'Los 6s al Impactar hieren automáticamente sin tirar para Herir.'
-          : 'Los 6s al Impactar generan +1 impacto adicional.') +
-        (hasIcon ? ' Chaos Icon activo: repite el chequeo L6+ si fallas.' : ''),
+          ? L('Los 6s al Impactar hieren automáticamente sin tirar para Herir.', '6s to Hit wound automatically without rolling to Wound.')
+          : L('Los 6s al Impactar generan +1 impacto adicional.', '6s to Hit score +1 additional hit.')) +
+        (hasIcon ? L(' Chaos Icon activo: repite el chequeo L6+ si fallas.', 'Chaos Icon active: re-roll the Ld 6+ test if you fail.') : ''),
       appliesToStep: 'DARK_PACT',
     });
   }
@@ -2218,7 +2219,7 @@ export function buildCombatRuleNotes(params: {
     notes.push({
       title: 'Raiders and Reavers (+1 FP / AP)',
       source: 'PDF p. 10 · Destacamento Renegade Raiders',
-      effect: `El enemigo está dentro de un marcador de objetivo -> todas tus armas mejoran su FP en 1 punto (ej. FP-1 pasa a FP-2).`,
+      effect: L(`El enemigo está dentro de un marcador de objetivo -> todas tus armas mejoran su FP en 1 punto (ej. FP-1 pasa a FP-2).`, `The enemy is within an objective marker -> all your weapons improve their AP by 1 (e.g. AP-1 becomes AP-2).`),
       appliesToStep: 'SAVE_ROLLS',
     });
   }
@@ -2227,21 +2228,21 @@ export function buildCombatRuleNotes(params: {
     const ignores = Boolean(attackerTemplate.hasStabilisationTalons);
     notes.push({
       title: ignores
-        ? 'Stabilisation Talons anula Cobertura'
-        : 'Cobertura Rediseñada 11ª Edición (-1 al Impactar)',
+        ? L('Stabilisation Talons anula Cobertura', 'Stabilisation Talons cancel Cover')
+        : L('Cobertura Rediseñada 11ª Edición (-1 al Impactar)', 'Redesigned 11th Edition Cover (-1 to Hit)'),
       source: ignores ? 'PDF p. 8 · Habilidad Havocs' : 'Reglamento 11ª Edición',
       effect: ignores
-        ? 'Los Havocs ignoran modificadores al Impactar: disparan a HP 3+ ignorando la cobertura enemiga.'
-        : 'Al estar la unidad enemiga en ruinas recibe -1 al Impactar (salvo armas [IGNORES COVER] / [TORRENT]).',
+        ? L('Los Havocs ignoran modificadores al Impactar: disparan a HP 3+ ignorando la cobertura enemiga.', 'Havocs ignore Hit modifiers: they shoot at BS 3+ ignoring enemy cover.')
+        : L('Al estar la unidad enemiga en ruinas recibe -1 al Impactar (salvo armas [IGNORES COVER] / [TORRENT]).', 'With the enemy unit in ruins it gets -1 to Hit (except [IGNORES COVER] / [TORRENT] weapons).'),
       appliesToStep: 'HIT_ROLLS',
     });
   }
 
   if (attackerTemplate.id === 'chaos_terminators' && darkPact !== 'NONE') {
     notes.push({
-      title: 'Despoilers (Repetición Total para Impactar)',
+      title: L('Despoilers (Repetición Total para Impactar)', 'Despoilers (Full Hit Re-rolls)'),
       source: 'PDF p. 5 · Chaos Terminator Squad',
-      effect: 'Al haber declarado Pacto Oscuro, repiten TODAS las tiradas fallidas para Impactar.',
+      effect: L('Al haber declarado Pacto Oscuro, repiten TODAS las tiradas fallidas para Impactar.', 'Having declared a Dark Pact, they re-roll ALL failed Hit rolls.'),
       appliesToStep: 'HIT_ROLLS',
     });
   }
@@ -2255,7 +2256,7 @@ export function buildCombatRuleNotes(params: {
       title: 'Warp-sighted Butcher & Trophy Taker',
       source: 'PDF p. 3 · Master of Executions',
       effect:
-        'Repite Impactos en CaC vs unidades heridas/diezmadas (y Heridas si están bajo la mitad). Si mata al CHARACTER rival, ¡ganas +1 CP!',
+        L('Repite Impactos en CaC vs unidades heridas/diezmadas (y Heridas si están bajo la mitad). Si mata al CHARACTER rival, ¡ganas +1 CP!', 'Re-roll melee Hits against wounded/depleted units (and Wounds if Below Half-strength). If it kills the enemy CHARACTER, you gain +1 CP!'),
       appliesToStep: 'WOUND_ROLLS',
     });
   }
@@ -2265,8 +2266,8 @@ export function buildCombatRuleNotes(params: {
       title: 'Veterans of the Long War',
       source: 'PDF p. 6 · Legionaries',
       effect: targetOnObjective
-        ? 'El enemigo pisa un marcador -> repiten TODAS las tiradas fallidas para Herir en CaC.'
-        : 'Repiten los 1s para Herir en CaC.',
+        ? L('El enemigo pisa un marcador -> repiten TODAS las tiradas fallidas para Herir en CaC.', 'The enemy stands on a marker -> they re-roll ALL failed melee Wound rolls.')
+        : L('Repiten los 1s para Herir en CaC.', 'They re-roll Wound rolls of 1 in melee.'),
       appliesToStep: 'WOUND_ROLLS',
     });
   }
@@ -2280,7 +2281,7 @@ export function buildCombatRuleNotes(params: {
     notes.push({
       title: 'Unholy Bloodshed (1/batalla)',
       source: 'PDF p. 7 · Possessed',
-      effect: 'Al hacer Pacto Oscuro en Combate, sus 20 ataques ganan [DEVASTATING WOUNDS] (6s para Herir = 2 Heridas Mortales directas).',
+      effect: L('Al hacer Pacto Oscuro en Combate, sus 20 ataques ganan [DEVASTATING WOUNDS] (6s para Herir = 2 Heridas Mortales directas).', 'When making a Dark Pact in the Fight phase, their 20 attacks gain [DEVASTATING WOUNDS] (6s to Wound = 2 direct Mortal Wounds).'),
       appliesToStep: 'WOUND_ROLLS',
     });
   }
@@ -2294,7 +2295,7 @@ export function buildCombatRuleNotes(params: {
     notes.push({
       title: 'Corrupt Machine Spirits',
       source: 'PDF p. 2 · Lord Discordant',
-      effect: 'A ≤12" de un VEHICLE: tira 1D6 al inicio de Disparo para causar D3, 3 o D3+3 Heridas Mortales directas.',
+      effect: L('A ≤12" de un VEHICLE: tira 1D6 al inicio de Disparo para causar D3, 3 o D3+3 Heridas Mortales directas.', 'Within 12" of a VEHICLE: roll 1D6 at the start of Shooting to inflict D3, 3 or D3+3 direct Mortal Wounds.'),
       appliesToStep: 'DARK_PACT',
     });
   }
@@ -2307,7 +2308,7 @@ export function buildCombatRuleNotes(params: {
     notes.push({
       title: 'Spirit Thief Activo',
       source: 'PDF p. 2 · Lord Discordant',
-      effect: 'Todo tu ejército repite 1s para Herir al disparar contra este vehículo marcado.',
+      effect: L('Todo tu ejército repite 1s para Herir al disparar contra este vehículo marcado.', 'Your whole army re-rolls Wound rolls of 1 when shooting this marked vehicle.'),
       appliesToStep: 'WOUND_ROLLS',
     });
   }
@@ -2320,7 +2321,7 @@ export function buildCombatRuleNotes(params: {
     notes.push({
       title: 'Daemonkin + Sacrificial Dagger',
       source: 'PDF p. 4 · Master of Possession',
-      effect: 'Su unidad suma +1 Avance/Carga. Con Sacrificial Dagger activa sus ataques [PSYCHIC] suman +1 Hit / +1 Wound y [ANTI-PSYKER 2+].',
+      effect: L('Su unidad suma +1 Avance/Carga. Con Sacrificial Dagger activa sus ataques [PSYCHIC] suman +1 Hit / +1 Wound y [ANTI-PSYKER 2+].', 'Its unit adds +1 Advance/Charge. With Sacrificial Dagger active its [PSYCHIC] attacks get +1 Hit / +1 Wound and [ANTI-PSYKER 2+].'),
       appliesToStep: 'GENERAL',
     });
   }
@@ -2334,7 +2335,7 @@ export function buildCombatRuleNotes(params: {
     notes.push({
       title: 'Mejora: Dread Reaver',
       source: 'PDF p. 10 · Mejoras',
-      effect: 'Repetición total para Impactar y Herir en Combate al operar en zona enemiga (≤12").',
+      effect: L('Repetición total para Impactar y Herir en Combate al operar en zona enemiga (≤12").', 'Full Hit and Wound re-rolls in melee when operating in the enemy zone (≤12").'),
       appliesToStep: 'HIT_ROLLS',
     });
   }

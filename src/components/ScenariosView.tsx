@@ -1,4 +1,5 @@
 import React from 'react';
+import { L } from '../i18n';
 import { Map, Play, Shield, Target } from 'lucide-react';
 import { ANARCHIST_WIND_UNITS } from '../data/anarchistWindArmy';
 import { TRAINING_SCENARIOS } from '../data/scenarios';
@@ -16,11 +17,10 @@ export const ScenariosView: React.FC<ScenariosViewProps> = ({
     <div className="flex flex-col gap-5">
       <div className="bg-[#1C0E10] border border-white/10 rounded-lg p-5">
         <h1 className="font-display text-3xl font-bold tracking-wide text-slate-100 text-balance">
-          10 Escenarios Completos a 5 Turnos (Ejércitos 1000 pts · Mesa 60"×44")
+          {L('10 Escenarios Completos a 5 Turnos (Ejércitos 1000 pts · Mesa 60"×44")', '10 Full 5-Turn Scenarios (1000 pts Armies · 60"×44" Table)')}
         </h1>
         <p className="text-sm text-slate-400 mt-1">
-          Cada escenario despliega un ejército enemigo completo con todas sus peanas
-          individuales sobre mapas oficiales GW (12 ruinas de cobertura y 5 objetivos).
+          {L('Cada escenario despliega un ejército enemigo completo con todas sus peanas individuales sobre mapas oficiales GW (12 ruinas de cobertura y 5 objetivos).', 'Each scenario deploys a full enemy army with all its individual bases on official GW maps (12 cover ruins and 5 objectives).')}
         </p>
       </div>
 
@@ -53,7 +53,7 @@ export const ScenariosView: React.FC<ScenariosViewProps> = ({
                               : 'text-slate-300'
                         }
                       >
-                        {sc.difficulty}
+                        {L(sc.difficulty, ({ Estándar: 'Standard', Exigente: 'Demanding', Blindado: 'Armoured', Letal: 'Lethal' } as const)[sc.difficulty])}
                       </span>
                     </div>
                     <h3 className="font-display text-xl font-semibold text-slate-100 mt-0.5">
@@ -133,8 +133,8 @@ export const ScenariosView: React.FC<ScenariosViewProps> = ({
                 <Play className="w-3.5 h-3.5" />
                 <span>
                   {isActive
-                    ? 'Escenario Activo (Ir al Tablero)'
-                    : 'Desplegar Ejército Completo (5 Turnos)'}
+                    ? L('Escenario Activo (Ir al Tablero)', 'Active Scenario (Go to Board)')
+                    : L('Desplegar Ejército Completo (5 Turnos)', 'Deploy Full Army (5 Turns)')}
                 </span>
               </button>
             </div>

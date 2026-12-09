@@ -78,6 +78,7 @@ import { DeepStrikeModal } from './components/DeepStrikeModal';
 import { PhaseTransitionModal } from './components/PhaseTransitionModal';
 import { AiTurnModal } from './components/AiTurnModal';
 import { AnarchistCodexPanel } from './components/AnarchistCodexPanel';
+import { L } from './i18n';
 
 type AppView = 'BOARD' | 'ARMY' | 'SCENARIOS' | 'HISTORY';
 
@@ -518,7 +519,7 @@ export default function App() {
       setCpRemaining((c) => c + 1);
       setFriendlyCpAwardedRound(targetRound);
       setLastUtilityRollLog(
-        `Fase de Mando (Ronda ${targetRound}): +1 CP recibido al inicio de tu fase.`
+        L(`Fase de Mando (Ronda ${targetRound}): +1 CP recibido al inicio de tu fase.`, `Command Phase (Round ${targetRound}): +1 CP received at the start of your phase.`)
       );
     } else {
       setLastUtilityRollLog(null);
@@ -623,7 +624,7 @@ export default function App() {
       );
     if (!allValid) {
       setMovementBlockedNotice(
-        `Zona ilegal: debes desplegar toda la unidad dentro de tu zona de despliegue (${activeScenario.deploymentMap}).`
+        L(`Zona ilegal: debes desplegar toda la unidad dentro de tu zona de despliegue (${activeScenario.deploymentMap}).`, `Illegal zone: you must deploy the whole unit inside your deployment zone (${activeScenario.deploymentMap}).`)
       );
       return;
     }
@@ -668,7 +669,7 @@ export default function App() {
             : b
         );
         nextAiUnit.deployed = true;
-        aiNotice = ` La IA respondió desplegando ${enemyTmpl.name}.`;
+        aiNotice = L(` La IA respondió desplegando ${enemyTmpl.name}.`, `The AI responded by deploying ${enemyTmpl.name}.`);
       }
     }
 
@@ -888,11 +889,11 @@ export default function App() {
         const tmpl = ANARCHIST_WIND_UNITS.find((u) => u.id === hostId);
         if (budget.maxMoveInches === 0) {
           setMovementBlockedNotice(
-            `Movimiento bloqueado para ${tmpl?.name}: en fase ${turnPhase} su movimiento permitido es 0" (${budget.moveLabel}).`
+            L(`Movimiento bloqueado para ${tmpl?.name}: en fase ${turnPhase} su movimiento permitido es 0" (${budget.moveLabel}).`, `Movement blocked for ${tmpl?.name}: in phase ${turnPhase} its allowed move is 0" (${budget.moveLabel}).`)
           );
         } else {
           setMovementBlockedNotice(
-            `Límite alcanzado (${budget.maxMoveInches}"): ${tmpl?.name} no puede mover ${clampRes.attemptedDist.toFixed(1)}" más allá de su halo legal.`
+            L(`Límite alcanzado (${budget.maxMoveInches}"): ${tmpl?.name} no puede mover ${clampRes.attemptedDist.toFixed(1)}" más allá de su halo legal.`, `Limit reached (${budget.maxMoveInches}"): ${tmpl?.name} cannot move ${clampRes.attemptedDist.toFixed(1)}" beyond its legal halo.`)
           );
         }
       } else {
@@ -962,7 +963,7 @@ export default function App() {
     const res = validateDeepStrikeDrop(centerPos, unitId, basesForDropCheck);
     if (!res.isValid) {
       setMovementBlockedNotice(
-        `Deep Strike ilegal (${res.minEnemyDistance.toFixed(1)}" < 9.0"): debes desplegar a más de 9.0" horizontales de toda peana enemiga.`
+        L(`Deep Strike ilegal (${res.minEnemyDistance.toFixed(1)}" < 9.0"): debes desplegar a más de 9.0" horizontales de toda peana enemiga.`, `Illegal Deep Strike (${res.minEnemyDistance.toFixed(1)}" < 9.0"): you must deploy more than 9.0" horizontally from every enemy base.`)
       );
       return;
     }
@@ -1022,7 +1023,7 @@ export default function App() {
       },
     ]);
     setLastUtilityRollLog(
-      `${tmpl?.name} desplegada por ${usedRapidIngress ? 'Rapid Ingress (1 CP)' : 'Deep Strike'} a ${res.minEnemyDistance.toFixed(1)}" del enemigo más cercano (>9.0" válido).`
+      L(`${tmpl?.name} desplegada por ${usedRapidIngress ? 'Rapid Ingress (1 CP)' : 'Deep Strike'} a ${res.minEnemyDistance.toFixed(1)}" del enemigo más cercano (>9.0" válido).`, `${tmpl?.name} deployed by ${usedRapidIngress ? 'Rapid Ingress (1 CP)' : 'Deep Strike'} ${res.minEnemyDistance.toFixed(1)}" from the nearest enemy (>9.0" valid).`)
     );
     playKillConfirmFx(soundEnabled);
 
@@ -1031,7 +1032,7 @@ export default function App() {
       setShowAiTurnModal(true);
       setAiLogs((logs) => [
         ...logs,
-        `Rapid Ingress (1 CP): ${tmpl?.name} cae desde Reserva a ${res.minEnemyDistance.toFixed(1)}" de tus rivales.`,
+        L(`Rapid Ingress (1 CP): ${tmpl?.name} cae desde Reserva a ${res.minEnemyDistance.toFixed(1)}" de tus rivales.`, `Rapid Ingress (1 CP): ${tmpl?.name} drops from Reserves ${res.minEnemyDistance.toFixed(1)}" from your opponents.`),
       ]);
     }
   };
@@ -1069,7 +1070,7 @@ export default function App() {
       setEnemyCp((c) => c + 1);
       setEnemyCpAwardedRound(battleRound);
       initialLogs.push(
-        `Fase de Mando IA (Ronda ${battleRound}): +1 CP para Anarchist Wind y +1 CP para la IA Enemiga.`
+        L(`Fase de Mando IA (Ronda ${battleRound}): +1 CP para Anarchist Wind y +1 CP para la IA Enemiga.`, `AI Command Phase (Round ${battleRound}): +1 CP for the Anarchist Wind and +1 CP for the Enemy AI.`)
       );
     }
 
@@ -1078,11 +1079,11 @@ export default function App() {
       const gainedE = Math.min(15, heldE * 5);
       setEnemyVp((vp) => vp + gainedE);
       initialLogs.push(
-        `Primaria IA (Ronda ${battleRound}): ${heldE} objetivo(s) -> +${gainedE} VP para ${activeScenario.faction}.`
+        L(`Primaria IA (Ronda ${battleRound}): ${heldE} objetivo(s) -> +${gainedE} VP para ${activeScenario.faction}.`, `AI Primary (Round ${battleRound}): ${heldE} objective(s) -> +${gainedE} VP for ${activeScenario.faction}.`)
       );
     } else {
       initialLogs.push(
-        `Ronda 1 Mando IA: los objetivos puntúan a partir de la Ronda 2. (Tus marcadores sumaron +${gainedFriendly} VP).`
+        L(`Ronda 1 Mando IA: los objetivos puntúan a partir de la Ronda 2. (Tus marcadores sumaron +${gainedFriendly} VP).`, `Round 1 AI Command: objectives score from Round 2. (Your markers added +${gainedFriendly} VP).`)
       );
     }
 
@@ -1210,7 +1211,7 @@ export default function App() {
       enterFriendlyPhase('COMMAND', nextRound);
     } else {
       setLastUtilityRollLog(
-        `¡Fin de la Ronda 5! Marcador final: Anarchist Wind ${friendlyVp} VP vs ${enemyVp} VP ${activeScenario.faction}.`
+        L(`¡Fin de la Ronda 5! Marcador final: Anarchist Wind ${friendlyVp} VP vs ${enemyVp} VP ${activeScenario.faction}.`, `End of Round 5! Final score: Anarchist Wind ${friendlyVp} VP vs ${enemyVp} VP ${activeScenario.faction}.`)
       );
     }
   };
@@ -1407,8 +1408,8 @@ export default function App() {
       setCpRemaining((c) => c + 1);
     }
     setLastUtilityRollLog(
-      `Despot's Claim: 1D6(${raw})${inEnemyHalfBonus ? '+1 (≤12" zona rival)' : ''} = ${total} -> ${
-        success ? '¡ÉXITO (5+)! +1 CP obtenido.' : 'Fallo (<5).'
+      `Despot's Claim: 1D6(${raw})${inEnemyHalfBonus ? L('+1 (≤12" zona rival)', '+1 (≤12" enemy zone)') : ''} = ${total} -> ${
+        success ? L('¡ÉXITO (5+)! +1 CP obtenido.', 'SUCCESS (5+)! +1 CP gained.') : 'Fallo (<5).'
       }`
     );
   };
@@ -1429,9 +1430,9 @@ export default function App() {
       advanceBonusInches: totalAdv,
     });
     setLastUtilityRollLog(
-      `${rerollMode ? 'Avance Repetido' : 'Avance'}: 1D6(${raw})${
+      L(`${rerollMode ? 'Avance Repetido' : 'Avance'}: 1D6(${raw})${
         daemonBonus ? '+1 (Daemonkin)' : ''
-      } = +${totalAdv}" -> Movimiento Máximo ${movementBudget.baseMoveInches + totalAdv}" ([ASSAULT] activo).`
+      } = +${totalAdv}" -> Movimiento Máximo ${movementBudget.baseMoveInches + totalAdv}" ([ASSAULT] activo).`, `${rerollMode ? 'Re-rolled Advance' : 'Advance'}: 1D6(${raw})${ daemonBonus ? '+1 (Daemonkin)' : '' } = +${totalAdv}" -> Maximum Move ${movementBudget.baseMoveInches + totalAdv}" ([ASSAULT] active).`)
     );
   };
 
@@ -1476,15 +1477,15 @@ export default function App() {
         targetName: targetTemplate.name,
         from: computeBasesCentroid(attackerBases),
         to: computeBasesCentroid(targetBases),
-        label: `Carga 2D6[${d1}+${d2}]=${total}" ${chargePassed ? '✓' : '✗'}`,
+        label: L(`Carga 2D6[${d1}+${d2}]=${total}" ${chargePassed ? '✓' : '✗'}`, `Charge 2D6[${d1}+${d2}]=${total}" ${chargePassed ? '✓' : '✗'}`),
         success: chargePassed,
       },
     ]);
     setLastUtilityRollLog(
-      `${rerollWithCp ? 'Carga Repetida' : 'Tirada de Carga'}: 2D6[${d1}+${d2}]${
+      `${rerollWithCp ? L('Carga Repetida', 'Re-rolled Charge') : L('Tirada de Carga', 'Charge Roll')}: 2D6[${d1}+${d2}]${
         daemonBonus ? '+1 (Daemonkin)' : ''
       }${reaverObjBonus ? '+1 (Reavers Objective)' : ''} = ${total}" (${
-        chargePassed ? `Necesitabas ${minNeeded}+ ✓ Arrastra las peanas en el halo hasta ≤2.0"` : `Fallo: necesitabas ${minNeeded}+`
+        chargePassed ? L(`Necesitabas ${minNeeded}+ ✓ Arrastra las peanas en el halo hasta ≤2.0"`, `You needed ${minNeeded}+ ✓ Drag the bases within the halo to ≤2.0"`) : `Fallo: necesitabas ${minNeeded}+`
       }).`
     );
   };
@@ -1499,7 +1500,7 @@ export default function App() {
       if (reserveUnit && battleRound >= 2) {
         setDeepStrikeDeployUnitId(reserveUnit.unitId);
         setLastUtilityRollLog(
-          'Rapid Ingress (1 CP): Pulsa en el mapa a >9.0" del enemigo para desplegar desde Reserva.'
+          L('Rapid Ingress (1 CP): Pulsa en el mapa a >9.0" del enemigo para desplegar desde Reserva.', 'Rapid Ingress (1 CP): Click on the map >9.0" from the enemy to deploy from Reserves.')
         );
       }
       return;
@@ -1509,7 +1510,7 @@ export default function App() {
       setCpRemaining((c) => Math.max(0, c - 2));
       setTurnPhase('FIGHT');
       setLastUtilityRollLog(
-        `Counter-Offensive (2 CP): ¡Interrumpe la Fase de Combate enemiga y lucha ya con ${attackerTemplate.name}!`
+        L(`Counter-Offensive (2 CP): ¡Interrumpe la Fase de Combate enemiga y lucha ya con ${attackerTemplate.name}!`, `Counter-Offensive (2 CP): Interrupt the enemy Fight phase and fight now with ${attackerTemplate.name}!`)
       );
       return;
     }
@@ -1525,7 +1526,7 @@ export default function App() {
         usedStratagemThisPhase: true,
       });
       setLastUtilityRollLog(
-        'Warpcharged Engines (1 CP): Lord Discordant avanza +6" automáticos -> ¡MUEVE 20" FIJOS!'
+        L('Warpcharged Engines (1 CP): Lord Discordant avanza +6" automáticos -> ¡MUEVE 20" FIJOS!', 'Warpcharged Engines (1 CP): the Lord Discordant advances an automatic +6" -> MOVES A FIXED 20"!')
       );
       return;
     }
@@ -1537,7 +1538,7 @@ export default function App() {
         usedStratagemThisPhase: true,
       });
       setLastUtilityRollLog(
-        "Reavers' Haste (1 CP): Carga tras Avanzar desbloqueada (+1 a Carga sobre marcadores)."
+        L("Reavers' Haste (1 CP): Carga tras Avanzar desbloqueada (+1 a Carga sobre marcadores).", 'Reavers\' Haste (1 CP): Charge after Advancing unlocked (+1 to Charge on markers).')
       );
       return;
     }
@@ -1551,9 +1552,9 @@ export default function App() {
       });
       setTurnPhase('FIGHT');
       setLastUtilityRollLog(
-        `Opportunistic Raiders (1 CP): Arrastra ${attackerTemplate.name} hasta ${
+        L(`Opportunistic Raiders (1 CP): Arrastra ${attackerTemplate.name} hasta ${
           attackerTemplate.keywords.includes('MOUNTED') ? '12"' : '6"'
-        } tras combatir.`
+        } tras combatir.`, `Opportunistic Raiders (1 CP): Drag ${attackerTemplate.name} up to ${ attackerTemplate.keywords.includes('MOUNTED') ? '12"' : '6"' } after fighting.`)
       );
       return;
     }
@@ -1565,7 +1566,7 @@ export default function App() {
         usedStratagemThisPhase: true,
       });
       setLastUtilityRollLog(
-        `Unfailingly Obdurate (1 CP): FP enemigo empeorado en 1 contra ${attackerTemplate.name} esta fase.`
+        L(`Unfailingly Obdurate (1 CP): FP enemigo empeorado en 1 contra ${attackerTemplate.name} esta fase.`, `Unfailingly Obdurate (1 CP): enemy AP worsened by 1 against ${attackerTemplate.name} this phase.`)
       );
       return;
     }
@@ -1578,7 +1579,7 @@ export default function App() {
     }
     setSelectedStratagemId(strat.id);
     setLastUtilityRollLog(
-      `Estratagema preparada: ${strat.name} (${strat.cpCost} CP). Se consumirá al lanzar el Paso 1.`
+      L(`Estratagema preparada: ${strat.name} (${strat.cpCost} CP). Se consumirá al lanzar el Paso 1.`, `Stratagem ready: ${strat.name} (${strat.cpCost} CP). It will be spent when Step 1 is launched.`)
     );
   };
 
@@ -1948,7 +1949,7 @@ export default function App() {
             advanceBonusInches: bonus,
           });
           setLastUtilityRollLog(
-            `${tmpl.name} Avance: 1D6(${raw})${hasDaemonkin ? '+1 Daemonkin' : ''} = +${bonus}" (Mov. máx ${tmpl.stats.movement + bonus}").`
+            L(`${tmpl.name} Avance: 1D6(${raw})${hasDaemonkin ? '+1 Daemonkin' : ''} = +${bonus}" (Mov. máx ${tmpl.stats.movement + bonus}").`, `${tmpl.name} Advance: 1D6(${raw})${hasDaemonkin ? '+1 Daemonkin' : ''} = +${bonus}" (max Move ${tmpl.stats.movement + bonus}").`)
           );
         }}
         onRollChargeForUnit={(unitId) => {
@@ -1969,7 +1970,7 @@ export default function App() {
             chargeRollTotal: tot,
           });
           setLastUtilityRollLog(
-            `${tmpl.name} Carga: 2D6[${d1}+${d2}]${hasDaemonkin ? '+1' : ''}${reaverBonus ? '+1' : ''} = ${tot}".`
+            L(`${tmpl.name} Carga: 2D6[${d1}+${d2}]${hasDaemonkin ? '+1' : ''}${reaverBonus ? '+1' : ''} = ${tot}".`, `${tmpl.name} Charge: 2D6[${d1}+${d2}]${hasDaemonkin ? '+1' : ''}${reaverBonus ? '+1' : ''} = ${tot}".`)
           );
         }}
         onActivateWarpcharged={() => handleActivateStratagemNow('warpcharged_engines')}
@@ -1992,8 +1993,8 @@ export default function App() {
           <nav className="hidden md:flex items-center gap-7 text-sm font-medium">
             {(
               [
-                ['BOARD', 'Campo Táctico'],
-                ['ARMY', 'Ejército PDF'],
+                ['BOARD', L('Campo Táctico', 'Tactical Field')],
+                ['ARMY', L('Ejército PDF', 'PDF Army')],
                 ['SCENARIOS', '10 Escenarios'],
                 ['HISTORY', `Historial (${historyEntries.length})`],
               ] as const
@@ -2022,7 +2023,7 @@ export default function App() {
               onClick={handleResetRound}
               className="px-4 py-2 text-xs font-semibold text-white bg-red-600 hover:bg-red-500 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              Reiniciar Partida
+              {L('Reiniciar Partida', 'Restart Game')}
             </button>
           </div>
         </div>
@@ -2030,8 +2031,8 @@ export default function App() {
         <div className="md:hidden flex items-center gap-4 px-4 pb-2.5 overflow-x-auto text-xs font-medium border-t border-white/5 pt-2">
           {(
             [
-              ['BOARD', 'Campo Táctico'],
-              ['ARMY', 'Ejército PDF'],
+              ['BOARD', L('Campo Táctico', 'Tactical Field')],
+              ['ARMY', L('Ejército PDF', 'PDF Army')],
               ['SCENARIOS', '10 Escenarios'],
               ['HISTORY', `Historial (${historyEntries.length})`],
             ] as const
@@ -2078,7 +2079,7 @@ export default function App() {
 
                 <label className="flex flex-col gap-1 shrink-0 min-w-[270px]">
                   <span className="text-xs text-slate-400">
-                    Escenario Enemigo (Ejército Completo)
+                    {L('Escenario Enemigo (Ejército Completo)', 'Enemy Scenario (Full Army)')}
                   </span>
                   <select
                     value={activeScenario.id}
@@ -2126,7 +2127,7 @@ export default function App() {
                           : 'text-slate-400 hover:text-white'
                       }`}
                     >
-                      Turno Anarchist Wind
+                      {L('Turno Anarchist Wind', 'Anarchist Wind Turn')}
                     </button>
                     <button
                       type="button"
@@ -2137,7 +2138,7 @@ export default function App() {
                           : 'text-slate-400 hover:text-white'
                       }`}
                     >
-                      Turno IA Enemiga
+                      {L('Turno IA Enemiga', 'Enemy AI Turn')}
                     </button>
                   </div>
 
@@ -2148,7 +2149,7 @@ export default function App() {
                       onChange={(e) => setShowPhaseScreens(e.target.checked)}
                       className="accent-red-600"
                     />
-                    <span>Pantallas entre fases</span>
+                    <span>{L('Pantallas entre fases', 'Screens between phases')}</span>
                   </label>
                 </div>
 
@@ -2178,10 +2179,10 @@ export default function App() {
                   >
                     <span>
                       {battleRound === 5 && activeTurnSide === 'ENEMY'
-                        ? 'Fin Ronda 5'
+                        ? L('Fin Ronda 5', 'End of Round 5')
                         : activeTurnSide === 'ANARCHIST_WIND'
-                          ? `Ejecutar Turno IA Enemiga (R${battleRound})`
-                          : `Avanzar a Ronda ${battleRound + 1}`}
+                          ? L(`Ejecutar Turno IA Enemiga (R${battleRound})`, `Run Enemy AI Turn (R${battleRound})`)
+                          : L(`Avanzar a Ronda ${battleRound + 1}`, `Advance to Round ${battleRound + 1}`)}
                     </span>
                     <ChevronRight className="w-3.5 h-3.5" />
                   </button>
@@ -2265,7 +2266,7 @@ export default function App() {
                       const uName = ANARCHIST_WIND_UNITS.find((u) => u.id === unitId)?.name ?? unitId;
                       setAiLogs((logs) => [
                         ...logs,
-                        `Estratagema Defensiva: Unfailingly Obdurate (-1 FP) activada sobre ${uName}.`,
+                        L(`Estratagema Defensiva: Unfailingly Obdurate (-1 FP) activada sobre ${uName}.`, `Defensive Stratagem: Unfailingly Obdurate (-1 AP) activated on ${uName}.`),
                       ]);
                     }}
                     onTriggerRapidIngress={(unitId) => {
@@ -2275,7 +2276,7 @@ export default function App() {
                       setShowAiTurnModal(false);
                       setDeepStrikeDeployUnitId(unitId);
                       setMovementBlockedNotice(
-                        'Rapid Ingress (1 CP): Haz clic en un punto verde (>9.0" de enemigos) para desplegar tu unidad.'
+                        L('Rapid Ingress (1 CP): Haz clic en un punto verde (>9.0" de enemigos) para desplegar tu unidad.', 'Rapid Ingress (1 CP): Click a green point (>9.0" from enemies) to deploy your unit.')
                       );
                     }}
                     onNextAiStep={handleNextAiStep}

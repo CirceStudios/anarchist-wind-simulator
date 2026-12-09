@@ -41,6 +41,7 @@ import {
   TerminatorRangedOption,
   UnitLoadoutConfig,
 } from '../types/warhammer';
+import { L } from '../i18n';
 
 interface ArmyRosterViewProps {
   friendlyStates: FriendlyBoardUnitState[];
@@ -87,11 +88,11 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
             The Anarchist Wind — Renegade Raiders
           </h1>
           <p className="text-sm text-slate-400 mt-1">
-            Ejército de Incursión del Comandante Jordi ·{' '}
+            {L('Ejército de Incursión del Comandante Jordi ·', 'Commander Jordi\'s Incursion Army ·')}{' '}
             <span className="font-mono-num text-slate-200 font-semibold">
               {totalPoints} / 1000 pts
             </span>{' '}
-            · 3 DP Destacamento · Reglas 11ª Edición
+            {L('· 3 DP Destacamento · Reglas 11ª Edición', '· 3 DP Detachment · 11th Edition Rules')}
           </p>
         </div>
 
@@ -134,7 +135,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-200 text-xs font-semibold cursor-pointer transition-colors"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            <span>Restaurar Equipo Óptimo PDF</span>
+            <span>{L('Restaurar Equipo Óptimo PDF', 'Restore Optimal PDF Wargear')}</span>
           </button>
         </div>
       </div>
@@ -146,9 +147,8 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
             Raiders and Reavers
           </h3>
           <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">
-            Todas las armas a distancia de miniaturas HERETIC ASTARTES ganan{' '}
-            <strong className="text-slate-100">[ASSAULT]</strong>. Además, si el
-            objetivo está dentro del alcance de un marcador, tus ataques obtienen{' '}
+            {L('Todas las armas a distancia de miniaturas HERETIC ASTARTES ganan', 'All ranged weapons of HERETIC ASTARTES models gain')}{' '}
+            <strong className="text-slate-100">[ASSAULT]</strong>{L('. Además, si el objetivo está dentro del alcance de un marcador, tus ataques obtienen', '. Also, if the target is within range of a marker, your attacks get')}{' '}
             <strong className="text-emerald-400">+1 FP (AP)</strong>.
           </p>
         </div>
@@ -158,10 +158,9 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
             Pactos Oscuros (L6+)
           </h3>
           <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">
-            Al disparar o combatir, elige{' '}
+            {L('Al disparar o combatir, elige', 'When shooting or fighting, pick')}{' '}
             <strong className="text-slate-100">[LETHAL HITS]</strong> o{' '}
-            <strong className="text-slate-100">[SUSTAINED HITS 1]</strong>. Chequeo
-            de Liderazgo 2D6 ≥ 6+ (con Chaos Icon repite si falla).
+            <strong className="text-slate-100">[SUSTAINED HITS 1]</strong>{L('. Chequeo de Liderazgo 2D6 ≥ 6+ (con Chaos Icon repite si falla).', '. 2D6 Leadership test ≥ 6+ (re-roll if failed with a Chaos Icon).')}
           </p>
         </div>
 
@@ -211,11 +210,11 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onResetOptimalLoadouts(unit.id)}
-                      title="Restaurar equipo óptimo del PDF para esta unidad"
+                      title={L("Restaurar equipo óptimo del PDF para esta unidad", 'Restore the optimal PDF wargear for this unit')}
                       className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium border border-white/10 bg-[#271315] text-slate-300 hover:text-amber-200 hover:border-amber-500/40 cursor-pointer"
                     >
                       <RotateCcw className="w-3 h-3" />
-                      <span>Óptimo PDF</span>
+                      <span>{L('Óptimo PDF', 'Optimal PDF')}</span>
                     </button>
                   )}
 
@@ -267,7 +266,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300">
                     <Wrench className="w-3.5 h-3.5" />
-                    <span>Equipamiento de Armas (Wargear)</span>
+                    <span>{L('Equipamiento de Armas (Wargear)', 'Weapon Wargear')}</span>
                   </span>
                   {unit.id === 'master_of_executions' && (
                     <span className="text-[11px] text-slate-400">Equipo fijo</span>
@@ -329,7 +328,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
                 {unit.id === 'possessed' && (
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="text-slate-300">
-                      5× Hideous mutations (arma fija CaC).
+                      {L('5× Hideous mutations (arma fija CaC).', '5× Hideous mutations (fixed melee weapon).')}
                     </span>
                     <label className="inline-flex items-center gap-1.5 text-slate-200 cursor-pointer">
                       <input
@@ -342,7 +341,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
                         }
                         className="accent-red-600"
                       />
-                      <span>Equipar Chaos Icon (repite Pactos L6+)</span>
+                      <span>{L('Equipar Chaos Icon (repite Pactos L6+)', 'Equip Chaos Icon (re-roll Ld 6+ Pacts)')}</span>
                     </label>
                   </div>
                 )}
@@ -352,7 +351,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                     <label className="flex flex-col gap-1">
                       <span className="text-[11px] text-slate-400">
-                        Arma Principal (Montura)
+                        {L('Arma Principal (Montura)', 'Main Weapon (Mount)')}
                       </span>
                       <select
                         value={cfg.ldPrimary ?? 'helstalker_autocannon'}
@@ -369,14 +368,14 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
                           Helstalker autocannon (48" F9 D3 · PDF)
                         </option>
                         <option value="baleflamer">
-                          Baleflamer (12" D6+3 Torrent · Sin Cob.)
+                          {L('Baleflamer (12" D6+3 Torrent · Sin Cob.)', 'Baleflamer (12" D6+3 Torrent · Ignores Cover)')}
                         </option>
                       </select>
                     </label>
 
                     <label className="flex flex-col gap-1">
                       <span className="text-[11px] text-slate-400">
-                        Arma Secundaria (Opcional PDF)
+                        {L('Arma Secundaria (Opcional PDF)', 'Secondary Weapon (Optional PDF)')}
                       </span>
                       <select
                         value={cfg.ldSecondary ?? 'magma_cutter'}
@@ -396,7 +395,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
                     </label>
 
                     <p className="sm:col-span-2 text-[11px] text-slate-400">
-                      Cuerpo a cuerpo fijo: Impaler chainglaive ([LANCE]) + Bladed limbs ([EXTRA ATTACKS]).
+                      {L('Cuerpo a cuerpo fijo: Impaler chainglaive ([LANCE]) + Bladed limbs ([EXTRA ATTACKS]).', 'Fixed melee: Impaler chainglaive ([LANCE]) + Bladed limbs ([EXTRA ATTACKS]).')}
                     </p>
                   </div>
                 )}
@@ -416,17 +415,17 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
                           }
                           className="accent-red-600"
                         />
-                        <span>Chaos Icon en #3 (repite Pactos L6+)</span>
+                        <span>{L('Chaos Icon en #3 (repite Pactos L6+)', 'Chaos Icon on #3 (re-roll Ld 6+ Pacts)')}</span>
                       </label>
                       <span className="text-[11px] text-slate-400">
-                        5 miniaturas configurables
+                        {L('5 miniaturas configurables', '5 configurable models')}
                       </span>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <label className="flex flex-col gap-1">
                         <span className="text-[11px] text-slate-400">
-                          #1 Aspiring Champion (Disparo)
+                          {L('#1 Aspiring Champion (Disparo)', '#1 Aspiring Champion (Shooting)')}
                         </span>
                         <select
                           value={cfg.legChampionRanged ?? 'plasma_pistol'}
@@ -470,7 +469,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
 
                       <label className="flex flex-col gap-1">
                         <span className="text-[11px] text-slate-400">
-                          #2 Especialista / Pesada (1 cada 5)
+                          {L('#2 Especialista / Pesada (1 cada 5)', '#2 Specialist / Heavy (1 per 5)')}
                         </span>
                         <select
                           value={cfg.legSpecialSlot ?? 'heavy_melee'}
@@ -492,7 +491,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
 
                       <label className="flex flex-col gap-1">
                         <span className="text-[11px] text-slate-400">
-                          #3 Portador de Icono
+                          {L('#3 Portador de Icono', '#3 Icon Bearer')}
                         </span>
                         <select
                           value={cfg.legIconBearerGear ?? 'plasma_chainsword'}
@@ -606,7 +605,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
                           }
                           className="px-2 py-1 rounded bg-[#271315] hover:bg-[#3A1A1D] text-amber-200 border border-white/10 text-[11px] cursor-pointer"
                         >
-                          Óptimo PDF
+                          {L('Óptimo PDF', 'Optimal PDF')}
                         </button>
                         <button
                           type="button"
@@ -632,7 +631,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
                           }
                           className="px-2 py-1 rounded bg-[#271315] hover:bg-[#3A1A1D] text-slate-200 border border-white/10 text-[11px] cursor-pointer"
                         >
-                          Saturación Bolter + Paired
+                          {L('Saturación Bolter + Paired', 'Bolter saturation + Paired')}
                         </button>
                         <button
                           type="button"
@@ -756,7 +755,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
                                 </select>
                                 {idx === 4 && (
                                   <label
-                                    title="Cambiar arma de disparo y CaC por Paired accursed weapons"
+                                    title={L("Cambiar arma de disparo y CaC por Paired accursed weapons", 'Swap shooting and melee weapon for Paired accursed weapons')}
                                     className="inline-flex items-center gap-1 text-[10px] text-slate-300 cursor-pointer shrink-0"
                                   >
                                     <input
@@ -818,7 +817,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
                           }
                           className="px-2 py-1 rounded bg-[#271315] hover:bg-[#3A1A1D] text-amber-200 border border-white/10 text-[11px] cursor-pointer"
                         >
-                          Óptimo PDF (2 Las + 2 Auto)
+                          {L('Óptimo PDF (2 Las + 2 Auto)', 'Optimal PDF (2 Las + 2 Auto)')}
                         </button>
                         <button
                           type="button"
@@ -846,7 +845,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <label className="flex flex-col gap-1">
                           <span className="text-[11px] text-slate-400">
-                            #1 Havoc Champion (Disparo)
+                            {L('#1 Havoc Champion (Disparo)', '#1 Havoc Champion (Shooting)')}
                           </span>
                           <select
                             value={cfg.havocChampRanged ?? 'plasma_gun'}
@@ -891,7 +890,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
                         {[0, 1, 2, 3].map((slotIdx) => (
                           <label key={`hav_slot_${slotIdx}`} className="flex flex-col gap-1">
                             <span className="text-[11px] text-slate-400">
-                              #{slotIdx + 2} Havoc Arma Pesada
+                              #{slotIdx + 2} {L('Havoc Arma Pesada', 'Havoc Heavy Weapon')}
                             </span>
                             <select
                               value={heavySlots[slotIdx]}
@@ -1007,7 +1006,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
       {/* All 11 Stratagems from PDF */}
       <div className="bg-[#1C0E10] border border-white/10 rounded-lg p-5">
         <h2 className="font-display text-xl font-semibold text-slate-100 mb-3">
-          Estratagemas Completas del Dossier PDF (Renegade Raiders + Básicas 11ª Ed.)
+          {L('Estratagemas Completas del Dossier PDF (Renegade Raiders + Básicas 11ª Ed.)', 'Full PDF Dossier Stratagems (Renegade Raiders + 11th Ed. Core)')}
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
           {RENEGADE_STRATAGEMS.map((st) => (
@@ -1054,7 +1053,7 @@ export const ArmyRosterView: React.FC<ArmyRosterViewProps> = ({
         <div className="flex items-center gap-2 mb-3">
           <BookOpen className="w-4 h-4 text-amber-400" />
           <h2 className="font-display text-xl font-semibold text-slate-100">
-            Resumen de Reglas de Warhammer 40K 11ª Edición Integradas
+            {L('Resumen de Reglas de Warhammer 40K 11ª Edición Integradas', 'Summary of Integrated Warhammer 40K 11th Edition Rules')}
           </h2>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

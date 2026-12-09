@@ -28,6 +28,7 @@ import {
   TrainingScenario,
   WeaponProfile,
 } from '../types/warhammer';
+import { L } from '../i18n';
 
 export function enemyHasDeepStrike(enemy: EnemyUnitInScenario): boolean {
   if (enemy.keywords.includes('DEEP_STRIKE') || enemy.keywords.includes('TERMINATOR')) {
@@ -441,7 +442,7 @@ export function getEnemyUnitWeapons(enemy: EnemyUnitInScenario): {
   } else if (isVehicleOrMonster) {
     ranged.push({
       id: `${enemy.id}_monster_ranged`,
-      name: 'Armamento pesado de chasis/monstruo',
+      name: L('Armamento pesado de chasis/monstruo', 'Chassis/monster heavy armament'),
       type: 'RANGED',
       rangeInches: 24,
       attacks: 4,
@@ -454,7 +455,7 @@ export function getEnemyUnitWeapons(enemy: EnemyUnitInScenario): {
     });
     melee.push({
       id: `${enemy.id}_monster_melee`,
-      name: 'Garras / Embestida titánica',
+      name: L('Garras / Embestida titánica', 'Claws / Titanic ram'),
       type: 'MELEE',
       rangeInches: 0,
       attacks: 5,
@@ -470,7 +471,7 @@ export function getEnemyUnitWeapons(enemy: EnemyUnitInScenario): {
     const eliteBs = enemy.stats.save <= 3 ? 3 : 4;
     ranged.push({
       id: `${enemy.id}_rifle`,
-      name: 'Rifle / Arma básica de escuadra',
+      name: L('Rifle / Arma básica de escuadra', 'Rifle / Basic squad weapon'),
       type: 'RANGED',
       rangeInches: 24,
       attacks: enemy.stats.save <= 3 ? 2 : 1,
@@ -483,7 +484,7 @@ export function getEnemyUnitWeapons(enemy: EnemyUnitInScenario): {
     });
     melee.push({
       id: `${enemy.id}_melee`,
-      name: 'Combate de escuadra',
+      name: L('Combate de escuadra', 'Squad melee'),
       type: 'MELEE',
       rangeInches: 0,
       attacks: n.includes('skorpekh') || n.includes('vanguard') || n.includes('lychguard') ? 4 : 2,
@@ -499,7 +500,7 @@ export function getEnemyUnitWeapons(enemy: EnemyUnitInScenario): {
   if (enemy.leaderProfile) {
     melee.push({
       id: `${enemy.id}_leader_melee`,
-      name: `${enemy.leaderProfile.name} (Arma reliquia)`,
+      name: L(`${enemy.leaderProfile.name} (Arma reliquia)`, `${enemy.leaderProfile.name} (Relic weapon)`),
       type: 'MELEE',
       rangeInches: 0,
       attacks: 5,
@@ -762,11 +763,11 @@ export function resolveEnemyUnitAttack(params: {
   }
 
   const targetDisplay = `${targetTemplate.name}`;
-  const summaryLine = `${enemy.name} (${
+  const summaryLine = L(`${enemy.name} (${
     phase === 'FIGHT' ? 'Contraataque CaC' : 'Disparo IA'
   }) vs ${targetDisplay}: ${hitRolls.filter((h) => h.isSuccess).length} impactos -> ${
     woundRolls.filter((w) => w.isSuccess).length
-  } heridas -> ${totalWoundsInflicted} daño real (${friendlyModelsDestroyed} bajas).`;
+  } heridas -> ${totalWoundsInflicted} daño real (${friendlyModelsDestroyed} bajas).`, `${enemy.name} (${ phase === 'FIGHT' ? 'Melee counter-attack' : 'AI Shooting' }) vs ${targetDisplay}: ${hitRolls.filter((h) => h.isSuccess).length} hits -> ${ woundRolls.filter((w) => w.isSuccess).length } wounds -> ${totalWoundsInflicted} actual damage (${friendlyModelsDestroyed} casualties).`);
 
   return {
     resolution: {
@@ -977,7 +978,7 @@ export function runAiMovementPhase(params: {
           success: true,
         });
         logs.push(
-          `IA Deep Strike (Turno ${battleRound}): ${en.name} cae en flanco táctico a >9.0" listo para disparar y cargar.`
+          L(`IA Deep Strike (Turno ${battleRound}): ${en.name} cae en flanco táctico a >9.0" listo para disparar y cargar.`, `AI Deep Strike (Turn ${battleRound}): ${en.name} drops on a tactical flank >9.0" away, ready to shoot and charge.`)
         );
       }
       continue;
@@ -1001,7 +1002,7 @@ export function runAiMovementPhase(params: {
 
     // Already engaged in melee? Hold engagement
     if (closestDist <= ENGAGEMENT_RANGE_INCHES + 0.1) {
-      logs.push(`IA Movimiento: ${en.name} mantiene trabado a ${closestGroup?.name ?? 'tu unidad'} a ≤2".`);
+      logs.push(L(`IA Movimiento: ${en.name} mantiene trabado a ${closestGroup?.name ?? 'tu unidad'} a ≤2".`, `AI Movement: ${en.name} keeps ${closestGroup?.name ?? 'your unit'} engaged within 2".`));
       continue;
     }
 
@@ -1030,7 +1031,7 @@ export function runAiMovementPhase(params: {
       if (closestDist <= en.stats.movement + 9.5) {
         // Close enough to push onto target and charge!
         dest = getCentroid(closestGroup.bases);
-        moveReason = `acortando para cargar a ${closestGroup.name}`;
+        moveReason = L(`acortando para cargar a ${closestGroup.name}`, `closing in to charge ${closestGroup.name}`);
       } else if (distToObj > 3.5) {
         dest = { x: nearestObj.x, y: nearestObj.y };
         if (distToObj > en.stats.movement + 1.5 && battleRound <= 2) {
@@ -1042,12 +1043,12 @@ export function runAiMovementPhase(params: {
       const maxGunRange = weapons.ranged.reduce((m, w) => Math.max(m, w.rangeInches), 24);
       if (closestGroup && closestDist > maxGunRange - 2) {
         dest = getCentroid(closestGroup.bases);
-        moveReason = `buscando ángulo de tiro (${maxGunRange}")`;
+        moveReason = L(`buscando ángulo de tiro (${maxGunRange}")`, `looking for a firing angle (${maxGunRange}")`);
       } else {
         // Already in firing range! Hold stationary for [HEAVY] +1 Hit or nudge onto back objective
         const distToObj = Math.hypot(nearestObj.x - oldCentroid.x, nearestObj.y - oldCentroid.y);
         if (distToObj <= 2.5) {
-          logs.push(`IA Movimiento: ${en.name} mantiene posición de tiro sobre ${nearestObj.label} ([HEAVY]).`);
+          logs.push(L(`IA Movimiento: ${en.name} mantiene posición de tiro sobre ${nearestObj.label} ([HEAVY]).`, `AI Movement: ${en.name} holds a firing position on ${nearestObj.label} ([HEAVY]).`));
           continue;
         }
         stepCap = Math.min(en.stats.movement, Math.max(0, distToObj - 1.5));
@@ -1097,14 +1098,14 @@ export function runAiMovementPhase(params: {
         to: newCentroid,
         label: shouldAdvance
           ? `Avance +${actualStep.toFixed(1)}" (1D6=${advanceRoll})`
-          : `Mueve ${actualStep.toFixed(1)}"`,
+          : L(`Mueve ${actualStep.toFixed(1)}"`, `Moves ${actualStep.toFixed(1)}"`),
         success: true,
       });
 
       logs.push(
-        `IA Movimiento: ${en.name} ${
+        L(`IA Movimiento: ${en.name} ${
           shouldAdvance ? `corre (M+${advanceRoll}") ` : 'avanza '
-        }${actualStep.toFixed(1)}" ${moveReason}.`
+        }${actualStep.toFixed(1)}" ${moveReason}.`, `AI Movement: ${en.name} ${ shouldAdvance ? `runs (M+${advanceRoll}") ` : 'advances ' }${actualStep.toFixed(1)}" ${moveReason}.`)
       );
     }
   }
@@ -1144,7 +1145,7 @@ export function runAiShootingPhase(params: {
     // If enemy advanced without ASSAULT weapons, skip shooting
     const hasAssault = weaponsSet.ranged.some((w) => w.abilities.includes('ASSAULT'));
     if (st.advancedThisTurn && !hasAssault) {
-      logs.push(`IA Disparo: ${en.name} corrió este turno sin armas [ASSAULT].`);
+      logs.push(L(`IA Disparo: ${en.name} corrió este turno sin armas [ASSAULT].`, `AI Shooting: ${en.name} ran this turn with no [ASSAULT] weapons.`));
       continue;
     }
 
@@ -1208,7 +1209,7 @@ export function runAiShootingPhase(params: {
         to: toPos,
         label:
           res.resolution.totalWoundsInflicted > 0
-            ? `🔫 ${res.resolution.totalWoundsInflicted}H · ${res.resolution.friendlyModelsDestroyed} bajas`
+            ? L(`🔫 ${res.resolution.totalWoundsInflicted}H · ${res.resolution.friendlyModelsDestroyed} bajas`, `🔫 ${res.resolution.totalWoundsInflicted}W · ${res.resolution.friendlyModelsDestroyed} casualties`)
             : '🛡 Bloqueado',
         success: res.resolution.totalWoundsInflicted > 0,
       });
@@ -1216,7 +1217,7 @@ export function runAiShootingPhase(params: {
   }
 
   if (logs.length === 0) {
-    logs.push('IA Disparo: ninguna unidad enemiga tuvo línea de fuego válida.');
+    logs.push(L('IA Disparo: ninguna unidad enemiga tuvo línea de fuego válida.', 'AI Shooting: no enemy unit had a valid line of fire.'));
   }
 
   return { updatedBases: currentBases, resolutions, visualEvents, logs };
@@ -1331,14 +1332,14 @@ export function runAiChargePhase(params: {
           side: 'ENEMY',
           from: oldCent,
           to: newCent,
-          label: `⚔ Carga 2D6=${roll}" (${needed}+)${usedCpReroll ? ' [Re-roll CP]' : ''} ¡TRABA!`,
+          label: L(`⚔ Carga 2D6=${roll}" (${needed}+)${usedCpReroll ? ' [Re-roll CP]' : ''} ¡TRABA!`, `⚔ Charge 2D6=${roll}" (${needed}+)${usedCpReroll ? ' [CP Re-roll]' : ''} ENGAGED!`),
           success: true,
         });
 
         logs.push(
-          `IA Carga EXITOSA: ${en.name} saca 2D6[${d1}+${d2}]=${roll}" (pedía ${needed}+${
+          L(`IA Carga EXITOSA: ${en.name} saca 2D6[${d1}+${d2}]=${roll}" (pedía ${needed}+${
             usedCpReroll ? ' tras gastar 1 CP en Command Re-roll' : ''
-          }) y carga contra ${closestGroup.name}!`
+          }) y carga contra ${closestGroup.name}!`, `AI Charge SUCCESSFUL: ${en.name} rolls 2D6[${d1}+${d2}]=${roll}" (needed ${needed}+${ usedCpReroll ? ' after spending 1 CP on Command Re-roll' : '' }) and charges ${closestGroup.name}!`)
         );
       } else {
         visualEvents.push({
@@ -1347,21 +1348,21 @@ export function runAiChargePhase(params: {
           side: 'ENEMY',
           from: oldCent,
           to: targetCent,
-          label: `❌ Carga ${roll}" vs ${needed}+${usedCpReroll ? ' [CP]' : ''}`,
+          label: L(`❌ Carga ${roll}" vs ${needed}+${usedCpReroll ? ' [CP]' : ''}`, `❌ Charge ${roll}" vs ${needed}+${usedCpReroll ? ' [CP]' : ''}`),
           success: false,
         });
 
         logs.push(
-          `IA Carga FALLIDA: ${en.name} saca 2D6[${d1}+${d2}]=${roll}" vs ${needed}+${
+          L(`IA Carga FALLIDA: ${en.name} saca 2D6[${d1}+${d2}]=${roll}" vs ${needed}+${
             usedCpReroll ? ' (gastó 1 CP en Command Re-roll)' : ''
-          } hacia ${closestGroup.name}.`
+          } hacia ${closestGroup.name}.`, `AI Charge FAILED: ${en.name} rolls 2D6[${d1}+${d2}]=${roll}" vs ${needed}+${ usedCpReroll ? ' (spent 1 CP on Command Re-roll)' : '' } towards ${closestGroup.name}.`)
         );
       }
     }
   }
 
   if (logs.length === 0) {
-    logs.push('IA Carga: ninguna unidad enemiga estaba a ≤12.0" sin haber avanzado.');
+    logs.push(L('IA Carga: ninguna unidad enemiga estaba a ≤12.0" sin haber avanzado.', 'AI Charge: no enemy unit was within 12.0" without having advanced.'));
   }
 
   return {
@@ -1442,14 +1443,14 @@ export function runAiFightPhase(params: {
         side: 'ENEMY',
         from: getCentroid(enemyLiving),
         to: engagedCent,
-        label: `💥 ${res.resolution.totalWoundsInflicted}H CaC · ${res.resolution.friendlyModelsDestroyed} bajas`,
+        label: L(`💥 ${res.resolution.totalWoundsInflicted}H CaC · ${res.resolution.friendlyModelsDestroyed} bajas`, `💥 ${res.resolution.totalWoundsInflicted}W melee · ${res.resolution.friendlyModelsDestroyed} casualties`),
         success: true,
       });
     }
   }
 
   if (logs.length === 0) {
-    logs.push('IA Combate: sin combates activos en Zona de Amenaza (≤2.0").');
+    logs.push(L('IA Combate: sin combates activos en Zona de Amenaza (≤2.0").', 'AI Fight: no active fights in Engagement Range (≤2.0").'));
   }
 
   return { updatedBases: currentBases, resolutions, visualEvents, logs };

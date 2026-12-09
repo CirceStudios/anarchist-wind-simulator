@@ -6,6 +6,7 @@ import type { RawArma, RawFicha, RawOpcion } from './raw';
 import type { WeaponProfile } from '../../types/warhammer';
 import type { ArmaFicha, Eleccion, Faccion, Ficha, OpcionEquipo, Reparto, Rol } from './tipos';
 import { SM_RAW } from './sm';
+import { getLang } from '../../i18n';
 import { CSM_RAW } from './csm';
 
 const KNOWN: ReadonlySet<string> = new Set<WeaponAbility>([
@@ -321,6 +322,7 @@ export function costeUnidad(f: Ficha, models: number, picks: Eleccion[] = []): n
 
 /** Las etiquetas de equipo vienen en inglés de Wahapedia: se traduce todo salvo los nombres de las armas. */
 export function etiquetaES(label: string): string {
+  if (getLang() === 'en') return label; // en inglés, tal cual vienen
   return label
     .replace(/^Any number:/, 'Las que quieras:')
     .replace(/^All models:/, 'Todas las miniaturas:')

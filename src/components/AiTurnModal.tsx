@@ -17,6 +17,7 @@ import {
   EnemyAttackResolution,
   FriendlyBoardUnitState,
 } from '../types/warhammer';
+import { L } from '../i18n';
 
 interface AiTurnModalProps {
   isOpen: boolean;
@@ -55,10 +56,10 @@ export const AiTurnModal: React.FC<AiTurnModalProps> = ({
   if (!isOpen) return null;
 
   const stepOrder: Array<{ key: AiTurnPhaseStep; label: string }> = [
-    { key: 'AI_COMMAND', label: '1. Mando' },
+    { key: 'AI_COMMAND', label: L('1. Mando', '1. Command') },
     { key: 'AI_MOVEMENT', label: '2. Mov/DS' },
-    { key: 'AI_SHOOTING', label: '3. Disparo' },
-    { key: 'AI_CHARGE', label: '4. Carga' },
+    { key: 'AI_SHOOTING', label: L('3. Disparo', '3. Shooting') },
+    { key: 'AI_CHARGE', label: L('4. Carga', '4. Charge') },
     { key: 'AI_FIGHT', label: '5. CaC' },
   ];
 
@@ -82,16 +83,16 @@ export const AiTurnModal: React.FC<AiTurnModalProps> = ({
           </div>
           <div>
             <div className="text-[11px] font-mono-num text-sky-300 uppercase tracking-wider">
-              Ronda {battleRound} / 5 · En Vivo sobre el Mapa
+              Ronda {battleRound} {L('/ 5 · En Vivo sobre el Mapa', '/ 5 · Live on the Map')}
             </div>
             <h2 className="font-display text-xl font-bold text-slate-100 leading-tight">
-              Turno IA Enemiga
+              {L('Turno IA Enemiga', 'Enemy AI Turn')}
             </h2>
           </div>
         </div>
 
         <div className="text-right font-mono-num bg-[#1C0E10] border border-white/10 rounded px-2.5 py-1 shrink-0">
-          <div className="text-[10px] text-slate-400">RESERVA CP</div>
+          <div className="text-[10px] text-slate-400">{L('RESERVA CP', 'CP RESERVE')}</div>
           <div className="text-xs font-bold text-slate-200">
             Tú <span className="text-amber-300">{cpRemaining}</span> · IA{' '}
             <span className="text-sky-300">{enemyCp}</span>
@@ -126,8 +127,7 @@ export const AiTurnModal: React.FC<AiTurnModalProps> = ({
       {/* Body */}
       <div className="p-4 overflow-y-auto max-h-[540px] flex flex-col gap-3 text-xs">
         <div className="bg-sky-950/20 border border-sky-500/30 rounded-md px-3 py-2 text-[11px] text-sky-200 leading-snug">
-          Observa directamente en el tablero cómo se desplazan las peanas, trazan disparos, tiran
-          cargas 2D6 y entran en combate CaC.
+          {L('Observa directamente en el tablero cómo se desplazan las peanas, trazan disparos, tiran cargas 2D6 y entran en combate CaC.', 'Watch on the board how the bases move, trace shots, roll 2D6 charges and get into melee.')}
         </div>
 
         {/* Reaction Controls BEFORE AI Shooting / Fight */}
@@ -185,7 +185,7 @@ export const AiTurnModal: React.FC<AiTurnModalProps> = ({
         {/* Logs */}
         <div className="bg-[#140A0B] border border-white/10 rounded-md p-3 flex flex-col gap-1.5 max-h-48 overflow-y-auto">
           <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wide mb-0.5">
-            Crónica Táctica IA
+            {L('Crónica Táctica IA', 'AI Tactical Chronicle')}
           </div>
           {aiLogs.map((l, idx) => (
             <div key={idx} className="text-slate-200 leading-relaxed flex items-start gap-2">
@@ -207,7 +207,7 @@ export const AiTurnModal: React.FC<AiTurnModalProps> = ({
         {aiAttacks.length > 0 && (
           <div className="flex flex-col gap-2">
             <div className="text-[11px] font-semibold text-red-300 uppercase tracking-wide">
-              Impactos y Bajas Recibidas ({aiAttacks.length})
+              {L('Impactos y Bajas Recibidas (', 'Hits and Casualties Received (')}{aiAttacks.length})
             </div>
             {aiAttacks.map((atk, idx) => (
               <div
@@ -219,7 +219,7 @@ export const AiTurnModal: React.FC<AiTurnModalProps> = ({
                     {atk.enemyName} → {atk.targetFriendlyName}
                   </span>
                   <span className="font-mono-num text-red-300 font-bold">
-                    {atk.totalWoundsInflicted} daño · {atk.friendlyModelsDestroyed} bajas
+                    {atk.totalWoundsInflicted} {L('daño ·', 'damage ·')} {atk.friendlyModelsDestroyed} bajas
                   </span>
                 </div>
                 <div className="text-[11px] font-mono-num text-slate-400">
@@ -255,7 +255,7 @@ export const AiTurnModal: React.FC<AiTurnModalProps> = ({
               ) : (
                 <>
                   <Play className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Reproducir Turno IA</span>
+                  <span>{L('Reproducir Turno IA', 'Replay AI Turn')}</span>
                 </>
               )}
             </button>
@@ -267,12 +267,12 @@ export const AiTurnModal: React.FC<AiTurnModalProps> = ({
             >
               <span>
                 {aiStep === 'AI_COMMAND'
-                  ? '1. Mover y DS IA'
+                  ? L('1. Mover y DS IA', '1. AI Move and DS')
                   : aiStep === 'AI_MOVEMENT'
-                    ? '2. Disparar IA'
+                    ? L('2. Disparar IA', '2. AI Shoot')
                     : aiStep === 'AI_SHOOTING'
-                      ? '3. Cargar IA (2D6)'
-                      : '4. Combate CaC IA'}
+                      ? L('3. Cargar IA (2D6)', '3. AI Charge (2D6)')
+                      : L('4. Combate CaC IA', '4. AI Melee')}
               </span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
@@ -285,8 +285,8 @@ export const AiTurnModal: React.FC<AiTurnModalProps> = ({
           >
             <span>
               {battleRound < 5
-                ? `Iniciar Ronda ${battleRound + 1} (Tu Mando +1 CP)`
-                : 'Cerrar Fin de Batalla (Ronda 5)'}
+                ? L(`Iniciar Ronda ${battleRound + 1} (Tu Mando +1 CP)`, `Start Round ${battleRound + 1} (Your Command +1 CP)`)
+                : L('Cerrar Fin de Batalla (Ronda 5)', 'Close End of Battle (Round 5)')}
             </span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>

@@ -4,11 +4,12 @@
 import { CSM_DOC, DP_BUDGET, PLAYABLE_SM, SM_DOC, type DetachmentDoc } from '../codex11';
 import { CATALOGO, costeUnidad, validarEquipo } from './catalogo';
 import type { Eleccion, Faccion, Ficha } from './tipos';
+import { L } from '../../i18n';
 
 export type Formato = 1000 | 2000 | 3000;
 /** Tamaños de batalla. Los DP de 2000 y 3000 son del simulador (pendientes de confirmar en el faction pack de 11ª). */
 export const FORMATOS: Record<Formato, { label: string; corto: string; dp: number }> = {
-  1000: { label: 'Incursión (1000 pts)', corto: 'Incursión', dp: DP_BUDGET },
+  1000: { label: L('Incursión (1000 pts)', 'Incursion (1000 pts)'), corto: L('Incursión', 'Incursion'), dp: DP_BUDGET },
   2000: { label: 'Strike Force (2000 pts)', corto: 'Strike Force', dp: DP_BUDGET + 1 },
   3000: { label: 'Onslaught (3000 pts)', corto: 'Onslaught', dp: DP_BUDGET + 2 },
 };
@@ -105,20 +106,20 @@ export const dpLista = (l: Lista) => l.detachments.reduce((s, d) => s + (destaca
 export function validarLista(l: Lista): string[] {
   const out: string[] = [];
   const fmt = FORMATOS[l.format];
-  if (!fmt) return ['Formato desconocido: elige 1000 o 2000 puntos.'];
+  if (!fmt) return [L('Formato desconocido: elige 1000 o 2000 puntos.', 'Unknown format: pick 1000 or 2000 points.')];
   const pts = puntosLista(l);
-  if (pts > l.format) out.push(`La lista cuesta ${pts} puntos y el límite es ${l.format}.`);
-  if (!l.units.length) out.push('La lista está vacía.');
+  if (pts > l.format) out.push(L(`La lista cuesta ${pts} puntos y el límite es ${l.format}.`, `The list costs ${pts} points and the limit is ${l.format}.`));
+  if (!l.units.length) out.push(L('La lista está vacía.', 'The list is empty.'));
 
   // destacamentos
-  if (!l.detachments.length) out.push('Elige al menos un destacamento.');
+  if (!l.detachments.length) out.push(L('Elige al menos un destacamento.', 'Pick at least one detachment.'));
   for (const d of l.detachments) {
     if (!destacamento(l.faction, d)) out.push(`Destacamento desconocido: ${d}.`);
-    else if (!DESTACAMENTOS[l.faction].includes(d)) out.push(`${destacamento(l.faction, d)!.name} todavía no funciona en el motor.`);
+    else if (!DESTACAMENTOS[l.faction].includes(d)) out.push(L(`${destacamento(l.faction, d)!.name} todavía no funciona en el motor.`, `${destacamento(l.faction, d)!.name} does not work in the engine yet.`));
   }
-  if (new Set(l.detachments).size !== l.detachments.length) out.push('Un destacamento está repetido.');
+  if (new Set(l.detachments).size !== l.detachments.length) out.push(L('Un destacamento está repetido.', 'A detachment is repeated.'));
   // un destacamento solo siempre cabe; con varios, cuentan los DP del formato
-  if (l.detachments.length > 1 && dpLista(l) > fmt.dp) out.push(`Los destacamentos suman ${dpLista(l)} DP y ${fmt.label} solo admite ${fmt.dp}.`);
+  if (l.detachments.length > 1 && dpLista(l) > fmt.dp) out.push(L(`Los destacamentos suman ${dpLista(l)} DP y ${fmt.label} solo admite ${fmt.dp}.`, `The detachments add up to ${dpLista(l)} DP and ${fmt.label} only allows ${fmt.dp}.`));
 
   // unidades
   const uids = new Set<string>();
@@ -129,23 +130,23 @@ export function validarLista(l: Lista): string[] {
       out.push(`Ficha desconocida: ${u.ficha}.`);
       continue;
     }
-    if (uids.has(u.uid)) out.push(`Unidad repetida en la lista (${u.uid}).`);
+    if (uids.has(u.uid)) out.push(L(`Unidad repetida en la lista (${u.uid}).`, `Unit repeated in the list (${u.uid}).`));
     uids.add(u.uid);
-    if (fi.faction !== l.faction) out.push(`${fi.name} no es de esta facción.`);
-    if (!fi.sizes.some((s) => s.models === u.models)) out.push(`${fi.name}: tamaño no permitido (${u.models}); vale ${fi.sizes.map((s) => s.models).join(' o ')}.`);
+    if (fi.faction !== l.faction) out.push(L(`${fi.name} no es de esta facción.`, `${fi.name} is not from this faction.`));
+    if (!fi.sizes.some((s) => s.models === u.models)) out.push(L(`${fi.name}: tamaño no permitido (${u.models}); vale ${fi.sizes.map((s) => s.models).join(' o ')}.`, `${fi.name}: size not allowed (${u.models}); valid sizes: ${fi.sizes.map((s) => s.models).join(' or ')}.`));
     copies.set(fi.id, (copies.get(fi.id) ?? 0) + 1);
     out.push(...validarEquipo(fi, u.models, u.picks));
   }
   for (const [id, n] of copies) {
     const fi = CATALOGO[id];
     const max = maxCopias(fi, l.format);
-    if (n > max) out.push(`${fi.name}: ${n} copias y el máximo en ${fmt.corto} es ${max}.`);
+    if (n > max) out.push(L(`${fi.name}: ${n} copias y el máximo en ${fmt.corto} es ${max}.`, `${fi.name}: ${n} copies and the maximum in ${fmt.corto} is ${max}.`));
   }
 
   // Señor de la Guerra
   const lords = l.units.filter((u) => u.warlord);
-  if (lords.length !== 1) out.push(lords.length ? 'Solo puede haber un Señor de la Guerra.' : 'Elige un Señor de la Guerra (un personaje).');
-  for (const u of lords) if (!CATALOGO[u.ficha]?.keywords.includes('CHARACTER')) out.push(`${CATALOGO[u.ficha]?.name ?? u.ficha} no es un personaje: no puede ser Señor de la Guerra.`);
+  if (lords.length !== 1) out.push(lords.length ? L('Solo puede haber un Señor de la Guerra.', 'There can only be one Warlord.') : L('Elige un Señor de la Guerra (un personaje).', 'Pick a Warlord (a character).'));
+  for (const u of lords) if (!CATALOGO[u.ficha]?.keywords.includes('CHARACTER')) out.push(L(`${CATALOGO[u.ficha]?.name ?? u.ficha} no es un personaje: no puede ser Señor de la Guerra.`, `${CATALOGO[u.ficha]?.name ?? u.ficha} is not a character: it cannot be the Warlord.`));
 
   // personajes unidos: a una unidad que su ficha permita, un LEADER y un SUPPORT como mucho por unidad
   const slots = new Map<string, { leader?: string; support?: string }>();
@@ -154,17 +155,17 @@ export function validarLista(l: Lista): string[] {
     const fi = CATALOGO[u.ficha];
     const host = l.units.find((x) => x.uid === u.joins);
     if (!fi || !host) {
-      out.push(`${fi?.name ?? u.ficha}: se une a una unidad que no está en la lista.`);
+      out.push(L(`${fi?.name ?? u.ficha}: se une a una unidad que no está en la lista.`, `${fi?.name ?? u.ficha}: joins a unit that is not in the list.`));
       continue;
     }
     const kind = fi.abilities.includes('LEADER') ? 'leader' : fi.abilities.includes('SUPPORT') ? 'support' : null;
     if (!kind || !fi.leads?.includes(host.ficha)) {
-      out.push(`${fi.name} no puede unirse a ${CATALOGO[host.ficha]?.name ?? host.ficha}.`);
+      out.push(L(`${fi.name} no puede unirse a ${CATALOGO[host.ficha]?.name ?? host.ficha}.`, `${fi.name} cannot join ${CATALOGO[host.ficha]?.name ?? host.ficha}.`));
       continue;
     }
-    if (host.joins) out.push(`${fi.name}: no puede unirse a otro personaje.`);
+    if (host.joins) out.push(L(`${fi.name}: no puede unirse a otro personaje.`, `${fi.name}: cannot join another character.`));
     const s = slots.get(host.uid) ?? {};
-    if (s[kind]) out.push(`${CATALOGO[host.ficha].name} ya lleva un personaje ${kind === 'leader' ? 'líder' : 'de apoyo'}.`);
+    if (s[kind]) out.push(L(`${CATALOGO[host.ficha].name} ya lleva un personaje ${kind === 'leader' ? 'líder' : 'de apoyo'}.`, `${CATALOGO[host.ficha].name} already has a ${kind === 'leader' ? 'leader' : 'support'} character.`));
     s[kind] = u.uid;
     slots.set(host.uid, s);
   }
@@ -172,14 +173,14 @@ export function validarLista(l: Lista): string[] {
   // mejoras: de los destacamentos elegidos, en personajes que cumplan la restricción, sin repetir, como mucho 3
   const ms = mejoras(l.faction, l.detachments);
   const taken = l.units.filter((u) => u.enhancement);
-  if (taken.length > 3) out.push(`Hay ${taken.length} mejoras y el máximo es 3.`);
+  if (taken.length > 3) out.push(L(`Hay ${taken.length} mejoras y el máximo es 3.`, `There are ${taken.length} enhancements and the maximum is 3.`));
   const seen = new Set<string>();
   for (const u of taken) {
     const m = ms.find((x) => x.id === u.enhancement);
     const fi = CATALOGO[u.ficha];
-    if (!m) out.push(`${fi?.name ?? u.ficha}: la mejora no es de los destacamentos elegidos.`);
-    else if (fi && !puedeLlevar(fi, m)) out.push(`${fi.name} no puede llevar ${m.name}${m.only ? ` (solo ${m.only})` : ''}.`);
-    if (u.enhancement && seen.has(u.enhancement)) out.push(`La mejora ${m?.name ?? u.enhancement} está repetida.`);
+    if (!m) out.push(L(`${fi?.name ?? u.ficha}: la mejora no es de los destacamentos elegidos.`, `${fi?.name ?? u.ficha}: the enhancement is not from the chosen detachments.`));
+    else if (fi && !puedeLlevar(fi, m)) out.push(L(`${fi.name} no puede llevar ${m.name}${m.only ? ` (solo ${m.only})` : ''}.`, `${fi.name} cannot take ${m.name}${m.only ? ` (only ${m.only})` : ''}.`));
+    if (u.enhancement && seen.has(u.enhancement)) out.push(L(`La mejora ${m?.name ?? u.enhancement} está repetida.`, `Enhancement ${m?.name ?? u.enhancement} is repeated.`));
     if (u.enhancement) seen.add(u.enhancement);
   }
   return out;
@@ -193,7 +194,7 @@ const U = (uid: string, ficha: string, models: number, extra: Partial<UnidadList
 export const LISTAS_BASE: Record<'cogitador' | 'circe', Lista> = {
   cogitador: {
     id: 'base_cogitador',
-    name: 'Fuerza de Choque Ultramarines',
+    name: L('Fuerza de Choque Ultramarines', 'Ultramarines Strike Force'),
     faction: 'sm',
     format: 1000,
     detachments: ['devastator_b', 'terminator_sf'],
@@ -249,7 +250,7 @@ const CIRCE_2000 = crece(LISTAS_BASE.circe, 'base_circe_2000', 'The Anarchist Wi
   U('helbrute', 'csm_helbrute', 1),
   U('venomcrawler', 'csm_venomcrawler', 1),
 ]);
-const COG_2000 = crece(LISTAS_BASE.cogitador, 'base_cogitador_2000', 'Fuerza de Choque Ultramarines · Strike Force', 2000, ['devastator_b', 'terminator_sf', 'ironstorm'], [
+const COG_2000 = crece(LISTAS_BASE.cogitador, 'base_cogitador_2000', L('Fuerza de Choque Ultramarines · Strike Force', 'Ultramarines Strike Force · Strike Force'), 2000, ['devastator_b', 'terminator_sf', 'ironstorm'], [
   U('redemptor', 'sm_redemptor_dreadnought', 1),
   U('chaplain', 'sm_chaplain', 1, { joins: 'bladeguard' }),
   U('bladeguard', 'sm_bladeguard_veteran_squad', 6),
@@ -274,7 +275,7 @@ export const LISTAS_BASE_FORMATO: Record<Formato, Record<'cogitador' | 'circe', 
       U('bikers', 'csm_chaos_bikers', 3),
       U('accursed', 'csm_accursed_cultists', 8),
     ], (u) => (u.uid === 'master_of_executions' ? { ...u, enhancement: 'mark_of_the_hound' } : u)),
-    cogitador: crece(COG_2000, 'base_cogitador_3000', 'Fuerza de Choque Ultramarines · Onslaught', 3000, ['devastator_b', 'terminator_sf', 'ironstorm', 'tactical_b'], [
+    cogitador: crece(COG_2000, 'base_cogitador_3000', L('Fuerza de Choque Ultramarines · Onslaught', 'Ultramarines Strike Force · Onslaught'), 3000, ['devastator_b', 'terminator_sf', 'ironstorm', 'tactical_b'], [
       U('captain_terminator', 'sm_captain_in_terminator_armour', 1, { joins: 'assault_terminators' }),
       U('assault_terminators', 'sm_terminator_assault_squad', 5),
       U('lancer2', 'sm_gladiator_lancer', 1),

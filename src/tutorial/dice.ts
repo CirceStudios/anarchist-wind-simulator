@@ -8,6 +8,7 @@ export interface Die {
   ok: boolean;
   crit?: boolean;
   rerolled?: boolean;
+  first?: number; // si se repitió: lo que salió antes (la Sala de Resolución enseña los dos dados)
   note?: string;
   weapon?: number; // índice del arma (en AttackSpec.weapons) que tiró este dado
 }
@@ -235,6 +236,7 @@ function resolveAttack(spec: AttackSpec): RollResult {
       const hm = hitModOf(w, m);
       const hits = (v: number) => v === 6 || (v !== 1 && v + hm >= (w.skill ?? 7));
       let r = rollD6();
+      const r0 = r;
       let rerolled = false;
       if (!hits(r) && (m.rerollHits || (m.rerollHitOnes && r === 1))) {
         r = rollD6();
@@ -262,6 +264,7 @@ function resolveAttack(spec: AttackSpec): RollResult {
         ok,
         crit,
         rerolled,
+        first: rerolled ? r0 : undefined,
         note: cmd ? 'Command Re-roll' : sustained ? L('+1 impacto', '+1 hit') : lethal ? L('hiere solo', 'auto-wound') : undefined,
         weapon: wi,
       });
@@ -291,6 +294,7 @@ function resolveAttack(spec: AttackSpec): RollResult {
       continue;
     }
     let r = rollD6();
+    const r0 = r;
     let rerolled = false;
     const fails = (v: number) => {
       const critV = v === 6 || (anti !== null && v >= anti);
@@ -316,7 +320,7 @@ function resolveAttack(spec: AttackSpec): RollResult {
     const crit = r === 6 || (anti !== null && r >= anti);
     const ok = !fails(r);
     const devastating = crit && (m.devastating || h.w.abilities.includes('DEVASTATING_WOUNDS'));
-    woundRow.dice.push({ value: r, ok, crit, rerolled, note: devastating ? L('mortal', 'mortal wound') : cmdW ? 'Command Re-roll' : undefined, weapon: h.i });
+    woundRow.dice.push({ value: r, ok, crit, rerolled, first: rerolled ? r0 : undefined, note: devastating ? L('mortal', 'mortal wound') : cmdW ? 'Command Re-roll' : undefined, weapon: h.i });
     if (!ok) continue;
     tally[h.i].wounds++;
     if (crit) tally[h.i].critWounds++;
@@ -340,6 +344,7 @@ function resolveAttack(spec: AttackSpec): RollResult {
     const need = Math.min(armour, t.invuln ?? 99);
     saveHints.add(`${L('FP', 'AP')} ${effAp === 0 ? '0' : effAp} → ${L('salva a', 'saves on')} ${need > 6 ? L('imposible', 'impossible') : `${need}+`}${t.invuln && t.invuln <= armour ? ' (invulnerable)' : coverOk ? ` (${L('cobertura', 'cover')})` : ''}`);
     let r = rollD6();
+    const r0 = r;
     let saved = r !== 1 && r >= need;
     let cmdS = false;
     if (!saved && cr === 'save') {
@@ -349,7 +354,7 @@ function resolveAttack(spec: AttackSpec): RollResult {
       cr = null;
       crUsed = true;
     }
-    saveRow.dice.push({ value: r, ok: !saved, weapon: nw.i, rerolled: cmdS || undefined, note: cmdS ? 'Command Re-roll' : undefined }); // ok = bueno para nosotros
+    saveRow.dice.push({ value: r, ok: !saved, weapon: nw.i, rerolled: cmdS || undefined, first: cmdS ? r0 : undefined, note: cmdS ? 'Command Re-roll' : undefined }); // ok = bueno para nosotros
     if (saved) tally[nw.i].saved++;
     else {
       const d = Math.max(1, resolveDiceExpr(nw.w.damage).total - (m.damageMinus ?? 0));
@@ -402,6 +407,7 @@ export function resolveRoll(spec: RollSpec): RollResult {
       const n = spec.dice ?? 2;
       const rollN = () => Array.from({ length: n }, () => rollD6());
       let ds = rollN();
+      const ds0 = ds;
       let total = ds.reduce((x, y) => x + y, 0) + spec.bonus;
       let rerolled = false;
       if (total < spec.needed && !spec.noAutoReroll) {
@@ -416,7 +422,7 @@ export function resolveRoll(spec: RollSpec): RollResult {
           {
             label: `${L('Carga', 'Charge')} ${n}D6`,
             hint: `${ds.join(' + ')}${spec.bonus ? ` + ${spec.bonus} ${L('de bonus', 'bonus')}` : ''} = ${total}" (${L('necesitas', 'need')} ${spec.needed}")`,
-            dice: ds.map((value) => ({ value, ok, rerolled })),
+            dice: ds.map((value, i) => ({ value, ok, rerolled, first: rerolled ? ds0[i] : undefined })),
           },
         ],
         headline: ok ? L(`¡Carga de ${total}"! Llegamos.`, `${total}" Charge! We made it.`) : L(`Solo ${total}"... la carga falla.`, `Only ${total}"... charge failed.`),
@@ -469,6 +475,7 @@ export function resolveRoll(spec: RollSpec): RollResult {
     }
     case 'pact': {
       let [a, b] = roll2D6();
+      const [a0, b0] = [a, b];
       let rerolled = false;
       if (a + b < spec.needed && spec.rerollWithIcon) {
         [a, b] = roll2D6();
@@ -481,8 +488,8 @@ export function resolveRoll(spec: RollSpec): RollResult {
             label: L('Pacto Oscuro 2D6', 'Dark Pact 2D6'),
             hint: `${a} + ${b} = ${a + b} (${L('necesitas', 'need')} ${spec.needed}+)${rerolled ? L(' · repetido con el Chaos Icon', ' · re-rolled with Chaos Icon') : ''}`,
             dice: [
-              { value: a, ok, rerolled },
-              { value: b, ok, rerolled },
+              { value: a, ok, rerolled, first: rerolled ? a0 : undefined },
+              { value: b, ok, rerolled, first: rerolled ? b0 : undefined },
             ],
           },
         ],

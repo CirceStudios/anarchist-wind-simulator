@@ -11,28 +11,29 @@ import { emp } from './empireo';
 import { statPct } from './tecnologia';
 import { addClue, traceBlock } from './enclave';
 import { hasTec } from './rivtec';
+import { L as Lx } from '../../i18n';
 
 type Bag = Partial<Record<GRes, number>>;
 const hasTech = (g: GState, id: string) => emp(g).techs.includes(id);
 
 export type MisKind = 'tecnologia' | 'fondos' | 'sublevar' | 'planes' | 'rastro';
 export const MISSION: Record<MisKind, { name: string; sign: string; text: string; turns: number; base: number; minLvl: number; xp: number }> = {
-  planes: { name: 'Leer los planes', sign: '📜', text: 'Se cuela en el mando del caudillo y copia su plan en curso.', turns: 1, base: 0.7, minLvl: 0, xp: 1 },
-  fondos: { name: 'Robar fondos', sign: '💰', text: 'Vacía las arcas del gobernador: oro para tu tesoro.', turns: 2, base: 0.6, minLvl: 0, xp: 2 },
-  tecnologia: { name: 'Robar tecnología', sign: '🔬', text: 'Roba planos y datos: conocimiento para tu investigación en curso.', turns: 3, base: 0.5, minLvl: 1, xp: 2 },
+  planes: { name: Lx('Leer los planes', 'Read the plans'), sign: '📜', text: Lx('Se cuela en el mando del caudillo y copia su plan en curso.', 'Slips into the warlord\'s command and copies his current plan.'), turns: 1, base: 0.7, minLvl: 0, xp: 1 },
+  fondos: { name: 'Robar fondos', sign: '💰', text: Lx('Vacía las arcas del gobernador: oro para tu tesoro.', 'Empties the governor\'s coffers: gold for your treasury.'), turns: 2, base: 0.6, minLvl: 0, xp: 2 },
+  tecnologia: { name: Lx('Robar tecnología', 'Steal technology'), sign: '🔬', text: Lx('Roba planos y datos: conocimiento para tu investigación en curso.', 'Steals blueprints and data: knowledge for your current research.'), turns: 3, base: 0.5, minLvl: 1, xp: 2 },
   rastro: {
-    name: 'Seguir el rastro pirata',
+    name: Lx('Seguir el rastro pirata', 'Follow the pirate trail'),
     sign: '☠',
-    text: 'Soborna a contrabandistas y sigue el rastro del enclave pirata secreto: cada sistema rastreado da una pista (en cualquier sistema que no sea tuyo).',
+    text: Lx('Soborna a contrabandistas y sigue el rastro del enclave pirata secreto: cada sistema rastreado da una pista (en cualquier sistema que no sea tuyo).', 'Bribes smugglers and follows the trail of the secret pirate enclave: each system tracked gives a clue (in any system that isn\'t yours).'),
     turns: 2,
     base: 0.65,
     minLvl: 0,
     xp: 1,
   },
-  sublevar: { name: 'Sublevar el sector', sign: '🔥', text: 'Arma a los descontentos: si sale bien, el sistema se rebela y deja de ser suyo.', turns: 4, base: 0.35, minLvl: 2, xp: 3 },
+  sublevar: { name: Lx('Sublevar el sector', 'Raise the sector in revolt'), sign: '🔥', text: Lx('Arma a los descontentos: si sale bien, el sistema se rebela y deja de ser suyo.', 'Arms the discontented: if it works, the system rebels and is no longer theirs.'), turns: 4, base: 0.35, minLvl: 2, xp: 3 },
 };
 export const MIS_ORDER = Object.keys(MISSION) as MisKind[];
-export const RANKS = ['Novato', 'Agente', 'Veterano', 'Maestro de sombras'];
+export const RANKS = ['Novato', 'Agente', 'Veterano', Lx('Maestro de sombras', 'Master of shadows')];
 const XP_AT = [0, 3, 7, 12];
 export const rankOf = (xp: number) => XP_AT.filter((x) => xp >= x).length - 1;
 
@@ -62,37 +63,37 @@ export const SPY_COST: Bag = x100({ oro: 6, armas: 3 });
 export const spySlots = (g: GState) => esp(g).center * 2 + (hasTech(g, 'redes_durmientes') ? 2 : 0);
 export const SPY_HOPS = 2; // saltos por turno: furtivas y rápidas
 
-const NAMES = ['Sombra', 'Ceniza', 'Víbora', 'Grajo', 'Susurro', 'Óxido', 'Polilla', 'Navaja', 'Humo', 'Garza', 'Lince', 'Eco'];
+const NAMES = ['Sombra', 'Ceniza', Lx('Víbora', 'Viper'), 'Grajo', 'Susurro', 'Óxido', 'Polilla', 'Navaja', 'Humo', 'Garza', 'Lince', 'Eco'];
 const hash = (s: string) => [...s].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7);
 
 export function centerBlock(g: GState): string | null {
-  if (!hasTech(g, 'centro_inteligencia')) return 'Investiga el Centro de Inteligencia (Gobierno, tier III).';
+  if (!hasTech(g, 'centro_inteligencia')) return Lx('Investiga el Centro de Inteligencia (Gobierno, tier III).', 'Research the Intelligence Centre (Government, tier III).');
   const e = esp(g);
-  if (e.center >= CENTER_MAX) return 'El Centro ya está al máximo.';
+  if (e.center >= CENTER_MAX) return Lx('El Centro ya está al máximo.', 'The Centre is already at maximum.');
   const c = centerCost(e.center + 1);
   return canPay(g, c) ? null : `Necesitas ${bagText(c)}.`;
 }
 export function buildCenter(): string | null {
   const g = gstate();
-  if (!g) return 'No hay cruzada.';
+  if (!g) return Lx('No hay cruzada.', 'There is no crusade.');
   const why = centerBlock(g);
   if (why) return why;
   const e = esp(g);
   pay(g, centerCost(e.center + 1));
   e.center += 1;
-  log(g, 'sistema', `🕵 Centro de Inteligencia de Roca Negra: nivel ${e.center}.`);
+  log(g, 'sistema', Lx(`🕵 Centro de Inteligencia de Roca Negra: nivel ${e.center}.`, `🕵 Black Rock Intelligence Centre: level ${e.center}.`));
   save();
   return null;
 }
 export function spyBlock(g: GState): string | null {
   const e = esp(g);
-  if (!e.center) return 'Primero levanta el Centro de Inteligencia.';
-  if (e.spies.length >= spySlots(g)) return `El Centro solo da para ${spySlots(g)} naves espía: amplíalo.`;
+  if (!e.center) return Lx('Primero levanta el Centro de Inteligencia.', 'First build the Intelligence Centre.');
+  if (e.spies.length >= spySlots(g)) return Lx(`El Centro solo da para ${spySlots(g)} naves espía: amplíalo.`, `The Centre only supports ${spySlots(g)} spy ships: expand it.`);
   return canPay(g, SPY_COST) ? null : `Necesitas ${bagText(SPY_COST)}.`;
 }
 export function trainSpy(): string | null {
   const g = gstate();
-  if (!g) return 'No hay cruzada.';
+  if (!g) return Lx('No hay cruzada.', 'There is no crusade.');
   const why = spyBlock(g);
   if (why) return why;
   const e = esp(g);
@@ -100,7 +101,7 @@ export function trainSpy(): string | null {
   e.n += 1;
   const name = `${NAMES[(e.n - 1) % NAMES.length]}${e.n > NAMES.length ? ` ${Math.ceil(e.n / NAMES.length)}` : ''}`;
   e.spies.push({ id: `sp${e.n}`, name, xp: 0, at: galaxy(g).home, path: [] });
-  log(g, 'sistema', `🕵 Nave espía «${name}» lista en Roca Negra.`);
+  log(g, 'sistema', Lx(`🕵 Nave espía «${name}» lista en Roca Negra.`, `🕵 Spy ship «${name}» ready at Black Rock.`));
   save();
   return null;
 }
@@ -108,11 +109,11 @@ export function trainSpy(): string | null {
 export function sendSpy(id: string, to: string): string | null {
   const g = gstate();
   const s = g && esp(g).spies.find((x) => x.id === id);
-  if (!g || !s) return 'Esa nave espía ya no existe.';
-  if (s.mission) return 'Está en plena misión.';
-  if (to === s.at) return 'Ya está allí.';
+  if (!g || !s) return Lx('Esa nave espía ya no existe.', 'That spy ship no longer exists.');
+  if (s.mission) return Lx('Está en plena misión.', 'It is in the middle of a mission.');
+  if (to === s.at) return Lx('Ya está allí.', 'It is already there.');
   const path = findPath(g, s.at, to, 'discreto');
-  if (!path) return 'No hay ruta.';
+  if (!path) return Lx('No hay ruta.', 'There is no route.');
   s.path = path;
   save();
   return null;
@@ -128,19 +129,19 @@ export function chance(g: GState, s: Spy, k: MisKind): number {
 }
 export function missionBlock(g: GState, s: Spy, k: MisKind): string | null {
   const fac = targetFac(g, s.at);
-  if (s.mission) return 'Ya está en una misión.';
-  if (s.path.length) return 'Aún está de viaje.';
-  if (k === 'rastro') return ownerOf(g, s.at) === 'anarquia' ? 'En tus mundos no hay contrabandistas que sobornar: ve a otro sistema.' : traceBlock(g, s.at);
-  if (!fac) return 'Solo en sistemas del Imperio, los t’au o los orkos.';
+  if (s.mission) return Lx('Ya está en una misión.', 'It is already on a mission.');
+  if (s.path.length) return Lx('Aún está de viaje.', 'It is still travelling.');
+  if (k === 'rastro') return ownerOf(g, s.at) === 'anarquia' ? Lx('En tus mundos no hay contrabandistas que sobornar: ve a otro sistema.', 'There are no smugglers to bribe on your worlds: go to another system.') : traceBlock(g, s.at);
+  if (!fac) return Lx('Solo en sistemas del Imperio, los t’au o los orkos.', 'Only in systems of the Imperium, the T\'au or the Orks.');
   if (rankOf(s.xp) < MISSION[k].minLvl) return `Necesita rango ${RANKS[MISSION[k].minLvl]}.`;
-  if (k === 'planes' && (!ag(g).plan[fac] || ag(g).plan[fac]!.done || ag(g).plan[fac]!.read)) return 'No hay ningún plan nuevo que leer.';
-  if (k === 'sublevar' && galaxy(g).home === s.at) return 'Aquí no.';
+  if (k === 'planes' && (!ag(g).plan[fac] || ag(g).plan[fac]!.done || ag(g).plan[fac]!.read)) return Lx('No hay ningún plan nuevo que leer.', 'There is no new plan to read.');
+  if (k === 'sublevar' && galaxy(g).home === s.at) return Lx('Aquí no.', 'Not here.');
   return null;
 }
 export function startMission(id: string, k: MisKind): string | null {
   const g = gstate();
   const s = g && esp(g).spies.find((x) => x.id === id);
-  if (!g || !s) return 'Esa nave espía ya no existe.';
+  if (!g || !s) return Lx('Esa nave espía ya no existe.', 'That spy ship no longer exists.');
   const why = missionBlock(g, s, k);
   if (why) return why;
   s.mission = { kind: k, left: MISSION[k].turns };
@@ -177,15 +178,15 @@ export function espTurn(g: GState): string[] {
         for (const n of addClue(g, 'espia', s.at, s.name)) note(n, true);
       } else if (r0() < 0.25) {
         e.spies = e.spies.filter((x) => x.id !== s.id);
-        note(`⛓ Los piratas descubren a «${s.name}» en ${gal.byId[s.at].name} y desguazan su nave.`, false);
+        note(Lx(`⛓ Los piratas descubren a «${s.name}» en ${gal.byId[s.at].name} y desguazan su nave.`, `⛓ The pirates discover «${s.name}» at ${gal.byId[s.at].name} and scrap its ship.`), false);
       } else {
         s.xp += 1;
-        note(`🕵 «${s.name}» no saca nada en claro de los contrabandistas de ${gal.byId[s.at].name}. Puede volver a intentarlo.`, false);
+        note(Lx(`🕵 «${s.name}» no saca nada en claro de los contrabandistas de ${gal.byId[s.at].name}. Puede volver a intentarlo.`, `🕵 «${s.name}» gets nothing useful out of the smugglers at ${gal.byId[s.at].name}. It can try again.`), false);
       }
       continue;
     }
     if (!fac) {
-      note(`🕵 «${s.name}» aborta la misión: ${gal.byId[s.at].name} ya no es de ningún rival.`);
+      note(Lx(`🕵 «${s.name}» aborta la misión: ${gal.byId[s.at].name} ya no es de ningún rival.`, `🕵 «${s.name}» aborts the mission: ${gal.byId[s.at].name} no longer belongs to any rival.`));
       continue;
     }
     const r = rng((g.seed ^ Math.imul(g.turn, 6151) ^ hash(s.id + k)) >>> 0);
@@ -198,27 +199,27 @@ export function espTurn(g: GState): string[] {
       if (k === 'fondos') {
         const gold = Math.round((4 + 2 * lv) * ECO);
         g.res.oro = (g.res.oro ?? 0) + gold;
-        note(`💰 «${s.name}» vacía las arcas de ${gal.byId[s.at].name}: +${gold.toLocaleString('es-ES')} de oro.`, true);
+        note(Lx(`💰 «${s.name}» vacía las arcas de ${gal.byId[s.at].name}: +${gold.toLocaleString('es-ES')} de oro.`, `💰 «${s.name}» empties the coffers of ${gal.byId[s.at].name}: +${gold.toLocaleString('es-ES')} gold.`), true);
       } else if (k === 'tecnologia') {
         const em = emp(g);
         const pts = 20 + 10 * lv + 5 * (em.foe[fac] ?? 0);
         if (em.goal) em.prog = (em.prog ?? 0) + pts;
         else em.research += pts;
         note(
-          `🔬 «${s.name}» roba planos ${fac === 'tau' ? 't’au' : fac === 'orkos' ? 'orkos (garabatos, pero funcionan)' : 'imperiales'}: +${pts} de conocimiento${em.goal ? ' para la investigación en curso' : ''}.`,
+          Lx(`🔬 «${s.name}» roba planos ${fac === 'tau' ? 't’au' : fac === 'orkos' ? 'orkos (garabatos, pero funcionan)' : 'imperiales'}: +${pts} de conocimiento${em.goal ? ' para la investigación en curso' : ''}.`, `🔬 «${s.name}» steals ${fac === 'tau' ? 'T’au' : fac === 'orkos' ? 'Ork (scribbles, but they work)' : 'Imperial'} blueprints: +${pts} knowledge${em.goal ? ' for the current research' : ''}.`),
           true,
         );
       } else if (k === 'planes') {
         const pl = ag(g).plan[fac];
         if (pl) pl.read = true;
-        note(`📜 «${s.name}» copia el plan de ${L.name}: ya lo puedes leer en Guerra.`, true);
+        note(Lx(`📜 «${s.name}» copia el plan de ${L.name}: ya lo puedes leer en Guerra.`, `📜 «${s.name}» copies ${L.name}'s plan: you can now read it in War.`), true);
       } else {
         g.owner[s.at] = 'libre';
         if (g.explored.includes(s.at)) g.known[s.at] = 'libre';
         g.garrison[s.at] = 1;
         dip(g).rel[fac].att = Math.max(-100, dip(g).rel[fac].att - 6);
-        note(`🔥 «${s.name}» subleva ${gal.byId[s.at].name}: el pueblo echa a los de ${L.name}. El sistema queda libre (y es fácil de tomar).`, true);
-        log(g, 'sistema', `🔥 ${gal.byId[s.at].name} se subleva contra ${L.name}.`);
+        note(Lx(`🔥 «${s.name}» subleva ${gal.byId[s.at].name}: el pueblo echa a los de ${L.name}. El sistema queda libre (y es fácil de tomar).`, `🔥 «${s.name}» raises ${gal.byId[s.at].name} in revolt: the people throw out ${L.name}'s forces. The system is left free (and easy to take).`), true);
+        log(g, 'sistema', Lx(`🔥 ${gal.byId[s.at].name} se subleva contra ${L.name}.`, `🔥 ${gal.byId[s.at].name} rises up against ${L.name}.`));
       }
       if (lv > before) note(`🎖 «${s.name}» asciende a ${RANKS[lv]}.`, true);
       continue;
@@ -229,11 +230,11 @@ export function espTurn(g: GState): string[] {
     if (caught) {
       e.spies = e.spies.filter((x) => x.id !== s.id);
       rel.att = Math.max(-100, rel.att - (k === 'sublevar' ? 12 : 7));
-      note(`⛓ «${s.name}» cae en ${gal.byId[s.at].name}. ${L.name} sabe que eras tú: su actitud empeora.`, false);
-      log(g, 'sistema', `⛓ Una nave espía cae en manos de ${L.name}.`);
+      note(Lx(`⛓ «${s.name}» cae en ${gal.byId[s.at].name}. ${L.name} sabe que eras tú: su actitud empeora.`, `⛓ «${s.name}» is caught at ${gal.byId[s.at].name}. ${L.name} knows it was you: their attitude worsens.`), false);
+      log(g, 'sistema', Lx(`⛓ Una nave espía cae en manos de ${L.name}.`, `⛓ A spy ship falls into ${L.name}'s hands.`));
     } else {
       s.xp += 1;
-      note(`🕵 «${s.name}» falla (${MISSION[k].name.toLowerCase()}) en ${gal.byId[s.at].name}, pero escapa sin que la vean.`, false);
+      note(Lx(`🕵 «${s.name}» falla (${MISSION[k].name.toLowerCase()}) en ${gal.byId[s.at].name}, pero escapa sin que la vean.`, `🕵 «${s.name}» fails (${MISSION[k].name.toLowerCase()}) at ${gal.byId[s.at].name}, but escapes unseen.`), false);
     }
   }
   return notes;
@@ -244,7 +245,7 @@ export const espSnapshot = (g: GState) => {
   return e.center
     ? {
         centro: e.center,
-        espias: e.spies.map((s) => `${s.name} (${RANKS[rankOf(s.xp)]}) en ${galaxy(g).byId[s.at].name}${s.mission ? `: ${MISSION[s.mission.kind].name}` : s.path.length ? ' de viaje' : ''}`),
+        espias: e.spies.map((s) => Lx(`${s.name} (${RANKS[rankOf(s.xp)]}) en ${galaxy(g).byId[s.at].name}${s.mission ? `: ${MISSION[s.mission.kind].name}` : s.path.length ? ' de viaje' : ''}`, `${s.name} (${RANKS[rankOf(s.xp)]}) at ${galaxy(g).byId[s.at].name}${s.mission ? `: ${MISSION[s.mission.kind].name}` : s.path.length ? ' travelling' : ''}`)),
       }
     : null;
 };

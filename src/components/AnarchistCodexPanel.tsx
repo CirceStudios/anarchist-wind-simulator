@@ -21,6 +21,7 @@ import {
   StratagemSuggestion,
   TurnPhase,
 } from '../types/warhammer';
+import { L } from '../i18n';
 
 interface AnarchistCodexPanelProps {
   turnPhase: TurnPhase;
@@ -72,11 +73,11 @@ export const AnarchistCodexPanel: React.FC<AnarchistCodexPanelProps> = ({
         <div className="flex items-center gap-2">
           <BookOpen className="w-4 h-4 text-red-400" />
           <h3 className="font-display text-lg font-bold tracking-wide text-slate-100">
-            Códice Anarquista · Reglas del PDF en Vivo
+            {L('Códice Anarquista · Reglas del PDF en Vivo', 'Anarchist Codex · Live PDF Rules')}
           </h3>
         </div>
         <span className="text-[11px] font-mono-num text-amber-300">
-          PDF p.{unit.pdfPage} · Ronda {battleRound} ({activeTurnSide === 'ANARCHIST_WIND' ? turnPhase : 'TURNO ENEMIGO'}) · {cpRemaining} CP
+          PDF p.{unit.pdfPage} {L('· Ronda', '· Round')} {battleRound} ({activeTurnSide === 'ANARCHIST_WIND' ? turnPhase : L('TURNO ENEMIGO', 'ENEMY TURN')}) · {cpRemaining} CP
         </span>
       </div>
 
@@ -85,7 +86,7 @@ export const AnarchistCodexPanel: React.FC<AnarchistCodexPanelProps> = ({
         <div className="flex flex-col gap-2.5">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-300 uppercase tracking-wide">
             <Zap className="w-3.5 h-3.5" />
-            <span>Estratagemas Sugeridas Ahora</span>
+            <span>{L('Estratagemas Sugeridas Ahora', 'Suggested Stratagems Now')}</span>
           </div>
 
           {suggestions.map((s) => (
@@ -121,7 +122,7 @@ export const AnarchistCodexPanel: React.FC<AnarchistCodexPanelProps> = ({
                 >
                   {s.canActivateNow
                     ? `Aplicar (${s.stratagem.cpCost} CP)`
-                    : s.disabledReason ?? 'No disp.'}
+                    : s.disabledReason ?? L('No disp.', 'N/A')}
                 </button>
               </div>
             </div>
@@ -130,7 +131,7 @@ export const AnarchistCodexPanel: React.FC<AnarchistCodexPanelProps> = ({
           {/* Quick reference of unit's ideal stratagems */}
           <div className="text-[11px] text-slate-400 bg-[#140A0B] border border-white/10 rounded p-2.5">
             <strong className="text-slate-200 block mb-1">
-              Chuleta PDF de {unit.name}:
+              {L('Chuleta PDF de', 'PDF cheat sheet for')} {unit.name}:
             </strong>
             {unit.idealStratagems
               .map((id) => RENEGADE_STRATAGEMS.find((r) => r.id === id)?.name)
@@ -143,12 +144,12 @@ export const AnarchistCodexPanel: React.FC<AnarchistCodexPanelProps> = ({
         <div className="flex flex-col gap-2.5">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-sky-300 uppercase tracking-wide">
             <AlertTriangle className="w-3.5 h-3.5" />
-            <span>Alertas de Movimiento y Habilidades ({unit.name})</span>
+            <span>{L('Alertas de Movimiento y Habilidades (', 'Movement and Ability Alerts (')}{unit.name})</span>
           </div>
 
           <div className="bg-[#140A0B] border border-white/10 rounded-md p-3 text-xs">
             <div className="flex items-center justify-between gap-2 mb-1">
-              <span className="text-slate-400">Presupuesto Legal en Fase:</span>
+              <span className="text-slate-400">{L('Presupuesto Legal en Fase:', 'Legal Budget in Phase:')}</span>
               <span className="font-mono-num font-bold text-amber-300">
                 {movementBudget.moveLabel}
               </span>
@@ -198,8 +199,8 @@ export const AnarchistCodexPanel: React.FC<AnarchistCodexPanelProps> = ({
             <Sparkles className="w-3.5 h-3.5" />
             <span>
               {combat && combat.step !== 'SETUP'
-                ? `Explicación Tirada (${combat.step})`
-                : 'Combos y Modificadores Activos (PDF)'}
+                ? L(`Explicación Tirada (${combat.step})`, `Roll Explanation (${combat.step})`)
+                : L('Combos y Modificadores Activos (PDF)', 'Active Combos and Modifiers (PDF)')}
             </span>
           </div>
 

@@ -13,13 +13,14 @@ import { esp } from './espionaje';
 import { pol } from './politica';
 import { DEF_ORDER, DEFS, gu } from './guerra';
 import { hasTec } from './rivtec';
+import { L as Lx } from '../../i18n';
 
 export type ROpKind = 'fondos' | 'tecnologia' | 'agitar' | 'sabotaje';
 export const ROP: Record<ROpKind, { name: string; sign: string; base: number; turns: number; text: string }> = {
-  fondos: { name: 'Robar oro', sign: '💰', base: 0.55, turns: 2, text: 'vaciar parte de las arcas de Roca Negra' },
-  tecnologia: { name: 'Robar investigación', sign: '🔬', base: 0.45, turns: 3, text: 'copiar y quemar los avances de tu investigación en curso' },
-  agitar: { name: 'Agitar a un gobernador', sign: '🔥', base: 0.5, turns: 2, text: 'sembrar descontento: la lealtad de su gobernador cae' },
-  sabotaje: { name: 'Sabotaje', sign: '💣', base: 0.4, turns: 3, text: 'volar una defensa de guarnición (o un depósito de armas)' },
+  fondos: { name: 'Robar oro', sign: '💰', base: 0.55, turns: 2, text: Lx('vaciar parte de las arcas de Roca Negra', 'empty part of Black Rock\'s coffers') },
+  tecnologia: { name: Lx('Robar investigación', 'Steal research'), sign: '🔬', base: 0.45, turns: 3, text: Lx('copiar y quemar los avances de tu investigación en curso', 'copy and burn the progress of your current research') },
+  agitar: { name: Lx('Agitar a un gobernador', 'Stir up a governor'), sign: '🔥', base: 0.5, turns: 2, text: Lx('sembrar descontento: la lealtad de su gobernador cae', 'sow discontent: its governor\'s loyalty drops') },
+  sabotaje: { name: 'Sabotaje', sign: '💣', base: 0.4, turns: 3, text: Lx('volar una defensa de guarnición (o un depósito de armas)', 'blow up a garrison defence (or an arms depot)') },
 };
 export interface RSpy {
   id: string;
@@ -34,9 +35,9 @@ export interface RSpState {
   ops: { turn: number; text: string; vis: boolean }[]; // operaciones contra ti (vis: sabes que fueron ellos)
 }
 const NAMES: Record<Rival, string[]> = {
-  imperio: ['Vesper', 'Nulo-7', 'Cardenal Gris', 'Halcón Ciego', 'Ceniza Santa', 'Silencio', 'Martillo Velado', 'Escriba Rojo'],
-  tau: ["Sombra de Vior'la", 'Viento Quieto', 'Ojo de Dal’yth', 'Agua Mansa', 'Hoja Sutil', 'Eco Azul', 'Velo de Bork’an', 'Paciencia'],
-  orkos: ['Snikrot el Chico', 'Gitzneak', 'Zlizko', 'Nariz-Larga', 'Grot Kallao', 'Mugroz', 'Ziggy Kuchillo', 'Ratz'],
+  imperio: ['Vesper', 'Nulo-7', 'Cardenal Gris', Lx('Halcón Ciego', 'Blind Hawk'), 'Ceniza Santa', 'Silencio', 'Martillo Velado', 'Escriba Rojo'],
+  tau: [Lx("Sombra de Vior'la", 'Shadow of Vior\'la'), 'Viento Quieto', Lx('Ojo de Dal’yth', 'Eye of Dal’yth'), 'Agua Mansa', 'Hoja Sutil', 'Eco Azul', Lx('Velo de Bork’an', 'Veil of Bork’an'), 'Paciencia'],
+  orkos: [Lx('Snikrot el Chico', 'Snikrot da Kid'), 'Gitzneak', 'Zlizko', 'Nariz-Larga', 'Grot Kallao', 'Mugroz', 'Ziggy Kuchillo', 'Ratz'],
 };
 const hash = (...xs: (string | number)[]) => {
   let h = 2166136261;
@@ -117,7 +118,7 @@ export function spyMenu(g: GState, f: Rival, t: { codicia: number; paranoia: num
   const s = rsp(g)[f];
   const gal = galaxy(g);
   if (s.spies.length < spyCap(g, f))
-    out.push({ id: 'espia', kind: 'espia', u: 8, text: `entrenar un agente (tienes ${s.spies.length} de ${spyCap(g, f)})`, score: 1 + t.paranoia / 40 + t.ambicion / 60 - s.spies.length / 2 });
+    out.push({ id: 'espia', kind: 'espia', u: 8, text: Lx(`entrenar un agente (tienes ${s.spies.length} de ${spyCap(g, f)})`, `train an agent (you have ${s.spies.length} of ${spyCap(g, f)})`), score: 1 + t.paranoia / 40 + t.ambicion / 60 - s.spies.length / 2 });
   const peace = dip(g).rel[f].treaty !== 'guerra';
   for (const sp of s.spies.filter((x) => !x.mission).slice(0, 2))
     for (const k of Object.keys(ROP) as ROpKind[])
@@ -130,7 +131,7 @@ export function spyMenu(g: GState, f: Rival, t: { codicia: number; paranoia: num
           target: tg,
           arg: `${sp.id}:${k}`,
           u: 2,
-          text: `mandar a «${sp.name}» (${RANK[rankOf(sp.xp)]}) a ${ROP[k].text} en ${gal.byId[tg].name} (éxito ≈ ${Math.round(p * 100)} %${peace ? '; si lo pillan en paz, es un escándalo' : ''})`,
+          text: Lx(`mandar a «${sp.name}» (${RANK[rankOf(sp.xp)]}) a ${ROP[k].text} en ${gal.byId[tg].name} (éxito ≈ ${Math.round(p * 100)} %${peace ? '; si lo pillan en paz, es un escándalo' : ''})`, `send «${sp.name}» (${RANK[rankOf(sp.xp)]}) to ${ROP[k].text} at ${gal.byId[tg].name} (success ≈ ${Math.round(p * 100)} %${peace ? '; if caught in peacetime, it is a scandal' : ''})`),
           score: 0.8 + want + p * 2 - (peace ? t.honor / 50 : 0),
         });
       }
@@ -143,7 +144,7 @@ export function spyApply(g: GState, f: Rival, a: { kind: 'espia' | 'mision'; tar
     if (s.spies.length >= spyCap(g, f)) return null;
     const name = NAMES[f][(s.n + hash(g.seed, f)) % NAMES[f].length];
     s.spies.push({ id: `rs${f[0]}${++s.n}`, name, xp: 0 });
-    return `🗡 ${LEADER[f].name} entrena un nuevo agente: «${name}».`;
+    return Lx(`🗡 ${LEADER[f].name} entrena un nuevo agente: «${name}».`, `🗡 ${LEADER[f].name} trains a new agent: «${name}».`);
   }
   const [id, k] = (a.arg ?? '').split(':') as [string, ROpKind];
   const sp = s.spies.find((x) => x.id === id);
@@ -166,14 +167,14 @@ export function spyTurn(g: GState, f: Rival, notes: string[], credit: (u: number
     const tg = m.target;
     const nm = gal.byId[tg]?.name ?? '?';
     if (ownerOf(g, tg) !== 'anarquia') {
-      own.push(`«${sp.name}» vuelve: ${nm} ya no es de los anarquistas.`);
+      own.push(Lx(`«${sp.name}» vuelve: ${nm} ya no es de los anarquistas.`, `«${sp.name}» returns: ${nm} no longer belongs to the anarchists.`));
       continue;
     }
     const p = opChance(g, f, sp, m.kind, tg);
     const r = roll(g.seed, g.turn, sp.id, 'op');
     const ci = counterIntel(g, tg);
     const known = roll(g.seed, g.turn, sp.id, 'quien') < 0.25 + ci * 2;
-    const who = known ? `${L} (su agente «${sp.name}»)` : 'Un agente desconocido';
+    const who = known ? Lx(`${L} (su agente «${sp.name}»)`, `${L} (their agent «${sp.name}»)`) : Lx('Un agente desconocido', 'An unknown agent');
     if (r < p) {
       sp.xp += 2;
       let text = '';
@@ -181,7 +182,7 @@ export function spyTurn(g: GState, f: Rival, notes: string[], credit: (u: number
         const v = Math.round(Math.min((g.res.oro ?? 0) * 0.08, (5 + 3 * rankOf(sp.xp)) * ECO));
         g.res.oro = Math.max(0, (g.res.oro ?? 0) - v);
         credit(v);
-        text = `💰 ${who} roba ${v.toLocaleString('es-ES')} de oro de las arcas de ${nm}.`;
+        text = Lx(`💰 ${who} roba ${v.toLocaleString('es-ES')} de oro de las arcas de ${nm}.`, `💰 ${who} steals ${v.toLocaleString('es-ES')} gold from the coffers of ${nm}.`);
       } else if (m.kind === 'tecnologia') {
         const e = emp(g);
         const pts = 15 + 10 * rankOf(sp.xp);
@@ -189,30 +190,30 @@ export function spyTurn(g: GState, f: Rival, notes: string[], credit: (u: number
         if (e.goal) e.prog = (e.prog ?? 0) - lost;
         else e.research -= lost;
         techStep();
-        text = `🔬 ${who} roba tus planos en ${nm}: pierdes ${lost} de conocimiento${e.goal ? ' de la investigación en curso' : ''}.`;
+        text = Lx(`🔬 ${who} roba tus planos en ${nm}: pierdes ${lost} de conocimiento${e.goal ? ' de la investigación en curso' : ''}.`, `🔬 ${who} steals your blueprints at ${nm}: you lose ${lost} knowledge${e.goal ? ' from the current research' : ''}.`);
       } else if (m.kind === 'agitar') {
         const gv = pol(g).gov[tg];
         if (!gv) continue;
         const d = 12 + 4 * rankOf(sp.xp);
         gv.loyalty = Math.max(0, gv.loyalty - d);
-        text = `🔥 ${who} siembra el descontento en ${nm}: la lealtad de ${gv.name} cae ${d} puntos.`;
+        text = Lx(`🔥 ${who} siembra el descontento en ${nm}: la lealtad de ${gv.name} cae ${d} puntos.`, `🔥 ${who} sows discontent at ${nm}: ${gv.name}'s loyalty drops ${d} points.`);
       } else {
         const d = (gu(g).def[tg] ??= {});
         const k = [...DEF_ORDER].reverse().find((x) => (d[x] ?? 0) > 0);
         if (k) {
           d[k] = (d[k] ?? 0) - 1;
-          text = `💣 ${who} vuela parte de tus ${DEFS[k].name.toLowerCase()} en ${nm} (nivel ${d[k]}).`;
+          text = Lx(`💣 ${who} vuela parte de tus ${DEFS[k].name.toLowerCase()} en ${nm} (nivel ${d[k]}).`, `💣 ${who} blows up part of your ${DEFS[k].name.toLowerCase()} at ${nm} (level ${d[k]}).`);
         } else {
           const v = Math.round((g.res.armas ?? 0) * 0.06);
           g.res.armas = Math.max(0, (g.res.armas ?? 0) - v);
-          text = `💣 ${who} hace saltar un depósito de armas en ${nm}: pierdes ${v.toLocaleString('es-ES')} armas.`;
+          text = Lx(`💣 ${who} hace saltar un depósito de armas en ${nm}: pierdes ${v.toLocaleString('es-ES')} armas.`, `💣 ${who} blows up an arms depot at ${nm}: you lose ${v.toLocaleString('es-ES')} weapons.`);
         }
       }
       notes.push(text);
       op(text, known);
       log(g, 'sistema', text);
-      own.push(`«${sp.name}» cumple su misión en ${nm} (${ROP[m.kind].name.toLowerCase()}).`);
-      if (known) agentNote(g, f, `el Rey sabe que le robamos en ${nm}`, 0);
+      own.push(Lx(`«${sp.name}» cumple su misión en ${nm} (${ROP[m.kind].name.toLowerCase()}).`, `«${sp.name}» completes their mission at ${nm} (${ROP[m.kind].name.toLowerCase()}).`));
+      if (known) agentNote(g, f, Lx(`el Rey sabe que le robamos en ${nm}`, `the King knows we stole from him at ${nm}`), 0);
       continue;
     }
     // fracaso: tu contraespionaje puede atraparlo
@@ -221,18 +222,18 @@ export function spyTurn(g: GState, f: Rival, notes: string[], credit: (u: number
       s.spies = s.spies.filter((x) => x !== sp);
       s.caught += 1;
       const plan = ag(g).plan[f];
-      const conf = plan && !plan.done ? ((plan.read = true), ` Bajo interrogatorio confiesa el plan de su señor: «${plan.text}» (en Guerra).`) : '';
+      const conf = plan && !plan.done ? ((plan.read = true), Lx(` Bajo interrogatorio confiesa el plan de su señor: «${plan.text}» (en Guerra).`, `Under interrogation they confess their master's plan: «${plan.text}» (in War).`)) : '';
       const peace = dip(g).rel[f].treaty !== 'guerra';
       if (peace) dip(g).rel[f].att = Math.max(-100, dip(g).rel[f].att - 5); // escándalo: se ponen a la defensiva
-      const text = `⛓ Tu contraespionaje captura en ${nm} a «${sp.name}», agente de ${L} (${ROP[m.kind].name.toLowerCase()}).${conf}${peace ? ' ¡Y eso que tenéis tratado!' : ''}`;
+      const text = Lx(`⛓ Tu contraespionaje captura en ${nm} a «${sp.name}», agente de ${L} (${ROP[m.kind].name.toLowerCase()}).${conf}${peace ? ' ¡Y eso que tenéis tratado!' : ''}`, `⛓ Your counter-intelligence captures «${sp.name}», agent of ${L}, at ${nm} (${ROP[m.kind].name.toLowerCase()}).${conf}${peace ? ' And you even have a treaty!' : ''}`);
       notes.push(text);
       op(text, true);
       log(g, 'sistema', text);
-      own.push(`«${sp.name}» cae en ${nm}.`);
-      agentNote(g, f, `el Rey capturó a nuestro agente «${sp.name}» en ${nm}`, 3);
+      own.push(Lx(`«${sp.name}» cae en ${nm}.`, `«${sp.name}» is caught at ${nm}.`));
+      agentNote(g, f, Lx(`el Rey capturó a nuestro agente «${sp.name}» en ${nm}`, `the King captured our agent «${sp.name}» at ${nm}`), 3);
     } else {
       sp.xp += 1;
-      own.push(`«${sp.name}» falla en ${nm}, pero escapa.`);
+      own.push(Lx(`«${sp.name}» falla en ${nm}, pero escapa.`, `«${sp.name}» fails at ${nm}, but escapes.`));
     }
   }
   return own;
@@ -241,9 +242,9 @@ export function spySnapshot(g: GState, f: Rival) {
   const s = rsp(g)[f];
   const gal = galaxy(g);
   return {
-    agentes: s.spies.map((x) => `${x.name} (${RANK[rankOf(x.xp)]})${x.mission ? `: ${ROP[x.mission.kind].name} en ${gal.byId[x.mission.target]?.name} (${x.mission.left} t)` : ': disponible'}`),
+    agentes: s.spies.map((x) => `${x.name} (${RANK[rankOf(x.xp)]})${x.mission ? Lx(`: ${ROP[x.mission.kind].name} en ${gal.byId[x.mission.target]?.name} (${x.mission.left} t)`, `: ${ROP[x.mission.kind].name} at ${gal.byId[x.mission.target]?.name} (${x.mission.left} t)`) : ': disponible'}`),
     agentes_capturados_por_el_rey: s.caught,
-    contraespionaje_del_rey: `Centro de Inteligencia nivel ${esp(g).center}`,
+    contraespionaje_del_rey: Lx(`Centro de Inteligencia nivel ${esp(g).center}`, `Intelligence Centre level ${esp(g).center}`),
   };
 }
 export function spyIntel(g: GState, f: Rival, spied: boolean) {

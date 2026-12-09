@@ -1311,13 +1311,13 @@ async function call(body: object): Promise<string> {
 function statsBrief(st: Stats) {
   return {
     partidas: `${st.games} (${st.wins} victorias, ${st.losses} derrotas)`,
-    cargas: `${st.charges} (${st.risky} con menos del 40 %, ${st.chargeOk} logradas; perdiendo: ${st.riskyLosing[0]}/${st.riskyLosing[1]} arriesgadas; tras perder una unidad: ${st.riskyAfter[0]}/${st.riskyAfter[1]})`,
-    movimiento: `${st.moves} movimientos, ${st.advances} avances, ${st.fallbacks} retiradas; avance medio ${Math.round(st.fwd * 100)} % de la mesa (ronda 1: ${Math.round(st.fwdR1 * 100)} %); a cubierto ${Math.round(st.cover * 100)} %`,
+    cargas: L(`${st.charges} (${st.risky} con menos del 40 %, ${st.chargeOk} logradas; perdiendo: ${st.riskyLosing[0]}/${st.riskyLosing[1]} arriesgadas; tras perder una unidad: ${st.riskyAfter[0]}/${st.riskyAfter[1]})`, `${st.charges} (${st.risky} under 40 %, ${st.chargeOk} made; while losing: ${st.riskyLosing[0]}/${st.riskyLosing[1]} risky; after losing a unit: ${st.riskyAfter[0]}/${st.riskyAfter[1]})`),
+    movimiento: L(`${st.moves} movimientos, ${st.advances} avances, ${st.fallbacks} retiradas; avance medio ${Math.round(st.fwd * 100)} % de la mesa (ronda 1: ${Math.round(st.fwdR1 * 100)} %); a cubierto ${Math.round(st.cover * 100)} %`, `${st.moves} moves, ${st.advances} advances, ${st.fallbacks} fall backs; average advance ${Math.round(st.fwd * 100)} % of the table (round 1: ${Math.round(st.fwdR1 * 100)} %); in cover ${Math.round(st.cover * 100)} %`),
     objetivos_medios_al_acabar_turno: st.held.toFixed(1),
     pm_sin_gastar_al_acabar_turno: st.cpLeft.toFixed(1),
     estratagemas: st.strats,
     pactos: st.pacts,
-    fuego: `${st.attacks} ataques, ${st.focus} por objetivo y fase; a personajes ${Math.round(st.charShare * 100)} %, a vehículos ${Math.round(st.vehShare * 100)} %`,
+    fuego: L(`${st.attacks} ataques, ${st.focus} por objetivo y fase; a personajes ${Math.round(st.charShare * 100)} %, a vehículos ${Math.round(st.vehShare * 100)} %`, `${st.attacks} attacks, ${st.focus} per target and phase; at characters ${Math.round(st.charShare * 100)} %, at vehicles ${Math.round(st.vehShare * 100)} %`),
     reserva_inicial: `${Math.round(st.reserveR1 * 100)} %`,
     despliegue_norte_centro_sur: st.deploy.join('/'),
     bajas_propias: st.lost,
@@ -1345,7 +1345,7 @@ export async function learnAbout(about: Player, by: Player, sum: GameSum, person
       texto: e.text,
       n: e.n,
       fiabilidad: Math.round(e.conf * 100),
-      ...(e.kind === 'contramedida' ? { historial: `usada ${e.uses ?? 0}, funcionó ${e.wins ?? 0}` } : {}),
+      ...(e.kind === 'contramedida' ? { historial: L(`usada ${e.uses ?? 0}, funcionó ${e.wins ?? 0}`, `used ${e.uses ?? 0}, worked ${e.wins ?? 0}`) } : {}),
     }));
   const thoughts = db.thoughts
     .filter((t) => t.g === sum.id && t.by === by)

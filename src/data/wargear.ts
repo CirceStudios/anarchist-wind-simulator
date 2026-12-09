@@ -17,6 +17,7 @@ import {
   WeaponProfile,
 } from '../types/warhammer';
 import { ANARCHIST_WIND_UNITS } from './anarchistWindArmy';
+import { L } from '../i18n';
 
 // ---------- OPTION CATALOGS (UI LABELS & METADATA) ----------
 
@@ -60,7 +61,7 @@ export const LEGIONARY_ICON_GEAR_OPTIONS: Array<{
 }> = [
   { value: 'plasma_chainsword', label: 'Plasma pistol + Chainsword (PDF)' },
   { value: 'bolt_pistol_chainsword', label: 'Bolt pistol + Chainsword' },
-  { value: 'boltgun_ccw', label: 'Boltgun + Arma combate' },
+  { value: 'boltgun_ccw', label: L('Boltgun + Arma combate', 'Boltgun + Close combat weapon') },
 ];
 
 export const LEGIONARY_TROOPER_OPTIONS: Array<{
@@ -68,14 +69,14 @@ export const LEGIONARY_TROOPER_OPTIONS: Array<{
   label: string;
 }> = [
   { value: 'chainsword_bolt_pistol', label: 'Chainsword + Bolt pistol (PDF)' },
-  { value: 'boltgun_ccw', label: 'Boltgun + Arma combate' },
+  { value: 'boltgun_ccw', label: L('Boltgun + Arma combate', 'Boltgun + Close combat weapon') },
 ];
 
 export const LORD_SECONDARY_OPTIONS: Array<{
   value: LordSecondaryWeapon;
   label: string;
 }> = [
-  { value: 'magma_cutter', label: 'Magma cutter (Disparo 6" Melta 2 · PDF)' },
+  { value: 'magma_cutter', label: L('Magma cutter (Disparo 6" Melta 2 · PDF)', 'Magma cutter (6" shooting Melta 2 · PDF)') },
   { value: 'techno_virus_injector', label: 'Techno-virus injector (CaC Anti-Vehicle 2+)' },
 ];
 
@@ -85,7 +86,7 @@ export const TERMINATOR_HEAVY_OPTIONS: Array<{
 }> = [
   { value: 'reaper_autocannon', label: 'Reaper autocannon (PDF)' },
   { value: 'heavy_flamer', label: 'Heavy flamer (Torrent)' },
-  { value: 'none', label: 'Sin arma pesada (Combi normal)' },
+  { value: 'none', label: L('Sin arma pesada (Combi normal)', 'No heavy weapon (standard Combi)') },
 ];
 
 export const TERMINATOR_RANGED_OPTIONS: Array<{
@@ -231,7 +232,7 @@ const BASE_WEAPONS: Record<string, Omit<WeaponProfile, 'countInUnit'>> = {
   },
   leg_plasma_pistol_std: {
     id: 'leg_plasma_pistol_std',
-    name: 'Plasma pistol (Estándar)',
+    name: L('Plasma pistol (Estándar)', 'Plasma pistol (Standard)'),
     type: 'RANGED',
     rangeInches: 12,
     attacks: 1,
@@ -387,7 +388,7 @@ const BASE_WEAPONS: Record<string, Omit<WeaponProfile, 'countInUnit'>> = {
   },
   leg_plasma_gun_std: {
     id: 'leg_plasma_gun_std',
-    name: 'Plasma gun (Estándar)',
+    name: L('Plasma gun (Estándar)', 'Plasma gun (Standard)'),
     type: 'RANGED',
     rangeInches: 24,
     attacks: 1,
@@ -523,7 +524,7 @@ const BASE_WEAPONS: Record<string, Omit<WeaponProfile, 'countInUnit'>> = {
   // Havocs (all Ranged gain IGNORES_HIT_MODS from Stabilisation Talons + ASSAULT from Total Mobility)
   havoc_plasma_std: {
     id: 'havoc_plasma_std',
-    name: 'Plasma gun Campeón (Estándar)',
+    name: L('Plasma gun Campeón (Estándar)', 'Champion\'s plasma gun (Standard)'),
     type: 'RANGED',
     rangeInches: 24,
     attacks: 1,
@@ -535,7 +536,7 @@ const BASE_WEAPONS: Record<string, Omit<WeaponProfile, 'countInUnit'>> = {
   },
   havoc_plasma_super: {
     id: 'havoc_plasma_super',
-    name: 'Plasma gun Campeón (Sobrecarga)',
+    name: L('Plasma gun Campeón (Sobrecarga)', 'Champion\'s plasma gun (Supercharge)'),
     type: 'RANGED',
     rangeInches: 24,
     attacks: 1,
@@ -547,7 +548,7 @@ const BASE_WEAPONS: Record<string, Omit<WeaponProfile, 'countInUnit'>> = {
   },
   havoc_meltagun: {
     id: 'havoc_meltagun',
-    name: 'Meltagun Campeón',
+    name: L('Meltagun Campeón', 'Champion\'s meltagun'),
     type: 'RANGED',
     rangeInches: 12,
     attacks: 1,
@@ -559,7 +560,7 @@ const BASE_WEAPONS: Record<string, Omit<WeaponProfile, 'countInUnit'>> = {
   },
   havoc_flamer: {
     id: 'havoc_flamer',
-    name: 'Flamer Campeón',
+    name: L('Flamer Campeón', 'Champion\'s flamer'),
     type: 'RANGED',
     rangeInches: 12,
     attacks: 'D6',
@@ -571,7 +572,7 @@ const BASE_WEAPONS: Record<string, Omit<WeaponProfile, 'countInUnit'>> = {
   },
   havoc_boltgun: {
     id: 'havoc_boltgun',
-    name: 'Boltgun Campeón',
+    name: L('Boltgun Campeón', 'Champion\'s boltgun'),
     type: 'RANGED',
     rangeInches: 24,
     attacks: 2,
@@ -583,7 +584,7 @@ const BASE_WEAPONS: Record<string, Omit<WeaponProfile, 'countInUnit'>> = {
   },
   havoc_power_fist: {
     id: 'havoc_power_fist',
-    name: 'Power fist (Campeón)',
+    name: L('Power fist (Campeón)', 'Power fist (Champion)'),
     type: 'MELEE',
     rangeInches: 0,
     attacks: 3,
@@ -595,7 +596,7 @@ const BASE_WEAPONS: Record<string, Omit<WeaponProfile, 'countInUnit'>> = {
   },
   havoc_accursed: {
     id: 'havoc_accursed',
-    name: 'Accursed weapon (Campeón)',
+    name: L('Accursed weapon (Campeón)', 'Accursed weapon (Champion)'),
     type: 'MELEE',
     rangeInches: 0,
     attacks: 4,
@@ -607,7 +608,7 @@ const BASE_WEAPONS: Record<string, Omit<WeaponProfile, 'countInUnit'>> = {
   },
   havoc_chainsword: {
     id: 'havoc_chainsword',
-    name: 'Astartes chainsword (Campeón)',
+    name: L('Astartes chainsword (Campeón)', 'Astartes chainsword (Champion)'),
     type: 'MELEE',
     rangeInches: 0,
     attacks: 4,
@@ -891,7 +892,7 @@ export function getUnitModelEquipmentBreakdown(
         ? 'Plasma pistol + Chainsword'
         : iconGear === 'bolt_pistol_chainsword'
           ? 'Bolt pistol + Chainsword'
-          : 'Boltgun + Arma combate'
+          : L('Boltgun + Arma combate', 'Boltgun + Close combat weapon')
     }${hasIcon ? ' + Chaos Icon' : ''}`;
 
     // Models 3 & 4: Troopers
@@ -900,7 +901,7 @@ export function getUnitModelEquipmentBreakdown(
       slotTitle: `Legionario #${idx + 1}`,
       summary:
         gear === 'boltgun_ccw'
-          ? 'Boltgun + Arma combate'
+          ? L('Boltgun + Arma combate', 'Boltgun + Close combat weapon')
           : 'Astartes chainsword + Bolt pistol',
       roleTag: gear === 'boltgun_ccw' ? 'Bol' : undefined,
       weaponIds:
@@ -1011,7 +1012,7 @@ export function getUnitModelEquipmentBreakdown(
                 : undefined;
         return {
           modelIndex: 0,
-          slotTitle: hasHeavy ? 'Champion / Arma Pesada (#1)' : 'Terminator Champion (#1)',
+          slotTitle: hasHeavy ? L('Champion / Arma Pesada (#1)', 'Champion / Heavy Weapon (#1)') : 'Terminator Champion (#1)',
           summary: `${rName} + ${meleeLabel(mOpt)}`,
           roleTag: tag,
           weaponIds: [rWeapon, meleeId(mOpt)],
@@ -1067,27 +1068,27 @@ export function getUnitModelEquipmentBreakdown(
     > = {
       havoc_lascannon: {
         id: 'havoc_lascannon',
-        label: 'Havoc lascannon + Arma combate',
+        label: L('Havoc lascannon + Arma combate', 'Havoc lascannon + Close combat weapon'),
         tag: 'Las',
       },
       havoc_autocannon: {
         id: 'havoc_autocannon',
-        label: 'Havoc autocannon + Arma combate',
+        label: L('Havoc autocannon + Arma combate', 'Havoc autocannon + Close combat weapon'),
         tag: 'Auto',
       },
       havoc_heavy_bolter: {
         id: 'havoc_heavy_bolter',
-        label: 'Havoc heavy bolter + Arma combate',
+        label: L('Havoc heavy bolter + Arma combate', 'Havoc heavy bolter + Close combat weapon'),
         tag: 'HB',
       },
       havoc_missile_launcher: {
         id: missileKey,
-        label: 'Havoc missile launcher + Arma combate',
+        label: L('Havoc missile launcher + Arma combate', 'Havoc missile launcher + Close combat weapon'),
         tag: 'Msl',
       },
       havoc_reaper_chaincannon: {
         id: 'havoc_reaper_chaincannon',
-        label: 'Havoc reaper chaincannon + Arma combate',
+        label: L('Havoc reaper chaincannon + Arma combate', 'Havoc reaper chaincannon + Close combat weapon'),
         tag: 'ChC',
       },
     };

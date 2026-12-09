@@ -396,8 +396,8 @@ export const BASE_TECHS: TechDef[] = [
     usos: [
       rule(
         'r_inteligencia',
-        'Centro de Inteligencia',
-        'Permite levantar el Centro de Inteligencia en Roca Negra y formar naves espía furtivas (menú Inteligencia).',
+        L('Centro de Inteligencia', 'Intelligence Centre'),
+        L('Permite levantar el Centro de Inteligencia en Roca Negra y formar naves espía furtivas (menú Inteligencia).', 'Lets you build the Intelligence Centre on Black Rock and train stealthy spy ships (Intelligence menu).'),
         'Intelligence Center',
         'Allows building the Intelligence Center on Black Rock and training stealth spy ships (Intelligence menu).',
       ),
@@ -418,7 +418,7 @@ export const BASE_TECHS: TechDef[] = [
     tier: 4,
     prereq: ['centro_inteligencia'],
     efectos: [fx('sigilo', 7), fx('estabilidad', 3)],
-    usos: [rule('r_durmientes', 'Redes durmientes', '+2 plazas de naves espía.', 'Sleeper Networks', '+2 spy ship slots.')],
+    usos: [rule('r_durmientes', 'Redes durmientes', L('+2 plazas de naves espía.', '+2 spy ship slots.'), 'Sleeper Networks', '+2 spy ship slots.')],
     coste: C(TIER_KNOW[4], { oro: 15 }, 3),
     narr: N(
       'Redes Durmientes',
@@ -436,7 +436,7 @@ export const BASE_TECHS: TechDef[] = [
     tier: 1,
     prereq: [],
     efectos: [fx('sigilo', 5), fx('carga', 3)],
-    usos: [rule('r_alarma', '−1 alarma por ruta', 'Tus flotas levantan 1 punto menos de alarma por ruta.', '−1 alarm per route', 'Your fleets raise 1 less alarm point per route.')],
+    usos: [rule('r_alarma', L('−1 alarma por ruta', '−1 alarm per route'), L('Tus flotas levantan 1 punto menos de alarma por ruta.', 'Your fleets raise 1 less alarm point per route.'), '−1 alarm per route', 'Your fleets raise 1 less alarm point per route.')],
     narr: N(
       'Balizas Silenciosas',
       'Que nadie oiga nuestros motores.',
@@ -541,7 +541,7 @@ export const BASE_TECHS: TechDef[] = [
     tier: 3,
     prereq: ['logistica_corredores_sincronizados'],
     efectos: [fx('carga', 3), fx('sigilo', 3)],
-    usos: [rule('r_red', 'Red con Amenaza 5', 'La red interna acepta rutas con Amenaza hasta 5 (en vez de 3).', 'Threat-5 Network', 'The internal network accepts routes up to Threat 5 (instead of 3).')],
+    usos: [rule('r_red', L('Red con Amenaza 5', 'Threat 5 network'), L('La red interna acepta rutas con Amenaza hasta 5 (en vez de 3).', 'The internal network accepts routes with Threat up to 5 (instead of 3).'), 'Threat-5 Network', 'The internal network accepts routes up to Threat 5 (instead of 3).')],
     narr: N(
       'Enlaces Blindados',
       'La ruta es nuestra aunque arda.',
@@ -590,8 +590,8 @@ export const BASE_TECHS: TechDef[] = [
     usos: [
       rule(
         'r_hipervias',
-        'Hipervías',
-        'Por tus sectores y los de la Llama Negra, las flotas recorren 2 saltos por turno (fuera, 1).',
+        L('Hipervías', 'Hyperlanes'),
+        L('Por tus sectores y los de la Llama Negra, las flotas recorren 2 saltos por turno (fuera, 1).', 'Through your sectors and those of the Black Flame, fleets travel 2 jumps per turn (outside, 1).'),
         'Hyperlanes',
         'Through your sectors and Black Flame territory, fleets travel 2 jumps per turn (1 outside).',
       ),
@@ -612,7 +612,7 @@ export const BASE_TECHS: TechDef[] = [
     tier: 5,
     prereq: ['hipervias', 'toberas_vectoriales'],
     efectos: [fx('velocidad', 6)],
-    usos: [rule('r_hipervias2', 'Hipervías mayores', 'Por territorio amigo, las flotas recorren 3 saltos por turno.', 'Greater Hyperlanes', 'Through friendly territory, fleets travel 3 jumps per turn.')],
+    usos: [rule('r_hipervias2', L('Hipervías mayores', 'Major hyperlanes'), L('Por territorio amigo, las flotas recorren 3 saltos por turno.', 'Through friendly territory, fleets travel 3 jumps per turn.'), 'Greater Hyperlanes', 'Through friendly territory, fleets travel 3 jumps per turn.')],
     coste: C(TIER_KNOW[5], { ceramita: 40, adamantium: 15, materia: 5 }, 4),
     narr: N(
       'Hipervías Mayores',
@@ -875,7 +875,7 @@ export const BASE_TECHS: TechDef[] = [
     tier: 3,
     prereq: ['refrigeracion_disipacion'],
     efectos: [fx('asalto', 4)],
-    usos: [rule('r_capsulas', 'Una unidad más por asalto', 'Una unidad más en cada asalto o abordaje.', '+1 unit per assault', 'One extra unit in every assault or boarding action.')],
+    usos: [rule('r_capsulas', L('Una unidad más por asalto', 'One more unit per assault'), L('Una unidad más en cada asalto o abordaje.', 'One more unit in every assault or boarding action.'), '+1 unit per assault', 'One extra unit in every assault or boarding action.')],
     narr: N(
       'Cápsulas de Desembarco',
       'Caer como una maldición.',
@@ -1028,7 +1028,7 @@ export const BASE_TECHS: TechDef[] = [
       rule(
         'r_sondas',
         'Sondas disformes',
-        'Las sondas duran 10 turnos, cuestan la mitad, viajan 3 saltos por turno y sondean en 1 turno.',
+        L('Las sondas duran 10 turnos, cuestan la mitad, viajan 3 saltos por turno y sondean en 1 turno.', 'Probes last 10 turns, cost half, travel 3 jumps per turn and survey in 1 turn.'),
         'Warp Probes',
         'Probes last 10 turns, cost half as much, travel 3 jumps per turn, and survey in 1 turn.',
       ),
@@ -1063,7 +1063,7 @@ export const BASE_TECHS: TechDef[] = [
     tier: 3,
     prereq: ['lectura_empireo'],
     efectos: [fx('conocimiento', 5)],
-    usos: [rule('r_pactos', '+1 favor', 'Los Dioses Menores te tratan mejor: +1 de favor en cada trato.', '+1 favor', 'Minor Gods treat you more favorably: +1 favor on every deal.')],
+    usos: [rule('r_pactos', '+1 favor', L('Los Dioses Menores te tratan mejor: +1 de favor en cada trato.', 'The Lesser Gods treat you better: +1 favour in every deal.'), '+1 favor', 'Minor Gods treat you more favorably: +1 favor on every deal.')],
     narr: N(
       'Pactos Menores',
       'Con los pequeños se negocia.',
@@ -1094,7 +1094,7 @@ export const BASE_TECHS: TechDef[] = [
     tier: 4,
     prereq: ['pacto_menor'],
     efectos: [fx('sigilo', 8)],
-    usos: [rule('r_velo', 'Amenaza −1/turno', 'La Amenaza baja 1 punto más cada turno.', 'Threat −1/turn', 'Threat drops 1 extra point each turn.')],
+    usos: [rule('r_velo', L('Amenaza −1/turno', 'Threat −1/turn'), L('La Amenaza baja 1 punto más cada turno.', 'Threat drops 1 extra point each turn.'), 'Threat −1/turn', 'Threat drops 1 extra point each turn.')],
     coste: C(TIER_KNOW[4], { materia: 10 }, 3),
     narr: N(
       'El Velo del Rey',
@@ -1115,8 +1115,8 @@ export const BASE_TECHS: TechDef[] = [
     usos: [
       rule(
         'r_autosondeo',
-        'Sondeo automático',
-        'Las naves científicas pueden explorar y sondear solas el sistema sin prospectar más cercano (desde el turno 30).',
+        L('Sondeo automático', 'Automatic survey'),
+        L('Las naves científicas pueden explorar y sondear solas el sistema sin prospectar más cercano (desde el turno 30).', 'Science ships can explore and survey the nearest unprospected system on their own (from turn 30).'),
         'Auto-Survey',
         'Science ships can automatically explore and survey the nearest unsurveyed system (from turn 30).',
       ),

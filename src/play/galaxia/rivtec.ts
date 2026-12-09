@@ -5,45 +5,46 @@
 import { type GState } from './estado';
 import { LEADER, RIVALS, type Rival } from './diplomacia';
 import { emp } from './empireo';
+import { L as Lx } from '../../i18n';
 
 export type TecId = 'logistica' | 'astilleros' | 'administracion' | 'contraespionaje' | 'redes' | 'fortalezas' | 'legiones';
 export const TEC: Record<TecId, { sign: string; text: string; minLvl: number; turns: number }> = {
-  logistica: { sign: '📦', text: 'la producción de los sistemas alejados no espera convoy hasta 5 saltos del astillero (antes 3)', minLvl: 0, turns: 3 },
-  astilleros: { sign: '🏗', text: 'sus naves nuevas y refuerzos cuestan un 20 % menos', minLvl: 0, turns: 3 },
-  administracion: { sign: '🏛', text: '+0,5 de lealtad por turno en todos sus sistemas', minLvl: 0, turns: 3 },
-  contraespionaje: { sign: '🛡', text: 'tus espías tienen un 15 % menos de éxito en su territorio y caen más a menudo', minLvl: 1, turns: 4 },
-  redes: { sign: '🕸', text: 'sus espías aciertan un 15 % más y pueden mantener uno más', minLvl: 1, turns: 4 },
-  fortalezas: { sign: '🧱', text: 'cada recluta de guarnición da +2 en lugar de +1', minLvl: 1, turns: 4 },
-  legiones: { sign: '🪖', text: 'sus legiones nacen con un 30 % más de poder', minLvl: 1, turns: 5 },
+  logistica: { sign: '📦', text: Lx('la producción de los sistemas alejados no espera convoy hasta 5 saltos del astillero (antes 3)', 'production from distant systems does not wait for a convoy up to 5 jumps from the shipyard (was 3)'), minLvl: 0, turns: 3 },
+  astilleros: { sign: '🏗', text: Lx('sus naves nuevas y refuerzos cuestan un 20 % menos', 'its new ships and reinforcements cost 20 % less'), minLvl: 0, turns: 3 },
+  administracion: { sign: '🏛', text: Lx('+0,5 de lealtad por turno en todos sus sistemas', '+0.5 loyalty per turn in all its systems'), minLvl: 0, turns: 3 },
+  contraespionaje: { sign: '🛡', text: Lx('tus espías tienen un 15 % menos de éxito en su territorio y caen más a menudo', 'your spies have 15 % less success in its territory and are caught more often'), minLvl: 1, turns: 4 },
+  redes: { sign: '🕸', text: Lx('sus espías aciertan un 15 % más y pueden mantener uno más', 'its spies succeed 15 % more often and can keep one more'), minLvl: 1, turns: 4 },
+  fortalezas: { sign: '🧱', text: Lx('cada recluta de guarnición da +2 en lugar de +1', 'each garrison recruit gives +2 instead of +1'), minLvl: 1, turns: 4 },
+  legiones: { sign: '🪖', text: Lx('sus legiones nacen con un 30 % más de poder', 'its legions are born with 30 % more power'), minLvl: 1, turns: 5 },
 };
 export const TEC_ORDER = Object.keys(TEC) as TecId[];
 export const TEC_NAME: Record<Rival, Record<TecId, string>> = {
   imperio: {
-    logistica: 'Rutas del Departamento Munitorum',
-    astilleros: 'Bendición del Adeptus Mechanicus',
-    administracion: 'Escribas del Administratum',
+    logistica: Lx('Rutas del Departamento Munitorum', 'Departmento Munitorum Routes'),
+    astilleros: Lx('Bendición del Adeptus Mechanicus', 'Blessing of the Adeptus Mechanicus'),
+    administracion: Lx('Escribas del Administratum', 'Administratum Scribes'),
     contraespionaje: 'Ordo Hereticus',
-    redes: 'Agentes del Officio Assassinorum',
-    fortalezas: 'Plantillas STC de bastiones',
-    legiones: 'Diezmo de regimientos',
+    redes: Lx('Agentes del Officio Assassinorum', 'Officio Assassinorum Agents'),
+    fortalezas: Lx('Plantillas STC de bastiones', 'STC Bastion Templates'),
+    legiones: Lx('Diezmo de regimientos', 'Regimental Tithe'),
   },
   tau: {
-    logistica: 'Red de transporte de la casta del Aire',
-    astilleros: 'Astilleros orbitales de la casta de la Tierra',
-    administracion: 'Consenso de la casta del Agua',
-    contraespionaje: 'Vigilancia de los drones centinela',
-    redes: 'Infiltradores de la casta del Agua',
-    fortalezas: 'Bastiones de campo modulares',
-    legiones: 'Cadres de exploradores y crisis',
+    logistica: Lx('Red de transporte de la casta del Aire', 'Air Caste Transport Network'),
+    astilleros: Lx('Astilleros orbitales de la casta de la Tierra', 'Earth Caste Orbital Shipyards'),
+    administracion: Lx('Consenso de la casta del Agua', 'Water Caste Consensus'),
+    contraespionaje: Lx('Vigilancia de los drones centinela', 'Sentinel Drone Watch'),
+    redes: Lx('Infiltradores de la casta del Agua', 'Water Caste Infiltrators'),
+    fortalezas: Lx('Bastiones de campo modulares', 'Modular Field Bastions'),
+    legiones: Lx('Cadres de exploradores y crisis', 'Pathfinder and Crisis Cadres'),
   },
   orkos: {
-    logistica: 'Kamionez de chatarra',
-    astilleros: '¡Máz chatarra pa los meks!',
-    administracion: 'Jefes que gritan máz fuerte',
-    contraespionaje: '¡Zi ez raro, a palos!',
+    logistica: Lx('Kamionez de chatarra', 'Scrap Trukks'),
+    astilleros: Lx('¡Máz chatarra pa los meks!', 'More scrap for da meks!'),
+    administracion: Lx('Jefes que gritan máz fuerte', 'Bosses who shout louder'),
+    contraespionaje: Lx('¡Zi ez raro, a palos!', 'If it\'s weird, krump it!'),
     redes: 'Kommandoz zigilozoz',
-    fortalezas: 'Fuertez de chatarra',
-    legiones: '¡Máz chikoz pal ¡Waaagh!!',
+    fortalezas: Lx('Fuertez de chatarra', 'Scrap Forts'),
+    legiones: Lx('¡Máz chikoz pal ¡Waaagh!!', 'More boyz for da Waaagh!!'),
   },
 };
 /** Lo que más le tira a cada facción (suma al interés del Consejo). */
@@ -97,7 +98,7 @@ export function tecApply(g: GState, f: Rival, id: TecId): string | null {
   const s = rtec(g)[f];
   if (s.prog || s.done.includes(id)) return null;
   s.prog = { id, left: TEC[id].turns };
-  return `🔬 ${LEADER[f].name} pone a sus sabios a trabajar en «${TEC_NAME[f][id]}» (${TEC[id].turns} turnos).`;
+  return Lx(`🔬 ${LEADER[f].name} pone a sus sabios a trabajar en «${TEC_NAME[f][id]}» (${TEC[id].turns} turnos).`, `🔬 ${LEADER[f].name} puts his wise ones to work on «${TEC_NAME[f][id]}» (${TEC[id].turns} turns).`);
 }
 /** Avanza el proyecto en curso. Devuelve el texto si termina. */
 export function tecTurn(g: GState, f: Rival): string | null {

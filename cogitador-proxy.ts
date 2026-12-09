@@ -37,7 +37,13 @@ export function cogitadorProxy(initialKey: string | undefined): Plugin {
     if (!key) return send(res, 503, { error: 'Missing DEEPSEEK_API_KEY in server environment variables' });
     try {
       const body = JSON.parse(await readBody(req)) as { system: string; user?: string; messages?: { role: string; content: string }[]; json?: boolean; max?: number; stream?: boolean };
-      const { system, user } = body;
+      const { user } = body;
+      // idioma del jugador (cookie aw-lang): las instrucciones están en español, pero en inglés se responde en inglés
+      const english = /(?:^|;\s*)aw-lang=en\b/.test(req.headers.cookie ?? '');
+      const system =
+        typeof body.system === 'string' && english
+          ? `${body.system}\n\nLANGUAGE — MANDATORY: the player plays in ENGLISH. Even though these instructions and the data are written in Spanish, write EVERY piece of text the player will read (speech, chat lines, advice, reports, names you invent, all human-readable JSON string values) in natural, flavourful English: this overrides any "en español" / "Español" instruction above. Keep JSON keys, ids, unit ids and any enum/code values exactly as specified above (do not translate them). Game terms stay in their official English form (Command Points, Dark Pact, Advance, Fall Back…).`
+          : body.system;
       // conversación (chat con el rival) o una sola pregunta
       const turns = Array.isArray(body.messages)
         ? body.messages.filter((m) => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string').slice(-20)

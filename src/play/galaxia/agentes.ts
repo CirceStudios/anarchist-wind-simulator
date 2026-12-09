@@ -16,48 +16,49 @@ import { friendsAI, warAI } from './rivdip';
 import { foeLevel } from './empireo';
 import { batteryHp } from './obras';
 import { launchColony } from './rivales';
+import { L } from '../../i18n';
 
 // ───────── personalidad ─────────
 export type Trait = 'agresion' | 'codicia' | 'paranoia' | 'honor' | 'ambicion';
-export const TRAIT_NAME: Record<Trait, string> = { agresion: 'Agresión', codicia: 'Codicia', paranoia: 'Paranoia', honor: 'Honor', ambicion: 'Ambición' };
+export const TRAIT_NAME: Record<Trait, string> = { agresion: L('Agresión', 'Aggression'), codicia: L('Codicia', 'Greed'), paranoia: 'Paranoia', honor: 'Honor', ambicion: L('Ambición', 'Ambition') };
 export const AGENDAS: Record<Rival, Record<string, string>> = {
   imperio: {
-    cruzada: 'Purgar la herejía: aplastar a los anarquistas antes que nada',
-    reconquista: 'Reconquistar cada mundo perdido para el Trono',
-    atrincherarse: 'Blindar los pasos del sector y no ceder un palmo',
-    diezmo: 'Exprimir el diezmo: ocupar los mundos más ricos',
+    cruzada: L('Purgar la herejía: aplastar a los anarquistas antes que nada', 'Purge the heresy: crush the anarchists before anything else'),
+    reconquista: L('Reconquistar cada mundo perdido para el Trono', 'Reconquer every lost world for the Throne'),
+    atrincherarse: L('Blindar los pasos del sector y no ceder un palmo', 'Armour the sector\'s passes and not yield an inch'),
+    diezmo: L('Exprimir el diezmo: ocupar los mundos más ricos', 'Squeeze the tithe: occupy the richest worlds'),
   },
   tau: {
-    expansion: 'El Bien Supremo se expande: colonizar todo lo que pueda',
-    comercio: 'Ganar con el comercio lo que otros ganan con sangre',
-    oportunista: 'Golpear siempre al más débil del momento',
-    tecnocracia: 'Superioridad técnica: fortificar y rearmarse antes de atacar',
+    expansion: L('El Bien Supremo se expande: colonizar todo lo que pueda', 'The Greater Good expands: colonise everything it can'),
+    comercio: L('Ganar con el comercio lo que otros ganan con sangre', 'Win through trade what others win with blood'),
+    oportunista: L('Golpear siempre al más débil del momento', 'Always strike whoever is weakest at the moment'),
+    tecnocracia: L('Superioridad técnica: fortificar y rearmarse antes de atacar', 'Technical superiority: fortify and rearm before attacking'),
   },
   orkos: {
-    waaagh: '¡WAAAGH! Pelea grande contra quien sea, cuanto antes',
-    saqueo: 'Zaquear loz mundoz máz rikoz',
-    pelea: 'Pegar al máz fuerte, que ezo ez máz divertido',
-    chatarra: 'Juntar chatarra y naves pa la pelea máz grande',
+    waaagh: L('¡WAAAGH! Pelea grande contra quien sea, cuanto antes', 'WAAAGH! A big fight against anyone, the sooner the better'),
+    saqueo: L('Zaquear loz mundoz máz rikoz', 'Lootin\' da richest worldz'),
+    pelea: L('Pegar al máz fuerte, que ezo ez máz divertido', 'Krump da strongest, \'cos dat\'s more fun'),
+    chatarra: L('Juntar chatarra y naves pa la pelea máz grande', 'Gather scrap an\' ships for da biggest fight'),
   },
 };
 const EPITHETS: Record<Trait, string[]> = {
-  agresion: ['el Carnicero', 'la Implacable', 'Rompecráneos', 'el Sanguinario'],
-  codicia: ['el Avaro', 'la Recaudadora', 'Dientez de Oro', 'el Tasador'],
-  paranoia: ['el Vigilante', 'la Desconfiada', 'Ojo Torcido', 'el Insomne'],
-  honor: ['el Juramentado', 'la de Palabra', 'el Leal', 'Cara Limpia'],
-  ambicion: ['el Conquistador', 'la Ascendente', 'el Insaciable', 'Gran Jefe Futuro'],
+  agresion: [L('el Carnicero', 'the Butcher'), L('la Implacable', 'the Relentless'), L('Rompecráneos', 'Skullcrusher'), L('el Sanguinario', 'the Bloodthirsty')],
+  codicia: [L('el Avaro', 'the Miser'), L('la Recaudadora', 'the Tax-Collector'), L('Dientez de Oro', 'Gold Teef'), L('el Tasador', 'the Appraiser')],
+  paranoia: [L('el Vigilante', 'the Watcher'), L('la Desconfiada', 'the Distrustful'), L('Ojo Torcido', 'Crooked Eye'), L('el Insomne', 'the Sleepless')],
+  honor: [L('el Juramentado', 'the Sworn'), L('la de Palabra', 'the One of Her Word'), L('el Leal', 'the Loyal'), L('Cara Limpia', 'Clean Face')],
+  ambicion: [L('el Conquistador', 'the Conqueror'), L('la Ascendente', 'the Ascendant'), L('el Insaciable', 'the Insatiable'), L('Gran Jefe Futuro', 'Future Big Boss')],
 };
 const QUIRKS = [
-  'cita viejas batallas que nadie más recuerda',
-  'desconfía de sus propios oficiales y lo dice en voz alta',
-  'colecciona trofeos de cada enemigo que cae',
-  'habla de sí mismo en tercera persona cuando se enfada',
-  'jamás olvida un insulto y lo repite palabra por palabra',
-  'adora los números exactos y los porcentajes',
-  'se burla del Caos con humor seco',
-  'reza (o grita) antes de cada decisión importante',
-  'odia el silencio: responde siempre con una amenaza',
-  'presume de su flota como si fuera su familia',
+  L('cita viejas batallas que nadie más recuerda', 'quotes old battles no one else remembers'),
+  L('desconfía de sus propios oficiales y lo dice en voz alta', 'distrusts his own officers and says so out loud'),
+  L('colecciona trofeos de cada enemigo que cae', 'collects trophies from every fallen enemy'),
+  L('habla de sí mismo en tercera persona cuando se enfada', 'speaks of himself in the third person when angry'),
+  L('jamás olvida un insulto y lo repite palabra por palabra', 'never forgets an insult and repeats it word for word'),
+  L('adora los números exactos y los porcentajes', 'loves exact numbers and percentages'),
+  L('se burla del Caos con humor seco', 'mocks Chaos with dry humour'),
+  L('reza (o grita) antes de cada decisión importante', 'prays (or screams) before every important decision'),
+  L('odia el silencio: responde siempre con una amenaza', 'hates silence: always answers with a threat'),
+  L('presume de su flota como si fuera su familia', 'brags about his fleet as if it were family'),
 ];
 const BIAS: Record<Rival, Record<Trait, number>> = {
   imperio: { agresion: 10, codicia: 0, paranoia: 20, honor: 5, ambicion: 0 },
@@ -74,14 +75,14 @@ export interface Persona {
 // ───────── planes ─────────
 export type Orden = 'expandir' | 'fortificar' | 'incursion' | 'conquista' | 'rearme' | 'caza' | 'waaagh' | 'traicion' | 'espera';
 export const ORDEN: Record<Orden, { name: string; sign: string }> = {
-  expandir: { name: 'Expansión', sign: '🚩' },
-  fortificar: { name: 'Fortificación', sign: '🛡' },
-  incursion: { name: 'Incursión', sign: '🗡' },
+  expandir: { name: L('Expansión', 'Expansion'), sign: '🚩' },
+  fortificar: { name: L('Fortificación', 'Fortification'), sign: '🛡' },
+  incursion: { name: L('Incursión', 'Raid'), sign: '🗡' },
   conquista: { name: 'Conquista', sign: '⚔' },
   rearme: { name: 'Rearme', sign: '⚙' },
-  caza: { name: 'Cacería', sign: '🎯' },
-  waaagh: { name: '¡Waaagh!', sign: '☠' },
-  traicion: { name: 'Traición', sign: '🗡' },
+  caza: { name: L('Cacería', 'Hunt'), sign: '🎯' },
+  waaagh: { name: L('¡Waaagh!', 'Waaagh!'), sign: '☠' },
+  traicion: { name: L('Traición', 'Betrayal'), sign: '🗡' },
   espera: { name: 'Espera', sign: '⏳' },
 };
 export interface Plan {
@@ -175,7 +176,7 @@ export function personaContext(g: GState, f: Rival) {
     mania: p.mania,
     rencor_contra_el_rey: a.rencor[f],
     lo_que_recuerdas_del_rey: a.mem[f].slice(-5),
-    tu_plan_secreto: plan && !plan.done ? `${ORDEN[plan.orden].name}: ${plan.text} (no lo reveles salvo que te convenga)` : 'ninguno',
+    tu_plan_secreto: plan && !plan.done ? L(`${ORDEN[plan.orden].name}: ${plan.text} (no lo reveles salvo que te convenga)`, `${ORDEN[plan.orden].name}: ${plan.text} (don't reveal it unless it suits you)`) : 'ninguno',
   };
 }
 function remember(g: GState, f: Rival, text: string, rc: number) {
@@ -220,10 +221,10 @@ function hopsFrom(g: GState, starts: string[], max = 3): Record<string, number> 
   }
   return d;
 }
-const facName = (f: Fac) => (f === 'anarquia' ? 'los anarquistas' : f === 'imperio' ? 'el Imperio' : f === 'tau' ? "los t'au" : f === 'orkos' ? 'los orkos' : 'nadie');
+const facName = (f: Fac) => (f === 'anarquia' ? L('los anarquistas', 'the anarchists') : f === 'imperio' ? L('el Imperio', 'the Imperium') : f === 'tau' ? L("los t'au", 'the T\'au') : f === 'orkos' ? L('los orkos', 'the Orks') : 'nadie');
 /** «de el Imperio» → «del Imperio», «a el Imperio» → «al Imperio». */
-const deFac = (f: Fac) => (f === 'imperio' ? 'del Imperio' : `de ${facName(f)}`);
-const aFac = (f: Fac) => (f === 'imperio' ? 'al Imperio' : `a ${facName(f)}`);
+const deFac = (f: Fac) => (f === 'imperio' ? L('del Imperio', 'of the Imperium') : `de ${facName(f)}`);
+const aFac = (f: Fac) => (f === 'imperio' ? L('al Imperio', 'the Imperium') : `a ${facName(f)}`);
 
 // ───────── opciones ─────────
 function candidates(g: GState, f: Rival): Cand[] {
@@ -251,7 +252,7 @@ function candidates(g: GState, f: Rival): Cand[] {
       add({
         orden: 'expandir',
         target: id,
-        text: `ocupar ${name(id)}${isChoke(g, id) ? ' (un paso entre sectores)' : ''}`,
+        text: `ocupar ${name(id)}${isChoke(g, id) ? L(' (un paso entre sectores)', '(a pass between sectors)') : ''}`,
         score: 2 + v + p.ambicion / 20 + p.codicia / 30 + (agenda === 'expansion' || agenda === 'diezmo' ? 3 : 0) - own.length / 25,
         dur: 3 + (hash(g.seed, g.turn, id) % 3),
       }),
@@ -262,7 +263,7 @@ function candidates(g: GState, f: Rival): Cand[] {
     add({
       orden: 'fortificar',
       target: s.id,
-      text: `fortificar ${s.name}${isChoke(g, s.id) ? ', que guarda un paso' : ''}`,
+      text: `fortificar ${s.name}${isChoke(g, s.id) ? L(', que guarda un paso', ', which guards a pass') : ''}`,
       score: 2 + p.paranoia / 12 + (agenda === 'atrincherarse' || agenda === 'tecnocracia' ? 3 : 0) + (garrisonOf(g, s.id) < 3 ? 1 : -1),
       dur: 3,
     }),
@@ -278,7 +279,7 @@ function candidates(g: GState, f: Rival): Cand[] {
       orden: 'incursion',
       target: tgt[0],
       foe: 'anarquia',
-      text: `lanzar una incursión de saqueo contra ${name(tgt[0])}`,
+      text: L(`lanzar una incursión de saqueo contra ${name(tgt[0])}`, `launch a looting raid against ${name(tgt[0])}`),
       score: 2 + p.agresion / 12 + p.codicia / 20 + rc / 15 + (agenda === 'saqueo' || agenda === 'cruzada' ? 3 : 0) + Math.min(4, g.threat / 8) + weak - defenseOf(g, tgt[0]) / 4,
       dur: 7,
     });
@@ -288,7 +289,7 @@ function candidates(g: GState, f: Rival): Cand[] {
         orden: 'conquista',
         target: conq[0],
         foe: 'anarquia',
-        text: `arrebatar ${name(conq[0])} a los anarquistas (defensa ${defenseOf(g, conq[0])})`,
+        text: L(`arrebatar ${name(conq[0])} a los anarquistas (defensa ${defenseOf(g, conq[0])})`, `seize ${name(conq[0])} from the anarchists (defence ${defenseOf(g, conq[0])})`),
         score: 2 + p.agresion / 10 + p.ambicion / 15 + rc / 12 + (agenda === 'cruzada' ? 4 : 0) + weak - defenseOf(g, conq[0]) / 2,
         dur: 8,
       });
@@ -299,14 +300,14 @@ function candidates(g: GState, f: Rival): Cand[] {
         orden: 'caza',
         target: prey[0].at,
         foe: 'anarquia',
-        text: `cazar a la flota anarquista ${prey[0].name} cerca de ${name(prey[0].at)}`,
+        text: L(`cazar a la flota anarquista ${prey[0].name} cerca de ${name(prey[0].at)}`, `hunt the anarchist fleet ${prey[0].name} near ${name(prey[0].at)}`),
         score: 2 + p.agresion / 14 + p.paranoia / 20 + rc / 20,
         dur: 4,
       });
   }
   // traición: tregua firmada, poco honor y mucho rencor
   if (!war && p.honor < 40 && rc >= 40 && mine.length)
-    add({ orden: 'traicion', target: mine[0], foe: 'anarquia', text: `romper el tratado y caer por sorpresa sobre ${name(mine[0])}`, score: 1 + (40 - p.honor) / 6 + rc / 12, dur: 7 });
+    add({ orden: 'traicion', target: mine[0], foe: 'anarquia', text: L(`romper el tratado y caer por sorpresa sobre ${name(mine[0])}`, `break the treaty and fall on ${name(mine[0])} by surprise`), score: 1 + (40 - p.honor) / 6 + rc / 12, dur: 7 });
   // contra otras facciones
   for (const o of RIVALS.filter((x) => x !== f)) {
     const key = [f, o].sort((x, y) => RIVALS.indexOf(x) - RIVALS.indexOf(y)).join('_') as keyof ReturnType<typeof dip>['ai'];
@@ -326,7 +327,7 @@ function candidates(g: GState, f: Rival): Cand[] {
   }
   // rearme
   const pats = fl(g).patrols.filter((x) => x.fac === f).length;
-  add({ orden: 'rearme', text: 'rearmar la flota y botar una patrulla nueva', score: 2 + Math.max(0, 4 - pats) + (agenda === 'chatarra' || agenda === 'tecnocracia' ? 3 : 0), dur: 4 });
+  add({ orden: 'rearme', text: L('rearmar la flota y botar una patrulla nueva', 'rearm the fleet and launch a new patrol'), score: 2 + Math.max(0, 4 - pats) + (agenda === 'chatarra' || agenda === 'tecnocracia' ? 3 : 0), dur: 4 });
   // ¡Waaagh!
   const lastW = [...a.hist].reverse().find((h) => h.fac === f && h.text.startsWith('☠'))?.turn ?? -99;
   if (f === 'orkos' && g.turn >= 20 && g.turn - lastW >= 30 && p.agresion >= 55 && (mine.length || out.some((c) => c.orden === 'conquista')))
@@ -334,11 +335,11 @@ function candidates(g: GState, f: Rival): Cand[] {
       orden: 'waaagh',
       target: mine[0],
       foe: mine.length ? 'anarquia' : undefined,
-      text: '¡WAAAGH! Todos los chikoz a la pelea a la vez',
+      text: L('¡WAAAGH! Todos los chikoz a la pelea a la vez', 'WAAAGH! All da boyz into da fight at once'),
       score: 2 + p.agresion / 10 + (agenda === 'waaagh' ? 6 : 0),
       dur: 9,
     });
-  add({ orden: 'espera', text: 'esperar y vigilar', score: 1 + p.honor / 30 + (agenda === 'comercio' ? 3 : 0), dur: 3 });
+  add({ orden: 'espera', text: L('esperar y vigilar', 'wait and watch'), score: 1 + p.honor / 30 + (agenda === 'comercio' ? 3 : 0), dur: 3 });
   return out;
 }
 
@@ -376,8 +377,8 @@ function startPlan(g: GState, f: Rival, c: Cand, notes: string[], vis: Set<strin
     d.treaty = 'guerra';
     d.since = g.turn;
     d.att = Math.max(-100, d.att - 30);
-    notes.push(`🗡 ¡TRAICIÓN! ${leaderFull(g, f)} rompe el tratado sin aviso y lanza sus naves contra ${gal.byId[c.target!].name}.`);
-    log(g, 'imperio', `${LEADER[f].name} traiciona el tratado.`);
+    notes.push(L(`🗡 ¡TRAICIÓN! ${leaderFull(g, f)} rompe el tratado sin aviso y lanza sus naves contra ${gal.byId[c.target!].name}.`, `🗡 BETRAYAL! ${leaderFull(g, f)} breaks the treaty without warning and hurls his ships at ${gal.byId[c.target!].name}.`));
+    log(g, 'imperio', L(`${LEADER[f].name} traiciona el tratado.`, `${LEADER[f].name} betrays the treaty.`));
   }
   if (c.orden === 'waaagh') {
     const tgts = [c.target, ...fl(g).fleets.map((x) => x.at)].filter((x): x is string => !!x).slice(0, 3);
@@ -385,8 +386,8 @@ function startPlan(g: GState, f: Rival, c: Cand, notes: string[], vis: Set<strin
       const site = launchSite(g, f, t);
       if (site) spawnPatrol(g, f, site, raidStr(g, f) + 1, t);
     }
-    notes.push(`☠ Los augures tiemblan: ${leaderFull(g, 'orkos')} ha declarado un ¡WAAAGH! Varias hordas salen a la vez.`);
-    log(g, 'imperio', '¡Waaagh! orko.');
+    notes.push(L(`☠ Los augures tiemblan: ${leaderFull(g, 'orkos')} ha declarado un ¡WAAAGH! Varias hordas salen a la vez.`, `☠ The augurs tremble: ${leaderFull(g, 'orkos')} has declared a WAAAGH! Several hordes set out at once.`));
+    log(g, 'imperio', L('¡Waaagh! orko.', 'Ork Waaagh!'));
   }
   if (c.orden === 'caza' && c.target) {
     const hunters = fl(g)
@@ -415,7 +416,7 @@ function finishPlan(g: GState, f: Rival, plan: Plan, notes: string[], vis: Set<s
   // expandirse: sale una nave colonia (fase D2) que viaja hasta allí; se puede interceptar
   if (plan.orden === 'expandir' && t && ownerOf(g, t) === 'libre' && !fl(g).fleets.some((x) => x.at === t && armada(x) > 0)) {
     const p = launchColony(g, f, t);
-    if (p && seen) notes.push(`🚩 ${facName(f)[0].toUpperCase() + facName(f).slice(1)} envían una nave colonia hacia ${name}.`);
+    if (p && seen) notes.push(L(`🚩 ${facName(f)[0].toUpperCase() + facName(f).slice(1)} envían una nave colonia hacia ${name}.`, `🚩 ${facName(f)[0].toUpperCase() + facName(f).slice(1)} send a colony ship towards ${name}.`));
   }
   if (plan.orden === 'rearme') {
     const cap = gal.systems.find((s) => s.capital && ownerOf(g, s.id) === f) ?? gal.systems.find((s) => ownerOf(g, s.id) === f);
@@ -433,7 +434,7 @@ function finishPlan(g: GState, f: Rival, plan: Plan, notes: string[], vis: Set<s
       g.garrison[t] = 2;
       if (seen) notes.push(`⚔ ${facName(f)[0].toUpperCase() + facName(f).slice(1)} ${f === 'imperio' ? 'arrebata' : 'arrebatan'} ${name} ${aFac(plan.foe)}.`);
       log(g, 'imperio', `${LEADER[f].name} conquista ${name}.`);
-    } else if (seen) notes.push(`⚔ ${facName(plan.foe)[0].toUpperCase() + facName(plan.foe).slice(1)} ${plan.foe === 'imperio' ? 'rechaza' : 'rechazan'} un asalto ${deFac(f)} en ${name}.`);
+    } else if (seen) notes.push(L(`⚔ ${facName(plan.foe)[0].toUpperCase() + facName(plan.foe).slice(1)} ${plan.foe === 'imperio' ? 'rechaza' : 'rechazan'} un asalto ${deFac(f)} en ${name}.`, `⚔ ${facName(plan.foe)[0].toUpperCase() + facName(plan.foe).slice(1)} ${plan.foe === 'imperio' ? 'repels' : 'repel'} an assault ${deFac(f)} at ${name}.`));
   }
   plan.done = true;
 }
@@ -468,7 +469,7 @@ function moveRaids(g: GState, notes: string[]) {
       p.str -= Math.ceil(bat / 20);
       if (p.str <= 0) {
         s.patrols = s.patrols.filter((x) => x !== p);
-        notes.push(`🛡 Las baterías orbitales de ${gal.byId[p.at].name} destrozan a la ${p.fac === 'orkos' ? 'horda orka' : 'flota enemiga'} que la asediaba.`);
+        notes.push(L(`🛡 Las baterías orbitales de ${gal.byId[p.at].name} destrozan a la ${p.fac === 'orkos' ? 'horda orka' : 'flota enemiga'} que la asediaba.`, `🛡 The orbital batteries of ${gal.byId[p.at].name} shred the ${p.fac === 'orkos' ? 'Ork horde' : 'enemy fleet'} besieging it.`));
         continue;
       }
     }
@@ -478,7 +479,7 @@ function moveRaids(g: GState, notes: string[]) {
       p.str -= Math.floor(dfn / 3);
       if (p.str <= 0) {
         s.patrols = s.patrols.filter((x) => x !== p);
-        notes.push(`🛡 La guarnición de ${gal.byId[p.at].name} aniquila a los asediadores de ${facName(p.fac as Fac)}.`);
+        notes.push(L(`🛡 La guarnición de ${gal.byId[p.at].name} aniquila a los asediadores de ${facName(p.fac as Fac)}.`, `🛡 The garrison of ${gal.byId[p.at].name} annihilates the besiegers from ${facName(p.fac as Fac)}.`));
         continue;
       }
     }
@@ -490,13 +491,13 @@ function moveRaids(g: GState, notes: string[]) {
       const got = ks.map((k) => [k, Math.floor(g.res[k] * (0.1 + p.str / 60) * Math.max(0.2, 1 - dfn * 0.06))] as const).filter(([, v]) => v > 0);
       for (const [k, v] of got) g.res[k] -= v;
       notes.push(
-        `🔥 ¡${gal.byId[p.at].name} es saqueado por ${facName(p.fac as Fac)}! Pierdes ${got.map(([k, v]) => `${v} ${k}`).join(', ') || 'poca cosa'}. Manda naves de combate o construye baterías.`,
+        L(`🔥 ¡${gal.byId[p.at].name} es saqueado por ${facName(p.fac as Fac)}! Pierdes ${got.map(([k, v]) => `${v} ${k}`).join(', ') || 'poca cosa'}. Manda naves de combate o construye baterías.`, `🔥 ${gal.byId[p.at].name} is looted by ${facName(p.fac as Fac)}! You lose ${got.map(([k, v]) => `${v} ${k}`).join(', ') || 'little'}. Send warships or build batteries.`),
       );
-      log(g, 'imperio', `Saqueo de ${gal.byId[p.at].name}.`);
+      log(g, 'imperio', L(`Saqueo de ${gal.byId[p.at].name}.`, `Looting of ${gal.byId[p.at].name}.`));
     } else if (p.stay >= 2 && plan && (plan.orden === 'conquista' || plan.orden === 'traicion' || plan.orden === 'waaagh') && p.at !== gal.home && p.str >= 4 + dfn / 2) {
       g.owner[p.at] = p.fac as Fac;
       g.garrison[p.at] = 2;
-      notes.push(`💀 ${gal.byId[p.at].name} ha caído en manos de ${facName(p.fac as Fac)}. Tendrás que reconquistarlo.`);
+      notes.push(L(`💀 ${gal.byId[p.at].name} ha caído en manos de ${facName(p.fac as Fac)}. Tendrás que reconquistarlo.`, `💀 ${gal.byId[p.at].name} has fallen to ${facName(p.fac as Fac)}. You will have to retake it.`));
       log(g, 'imperio', `${gal.byId[p.at].name} cae ante ${facName(p.fac as Fac)}.`);
       p.goal = undefined;
     } else if (p.stay >= 3) p.goal = launchSite(g, p.fac as Rival, p.at) ?? undefined; // se retiran cargados de botín
@@ -513,9 +514,9 @@ export function agentsTurn(g: GState): string[] {
     // lo que han perdido por tu culpa
     const now = gal.systems.filter((s) => ownerOf(g, s.id) === f).map((s) => s.id);
     const lost = a.prev[f].filter((id) => ownerOf(g, id) === 'anarquia');
-    if (lost.length) remember(g, f, `el Rey nos arrebató ${lost.map((id) => gal.byId[id].name).join(', ')}`, 12 * lost.length);
+    if (lost.length) remember(g, f, L(`el Rey nos arrebató ${lost.map((id) => gal.byId[id].name).join(', ')}`, `the King took ${lost.map((id) => gal.byId[id].name).join(', ')} from us`), 12 * lost.length);
     const pats = fl(g).patrols.filter((p) => p.fac === f && !p.civil).length;
-    if (pats < a.pcount[f] - 0) remember(g, f, `perdimos ${a.pcount[f] - pats} patrulla(s) ante los anarquistas o en la guerra`, 3);
+    if (pats < a.pcount[f] - 0) remember(g, f, L(`perdimos ${a.pcount[f] - pats} patrulla(s) ante los anarquistas o en la guerra`, `we lost ${a.pcount[f] - pats} patrol(s) to the anarchists or in the war`), 3);
     a.prev[f] = now;
     a.pcount[f] = pats;
     // con tratado, el rencor se enfría despacio
@@ -652,12 +653,12 @@ export const planKnown = (g: GState, f: Rival) => {
 };
 export function decipherPlan(f: Rival, pay: (n: number) => boolean): string | null {
   const g = gstate();
-  if (!g) return 'No hay cruzada.';
+  if (!g) return L('No hay cruzada.', 'There is no crusade.');
   const p = ag(g).plan[f];
-  if (!p || p.done) return 'No hay ningún plan que descifrar.';
-  if (!pay(INTEL_COST)) return `Necesitas ${INTEL_COST} de conocimiento en reserva.`;
+  if (!p || p.done) return L('No hay ningún plan que descifrar.', 'There is no plan to decipher.');
+  if (!pay(INTEL_COST)) return L(`Necesitas ${INTEL_COST} de conocimiento en reserva.`, `You need ${INTEL_COST} knowledge in reserve.`);
   p.read = true;
-  log(g, 'sistema', `🕵 Descifrado el plan de ${LEADER[f].name}.`);
+  log(g, 'sistema', L(`🕵 Descifrado el plan de ${LEADER[f].name}.`, `🕵 ${LEADER[f].name}'s plan deciphered.`));
   save();
   return null;
 }
@@ -677,6 +678,6 @@ export function intelSnapshot(g: GState) {
     }),
     incursiones_a_la_vista: (fl(g).patrols as (Patrol & { goal?: string })[])
       .filter((p) => p.goal && vis.has(p.at) && ownerOf(g, p.goal) === 'anarquia')
-      .map((p) => `${facName(p.fac as Fac)} (fuerza ${p.str}) en ${gal.byId[p.at].name} rumbo a ${gal.byId[p.goal!].name}`),
+      .map((p) => L(`${facName(p.fac as Fac)} (fuerza ${p.str}) en ${gal.byId[p.at].name} rumbo a ${gal.byId[p.goal!].name}`, `${facName(p.fac as Fac)} (strength ${p.str}) at ${gal.byId[p.at].name} heading for ${gal.byId[p.goal!].name}`)),
   };
 }

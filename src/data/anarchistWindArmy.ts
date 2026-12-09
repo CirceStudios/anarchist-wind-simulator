@@ -4,6 +4,7 @@ import {
   FriendlyUnitTemplate,
   Stratagem,
 } from '../types/warhammer';
+import { L } from '../i18n';
 
 export const ANARCHIST_WIND_BASE_POINTS = 975;
 
@@ -26,16 +27,16 @@ export const ANARCHIST_WIND_UNITS: FriendlyUnitTemplate[] = [
     role: 'Líder de Cuerpo a Cuerpo (Legionaries)',
     pdfPage: 3,
     dossierQuote:
-      '«Tu ejecutor implacable. Si lidera a los Legionaries, combina su regla de repetir para herir con el hacha devastadora para borrar personajes enemigos y ganar +1 CP.»',
+      L('«Tu ejecutor implacable. Si lidera a los Legionaries, combina su regla de repetir para herir con el hacha devastadora para borrar personajes enemigos y ganar +1 CP.»', '«Your relentless executioner. Leading the Legionaries, he combines their Wound re-roll rule with his devastating axe to erase enemy characters and earn +1 CP.»'),
     movementNotes: [
-      'M 6" estándar. Con Total Mobility ([ASSAULT]) puede Avanzar con los Legionaries y disparar su Bolt Pistol.',
+      L('M 6" estándar. Con Total Mobility ([ASSAULT]) puede Avanzar con los Legionaries y disparar su Bolt Pistol.', 'Standard M 6". With Total Mobility ([ASSAULT]) he can Advance with the Legionaries and fire his Bolt Pistol.'),
       'Si lleva Mark of the Hound (25 pts): otorga Scouts 6" gratis a toda su unidad de Legionaries antes del Turno 1.',
-      'Tiene la clave GRENADES: a ≤8" puede lanzar Granadas (1 CP -> 6D6, 4+ = 1 Herida Mortal).',
+      L('Tiene la clave GRENADES: a ≤8" puede lanzar Granadas (1 CP -> 6D6, 4+ = 1 Herida Mortal).', 'Has the GRENADES keyword: within 8" he can throw Grenades (1 CP -> 6D6, 4+ = 1 Mortal Wound).'),
     ],
     tacticalCombos: [
       'Liderando Legionaries: recibe Veterans of the Long War (repiten los 1 al impactar; TODOS los impactos si el blanco pisa un objetivo).',
-      'Warp-sighted Butcher: repite Impactar si la unidad enemiga perdió alguna herida/miniatura, y repite Herir si está bajo la mitad.',
-      'Trophy Taker: si mata un CHARACTER enemigo en CaC (con [PRECISION] de su hacha o Scour and Seize), ¡ganas +1 CP!',
+      L('Warp-sighted Butcher: repite Impactar si la unidad enemiga perdió alguna herida/miniatura, y repite Herir si está bajo la mitad.', 'Warp-sighted Butcher: re-roll Hits if the enemy unit has lost any wound/model, and re-roll Wounds if it is Below Half-strength.'),
+      L('Trophy Taker: si mata un CHARACTER enemigo en CaC (con [PRECISION] de su hacha o Scour and Seize), ¡ganas +1 CP!', 'Trophy Taker: if he kills an enemy CHARACTER in melee (with his axe\'s [PRECISION] or Scour and Seize), you gain +1 CP!'),
     ],
     idealStratagems: ['scour_and_seize', 'grenades', 'reavers_haste', 'epic_challenge'],
     canLeadUnitIds: ['legionaries'],
@@ -43,11 +44,11 @@ export const ANARCHIST_WIND_UNITS: FriendlyUnitTemplate[] = [
       {
         name: 'Warp-sighted Butcher',
         summary:
-          'Repite tiradas para Impactar en CaC vs unidades por debajo de su fuerza inicial (y para Herir si está por debajo de la mitad).',
+          L('Repite tiradas para Impactar en CaC vs unidades por debajo de su fuerza inicial (y para Herir si está por debajo de la mitad).', 'Re-roll melee Hit rolls against units below Starting Strength (and Wound rolls if Below Half-strength).'),
       },
       {
         name: 'Trophy Taker',
-        summary: '+1 CP inmediato al destruir un modelo CHARACTER enemigo en combate.',
+        summary: L('+1 CP inmediato al destruir un modelo CHARACTER enemigo en combate.', '+1 CP immediately when destroying an enemy CHARACTER model in melee.'),
       },
     ],
     weapons: [
@@ -98,27 +99,27 @@ export const ANARCHIST_WIND_UNITS: FriendlyUnitTemplate[] = [
     role: 'Líder Psíquico (Possessed)',
     pdfPage: 4,
     dossierQuote:
-      '«Acelera tus Possessed (+1 Avance y +1 Carga) y castiga a los Psíquicos enemigos con Anti-Psyker 2+ devastador.»',
+      L('«Acelera tus Possessed (+1 Avance y +1 Carga) y castiga a los Psíquicos enemigos con Anti-Psyker 2+ devastador.»', '«Speeds up your Possessed (+1 Advance and +1 Charge) and punishes enemy Psykers with devastating Anti-Psyker 2+.»'),
     movementNotes: [
-      'M 8" individual (9" cuando lidera Possessed).',
-      'Habilidad Daemonkin: suma +1 automático a TODAS las tiradas de Avance y Carga de los Possessed que lidera.',
-      'Con Reavers\' Haste (1 CP) carga tras Avanzar y suma +2 total a la Carga contra enemigos sobre objetivo.',
+      L('M 8" individual (9" cuando lidera Possessed).', 'M 8" on his own (9" when leading Possessed).'),
+      L('Habilidad Daemonkin: suma +1 automático a TODAS las tiradas de Avance y Carga de los Possessed que lidera.', 'Daemonkin ability: adds an automatic +1 to ALL Advance and Charge rolls of the Possessed he leads.'),
+      L('Con Reavers\' Haste (1 CP) carga tras Avanzar y suma +2 total a la Carga contra enemigos sobre objetivo.', 'With Reavers\' Haste (1 CP) they charge after Advancing and add +2 in total to the Charge against enemies on an objective.'),
     ],
     tacticalCombos: [
-      'Sacrificial Dagger: sufre 1 Herida Mortal al inicio de Disparo o Combate para ganar +1 a Impactar y +1 a Herir en armas [PSYCHIC].',
-      'Anti-Psyker 2+: contra ejércitos con Psíquicos (Aeldari, Custodes/Marines con Librarian, Tyranids Synapse/Neurotyrant), hiere con 2+ críticas.',
+      L('Sacrificial Dagger: sufre 1 Herida Mortal al inicio de Disparo o Combate para ganar +1 a Impactar y +1 a Herir en armas [PSYCHIC].', 'Sacrificial Dagger: suffers 1 Mortal Wound at the start of Shooting or Fight to gain +1 to Hit and +1 to Wound with [PSYCHIC] weapons.'),
+      L('Anti-Psyker 2+: contra ejércitos con Psíquicos (Aeldari, Custodes/Marines con Librarian, Tyranids Synapse/Neurotyrant), hiere con 2+ críticas.', 'Anti-Psyker 2+: against armies with Psykers (Aeldari, Custodes/Marines with a Librarian, Tyranid Synapse/Neurotyrant), wounds with critical 2+.'),
     ],
     idealStratagems: ['reavers_haste', 'opportunistic_raiders', 'unfailingly_obdurate'],
     canLeadUnitIds: ['possessed'],
     specialRules: [
       {
         name: 'Daemonkin',
-        summary: '+1 a Avance y +1 a Carga para la unidad que lidera.',
+        summary: L('+1 a Avance y +1 a Carga para la unidad que lidera.', '+1 to Advance and +1 to Charge for the unit he leads.'),
       },
       {
         name: 'Sacrificial Dagger',
         summary:
-          '1/fase: sufre 1 Herida Mortal para ganar +1 al Impactar y +1 al Herir en ataques Psíquicos.',
+          L('1/fase: sufre 1 Herida Mortal para ganar +1 al Impactar y +1 al Herir en ataques Psíquicos.', 'Once per phase: suffers 1 Mortal Wound to gain +1 to Hit and +1 to Wound with Psychic attacks.'),
       },
     ],
     weapons: [
@@ -197,26 +198,26 @@ export const ANARCHIST_WIND_UNITS: FriendlyUnitTemplate[] = [
     role: 'Infantería de Choque Rápida',
     pdfPage: 7,
     dossierQuote:
-      '«Tu proyectil de asalto más rápido: M 9" (+1 a Avance y Carga con Master of Possession) para cruzar la mesa y arrasar en Turno 1–2.»',
+      L('«Tu proyectil de asalto más rápido: M 9" (+1 a Avance y Carga con Master of Possession) para cruzar la mesa y arrasar en Turno 1–2.»', '«Your fastest assault missile: M 9" (+1 to Advance and Charge with the Master of Possession) to cross the table and wreck everything on Turn 1–2.»'),
     movementNotes: [
-      'M 9" base: una de las infanterías más veloces del juego.',
+      L('M 9" base: una de las infanterías más veloces del juego.', 'Base M 9": one of the fastest infantry units in the game.'),
       'Con Master of Possession (Daemonkin): M 9" + 1D6+1" en Avance y +1 a Carga (2D6+1", o 2D6+2" sobre objetivo con Reavers\' Haste).',
-      'Pueden usar Reavers\' Haste (1 CP) para Avanzar 11–16" y aun así declarar Carga.',
+      L('Pueden usar Reavers\' Haste (1 CP) para Avanzar 11–16" y aun así declarar Carga.', 'They can use Reavers\' Haste (1 CP) to Advance 11–16" and still declare a Charge.'),
     ],
     tacticalCombos: [
-      'Unholy Bloodshed (1/batalla): en Combate, al declarar Pacto Oscuro (L6+ repetible con Chaos Icon), sus 20 ataques ganan [DEVASTATING WOUNDS] (6s para Herir = 2 Heridas Mortales directas sin salvación).',
-      'Combo Destacamento: sobre un objetivo enemigo sus Hideous Mutations pasan a FP -2 (D2), pulverizando élite.',
+      L('Unholy Bloodshed (1/batalla): en Combate, al declarar Pacto Oscuro (L6+ repetible con Chaos Icon), sus 20 ataques ganan [DEVASTATING WOUNDS] (6s para Herir = 2 Heridas Mortales directas sin salvación).', 'Unholy Bloodshed (once per battle): in the Fight phase, when declaring a Dark Pact (Ld 6+, re-rollable with the Chaos Icon), their 20 attacks gain [DEVASTATING WOUNDS] (6s to Wound = 2 direct Mortal Wounds, no save).'),
+      L('Combo Destacamento: sobre un objetivo enemigo sus Hideous Mutations pasan a FP -2 (D2), pulverizando élite.', 'Detachment combo: against an enemy on an objective their Hideous Mutations go to AP -2 (D2), pulverising elite units.'),
     ],
     idealStratagems: ['reavers_haste', 'unfailingly_obdurate', 'counter_offensive', 'opportunistic_raiders'],
     hasChaosIcon: true,
     specialRules: [
       {
         name: 'Unholy Bloodshed (1/batalla)',
-        summary: 'Si hacen Pacto Oscuro en CaC, sus armas obtienen [DEVASTATING WOUNDS].',
+        summary: L('Si hacen Pacto Oscuro en CaC, sus armas obtienen [DEVASTATING WOUNDS].', 'If they make a Dark Pact in melee, their weapons gain [DEVASTATING WOUNDS].'),
       },
       {
         name: 'Chaos Icon',
-        summary: 'Permite repetir el chequeo de Liderazgo de Pactos Oscuros (2D6 ≥ 6+).',
+        summary: L('Permite repetir el chequeo de Liderazgo de Pactos Oscuros (2D6 ≥ 6+).', 'Lets you re-roll the Dark Pact Leadership test (2D6 ≥ 6+).'),
       },
     ],
     weapons: [
@@ -253,32 +254,32 @@ export const ANARCHIST_WIND_UNITS: FriendlyUnitTemplate[] = [
     role: 'Tropa de Línea / Control de Objetivos',
     pdfPage: 6,
     dossierQuote:
-      '«Tropa básica versátil con CO 2 cada uno (10 CO total). Escolta ideal para Master of Executions con granadas y repetición completa al impactar sobre objetivos.»',
+      L('«Tropa básica versátil con CO 2 cada uno (10 CO total). Escolta ideal para Master of Executions con granadas y repetición completa al impactar sobre objetivos.»', '«Versatile core troops with OC 2 each (10 OC in total). The ideal escort for the Master of Executions, with grenades and full Hit re-rolls against objectives.»'),
     movementNotes: [
-      'M 6" base. Total Mobility les da [ASSAULT] en pistolas de Plasma y Bólter para Avanzar y disparar.',
+      L('M 6" base. Total Mobility les da [ASSAULT] en pistolas de Plasma y Bólter para Avanzar y disparar.', 'Base M 6". Total Mobility gives [ASSAULT] to their Plasma pistols and Boltguns so they can Advance and shoot.'),
       'Si el Master of Executions tiene Mark of the Hound: realizan Scouts 6" gratuitos antes del Turno 1 para reclamar Tierra de Nadie.',
-      'Clave GRENADES: a ≤8" pueden tirar 6D6 antes de disparar (4+ = 1 Herida Mortal).',
+      L('Clave GRENADES: a ≤8" pueden tirar 6D6 antes de disparar (4+ = 1 Herida Mortal).', 'GRENADES keyword: within 8" they can roll 6D6 before shooting (4+ = 1 Mortal Wound).'),
     ],
     tacticalCombos: [
-      'Veterans of the Long War: repiten los 1 al impactar, o TODAS las tiradas para impactar si el blanco está en un objetivo.',
-      'Scour and Seize (1 CP) en CaC: da [PRECISION] a las Heavy Melee Weapons y Chainswords para cazar líderes enemigos.',
+      L('Veterans of the Long War: repiten los 1 al impactar, o TODAS las tiradas para impactar si el blanco está en un objetivo.', 'Veterans of the Long War: re-roll Hit rolls of 1, or ALL Hit rolls if the target is on an objective.'),
+      L('Scour and Seize (1 CP) en CaC: da [PRECISION] a las Heavy Melee Weapons y Chainswords para cazar líderes enemigos.', 'Scour and Seize (1 CP) in melee: gives [PRECISION] to Heavy Melee Weapons and Chainswords to hunt enemy leaders.'),
     ],
     idealStratagems: ['grenades', 'scour_and_seize', 'reavers_haste', 'counter_offensive'],
     hasChaosIcon: true,
     specialRules: [
       {
         name: 'Veterans of the Long War',
-        summary: 'Repiten los 1 al impactar (o TODOS los impactos fallados si el blanco está en un objetivo).',
+        summary: L('Repiten los 1 al impactar (o TODOS los impactos fallados si el blanco está en un objetivo).', 'Re-roll Hit rolls of 1 (or ALL failed Hits if the target is on an objective).'),
       },
       {
-        name: 'Equipamiento Óptimo PDF',
-        summary: 'Campeón (Arma pesada + Plasma), 1× Arma pesada, 3× Espada sierra (1 con Plasma + Icono).',
+        name: L('Equipamiento Óptimo PDF', 'Optimal PDF loadout'),
+        summary: L('Campeón (Arma pesada + Plasma), 1× Arma pesada, 3× Espada sierra (1 con Plasma + Icono).', 'Champion (Heavy weapon + Plasma), 1× Heavy weapon, 3× Chainsword (1 with Plasma + Icon).'),
       },
     ],
     weapons: [
       {
         id: 'leg_plasma_std',
-        name: 'Plasma pistol (Estándar ×2)',
+        name: L('Plasma pistol (Estándar ×2)', 'Plasma pistol (Standard ×2)'),
         type: 'RANGED',
         rangeInches: 12,
         attacks: 1,
@@ -365,27 +366,27 @@ export const ANARCHIST_WIND_UNITS: FriendlyUnitTemplate[] = [
     role: 'Cazatanques Rápido / Rompe-Líneas',
     pdfPage: 2,
     dossierQuote:
-      '«Tu punta de lanza rápida (M 14"). Sabotea vehículos enemigos con mortales antes de cargarlos con su guja letal y un Techno-virus Anti-Vehicle 2+.»',
+      L('«Tu punta de lanza rápida (M 14"). Sabotea vehículos enemigos con mortales antes de cargarlos con su guja letal y un Techno-virus Anti-Vehicle 2+.»', '«Your fast spearhead (M 14"). Sabotages enemy vehicles with mortal wounds before charging them with his lethal glaive and an Anti-Vehicle 2+ Techno-virus.»'),
     movementNotes: [
-      'M 14" base con palabra clave MOUNTED (peana ovalada 120×92mm).',
-      'Warpcharged Engines (1 CP): en lugar de tirar D6 al Avanzar, suma +6" automáticos -> ¡MUEVE 20" FIJOS!',
-      'Reavers\' Haste (1 CP): puede Cargar tras haber Avanzado esos 20" (+1 Carga vs objetivo).',
-      'Opportunistic Raiders (1 CP): al final de Combate puede reposicionarse ¡12" por ser MOUNTED!',
+      L('M 14" base con palabra clave MOUNTED (peana ovalada 120×92mm).', 'Base M 14" with the MOUNTED keyword (120×92mm oval base).'),
+      L('Warpcharged Engines (1 CP): en lugar de tirar D6 al Avanzar, suma +6" automáticos -> ¡MUEVE 20" FIJOS!', 'Warpcharged Engines (1 CP): instead of rolling D6 to Advance, add an automatic +6" -> he MOVES A FIXED 20"!'),
+      L('Reavers\' Haste (1 CP): puede Cargar tras haber Avanzado esos 20" (+1 Carga vs objetivo).', 'Reavers\' Haste (1 CP): he can Charge after Advancing those 20" (+1 Charge against an objective).'),
+      L('Opportunistic Raiders (1 CP): al final de Combate puede reposicionarse ¡12" por ser MOUNTED!', 'Opportunistic Raiders (1 CP): at the end of the Fight phase he can reposition 12" because he is MOUNTED!'),
     ],
     tacticalCombos: [
-      'Corrupt Machine Spirits: al inicio de Disparo a ≤12" de un VEHICLE, inflige hasta D3+3 Heridas Mortales.',
-      'Spirit Thief: marca un VEHICLE visible para que TODO tu ejército repita 1s para Herir contra él.',
-      'Carga devastadora: Impaler Chainglaive gana +1 al Herir ([LANCE]) + Techno-virus injector [ANTI-VEHICLE 2+].',
+      L('Corrupt Machine Spirits: al inicio de Disparo a ≤12" de un VEHICLE, inflige hasta D3+3 Heridas Mortales.', 'Corrupt Machine Spirits: at the start of Shooting within 12" of a VEHICLE, inflicts up to D3+3 Mortal Wounds.'),
+      L('Spirit Thief: marca un VEHICLE visible para que TODO tu ejército repita 1s para Herir contra él.', 'Spirit Thief: marks a visible VEHICLE so your WHOLE army re-rolls Wound rolls of 1 against it.'),
+      L('Carga devastadora: Impaler Chainglaive gana +1 al Herir ([LANCE]) + Techno-virus injector [ANTI-VEHICLE 2+].', 'Devastating charge: the Impaler Chainglaive gains +1 to Wound ([LANCE]) + Techno-virus injector [ANTI-VEHICLE 2+].'),
     ],
     idealStratagems: ['warpcharged_engines', 'reavers_haste', 'opportunistic_raiders', 'unfailingly_obdurate'],
     specialRules: [
       {
         name: 'Corrupt Machine Spirits',
-        summary: 'Inicio Disparo, VEHICLE visible a ≤12": 1D6 (2-3: D3 MW, 4-5: 3 MW, 6: D3+3 MW).',
+        summary: L('Inicio Disparo, VEHICLE visible a ≤12": 1D6 (2-3: D3 MW, 4-5: 3 MW, 6: D3+3 MW).', 'Start of Shooting, visible VEHICLE within 12": 1D6 (2-3: D3 MW, 4-5: 3 MW, 6: D3+3 MW).'),
       },
       {
         name: 'Spirit Thief',
-        summary: 'Elige un VEHICLE visible en Disparo: tu ejército repite 1s para Herir contra él.',
+        summary: L('Elige un VEHICLE visible en Disparo: tu ejército repite 1s para Herir contra él.', 'Pick a visible VEHICLE in the Shooting phase: your army re-rolls Wound rolls of 1 against it.'),
       },
     ],
     weapons: [
@@ -492,26 +493,26 @@ export const ANARCHIST_WIND_UNITS: FriendlyUnitTemplate[] = [
     role: 'Élite Pesada / Deep Strike',
     pdfPage: 5,
     dossierQuote:
-      '«Tu martillo indestructible (Sv 2+/4++). Usa Deep Strike o Rapid Ingress en Turno 2 para caer a >9" y repetir TODAS las tiradas para impactar con Pacto Oscuro.»',
+      L('«Tu martillo indestructible (Sv 2+/4++). Usa Deep Strike o Rapid Ingress en Turno 2 para caer a >9" y repetir TODAS las tiradas para impactar con Pacto Oscuro.»', '«Your indestructible hammer (Sv 2+/4++). Use Deep Strike or Rapid Ingress on Turn 2 to land >9" away and re-roll ALL Hit rolls with a Dark Pact.»'),
     movementNotes: [
-      'M 5" base. Total Mobility ([ASSAULT]) palía su movimiento lento permitiéndoles Avanzar y disparar siempre.',
-      'DEEP STRIKE: pueden empezar en Reserva y desplegar a partir del Turno 2 o Turno 3 a >9.0" de todo enemigo.',
-      'Usa Rapid Ingress (1 CP) al final del Movimiento Enemigo (T2+) tras cobertura para asegurar carga en tu Turno!',
+      L('M 5" base. Total Mobility ([ASSAULT]) palía su movimiento lento permitiéndoles Avanzar y disparar siempre.', 'Base M 5". Total Mobility ([ASSAULT]) makes up for their slow movement, letting them always Advance and shoot.'),
+      L('DEEP STRIKE: pueden empezar en Reserva y desplegar a partir del Turno 2 o Turno 3 a >9.0" de todo enemigo.', 'DEEP STRIKE: they can start in Reserves and deploy from Turn 2 or Turn 3 more than 9.0" from every enemy.'),
+      L('Usa Rapid Ingress (1 CP) al final del Movimiento Enemigo (T2+) tras cobertura para asegurar carga en tu Turno!', 'Use Rapid Ingress (1 CP) at the end of the enemy Movement phase (T2+) behind cover to secure a charge on your turn!'),
     ],
     tacticalCombos: [
-      'Despoilers: siempre que hagan Pacto Oscuro repiten TODAS las tiradas para Impactar (Disparo y CaC).',
-      '4× Combi-weapon: [ANTI-INFANTRY 4+] + [DEVASTATING WOUNDS] -> contra infantería pesada/Custodes cada 4+ al herir son Heridas Mortales directas!',
-      'Unfailingly Obdurate (1 CP): empeora FP enemigo en 1 sobre su Sv 2+ para volverlos prácticamente inamovibles.',
+      L('Despoilers: siempre que hagan Pacto Oscuro repiten TODAS las tiradas para Impactar (Disparo y CaC).', 'Despoilers: whenever they make a Dark Pact they re-roll ALL Hit rolls (Shooting and melee).'),
+      L('4× Combi-weapon: [ANTI-INFANTRY 4+] + [DEVASTATING WOUNDS] -> contra infantería pesada/Custodes cada 4+ al herir son Heridas Mortales directas!', '4× Combi-weapon: [ANTI-INFANTRY 4+] + [DEVASTATING WOUNDS] -> against heavy infantry/Custodes every 4+ to wound is a direct Mortal Wound!'),
+      L('Unfailingly Obdurate (1 CP): empeora FP enemigo en 1 sobre su Sv 2+ para volverlos prácticamente inamovibles.', 'Unfailingly Obdurate (1 CP): worsens enemy AP by 1 against their Sv 2+, making them practically unshiftable.'),
     ],
     idealStratagems: ['rapid_ingress', 'unfailingly_obdurate', 'command_reroll', 'reavers_haste'],
     specialRules: [
       {
         name: 'Despoilers',
-        summary: 'Repite TODAS las tiradas para Impactar si realiza un Pacto Oscuro.',
+        summary: L('Repite TODAS las tiradas para Impactar si realiza un Pacto Oscuro.', 'Re-roll ALL Hit rolls if it makes a Dark Pact.'),
       },
       {
-        name: 'Equipamiento Óptimo PDF',
-        summary: 'En la mesa de Circe: 4× Combi-bolter (A2, Rapid Fire 2), 1× Reaper autocannon, 4× Power fist, 1× Chainfist.',
+        name: L('Equipamiento Óptimo PDF', 'Optimal PDF loadout'),
+        summary: L('En la mesa de Circe: 4× Combi-bolter (A2, Rapid Fire 2), 1× Reaper autocannon, 4× Power fist, 1× Chainfist.', 'On Circe\'s table: 4× Combi-bolter (A2, Rapid Fire 2), 1× Reaper autocannon, 4× Power fist, 1× Chainfist.'),
       },
     ],
     weapons: [
@@ -587,25 +588,25 @@ export const ANARCHIST_WIND_UNITS: FriendlyUnitTemplate[] = [
     role: 'Apoyo Pesado de Largo Alcance',
     pdfPage: 8,
     dossierQuote:
-      '«Tu artillería pesada inmune a los trucos de 11ª Edición: ignoran el penalizador por mover y la nueva cobertura (-1 al impactar), y tienen [ASSAULT] gratis.»',
+      L('«Tu artillería pesada inmune a los trucos de 11ª Edición: ignoran el penalizador por mover y la nueva cobertura (-1 al impactar), y tienen [ASSAULT] gratis.»', '«Your heavy artillery, immune to 11th edition tricks: they ignore the moving penalty and the new cover (-1 to hit), and get [ASSAULT] for free.»'),
     movementNotes: [
-      'M 5" base. Gracias a Total Mobility ([ASSAULT]) + Stabilisation Talons pueden Avanzar para buscar línea de visión a 48" y seguir disparando a HP 3+ SIN penalización.',
-      'Mantén al Campeón con Plasma gun cubierto en retaguardia y absorbe las primeras bajas con él si te disparan.',
+      L('M 5" base. Gracias a Total Mobility ([ASSAULT]) + Stabilisation Talons pueden Avanzar para buscar línea de visión a 48" y seguir disparando a HP 3+ SIN penalización.', 'Base M 5". Thanks to Total Mobility ([ASSAULT]) + Stabilisation Talons they can Advance to find line of sight at 48" and keep shooting at BS 3+ with NO penalty.'),
+      L('Mantén al Campeón con Plasma gun cubierto en retaguardia y absorbe las primeras bajas con él si te disparan.', 'Keep the Champion with the Plasma gun covered at the back and soak the first casualties with him if you are shot.'),
     ],
     tacticalCombos: [
-      'Stabilisation Talons (Clave 11ª Ed.): anula por completo el -1 al Impactar de la Cobertura en ruinas.',
-      '2× Lascannon (F12 FP-3/-4 D6+1) + 2× Autocannon (F9 FP-1/-2 D3): letales contra tanques y élite en objetivos.',
+      L('Stabilisation Talons (Clave 11ª Ed.): anula por completo el -1 al Impactar de la Cobertura en ruinas.', 'Stabilisation Talons (key for 11th Ed.): completely cancels the -1 to Hit from cover in ruins.'),
+      L('2× Lascannon (F12 FP-3/-4 D6+1) + 2× Autocannon (F9 FP-1/-2 D3): letales contra tanques y élite en objetivos.', '2× Lascannon (S12 AP-3/-4 D6+1) + 2× Autocannon (S9 AP-1/-2 D3): lethal against tanks and elite units on objectives.'),
     ],
     idealStratagems: ['unfailingly_obdurate', 'command_reroll'],
     hasStabilisationTalons: true,
     specialRules: [
       {
         name: 'Stabilisation Talons (Clave 11ª Ed.)',
-        summary: 'Ignora modificadores al Impactar y a HP, anulando el -1 de Cobertura de 11ª Edición.',
+        summary: L('Ignora modificadores al Impactar y a HP, anulando el -1 de Cobertura de 11ª Edición.', 'Ignores modifiers to Hit and to BS, cancelling the 11th edition -1 from Cover.'),
       },
       {
-        name: 'Configuración PDF',
-        summary: 'Campeón (Plasma + Power fist), 2× Havoc lascannon, 2× Havoc autocannon.',
+        name: L('Configuración PDF', 'PDF configuration'),
+        summary: L('Campeón (Plasma + Power fist), 2× Havoc lascannon, 2× Havoc autocannon.', 'Champion (Plasma + Power fist), 2× Havoc lascannon, 2× Havoc autocannon.'),
       },
     ],
     weapons: [
@@ -637,7 +638,7 @@ export const ANARCHIST_WIND_UNITS: FriendlyUnitTemplate[] = [
       },
       {
         id: 'havoc_plasma_std',
-        name: 'Plasma gun Campeón (Estándar)',
+        name: L('Plasma gun Campeón (Estándar)', 'Champion\'s plasma gun (Standard)'),
         type: 'RANGED',
         rangeInches: 24,
         attacks: 1,
@@ -651,7 +652,7 @@ export const ANARCHIST_WIND_UNITS: FriendlyUnitTemplate[] = [
       },
       {
         id: 'havoc_plasma_super',
-        name: 'Plasma gun Campeón (Sobrecarga)',
+        name: L('Plasma gun Campeón (Sobrecarga)', 'Champion\'s plasma gun (Supercharge)'),
         type: 'RANGED',
         rangeInches: 24,
         attacks: 1,
@@ -665,7 +666,7 @@ export const ANARCHIST_WIND_UNITS: FriendlyUnitTemplate[] = [
       },
       {
         id: 'havoc_power_fist',
-        name: 'Power fist (Campeón)',
+        name: L('Power fist (Campeón)', 'Power fist (Champion)'),
         type: 'MELEE',
         rangeInches: 0,
         attacks: 3,
@@ -697,20 +698,20 @@ export const ANARCHIST_WIND_UNITS: FriendlyUnitTemplate[] = [
     role: 'Artillería Warp / Deep Strike Multi-Rol',
     pdfPage: 9,
     dossierQuote:
-      '«Cae del cielo en Turno 2 por Deep Strike (a >9" del enemigo) y elige el perfil de disparo exacto para borrar un tanque o aniquilar una escuadra en cobertura.»',
+      L('«Cae del cielo en Turno 2 por Deep Strike (a >9" del enemigo) y elige el perfil de disparo exacto para borrar un tanque o aniquilar una escuadra en cobertura.»', '«Drops from the sky on Turn 2 by Deep Strike (>9" from the enemy) and picks the exact firing profile to erase a tank or wipe a squad in cover.»'),
     movementNotes: [
-      'M 4" base (lento a pie, pero tienen [ASSAULT] en los 3 perfiles Fleshmetal para recolocarse tras caer).',
-      'DEEP STRIKE: despliegan en Turno 2 o Turno 3 a >9.0" de cualquier unidad enemiga, idealmente a 9.1"-12" para entrar en rango Melta 2.',
+      L('M 4" base (lento a pie, pero tienen [ASSAULT] en los 3 perfiles Fleshmetal para recolocarse tras caer).', 'Base M 4" (slow on foot, but they have [ASSAULT] on all 3 Fleshmetal profiles to reposition after landing).'),
+      L('DEEP STRIKE: despliegan en Turno 2 o Turno 3 a >9.0" de cualquier unidad enemiga, idealmente a 9.1"-12" para entrar en rango Melta 2.', 'DEEP STRIKE: they deploy on Turn 2 or Turn 3 more than 9.0" from any enemy unit, ideally at 9.1"-12" to get into Melta 2 range.'),
     ],
     tacticalCombos: [
-      'Warp-spawned Artillery (1/batalla): otorga [INDIRECT FIRE] durante la fase de Disparo para castigar unidades ocultas tras ruinas.',
-      '3 perfiles adaptativos: Focused Warp Fire (F12 Melta 2 antitanque), Warp Hail (Sustained élite) o Warp Rupture (Torrent sin cobertura).',
+      L('Warp-spawned Artillery (1/batalla): otorga [INDIRECT FIRE] durante la fase de Disparo para castigar unidades ocultas tras ruinas.', 'Warp-spawned Artillery (once per battle): grants [INDIRECT FIRE] during the Shooting phase to punish units hidden behind ruins.'),
+      L('3 perfiles adaptativos: Focused Warp Fire (F12 Melta 2 antitanque), Warp Hail (Sustained élite) o Warp Rupture (Torrent sin cobertura).', '3 adaptive profiles: Focused Warp Fire (S12 Melta 2 anti-tank), Warp Hail (Sustained anti-elite) or Warp Rupture (Torrent, ignores cover).'),
     ],
     idealStratagems: ['rapid_ingress', 'unfailingly_obdurate', 'command_reroll'],
     specialRules: [
       {
         name: 'Warp-spawned Artillery (1/batalla)',
-        summary: 'Sus armas ganan [INDIRECT FIRE] durante la fase de disparo para ignorar muros/cobertura de línea.',
+        summary: L('Sus armas ganan [INDIRECT FIRE] durante la fase de disparo para ignorar muros/cobertura de línea.', 'Its weapons gain [INDIRECT FIRE] during the Shooting phase to ignore walls/line cover.'),
       },
     ],
     weapons: [
@@ -780,7 +781,7 @@ export const RENEGADE_ENHANCEMENTS: Enhancement[] = [
     points: 25,
     targetUnitIds: ['master_of_executions', 'master_of_possession', 'lord_discordant'],
     summary:
-      'La unidad portadora obtiene Scouts 6" antes del Turno 1 (cuadra los 1000 pts exactos del PDF).',
+      L('La unidad portadora obtiene Scouts 6" antes del Turno 1 (cuadra los 1000 pts exactos del PDF).', 'The bearer\'s unit gains Scouts 6" before Turn 1 (makes the PDF\'s exact 1000 pts add up).'),
     pdfPage: 10,
   },
   {
@@ -789,7 +790,7 @@ export const RENEGADE_ENHANCEMENTS: Enhancement[] = [
     points: 15,
     targetUnitIds: ['master_of_executions', 'master_of_possession', 'lord_discordant'],
     summary:
-      'Repite tiradas para Impactar y Herir en CaC si está completamente a ≤12" de la zona de despliegue enemiga.',
+      L('Repite tiradas para Impactar y Herir en CaC si está completamente a ≤12" de la zona de despliegue enemiga.', 'Re-roll melee Hit and Wound rolls if wholly within 12" of the enemy deployment zone.'),
     pdfPage: 10,
   },
   {
@@ -797,7 +798,7 @@ export const RENEGADE_ENHANCEMENTS: Enhancement[] = [
     name: "Tyrant's Lash",
     points: 20,
     targetUnitIds: ['master_of_executions', 'master_of_possession', 'lord_discordant'],
-    summary: 'Repite tiradas de Avance y permite disparar en el turno en que se Retira (Fall Back).',
+    summary: L('Repite tiradas de Avance y permite disparar en el turno en que se Retira (Fall Back).', 'Re-roll Advance rolls and lets it shoot in the turn it Falls Back.'),
     pdfPage: 10,
   },
   {
@@ -806,7 +807,7 @@ export const RENEGADE_ENHANCEMENTS: Enhancement[] = [
     points: 15,
     targetUnitIds: ['master_of_executions', 'master_of_possession', 'lord_discordant'],
     summary:
-      'Inicio de tu Fase de Mando (si está en mesa): tira 1D6 (+1 a ≤12" de zona enemiga), con 5+ ganas +1 CP.',
+      L('Inicio de tu Fase de Mando (si está en mesa): tira 1D6 (+1 a ≤12" de zona enemiga), con 5+ ganas +1 CP.', 'Start of your Command phase (if on the table): roll 1D6 (+1 within 12" of the enemy zone), on a 5+ you gain +1 CP.'),
     pdfPage: 10,
   },
 ];
@@ -819,9 +820,9 @@ export const RENEGADE_STRATAGEMS: Stratagem[] = [
     phase: 'MOVEMENT',
     source: 'Renegade Raiders',
     category: 'Wargear Stratagem',
-    whenText: 'Tu Fase de Movimiento, al seleccionar una unidad MOUNTED (Lord Discordant) o TRANSPORT que aún no haya movido.',
-    summary: 'En lugar de tirar D6 al Avanzar, suma +6" automáticos a su Movimiento (Lord Discordant mueve 20" fijos).',
-    pdfTip: 'PDF p.11: ¡La joya para tu Lord Discordant! 20" de movimiento garantizados y combínalo en Carga con Reavers\' Haste.',
+    whenText: L('Tu Fase de Movimiento, al seleccionar una unidad MOUNTED (Lord Discordant) o TRANSPORT que aún no haya movido.', 'Your Movement phase, when selecting a MOUNTED (Lord Discordant) or TRANSPORT unit that has not moved yet.'),
+    summary: L('En lugar de tirar D6 al Avanzar, suma +6" automáticos a su Movimiento (Lord Discordant mueve 20" fijos).', 'Instead of rolling D6 to Advance, add an automatic +6" to its Move (the Lord Discordant moves a fixed 20").'),
+    pdfTip: L('PDF p.11: ¡La joya para tu Lord Discordant! 20" de movimiento garantizados y combínalo en Carga con Reavers\' Haste.', 'PDF p.11: The jewel for your Lord Discordant! 20" of guaranteed movement — combine it in the Charge with Reavers\' Haste.'),
     pdfPage: 11,
     effectKey: 'WARPCHARGED_ENGINES',
   },
@@ -832,9 +833,9 @@ export const RENEGADE_STRATAGEMS: Stratagem[] = [
     phase: 'ENEMY_TURN',
     source: 'Básico 11ª Ed.',
     category: 'Strategic Ploy',
-    whenText: 'Final de la Fase de Movimiento Enemiga (desde Turno 2+) para una unidad en Reservas / Deep Strike.',
-    summary: 'Despliega Terminators u Obliterators por Deep Strike (>9.0" del enemigo) en el turno rival para mover y cargar en el tuyo.',
-    pdfTip: 'PDF p.11: Despliega a los Chaos Terminators tras una ruina al final del movimiento enemigo; en tu turno mueven 5" y cargan fácil.',
+    whenText: L('Final de la Fase de Movimiento Enemiga (desde Turno 2+) para una unidad en Reservas / Deep Strike.', 'End of the enemy Movement phase (from Turn 2+) for a unit in Reserves / Deep Strike.'),
+    summary: L('Despliega Terminators u Obliterators por Deep Strike (>9.0" del enemigo) en el turno rival para mover y cargar en el tuyo.', 'Deploy Terminators or Obliterators by Deep Strike (>9.0" from the enemy) in the enemy turn to move and charge in yours.'),
+    pdfTip: L('PDF p.11: Despliega a los Chaos Terminators tras una ruina al final del movimiento enemigo; en tu turno mueven 5" y cargan fácil.', 'PDF p.11: Drop the Chaos Terminators behind a ruin at the end of the enemy move; on your turn they move 5" and charge easily.'),
     pdfPage: 11,
     effectKey: 'RAPID_INGRESS',
   },
@@ -845,9 +846,9 @@ export const RENEGADE_STRATAGEMS: Stratagem[] = [
     phase: 'SHOOTING',
     source: 'Básico 11ª Ed.',
     category: 'Wargear Stratagem',
-    whenText: 'Tu Fase de Disparo, antes de disparar con una unidad GRENADES (Legionaries o MoE) a ≤8" de un enemigo.',
-    summary: 'Tira 6D6 antes de disparar: cada 4+ inflige 1 Herida Mortal directa al objetivo.',
-    pdfTip: 'PDF p.3 y 6: SOLO Legionaries y Master of Executions tienen la clave GRENADES en tu lista. Úsalo para rematar vehículos o élites a 8".',
+    whenText: L('Tu Fase de Disparo, antes de disparar con una unidad GRENADES (Legionaries o MoE) a ≤8" de un enemigo.', 'Your Shooting phase, before shooting with a GRENADES unit (Legionaries or MoE) within 8" of an enemy.'),
+    summary: L('Tira 6D6 antes de disparar: cada 4+ inflige 1 Herida Mortal directa al objetivo.', 'Roll 6D6 before shooting: each 4+ inflicts 1 direct Mortal Wound on the target.'),
+    pdfTip: L('PDF p.3 y 6: SOLO Legionaries y Master of Executions tienen la clave GRENADES en tu lista. Úsalo para rematar vehículos o élites a 8".', 'PDF p.3 and 6: ONLY Legionaries and the Master of Executions have the GRENADES keyword in your list. Use it to finish off vehicles or elites within 8".'),
     pdfPage: 11,
     effectKey: 'GRENADES',
   },
@@ -858,9 +859,9 @@ export const RENEGADE_STRATAGEMS: Stratagem[] = [
     phase: 'CHARGE',
     source: 'Renegade Raiders',
     category: 'Strategic Ploy',
-    whenText: 'Tu Fase de Carga, antes de declarar carga con una unidad INFANTRY o MOUNTED.',
-    summary: 'Puede declarar Carga aunque haya Avanzado este turno, y suma +1 a la Carga si el objetivo está en un marcador.',
-    pdfTip: 'PDF p.11: Vital en Possessed (+MoP = +2 total a carga vs objetivo) y en el Lord Discordant tras avanzar 20".',
+    whenText: L('Tu Fase de Carga, antes de declarar carga con una unidad INFANTRY o MOUNTED.', 'Your Charge phase, before declaring a charge with an INFANTRY or MOUNTED unit.'),
+    summary: L('Puede declarar Carga aunque haya Avanzado este turno, y suma +1 a la Carga si el objetivo está en un marcador.', 'It can declare a Charge even if it Advanced this turn, and adds +1 to the Charge if the target is on a marker.'),
+    pdfTip: L('PDF p.11: Vital en Possessed (+MoP = +2 total a carga vs objetivo) y en el Lord Discordant tras avanzar 20".', 'PDF p.11: Vital for the Possessed (+MoP = +2 in total to charge against an objective) and the Lord Discordant after advancing 20".'),
     pdfPage: 11,
     effectKey: 'REAVERS_HASTE',
   },
@@ -871,9 +872,9 @@ export const RENEGADE_STRATAGEMS: Stratagem[] = [
     phase: 'FIGHT',
     source: 'Renegade Raiders',
     category: 'Battle Tactic',
-    whenText: 'Fase de Combate, cuando una unidad HERETIC ASTARTES es elegida para luchar.',
-    summary: 'Tus armas cuerpo a cuerpo ganan [PRECISION] contra objetivos dentro de alcance de un marcador.',
-    pdfTip: 'PDF p.11: Caza personajes enemigos con Legionaries, Possessed o Lord Discordant sin depender solo del MoE.',
+    whenText: L('Fase de Combate, cuando una unidad HERETIC ASTARTES es elegida para luchar.', 'Fight phase, when a HERETIC ASTARTES unit is selected to fight.'),
+    summary: L('Tus armas cuerpo a cuerpo ganan [PRECISION] contra objetivos dentro de alcance de un marcador.', 'Your melee weapons gain [PRECISION] against targets within range of a marker.'),
+    pdfTip: L('PDF p.11: Caza personajes enemigos con Legionaries, Possessed o Lord Discordant sin depender solo del MoE.', 'PDF p.11: Hunt enemy characters with Legionaries, Possessed or the Lord Discordant without relying only on the MoE.'),
     pdfPage: 11,
     effectKey: 'SCOUR_AND_SEIZE',
   },
@@ -884,8 +885,8 @@ export const RENEGADE_STRATAGEMS: Stratagem[] = [
     phase: 'FIGHT',
     source: 'Básico 11ª Ed.',
     category: 'Epic Deed',
-    whenText: 'Fase de Combate, para una unidad CHARACTER que luche esta fase.',
-    summary: 'Los ataques CaC del CHARACTER ganan [PRECISION] aunque no haya marcador de objetivo cerca.',
+    whenText: L('Fase de Combate, para una unidad CHARACTER que luche esta fase.', 'Fight phase, for a CHARACTER unit fighting this phase.'),
+    summary: L('Los ataques CaC del CHARACTER ganan [PRECISION] aunque no haya marcador de objetivo cerca.', 'The CHARACTER\'s melee attacks gain [PRECISION] even with no objective marker nearby.'),
     pdfTip: 'PDF p.2/4: Perfecto para Master of Possession o Lord Discordant en duelo directo (MoE ya tiene Precision de serie).',
     pdfPage: 11,
     effectKey: 'EPIC_CHALLENGE',
@@ -897,9 +898,9 @@ export const RENEGADE_STRATAGEMS: Stratagem[] = [
     phase: 'FIGHT',
     source: 'Renegade Raiders',
     category: 'Strategic Ploy',
-    whenText: 'Final de la Fase de Combate, tras combatir una unidad HERETIC ASTARTES.',
-    summary: 'Realiza un movimiento normal de hasta 6" (o ¡12" si es MOUNTED como el Lord Discordant!) o Fall Back si sigue trabada.',
-    pdfTip: 'PDF p.11: Permite huir tras arrasar un objetivo o esconder al Lord Discordant 12" tras una ruina al terminar la pelea.',
+    whenText: L('Final de la Fase de Combate, tras combatir una unidad HERETIC ASTARTES.', 'End of the Fight phase, after a HERETIC ASTARTES unit has fought.'),
+    summary: L('Realiza un movimiento normal de hasta 6" (o ¡12" si es MOUNTED como el Lord Discordant!) o Fall Back si sigue trabada.', 'Makes a Normal move of up to 6" (or 12" if MOUNTED like the Lord Discordant!) or Falls Back if still Engaged.'),
+    pdfTip: L('PDF p.11: Permite huir tras arrasar un objetivo o esconder al Lord Discordant 12" tras una ruina al terminar la pelea.', 'PDF p.11: Lets you escape after wrecking an objective, or hide the Lord Discordant 12" behind a ruin when the fight ends.'),
     pdfPage: 11,
     effectKey: 'OPPORTUNISTIC_RAIDERS',
   },
@@ -910,9 +911,9 @@ export const RENEGADE_STRATAGEMS: Stratagem[] = [
     phase: 'ENEMY_TURN',
     source: 'Renegade Raiders',
     category: 'Battle Tactic',
-    whenText: 'Fase de Disparo o Combate Enemiga, justo tras elegir como objetivo a tu unidad.',
-    summary: 'Empeora en 1 el atributo FP (AP) de los ataques enemigos contra esa unidad durante toda la fase.',
-    pdfTip: 'PDF p.11: Escudo brutal para tus Terminators (Sv 2+) o Possessed (R6) al resistir la respuesta enemiga en un objetivo.',
+    whenText: L('Fase de Disparo o Combate Enemiga, justo tras elegir como objetivo a tu unidad.', 'Enemy Shooting or Fight phase, just after your unit is selected as a target.'),
+    summary: L('Empeora en 1 el atributo FP (AP) de los ataques enemigos contra esa unidad durante toda la fase.', 'Worsens the AP characteristic of enemy attacks against that unit by 1 for the whole phase.'),
+    pdfTip: L('PDF p.11: Escudo brutal para tus Terminators (Sv 2+) o Possessed (R6) al resistir la respuesta enemiga en un objetivo.', 'PDF p.11: A brutal shield for your Terminators (Sv 2+) or Possessed (T6) when weathering the enemy\'s response on an objective.'),
     pdfPage: 11,
     effectKey: 'UNFAILINGLY_OBDURATE',
   },
@@ -923,9 +924,9 @@ export const RENEGADE_STRATAGEMS: Stratagem[] = [
     phase: 'ENEMY_TURN',
     source: 'Básico 11ª Ed.',
     category: 'Strategic Ploy',
-    whenText: 'Fase de Combate Enemiga, justo después de que combata una unidad rival.',
-    summary: 'Elige una unidad elegible (MoE+Legionaries o Possessed) para interrumpir y combatir INMEDIATAMENTE.',
-    pdfTip: 'PDF p.11: Si el rival te carga con dos unidades, interrumpe con MoE + Legionaries o Possessed antes de que pegue la segunda.',
+    whenText: L('Fase de Combate Enemiga, justo después de que combata una unidad rival.', 'Enemy Fight phase, just after an enemy unit has fought.'),
+    summary: L('Elige una unidad elegible (MoE+Legionaries o Possessed) para interrumpir y combatir INMEDIATAMENTE.', 'Pick an eligible unit (MoE+Legionaries or Possessed) to interrupt and fight IMMEDIATELY.'),
+    pdfTip: L('PDF p.11: Si el rival te carga con dos unidades, interrumpe con MoE + Legionaries o Possessed antes de que pegue la segunda.', 'PDF p.11: If the enemy charges you with two units, interrupt with MoE + Legionaries or Possessed before the second one strikes.'),
     pdfPage: 11,
     effectKey: 'COUNTER_OFFENSIVE',
   },
@@ -936,9 +937,9 @@ export const RENEGADE_STRATAGEMS: Stratagem[] = [
     phase: 'ANY',
     source: 'Renegade Raiders',
     category: 'Battle Tactic',
-    whenText: 'Disparo o Combate (requiere haber desembarcado de un TRANSPORT este turno).',
-    summary: 'Repite todas las tiradas para Impactar y Herir contra enemigos sobre un marcador de objetivo.',
-    pdfTip: 'Aviso PDF p.11: Tu lista actual de 1000 pts no incluye Chaos Rhino. Solo se activa si marcas "Desembarcó" para pruebas.',
+    whenText: L('Disparo o Combate (requiere haber desembarcado de un TRANSPORT este turno).', 'Shooting or Fight phase (requires having disembarked from a TRANSPORT this turn).'),
+    summary: L('Repite todas las tiradas para Impactar y Herir contra enemigos sobre un marcador de objetivo.', 'Re-roll all Hit and Wound rolls against enemies on an objective marker.'),
+    pdfTip: L('Aviso PDF p.11: Tu lista actual de 1000 pts no incluye Chaos Rhino. Solo se activa si marcas "Desembarcó" para pruebas.', 'PDF p.11 warning: your current 1000 pts list has no Chaos Rhino. It only triggers if you tick "Disembarked" for testing.'),
     pdfPage: 11,
     effectKey: 'RUINOUS_RAID',
   },
@@ -949,9 +950,9 @@ export const RENEGADE_STRATAGEMS: Stratagem[] = [
     phase: 'ANY',
     source: 'Básico 11ª Ed.',
     category: 'Battle Tactic',
-    whenText: 'Tras fallar un dado clave de Impactar, Herir, Salvación, Avance o Carga.',
-    summary: 'Repite un dado D6 fallido (o los 2D6 completos en una tirada de Carga).',
-    pdfTip: 'PDF p.11: Úsalo para salvar una Carga crítica de 9" tras Deep Strike o repetir un Lascannon fallido.',
+    whenText: L('Tras fallar un dado clave de Impactar, Herir, Salvación, Avance o Carga.', 'After failing a key Hit, Wound, Save, Advance or Charge die.'),
+    summary: L('Repite un dado D6 fallido (o los 2D6 completos en una tirada de Carga).', 'Re-roll one failed D6 (or the whole 2D6 on a Charge roll).'),
+    pdfTip: L('PDF p.11: Úsalo para salvar una Carga crítica de 9" tras Deep Strike o repetir un Lascannon fallido.', 'PDF p.11: Use it to save a critical 9" Charge after Deep Strike or to re-roll a failed Lascannon.'),
     pdfPage: 11,
     effectKey: 'COMMAND_REROLL',
   },
@@ -963,26 +964,26 @@ export const DETACHMENT_CODEX_NOTES = {
   detachmentRule: {
     title: 'Raiders and Reavers (PDF p.10)',
     assaultRule:
-      'Total Mobility: Todas las armas a distancia de miniaturas HERETIC ASTARTES tienen la habilidad [ASSAULT] (Avanza y sigue disparando).',
+      L('Total Mobility: Todas las armas a distancia de miniaturas HERETIC ASTARTES tienen la habilidad [ASSAULT] (Avanza y sigue disparando).', 'Total Mobility: all ranged weapons of HERETIC ASTARTES models have the [ASSAULT] ability (Advance and keep shooting).'),
     apRule:
-      'Asalto a Objetivos: Cada ataque (Disparo o CaC) contra un objetivo dentro de alcance de un marcador mejora su FP (AP) en 1 punto (+1 FP).',
+      L('Asalto a Objetivos: Cada ataque (Disparo o CaC) contra un objetivo dentro de alcance de un marcador mejora su FP (AP) en 1 punto (+1 FP).', 'Objectives Assault: every attack (Shooting or melee) against a target within range of a marker improves its AP by 1 (+1 AP).'),
   },
   turnChecklist: [
     {
       turn: 'Pre-Batalla / Scouts',
-      plan: 'Decide si Terminators (180 pts) y Obliterators (160 pts) van a Reserva Deep Strike (≤50% del ejército). Mueve 6" gratis con el portador de Mark of the Hound.',
+      plan: L('Decide si Terminators (180 pts) y Obliterators (160 pts) van a Reserva Deep Strike (≤50% del ejército). Mueve 6" gratis con el portador de Mark of the Hound.', 'Decide whether Terminators (180 pts) and Obliterators (160 pts) go into Deep Strike Reserves (≤50% of the army). Move 6" for free with the Mark of the Hound bearer.'),
     },
     {
-      turn: 'Turno 1 — Presión y Caza de Flancos',
-      plan: 'Despot\'s Claim tira 1D6 (5+ = +1 CP). Lord Discordant (14" o 20" con Warpcharged Engines) + Possessed (9" + D6+1) avanzan hacia cobertura y objetivos; Havocs disparan avanzando con [ASSAULT] + Stabilisation Talons.',
+      turn: L('Turno 1 — Presión y Caza de Flancos', 'Turn 1 — Pressure and Flank Hunting'),
+      plan: L('Despot\'s Claim tira 1D6 (5+ = +1 CP). Lord Discordant (14" o 20" con Warpcharged Engines) + Possessed (9" + D6+1) avanzan hacia cobertura y objetivos; Havocs disparan avanzando con [ASSAULT] + Stabilisation Talons.', 'Despot\'s Claim rolls 1D6 (5+ = +1 CP). Lord Discordant (14", or 20" with Warpcharged Engines) + Possessed (9" + D6+1) advance towards cover and objectives; Havocs shoot while advancing with [ASSAULT] + Stabilisation Talons.'),
     },
     {
-      turn: 'Turno 2 — Despliegue Deep Strike y Asalto Total',
-      plan: 'Desde Turno 2 llegan Terminators y Obliterators a >9.0" de enemigos (o al final del Movimiento enemigo T2 con Rapid Ingress 1 CP). Dispara Spirit Thief, usa Granadas (≤8") y carga con Reavers\' Haste (+1 vs objetivo).',
+      turn: L('Turno 2 — Despliegue Deep Strike y Asalto Total', 'Turn 2 — Deep Strike Deployment and Total Assault'),
+      plan: L('Desde Turno 2 llegan Terminators y Obliterators a >9.0" de enemigos (o al final del Movimiento enemigo T2 con Rapid Ingress 1 CP). Dispara Spirit Thief, usa Granadas (≤8") y carga con Reavers\' Haste (+1 vs objetivo).', 'From Turn 2 Terminators and Obliterators arrive >9.0" from enemies (or at the end of the enemy Movement phase T2 with Rapid Ingress, 1 CP). Fire Spirit Thief, use Grenades (≤8") and charge with Reavers\' Haste (+1 against an objective).'),
     },
     {
-      turn: 'Turnos 3–5 — Control y Cierre',
-      plan: 'Usa Unfailingly Obdurate (-1 FP enemigo), Counter-Offensive (2 CP) y Opportunistic Raiders (6"/12" tras combatir) para dominar la Primaria.',
+      turn: L('Turnos 3–5 — Control y Cierre', 'Turns 3–5 — Control and Close-out'),
+      plan: L('Usa Unfailingly Obdurate (-1 FP enemigo), Counter-Offensive (2 CP) y Opportunistic Raiders (6"/12" tras combatir) para dominar la Primaria.', 'Use Unfailingly Obdurate (-1 enemy AP), Counter-Offensive (2 CP) and Opportunistic Raiders (6"/12" after fighting) to dominate the Primary.'),
     },
   ],
 };
@@ -991,8 +992,8 @@ export const DETACHMENT_CODEX_NOTES = {
 export const FORMATION_PRESETS: FormationPreset[] = [
   {
     id: 'hammer_deployment',
-    name: 'Despliegue Oficial (Zona 0"-18")',
-    description: 'Despliegue legal en mesa 60"×44" tras ruinas de cobertura antes del Turno 1.',
+    name: L('Despliegue Oficial (Zona 0"-18")', 'Official Deployment (Zone 0"-18")'),
+    description: L('Despliegue legal en mesa 60"×44" tras ruinas de cobertura antes del Turno 1.', 'Legal deployment on a 60"×44" table behind cover ruins before Turn 1.'),
     positions: {
       lord_discordant: { x: 15, y: 22, movedInches: 0, advanced: false },
       possessed: { x: 14, y: 31, movedInches: 0, advanced: false },
@@ -1006,7 +1007,7 @@ export const FORMATION_PRESETS: FormationPreset[] = [
   },
   {
     id: 'scout_advance',
-    name: 'Avance Scout + Objetivos (Turno 1-2)',
+    name: L('Avance Scout + Objetivos (Turno 1-2)', 'Scout Advance + Objectives (Turn 1-2)'),
     description: 'Mark of the Hound + Total Mobility [ASSAULT] presionando marcadores de Tierra de Nadie.',
     positions: {
       lord_discordant: { x: 28, y: 14, movedInches: 14, advanced: false },
@@ -1022,7 +1023,7 @@ export const FORMATION_PRESETS: FormationPreset[] = [
   {
     id: 'deep_strike_pincer',
     name: 'Pinza Deep Strike a 9"',
-    description: 'Terminators y Obliterators llegan a >9" sobre la retaguardia enemiga mientras el núcleo fija el centro.',
+    description: L('Terminators y Obliterators llegan a >9" sobre la retaguardia enemiga mientras el núcleo fija el centro.', 'Terminators and Obliterators arrive >9" away on the enemy rear while the core pins the centre.'),
     positions: {
       havocs: { x: 11, y: 22, movedInches: 0, advanced: false },
       lord_discordant: { x: 25, y: 22, movedInches: 10, advanced: false },
@@ -1037,7 +1038,7 @@ export const FORMATION_PRESETS: FormationPreset[] = [
   {
     id: 'midboard_melee',
     name: 'Asalto Central (Rango 2")',
-    description: 'Posición de carga múltiple sobre el objetivo central (30", 22") con cobertura de flanco.',
+    description: L('Posición de carga múltiple sobre el objetivo central (30", 22") con cobertura de flanco.', 'Multi-charge position on the central objective (30", 22") with flank cover.'),
     positions: {
       lord_discordant: { x: 33, y: 22, movedInches: 12, advanced: false },
       possessed: { x: 33, y: 28, movedInches: 9, advanced: false },
@@ -1053,28 +1054,28 @@ export const FORMATION_PRESETS: FormationPreset[] = [
 
 export const RULES_11TH_SUMMARY = [
   {
-    title: 'Mesa Oficial 60" × 44" y Ruinas GW',
+    title: L('Mesa Oficial 60" × 44" y Ruinas GW', 'Official 60" × 44" Table and GW Ruins'),
     detail:
-      'Los mapas replican las medidas oficiales de torneo (60"×44", ruinas 12"×6", 10"×5" y 6"×4", y 5 marcadores de objetivo de 40mm + 3" de control).',
+      L('Los mapas replican las medidas oficiales de torneo (60"×44", ruinas 12"×6", 10"×5" y 6"×4", y 5 marcadores de objetivo de 40mm + 3" de control).', 'The maps replicate official tournament measurements (60"×44", 12"×6", 10"×5" and 6"×4" ruins, and 5 objective markers of 40mm + 3" control).'),
   },
   {
-    title: 'Deep Strike >9.0" (Turno 2 y 3)',
+    title: L('Deep Strike >9.0" (Turno 2 y 3)', 'Deep Strike >9.0" (Turns 2 and 3)'),
     detail:
-      'Las unidades en Reserva por Deep Strike (Terminators y Obliterators) solo pueden desplegar desde el Turno 2 (o en turno rival con Rapid Ingress) a más de 9.0" horizontales de todo enemigo.',
+      L('Las unidades en Reserva por Deep Strike (Terminators y Obliterators) solo pueden desplegar desde el Turno 2 (o en turno rival con Rapid Ingress) a más de 9.0" horizontales de todo enemigo.', 'Units in Deep Strike Reserves (Terminators and Obliterators) can only deploy from Turn 2 (or in the enemy turn with Rapid Ingress) more than 9.0" horizontally from every enemy.'),
   },
   {
-    title: 'Cobertura Rediseñada (-1 al Impactar)',
+    title: L('Cobertura Rediseñada (-1 al Impactar)', 'Redesigned Cover (-1 to Hit)'),
     detail:
-      'En 11ª Edición la cobertura otorga -1 al Impactar contra disparos enemigos. Los Havocs ignoran este penalizador gracias a Stabilisation Talons.',
+      L('En 11ª Edición la cobertura otorga -1 al Impactar contra disparos enemigos. Los Havocs ignoran este penalizador gracias a Stabilisation Talons.', 'In 11th Edition cover gives -1 to Hit against enemy shooting. Havocs ignore this penalty thanks to Stabilisation Talons.'),
   },
   {
-    title: 'Zona de Amenaza de 2" y 5 Turnos',
+    title: L('Zona de Amenaza de 2" y 5 Turnos', '2" Engagement Range and 5 Turns'),
     detail:
-      'El rango horizontal de combate es de 2" (cargas peana-a-peana). Partida completa a 5 Rondas de Batalla con puntuación Primaria en las Rondas 2–5.',
+      L('El rango horizontal de combate es de 2" (cargas peana-a-peana). Partida completa a 5 Rondas de Batalla con puntuación Primaria en las Rondas 2–5.', 'The horizontal engagement range is 2" (base-to-base charges). A full game is 5 Battle Rounds with Primary scoring in Rounds 2–5.'),
   },
   {
-    title: 'Límite de Estratagemas (1 por Unidad y Fase)',
+    title: L('Límite de Estratagemas (1 por Unidad y Fase)', 'Stratagem Limit (1 per Unit and Phase)'),
     detail:
-      'Ninguna unidad puede beneficiarse de más de una Estratagema por fase (incluido Command Re-roll).',
+      L('Ninguna unidad puede beneficiarse de más de una Estratagema por fase (incluido Command Re-roll).', 'No unit can benefit from more than one Stratagem per phase (including Command Re-roll).'),
   },
 ];

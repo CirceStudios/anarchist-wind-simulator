@@ -472,7 +472,7 @@ export async function askGods(question: string, prelude = false): Promise<Temple
   const ctx = {
     pregunta: question,
     orden_de_favor: order.map((g) => ({ dios: g, favor: doc.favor[g], vinculo_0_100: doc.trato?.[g]?.depth ?? 0 })),
-    maldiciones: doc.curses.map((c) => ({ dios: c.god, motivo: c.why, batallas: c.battles < 0 ? 'hasta una ofrenda' : c.battles })),
+    maldiciones: doc.curses.map((c) => ({ dios: c.god, motivo: c.why, batallas: c.battles < 0 ? L('hasta una ofrenda', 'up to one offering') : c.battles })),
     bendiciones_pedidas: doc.blessings,
     ofensas_recientes: doc.offenses.slice(-6).map((o) => ({ dios: o.god, nivel: o.level, motivo: o.why })),
     veredictos: doc.verdicts.slice(-4).map((v) => ({ partida: v.label, favor: v.delta, notas: v.notes })),
@@ -488,7 +488,7 @@ export async function askGods(question: string, prelude = false): Promise<Temple
             objetivos_medios: st.held,
             cobertura: st.cover,
           }
-        : 'aún sin datos',
+        : L('aún sin datos', 'no data yet'),
     conversacion_reciente: doc.chat.slice(-12).map((m) => ({ quien: m.who, texto: m.text })),
     lo_que_sabeis_del_rey: doc.recuerdos ?? [],
     retos_pendientes: (doc.retos ?? []).slice(-8),

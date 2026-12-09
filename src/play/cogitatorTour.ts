@@ -508,7 +508,7 @@ export function buildTourSteps(
       chapter: 2,
       chapterTitle: chs[2],
       title: L('Pactos Oscuros: cuándo Lethal y cuándo Sustained', 'Dark Pacts: Lethal vs Sustained'),
-      targets: [hasUnit('legionaries') && !g.units['legionaries']?.reserve ? unitTour('legionaries') : 'board-stage', 'battle-log'],
+      targets: [hasUnit('legionaries') && !g.units['legionaries']?.reserve ? unitTour('legionaries') : 'board-stage'],
       sync: { selectUnit: !inDeploy && hasUnit('legionaries') ? 'legionaries' : null, layers: ['alcance'], openStratagems: false },
       facts: {
         regla_pacto: profile.armyRule,
