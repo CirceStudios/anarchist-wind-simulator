@@ -10,8 +10,9 @@
 // La clave se lee de ELEVENLABS_API_KEY (entorno o .env.local) y nunca se imprime.
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'Diseño', 'Muestras de voz');
 const MUESTRAS = path.join(OUT, 'muestras.json');
 const ELEGIDAS = path.join(ROOT, 'scripts', 'voces-elegidas.json');
