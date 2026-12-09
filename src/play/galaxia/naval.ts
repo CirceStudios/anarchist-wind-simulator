@@ -247,7 +247,7 @@ const DOCTRINA: Record<EnemyFac, (i: number) => Orden> = {
   defensa: () => 'avance',
 };
 /** Escuadras que lleva cada lancha de abordaje. */
-const BOAT_TROOPS = 3;
+const BOAT_TROOPS = 4;
 
 // ───────── la simulación ─────────
 export interface NavalSide {
@@ -715,8 +715,8 @@ export function simulate(rec: NavalRecord, record = false): { result: NavalResul
       if (e.boarders) {
         const b = e.boarders;
         const atk = b.troops * (b.elite ? 1.5 : 1);
-        e.crew -= atk * 0.25 * DT * (0.6 + r() * 0.8);
-        const lost = Math.min(b.troops, Math.max(0, e.crew) * 0.08 * DT * (0.6 + r() * 0.8));
+        e.crew -= atk * 0.3 * DT * (0.6 + r() * 0.8);
+        const lost = Math.min(b.troops, Math.max(0, e.crew) * 0.065 * DT * (0.6 + r() * 0.8));
         b.troops -= lost;
         if (e.crew <= 0 && b.side === 'E' && e.orig === 'P') {
           // el enemigo saquea la nave y la deja a la deriva: la pierdes, pero no pelea para ellos
@@ -774,7 +774,14 @@ export function simulate(rec: NavalRecord, record = false): { result: NavalResul
       const fc = focus[e.side] >= 0 ? ents[focus[e.side]] : undefined;
       if (e.orden === 'concentrar' && fc?.alive && !fc.fled && fc.side === enemy && fc.boarders?.side !== e.side) tgt = fc;
       else if (e.orden === 'escolta' && civ.length) pickFrom(foes, civ.reduce((a, x) => a + x.x, 0) / civ.length, civ.reduce((a, x) => a + x.y, 0) / civ.length);
-      else if (abordar) pickFrom(foes.filter(big), e.x, e.y);
+      else if (abordar) {
+        // presa: la que de verdad se puede tomar (dotación pequeña para las escuadras que lleva, tocada, cerca);
+        // si ya hay escuadras propias dentro, refuerzos
+        const score = (f: Ent) =>
+          Math.hypot(f.x - e.x, f.y - e.y) / 120 + (f.crew / (e.sq * 1.5 + 1)) * 2.5 - (1 - f.hp / f.maxHp) * 2 - (f.boarders?.side === e.side ? 3 : 0);
+        const cands = foes.filter(big);
+        if (cands.length) tgt = cands.reduce((a2, f) => (score(f) < score(a2) ? f : a2));
+      }
       if (!tgt) pickFrom(foes, e.x, e.y);
       if (!tgt) continue;
       tgt = tgt as Ent;
@@ -839,7 +846,7 @@ export function simulate(rec: NavalRecord, record = false): { result: NavalResul
       if (asalto && presa && big(tgt) && dist < 280 && e.boardCd <= 0 && (garfioYa || tgt.sh <= tgt.maxSh * 0.4 || tgt.boarders?.side === e.side)) {
         const n = Math.min(BOAT_TROOPS, Math.floor(e.sq));
         e.sq -= n;
-        e.boardCd = e.pods ? 5 : 7;
+        e.boardCd = e.pods ? 3.5 : 5;
         const bh: HullDef = { get name() { return L('Lancha de abordaje', 'Boarding craft'); }, hp: 8, shield: 0, energy: 0, speed: 150, size: 3, weapons: [], str: 0 };
         ents.push({ id: nextId++, side: e.side, orig: e.side, name: bh.name, cls: 'lancha', hull: bh, hp: 8, maxHp: 8, sh: 0, maxSh: 0, shOn: false, shCd: 0, en: 0, maxEn: 0, x: e.x, y: e.y, vx: 0, vy: 0, speed: 150, ev: 0.35, weapons: [], orden: 'avance', boat: { to: tgt.id, troops: n, elite: elite[e.side] }, parent: e.id, hangar: 0, launchT: 0, boardCd: 0, pods: false, crew: 0, alive: true, fled: false, dmgK: 1, agil: 2, flank: e.flank, h: e.h, sq: 0, cap: 0 });
         ev('launch', e, { by: tgt.id });
