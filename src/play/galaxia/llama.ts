@@ -331,7 +331,7 @@ export async function talkLlama(text: string, context: unknown): Promise<string 
   if (s0.closed === g0.turn) return L(`«${llamaLeader()} ha cerrado el canal. Hablaremos el próximo turno, Rey.»`, `"${llamaLeader()} has closed the channel. We will speak next turn, King."`);
   s0.chat!.push({ who: 'tu', text: text.slice(0, 400), turn: g0.turn });
   save();
-  const j = await ask(`${persona()} ${L('Respuestas de 70 palabras como mucho.', 'Replies of 70 words at most.')}\n${almaPrompt(VHORSKA, s0.alma!)}\n${contextoRed(g0, 'vhorska')}\n${MEM_PROMPT()} ${CLOSE_PROMPT()}`, {
+  const j = await ask(`${persona()} ${L('Respuestas de 70 palabras como mucho. No saques a relucir los recursos del Rey (lo que tiene o le falta) salvo que él saque el tema o venga muy a cuento.', 'Replies of 70 words at most. Do not bring up the King\'s resources (what he has or lacks) unless he raises the topic or it is truly relevant.')}\n${almaPrompt(VHORSKA, s0.alma!)}\n${contextoRed(g0, 'vhorska')}\n${MEM_PROMPT()} ${CLOSE_PROMPT()}`, {
     vinculo_0_100: s0.bond?.depth ?? 0,
     lo_que_sabes_del_rey: s0.mem ?? [],
     historial: s0.chat!.slice(-8).map((m) => ({ who: m.who, text: m.text, ...(m.tono ? { tono: m.tono } : {}) })),
@@ -347,7 +347,7 @@ export async function talkLlama(text: string, context: unknown): Promise<string 
   const out = lect.texto
     ? lect.texto.slice(0, 600)
     : L('«La vox chisporrotea… Habla luego, Rey: la disformidad ruge entre nosotros.»', '"The vox crackles… Speak later, King: the warp roars between us."');
-  s.favor = Math.max(0, Math.min(100, (s.favor ?? 50) + settle(s.bond, lect.favor + pen.pen, 5)));
+  s.favor = Math.max(0, Math.min(100, (s.favor ?? 50) + settle(s.bond, lect.favor, 5)));
   s.mem = remember(s.mem, j?.recuerdo);
   if (j?.cerrar === true) s.closed = g.turn;
   trasCharla(g, 'vhorska', lect);

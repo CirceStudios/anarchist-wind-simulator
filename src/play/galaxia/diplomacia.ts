@@ -554,11 +554,17 @@ export async function talkLeader(f: Rival, text: string): Promise<{ text: string
   save();
   const r = await ask(
     `${L(
-      `${core()}\nTú eres ${LEADER[f].name}. El Rey Anarquista te habla por el comunicador sin proponerte ningún trato. Contesta en tu estilo, recordando lo que habéis hablado ("charla_reciente"). Cuanto más hondo el vínculo ("vinculo_0_100"), más personal es tu respuesta (amistad o enemistad).`,
-      `${core()}\nYou are ${LEADER[f].name}. The Anarchist King speaks to you over comms with no deal proposed. Reply in character, recalling your conversation ("charla_reciente"). The deeper your bond ("vinculo_0_100"), the more personal your response (friendship or enmity).`,
+      `${core()}\nTú eres ${LEADER[f].name}. El Rey Anarquista te habla por el comunicador sin proponerte ningún trato. Contesta en tu estilo, recordando lo que habéis hablado ("charla_reciente"). Cuanto más hondo el vínculo ("vinculo_0_100"), más personal es tu respuesta (amistad o enemistad). Una charla larga y agradable no te cansa. No saques a relucir los recursos del Rey (lo que tiene o le falta) salvo que él saque el tema o venga muy a cuento.`,
+      `${core()}\nYou are ${LEADER[f].name}. The Anarchist King speaks to you over comms with no deal proposed. Reply in character, recalling your conversation ("charla_reciente"). The deeper your bond ("vinculo_0_100"), the more personal your response (friendship or enmity). A long, pleasant chat does not tire you. Do not bring up the King's resources (what he has or lacks) unless he raises the topic or it is truly relevant.`,
     )}\n${almaPrompt(CAUDILLOS[f], almaDe(g0, f), { claves: L('"motivo": "por qué te ha gustado o molestado (breve)"', '"motivo": "why it pleased or annoyed you (brief)"') })}\n${contextoRed(g0, f)}\n${MEM_PROMPT()} ${CLOSE_PROMPT()}`,
     {
-      ...context(g0, f),
+      ...(() => {
+        // charla libre: sin el inventario del Rey (solo hace falta para negociar)
+        const c = context(g0, f);
+        const { recursos: _r, ...ea } = c.estado_anarquista;
+        void _r;
+        return { ...c, estado_anarquista: ea };
+      })(),
       lo_que_sabes_del_rey: r0.mem ?? [],
       vinculo_0_100: r0.bond?.depth ?? 0,
       charla_reciente: r0.talk.slice(-8).map((m) => `${m.who === 'tu' ? L('Rey', 'King') : L('Tú', 'You')}${m.tono ? ` (${m.tono})` : ''}: ${m.text}`),
@@ -571,7 +577,7 @@ export async function talkLeader(f: Rival, text: string): Promise<{ text: string
   const rel = dip(g).rel[f];
   const pen = trivialPenalty((rel.bond ??= freshBond()), text, g.turn);
   const lect = aplicar(CAUDILLOS[f], almaDe(g, f), r, g.turn, pen.pen);
-  const delta = settle(rel.bond, Math.round(lect.favor * 1.5) + pen.pen * 2, 10);
+  const delta = settle(rel.bond, Math.round(lect.favor * 1.5) + pen.pen, 10);
   rel.att = clamp(rel.att + delta);
   rel.mem = remember(rel.mem, r?.recuerdo);
   trasCharla(g, f, lect);

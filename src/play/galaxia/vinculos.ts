@@ -19,26 +19,35 @@ export function bondLabel(depth: number): string {
   if (depth < 80) return L('vínculo hondo', 'deep bond');
   return L('inseparables', 'inseparable');
 }
-/** Más de este número de conversaciones en un mismo turno empieza a hacerles perder el tiempo. */
+/** Más de este número de mensajes vacíos en un mismo turno empieza a hacerles perder el tiempo. */
 export const PATIENCE = 3;
+/** Una charla con sustancia no cansa: solo a partir de tantos mensajes en un turno se nota la insistencia. */
+export const PATIENCE_LONG = 14;
 const EMPTY = /^(hola|holi|hey|ey|hi|hello|sup|yo|buenas|qué tal|que tal|ok|okay|vale|sí|si|yes|yeah|no|nope|thanks|thx|gracias|jaja+|jeje+|haha+|hehe+|xd|test|prueba|\?+|\.+)[\s!.?¡¿]*$/i;
 
 /** Antes de juzgar: lo vacío o lo insistente resta por sí solo (aunque al modelo le haga gracia). */
 export function trivialPenalty(b: Bond, text: string, turn: number): { pen: number; why?: string } {
+  const bb = b as Bond & { emptyInTurn?: number };
   if (b.turn !== turn) {
     b.turn = turn;
     b.inTurn = 0;
+    bb.emptyInTurn = 0;
   }
   b.inTurn += 1;
   const t = text.trim();
   let pen = 0;
   let why: string | undefined;
+  // alargar una buena conversación no resta: lo que cansa es lo vacío repetido (o una avalancha de mensajes)
   if (t.length < 10 || EMPTY.test(t)) {
+    bb.emptyInTurn = (bb.emptyInTurn ?? 0) + 1;
     pen -= 1;
     why = L('trivialidad', 'triviality');
-  }
-  if (b.inTurn > PATIENCE) {
-    pen -= b.inTurn - PATIENCE;
+    if (bb.emptyInTurn > PATIENCE) {
+      pen -= 1;
+      why = L('les haces perder el tiempo (mensajes vacíos)', 'you are wasting their time (empty messages)');
+    }
+  } else if (b.inTurn > PATIENCE_LONG) {
+    pen -= 1;
     why = L('les haces perder el tiempo (demasiadas veces este turno)', 'you are wasting their time (too many messages this turn)');
   }
   return { pen, why };

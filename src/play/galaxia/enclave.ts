@@ -645,7 +645,7 @@ export async function talkPirate(text: string): Promise<string | null> {
   const out = lect.texto
     ? lect.texto.slice(0, 600)
     : L('«La vox escupe estática… Los nervios de la disformidad, Rey. Vuelve a llamar.»', '"The vox spits static… Warp jitters, King. Call back."');
-  e.rel = Math.max(0, Math.min(100, e.rel + settle(e.bond, lect.favor + pen.pen, 5)));
+  e.rel = Math.max(0, Math.min(100, e.rel + settle(e.bond, lect.favor, 5)));
   trasCharla(g, 'morvax', lect);
   e.mem = remember(e.mem, j?.recuerdo);
   if (j?.cerrar === true) e.closed = g.turn;

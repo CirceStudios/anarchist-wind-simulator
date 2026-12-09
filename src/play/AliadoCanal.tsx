@@ -38,7 +38,7 @@ export default function AliadoCanal({ g, onNotes }: { g: GState; onNotes: (n: st
     setBusy(true);
     setText('');
     const gg = gstate() ?? g;
-    const out = await talkLlama(t, { turno: gg.turn, mundos_del_rey: mineSys(gg).length, recursos_del_rey: gg.res, amenaza: gg.threat });
+    const out = await talkLlama(t, { turno: gg.turn, mundos_del_rey: mineSys(gg).length, amenaza: gg.threat });
     setBusy(false);
     const said = gstate() && st(gstate()!).chat?.at(-1);
     if (out) speakMsg(said && said.who === 'ella' ? said : { text: out }, 'vhorska');
