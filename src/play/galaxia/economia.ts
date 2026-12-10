@@ -997,7 +997,7 @@ export function colonizeBlock(g: GState, sys: string): string | null {
   if (!canPay(g, colonizeCost(g))) return L(`Necesitas ${bagText(colonizeCost(g))}.`, `Need ${bagText(colonizeCost(g))}.`);
   return null;
 }
-export function colonize(sys: string): string | null {
+export function colonize(sys: string, bodyId?: string): string | null {
   const g = gstate();
   if (!g) return L('No hay cruzada.', 'No active crusade.');
   const why = colonizeBlock(g, sys);
@@ -1012,9 +1012,11 @@ export function colonize(sys: string): string | null {
   g.owner[sys] = 'anarquia';
   refreshFog(g);
   // la nave colonia funda la colonia en el mundo más habitable; si no hay ninguno, queda como enclave minero
-  const best = galaxy(g)
-    .byId[sys].bodies.filter(habitable)
-    .sort((a, b) => b.habit - a.habit)[0];
+  const best =
+    galaxy(g).byId[sys].bodies.find((b) => b.id === bodyId && habitable(b)) ??
+    galaxy(g)
+      .byId[sys].bodies.filter(habitable)
+      .sort((a, b) => b.habit - a.habit)[0];
   if (best) (eco(g).inst[key(sys, best.id)] ??= []).unshift({ k: 'colonia', lvl: 1 });
   // la expedición llega con sus provisiones: unos pocos turnos de autonomía; después, convoyes hasta que se autoabastezca
   for (const [k, v] of Object.entries(supplies)) putAt(g, sys, k as GRes, v ?? 0);

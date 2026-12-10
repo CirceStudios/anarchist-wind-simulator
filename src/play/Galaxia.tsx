@@ -47,6 +47,7 @@ import { CienciaPanel } from './CienciaPanel';
 import { lockReason, unlocked } from './galaxia/tecnologia';
 import { Candado } from './Candado';
 import { bombardBlock, bombingAt, toggleBombard } from './galaxia/bombardeo';
+import { colonyPending, colonyPlans, requestBlock, requestColony } from './galaxia/colonos';
 import { caza, isHunting, RANGE as HUNT_RANGE, toggleHunt } from './galaxia/caza';
 import { EXP, ex as exS, expOf } from './galaxia/expediciones';
 import { colonizable } from './galaxia/circemision';
@@ -1124,6 +1125,39 @@ const bar = (v: number, col: string) => (
   </span>
 );
 
+/** 🌱 Pedir una colonia en este planeta: nave colonia en el astillero que antes llegue, y los turnos que tardará. */
+function PedirColonia({ g, s, b, setMsg }: { g: GState; s: Sys; b: Body; setMsg: (m: string) => void }) {
+  const [, bump] = useState(0);
+  const why = requestBlock(g, s.id, b);
+  const plan = colonyPlans(g, s.id).find((p) => !p.why);
+  const pending = colonyPending(g, s.id);
+  return (
+    <div className="rounded-lg border border-emerald-700/40 bg-emerald-950/20 p-1.5">
+      <button
+        disabled={!!why}
+        onClick={() => {
+          const r = requestColony(s.id, b.id);
+          sfx.click(r.ok ? 'build' : 'deny');
+          setMsg(r.text);
+          bump((x) => x + 1);
+        }}
+        className="w-full rounded border border-emerald-500/50 bg-emerald-900/30 px-2 py-1 text-[12px] font-bold text-emerald-100 hover:bg-emerald-800/50 disabled:opacity-40"
+      >
+        🌱 {pending ? L('Colonos en camino', 'Settlers on their way') : L('Pedir colonia aquí', 'Request a colony here')}
+        {!why && plan && (
+          <div className="text-[10px] font-normal text-emerald-200/80">
+            {L(
+              `Nave colonia en ${galaxy(g).byId[plan.yard].name} (${bagText(shipCost('colonia', g, plan.yard))}): ${plan.build} en grada + ${plan.travel} de viaje ≈ ${plan.total} turnos`,
+              `Colony ship at ${galaxy(g).byId[plan.yard].name} (${bagText(shipCost('colonia', g, plan.yard))}): ${plan.build} building + ${plan.travel} travel ≈ ${plan.total} turns`,
+            )}
+          </div>
+        )}
+        {why && !pending && <div className="text-[10px] font-normal text-slate-400">{why}</div>}
+      </button>
+    </div>
+  );
+}
+
 function BodyCard({ g, s, b }: { g: GState; s: Sys; b: Body }) {
   const [msg, setMsg] = useState('');
   useEffect(() => setMsg(''), [b.id]);
@@ -1186,6 +1220,7 @@ function BodyCard({ g, s, b }: { g: GState; s: Sys; b: Body }) {
           )}
         </div>
       )}
+      {b.kind === 'planeta' && habitable(b) && ownerOf(g, s.id) === 'libre' && isSurveyed(g, s.id) && <PedirColonia g={g} s={s} b={b} setMsg={setMsg} />}
       {mine && <SlotGrid g={g} s={s} b={b} have={have} setMsg={setMsg} />}
       {msg && <div className="text-[11px] text-emerald-200">{msg}</div>}
     </div>

@@ -302,6 +302,7 @@ export interface Fleet {
   hull?: number; // integridad de los cascos (0–100)
   troops: number;
   wait?: string; // por qué está parada
+  colon?: { sys: string; body: string }; // 🌱 colonos en camino: fundan la colonia al llegar (colonos.ts)
   xp?: number; // experiencia de las tripulaciones: rango y legendariedad
   mods?: Partial<Record<ModKind, number>>; // módulos instalados (para toda la flota)
   pir?: PirMod[]; // mejoras compradas en el enclave pirata (enclave.ts)
@@ -351,6 +352,7 @@ const isPirate = (p: Patrol) => p.fac === 'piratas' || p.fac === 'libre';
 interface Build {
   cls: ShipCls;
   left: number;
+  dest?: { sys: string; body: string }; // 🌱 nave colonia pedida desde un planeta (colonos.ts): zarpa sola hacia él
   tpl?: string; // plantilla del taller naval
 }
 /** Una nave enemiga tomada al abordaje en una batalla naval. «abordada»: tus escuadras luchan dentro (se puede
@@ -666,6 +668,7 @@ export function moveFleet(id: string, to: string): string | null {
   f.path = p;
   f.convoy = undefined;
   f.wait = undefined;
+  if (f.colon && to !== f.colon.sys) f.colon = undefined; // la diriges a otra parte: deja la misión de colonos
   save();
   return null;
 }
@@ -754,6 +757,7 @@ export function stopFleet(id: string) {
   f.path = f.prog ? f.path.slice(0, 1) : [];
   f.convoy = undefined;
   f.wait = undefined;
+  f.colon = undefined;
   save();
 }
 export function mergeFleets(into: string, from: string): string | null {
@@ -1060,6 +1064,15 @@ export function launchReady(g: GState, sys: string, notes: string[]) {
     // cada nave botada sale sola, como flota propia: tú decides después a qué flota se une (Formar flota / unir)
     const nf = newFleet(g, sys, { [b.cls]: 1 });
     if (b.tpl) nf.tpl = { [b.cls]: b.tpl };
+    if (b.dest) {
+      // 🌱 la nave colonia pedida desde un planeta zarpa sola hacia él
+      const body = gal.byId[b.dest.sys]?.bodies.find((x) => x.id === b.dest!.body);
+      nf.name = L(`Colonos de ${body?.name ?? gal.byId[b.dest.sys].name}`, `${body?.name ?? gal.byId[b.dest.sys].name} Settlers`);
+      nf.colon = b.dest;
+      nf.path = pathFor(g, nf, b.dest.sys) ?? [];
+      notes.push(L(`🌱 Botada la nave colonia en ${gal.byId[sys].name}: zarpa hacia ${body?.name ?? gal.byId[b.dest.sys].name} (${((t) => (t === 1 ? '1 turno' : `${t} turnos`))(etaTurns(g, nf))} de viaje).`, `🌱 Colony ship launched at ${gal.byId[sys].name}: sailing for ${body?.name ?? gal.byId[b.dest.sys].name} (${etaTurns(g, nf)} turns).`));
+      continue;
+    }
     notes.push(
       L(
         `⚓ Botad${una(b.cls) === 'un' ? 'o' : 'a'} ${una(b.cls)} ${SHIPS[b.cls].name.toLowerCase()} en ${gal.byId[sys].name}: la flota ${nf.name} espera tus órdenes.`,
