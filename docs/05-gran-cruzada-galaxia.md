@@ -46,7 +46,8 @@ hacen saltar las alarmas de los imperios y otras pasan desapercibidas. Un convoy
 Orden fijo, que no debe alterarse porque cada sistema depende de lo anterior:
 
 1. Economía (producción, consumo, mano de obra)
-2. Flotas (movimiento, patrullas, encuentros, combates navales)
+2. Flotas (movimiento, patrullas, encuentros, combates navales), y tras ellas el ☄ bombardeo orbital
+   (`bombardeo.ts`), los 🌱 colonos que llegan (`colonos.ts`) y la 🏴✊ insurgencia (`insurgencia.ts`)
 3. Megaproyectos
 4. Espionaje propio
 5. Enclave pirata

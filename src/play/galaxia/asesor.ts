@@ -19,7 +19,14 @@ import { gu } from './guerra';
 import { ta } from './taller';
 import { economy } from './economia';
 import { fl, type Patrol } from './flotas';
-import { emp, pendingRevelations, researchNow, researchOptions, researchSources } from './empireo';
+import { emp, pendingRevelations, recommendTech, researchNow, researchOptions, researchSources } from './empireo';
+import { techDef } from './tecnologia';
+/** ⭐ La recomendada de la Cogitadora, para colgarla de sus avisos. */
+const rec = (g: GState) => {
+  const r = recommendTech(g);
+  const t = r && techDef(r.id, g);
+  return t ? L(` (yo empezaría por ⭐ ${t.name}: ${r!.why})`, ` (I would start with ⭐ ${t.name}: ${r!.why})`) : '';
+};
 import { atPeace, LEADER, pendingCalls, RIVALS } from './diplomacia';
 import { pasosState } from './pasos';
 import { INTEL_COST, planKnown } from './agentes';
@@ -144,8 +151,8 @@ export function alerts(g: GState): Alert[] {
       icon: '🔮',
       text: researchSources(g).total
         ? L(
-            `No hay investigación en curso: el conocimiento (+${researchSources(g).total}/turno) se está perdiendo en la reserva. Elige una en el Empíreo.`,
-            `No active research: knowledge (+${researchSources(g).total}/turn) is spilling into the reserve. Pick one in the Empyrean.`,
+            `No hay investigación en curso: el conocimiento (+${researchSources(g).total}/turno) se está perdiendo en la reserva. Elige una en el Empíreo${rec(g)}.`,
+            `No active research: knowledge (+${researchSources(g).total}/turn) is spilling into the reserve. Pick one in the Empyrean${rec(g)}.`,
           )
         : L(
             'No hay investigación en curso. Elige una en el Empíreo (y consigue conocimiento: laboratorios o naves científicas).',

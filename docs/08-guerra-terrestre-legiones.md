@@ -17,6 +17,14 @@
 - La **legión de asedio de Circe** (`siegeLegion.ts`): unidades nuevas compradas en el comercio de la Cruzada que solo
   entran en batallas de Cruzada.
 - Interfaz: `GuerraPanel.tsx` (creador de legiones con fotos, embarque, taller, resumen de guarniciones).
+- **🎖 Legión de élite** (Legión de Hierro, Guerra III): un botón en la ficha de la legión la nombra (solo una). Sus
+  veteranos ganan el doble de experiencia, tanto en las batallas jugadas (`XP_MULT` de `veteranos.ts`) como en las
+  resueltas al instante.
+- **🏴 Guerrilla** (Doctrina Guerrillera, ⭐ Guerra II, `insurgencia.ts`): un mundo tuyo que cae en manos de un rival
+  resiste 25 turnos: −1 de guarnición invasora por turno y una tirada de alzarse (35 % entre la guarnición) que lo
+  devuelve a la Anarquía.
+- **✊ Revolución** (Anarquía Galáctica, Gobierno III): cada 5 turnos, un sistema libre sin piratas junto a un sector
+  tuyo con moral 4+ tiene un 30 % de unirse solo.
 
 ## 8.3 Batallas de la Cruzada (`galaxia/batallas.ts`)
 

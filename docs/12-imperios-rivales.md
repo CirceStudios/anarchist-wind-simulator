@@ -40,18 +40,22 @@ DeepSeek solo elige entre acciones legales.
 
 ## 12.5 D4 · Ciencia, espías y diplomacia rival
 
-**Tecnología (`rivtec.ts`):** proyectos de una lista cerrada con nombre propio por facción, uno a la vez, de 3 a 5
-turnos, con coste `20 + 10 × hechos`:
+**Tecnología (`rivtec.ts`):** proyectos de una lista cerrada con nombre propio por facción, uno a la vez, por **tiers
+como los tuyos** (Turbotecnología): el Tier II pide 2 de Tier I terminados; el Tier III, 2 de Tier II y nivel
+tecnológico 2 (`tecOpen`). Tiempos para partidas de ~250 turnos (6 · 10–11 · 16 turnos) y coste
+`(20 + 10 × hechos) × tier`:
 
-| Proyecto | Efecto |
-|----------|--------|
-| Logística | Sus sistemas remotos llegan a 5 saltos en vez de 3 |
-| Astilleros | Naves un 20 % más baratas |
-| Administración | +0,5 de lealtad por turno |
-| Contraespionaje | Tus espías fallan más y caen más en su territorio |
-| Redes | Sus espías aciertan más |
-| Fortalezas | Guarniciones que crecen de 2 en 2 |
-| Legiones | Legiones un 30 % más fuertes |
+| Tier | Proyecto | Efecto |
+|------|----------|--------|
+| I | Logística | Sus sistemas remotos llegan a 5 saltos en vez de 3 |
+| I | Astilleros | Naves un 20 % más baratas |
+| I | Administración | +0,5 de lealtad por turno |
+| II | Contraespionaje | Tus espías fallan más y caen más en su territorio |
+| II | Redes | Sus espías aciertan más |
+| II | Fortalezas | Guarniciones que crecen de 2 en 2 |
+| II | Legiones | Legiones un 30 % más fuertes |
+| III | Armada | Sus flotas pelean con un nivel tecnológico más en combate naval (`navalEdge`) |
+| III | Baluarte | Guarnición máxima 10 en vez de 8 (`garrisonMax`) y +1 por recluta |
 
 **Espías contra el Rey (`rivesp.ts`):** misiones de robar fondos, robar tecnología, agitar gobernadores y sabotear
 defensas. Contrainteligencia = `0,08 × nivel del Centro + min(0,15; 0,03 × guarnición)`. Un agente capturado confiesa

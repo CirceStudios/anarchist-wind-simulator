@@ -1,6 +1,6 @@
 # ⚙ TURBOTECNOLOGÍA — Rediseño completo de la tecnología
 
-> Plan del 2026-12-10. Sustituye al árbol del «Tratado» (60 tecnologías, 7 ramas). Estado: **aprobado; fases 1–5 hechas**.
+> Plan del 2026-12-10. Sustituye al árbol del «Tratado» (60 tecnologías, 7 ramas). Estado: **aprobado y completo: las 6 fases hechas** (2026-12-10).
 > Decisiones del Rey: todas las ramas pueden llegar al Tier III pagando conocimiento · una partida media dura ~250 turnos.
 
 ## 0. Diagnóstico del árbol actual
@@ -162,7 +162,7 @@ Son repetibles, sin tier, y su coste sube por nivel (hasta 5 niveles). Están pa
 - **Conocimiento base:** 35 (I) · 120 (II) · 260 (⭐) · 450 (III), +4 % por cada tecnología que ya tengas.
 - **Turnos mínimos:** 3 · 6 · 10 · 12.
 - **Recursos:** desde el Tier II.
-- Se ajustará en la fase 6 con el conocimiento real que dé una partida.
+- **Comprobado en la fase 6:** con una curva de 6 → 46 de conocimiento por turno, 4 de Tier I hacia el turno 21, la primera Piedra Angular hacia el 70 y el primer Tier III hacia el 100 si te centras en una rama; en 250 turnos, unas 30 de las 40. Se deja el +4 %. Las colonias dan +1 de conocimiento cada una.
 
 ## 8. Lo que hay que cuidar
 

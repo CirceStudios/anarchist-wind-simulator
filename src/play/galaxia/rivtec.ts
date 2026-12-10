@@ -7,15 +7,18 @@ import { LEADER, RIVALS, type Rival } from './diplomacia';
 import { emp } from './empireo';
 import { L as Lx } from '../../i18n';
 
-export type TecId = 'logistica' | 'astilleros' | 'administracion' | 'contraespionaje' | 'redes' | 'fortalezas' | 'legiones';
-export const TEC: Record<TecId, { sign: string; text: string; minLvl: number; turns: number }> = {
-  logistica: { sign: '📦', text: Lx('la producción de los sistemas alejados no espera convoy hasta 5 saltos del astillero (antes 3)', 'production from distant systems does not wait for a convoy up to 5 jumps from the shipyard (was 3)'), minLvl: 0, turns: 3 },
-  astilleros: { sign: '🏗', text: Lx('sus naves nuevas y refuerzos cuestan un 20 % menos', 'its new ships and reinforcements cost 20 % less'), minLvl: 0, turns: 3 },
-  administracion: { sign: '🏛', text: Lx('+0,5 de lealtad por turno en todos sus sistemas', '+0.5 loyalty per turn in all its systems'), minLvl: 0, turns: 3 },
-  contraespionaje: { sign: '🛡', text: Lx('tus espías tienen un 15 % menos de éxito en su territorio y caen más a menudo', 'your spies have 15 % less success in its territory and are caught more often'), minLvl: 1, turns: 4 },
-  redes: { sign: '🕸', text: Lx('sus espías aciertan un 15 % más y pueden mantener uno más', 'its spies succeed 15 % more often and can keep one more'), minLvl: 1, turns: 4 },
-  fortalezas: { sign: '🧱', text: Lx('cada recluta de guarnición da +2 en lugar de +1', 'each garrison recruit gives +2 instead of +1'), minLvl: 1, turns: 4 },
-  legiones: { sign: '🪖', text: Lx('sus legiones nacen con un 30 % más de poder', 'its legions are born with 30 % more power'), minLvl: 1, turns: 5 },
+export type TecId = 'logistica' | 'astilleros' | 'administracion' | 'contraespionaje' | 'redes' | 'fortalezas' | 'legiones' | 'armada' | 'baluarte';
+export const TEC: Record<TecId, { sign: string; text: string; minLvl: number; turns: number; tier: 1 | 2 | 3 }> = {
+  logistica: { sign: '📦', text: Lx('la producción de los sistemas alejados no espera convoy hasta 5 saltos del astillero (antes 3)', 'production from distant systems does not wait for a convoy up to 5 jumps from the shipyard (was 3)'), minLvl: 0, turns: 6, tier: 1 },
+  astilleros: { sign: '🏗', text: Lx('sus naves nuevas y refuerzos cuestan un 20 % menos', 'its new ships and reinforcements cost 20 % less'), minLvl: 0, turns: 6, tier: 1 },
+  administracion: { sign: '🏛', text: Lx('+0,5 de lealtad por turno en todos sus sistemas', '+0.5 loyalty per turn in all its systems'), minLvl: 0, turns: 6, tier: 1 },
+  contraespionaje: { sign: '🛡', text: Lx('tus espías tienen un 15 % menos de éxito en su territorio y caen más a menudo', 'your spies have 15 % less success in its territory and are caught more often'), minLvl: 1, turns: 10, tier: 2 },
+  redes: { sign: '🕸', text: Lx('sus espías aciertan un 15 % más y pueden mantener uno más', 'its spies succeed 15 % more often and can keep one more'), minLvl: 1, turns: 10, tier: 2 },
+  fortalezas: { sign: '🧱', text: Lx('cada recluta de guarnición da +2 en lugar de +1', 'each garrison recruit gives +2 instead of +1'), minLvl: 1, turns: 10, tier: 2 },
+  legiones: { sign: '🪖', text: Lx('sus legiones nacen con un 30 % más de poder', 'its legions are born with 30 % more power'), minLvl: 1, turns: 11, tier: 2 },
+  // Tier III (Turbotecnología): hace falta haber terminado 2 proyectos de Tier II y nivel tecnológico 2
+  armada: { sign: '🛳', text: Lx('sus flotas pelean como si tuvieran un nivel tecnológico más en combate naval', 'its fleets fight as if one tech level higher in naval combat'), minLvl: 2, turns: 16, tier: 3 },
+  baluarte: { sign: '🏰', text: Lx('sus guarniciones llegan hasta 10 y cada recluta da +1 más', 'its garrisons reach up to 10 and each recruit gives +1 more'), minLvl: 2, turns: 16, tier: 3 },
 };
 export const TEC_ORDER = Object.keys(TEC) as TecId[];
 export const TEC_NAME: Record<Rival, Record<TecId, string>> = {
@@ -27,6 +30,8 @@ export const TEC_NAME: Record<Rival, Record<TecId, string>> = {
     redes: Lx('Agentes del Officio Assassinorum', 'Officio Assassinorum Agents'),
     fortalezas: Lx('Plantillas STC de bastiones', 'STC Bastion Templates'),
     legiones: Lx('Diezmo de regimientos', 'Regimental Tithe'),
+    armada: Lx('Flota de Batalla del Segmentum', 'Segmentum Battlefleet'),
+    baluarte: Lx('Mundos Fortaleza', 'Fortress Worlds'),
   },
   tau: {
     logistica: Lx('Red de transporte de la casta del Aire', 'Air Caste Transport Network'),
@@ -36,6 +41,8 @@ export const TEC_NAME: Record<Rival, Record<TecId, string>> = {
     redes: Lx('Infiltradores de la casta del Agua', 'Water Caste Infiltrators'),
     fortalezas: Lx('Bastiones de campo modulares', 'Modular Field Bastions'),
     legiones: Lx('Cadres de exploradores y crisis', 'Pathfinder and Crisis Cadres'),
+    armada: Lx('Contingente Kor’vattra', 'Kor’vattra Contingent'),
+    baluarte: Lx('Cúpulas de defensa Tidewall', 'Tidewall Defense Domes'),
   },
   orkos: {
     logistica: Lx('Kamionez de chatarra', 'Scrap Trukks'),
@@ -45,6 +52,8 @@ export const TEC_NAME: Record<Rival, Record<TecId, string>> = {
     redes: 'Kommandoz zigilozoz',
     fortalezas: Lx('Fuertez de chatarra', 'Scrap Forts'),
     legiones: Lx('¡Máz chikoz pal ¡Waaagh!!', 'More boyz for da Waaagh!!'),
+    armada: Lx('Kroozer de guerra gordo', 'Big Kill Kroozer'),
+    baluarte: Lx('Fortaleza de chatarra gigante', 'Giant Scrap Fortress'),
   },
 };
 /** Lo que más le tira a cada facción (suma al interés del Consejo). */
@@ -67,9 +76,20 @@ export const hasTec = (g: GState, f: string, id: TecId) => (RIVALS as string[]).
 /** Saltos desde el astillero a partir de los cuales la producción espera convoy. */
 export const remoteHops = (g: GState, f: Rival) => (hasTec(g, f, 'logistica') ? 5 : 3);
 export const shipMult = (g: GState, f: Rival) => (hasTec(g, f, 'astilleros') ? 0.8 : 1);
-export const garrisonStep = (g: GState, f: Rival) => (hasTec(g, f, 'fortalezas') ? 2 : 1);
+export const garrisonStep = (g: GState, f: Rival) => (hasTec(g, f, 'fortalezas') ? 2 : 1) + (hasTec(g, f, 'baluarte') ? 1 : 0);
+/** Guarnición máxima de sus sistemas (10 con Baluarte). */
+export const garrisonMax = (g: GState, f: string) => (hasTec(g, f, 'baluarte') ? 10 : 8);
+/** Nivel extra en combate naval (Armada, Tier III). */
+export const navalEdge = (g: GState, f: string) => (hasTec(g, f, 'armada') ? 1 : 0);
+/** ¿Puede empezar ese proyecto? Como el tuyo: Tier II pide 2 de Tier I; Tier III, 2 de Tier II. */
+export const tecOpen = (g: GState, f: Rival, id: TecId) => {
+  const done = rtec(g)[f].done;
+  const lvl = emp(g).foe[f] ?? 0;
+  const t = TEC[id].tier;
+  return lvl >= TEC[id].minLvl && (t === 1 || done.filter((x) => TEC[x].tier === t - 1).length >= 2);
+};
 /** Coste del siguiente proyecto (en unidades × ECO). */
-export const tecCost = (g: GState, f: Rival) => 20 + 10 * rtec(g)[f].done.length;
+export const tecCost = (g: GState, f: Rival, id?: TecId) => (20 + 10 * rtec(g)[f].done.length) * (id ? TEC[id].tier : 1);
 
 export interface TecAct {
   id: string;
@@ -83,14 +103,12 @@ export interface TecAct {
 export function tecMenu(g: GState, f: Rival, t: { ambicion: number; paranoia: number }): TecAct[] {
   const s = rtec(g)[f];
   if (s.prog) return [];
-  const lvl = emp(g).foe[f] ?? 0;
-  const u = tecCost(g, f);
-  return TEC_ORDER.filter((id) => !s.done.includes(id) && lvl >= TEC[id].minLvl).map((id) => ({
+  return TEC_ORDER.filter((id) => !s.done.includes(id) && tecOpen(g, f, id)).map((id) => ({
     id: `tecno:${id}`,
     kind: 'tecno' as const,
     arg: id,
-    u,
-    text: `investigar «${TEC_NAME[f][id]}» (${TEC[id].turns} turnos): ${TEC[id].text}`,
+    u: tecCost(g, f, id),
+    text: `investigar «${TEC_NAME[f][id]}» (Tier ${['I', 'II', 'III'][TEC[id].tier - 1]}, ${TEC[id].turns} turnos): ${TEC[id].text}`,
     score: 0.9 + t.ambicion / 50 + (TASTE[f][id] ?? 0) + (id === 'contraespionaje' || id === 'fortalezas' ? t.paranoia / 80 : 0),
   }));
 }

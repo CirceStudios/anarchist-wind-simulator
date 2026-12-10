@@ -1660,7 +1660,26 @@ export const UNLOCKED_BY: Record<string, string> = Object.fromEntries(BASE_TECHS
 /** ¿Está disponible este elemento del juego? (Lo que no pide tecnología, siempre.) */
 export function unlocked(g: GState | null, key: string): boolean {
   const id = UNLOCKED_BY[key];
-  return !id || (!!g && techsOf(g).includes(id));
+  return !id || (!!g && (techsOf(g).includes(id) || extraUnlocks(g).includes(key)));
+}
+/**
+ * Rutas alternativas (lista cerrada, Turbotecnología fase 6): una tecnología forjada e investigada que abre un elemento,
+ * o una Revelación del Empíreo que lo regala.
+ */
+export function extraUnlocks(g: GState): string[] {
+  const e = (g as GState & { emp?: { techs: string[]; unique?: { elemento?: string }[] }; tec?: { custom: TechDef[] } }).emp;
+  const out: string[] = [];
+  for (const u of e?.unique ?? []) if (u.elemento) out.push(u.elemento);
+  const own = e?.techs ?? [];
+  for (const t of (g as GState & { tec?: { custom: TechDef[] } }).tec?.custom ?? []) if (own.includes(t.id)) out.push(...(t.unlocks ?? []));
+  return out;
+}
+/** Elementos aún bloqueados que DeepSeek puede ofrecer (la lista cerrada): de una rama (o todas) y hasta un tier. */
+export function lockedElements(g: GState, maxTier: number, rama?: Rama): string[] {
+  return Object.keys(UNLOCKED_BY).filter((k) => {
+    const t = unlockTech(k)!;
+    return !unlocked(g, k) && t.tier <= maxTier && !t.key && (!rama || t.rama === rama);
+  });
 }
 /** La tecnología que hay que investigar para un elemento bloqueado (para el «🔒 Investiga…»). */
 export const unlockTech = (key: string) => (UNLOCKED_BY[key] ? BASE_TECHS.find((t) => t.id === UNLOCKED_BY[key]) : undefined);
@@ -2042,7 +2061,14 @@ export function validateTech(raw: unknown, g: GState | null = gstate()): Validat
       ...(tactico ? { tactico } : {}),
     });
   }
-  if (!efectos.length && !usos.length) errors.push(L('Utilidad garantizada: necesita al menos un efecto estadístico real o un desbloqueo utilizable.', 'Guaranteed utility: requires at least one real stat effect or usable unlock.'));
+  // 🔓 elemento de la lista cerrada (Turbotecnología): solo uno bloqueado de su rama y de su tier o menor
+  let unlocks: string[] | undefined;
+  if (r.desbloquea) {
+    const k = String(r.desbloquea);
+    if (g && lockedElements(g, tier, rama).includes(k)) unlocks = [k];
+    else fixes.push(L(`desbloquea «${k}» descartado: no está en la lista cerrada de su rama y tier`, `unlock “${k}” discarded: not in the closed list for its branch and tier`));
+  }
+  if (!efectos.length && !usos.length && !unlocks) errors.push(L('Utilidad garantizada: necesita al menos un efecto estadístico real o un desbloqueo utilizable.', 'Guaranteed utility: requires at least one real stat effect or usable unlock.'));
   // coste y turnos
   const ct = (r.coste_y_turnos ?? {}) as Record<string, unknown>;
   const recursos: Bag = {};
@@ -2060,7 +2086,7 @@ export function validateTech(raw: unknown, g: GState | null = gstate()): Validat
   const turnos = Math.max(1, Math.min(2 + tier, Math.round(num(ct.turnos_base)) || tier));
   const narr = { titulo: titulo || id, lema: clip(nar.lema, 80), descripcion: clip(nar.descripcion_oscura ?? nar.descripcion, 400) };
   if (errors.length) return { ok: false, errors, fixes };
-  const base = { id, rama, tier, unica: false, prereq, efectos, sinergias, usos, coste: { conocimiento: TT_KNOW[tier as 1 | 2 | 3], recursos, turnos }, narr, origen: 'deepseek' as const };
+  const base = { id, rama, tier, unica: false, prereq, efectos, sinergias, usos, ...(unlocks ? { unlocks } : {}), coste: { conocimiento: TT_KNOW[tier as 1 | 2 | 3], recursos, turnos }, narr, origen: 'deepseek' as const };
   return { ok: true, def: { ...base, branch: rama, name: narr.titulo, text: describe(base), cost: base.coste.conocimiento }, errors, fixes };
 }
 
@@ -2074,16 +2100,18 @@ export const FORGE_SYSTEM = () =>
  "sinergias_activadas": [{"fuente_stat", "stat_objetivo", "factor_mult" (per 1% of source, e.g. 1.02), "condicion": "siempre"|"ruta_activa"|"sector_con_politica"|"colonia"}],
  "desbloqueos_uso": [{"tipo": "politica"|"mejora"|"herramienta"|"arma", "id_objeto", "nombre", "descripcion", "efectos": [{"stat","valor"}], "coste_x100": {resource: number}}],
  "coste_y_turnos": {"recursos_x100": {resource: number}, "turnos_base": number},
- "semilla_narrativa": {"titulo", "lema", "descripcion_oscura" (2 sentences, grimdark, anarchist, fit for reading aloud)}}
-Rules: use ONLY the stats from the provided catalog; every tech must have at least one real effect or usable unlock; a policy must always include a negative drawback; no real-world names; do not repeat existing technologies.`
+ "semilla_narrativa": {"titulo", "lema", "descripcion_oscura" (2 sentences, grimdark, anarchist, fit for reading aloud)},
+ "desbloquea": optional, ONE key from "elementos_desbloqueables" (a game element this tech opens: buildings, ships, actions…) or omit it}
+Rules: "desbloquea" may only be a key from the provided closed list; a tech that opens an element can carry smaller stat effects; use ONLY the stats from the provided catalog; every tech must have at least one real effect or usable unlock; a policy must always include a negative drawback; no real-world names; do not repeat existing technologies.`
     : `Eres la FRAGUA DEL REY ANARQUISTA: forjas tecnologías nuevas para The Anarchist Wind, una legión de Marines del Caos anarquistas (Warhammer 40.000). Devuelves SOLO un objeto JSON con la plantilla canónica, en español y con estas claves exactas:
 {"id_tec": snake_case, "rama": la pedida, "tier": el pedido, "es_unica": false, "prerrequisitos": [id_tec existentes de tier menor],
  "efectos_estadisticos": [{"stat", "valor" (puntos porcentuales, normalmente +2 a +6), "modo": "aditivo"|"multiplicativo"}],
  "sinergias_activadas": [{"fuente_stat", "stat_objetivo", "factor_mult" (por cada 1 % de la fuente, p. ej. 1.02), "condicion": "siempre"|"ruta_activa"|"sector_con_politica"|"colonia"}],
  "desbloqueos_uso": [{"tipo": "politica"|"mejora"|"herramienta"|"arma", "id_objeto", "nombre", "descripcion", "efectos": [{"stat","valor"}], "coste_x100": {recurso: número}}],
  "coste_y_turnos": {"recursos_x100": {recurso: número}, "turnos_base": número},
- "semilla_narrativa": {"titulo", "lema", "descripcion_oscura" (2 frases, grimdark, anarquista, apta para leer en voz alta)}}
-Reglas: usa SOLO las estadísticas del catálogo que te pasan; cada tecnología debe tener al menos un efecto real o un desbloqueo utilizable; una política siempre tiene una contrapartida negativa; sin nombres reales; no repitas tecnologías existentes.`;
+ "semilla_narrativa": {"titulo", "lema", "descripcion_oscura" (2 frases, grimdark, anarquista, apta para leer en voz alta)},
+ "desbloquea": opcional, UNA clave de "elementos_desbloqueables" (un elemento del juego que abre: edificios, naves, acciones…) u omítelo}
+Reglas: "desbloquea" solo puede ser una clave de la lista cerrada que te pasan; una tecnología que abre un elemento puede llevar efectos estadísticos menores; usa SOLO las estadísticas del catálogo que te pasan; cada tecnología debe tener al menos un efecto real o un desbloqueo utilizable; una política siempre tiene una contrapartida negativa; sin nombres reales; no repitas tecnologías existentes.`;
 export function forgeRequest(g: GState, rama: Rama, tier: number, intent: string) {
   return {
     rama,
@@ -2092,6 +2120,8 @@ export function forgeRequest(g: GState, rama: Rama, tier: number, intent: string
     limites: { maximo_por_efecto: TIER_CAP[tier], suma_maxima: TIER_SUM[tier], factor_sinergia_max: 1 + SYN_FACTOR_MAX, recursos_x100_max: TIER_RES[tier] / ECO, turnos_max: 2 + tier },
     estadisticas: Object.fromEntries(STAT_IDS.map((s) => [s, `${STATS[s].name}: ${STATS[s].text}${STATS[s].less ? L(' (valor positivo = más barato)', ' (positive value = cheaper)') : ''}`])),
     recursos: GRES.filter((k) => k !== 'oro'),
+    // lista cerrada: el único elemento nuevo que puede abrir (opcional, en "desbloquea")
+    elementos_desbloqueables: Object.fromEntries(lockedElements(g, tier, rama).map((k) => [k, ELEMENTS[k]?.name ?? k])),
     tecnologias_existentes: allTechs(g).map((t) => ({ id_tec: t.id, rama: t.rama, tier: t.tier, titulo: t.name, investigada: techsOf(g).includes(t.id) })),
   };
 }
@@ -2180,6 +2210,8 @@ export function localForge(g: GState, rama: Rama, tier: number): Record<string, 
     efectos_estadisticos: [{ stat: s1, valor: Math.max(2, v - 1), modo: 'aditivo' }],
     sinergias_activadas: [],
     desbloqueos_uso: usos,
+    // la fragua local también abre, a veces, un elemento de la lista cerrada
+    ...((lk) => (lk.length && rnd() < 0.5 ? { desbloquea: lk[Math.floor(rnd() * lk.length)] } : {}))(lockedElements(g, tier, rama)),
     coste_y_turnos: { recursos_x100: tier >= 2 ? { ceramita: tier * 5 } : {}, turnos_base: tier },
     semilla_narrativa: {
       titulo,

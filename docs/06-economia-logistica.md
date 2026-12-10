@@ -26,7 +26,13 @@ una guerra estelar. Los números grandes se muestran legibles: 12.500 · 1,2 M.
 Cada cuerpo celeste admite instalaciones según su tipo y sus recursos. Todas cuestan recursos y **mano de obra**
 (trabajadores asignados que salen de las colonias y de los voluntarios a la causa anarquista).
 
-- **Población:** Colonia.
+- **Población:** Colonia (nivel 3 solo con la Piedra Angular Colmenas sin Amo; cada colonia da +1 de conocimiento) y
+  🏙 Arcología (Arcologías, Industria II: ocupa 1 casilla y abre 3, una por mundo).
+- **🌱 Pedir colonia desde el planeta** (`colonos.ts`): en un mundo habitable de un sistema libre ya sondeado (y a un
+  salto de uno tuyo), «Pedir colonia aquí» encarga una nave colonia en el astillero que antes llegue (espera de la
+  cola + grada + viaje, `colonyPlans`) y avisa de los turnos. Al botarse zarpa sola (`Build.dest` → `Fleet.colon`) y
+  funda la colonia en ese planeta al llegar, en cuanto haya mano de obra y suministros. Moverla a mano cancela la
+  misión.
 - **Extracción:** Prospección y perforación, Granjas hidropónicas, Extractor de agua, Mina, Mina de oro, Mina de
   diamantes, Cosechadora de gas.
 - **Industria:** Fundición, Estación reactivada, Planta de procesado de alimentos, Fábrica de bienes de consumo,

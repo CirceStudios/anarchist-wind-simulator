@@ -16,6 +16,7 @@
 | Destructor | Combate | 2 | Línea |
 | Fragata | Combate | 3 | Con cazas y bombarderos |
 | Fortaleza móvil | Combate | 3 | Insignia, puede llevar la Bomba de Vacío |
+| 🛳 Acorazado de la Anarquía | Combate | 3 | Uno por imperio (Flota III); +1 de veteranía a la flota que lo lleva |
 
 Cada nave tiene coste, mano de obra, turnos de construcción, bodega, tropas, armada (escolta) y velocidad. Los
 astilleros se construyen en mundos forja, volcánicos, mineros o asteroides ricos.
@@ -39,6 +40,15 @@ abarata un 8 % por nivel, y 🔧 Mantenimiento Comunal baja el mantenimiento de 
 - **✦ Expediciones** (`galaxia/expediciones.ts`): uno de cada ~9 sistemas esconde un lugar especial fijo para la semilla (pecio, bóveda xenos, faro del Mechanicus, colmena caída, singularidad, nave fantasma, estación abandonada, mundo tumba, jardín perdido, ojo de tormenta), marcado en el mapa con ✦ en cuanto está explorado. Algunos piden escolta o escuadras. Con una nave científica allí, se abre la expedición: DeepSeek escribe la situación y 2–3 decisiones, cada una con riesgo (hasta 60 %), recompensa si sale bien y coste si sale mal (puede perderse la científica). La riqueza del lugar (modesta, notable o legendaria) escala las recompensas; lo raro tiene un tercio de tope. Si DeepSeek no contesta, hay una de reserva que también cambia según el lugar. Una vez por sistema.
 - **⚓ Combate naval a mano:** en la ficha de una flota con naves de guerra, junto a «🪝 Abordar» (que es una batalla terrestre dentro de la nave, sin combate espacial), el botón «⚓ Combate naval contra…» libra la batalla en el acto y la abre en el radar. Una vez por flota y turno; si no lo usas, al acabar el turno se libra igual.
 - **Convoyes a los aliados** (`galaxia/comercio.ts`, `ComercioAliado.tsx`): con «📦 Convoy», elige un sector tuyo y después un sistema aliado (la Llama Negra o un rival con tratado de comercio o alianza). Se abre una negociación: el aliado propone qué le llevas (lo que a tu sector le sobra de lo que necesita) y qué te trae (lo que le sobra a él y a ti te falta), con una proporción que depende de su simpatía. Puedes proponerlo tal cual, pedir un 20 % más (solo lo acepta con simpatía 65+; si no, −2) o ser generoso (−15 %, +4 de simpatía). Hasta que lo apruebe, el convoy espera. Después comercia solo, recalculando cada viaje; cada entrega suma +1 de simpatía. Si el sistema cambia de manos o se rompe el tratado, el convoy se detiene. Lo que piden y dan: Llama Negra (pide alimentos, agua, bienes, diamantes; da armas, explosivos, materia, ceramita), Imperio (pide diamantes, materia, bienes, agua; da ceramita, armas, alimentos), t'au (pide ceramita, alimentos, agua; da materia, diamantes, bienes), orkos (piden alimentos, agua, bienes; dan armas, explosivos, ceramita).
+- **Elementos de la Turbotecnología en la ficha de la flota:** «➕ 3ª parada» (convoy circular a → b → c → a, Bodegas
+  Reforzadas), «☄ Bombardear» (Bombardeo Orbital: −1 de guarnición por turno sobre un sistema enemigo o un nido, con la
+  órbita dominada y Armada 4+; nunca baja de 1 y, contra una facción, +1 Amenaza por turno), «👻 Velo del Rey» (una
+  sola flota no levanta alarma), «🌌 Puerta Disforme» (salto instantáneo entre sistemas tuyos con laboratorio, recarga
+  5 turnos), el aviso del 🔧 muelle móvil (Flota Mercante Libre: sus cargueros reparan +15 %/turno por 100 de ceramita)
+  y el de 🤫 convoy sin alarma (Hipervías Mayores). Con Bodegas Reforzadas el comercio con aliados puede ser un 🤝
+  tratado permanente (Carta de Autonomía): firmado sin negociar y +2 % por viaje hasta +15 %.
+- **Expediciones con Turbotecnología:** ✦ Espíritus Cartógrafos añade una decisión más (3–4 a DeepSeek; en la de
+  reserva, una casi segura) y 🌟 el Coro del Empíreo sube un grado la riqueza de cada lugar.
 - En el mapa de campaña cada flota tuya lleva un distintivo: ⚔ (rojo) si lleva naves de guerra, 📦 (dorado) si es civil.
 
 ## 7.3 Combate naval «radar» (`galaxia/naval.ts`, `NavalViewer.tsx`, `OrdenesNaval.tsx`)

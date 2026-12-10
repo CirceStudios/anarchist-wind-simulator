@@ -38,6 +38,7 @@ import {
   RAMAS,
   STAT_IDS,
   STATS,
+  ELEMENTS,
   statPct,
   synText,
   tec,
@@ -100,7 +101,7 @@ export default function EmpireoPanel({ g, onClose, onNotes, focus }: { g: GState
     setMsg(L('El Empíreo se agita… (DeepSeek)', 'The Empyrean stirs… (DeepSeek)'));
     const u = await reveal(galaxySnapshot());
     setBusy(null);
-    setMsg(typeof u === 'string' ? u : `✨ ${u.name}: ${UEFFECT[u.effect].text(u.value)}.`);
+    setMsg(typeof u === 'string' ? u : `✨ ${u.name}: ${UEFFECT[u.effect].text(u.value)}.${u.elemento && ELEMENTS[u.elemento] ? ` ${L('Desbloquea', 'Unlocks')} ${ELEMENTS[u.elemento].sign} ${ELEMENTS[u.elemento].name}.` : ''}`);
     refresh();
   };
   const doInvestigate = async (id: string) => {
@@ -121,7 +122,7 @@ export default function EmpireoPanel({ g, onClose, onNotes, focus }: { g: GState
             <b className="text-violet-200">{e.research}</b> {L('de conocimiento', 'research')} · +{src.total}/{L('turno', 'turn')}
             <span className="text-slate-500">
               {' '}
-              ({L('laboratorios', 'labs')} {src.labs} · {L('naves científicas', 'science ships')} {src.ships})
+              ({L('laboratorios', 'labs')} {src.labs} · {L('colonias', 'colonies')} {src.cols} · {L('naves científicas', 'science ships')} {src.ships})
             </span>
           </div>
           <button onClick={onClose} className="ml-auto rounded px-2 py-0.5 text-slate-400 hover:bg-white/10">
@@ -238,7 +239,8 @@ export default function EmpireoPanel({ g, onClose, onNotes, focus }: { g: GState
                   <div className="font-display text-[14px] font-bold text-fuchsia-200">✨ {u.name}</div>
                   <div className="mt-1 italic text-slate-300">{u.text}</div>
                   <div className="mt-1 text-emerald-300">
-                    {UEFFECT[u.effect].text(u.value)} <span className="text-slate-500">· {L(`revelada en el turno ${u.turn}`, `revealed on turn ${u.turn}`)}</span>
+                    {UEFFECT[u.effect].text(u.value)}
+                    {u.elemento && ELEMENTS[u.elemento] && <span className="text-emerald-300"> · 🔓 {ELEMENTS[u.elemento].sign} {ELEMENTS[u.elemento].name}</span>} <span className="text-slate-500">· {L(`revelada en el turno ${u.turn}`, `revealed on turn ${u.turn}`)}</span>
                   </div>
                 </div>
               ))}
@@ -580,8 +582,8 @@ function FraguaTab({ g, setMsg, refresh, onNotes }: { g: GState; setMsg: (m: str
     <div className="space-y-3 text-[12px]" data-tour="fragua">
       <div className="text-slate-300">
         {L(
-          `DeepSeek forja tecnologías nuevas rellenando la plantilla del Tratado. Antes de entrar en el árbol pasan por el validador: efectos de como mucho ${TIER_CAP[tier]} % y ${TIER_SUM[tier]} % en total en tier ${tier}, prerrequisitos que existan y sin ciclos, estadísticas reales, sinergias de ×1,03 como mucho y al menos un efecto o desbloqueo útil. Si DeepSeek no responde, forja la fragua local.`,
-          `DeepSeek forges new technologies by filling the Treatise template. Before entering the tree they pass the validator: effects capped at ${TIER_CAP[tier]}% and ${TIER_SUM[tier]}% total at tier ${tier}, existing prerequisites with no cycles, real stats, synergies of at most ×1.03, and at least one useful effect or unlock. If DeepSeek does not respond, the local forge creates one.`,
+          `DeepSeek forja tecnologías nuevas rellenando una plantilla. Puede abrir un elemento bloqueado de su rama y de su tier o menor, siempre de una lista cerrada: otra ruta hacia él. Antes de entrar en el árbol pasan por el validador: efectos de como mucho ${TIER_CAP[tier]} % y ${TIER_SUM[tier]} % en total en tier ${tier}, prerrequisitos que existan y sin ciclos, estadísticas reales, sinergias de ×1,03 como mucho y al menos un efecto o desbloqueo útil. Si DeepSeek no responde, forja la fragua local.`,
+          `DeepSeek forges new technologies by filling a template. It can open a locked element of its branch at its tier or lower, always from a closed list: another route to it. Before entering the tree they pass the validator: effects capped at ${TIER_CAP[tier]}% and ${TIER_SUM[tier]}% total at tier ${tier}, existing prerequisites with no cycles, real stats, synergies of at most ×1.03, and at least one useful effect or unlock. If DeepSeek does not respond, the local forge creates one.`,
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2">

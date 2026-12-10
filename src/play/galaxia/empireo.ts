@@ -27,6 +27,10 @@ import {
   isEquipped,
   lessMult,
   localForge,
+  lockedElements,
+  ELEMENTS,
+  unlocked,
+  unlockTech,
   RAMAS,
   setPolicy,
   statMult,
@@ -70,6 +74,7 @@ export interface Unique {
   effect: UEffect;
   value: number;
   turn: number;
+  elemento?: string; // 🔓 elemento del juego que regala (lista cerrada, Turbotecnología)
 }
 export interface MinorGod {
   id: string;
@@ -191,9 +196,10 @@ export const foeLevel = (fac: string, g: GState | null = gstate()) => (g && (fac
 // ───────── conocimiento ─────────
 const PHEN_K: Record<Phenomenon, number> = { grieta: 3, veta: 2, ruina: 2.5, nebulosa: 1.5, pecio: 2 };
 /** Fuentes de conocimiento por turno. */
-export function researchSources(g: GState): { labs: number; ships: number; total: number } {
+export function researchSources(g: GState): { labs: number; ships: number; cols: number; total: number } {
   const gal = galaxy(g);
   let labs = 0;
+  let cols = 0; // 🏘 cada colonia aporta 1 de conocimiento (escuelas libres, Turbotecnología)
   const net = network(g);
   const goldOk = (g.res.oro ?? 0) > 0;
   const goodsOk = (g.res.bienes ?? 0) > 0;
@@ -208,6 +214,7 @@ export function researchSources(g: GState): { labs: number; ships: number; total
         // el centro rinde según lo que le llega: fuera de la red, o sin oro o sin bienes, mucho menos
         if (i.k === 'centro') sys += i.lvl * 4 * (net.has(s.id) ? 1 : 0.4) * (goldOk ? 1 : 0.5) * (goodsOk ? 1 : 0.6);
         if (i.k === 'biblioteca') ((sys += i.lvl * 2), (libs += i.lvl));
+        if (i.k === 'colonia') cols += 1;
       }
     labs += sys * (1 + Math.min(0.75, 0.25 * libs)) * budgetMult(g, 'ciencia');
   }
@@ -221,7 +228,7 @@ export function researchSources(g: GState): { labs: number; ships: number; total
   }
   const mult = statMult(g, 'conocimiento') + uniq('conocimiento', g) / 100;
   const tz = tzeentchResearch(g);
-  return { labs: Math.round(labs + tz), ships: Math.round(ships), total: Math.round((labs + tz + ships) * mult) };
+  return { labs: Math.round(labs + tz), ships: Math.round(ships), cols, total: Math.round((labs + tz + ships + cols) * mult) };
 }
 
 /** Puntos que cuesta una investigación: crece con cada tecnología que ya tienes. */
@@ -440,10 +447,10 @@ const num = (v: unknown, lo: number, hi: number) => Math.max(lo, Math.min(hi, Ma
 
 const uniqueSystem = () =>
   getLang() === 'en'
-    ? `You are the EMPYREAN, the Warp of Warhammer 40,000, revealing a UNIQUE, unrepeatable technology to The Anarchist Wind, an anarchist Chaos Space Marine warband liberating worlds from the Imperium, T'au, and Orks. Invent an original technology with an evocative name and a short lore blurb (2 sentences) blending arcane science, the Warp, and anarchism. Pick its effect ONLY from this list: produccion, casco, velo, voluntarios, velocidad, conocimiento, tierra, bodega. Consider the crusade state and already-revealed unique technologies (avoid repeating effects if possible). Never use real-world names. Write values in English.
-Reply ONLY with JSON: {"nombre":"...","leyenda":"...","efecto":"one from the list"}`
-    : `Eres el EMPÍREO, la disformidad de Warhammer 40.000, revelando una tecnología ÚNICA e irrepetible a The Anarchist Wind, una legión de Marines del Caos anarquistas que libera mundos del Imperio, los T'au y los orkos. Inventa una tecnología original, con nombre evocador y una leyenda breve (2 frases) que mezcle ciencia arcana, disformidad y anarquismo. Elige su efecto SOLO de esta lista: produccion, casco, velo, voluntarios, velocidad, conocimiento, tierra, bodega. Tenla en cuenta: el estado de la cruzada que te pasan y las tecnologías únicas que ya existen (no repitas efecto si puedes evitarlo). Nunca uses nombres reales. Español.
-Responde SOLO con JSON: {"nombre":"...","leyenda":"...","efecto":"una de la lista"}`;
+    ? `You are the EMPYREAN, the Warp of Warhammer 40,000, revealing a UNIQUE, unrepeatable technology to The Anarchist Wind, an anarchist Chaos Space Marine warband liberating worlds from the Imperium, T'au, and Orks. Invent an original technology with an evocative name and a short lore blurb (2 sentences) blending arcane science, the Warp, and anarchism. Pick its effect ONLY from this list: produccion, casco, velo, voluntarios, velocidad, conocimiento, tierra, bodega. It also opens ONE game element: pick its key ONLY from "elementos_bloqueados" (the one that best fits the lore), or null if the list is empty. Consider the crusade state and already-revealed unique technologies (avoid repeating effects if possible). Never use real-world names. Write values in English.
+Reply ONLY with JSON: {"nombre":"...","leyenda":"...","efecto":"one from the list","elemento":"key from elementos_bloqueados"}`
+    : `Eres el EMPÍREO, la disformidad de Warhammer 40.000, revelando una tecnología ÚNICA e irrepetible a The Anarchist Wind, una legión de Marines del Caos anarquistas que libera mundos del Imperio, los T'au y los orkos. Inventa una tecnología original, con nombre evocador y una leyenda breve (2 frases) que mezcle ciencia arcana, disformidad y anarquismo. Elige su efecto SOLO de esta lista: produccion, casco, velo, voluntarios, velocidad, conocimiento, tierra, bodega. Además abre UN elemento del juego: elige su clave SOLO de "elementos_bloqueados" (el que mejor case con la leyenda), o null si la lista está vacía. Tenla en cuenta: el estado de la cruzada que te pasan y las tecnologías únicas que ya existen (no repitas efecto si puedes evitarlo). Nunca uses nombres reales. Español.
+Responde SOLO con JSON: {"nombre":"...","leyenda":"...","efecto":"una de la lista","elemento":"clave de elementos_bloqueados"}`;
 const fallbackUniques = (): { nombre: string; leyenda: string; efecto: UEffect }[] => [
   { nombre: L('El Telar de las Asambleas', 'The Loom of Assemblies'), leyenda: L('Un cogitador que teje las decisiones de mil comunas en un solo pulso. Nadie manda; todo funciona.', 'A cogitator weaving the decisions of a thousand communes into a single pulse. No one rules; everything works.'), efecto: 'produccion' },
   { nombre: L('Casco de Hueso Cantor', 'Singing-Bone Hull'), leyenda: L('Aleación crecida en la disformidad que se cierra sobre sus heridas entonando himnos prohibidos.', 'Warp-grown alloy that seals over its wounds while chanting forbidden hymns.'), efecto: 'casco' },
@@ -458,15 +465,19 @@ export async function reveal(snapshot: unknown): Promise<Unique | string> {
   if (pendingRevelations(g0) <= 0) return L('No hay revelaciones pendientes.', 'No revelations pending.');
   if (emp(g0).unique.length >= MAX_UNIQUE) return L('El Empíreo ya ha dicho todo lo que tenía que decir.', 'The Empyrean has already spoken all it had to say.');
   const existing = emp(g0).unique.map((u) => ({ nombre: u.name, efecto: u.effect }));
-  const r = await ask(uniqueSystem(), { estado: snapshot, ya_reveladas: existing });
+  const offer = lockedElements(g0, 2);
+  const r = await ask(uniqueSystem(), { estado: snapshot, ya_reveladas: existing, elementos_bloqueados: Object.fromEntries(offer.map((k) => [k, ELEMENTS[k]?.name ?? k])) });
   const g = gstate();
   if (!g || pendingRevelations(g) <= 0) return L('No hay revelaciones pendientes.', 'No revelations pending.');
   const fbs = fallbackUniques();
   const fb = fbs[emp(g).unique.length % fbs.length];
   const eff = (r && (Object.keys(UEFFECT) as UEffect[]).includes(r.efecto as UEffect) ? r.efecto : fb.efecto) as UEffect;
-  const u: Unique = { name: clip(r?.nombre, 60) || fb.nombre, text: clip(r?.leyenda, 300) || fb.leyenda, effect: eff, value: UEFFECT[eff].max, turn: g.turn };
+  // 🔓 el elemento: el que elija DeepSeek si está en la lista cerrada; si no, uno de la lista por la semilla
+  const still = lockedElements(g, 2);
+  const el = still.includes(String(r?.elemento)) ? String(r!.elemento) : still.length ? still[(g.seed + emp(g).unique.length * 7) % still.length] : undefined;
+  const u: Unique = { name: clip(r?.nombre, 60) || fb.nombre, text: clip(r?.leyenda, 300) || fb.leyenda, effect: eff, value: UEFFECT[eff].max, turn: g.turn, ...(el ? { elemento: el } : {}) };
   emp(g).unique.push(u);
-  log(g, 'sistema', L(`✨ Revelación: ${u.name} (${UEFFECT[eff].text(u.value)}).`, `✨ Revelation: ${u.name} (${UEFFECT[eff].text(u.value)}).`));
+  log(g, 'sistema', L(`✨ Revelación: ${u.name} (${UEFFECT[eff].text(u.value)}${el ? ` · desbloquea ${ELEMENTS[el].sign} ${ELEMENTS[el].name}` : ''}).`, `✨ Revelation: ${u.name} (${UEFFECT[eff].text(u.value)}${el ? ` · unlocks ${ELEMENTS[el].sign} ${ELEMENTS[el].name}` : ''}).`));
   save();
   return u;
 }
@@ -605,6 +616,12 @@ export function empSnapshot(g: GState) {
     hallazgos_sin_resolver: e.findings.filter((f) => !f.done).length,
     dioses_menores: Object.entries(e.gods).map(([id, v]) => `${MINOR_GODS.find((x) => x.id === id)?.name}: favor ${v}`),
     nivel_tecnologico_enemigo: e.foe,
+    // Turbotecnología: lo que ya puedes usar, lo que está en cola y lo que recomienda la Cogitadora
+    elementos_desbloqueados: Object.keys(ELEMENTS)
+      .filter((k) => unlockTech(k) && unlocked(g, k))
+      .map((k) => ELEMENTS[k].name),
+    cola: queueOf(g).map((id) => techDef(id, g)?.name ?? id),
+    recomendada: ((r) => (r ? `${techDef(r.id, g)?.name}: ${r.why}` : null))(recommendTech(g)),
   };
 }
 export const shipsWithScience = (g: GState) => fl(g).fleets.filter((f) => (f.ships.cientifica ?? 0) > 0 && shipCount(f));

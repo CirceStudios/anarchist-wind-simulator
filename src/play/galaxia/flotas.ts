@@ -3,6 +3,7 @@
 // rutas. Cada ruta usada sube la Amenaza según su alarma. Los convoyes civiles solo zarpan si su Armada (escolta)
 // iguala el Nivel de Amenaza de la ruta. En la niebla vagan patrullas imperiales, t'au, orkas y piratas: solo las
 // ves con tus sistemas, tus flotas o tus sondas. Si te cazan, batalla naval simulada (naval.ts), que luego puedes ver.
+import { navalEdge } from './rivtec';
 import { getLang, L } from '../../i18n';
 import { afterNaval, fleetTpl, podsOf, sumBags, tplById, tplCost, xenoEdge } from './taller';
 import { civilMult } from './politica';
@@ -1477,7 +1478,7 @@ function navalBattle(g: GState, f: Fleet, name: string, fac: EnemyFac, str: numb
       ...((f.hull ?? 100) < 100 ? { hull: f.hull } : {}),
       ...(xenoEdge(g, fac) * (f.pir?.includes('canones') ? 1.15 : 1) > 1 ? { edge: xenoEdge(g, fac) * (f.pir?.includes('canones') ? 1.15 : 1) } : {}),
     },
-    theirs: { name, fac, hulls: hulls?.length ? [...hulls] : enemyFleet(fac, Math.round(str * swarmMult(fac, g))), lvl: foeLevel(fac, g), doc: docsOf(fac, g), ...(enemyVet(g, fac) ? { rank: enemyVet(g, fac) } : {}) },
+    theirs: { name, fac, hulls: hulls?.length ? [...hulls] : enemyFleet(fac, Math.round(str * swarmMult(fac, g))), lvl: foeLevel(fac, g) + navalEdge(g, fac), doc: docsOf(fac, g), ...(enemyVet(g, fac) ? { rank: enemyVet(g, fac) } : {}) },
   };
   rec.ctx = ctx;
   // se libra en el sistema solar donde está la flota, con sus planetas (si hay defensas orbitales, junto a ellas)

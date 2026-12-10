@@ -23,7 +23,7 @@ import { ag, personaContext, personaOf } from './agentes';
 import { emp } from './empireo';
 import { esp } from './espionaje';
 import { govApply, govIntel, govMenu, govSnapshot, govTurn, lawMult, rivalRebel, type LawId } from './rivgob';
-import { garrisonStep, remoteHops, shipMult, tecApply, tecIntel, tecMenu, tecSnapshot, tecTurn, type TecId } from './rivtec';
+import { garrisonMax, garrisonStep, remoteHops, shipMult, tecApply, tecIntel, tecMenu, tecSnapshot, tecTurn, type TecId } from './rivtec';
 import { spyApply, spyIntel, spyMenu, spySnapshot, spyTurn } from './rivesp';
 import { dipApply, dipIntelAI, dipMenu, dipSnapshotAI, rdipTurn } from './rivdip';
 import { legApply, legIntel, legionUpkeep, legMenu, legSnapshot, legTurn } from './rivleg';
@@ -229,7 +229,7 @@ export function rivalMenu(g: GState, f: Rival): Act[] {
   const add = (a: Omit<Act, 'cost'> & { u?: number }) => out.push({ ...a, cost: costIn(f, a.u ?? ACT[a.kind].units) });
   // guarniciones: fronteras, pasos y la capital primero
   own
-    .filter((x) => garrisonOf(g, x.id) < 8)
+    .filter((x) => garrisonOf(g, x.id) < garrisonMax(g, f))
     .map((x) => {
       const border = nbrs(g, x.id).some((n) => ownerOf(g, n) !== f && ownerOf(g, n) !== 'libre');
       const mine = nbrs(g, x.id).some((n) => ownerOf(g, n) === 'anarquia');
@@ -381,7 +381,7 @@ function apply(g: GState, f: Rival, a: Act, vis: Set<string>, notes: string[]): 
   const seen = !!a.target && vis.has(a.target);
   switch (a.kind) {
     case 'guarnicion':
-      g.garrison[a.target!] = Math.min(8, garrisonOf(g, a.target!) + garrisonStep(g, f));
+      g.garrison[a.target!] = Math.min(garrisonMax(g, f), garrisonOf(g, a.target!) + garrisonStep(g, f));
       return Lx(`${L} refuerza la guarnición de ${gal.byId[a.target!].name}.`, `${L} reinforces the garrison of ${gal.byId[a.target!].name}.`);
     case 'flota': {
       const hulls = [a.cls ?? 0, a.cls ?? 0];

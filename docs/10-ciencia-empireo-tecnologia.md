@@ -15,8 +15,9 @@ La disformidad como ciencia y como tentación.
 
 ## 10.2 Turbotecnología (`galaxia/tecnologia.ts`)
 
-Plan completo en «Diseño/Turbotecnología - Plan.md» (6 fases). **Fases 1–3 hechas:** árbol nuevo, registro de
-desbloqueos y migración; candados, navíos siempre disponibles y proyectos de eficiencia; interfaz nueva.
+Plan completo en «Diseño/Turbotecnología - Plan.md» (6 fases). **Las 6 fases están hechas:** árbol nuevo, registro de
+desbloqueos y migración; candados, navíos siempre disponibles y proyectos de eficiencia; interfaz nueva; los 20
+elementos nuevos (fases 4–5); y ritmo, rivales, lista cerrada de DeepSeek y docs (fase 6).
 - **5 ramas × 3 tiers, 40 tecnologías:** ⚙ Industria, ⚓ Flota, ⚔ Guerra, ⚖ Gobierno y 🔮 Empíreo. Cada rama tiene
   3 de Tier I, 3 de Tier II (una es la **⭐ Piedra Angular**) y 2 de Tier III.
 - **Candado por tiers** (`tierGate`): el Tier II pide 2 del Tier I de su rama; la Piedra Angular, 2 del Tier II; el Tier
@@ -25,8 +26,9 @@ desbloqueos y migración; candados, navíos siempre disponibles y proyectos de e
   tecnología que ya tengas, y turnos mínimos de desarrollo 3 · 6 · 10 · 12. Los tiers altos piden también recursos.
 - **Cada tecnología desbloquea algo** (`unlocks`, claves de `ELEMENTS`): edificios (`inst:`), defensas (`def:`), obras
   (`obra:`), módulos (`mod:`), terraformaciones (`terra:`), megaproyectos (`mega:`), espionaje y elementos nuevos
-  (`nuevo:`, que llegan en las fases 4–5). `unlocked(g, clave)` dice si está disponible (lo que no pide tecnología,
-  siempre) y `unlockTech(clave)` qué tecnología lo abre.
+  (`nuevo:`). `unlocked(g, clave)` dice si está disponible (lo que no pide tecnología, siempre; también si lo abre una
+  tecnología forjada investigada o lo regaló una Revelación, `extraUnlocks`) y `unlockTech(clave)` qué tecnología
+  del árbol lo abre.
 - **Candados** (`lockReason(g, clave)` → «🔒 Investiga «X» (Rama II) en el Empíreo»): `buildBlock` (edificios nuevos;
   ampliar los que ya tienes sigue libre), `defBlock`, `obraBlock` y `modBlock` (el nivel 1). Los menús los muestran
   con 🔒. Libres desde el turno 1: colonia, silo, prospección, granja, agua, mina, oro, laboratorio, centro, fábrica,
@@ -54,7 +56,33 @@ desbloqueos y migración; candados, navíos siempre disponibles y proyectos de e
   está callado».
 - **Candados con enlace** (`Candado.tsx`, `openTech`): el 🔒 de edificios, obras, módulos y defensas abre el Empíreo
   con esa tecnología señalada (evento `aw-tecnologia`, que escucha `Galaxia.tsx`).
-- **Forja con DeepSeek:** sigue igual, con las ramas nuevas y tiers 1–3 (las forjas viejas se traducen).
+- **Elementos nuevos** (dónde vive cada uno):
+  - Industria: 🏙 Arcología (`inst:arcologia`, ocupa 1 casilla y abre 3, `ARCO_SLOTS`; `slotsOf(b, g, sys)`), 🍄 granja
+    de hongos en un inhóspito y 🔬 laboratorio en cualquier colonia (a medio rendimiento sin anomalía) en
+    `buildBlock`/`instOptions`, 🌍 colonia gratis al terminar la Respirabilidad (`megaproyectos.ts`) y 🏘 colonias de
+    nivel 3 solo con la Piedra Angular (las de nivel 2 se quedan en 2).
+  - Flota: 🚚 convoy de 3 paradas (`convoy.c`, `addConvoyStop`; ruta circular), 🪝 abordaje masivo (`f.masivo` →
+    `rec.ours.masivo`: todas las grandes abordan desde el principio y piden un 15 % menos de escuadras), 🔧 muelle
+    móvil (`tallerTurn`: los cargueros reparan +15 %/turno por 100 de ceramita), 🤫 convoyes sin alarma, 🛳
+    Acorazado de la Anarquía (clase `acorazado`, uno por imperio, `acorazados(g)`; +1 de veteranía a su flota).
+  - Guerra: ☄ bombardeo orbital (`bombardeo.ts`), 🏴 guerrilla y ✊ revolución (`insurgencia.ts`, azar propio por
+    semilla), 🎖 legión de élite (`legion.elite`, `setElite`; `XP_MULT` de `veteranos.ts` dobla la experiencia).
+  - Gobierno: 🤝 tratado comercial permanente (`deal.perm`: firmado sin negociar, +2 % por viaje hasta +15 %), 🗡
+    golpe de estado (misión `golpe` de `espionaje.ts`, rango Veterano, solo en sistemas vecinos de los tuyos).
+  - Empíreo: ✦ una opción más en las expediciones y 🌟 riqueza +1 grado (`expediciones.ts`), 👻 flota invisible
+    (`f.velo`, una sola), 🌌 Puerta Disforme (`puerta.ts`: entre sistemas tuyos con laboratorio, recarga 5 turnos).
+- **🏘 Conocimiento de las colonias:** cada colonia da +1 por turno (`researchSources` → `cols`, se ve en el Empíreo).
+- **Ritmo comprobado** (fase 6) con una curva de 6 → 46 de conocimiento por turno: 4 de Tier I hacia el turno 21, la
+  primera Piedra Angular hacia el 70 y el primer Tier III hacia el 100 si te centras en una rama; en 250 turnos caen
+  unas 30 de las 40. Se deja el +4 % por tecnología.
+- **Forja con DeepSeek y lista cerrada:** la petición lleva `elementos_desbloqueables` (los bloqueados de su rama y de
+  su tier o menor, sin Piedras Angulares) y la plantilla admite `"desbloquea"`: el validador solo acepta una clave de
+  esa lista (`lockedElements`) y la tecnología forjada se convierte en otra ruta hacia ese elemento. La fragua local
+  también lo hace a veces.
+- **Revelaciones con elemento:** además de su efecto único, cada Revelación regala un elemento bloqueado de Tier I–II
+  (`Unique.elemento`), el que elija DeepSeek de la lista cerrada o, si no, uno por la semilla.
+- **La Cogitadora** recomienda en sus avisos la ⭐ tecnología de `recommendTech`, y `empSnapshot` les cuenta a Circe y
+  a ella lo desbloqueado, la cola y la recomendada.
 - Las armas tácticas desbloqueadas llegan al tablero a través de `vetFx`.
 - `efectos.ts` registra las fuentes de efectos sin importaciones (rompe ciclos).
 
@@ -64,6 +92,8 @@ desbloqueos y migración; candados, navíos siempre disponibles y proyectos de e
 - **Misiones:** robar tecnología, robar fondos, sublevar el sector, leer los planes del caudillo, seguir el rastro
   pirata.
 - Experiencia por misión. Si las pillan, el caudillo se entera y no lo olvida (rencor).
+- **🗡 Golpe de estado** (Redes Durmientes, Gobierno III): rango Veterano, 4 turnos, 30 % de base; si sale, el sistema
+  rival vecino pasa a ser tuyo; si pillan al espía, el caudillo no lo olvida (−18).
 - La contrainteligencia rival (proyecto `contraespionaje`, capítulo 12) da −15 % de éxito y +15 % de captura.
 - Desde Inteligencia se abre el **Panel de mando rival** y el **expediente** de cada imperio.
 
