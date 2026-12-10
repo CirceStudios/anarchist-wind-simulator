@@ -3,7 +3,6 @@
 import { ALLY_KIND, allyFleets, allyFleetsAt, llamaName } from './galaxia/llama';
 import { getLang, L, useLang } from '../i18n';
 import {
-  autoOk,
   buildRelay,
   DYSON_STAGES,
   dysonBlock,
@@ -44,10 +43,12 @@ import { almasHablan } from './alma/red';
 import { CIRCE } from './alma/fichas';
 import InformeSituacion from './InformeSituacion';
 import ComercioAliado from './ComercioAliado';
+import { CienciaPanel } from './CienciaPanel';
+import { EXP, ex as exS, expOf } from './galaxia/expediciones';
 import { allyName, allyOf, setAllyConvoy } from './galaxia/comercio';
 import { FleetWar, GuarnicionBox, SquadCards, TroopTray, YardTemplates } from './GuerraBits';
 import { ROLE_SIGN, UnitCard, UnitTray } from './UnitCards';
-import { fleetSupp, isSite, knownSite, lg, piracy, SCI_SCAN, SUPP } from './galaxia/logistica';
+import { fleetSupp, isSite, knownSite, lg, piracy, sciScan, SUPP } from './galaxia/logistica';
 import Templo from './Templo';
 import { onTemple, restartCrusade, temple } from './templo';
 import { audience, hitos, hitosCheckNow, markGreeted } from './galaxia/hitos';
@@ -596,6 +597,14 @@ function GalaxyMap({
                 </text>
               ) : null;
             })()}
+            {known && expOf(g, s.id) && !exS(g).done[s.id] && (
+              <g style={{ pointerEvents: 'none' }}>
+                <circle cx={s.x} cy={s.y} r={r + 5 * Math.max(0.6, k)} fill="none" stroke="#fbbf24" strokeOpacity={0.7} strokeDasharray="2 3" strokeWidth={1.2 * k} />
+                <text x={s.x + r + 2} y={s.y - r} fontSize={10 * Math.max(0.6, k)} fill="#fbbf24">
+                  ✦{EXP[expOf(g, s.id)!].sign}
+                </text>
+              </g>
+            )}
             {(labels || own === 'anarquia' || s.capital) && (
               <text
                 x={s.x}
@@ -1821,7 +1830,7 @@ function SystemPanel({
             )}
             {sc !== undefined && (
               <div className="rounded border border-violet-700/40 bg-violet-950/30 px-2 py-1 text-[12px] text-violet-200">
-                🔬 {L('Nave científica sondeando:', 'Science ship scanning:')} {sc}/{SCI_SCAN}
+                🔬 {L('Nave científica sondeando:', 'Science ship scanning:')} {sc}/{sciScan(g)}
               </div>
             )}
           </>
@@ -2015,8 +2024,7 @@ function FleetMega({ g, f }: { g: GState; f: Fleet }) {
   const [msg, setMsg] = useState('');
   const m = mega(g);
   const relays = relayReady(g, f.at) ? readyRelays(g).filter((x) => x !== f.at) : [];
-  const sci = (f.ships.cientifica ?? 0) > 0 && autoOk(g);
-  if (!relays.length && !sci && !m.jumps[f.id]) return null;
+  if (!relays.length && !m.jumps[f.id]) return null;
   return (
     <div className="flex flex-wrap items-center gap-1 text-[11px]">
       {m.jumps[f.id] && (
@@ -2036,15 +2044,6 @@ function FleetMega({ g, f }: { g: GState; f: Fleet }) {
             ⚡ {L('Relé', 'Relay')} → {galaxy(g).byId[r].name}
           </button>
         ))}
-      {sci && (
-        <button
-          onClick={() => setMsg(toggleAuto(f.id) ?? (mega(g).auto.includes(f.id) ? L('🛰 Sondeo automático activado.', '🛰 Auto-survey enabled.') : L('Sondeo automático desactivado.', 'Auto-survey disabled.')))}
-          className={`rounded border px-1.5 py-0.5 ${m.auto.includes(f.id) ? 'border-emerald-500/60 bg-emerald-900/40 text-emerald-100' : 'border-slate-500/50 text-slate-300'}`}
-          title={L('La nave científica va sola al sistema sin prospectar más cercano, lo sondea y sigue', 'Science ship automatically flies to the nearest unsurveyed system, scans it, and continues')}
-        >
-          🛰 {L('Sondeo automático', 'Auto-survey')} {m.auto.includes(f.id) ? 'ON' : 'OFF'}
-        </button>
-      )}
       {msg && <span className="text-sky-200">{msg}</span>}
     </div>
   );
@@ -2563,6 +2562,7 @@ function FleetPanel({
   onBattle: (kind: BKind, patrol?: string) => void;
 }) {
   const gal = galaxy(g);
+  const [, bumpP] = useState(0);
   const [msg, setMsg] = useState('');
   const [pickS, setPickS] = useState<Partial<Record<ShipCls, number>>>({});
   useEffect(() => (setMsg(''), setPickS({})), [f.id]);
@@ -2778,6 +2778,7 @@ function FleetPanel({
         }}
       />
       <FleetPirate g={g} f={f} />
+      <CienciaPanel g={g} f={f} onChange={() => bumpP((x) => x + 1)} />
       <FleetMods g={g} f={f} />
       <OrdenesNaval g={g} f={f} compact />
       <FleetBomb g={g} f={f} />
@@ -3458,6 +3459,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
         return;
       }
       const err = aim.kind === 'move' ? moveFleet(aim.id, id) : setConvoy(aim.id, aim.a!, id);
+      if (!err && aim.kind === 'move' && mega(g).auto.includes(aim.id)) toggleAuto(aim.id); // dirigida a mano: sale del automático
       setAim(null);
       setNotes([
         err ??
@@ -3475,6 +3477,20 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
     }
     // con una flota tuya seleccionada, el clic izquierdo en otro sistema fija el rumbo directamente
     const fsel = fleet ? fleetById(g, fleet) : undefined;
+    // un convoy (o una nave científica en automático) no se desvía por un clic: se abre el sistema; para cambiarle la ruta, ■ Parar o ➤ Mover
+    if (fsel && fsel.at !== id && (fsel.convoy || mega(g).auto.includes(fsel.id))) {
+      setNotes([
+        fsel.convoy
+          ? L(`🔒 ${fsel.name} tiene una ruta de convoy y no se desvía con un clic. Para cambiarla: «■ Parar» o «➤ Mover» en su ficha.`, `🔒 ${fsel.name} runs a convoy route and won't divert on a click. To change it: “■ Stop” or “➤ Move” on its card.`)
+          : L(`🔒 ${fsel.name} va en automático. Para dirigirla tú: apaga «🛰 Automático» o usa «➤ Mover».`, `🔒 ${fsel.name} is on automatic. To steer it yourself: turn off “🛰 Automatic” or use “➤ Move”.`),
+      ]);
+      setFleet(null);
+      setSys(id);
+      setBody(null);
+      setLane(null);
+      setMenu(null);
+      return;
+    }
     if (fsel && fsel.at !== id) {
       const wasConvoy = !!fsel.convoy;
       const err = moveFleet(fsel.id, id);

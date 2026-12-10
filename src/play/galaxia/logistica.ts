@@ -48,6 +48,8 @@ const STUDY_TURNS = 3;
 const WORK_TURNS = 3;
 /** Turnos que tarda una nave científica parada en sondear un sistema (dos naves, la mitad). */
 export const SCI_SCAN = 3;
+/** Turnos·nave para sondear un sistema (Espíritus Cartógrafos lo deja en 2). */
+export const sciScan = (g: GState) => (emp(g).techs.includes('sondeo_automatico') ? 2 : SCI_SCAN);
 
 interface Site {
   kind: SiteKind;
@@ -425,7 +427,7 @@ export function logisticsTurn(g: GState): string[] {
   for (const [sys, x] of Object.entries(sciHere)) {
     if (isSurveyed(g, sys) && (lg(g).found.includes(sys) || !siteOf(g, sys))) continue;
     s.scan[sys] = (s.scan[sys] ?? 0) + x.n;
-    if (s.scan[sys] < SCI_SCAN) continue;
+    if (s.scan[sys] < sciScan(g)) continue;
     delete s.scan[sys];
     reveal(g, sys, x.who, notes);
     if (!isSurveyed(g, sys)) notes.push(L(`🔬 ${x.who} termina de sondear ${name(sys)}.`, `🔬 ${x.who} finishes surveying ${name(sys)}.`));

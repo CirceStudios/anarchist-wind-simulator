@@ -4,7 +4,11 @@ import { L } from '../../i18n';
 import { bagText, galaxy, gstate, log, ownerOf, save, type GRes, type GState } from './estado';
 import { x100 } from './escala';
 import { buildersAt, eco, habitable, inhospito, isSurveyed } from './economia';
-import { armada, findPath, fl, fleetById, SAFE_DANGER, type Fleet } from './flotas';
+import { armada, findPath, fl, fleetById, type Fleet } from './flotas';
+import { atPeace } from './diplomacia';
+import { ex, expOf } from './expediciones';
+import { knownSite, lg, startTask, taskBlock } from './logistica';
+import { emp } from './empireo';
 import { DEF_MAX, gu } from './guerra';
 import { EFFECT_SOURCES } from './efectos';
 import type { Efecto, Stat } from './tecnologia';
@@ -23,6 +27,7 @@ export interface MegaState {
   done: Record<string, TerraKind[]>; // procesos terminados por cuerpo
   body: Record<string, { habit?: number; minerals?: number; water?: number }>; // cambios acumulados en cada cuerpo
   auto: string[]; // flotas científicas con sondeo automático
+  autoSeen?: string[]; // flotas científicas ya vistas (las nuevas empiezan en automático una sola vez)
 }
 export function mega(g: GState): MegaState {
   const e = g as GState & { mega?: MegaState };
@@ -200,22 +205,52 @@ export function startTerra(sys: string, bodyId: string, k: TerraKind): string | 
 }
 
 // ───────── sondeo automático ─────────
-export const autoOk = (g: GState) => hasTech(g, 'sondeo_automatico');
+/** Desde el turno 0: las naves científicas pueden ir solas a donde hacen falta. (La tecnología «Espíritus Cartógrafos» las hace sondear más deprisa.) */
+export const autoOk = (_g: GState) => true;
 export function toggleAuto(fleetId: string): string | null {
   const g = gstate();
   const f = g && fleetById(g, fleetId);
   if (!g || !f) return L('Esa flota ya no existe.', 'That fleet no longer exists.');
-  if (!autoOk(g)) return L('Investiga Espíritus Cartógrafos (Empíreo, tier IV, desde el turno 30).', 'Research Cartographer Spirits (Empyrean, tier IV, from turn 30).');
   if (!f.ships.cientifica) return L('Hace falta una nave científica.', 'A science vessel is required.');
   const m = mega(g);
+  (m.autoSeen ??= []).includes(f.id) || m.autoSeen.push(f.id);
   m.auto = m.auto.includes(f.id) ? m.auto.filter((x) => x !== f.id) : [...m.auto, f.id];
+  if (m.auto.includes(f.id)) f.convoy = undefined;
   save();
   return null;
 }
-/** Antes de mover: cada flota científica automática ociosa toma rumbo al sistema sin prospectar más cercano. */
+/** Qué busca la nave científica automática, por orden: expediciones, ruinas y puntos por estudiar, fenómenos sin estudiar y, si no, sistemas sin prospectar. */
+export type SciGoal = 'expedicion' | 'sitio' | 'fenomeno' | 'sondeo';
+export function sciGoalAt(g: GState, sys: string): SciGoal | null {
+  const own = ownerOf(g, sys);
+  const reach = own === 'libre' || own === 'anarquia' || own === 'llama';
+  if (!reach) return null;
+  if (expOf(g, sys) && !ex(g).done[sys] && g.explored.includes(sys)) return 'expedicion';
+  const st = knownSite(g, sys);
+  if (st && !st.done && !lg(g).tasks.some((t) => t.sys === sys)) return 'sitio';
+  if (galaxy(g).byId[sys].bodies.some((b) => b.kind === 'anomalia' && b.phenomenon) && !emp(g).studied.includes(sys) && g.explored.includes(sys)) return 'fenomeno';
+  if (!isSurveyed(g, sys)) return 'sondeo';
+  return null;
+}
+const GOAL_RANK: Record<SciGoal, number> = { expedicion: 0, sitio: 1, fenomeno: 2, sondeo: 3 };
+/** ¿Tiene algo que hacer aquí mismo? (entonces se queda) */
+export function sciBusyHere(g: GState, f: Fleet): string | null {
+  if (lg(g).tasks.some((t) => t.fleet === f.id && t.sys === f.at)) return L('trabajando en el sitio', 'working the site');
+  if (ex(g).ready[f.at] === f.id || ex(g).open[f.at]) return L('expedición esperando tu decisión', 'expedition awaiting your decision');
+  if (!isSurveyed(g, f.at)) return L('sondeando el sistema', 'surveying the system');
+  return null;
+}
+/** Antes de mover: cada flota científica automática ociosa busca su siguiente objetivo. Las naves científicas nuevas empiezan en automático. */
 export function megaPreTurn(g: GState): string[] {
   const m = mega(g);
-  if (!m.auto.length || !autoOk(g)) return [];
+  const seen = (m.autoSeen ??= []);
+  for (const f of fl(g).fleets)
+    if ((f.ships.cientifica ?? 0) > 0 && !seen.includes(f.id)) {
+      seen.push(f.id);
+      // solo las que van sueltas (una flota de guerra con una científica dentro decide el jugador)
+      if (Object.entries(f.ships).every(([c, n]) => !n || c === 'cientifica') && !f.path.length && !f.convoy && !m.auto.includes(f.id)) m.auto.push(f.id);
+    }
+  if (!m.auto.length) return [];
   const notes: string[] = [];
   const gal = galaxy(g);
   const taken = new Set<string>();
@@ -229,40 +264,53 @@ export function megaPreTurn(g: GState): string[] {
       if (f.path.length) taken.add(f.path[f.path.length - 1]);
       continue;
     }
-    if (!isSurveyed(g, f.at)) continue; // se queda sondeando
-    // búsqueda en anchura por rutas que su escolta (o la regla de convoy) aguanta
-    const maxD = Math.max(SAFE_DANGER, armada(f));
-    const seen = new Set([f.at]);
+    // sin escolta y con patrullas hostiles aquí: se retira a un vecino tranquilo
+    const hostile = (sys: string) => fl(g).patrols.some((p) => p.at === sys && !p.civil && !atPeace(p.fac, g));
+    if (!armada(f) && hostile(f.at)) {
+      const safe = gal.adj[f.at].filter((l) => l.kind !== 'salto' && l.danger <= 1).map((l) => (l.a === f.at ? l.b : l.a)).find((o) => !hostile(o) && !taken.has(o));
+      if (safe) {
+        f.path = [safe];
+        notes.push(L(`🛰 La nave científica de ${f.name} se retira de ${gal.byId[f.at].name}: hay patrullas hostiles y va sin escolta.`, `🛰 ${f.name}’s science ship withdraws from ${gal.byId[f.at].name}: hostile patrols and no escort.`));
+        continue;
+      }
+    }
+    // aquí hay ruinas o un punto sin estudiar: se pone a ello
+    const here = sciGoalAt(g, f.at);
+    if (here === 'sitio' && !taskBlock(g, f.at) && !startTask(f.at))
+      notes.push(L(`🔬 La nave científica de ${f.name} empieza a trabajar el sitio de ${gal.byId[f.at].name}.`, `🔬 ${f.name}’s science ship starts working the site at ${gal.byId[f.at].name}.`));
+    if (sciBusyHere(g, f)) continue;
+    // búsqueda en anchura por rutas que su escolta (o la regla de convoy) aguanta: lo más valioso a menos saltos
+    // prudente: sin escolta solo rutas de Amenaza 1 (4 % de riesgo por ruta); con escolta, lo que esta aguante + 1
+    const maxD = armada(f) + 1;
+    const vis = new Set([f.at]);
     let frontier = [f.at];
-    let target: string | null = null;
-    for (let depth = 0; depth < 8 && !target && frontier.length; depth++) {
+    let best: { sys: string; score: number; goal: SciGoal } | null = null;
+    for (let depth = 1; depth <= 8 && frontier.length; depth++) {
       const next: string[] = [];
       for (const s of frontier)
         for (const l of gal.adj[s]) {
           if (l.kind === 'salto' || l.danger > maxD) continue;
           const o = l.a === s ? l.b : l.a;
-          if (seen.has(o)) continue;
-          seen.add(o);
-          const own = ownerOf(g, o);
-          if (!isSurveyed(g, o) && !taken.has(o) && (own === 'libre' || own === 'anarquia')) {
-            target = o;
-            break;
-          }
+          if (vis.has(o)) continue;
+          vis.add(o);
           next.push(o);
+          if (taken.has(o)) continue;
+          // sin escolta no se mete donde hay patrullas hostiles
+          if (!armada(f) && fl(g).patrols.some((p) => p.at === o && !p.civil && !atPeace(p.fac, g))) continue;
+          const goal = sciGoalAt(g, o);
+          if (!goal) continue;
+          const score = depth + GOAL_RANK[goal] * 1.5; // una expedición a 4 saltos gana a un sondeo a 1
+          if (!best || score < best.score) best = { sys: o, score, goal };
         }
       frontier = next;
     }
-    if (!target) continue;
-    const path = findPath(g, f.at, target, f.mode, maxD);
+    if (!best) continue;
+    const path = findPath(g, f.at, best.sys, f.mode, maxD);
     if (!path) continue;
     f.path = path;
-    taken.add(target);
-    notes.push(
-      L(
-        `🛰 La nave científica de ${f.name} pone rumbo sola a ${gal.byId[target].name} para sondearlo.`,
-        `🛰 Science ship in ${f.name} sets course automatically for ${gal.byId[target].name} to survey it.`,
-      ),
-    );
+    taken.add(best.sys);
+    const why = { expedicion: L('emprender una expedición', 'undertake an expedition'), sitio: L('trabajar un sitio descubierto', 'work a discovered site'), fenomeno: L('estudiar un fenómeno disforme', 'study a Warp phenomenon'), sondeo: L('sondearlo', 'survey it') }[best.goal];
+    notes.push(L(`🛰 La nave científica de ${f.name} pone rumbo sola a ${gal.byId[best.sys].name} para ${why}.`, `🛰 Science ship in ${f.name} sets course automatically for ${gal.byId[best.sys].name} to ${why}.`));
   }
   return notes;
 }

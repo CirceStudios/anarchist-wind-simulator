@@ -14,6 +14,7 @@ import { hitosCheck } from './hitos';
 import { logisticsSnapshot, logisticsTurn, watchEyes } from './logistica';
 import { llamaSnapshot, llamaSystems, llamaTurn, seedLlama } from './llama';
 import { asesorTurn } from './asesor';
+import { expTurn } from './expediciones';
 import { agentsTurn, intelSnapshot } from './agentes';
 import { rivalsTurn } from './rivales';
 import { allyEyes, dipSnapshot, dipTurn } from './diplomacia';
@@ -371,6 +372,7 @@ export function endTurn(): string[] {
   notes.push(...espTurn(g));
   notes.push(...enclaveTurn(g));
   notes.push(...logisticsTurn(g));
+  notes.push(...expTurn(g));
   notes.push(...tallerTurn(g));
   notes.push(...guerraTurn(g));
   notes.push(...empireoTurn(g));

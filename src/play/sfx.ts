@@ -112,6 +112,8 @@ export function startMusic() {
 
 /** Música del menú: Wind of Anarchy en bucle. */
 export function menuMusic() {
+  // con una pantalla abierta encima del menú (Cruzada, Templo) manda su música, no el himno
+  if (scenes.length) return;
   sceneOwner = null;
   playlist = null;
   play('anarchy');
