@@ -153,7 +153,7 @@ const getSteps = (): Step[] => [
     title: L('Una sonda', 'Launch a probe'),
     target: 'map',
     text: L(
-      'Pulsa cualquier sistema explorado y lanza una Sonda: sale de tu sistema o de tu nave científica más cercana, tarda unos turnos en llegar y, al llegar, vigila el sistema y sus vecinos y tarda otros dos turnos en sondearlo: qué recursos tiene cada mundo, si hay anomalías disformes y qué se puede construir. Sin prospectar no se construye ni se coloniza. Lo que no ves, te mata.',
+      'Pulsa cualquier sistema explorado y lanza una Sonda: sale de tu sistema o de tu nave científica más cercana, tarda unos turnos en llegar y, al llegar, vigila el sistema y sus vecinos y tarda otros dos turnos en sondearlo: qué recursos tiene cada mundo, si hay anomalías disformes y qué se puede construir. Una nave científica hace lo mismo gratis: déjala dos turnos parada en el sistema (en su ficha, «Ir a sondear» te propone los más cercanos). Sin prospectar no se construye ni se coloniza. Lo que no ves, te mata.',
       'Click any explored system and launch a Probe: it departs from your system or nearest science ship, takes a few turns in transit, then watches the system and its neighbors while spending two turns surveying resources, warp anomalies, and build slots. Without prospecting you cannot build or colonize. What you cannot see will kill you.',
     ),
     check: (g) => g.probes.length > 0,

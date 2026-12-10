@@ -47,9 +47,9 @@ const DIG_TURNS = 4;
 const STUDY_TURNS = 3;
 const WORK_TURNS = 3;
 /** Turnos que tarda una nave científica parada en sondear un sistema (dos naves, la mitad). */
-export const SCI_SCAN = 3;
+export const SCI_SCAN = 2;
 /** Turnos·nave para sondear un sistema (Espíritus Cartógrafos lo deja en 2). */
-export const sciScan = (g: GState) => (has('sondeo_automatico', g) ? 2 : SCI_SCAN);
+export const sciScan = (g: GState) => (has('sondeo_automatico', g) ? 1 : SCI_SCAN);
 
 interface Site {
   kind: SiteKind;

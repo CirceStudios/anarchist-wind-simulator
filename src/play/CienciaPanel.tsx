@@ -1,17 +1,32 @@
 // 🔬 Programa científico de una flota con naves científicas: qué puede hacer, qué está haciendo y las expediciones.
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { L } from '../i18n';
 import { galaxy, galaxySnapshot, gstate, type GState } from './galaxia/estado';
-import { type Fleet } from './galaxia/flotas';
+import { etaTurns, fleetById, moveFleet, moveLeft, moveNow, pathFor, type Fleet } from './galaxia/flotas';
 import { mega, sciBusyHere, sciGoalAt, toggleAuto } from './galaxia/megaproyectos';
 import { chooseExp, EXP, ex, expBlock, expOf, optionText, riquezaOf, writeExp } from './galaxia/expediciones';
 import { knownSite, lg, sciScan, startTask, taskBlock } from './galaxia/logistica';
 import { isSurveyed } from './galaxia/economia';
 
-export function CienciaPanel({ g, f, onChange }: { g: GState; f: Fleet; onChange: () => void }) {
+/** Sistemas explorados sin prospectar más cerca de la flota (para mandarla a sondear). */
+function nearUnsurveyed(g: GState, f: Fleet, n = 3): { id: string; t: number }[] {
+  const out: { id: string; t: number }[] = [];
+  for (const id of g.explored) {
+    if (id === f.at || isSurveyed(g, id)) continue;
+    const p = pathFor(g, f, id);
+    if (!p) continue;
+    out.push({ id, t: etaTurns(g, f, p, moveLeft(g, f)) });
+  }
+  return out.sort((a, b) => a.t - b.t).slice(0, n);
+}
+
+export function CienciaPanel({ g, f, onChange, onMoved }: { g: GState; f: Fleet; onChange: () => void; onMoved?: (notes: string[]) => void }) {
   const [msg, setMsg] = useState('');
   const [open, setOpen] = useState(false);
-  if (!(f.ships.cientifica ?? 0)) return null;
+  const sci = f.ships.cientifica ?? 0;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const near = useMemo(() => (sci && !f.prog && !f.path.length ? nearUnsurveyed(g, f) : []), [g, f, f.at, f.prog, f.path.length, sci, g.turn, f.mv?.b]);
+  if (!sci) return null;
   const gal = galaxy(g);
   const auto = mega(g).auto.includes(f.id);
   const k = expOf(g, f.at);
@@ -48,6 +63,45 @@ export function CienciaPanel({ g, f, onChange }: { g: GState; f: Fleet; onChange
               ? L('🛰 Sin objetivos a su alcance: amplía tu red o dale escolta para rutas más peligrosas.', '🛰 No targets in reach: expand your network or give it an escort for more dangerous lanes.')
               : L('Parada, a tus órdenes.', 'Idle, awaiting orders.')}
       </div>
+      {/* 🔬 sondeo: aquí mismo, o ir al sistema sin prospectar más cercano */}
+      {!f.prog && !f.path.length && !isSurveyed(g, f.at) && (
+        <div className="rounded border border-violet-500/40 bg-violet-950/30 px-2 py-1 text-violet-100">
+          🔬 {L(`Sondeando ${gal.byId[f.at].name}: ${scan ?? 0}/${sciScan(g)}`, `Surveying ${gal.byId[f.at].name}: ${scan ?? 0}/${sciScan(g)}`)}
+          <span className="text-[10px] text-violet-300/80">
+            {' '}
+            · {((t) => (t <= 1 ? L('termina al acabar este turno', 'finishes at the end of this turn') : L(`termina en ${t} turnos`, `finishes in ${t} turns`)))(Math.ceil((sciScan(g) - (scan ?? 0)) / Math.max(1, sci)))}. {L('Si se mueve antes, el sondeo se pierde.', 'If it moves first, the survey is lost.')}
+          </span>
+        </div>
+      )}
+      {!auto && near.length > 0 && isSurveyed(g, f.at) && (
+        <div className="space-y-0.5">
+          <div className="text-[10px] uppercase tracking-wider text-violet-300/80">{L('Ir a sondear (sin sondas)', 'Go survey (no probes)')}</div>
+          <div className="flex flex-wrap gap-1">
+            {near.map(({ id, t }) => (
+              <button
+                key={id}
+                onClick={() => {
+                  const err = moveFleet(f.id, id);
+                  if (err) return setMsg(`⚠ ${err}`);
+                  const r = moveNow(f.id);
+                  const f2 = fleetById(g, f.id);
+                  const txt =
+                    f2 && f2.at === id
+                      ? L(`🔬 Llega a ${gal.byId[id].name} y empieza a sondear: ${sciScan(g)} turno${sciScan(g) > 1 ? 's' : ''} parada allí.`, `🔬 Arrives at ${gal.byId[id].name} and starts surveying: ${sciScan(g)} turn${sciScan(g) > 1 ? 's' : ''} stationed there.`)
+                      : [L(`🔬 Rumbo a ${gal.byId[id].name} para sondearlo.`, `🔬 Heading to ${gal.byId[id].name} to survey it.`), r.err ?? ''].filter(Boolean).join(' ');
+                  setMsg(txt);
+                  if (onMoved) onMoved([txt, ...r.notes]);
+                  else onChange();
+                }}
+                className="rounded border border-violet-500/50 px-1.5 py-0.5 text-[11px] text-violet-100 hover:bg-violet-900/40"
+                title={L('Pone rumbo y se desplaza ya; al llegar se queda sondeando.', 'Sets course and moves now; on arrival it stays to survey.')}
+              >
+                🔬 {gal.byId[id].name} <span className="text-violet-300/70">· {t <= 1 ? L('este turno', 'this turn') : `${t} t`}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       {/* sitio descubierto aquí */}
       {site && !site.done && !task && (
         <button

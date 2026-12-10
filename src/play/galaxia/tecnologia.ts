@@ -1117,9 +1117,9 @@ const TRATADO: TechDef[] = [
       rule(
         'r_autosondeo',
         L('Sondeo veloz', 'Rapid survey'),
-        L('Las naves científicas sondean un sistema en 2 turnos en vez de 3 (el modo automático ya lo tienen desde el principio).', 'Science ships survey a system in 2 turns instead of 3 (they have automatic mode from the start).'),
+        L('Las naves científicas sondean un sistema en 1 turno en vez de 2 (el modo automático ya lo tienen desde el principio).', 'Science ships survey a system in 1 turn instead of 2 (they have automatic mode from the start).'),
         'Rapid Survey',
-        'Science ships survey a system in 2 turns instead of 3 (automatic mode is available from the start).',
+        'Science ships survey a system in 1 turn instead of 2 (automatic mode is available from the start).',
       ),
     ],
     coste: C(TIER_KNOW[4], { materia: 5 }, 3),

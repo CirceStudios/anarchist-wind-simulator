@@ -110,6 +110,10 @@ import {
   SHIP_RANK,
   type ShipCls,
   moveFleet,
+  moveNow,
+  moveLeft,
+  undoMove,
+  undoBlock,
   orderShip,
   moveYard,
   PATROL_COLOR,
@@ -2616,6 +2620,18 @@ function Yard({ g, s, onFleet }: { g: GState; s: Sys; onFleet: (id: string, add?
   );
 }
 
+/** Nota tras desplazar una flota al momento: dónde está y lo que le queda. */
+function movedText(g: GState, f: Fleet): string {
+  const gal = galaxy(g);
+  if (!f.path.length) return L(`➤➤ ${f.name} llega a ${gal.byId[f.at].name}.`, `➤➤ ${f.name} arrives at ${gal.byId[f.at].name}.`);
+  const dest = gal.byId[f.path[f.path.length - 1]].name;
+  const where = f.prog ? L(`en ruta hacia ${gal.byId[f.path[0]].name}`, `en route to ${gal.byId[f.path[0]].name}`) : L(`en ${gal.byId[f.at].name}`, `at ${gal.byId[f.at].name}`);
+  const t = etaTurns(g, f);
+  return L(
+    `➤➤ ${f.name} avanza: ya está ${where}. Ha gastado el movimiento de este turno; a ${dest} le quedan ${t} turno${t === 1 ? '' : 's'}: el próximo puedes desplazarla otra vez (o se moverá sola al acabarlo).`,
+    `➤➤ ${f.name} advances: now ${where}. This turn's movement is spent; ${dest} is ${t} more turn${t === 1 ? '' : 's'} away: next turn you can move it again (or it moves by itself at turn end).`,
+  );
+}
 function FleetPanel({
   g,
   f,
@@ -2624,9 +2640,11 @@ function FleetPanel({
   onBattle,
   onTrato,
   onWatch,
+  onNotes,
 }: {
   g: GState;
   f: Fleet;
+  onNotes: (n: string[]) => void;
   onTrato: () => void;
   onWatch: (rec: NavalRecord) => void;
   onAim: (kind: 'move' | 'convoy' | 'parada' | 'puerta') => void;
@@ -2757,7 +2775,7 @@ function FleetPanel({
       {dest && (
         <div className="text-amber-200">
           ➤ {L('Rumbo a', 'Bound for')} {dest.name} ({f.path.length} {L(`salto${f.path.length > 1 ? 's' : ''}`, `jump${f.path.length > 1 ? 's' : ''}`)} ·{' '}
-          {etaTurns(g, f) === 1 ? L('llega el próximo turno', 'arrives next turn') : L(`${etaTurns(g, f)} turnos`, `${etaTurns(g, f)} turns`)})
+          {((t) => (t === 1 ? L('llega este turno', 'arrives this turn') : L(`${t} turnos`, `${t} turns`)))(etaTurns(g, f, f.path, moveLeft(g, f)))})
           {f.convoy ? ` · ${L('convoy', 'convoy')} ${gal.byId[f.convoy.a].name} ⇄ ${gal.byId[f.convoy.b].name}${f.convoy.ally ? ` (🤝 ${allyName(f.convoy.ally)}${f.convoy.deal?.ok ? '' : L(', sin trato', ', no deal')})` : ''}` : ''}
         </div>
       )}
@@ -2802,6 +2820,37 @@ function FleetPanel({
         {f.convoy?.ally && (
           <button className={`${btn} border-red-500/50 text-red-200`} onClick={onTrato} title={L('Ver o cerrar el trato con el aliado', 'View or close the deal with the ally')}>
             🤝 {f.convoy.deal?.ok ? L('Trato', 'Deal') : L('Negociar', 'Negotiate')}
+          </button>
+        )}
+        {f.path.length > 0 && !f.convoy && (
+          <button
+            className={`${btn} border-amber-500/50 text-amber-200`}
+            disabled={moveLeft(g, f) <= 1e-6}
+            onClick={() => {
+              const r = moveNow(f.id);
+              sfx.click(r.err ? 'deny' : 'build');
+              onNotes(r.err ? [`⚠ ${r.err}`] : [movedText(g, f), ...r.notes]);
+            }}
+            title={
+              moveLeft(g, f) <= 1e-6
+                ? L('Ya ha gastado su movimiento de este turno: sigue su rumbo el turno que viene.', 'Movement already spent this turn: it continues its course next turn.')
+                : L('Se desplaza ya por su rumbo con el movimiento de este turno (también: segundo clic o doble clic en el destino). Lo que falte, al acabar el turno.', 'Moves now along its course with this turn\'s movement (also: second click or double-click on the destination). The rest, at turn end.')
+            }
+          >
+            ➤➤ {L('Desplazar ya', 'Move now')}
+          </button>
+        )}
+        {!undoBlock(g, f) && (
+          <button
+            className={`${btn} border-slate-500/50 text-slate-300`}
+            onClick={() => {
+              const err = undoMove(f.id);
+              sfx.click(err ? 'deny' : undefined);
+              onNotes([err ? `⚠ ${err}` : L(`↶ ${f.name} vuelve a ${gal.byId[f.at].name}, con su movimiento del turno intacto.`, `↶ ${f.name} returns to ${gal.byId[f.at].name}, its movement for the turn restored.`)]);
+            }}
+            title={L('Deshace su último desplazamiento de este turno (Ctrl+Z), si no ha hecho nada más desde entonces.', 'Undo its last movement this turn (Ctrl+Z), if it has done nothing else since.')}
+          >
+            ↶ {L('Deshacer movimiento', 'Undo move')}
           </button>
         )}
         {(f.path.length > 0 || f.convoy) && (
@@ -2928,7 +2977,7 @@ function FleetPanel({
           </span>
         </div>
       )}
-      <CienciaPanel g={g} f={f} onChange={() => bumpP((x) => x + 1)} />
+      <CienciaPanel g={g} f={f} onChange={() => bumpP((x) => x + 1)} onMoved={onNotes} />
       <FleetMods g={g} f={f} />
       <OrdenesNaval g={g} f={f} compact />
       <FleetBomb g={g} f={f} />
@@ -3592,6 +3641,17 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
   }, []);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
+      // Ctrl+Z: deshace el último desplazamiento de la flota abierta
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && fleet && !tour && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) {
+        const fo_ = fleetById(g, fleet);
+        if (fo_ && !undoBlock(g, fo_)) {
+          e.preventDefault();
+          undoMove(fleet);
+          sfx.click();
+          setNotes([L(`↶ ${fo_.name} vuelve a ${gal.byId[fo_.at].name}.`, `↶ ${fo_.name} returns to ${gal.byId[fo_.at].name}.`)]);
+        }
+        return;
+      }
       if (e.key !== 'Escape' || tour) return;
       if (aim) setAim(null);
       else if (menu) setMenu(null);
@@ -3601,7 +3661,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
     };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
-  }, [menu, sys, lane, side, tour, aim, fleet]);
+  }, [menu, sys, lane, side, tour, aim, fleet, g, gal]);
   const pick = (id: string) => {
     if (aim?.kind === 'puerta') {
       const err = warpJump(aim.id, id);
@@ -3640,8 +3700,8 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
         err ??
           (aim.kind === 'move'
             ? L(
-                `➤ Rumbo fijado a ${gal.byId[id].name}: ${((t) => (t === 1 ? 'llega el próximo turno' : `${t} turnos de viaje`))(etaTurns(g, fleetById(g, aim.id)!))}.`,
-                `➤ Course set to ${gal.byId[id].name}: ${((t) => (t === 1 ? 'arrives next turn' : `${t} turns of travel`))(etaTurns(g, fleetById(g, aim.id)!))}.`,
+                `➤ Rumbo fijado a ${gal.byId[id].name}: ${((t) => (t === 1 ? 'llega este turno' : `${t} turnos de viaje`))(((f_) => etaTurns(g, f_, f_.path, moveLeft(g, f_)))(fleetById(g, aim.id)!))}. Otro clic en el destino para desplazarla ya.`,
+                `➤ Course set to ${gal.byId[id].name}: ${((t) => (t === 1 ? 'arrives this turn' : `${t} turns of travel`))(((f_) => etaTurns(g, f_, f_.path, moveLeft(g, f_)))(fleetById(g, aim.id)!))}. Click the destination again to move now.`,
               )
             : L(
                 `📦 Ruta de convoy ${gal.byId[aim.a!].name} ⇄ ${gal.byId[id].name}: llevará y traerá solo lo que sobra y lo que falta.`,
@@ -3668,17 +3728,24 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
       setMenu(null);
       return;
     }
+    // segundo clic (o doble clic) en el destino ya fijado: se desplaza ya
+    if (fsel && fsel.at !== id && fsel.path.at(-1) === id) {
+      const r = moveNow(fsel.id);
+      sfx.click(r.err ? 'deny' : 'build');
+      setNotes(r.err ? [`⚠ ${r.err}`] : [movedText(g, fleetById(g, fsel.id) ?? fsel), ...r.notes]);
+      return;
+    }
     if (fsel && fsel.at !== id) {
       const wasConvoy = !!fsel.convoy;
       const err = moveFleet(fsel.id, id);
       if (err) return setNotes([`⚠ ${err}`]);
       const f2 = fleetById(g, fsel.id)!;
-      const t = etaTurns(g, f2);
+      const t = etaTurns(g, f2, f2.path, moveLeft(g, f2));
       sfx.click('build');
       setNotes([
         L(
-          `➤ ${f2.name} pone rumbo a ${gal.byId[id].name}: ${f2.path.length} salto${f2.path.length === 1 ? '' : 's'}, ${t === 1 ? 'llega el próximo turno' : `tardará ${t} turnos en llegar`}.${t >= 3 ? ' ⚠ Es lejos: por el camino puede cambiar mucho la situación.' : ''} ${wasConvoy ? ' 🚚 Su ruta de suministro queda cancelada.' : ''} (Clic derecho para soltar la flota y abrir sistemas.)`,
-          `➤ ${f2.name} sets course for ${gal.byId[id].name}: ${f2.path.length} jump${f2.path.length === 1 ? '' : 's'}, ${t === 1 ? 'arrives next turn' : `will take ${t} turns`}.${t >= 3 ? ' ⚠ Long journey: much can change along the way.' : ''} ${wasConvoy ? ' 🚚 Its supply route is canceled.' : ''} (Right-click to release the fleet and open systems.)`,
+          `➤ ${f2.name} pone rumbo a ${gal.byId[id].name}: ${f2.path.length} salto${f2.path.length === 1 ? '' : 's'}, ${t === 1 ? 'llega este turno' : `tardará ${t} turnos en llegar`}.${t >= 3 ? ' ⚠ Es lejos: por el camino puede cambiar mucho la situación.' : ''} ${wasConvoy ? ' 🚚 Su ruta de suministro queda cancelada.' : ''} ${moveLeft(g, f2) > 1e-6 ? 'Otro clic en el destino (o doble clic) para desplazarla ya; si no, se mueve al acabar el turno.' : 'Ya ha gastado su movimiento de este turno: sigue el turno que viene.'} (Clic derecho para soltar la flota.)`,
+          `➤ ${f2.name} sets course for ${gal.byId[id].name}: ${f2.path.length} jump${f2.path.length === 1 ? '' : 's'}, ${t === 1 ? 'arrives this turn' : `will take ${t} turns`}.${t >= 3 ? ' ⚠ Long journey: much can change along the way.' : ''} ${wasConvoy ? ' 🚚 Its supply route is canceled.' : ''} ${moveLeft(g, f2) > 1e-6 ? 'Click the destination again (or double-click) to move now; otherwise it moves at turn end.' : 'Movement already spent this turn: it continues next turn.'} (Right-click to release the fleet.)`,
         ),
       ]);
       return;
@@ -4410,7 +4477,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                 ) : s ? (
                   <SystemPanel g={g} s={s} body={body} setBody={setBody} onLane={(l) => setLane(l)} onFleet={pickFleet} multi={multi} />
                 ) : fo ? (
-                  <FleetPanel g={g} f={fo} onAim={(kind) => (setAim({ id: fo.id, kind }), setSys(null))} onPick={pick} onBattle={(kind, patrol) => setPrep({ kind, fleet: fo.id, patrol })} onTrato={() => setTrato(fo.id)} onWatch={(r) => (setNavFrom(undefined), setViewNaval(r))} />
+                  <FleetPanel g={g} f={fo} onAim={(kind) => (setAim({ id: fo.id, kind }), setSys(null))} onPick={pick} onBattle={(kind, patrol) => setPrep({ kind, fleet: fo.id, patrol })} onTrato={() => setTrato(fo.id)} onNotes={setNotes} onWatch={(r) => (setNavFrom(undefined), setViewNaval(r))} />
                 ) : null}
               </div>
             </div>

@@ -16,7 +16,7 @@ import { allyConvoyStep } from './comercio';
 import { atPeace, docsOf, fortBonus, laneEase, swarmMult } from './diplomacia';
 import { emp, alarmCut, alarmMult, cargoMult, foeLevel, navalBonus, shipCostMult, speedMult, threatDecay } from './empireo';
 import { lessMult, lockReason, unlocked } from './tecnologia';
-import { bagText, canPay, canPayAt, FAC_NAME, galaxy, GRES, lackAt, payAt, stockOf, log, ownerOf, pay, save, type GRes, type GState, gstate, GRES_INFO } from './estado';
+import { bagText, canPay, canPayAt, FAC_NAME, galaxy, GRES, lackAt, payAt, stockOf, log, ownerOf, pay, refreshFog, save, type GRes, type GState, gstate, GRES_INFO } from './estado';
 import { eco, hasColony, network, putAt, spareOf, wantOf } from './economia';
 /** Amenaza máxima de una ruta por la que un convoy zarpa sin escolta. */
 export const SAFE_DANGER = 3;
@@ -320,6 +320,7 @@ export interface Fleet {
   hull?: number; // integridad de los cascos (0–100)
   troops: number;
   wait?: string; // por qué está parada
+  mv?: { t: number; b: number }; // movimiento que le queda en el turno t (si ya se desplazó al momento)
   colon?: { sys: string; body: string }; // 🌱 colonos en camino: fundan la colonia al llegar (colonos.ts)
   xp?: number; // experiencia de las tripulaciones: rango y legendariedad
   mods?: Partial<Record<ModKind, number>>; // módulos instalados (para toda la flota)
@@ -427,6 +428,8 @@ interface FlState {
   circeAborda?: boolean; // Circe libra sola (al instante) los abordajes del botín y los asaltos navales al acabar cada turno
   navalReplay?: string; // batalla naval que se reanuda en el visor al volver del tablero
   orbit?: Record<string, number>; // órbitas enemigas dominadas: sistema → turno
+  alarmNow?: number; // Amenaza que levantaron los desplazamientos al momento (se suma al acabar el turno)
+  undo?: Record<string, { t: number; before: string; after: string; alarm: number; notes: number }>; // ↶ último desplazamiento de cada flota este turno
 }
 export function fl(g: GState): FlState {
   const e = g as GState & { fl?: FlState };
@@ -701,6 +704,55 @@ export function moveFleet(id: string, to: string): string | null {
   save();
   return null;
 }
+/** Movimiento (en turnos de viaje) que le queda a la flota en este turno: 1 si aún no se ha desplazado. */
+export const moveLeft = (g: GState, f: Fleet) => (f.mv?.t === g.turn ? f.mv.b : 1);
+/** ➤➤ Desplaza la flota ya mismo por su rumbo, con el movimiento que le quede este turno (lo que falte, al acabar el turno). */
+export function moveNow(id: string): { notes: string[]; err?: string } {
+  const g = gstate();
+  if (!g) return { notes: [], err: L('No hay cruzada.', 'No active crusade.') };
+  const f = fleetById(g, id);
+  if (!f) return { notes: [], err: L('Esa flota ya no existe.', 'That fleet no longer exists.') };
+  if (!f.path.length) return { notes: [], err: L('Primero fija un rumbo: clic en el sistema de destino.', 'Set a course first: click the destination system.') };
+  if (speedOf(f) <= 0) return { notes: [], err: L('Esta flota no puede moverse.', 'This fleet cannot move.') };
+  const b = moveLeft(g, f);
+  if (b <= EPS) return { notes: [], err: L(`${f.name} ya ha gastado su movimiento de este turno: sigue su rumbo el turno que viene (con otro clic, o sola al acabarlo).`, `${f.name} has already spent its movement this turn: it continues its course next turn (click again, or it moves by itself at turn end).`) };
+  const s = fl(g);
+  const before = JSON.stringify(f);
+  const notes: string[] = [];
+  const res = advance(g, f, b, turnRng(g, f.id), notes);
+  if (res.left >= b - EPS && !f.prog) return { notes: [], err: f.wait ?? L('No ha podido avanzar.', 'It could not advance.') };
+  f.mv = { t: g.turn, b: res.left };
+  s.alarmNow = (s.alarmNow ?? 0) + res.alarm;
+  s.undo = { ...(s.undo ?? {}), [f.id]: { t: g.turn, before, after: JSON.stringify(f), alarm: res.alarm, notes: notes.length } };
+  for (const n of notes) log(g, 'flota', n);
+  refreshFog(g);
+  save();
+  return { notes };
+}
+/** ¿Se puede deshacer el último desplazamiento de esta flota? (solo si no ha hecho nada más desde entonces) */
+export function undoBlock(g: GState, f: Fleet): string | null {
+  const u = fl(g).undo?.[f.id];
+  if (!u || u.t !== g.turn) return L('No hay desplazamiento que deshacer.', 'No movement to undo.');
+  if (JSON.stringify(f) !== u.after) return L('La flota ha hecho algo más después de moverse (combate, carga, fusión…): ya no se puede deshacer.', 'The fleet did something else after moving (combat, cargo, merge…): it can no longer be undone.');
+  return null;
+}
+/** ↶ Deshace el último desplazamiento: la flota vuelve a donde estaba, con su movimiento del turno intacto. */
+export function undoMove(id: string): string | null {
+  const g = gstate();
+  if (!g) return L('No hay cruzada.', 'No active crusade.');
+  const f = fleetById(g, id);
+  if (!f) return L('Esa flota ya no existe.', 'That fleet no longer exists.');
+  const why = undoBlock(g, f);
+  if (why) return why;
+  const s = fl(g);
+  const u = s.undo![f.id];
+  for (const k of Object.keys(f)) delete (f as unknown as Record<string, unknown>)[k];
+  Object.assign(f, JSON.parse(u.before));
+  s.alarmNow = Math.max(0, (s.alarmNow ?? 0) - u.alarm);
+  delete s.undo![f.id];
+  save();
+  return null;
+}
 /** Saltos por turno en territorio amigo (tus sectores y los de la Llama): 1, 2 con Hipervías, 3 con Hipervías mayores. */
 export function hyperLvl(g: GState): number {
   const t = emp(g).techs;
@@ -714,7 +766,7 @@ export function laneCost(g: GState, f: Fleet, l: Lane): number {
 }
 const EPS = 1e-6;
 /** Turnos que tardará la flota en recorrer su ruta (o `path`), con el mismo avance que endTurn. */
-export function etaTurns(g: GState, f: Fleet, path: string[] = f.path): number {
+export function etaTurns(g: GState, f: Fleet, path: string[] = f.path, first = 1): number {
   if (!path.length) return 0;
   if (speedOf(f) <= 0) return Infinity;
   let at = f.at;
@@ -723,7 +775,7 @@ export function etaTurns(g: GState, f: Fleet, path: string[] = f.path): number {
   const left = [...path];
   while (left.length && turns < 999) {
     turns++;
-    let budget = 1;
+    let budget = turns === 1 ? first : 1;
     while (budget > EPS && left.length) {
       const l = laneBetween(g, at, left[0]);
       if (!l) return turns;
@@ -1131,6 +1183,54 @@ export function launchReady(g: GState, sys: string, notes: string[]) {
   }
   y.queue = y.queue.filter((x) => x.left > 0);
 }
+/** Avanza la flota por su ruta gastando hasta `budget` turnos de movimiento (rutas, peajes piratas, peligros, alarma). */
+function advance(g: GState, f: Fleet, budget: number, r: () => number, notes: string[], arrived?: () => void): { left: number; alarm: number } {
+  const gal = galaxy(g);
+  let alarm = 0;
+  while (budget > EPS && f.path.length) {
+    const l = laneBetween(g, f.at, f.path[0]);
+    if (!l) {
+      f.path = [];
+      break;
+    }
+    // los convoyes zarpan solos por rutas tranquilas (Amenaza 3 o menos, con algo de riesgo); por las peligrosas, solo con escolta
+    if (!f.prog && f.convoy && cargoCap(f) > 0 && l.danger > Math.max(SAFE_DANGER, armada(f))) {
+      f.wait = L(
+        `Amenaza ${l.danger} en la ruta a ${gal.byId[f.path[0]].name} y solo ${armada(f)} de Armada: los cargueros no zarpan sin escolta. Únele naves de combate.`,
+        `Threat ${l.danger} on the lane to ${gal.byId[f.path[0]].name} with only ${armada(f)} Fleet Power: freighters won't sail unescorted. Merge combat ships in.`,
+      );
+      break;
+    }
+    const c = laneCost(g, f, l);
+    const rest = (1 - f.prog / l.len) * c;
+    if (budget < rest - EPS) {
+      f.prog += (budget / c) * l.len;
+      budget = 0;
+      break;
+    }
+    budget -= rest;
+    f.prog = 0;
+    f.at = f.path.shift()!;
+    const toll = pirateToll(g, f, f.at);
+    if (toll) notes.push(toll);
+    // 🤫 convoyes sin alarma (Hipervías Mayores) y 👻 la flota invisible (El Velo del Rey) no suben la Amenaza
+    const silent = (f.convoy && unlocked(g, 'nuevo:convoy_sin_alarma')) || (f.velo && unlocked(g, 'nuevo:flota_invisible'));
+    if (!silent) alarm += Math.max(0, l.alarm - alarmCut() - laneEase(l.kind, g)) * Math.ceil(shipCount(f) / 3);
+    // peligros de la ruta: piratas, restos, tormentas
+    const risk = Math.max(0, (pirateSafe(g, f) ? l.danger / 2 : l.danger) - armada(f)) * 0.04;
+    if (risk && r() < risk) {
+      const lost = loseShips(f, 1, r);
+      notes.push(
+        L(
+          `☠ La flota ${f.name} sufre la ruta a ${gal.byId[f.at].name}: pierde ${lost.join(', ') || 'parte de la carga'}.`,
+          `☠ Fleet ${f.name} takes losses on the lane to ${gal.byId[f.at].name}: lost ${lost.join(', ') || 'part of its cargo'}.`,
+        ),
+      );
+    }
+    if (!f.path.length) arrived?.();
+  }
+  return { left: Math.max(0, budget), alarm };
+}
 export function fleetsTurn(g: GState): string[] {
   const notes: string[] = [];
   const s = fl(g);
@@ -1204,49 +1304,10 @@ export function fleetsTurn(g: GState): string[] {
       f.path = pathFor(g, f, there) ?? [];
     };
     convoyStep();
-    let budget = 1; // un turno: cada ruta cuesta laneCost turnos
     if (!(f.convoy?.ally && !f.convoy.deal?.ok)) f.wait = undefined; // el convoy aliado sin trato sigue esperando
-    while (budget > EPS && f.path.length) {
-      const l = laneBetween(g, f.at, f.path[0]);
-      if (!l) {
-        f.path = [];
-        break;
-      }
-      // los convoyes zarpan solos por rutas tranquilas (Amenaza 3 o menos, con algo de riesgo); por las peligrosas, solo con escolta
-      if (!f.prog && f.convoy && cargoCap(f) > 0 && l.danger > Math.max(SAFE_DANGER, armada(f))) {
-        f.wait = L(
-          `Amenaza ${l.danger} en la ruta a ${gal.byId[f.path[0]].name} y solo ${armada(f)} de Armada: los cargueros no zarpan sin escolta. Únele naves de combate.`,
-          `Threat ${l.danger} on the lane to ${gal.byId[f.path[0]].name} with only ${armada(f)} Fleet Power: freighters won't sail unescorted. Merge combat ships in.`,
-        );
-        break;
-      }
-      const c = laneCost(g, f, l);
-      const rest = (1 - f.prog / l.len) * c;
-      if (budget < rest - EPS) {
-        f.prog += (budget / c) * l.len;
-        break;
-      }
-      budget -= rest;
-      f.prog = 0;
-      f.at = f.path.shift()!;
-      const toll = pirateToll(g, f, f.at);
-      if (toll) notes.push(toll);
-      // 🤫 convoyes sin alarma (Hipervías Mayores) y 👻 la flota invisible (El Velo del Rey) no suben la Amenaza
-      const silent = (f.convoy && unlocked(g, 'nuevo:convoy_sin_alarma')) || (f.velo && unlocked(g, 'nuevo:flota_invisible'));
-      if (!silent) alarm += Math.max(0, l.alarm - alarmCut() - laneEase(l.kind, g)) * Math.ceil(shipCount(f) / 3);
-      // peligros de la ruta: piratas, restos, tormentas
-      const risk = Math.max(0, (pirateSafe(g, f) ? l.danger / 2 : l.danger) - armada(f)) * 0.04;
-      if (risk && r() < risk) {
-        const lost = loseShips(f, 1, r);
-        notes.push(
-          L(
-            `☠ La flota ${f.name} sufre la ruta a ${gal.byId[f.at].name}: pierde ${lost.join(', ') || 'parte de la carga'}.`,
-            `☠ Fleet ${f.name} takes losses on the lane to ${gal.byId[f.at].name}: lost ${lost.join(', ') || 'part of its cargo'}.`,
-          ),
-        );
-      }
-      if (!f.path.length) convoyStep();
-    }
+    // lo que le quede del turno (si ya se desplazó al momento, solo el resto)
+    alarm += advance(g, f, moveLeft(g, f), r, notes, convoyStep).alarm;
+    f.mv = undefined;
   }
   // sistemas aislados sin convoy que los atienda (aviso cada 10 turnos)
   if (g.turn % 10 === 0) {
@@ -1263,6 +1324,9 @@ export function fleetsTurn(g: GState): string[] {
       );
   }
   // Amenaza: sube con lo que se mueve a la vista, baja sola poco a poco
+  alarm += s.alarmNow ?? 0; // lo que levantaron los desplazamientos al momento
+  s.alarmNow = 0;
+  s.undo = undefined;
   alarm = Math.round(alarm * alarmMult(g));
   g.threat = Math.max(0, g.threat + alarm - threatDecay());
   if (alarm >= 4) notes.push(L(`🚨 Tus movimientos por rutas vigiladas suben la Amenaza en ${alarm}.`, `🚨 Moving through patrolled lanes raises Threat by ${alarm}.`));
