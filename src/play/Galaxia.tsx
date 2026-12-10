@@ -1,6 +1,6 @@
 // 🌌 La Gran Cruzada: el mapa galáctico (zoom y desplazamiento, niebla de guerra, rutas con su nivel de alarma) y,
 // al pulsar un sistema, su mapa táctico orbital con la estrella, planetas, cinturones, estaciones y anomalías.
-import { ALLY_KIND, allyFleets, allyFleetsAt, llamaName } from './galaxia/llama';
+import { ALLY_KIND, allyFleets, allyFleetsAt, llamaCouncil, llamaName } from './galaxia/llama';
 import { getLang, L, useLang } from '../i18n';
 import {
   buildRelay,
@@ -4129,6 +4129,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                     const a = await commandAgents((f) => upd((x) => (x.facs[f] = 'ok')));
                     if (a.length) setNotes((x) => [...x, ...a]);
                     await councilTurn((f) => upd((x) => (x.council = { ...(x.council ?? {}), [f]: 'ok' })));
+                    await llamaCouncil(); // 🔥 la Llama Negra también decide con DeepSeek
                     const v = await leadersSpeak();
                     const gq = gstate();
                     if (gq) v.push(...(await almasHablan(gq)));

@@ -16,6 +16,12 @@
 
 - Imperio del Caos aliado desde el turno 1. Ocupa unos sistemas cerca de Roca Negra, comparte visión, manda tributo
   de guerra y crece despacio a costa de los sistemas libres.
+- **🔥 Consejo de la Pira** (`llamaMenu`, `llamaCouncil`): como los consejos rivales, tras cada turno DeepSeek decide en
+  el papel de Vhorska hasta 2 acciones de una lista cerrada (reclamar un sistema libre vecino fuera de tu región, como
+  mucho uno cada 6 turnos; arrasar un nido pirata vecino; mandar una armada a guardar un sistema tuyo vecino; reforzar
+  su armada más débil; un tributo extra si te aprecia) y da su orden del día, que sale en las notas del turno. Las
+  acciones fuera de la lista se descartan. Sin DeepSeek decide su criterio local (`llamaFallback`). Antes crecía con
+  una tirada del 12 % por turno y podía pasarse 16 turnos sin moverse.
 - Su líder, la **Señora de la Pira Vhorska**, tiene canal propio: chat con DeepSeek y voz Polly, regalos de oro (favor)
   y petición de suministros de guerra.
 

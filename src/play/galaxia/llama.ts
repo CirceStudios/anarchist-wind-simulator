@@ -32,6 +32,8 @@ interface LlamaState {
   alma?: Alma; // Turbopepino: confianza, afecto, irritación, comodidad, respeto y secretos contados
   aid?: number; // último turno en que pediste ayuda
   fleets?: AllyFleet[]; // sus flotas en el mapa (comparte visión contigo)
+  orders?: { turn: number; ids: string[]; dia?: string; ia: boolean }; // 🔥 Consejo de la Pira (DeepSeek)
+  lastGrow?: number; // turno en que reclamó su último sistema
 }
 export const st = (g: GState) => {
   const s = ((g as GState & { llama?: LlamaState }).llama ??= { gifts: 0, grown: 0 });
@@ -96,18 +98,116 @@ export function llamaTurn(g: GState): string[] {
     );
     log(g, 'sistema', L(`🔥 Tributo de la Llama Negra: ${n} de ${GRES_INFO[k].name.toLowerCase()}.`, `🔥 Black Flame tribute: ${n} ${GRES_INFO[k].name.toLowerCase()}.`));
   }
-  if (g.turn > 3 && rnd(g, 13) < 0.12) {
-    const gal = galaxy(g);
-    const edge = mine.flatMap((x) => gal.adj[x.id].filter((l) => l.kind !== 'salto').map((l) => other(l, x.id))).filter((id) => ownerOf(g, id) === 'libre' && gal.byId[id].region !== 'anarquia');
-    if (edge.length) {
-      const id = [...new Set(edge)].sort()[Math.floor(rnd(g, 17) * new Set(edge).size)];
-      g.owner[id] = 'llama';
-      s.grown++;
-      notes.push(L(`🔥 La Llama Negra prende en ${gal.byId[id].name}: un sistema más para el Caos.`, `🔥 The Black Flame ignites on ${gal.byId[id].name}: another system for Chaos.`));
-    }
+  // 🔥 el Consejo de la Pira: lo que decidió DeepSeek este turno (o, sin él, su criterio local)
+  const o = s.orders?.turn === g.turn ? s.orders : null;
+  const ids = o ? o.ids : llamaFallback(g, llamaMenu(g));
+  if (o?.dia) notes.push(`🔥 ${llamaLeader()}: «${o.dia}»`);
+  for (const id of ids) {
+    const n = applyLlama(g, id);
+    if (n) notes.push(n);
   }
   moveAllyFleets(g);
   return notes;
+}
+
+// ───────── 🔥 Consejo de la Pira: Vhorska decide con DeepSeek de una lista cerrada ─────────
+export const GROW_EVERY = 6; // como mucho reclama un sistema cada 6 turnos (~40 en una partida de 250)
+export const LLAMA_ACTS = 2;
+export interface LlamaAct {
+  id: string;
+  text: string;
+}
+const nbrs = (g: GState, id: string) => galaxy(g).adj[id].filter((l) => l.kind !== 'salto').map((l) => other(l, id));
+/** Lo que puede hacer este turno (todo legal): reclamar, purgar nidos, proteger al Rey, reforzar, tributo extra. */
+export function llamaMenu(g: GState): LlamaAct[] {
+  const s = st(g);
+  const gal = galaxy(g);
+  const mine = llamaSystems(g).map((x) => x.id);
+  const edge = [...new Set(mine.flatMap((id) => nbrs(g, id)))].filter((id) => ownerOf(g, id) === 'libre' && gal.byId[id].region !== 'anarquia').sort();
+  const out: LlamaAct[] = [];
+  const canGrow = g.turn - (s.lastGrow ?? -99) >= GROW_EVERY;
+  for (const id of edge) {
+    const gar = g.garrison[id] ?? gal.byId[id].garrison ?? 0;
+    if (gar > 0) out.push({ id: `purgar:${id}`, text: L(`lanzar la armada contra el nido pirata de ${gal.byId[id].name} (guarnición ${gar})`, `send the armada against the pirate nest at ${gal.byId[id].name} (garrison ${gar})`) });
+    else if (canGrow) out.push({ id: `reclamar:${id}`, text: L(`reclamar ${gal.byId[id].name} para la Llama`, `claim ${gal.byId[id].name} for the Flame`) });
+  }
+  // proteger los sistemas del Rey que lindan con los suyos y tienen enemigos cerca
+  const kingNear = [...new Set(mine.flatMap((id) => nbrs(g, id)))].filter((id) => ownerOf(g, id) === 'anarquia');
+  for (const id of kingNear.slice(0, 3)) out.push({ id: `proteger:${id}`, text: L(`mandar una armada a guardar ${gal.byId[id].name}, del Rey`, `send an armada to guard the King's ${gal.byId[id].name}`) });
+  const weak = allyFleets(g).filter((f) => f.kind === 'armada' && f.n < 6);
+  if (weak.length) out.push({ id: 'reforzar', text: L('botar una nave más para su armada más débil', 'launch one more ship for her weakest armada') });
+  if ((s.favor ?? 50) >= 60 && g.turn % 5 !== 0) out.push({ id: 'tributo', text: L('mandar al Rey un tributo extra (le aprecia)', 'send the King an extra tribute (she favors him)') });
+  return out;
+}
+/** Sin DeepSeek: reclama si puede, si no purga un nido, si no refuerza. */
+export function llamaFallback(g: GState, menu: LlamaAct[]): string[] {
+  const pick = (p: string) => menu.filter((a) => a.id.startsWith(p));
+  const grow = pick('reclamar:');
+  const out: string[] = [];
+  if (grow.length) out.push(grow[Math.floor(rnd(g, 17) * grow.length)].id);
+  else if (pick('purgar:').length && rnd(g, 19) < 0.5) out.push(pick('purgar:')[0].id);
+  if (pick('reforzar').length && rnd(g, 23) < 0.3) out.push('reforzar');
+  return out.slice(0, LLAMA_ACTS);
+}
+function applyLlama(g: GState, id: string): string | null {
+  const s = st(g);
+  const gal = galaxy(g);
+  const [k, t] = id.split(':');
+  if (!llamaMenu(g).some((a) => a.id === id)) return null; // ya no es legal (cambió algo en el turno)
+  if (k === 'reclamar') {
+    g.owner[t] = 'llama';
+    s.grown++;
+    s.lastGrow = g.turn;
+    log(g, 'sistema', L(`🔥 La Llama Negra reclama ${gal.byId[t].name}.`, `🔥 The Black Flame claims ${gal.byId[t].name}.`));
+    return L(`🔥 La Llama Negra prende en ${gal.byId[t].name}: un sistema más para el Caos.`, `🔥 The Black Flame ignites on ${gal.byId[t].name}: another system for Chaos.`);
+  }
+  if (k === 'purgar') {
+    const gar = g.garrison[t] ?? gal.byId[t].garrison ?? 0;
+    const hit = 1 + (rnd(g, 29) < 0.5 ? 1 : 0);
+    g.garrison[t] = Math.max(0, gar - hit);
+    const arm = allyFleets(g).find((f) => f.kind === 'armada');
+    if (arm) arm.to = t;
+    return g.garrison[t]
+      ? L(`🔥 La armada de la Pira castiga el nido pirata de ${gal.byId[t].name}: guarnición ${gar} → ${g.garrison[t]}.`, `🔥 The Pyre armada punishes the pirate nest at ${gal.byId[t].name}: garrison ${gar} → ${g.garrison[t]}.`)
+      : L(`🔥 La armada de la Pira arrasa el nido pirata de ${gal.byId[t].name}: queda libre.`, `🔥 The Pyre armada razes the pirate nest at ${gal.byId[t].name}: it is now free.`);
+  }
+  if (k === 'proteger') {
+    const arm = allyFleets(g).filter((f) => f.kind === 'armada').sort((a, b) => a.id.localeCompare(b.id))[0];
+    if (arm) ((arm.to = t), (arm.wait = 0));
+    return L(`🔥 Una armada de la Pira zarpa a guardar ${gal.byId[t].name}.`, `🔥 A Pyre armada sails to guard ${gal.byId[t].name}.`);
+  }
+  if (k === 'reforzar') {
+    const w = allyFleets(g).filter((f) => f.kind === 'armada').sort((a, b) => a.n - b.n)[0];
+    if (w) w.n += 1;
+    return null;
+  }
+  if (k === 'tributo') {
+    const n = Math.round(3 * ECO);
+    g.res.ceramita = (g.res.ceramita ?? 0) + n;
+    return L(`🔥 Vhorska te manda un tributo extra: +${n} de ceramita.`, `🔥 Vhorska sends an extra tribute: +${n} ceramite.`);
+  }
+  return null;
+}
+/** ¿Falta que decida el Consejo de la Pira este turno? */
+export const llamaPending = (g: GState) => llamaSystems(g).length > 0 && st(g).orders?.turn !== g.turn;
+/** Tras el turno (como los consejos rivales): DeepSeek elige hasta 2 acciones de la lista y da su orden del día. */
+export async function llamaCouncil(): Promise<void> {
+  const g0 = gstate();
+  if (!g0 || !llamaPending(g0)) return;
+  const menu = llamaMenu(g0);
+  const r = await ask(
+    `${persona()} ${L(
+      `Ahora no hablas con el Rey: presides el CONSEJO DE LA PIRA y gobiernas tu Legión. Elige de 0 a ${LLAMA_ACTS} acciones de la lista (por su id) como lo haría Vhorska: ambiciosa, crecer a costa de los sistemas libres, quemar nidos piratas y cuidar a su aliado según el favor que le tenga. Da tu orden del día: una frase, en tu estilo, en español, sin nombres de personas reales. Responde SOLO con JSON: {"acciones":["id", ...],"orden_del_dia":"..."}`,
+      `You are not speaking with the King now: you preside over the PYRE COUNCIL and rule your Legion. Choose 0 to ${LLAMA_ACTS} actions from the list (by id) as Vhorska would: ambitious, growing at the expense of free systems, burning pirate nests, and caring for her ally according to her favor. Give your order of the day: one sentence, in your style, in English, no real people's names. Respond ONLY with JSON: {"acciones":["id", ...],"orden_del_dia":"..."}`,
+    )}`,
+    { tu_legion: llamaSnapshot(g0), turno: g0.turn, acciones_legales: menu },
+  );
+  const g = gstate();
+  if (!g) return;
+  const ids = Array.isArray(r?.acciones) ? (r!.acciones as unknown[]).map(String).filter((id) => menu.some((a) => a.id === id)).slice(0, LLAMA_ACTS) : null;
+  const dia = String(r?.orden_del_dia ?? '').trim().slice(0, 240);
+  st(g).orders = { turn: g.turn, ids: ids ?? llamaFallback(g, menu), dia: dia || undefined, ia: !!ids };
+  save();
 }
 
 // ───────── sus flotas: armadas, tropas, ciencia, convoyes de tributo y construcción ─────────
