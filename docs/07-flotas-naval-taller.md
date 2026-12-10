@@ -2,7 +2,7 @@
 
 ## 7.1 Clases de nave (`galaxia/flotas.ts`, `SHIPS`)
 
-| Nave | Tipo | Astillero | Papel |
+| Nave | Tipo | Astillero ideal | Papel |
 |------|------|-----------|-------|
 | Carguero | Civil | 1 | La sangre de la logística: bodega pequeña |
 | Gran carguero | Civil | 2 | Más bodega |
@@ -19,6 +19,11 @@
 
 Cada nave tiene coste, mano de obra, turnos de construcción, bodega, tropas, armada (escolta) y velocidad. Los
 astilleros se construyen en mundos forja, volcánicos, mineros o asteroides ricos.
+
+**Todas las naves se pueden encargar en cualquier astillero** (Turbotecnología, `yardFactor` en `flotas.ts`). En un
+astillero más pequeño que su nivel ideal, cada nivel que falta suma +75 % de coste y +50 % de turnos (una fortaleza en
+un astillero de nivel 1 cuesta ×2,5 y tarda el doble). Cada nivel de sobra rebaja un 10 %. 🏭 Astilleros en Serie
+abarata un 8 % por nivel, y 🔧 Mantenimiento Comunal baja el mantenimiento de las flotas un 8 % por nivel.
 
 ## 7.2 Flotas y movimiento
 
@@ -160,7 +165,9 @@ astilleros se construyen en mundos forja, volcánicos, mineros o asteroides rico
   - Campos de minas: un campo frente al mundo, por donde entra el enemigo.
   - Las defensas enemigas: plataformas y fortalezas orbitales apiñadas que se cubren; con la doctrina de fortificación, también minas.
   - Las plataformas y señuelos no cuentan como naves perdidas en el parte.
-- **Mejoras navales nuevas** (módulos de flota, en el astillero):
+- **Mejoras navales nuevas** (módulos de flota, en el astillero). Postquemadores y Señuelos piden Postquemadores
+  (Flota I); Riel, Cañones de Riel (Flota I); Salto, Motores de Salto (Flota II); Lanchas y Teleporte, Cubiertas de
+  Lanchas (Flota II). Misiles, Escudos, Reactor y Defensa son libres. Lo ya instalado se puede seguir mejorando.
   - ✦ Defensa de punto: todas tus naves tiran a cazas y lanchas (+10 % de puntería contra ellos por nivel) y derriban un 5 % más de torpedos por nivel.
   - 🌀 Motores de salto rápido: el salto de retirada carga un 17 % más deprisa por nivel.
   - ✨ Teleportarium: cada nave de asalto mete 2 escuadras por nivel en la presa, una vez por batalla, sin lancha.

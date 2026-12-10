@@ -11,6 +11,7 @@ import { buildDef, DEF_MAX, DEF_ORDER, defBlock, defCost, DEFS, defenseOf, disem
 import { ROLE_SIGN, UnitCard, UnitTray } from './UnitCards';
 import { refit, refitBlock, refitCost, SLOT_INFO, sumBags, ta, tplById, tplCost, towBlock, towWreck, wrecksAt } from './galaxia/taller';
 import { OBRAS, obras } from './galaxia/obras';
+import { lockReason, unlocked } from './galaxia/tecnologia';
 
 const btn = 'rounded border px-1.5 py-0.5 text-[11px] disabled:opacity-35';
 const roleLabel = (r: string) =>
@@ -105,11 +106,11 @@ export function GuarnicionBox({ g, s, onWar }: { g: GState; s: Sys; onWar: () =>
               k={k}
               name={DEFS[k].name}
               sign={DEFS[k].sign}
-              count={`${lvl}/${DEF_MAX}`}
+              count={!lvl && !unlocked(g, `def:${k}`) ? '🔒' : `${lvl}/${DEF_MAX}`}
               bar={lvl / DEF_MAX}
               barColor="#f59e0b"
               dim={!lvl}
-              title={`${DEFS[k].name} · ${L('nivel', 'level')} ${lvl}/${DEF_MAX}\n${DEFS[k].text}`}
+              title={`${DEFS[k].name} · ${L('nivel', 'level')} ${lvl}/${DEF_MAX}\n${DEFS[k].text}${!lvl && !unlocked(g, `def:${k}`) ? `\n${lockReason(g, `def:${k}`)}` : ''}`}
               footer={
                 lvl < DEF_MAX ? (
                   <button
@@ -274,7 +275,7 @@ export function YardTemplates({ g, s, setMsg }: { g: GState; s: Sys; setMsg: (m:
     <div className="flex flex-wrap gap-1">
       {tpls.map((t) => {
         const why = shipBlock(g, s.id, t.hull);
-        const cost = sumBags(shipCost(t.hull), tplCost(t));
+        const cost = sumBags(shipCost(t.hull, g, s.id), tplCost(t));
         return (
           <button
             key={t.id}

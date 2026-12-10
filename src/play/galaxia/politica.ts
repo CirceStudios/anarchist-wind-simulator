@@ -338,9 +338,10 @@ export function upkeepOf(g: GState) {
       else civil += UPKEEP_CIVIL * (n ?? 0);
     }
   }
-  civil *= p.budget.flota_civil / 100;
-  military *= p.budget.flota_militar / 100;
-  const tr_ = troops * UPKEEP_TROOP * (p.budget.tropas / 100);
+  // 🔧 Mantenimiento Comunal y 🪖 Leva Eficiente (proyectos de eficiencia)
+  civil *= (p.budget.flota_civil / 100) * lessMult(g, 'mant_flota');
+  military *= (p.budget.flota_militar / 100) * lessMult(g, 'mant_flota');
+  const tr_ = troops * UPKEEP_TROOP * (p.budget.tropas / 100) * lessMult(g, 'mant_tropas');
   const r = (n: number) => Math.round(n);
   const k = lessMult(g, 'mantenimiento'); // tecnologías y políticas de gobierno abaratan la administración
   return { wages: r(wages * k), civil: r(civil * k), military: r(military * k), troops: r(tr_ * k), total: r((wages + civil + military + tr_) * k) };

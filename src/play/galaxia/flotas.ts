@@ -14,7 +14,7 @@ import { batteryHp, troopCostMult } from './obras';
 import { allyConvoyStep } from './comercio';
 import { atPeace, docsOf, fortBonus, laneEase, swarmMult } from './diplomacia';
 import { emp, alarmCut, alarmMult, cargoMult, foeLevel, navalBonus, shipCostMult, speedMult, threatDecay } from './empireo';
-import { lessMult } from './tecnologia';
+import { lessMult, lockReason } from './tecnologia';
 import { bagText, canPay, canPayAt, FAC_NAME, galaxy, GRES, lackAt, payAt, stockOf, log, ownerOf, pay, save, type GRes, type GState, gstate, GRES_INFO } from './estado';
 import { eco, hasColony, network, putAt, spareOf, wantOf } from './economia';
 /** Amenaza máxima de una ruta por la que un convoy zarpa sin escolta. */
@@ -556,14 +556,28 @@ export function buildYard(sys: string): string | null {
 export function shipBlock(g: GState, sys: string, cls: ShipCls): string | null {
   const d = SHIPS[cls];
   const y = fl(g).yards[sys];
-  if (!y || y.lvl < d.yard) return L(`Necesita un astillero de nivel ${d.yard}.`, `Requires a level ${d.yard} shipyard.`);
+  if (!y) return L('Necesita un astillero.', 'Requires a shipyard.');
   if (y.queue.length >= yardQueueMax(y.lvl)) return L(`La cola del astillero está llena (${yardQueueMax(y.lvl)}): amplía el astillero para más gradas.`, `Shipyard queue is full (${yardQueueMax(y.lvl)}): upgrade the shipyard for more slipways.`);
   if (eco(g).labor < d.labor) return L(`Necesitas ${d.labor} de mano de obra para la tripulación.`, `You need ${d.labor} labor for the crew.`);
-  if (!canPayAt(g, sys, shipCost(cls))) return lackAt(g, sys, shipCost(cls));
+  if (!canPayAt(g, sys, shipCost(cls, g, sys))) return lackAt(g, sys, shipCost(cls, g, sys));
   return null;
 }
-/** Coste de una nave (con los astilleros autogestionados, un 20 % menos). */
-export const shipCost = (cls: ShipCls): Bag => Object.fromEntries(Object.entries(SHIPS[cls].cost).map(([k, v]) => [k, Math.ceil((v ?? 0) * shipCostMult())])) as Bag;
+/**
+ * Todos los navíos se pueden encargar en cualquier astillero (Turbotecnología): uno pequeño para un casco grande cuesta
+ * +75 % y tarda +50 % por nivel que le falte; uno de sobra rebaja un 10 % por nivel.
+ */
+export function yardFactor(g: GState | null, sys: string | undefined, cls: ShipCls): { cost: number; turns: number; miss: number } {
+  const lvl = g && sys ? Math.max(1, yardLvl(g, sys)) : SHIPS[cls].yard;
+  const miss = SHIPS[cls].yard - lvl;
+  return miss > 0 ? { cost: 1 + 0.75 * miss, turns: 1 + 0.5 * miss, miss } : { cost: 1 - 0.1 * -miss, turns: 1, miss };
+}
+/** Coste de una nave: astillero (yardFactor) y 🏭 Astilleros en Serie (coste_naves). */
+export const shipCost = (cls: ShipCls, g: GState | null = null, sys?: string): Bag => {
+  const k = shipCostMult() * yardFactor(g, sys, cls).cost;
+  return Object.fromEntries(Object.entries(SHIPS[cls].cost).map(([r, v]) => [r, Math.ceil((v ?? 0) * k)])) as Bag;
+};
+/** Turnos en grada (más en un astillero pequeño). */
+export const shipTurns = (cls: ShipCls, g: GState | null = null, sys?: string) => Math.ceil(SHIPS[cls].turns * yardFactor(g, sys, cls).turns);
 /** Cambia el orden de la cola del astillero (las primeras ocupan las gradas). */
 export function moveYard(sys: string, i: number, dir: -1 | 1): void {
   const g = gstate();
@@ -579,11 +593,11 @@ export function orderShip(sys: string, cls: ShipCls, tplId?: string): string | n
   const why = shipBlock(g, sys, cls);
   if (why) return why;
   const t = tplById(g, tplId);
-  const cost = t ? sumBags(shipCost(cls), tplCost(t)) : shipCost(cls);
+  const cost = t ? sumBags(shipCost(cls, g, sys), tplCost(t)) : shipCost(cls, g, sys);
   if (!canPayAt(g, sys, cost)) return lackAt(g, sys, cost);
   payAt(g, sys, cost);
   eco(g).labor -= SHIPS[cls].labor;
-  fl(g).yards[sys].queue.push({ cls, left: SHIPS[cls].turns, ...(t ? { tpl: t.id } : {}) });
+  fl(g).yards[sys].queue.push({ cls, left: shipTurns(cls, g, sys), ...(t ? { tpl: t.id } : {}) });
   save();
   return null;
 }
@@ -1498,6 +1512,10 @@ export const modCost = (f: Fleet, k: ModKind): Bag => Object.fromEntries(Object.
 export function modBlock(g: GState, f: Fleet, k: ModKind): string | null {
   if (f.prog || !fl(g).yards[f.at] || ownerOf(g, f.at) !== 'anarquia') return L('Solo en un astillero tuyo.', 'Only at one of your shipyards.');
   const lvl = (f.mods?.[k] ?? 0) + 1;
+  if (lvl === 1) {
+    const lock = lockReason(g, `mod:${k}`);
+    if (lock) return lock;
+  }
   if (lvl > MOD_MAX) return L('Ya está al máximo.', 'Already at max level.');
   if (lvl > yardLvl(g, f.at)) return L(`Necesita un astillero de nivel ${lvl}.`, `Requires a level ${lvl} shipyard.`);
   const next = { ...(f.mods ?? {}), [k]: lvl };

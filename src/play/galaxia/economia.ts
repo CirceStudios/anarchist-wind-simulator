@@ -6,7 +6,7 @@
 import { L } from '../../i18n';
 import { budgetMult, govMult, isRebel, upkeepOf } from './politica';
 import { civilTurn, lg, WATCH_SUPPLY } from './logistica';
-import { statMult } from './tecnologia';
+import { lockReason, statMult } from './tecnologia';
 import { other, PLANET_TYPES, type Body, type Sys } from './gen';
 import { sysProdMult } from './obras';
 import { prodMult, safeLane, workersFlat, workersMult } from './empireo';
@@ -624,6 +624,11 @@ export function buildBlock(g: GState, sys: string, b: Body, k: InstKind, slot?: 
   if (watch && !WATCH_KINDS.includes(k)) return L('Junto a una atalaya solo se levantan prospecciones mineras (estaciones mineras y prospección) y centros de investigación disformes.', 'At a watchtower you can only build mining stations, prospecting, and warp research hubs.');
   if (!watch && !hasColony(g, sys) && !OUTPOST_KINDS.includes(k)) return L('Sector sin colonizar (puesto de avanzada): solo estaciones mineras, prospección, logística, silos y centros disformes.', 'Uncolonized sector (outpost): only mining stations, prospecting, logistics, silos, and warp hubs.');
   const d = INST[k];
+  // Turbotecnología: levantar uno nuevo pide su tecnología (lo ya construido se sigue ampliando)
+  if (slot === undefined) {
+    const lock = lockReason(g, `inst:${k}`);
+    if (lock) return lock;
+  }
   const why = d.can(b, { warp: warpSpot(g, sys, b) });
   if (why) return why;
   if (slot === undefined && !inhospitoAllows(b, k)) return L('Mundo inhóspito: hasta que se terraforme solo admite minas, extracción e investigación.', 'Inhospitable world: until terraformed it only takes mines, extraction, and research.');

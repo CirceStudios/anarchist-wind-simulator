@@ -8,6 +8,7 @@
 //  · Fortaleza móvil (nave nueva, astillero 3) y Bomba de Vacío Caótico: cada fortaleza puede llevar una bomba.
 //    Carísima y de final de partida. Al detonarla sobre un sistema enemigo, su guarnición y sus defensas
 //    desaparecen y el sistema queda libre y en ruinas. La galaxia entera lo sabe.
+import { lockReason } from './tecnologia';
 import { L } from '../../i18n';
 import { canPay, canPayAt, galaxy, lackAt, payAt, log, ownerOf, pay, save, gstate, bagText, type GRes, type GState } from './estado';
 import { ECO, x100 } from './escala';
@@ -109,6 +110,10 @@ const levelCost = (b: Bag, lvl: number): Bag => Object.fromEntries(Object.entrie
 export function obraBlock(g: GState, sys: string, k: Obra): string | null {
   if (ownerOf(g, sys) !== 'anarquia') return L('Solo en tus sistemas.', 'Only in your systems.');
   const lvl = (obras(g).sys[sys]?.[k] ?? 0) + 1;
+  if (lvl === 1) {
+    const lock = lockReason(g, `obra:${k}`);
+    if (lock) return lock;
+  }
   if (lvl > OBRAS[k].max) return L('Ya está al máximo.', 'Already at max level.');
   if (eco(g).labor < OBRAS[k].labor) return L(`Necesitas ${OBRAS[k].labor} de mano de obra.`, `Need ${OBRAS[k].labor} labor.`);
   const c = levelCost(OBRAS[k].cost, lvl);

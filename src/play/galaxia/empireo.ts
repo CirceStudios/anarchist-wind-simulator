@@ -16,6 +16,7 @@ import { bagText, canPay, galaxy, GRES, GRES_INFO, log, ownerOf, pay, save, type
 import {
   allTechs,
   BASE_TECHS,
+  effNext,
   GRANTED_BY,
   LEGACY,
   tierGate,
@@ -223,7 +224,7 @@ export function researchSources(g: GState): { labs: number; ships: number; total
 
 /** Puntos que cuesta una investigación: crece con cada tecnología que ya tienes. */
 /** Puntos que cuesta una investigación: el base de su tier, un 4 % más por cada tecnología que ya tienes (partidas de ~250 turnos). */
-export const techCost = (t: Tech, g: GState | null = gstate()) => Math.round(t.cost * (1 + 0.04 * (g ? emp(g).techs.length : 0)));
+export const techCost = (t: Tech, g: GState | null = gstate()) => (t.eff ? t.cost : Math.round(t.cost * (1 + 0.04 * (g ? emp(g).techs.filter((x) => !x.startsWith('ef:')).length : 0))));
 export function researchBlock(g: GState, id: string): string | null {
   const t = techDef(id, g);
   const e = emp(g);
@@ -267,7 +268,7 @@ export function researchNow(g: GState) {
   return { tech: t, prog, cost, inc, minLeft, eta: inc ? Math.max(1, minLeft, Math.ceil((cost - prog) / inc)) : null };
 }
 /** ¿Hay alguna investigación disponible para elegir? */
-export const researchOptions = (g: GState) => allTechs(g).filter((t) => !researchBlock(g, t.id));
+export const researchOptions = (g: GState) => [...allTechs(g), ...effNext(g)].filter((t) => !researchBlock(g, t.id));
 
 /** Fin de turno del Empíreo: conocimiento, hallazgos, revelaciones y avance enemigo. */
 export function empireoTurn(g: GState): string[] {

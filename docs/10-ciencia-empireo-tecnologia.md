@@ -15,8 +15,8 @@ La disformidad como ciencia y como tentación.
 
 ## 10.2 Turbotecnología (`galaxia/tecnologia.ts`)
 
-Plan completo en «Diseño/Turbotecnología - Plan.md» (6 fases). **Fase 1 hecha:** árbol nuevo, registro de
-desbloqueos y migración.
+Plan completo en «Diseño/Turbotecnología - Plan.md» (6 fases). **Fases 1 y 2 hechas:** árbol nuevo, registro de
+desbloqueos y migración; candados, navíos siempre disponibles y proyectos de eficiencia.
 - **5 ramas × 3 tiers, 40 tecnologías:** ⚙ Industria, ⚓ Flota, ⚔ Guerra, ⚖ Gobierno y 🔮 Empíreo. Cada rama tiene
   3 de Tier I, 3 de Tier II (una es la **⭐ Piedra Angular**) y 2 de Tier III.
 - **Candado por tiers** (`tierGate`): el Tier II pide 2 del Tier I de su rama; la Piedra Angular, 2 del Tier II; el Tier
@@ -26,7 +26,16 @@ desbloqueos y migración.
 - **Cada tecnología desbloquea algo** (`unlocks`, claves de `ELEMENTS`): edificios (`inst:`), defensas (`def:`), obras
   (`obra:`), módulos (`mod:`), terraformaciones (`terra:`), megaproyectos (`mega:`), espionaje y elementos nuevos
   (`nuevo:`, que llegan en las fases 4–5). `unlocked(g, clave)` dice si está disponible (lo que no pide tecnología,
-  siempre) y `unlockTech(clave)` qué tecnología lo abre. **Los candados se conectan en la fase 2.**
+  siempre) y `unlockTech(clave)` qué tecnología lo abre.
+- **Candados** (`lockReason(g, clave)` → «🔒 Investiga «X» (Rama II) en el Empíreo»): `buildBlock` (edificios nuevos;
+  ampliar los que ya tienes sigue libre), `defBlock`, `obraBlock` y `modBlock` (el nivel 1). Los menús los muestran
+  con 🔒. Libres desde el turno 1: colonia, silo, prospección, granja, agua, mina, oro, laboratorio, centro, fábrica,
+  polvorín, armería, estación, carreteras; búnker y cuartel; módulos Misiles, Escudos, Reactor y Defensa.
+- **📈 Proyectos de eficiencia** (`EFF`, 5 niveles, 40 × nivel de conocimiento, sin el recargo por tecnologías): se
+  investigan como cualquier tecnología con ids `ef:<proyecto>:<nivel>` (`effDef` crea la ficha). Astilleros en Serie
+  (−8 % coste de naves), Mantenimiento Comunal (−8 % `mant_flota`), Leva Eficiente (−8 % reclutamiento, −5 %
+  `mant_tropas`), Racionalización (+4 % extracción e industria) y Método Científico (+6 % conocimiento). Salen en una
+  columna aparte del árbol.
 - Las tecnologías ya no dan porcentajes: los números irán a los Proyectos de eficiencia (fase 2). Las políticas,
   armas, mejoras y reglas se reutilizan del catálogo del Tratado (`TRATADO`, que ya no se investiga).
 - **Equivalencias** (`grants` → `GRANTED_BY`): una tecnología nueva incluye a las viejas que sustituye, y `has(id)` de

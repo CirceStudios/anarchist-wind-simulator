@@ -62,7 +62,9 @@ export type Stat =
   | 'punteria'
   | 'asalto'
   | 'sigilo'
-  | 'coste_naves';
+  | 'coste_naves'
+  | 'mant_flota'
+  | 'mant_tropas';
 export const STATS: Record<Stat, { name: string; text: string; sector?: boolean; less?: boolean }> = {
   extraccion: { get name() { return L('Extracción', 'Extraction'); }, get text() { return L('ceramita, adamantium, oro, diamantes y materia oscura', 'ceramite, adamantium, gold, diamonds, and dark matter'); }, sector: true },
   agro: { get name() { return L('Cosechas', 'Harvests'); }, get text() { return L('alimentos y agua', 'food and water'); }, sector: true },
@@ -80,6 +82,8 @@ export const STATS: Record<Stat, { name: string; text: string; sector?: boolean;
   asalto: { get name() { return L('Asalto', 'Assault'); }, get text() { return L('probabilidad de victoria en las batallas terrestres al instante', 'victory chance in instant ground battles'); } },
   sigilo: { get name() { return L('Sigilo', 'Stealth'); }, get text() { return L('alarma que levantan tus flotas', 'alarm raised by your fleets'); }, less: true },
   coste_naves: { get name() { return L('Astilleros', 'Shipyards'); }, get text() { return L('coste de las naves', 'ship cost'); }, less: true },
+  mant_flota: { get name() { return L('Mantenimiento de flotas', 'Fleet upkeep'); }, get text() { return L('oro que cuestan tus naves cada turno', 'gold your ships cost each turn'); }, less: true },
+  mant_tropas: { get name() { return L('Mantenimiento de tropas', 'Troop upkeep'); }, get text() { return L('oro que cuestan tus escuadras cada turno', 'gold your squads cost each turn'); }, less: true },
 };
 export const STAT_IDS = Object.keys(STATS) as Stat[];
 export type Modo = 'aditivo' | 'multiplicativo';
@@ -138,6 +142,7 @@ export interface TechDef {
   key?: boolean; // ⭐ Piedra Angular: abre el Tier III de su rama
   unlocks?: string[]; // elementos del juego que desbloquea (ELEMENTS)
   grants?: string[]; // tecnologías del árbol viejo que incluye (sus reglas siguen funcionando)
+  eff?: boolean; // nivel de un proyecto de eficiencia
   origen?: 'base' | 'deepseek' | 'forja';
   // lo que usa la interfaz antigua
   branch: Rama;
@@ -1671,6 +1676,51 @@ export function tierGate(g: GState, t: TechDef): string | null {
   return null;
 }
 
+// ───────── 📈 Proyectos de eficiencia: los números, aparte (repetibles, 5 niveles) ─────────
+export type EffId = 'astilleros' | 'mantenimiento' | 'leva' | 'racionalizacion' | 'metodo';
+export const EFF_MAX = 5;
+export const EFF: Record<EffId, { sign: string; rama: Rama; name: string; per: string; fx: Efecto[] }> = {
+  astilleros: { sign: '🏭', rama: 'flota', get name() { return L('Astilleros en Serie', 'Serial Shipyards'); }, get per() { return L('−8 % de coste de las naves', '−8% ship cost'); }, fx: [fx('coste_naves', 8)] },
+  mantenimiento: { sign: '🔧', rama: 'flota', get name() { return L('Mantenimiento Comunal', 'Communal Maintenance'); }, get per() { return L('−8 % de mantenimiento de las flotas', '−8% fleet upkeep'); }, fx: [fx('mant_flota', 8)] },
+  leva: { sign: '🪖', rama: 'guerra', get name() { return L('Leva Eficiente', 'Efficient Levy'); }, get per() { return L('−8 % de coste de escuadras y legiones · −5 % de su mantenimiento', '−8% squad and legion cost · −5% their upkeep'); }, fx: [fx('reclutamiento', 8), fx('mant_tropas', 5)] },
+  racionalizacion: { sign: '⛏', rama: 'industria', get name() { return L('Racionalización', 'Rationalization'); }, get per() { return L('+4 % de extracción e industria', '+4% extraction and industry'); }, fx: [fx('extraccion', 4), fx('industria', 4)] },
+  metodo: { sign: '🔬', rama: 'empireo', get name() { return L('Método Científico', 'Scientific Method'); }, get per() { return L('+6 % de conocimiento', '+6% knowledge'); }, fx: [fx('conocimiento', 6)] },
+};
+export const EFF_IDS = Object.keys(EFF) as EffId[];
+/** Conocimiento de un nivel: 40 × nivel (sin el recargo por tecnologías). */
+export const EFF_KNOW = 40;
+const ROMANO = ['', 'I', 'II', 'III', 'IV', 'V'];
+/** Un nivel de eficiencia como ficha de tecnología: «ef:astilleros:3». */
+export function effDef(id: string): TechDef | undefined {
+  const m = /^ef:([a-z]+):(\d)$/.exec(id);
+  const k = m?.[1] as EffId | undefined;
+  const n = Number(m?.[2]);
+  if (!k || !EFF[k] || !(n >= 1 && n <= EFF_MAX)) return undefined;
+  const d = EFF[k];
+  return mk({
+    id,
+    rama: d.rama,
+    tier: 1,
+    prereq: n > 1 ? [`ef:${k}:${n - 1}`] : [],
+    efectos: d.fx,
+    coste: C(EFF_KNOW * n, {}, 3),
+    narr: { get titulo() { return `${d.sign} ${d.name} ${ROMANO[n]}`; }, lema: '', get descripcion() { return d.per; } },
+    text: d.per,
+    eff: true,
+  });
+}
+export const effLevel = (g: GState, k: EffId) => techsOf(g).filter((id) => id.startsWith(`ef:${k}:`)).length;
+/** El siguiente nivel de cada proyecto (los que no están al máximo). */
+export const effNext = (g: GState) => EFF_IDS.filter((k) => effLevel(g, k) < EFF_MAX).map((k) => effDef(`ef:${k}:${effLevel(g, k) + 1}`)!);
+
+/** Si el elemento está bloqueado, qué investigar («🔒 Investiga Arcologías (Industria II)»); si no, null. */
+export function lockReason(g: GState | null, key: string): string | null {
+  if (unlocked(g, key)) return null;
+  const t = unlockTech(key)!;
+  const where = `${RAMAS[t.rama].name} ${t.key ? '⭐' : ''}${ROMANO[t.tier]}`;
+  return L(`🔒 Investiga «${t.name}» (${where}) en el Empíreo.`, `🔒 Research “${t.name}” (${where}) in the Empyrean.`);
+}
+
 /** Partidas antiguas: tecnología del árbol viejo → su heredera en el árbol del Tratado. */
 export const LEGACY: Record<string, string> = {
   rutas_ocultas: 'balizas_silenciosas',
@@ -1715,7 +1765,7 @@ export function tec(g: GState): TecState {
 }
 const techsOf = (g: GState) => (g as GState & { emp?: { techs: string[] } }).emp?.techs ?? [];
 export const allTechs = (g: GState | null = gstate()): TechDef[] => (g ? [...BASE_TECHS, ...tec(g).custom] : BASE_TECHS);
-export const techDef = (id: string, g: GState | null = gstate()) => allTechs(g).find((t) => t.id === id);
+export const techDef = (id: string, g: GState | null = gstate()) => allTechs(g).find((t) => t.id === id) ?? effDef(id);
 export const ownedTechs = (g: GState) =>
   techsOf(g)
     .map((id) => techDef(id, g))

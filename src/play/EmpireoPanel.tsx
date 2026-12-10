@@ -35,6 +35,11 @@ import {
   policyActive,
   POLICY_DELAY,
   RAMAS,
+  EFF,
+  EFF_IDS,
+  EFF_MAX,
+  effLevel,
+  effNext,
   STAT_IDS,
   STATS,
   statPct,
@@ -197,7 +202,7 @@ export default function EmpireoPanel({ g, onClose, onNotes }: { g: GState; onClo
               );
             })()}
           {tab === 'arbol' && (
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5" data-tour="arbol">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6" data-tour="arbol">
               {(Object.keys(RAMAS) as Rama[]).map((br) => (
                 <div key={br} className="rounded-lg border border-white/10 bg-white/[0.03] p-2">
                   <div className="font-display text-[13px] font-bold uppercase tracking-wider" style={{ color: RAMAS[br].color }}>
@@ -212,6 +217,21 @@ export default function EmpireoPanel({ g, onClose, onNotes }: { g: GState; onClo
                     ))}
                 </div>
               ))}
+              {/* 📈 los números, aparte: proyectos de eficiencia repetibles */}
+              <div className="rounded-lg border border-white/10 bg-white/[0.03] p-2">
+                <div className="font-display text-[13px] font-bold uppercase tracking-wider text-slate-200">📈 {L('Eficiencia', 'Efficiency')}</div>
+                <div className="mb-2 text-[10px] text-slate-500">
+                  {L(`Proyectos repetibles (${EFF_MAX} niveles): abaratan naves, mantenimiento y ejército, y suben producción y conocimiento.`, `Repeatable projects (${EFF_MAX} levels): cheaper ships, upkeep and army, more output and knowledge.`)}
+                </div>
+                {EFF_IDS.map((k) => (
+                  <div key={k} className="mb-1 text-[11px] text-slate-400">
+                    {EFF[k].sign} {EFF[k].name}: <b className="text-slate-200">{effLevel(g, k)}/{EFF_MAX}</b>
+                  </div>
+                ))}
+                {effNext(g).map((t) => (
+                  <TechCard key={t.id} g={g} t={t} onPick={() => (setMsg(research(t.id) ?? `🔮 ${t.name}: ${L('en curso.', 'in progress.')}`), refresh())} />
+                ))}
+              </div>
             </div>
           )}
 
@@ -404,7 +424,12 @@ function TechCard({ g, t, onPick }: { g: GState; t: TechDef; onPick: () => void 
   return (
     <div className={`mb-1.5 rounded border p-1.5 text-[11px] ${own ? 'border-emerald-500/50 bg-emerald-950/30' : cur ? 'border-fuchsia-500/60 bg-fuchsia-950/20' : 'border-white/10'}`}>
       <button onClick={() => setOpen(!open)} className="flex w-full items-center gap-1 text-left text-[12px] font-bold">
-        <span className="text-slate-500">{ROMAN[t.tier]}</span>
+        {!t.eff && (
+          <span className="text-slate-500">
+            {t.key ? '⭐' : ''}
+            {ROMAN[t.tier]}
+          </span>
+        )}
         <span className={own ? 'text-emerald-200' : ''}>{t.name}</span>
         {t.origen !== 'base' && <span title={t.origen === 'deepseek' ? L('Forjada por DeepSeek', 'Forged by DeepSeek') : L('Forja local', 'Local forge')}>✨</span>}
         <span className="ml-auto text-[10px] text-slate-500">{open ? '▴' : '▾'}</span>

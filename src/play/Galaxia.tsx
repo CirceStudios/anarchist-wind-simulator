@@ -44,6 +44,7 @@ import { CIRCE } from './alma/fichas';
 import InformeSituacion from './InformeSituacion';
 import ComercioAliado from './ComercioAliado';
 import { CienciaPanel } from './CienciaPanel';
+import { lockReason, unlocked } from './galaxia/tecnologia';
 import { caza, isHunting, RANGE as HUNT_RANGE, toggleHunt } from './galaxia/caza';
 import { EXP, ex as exS, expOf } from './galaxia/expediciones';
 import { colonizable } from './galaxia/circemision';
@@ -175,7 +176,7 @@ import { turboDone } from './galaxia/asesor';
 import TurboTutorial from './TurboTutorial';
 import CogitadorGalaxia from './CogitadorGalaxia';
 import { emp, has, pendingRevelations, researchNow, researchSources } from './galaxia/empireo';
-import { shipCost } from './galaxia/flotas';
+import { shipCost, shipTurns, yardFactor } from './galaxia/flotas';
 import { botinOf, energyCap, energyUse, fleetTitle, installMod, keepCapture, modBlock, modCost, scrapCapture } from './galaxia/flotas';
 import { MOD_MAX, MOD_ORDER, MODS, navalRank, NAVAL_RANKS, NAVAL_XP, type NavalRecord } from './galaxia/naval';
 import {
@@ -1315,6 +1316,7 @@ function SlotGrid({ g, s, b, have, setMsg }: { g: GState; s: Sys; b: Body; have:
                           className="flex items-center gap-1 rounded border border-emerald-600/40 bg-emerald-950/40 py-0.5 pl-0.5 pr-1.5 text-[11px] text-emerald-100 hover:bg-emerald-900/60 disabled:opacity-35"
                         >
                           <Foto dir="edificios" k={k} sign={<span className="text-[12px]">{d.sign}</span>} name={d.name} className="h-6 w-6" label={false} /> {d.name}
+                          {!unlocked(g, `inst:${k}`) && <span title={lockReason(g, `inst:${k}`) ?? ''}>🔒</span>}
                         </button>
                         {canAsk && (
                           <button
@@ -2341,7 +2343,7 @@ function ObrasPanel({ g, s }: { g: GState; s: Sys }) {
           <div key={k} className="flex items-center gap-1">
             <span className="flex-1" title={OBRAS[k].text}>
               <Foto dir="edificios" k={k} sign={OBRAS[k].sign} name={OBRAS[k].name} className="mr-1 inline-flex h-6 w-6 align-middle" label={false} />
-              {OBRAS[k].name} {lvl ? <span className="text-slate-400">{L('nv', 'lv')} {lvl}</span> : <span className="text-slate-500">—</span>}
+              {OBRAS[k].name} {lvl ? <span className="text-slate-400">{L('nv', 'lv')} {lvl}</span> : <span className="text-slate-500">{unlocked(g, `obra:${k}`) ? '—' : '🔒'}</span>}
             </span>
             {lvl < OBRAS[k].max && (
               <button
@@ -2534,18 +2536,22 @@ function Yard({ g, s, onFleet }: { g: GState; s: Sys; onFleet: (id: string, add?
               {SHIP_ORDER.map((c) => {
                 const d = SHIPS[c];
                 const why = shipBlock(g, s.id, c);
-                const locked = d.yard > lvl; // se ve siempre: así sabes qué hay y qué astillero pide
+                const yf = yardFactor(g, s.id, c); // todos se pueden encargar; en un astillero pequeño, más caros y lentos
                 return (
                   <button
                     key={c}
                     disabled={!!why}
-                    onClick={() => setMsg(orderShip(s.id, c) ?? L(`${d.name} en grada: ${d.turns} turnos.`, `${d.name} in slip: ${d.turns} turns.`))}
-                    title={`${d.text}\n${L('Coste:', 'Cost:')} ${bagText(shipCost(c))} · ${fmt(d.labor)} 👥 ${L('de tripulación', 'crew')} · ${d.turns} ${L('turnos', 'turns')}\n${d.cargo ? `${L('Bodega', 'Cargo')} ${fmt(d.cargo)} · ` : ''}${d.troops ? `${d.troops} ${L('escuadras', 'squads')} · ` : ''}${L('Armada', 'Firepower')} ${d.armada} · ${L('supresión pirata', 'pirate suppression')} ${SUPP[c] ?? 0} · ${L('velocidad', 'speed')} ${d.speed}${why ? `\n✗ ${why}` : ''}`}
+                    onClick={() => setMsg(orderShip(s.id, c) ?? L(`${d.name} en grada: ${shipTurns(c, g, s.id)} turnos.`, `${d.name} in slip: ${shipTurns(c, g, s.id)} turns.`))}
+                    title={`${d.text}\n${L('Coste:', 'Cost:')} ${bagText(shipCost(c, g, s.id))} · ${fmt(d.labor)} 👥 ${L('de tripulación', 'crew')} · ${shipTurns(c, g, s.id)} ${L('turnos', 'turns')}\n${d.cargo ? `${L('Bodega', 'Cargo')} ${fmt(d.cargo)} · ` : ''}${d.troops ? `${d.troops} ${L('escuadras', 'squads')} · ` : ''}${L('Armada', 'Firepower')} ${d.armada} · ${L('supresión pirata', 'pirate suppression')} ${SUPP[c] ?? 0} · ${L('velocidad', 'speed')} ${d.speed}${why ? `\n✗ ${why}` : ''}`}
                     className="flex items-center gap-1 rounded border py-0.5 pl-0.5 pr-1.5 text-[11px] hover:bg-white/10 disabled:opacity-35"
                     style={{ borderColor: KIND_INFO[d.kind].color + '66', color: KIND_INFO[d.kind].color }}
                   >
-                    <Foto dir="naves" k={c} sign={<span className="text-[12px]">{KIND_INFO[d.kind].sign}</span>} name={d.name} className={`h-6 w-8 ${locked ? 'grayscale' : ''}`} label={false} /> {d.name}
-                    {locked && <span className="text-[10px] text-slate-400">🔒 {L(`astillero ${d.yard}`, `yard ${d.yard}`)}</span>}
+                    <Foto dir="naves" k={c} sign={<span className="text-[12px]">{KIND_INFO[d.kind].sign}</span>} name={d.name} className="h-6 w-8" label={false} /> {d.name}
+                    {yf.miss > 0 && (
+                      <span className="text-[10px] text-amber-300" title={L(`Pensado para un astillero de nivel ${d.yard}: aquí cuesta +${Math.round((yf.cost - 1) * 100)} % y tarda +${Math.round((yf.turns - 1) * 100)} %.`, `Built for a level ${d.yard} shipyard: here it costs +${Math.round((yf.cost - 1) * 100)}% and takes +${Math.round((yf.turns - 1) * 100)}% longer.`)}>
+                        +{Math.round((yf.cost - 1) * 100)} %
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -2553,8 +2559,8 @@ function Yard({ g, s, onFleet }: { g: GState; s: Sys; onFleet: (id: string, add?
               {lvl < 3 && (
                 <span className="text-[10px] text-slate-500">
                   {L(
-                    `Amplía el astillero para ${lvl === 1 ? 'destructores, barcazas y grandes cargueros' : 'fragatas con cazas y cruceros de asalto'}.`,
-                    `Upgrade the shipyard for ${lvl === 1 ? 'destroyers, barges and heavy freighters' : 'fighter-carrying frigates and assault cruisers'}.`,
+                    `Amplía el astillero: los cascos grandes (${lvl === 1 ? 'destructores, barcazas, cruceros, fragatas, fortalezas' : 'cruceros, fragatas, fortalezas'}) salen más baratos y rápidos, y los pequeños con descuento.`,
+                    `Upgrade the shipyard: big hulls (${lvl === 1 ? 'destroyers, barges, cruisers, frigates, fortresses' : 'cruisers, frigates, fortresses'}) get cheaper and faster, small ones discounted.`,
                   )}
                 </span>
               )}
@@ -3026,8 +3032,9 @@ function FleetMods({ g, f }: { g: GState; f: Fleet }) {
         if (!atYard && !lvl) return null;
         return (
           <div key={k} className="flex items-center gap-1.5">
-            <span title={MODS[k].text}>
+            <span title={`${MODS[k].text}${lvl ? '' : `\n${lockReason(g, `mod:${k}`) ?? ''}`}`}>
               {MODS[k].sign} {MODS[k].name}
+              {!lvl && !unlocked(g, `mod:${k}`) && ' 🔒'}
             </span>
             <span className="text-violet-300">
               {'▮'.repeat(lvl)}

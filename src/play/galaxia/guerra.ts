@@ -10,7 +10,7 @@ import { bagText, canPay, canPayAt, galaxy, lackAt, payAt, gstate, log, ownerOf,
 import { getLang, L } from '../../i18n';
 import { ECO, x100 } from './escala';
 import { eco } from './economia';
-import { lessMult } from './tecnologia';
+import { lessMult, lockReason } from './tecnologia';
 import { fl, fleetById, moveFleet, recruitBlock as recruitBlockSquad, troopCap, troopCost, TROOP_LABOR, type Fleet } from './flotas';
 import { obras } from './obras';
 import { ANARCHIST_WIND_UNITS } from '../../data/anarchistWindArmy';
@@ -94,6 +94,10 @@ export const defCost = (k: DefKind, lvl: number): Bag => Object.fromEntries(Obje
 export function defBlock(g: GState, sys: string, k: DefKind): string | null {
   if (ownerOf(g, sys) !== 'anarquia') return L('El sistema no es tuyo.', 'This system is not yours.');
   const lvl = (gu(g).def[sys]?.[k] ?? 0) + 1;
+  if (lvl === 1) {
+    const lock = lockReason(g, `def:${k}`);
+    if (lock) return lock;
+  }
   if (lvl > DEF_MAX) return L('Ya está al máximo.', 'Already at maximum.');
   if (eco(g).labor < DEFS[k].labor)
     return L(

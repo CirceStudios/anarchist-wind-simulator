@@ -1,6 +1,6 @@
 # ⚙ TURBOTECNOLOGÍA — Rediseño completo de la tecnología
 
-> Plan del 2026-12-10. Sustituye al árbol del «Tratado» (60 tecnologías, 7 ramas). Estado: **aprobado; fase 1 hecha**.
+> Plan del 2026-12-10. Sustituye al árbol del «Tratado» (60 tecnologías, 7 ramas). Estado: **aprobado; fases 1 y 2 hechas**.
 > Decisiones del Rey: todas las ramas pueden llegar al Tier III pagando conocimiento · una partida media dura ~250 turnos.
 
 ## 0. Diagnóstico del árbol actual
