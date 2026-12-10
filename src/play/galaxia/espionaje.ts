@@ -7,14 +7,14 @@ import { findPath } from './flotas';
 import { rng } from './gen';
 import { dip, LEADER, RIVALS, type Rival } from './diplomacia';
 import { ag } from './agentes';
-import { emp } from './empireo';
+import { emp, has } from './empireo';
 import { statPct } from './tecnologia';
 import { addClue, traceBlock } from './enclave';
 import { hasTec } from './rivtec';
 import { L as Lx } from '../../i18n';
 
 type Bag = Partial<Record<GRes, number>>;
-const hasTech = (g: GState, id: string) => emp(g).techs.includes(id);
+const hasTech = (g: GState, id: string) => has(id, g);
 
 export type MisKind = 'tecnologia' | 'fondos' | 'sublevar' | 'planes' | 'rastro';
 export const MISSION: Record<MisKind, { name: string; sign: string; text: string; turns: number; base: number; minLvl: number; xp: number }> = {
@@ -67,7 +67,7 @@ const NAMES = ['Sombra', 'Ceniza', Lx('Víbora', 'Viper'), 'Grajo', 'Susurro', '
 const hash = (s: string) => [...s].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7);
 
 export function centerBlock(g: GState): string | null {
-  if (!hasTech(g, 'centro_inteligencia')) return Lx('Investiga el Centro de Inteligencia (Gobierno, tier III).', 'Research the Intelligence Centre (Government, tier III).');
+  if (!hasTech(g, 'centro_inteligencia')) return Lx('Investiga el Centro de Inteligencia (Gobierno, Tier II).', 'Research the Intelligence Centre (Government, Tier II).');
   const e = esp(g);
   if (e.center >= CENTER_MAX) return Lx('El Centro ya está al máximo.', 'The Centre is already at maximum.');
   const c = centerCost(e.center + 1);

@@ -197,7 +197,7 @@ export default function EmpireoPanel({ g, onClose, onNotes }: { g: GState; onClo
               );
             })()}
           {tab === 'arbol' && (
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-7" data-tour="arbol">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5" data-tour="arbol">
               {(Object.keys(RAMAS) as Rama[]).map((br) => (
                 <div key={br} className="rounded-lg border border-white/10 bg-white/[0.03] p-2">
                   <div className="font-display text-[13px] font-bold uppercase tracking-wider" style={{ color: RAMAS[br].color }}>
@@ -567,7 +567,7 @@ const getIntents = (): { id: string; label: string }[] => [
 /** La Fragua: DeepSeek rellena la plantilla canónica y el validador la acota antes de que entre en el árbol. */
 function FraguaTab({ g, setMsg, refresh, onNotes }: { g: GState; setMsg: (m: string) => void; refresh: () => void; onNotes: (n: string[]) => void }) {
   useLang();
-  const [rama, setRama] = useState<Rama>('logistica');
+  const [rama, setRama] = useState<Rama>('flota');
   const [tier, setTier] = useState(1);
   const intents = getIntents();
   const [intent, setIntent] = useState(intents[0].id);
@@ -604,7 +604,7 @@ function FraguaTab({ g, setMsg, refresh, onNotes }: { g: GState; setMsg: (m: str
           ))}
         </select>
         <select value={tier} onChange={(ev) => setTier(Number(ev.target.value))} className={sel}>
-          {[1, 2, 3, 4, 5].map((t) => (
+          {[1, 2, 3].map((t) => (
             <option key={t} value={t}>
               Tier {ROMAN[t]}
             </option>

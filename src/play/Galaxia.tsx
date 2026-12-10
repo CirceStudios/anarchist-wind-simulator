@@ -174,7 +174,7 @@ import { DecisionModals, type Delib } from './TurnoModals';
 import { turboDone } from './galaxia/asesor';
 import TurboTutorial from './TurboTutorial';
 import CogitadorGalaxia from './CogitadorGalaxia';
-import { emp, pendingRevelations, researchNow, researchSources } from './galaxia/empireo';
+import { emp, has, pendingRevelations, researchNow, researchSources } from './galaxia/empireo';
 import { shipCost } from './galaxia/flotas';
 import { botinOf, energyCap, energyUse, fleetTitle, installMod, keepCapture, modBlock, modCost, scrapCapture } from './galaxia/flotas';
 import { MOD_MAX, MOD_ORDER, MODS, navalRank, NAVAL_RANKS, NAVAL_XP, type NavalRecord } from './galaxia/naval';
@@ -2079,7 +2079,7 @@ function MegaPanel({ g, s }: { g: GState; s: Sys }) {
   const [msg, setMsg] = useState('');
   const m = mega(g);
   const d = m.dyson;
-  const hasT = (id: string) => emp(g).techs.includes(id);
+  const hasT = (id: string) => has(id, g);
   const r = m.relays[s.id];
   const terraTech = TERRA_ORDER.some((k) => hasT(TERRA[k].tech));
   const showD = hasT('proyecto_dyson_oscura') && (!d || d.sys === s.id);

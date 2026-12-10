@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { getLang, L, useLang } from '../i18n';
 import * as sfx from './sfx';
 import { bagText, galaxy, ownerOf, FAC_NAME, type GState } from './galaxia/estado';
-import { emp } from './galaxia/empireo';
+import { emp, has } from './galaxia/empireo';
 import { CLUES_NEED, en, enclaveName, pirateGod } from './galaxia/enclave';
 import { rivalIntel } from './galaxia/rivales';
 import { LEADER, RIVALS, type Rival } from './galaxia/diplomacia';
@@ -46,7 +46,7 @@ export default function InteligenciaPanel({ g, onClose, onSys }: { g: GState; on
     setMsg(r ?? ok);
     bump((x) => x + 1);
   };
-  const unlocked = emp(g).techs.includes('centro_inteligencia');
+  const unlocked = has('centro_inteligencia', g);
   // destinos: sistemas explorados que no son tuyos (rivales primero; los libres sirven para seguir el rastro pirata)
   const targets = g.explored
     .filter((id) => ownerOf(g, id) !== 'anarquia')
@@ -76,10 +76,10 @@ export default function InteligenciaPanel({ g, onClose, onSys }: { g: GState; on
             <div className="rounded-lg border border-white/10 bg-black/40 p-3 text-slate-300">
               {L(
                 <>
-                  Bajo los muelles de Roca Negra hay una sala vacía esperando mapas y mentiras. Investiga el <b>Centro de Inteligencia</b> (Gobierno, tier III, tras la Ley Marcial) para formar naves espía furtivas: roban tecnología y fondos, leen los planes de los caudillos y sublevan sus mundos.
+                  Bajo los muelles de Roca Negra hay una sala vacía esperando mapas y mentiras. Investiga el <b>Centro de Inteligencia</b> (Gobierno, Tier II) para formar naves espía furtivas: roban tecnología y fondos, leen los planes de los caudillos y sublevan sus mundos.
                 </>,
                 <>
-                  Beneath Black Rock’s docks lies an empty chamber waiting for maps and lies. Research the <b>Intelligence Center</b> (Government, tier III, after Martial Law) to train stealth spy ships: they steal tech and funds, read warlord plans, and incite rebellions.
+                  Beneath Black Rock’s docks lies an empty chamber waiting for maps and lies. Research the <b>Intelligence Center</b> (Government, Tier II) to train stealth spy ships: they steal tech and funds, read warlord plans, and incite rebellions.
                 </>,
               )}
             </div>

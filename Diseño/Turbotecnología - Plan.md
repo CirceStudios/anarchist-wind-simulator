@@ -1,6 +1,7 @@
 # ⚙ TURBOTECNOLOGÍA — Rediseño completo de la tecnología
 
-> Plan del 2026-12-10. Sustituye al árbol del «Tratado» (60 tecnologías, 7 ramas). Estado: **propuesta, pendiente de aprobar**.
+> Plan del 2026-12-10. Sustituye al árbol del «Tratado» (60 tecnologías, 7 ramas). Estado: **aprobado; fase 1 hecha**.
+> Decisiones del Rey: todas las ramas pueden llegar al Tier III pagando conocimiento · una partida media dura ~250 turnos.
 
 ## 0. Diagnóstico del árbol actual
 
@@ -42,9 +43,8 @@ Las 7 ramas se funden en 5. Megaproyectos y Terraformación dejan de ser ramas y
 
 Cada rama tiene **3 tecnologías de Tier I, 3 de Tier II (una es la Piedra Angular) y 2 de Tier III**. Total: **40 tecnologías** (antes 60), y cada una cambia lo que puedes hacer.
 
-### Decisión clave: ¿cuántos Tier III?
-**Propuesta: solo puedes abrir el Tier III de 2 ramas por partida.** Las Piedras Angulares se excluyen entre sí a partir de la segunda. Así cada imperio tiene identidad («mi Rey es Flota + Empíreo») y cada partida es distinta.
-*Alternativa:* abrir todas, cada Piedra Angular más cara que la anterior.
+### Decisión: Tier III en todas las ramas
+Cada rama abre su Tier III con su ⭐ Piedra Angular, pagando conocimiento. No hay límite de ramas: el límite es el tiempo.
 
 ## 3. El árbol
 
@@ -149,16 +149,20 @@ Son repetibles, sin tier, y su coste sube por nivel (hasta 5 niveles). Están pa
 - **«⭐ Recomendada»:** la Cogitadora marca una según tu situación (sin piratas no recomienda armas; con mundos inhóspitos, Respirabilidad).
 - **Los candados están en todo el juego:** el edificio, la defensa o el módulo bloqueado sale en gris con «🔒 Investiga *Arcologías* (Industria II)», y al pulsarlo te lleva a la tarjeta.
 
-## 7. Ritmo (corto, medio y largo plazo)
+## 7. Ritmo (partidas de ~250 turnos)
 
 | Fase | Turnos | Qué pasa |
 |---|---|---|
-| Arranque | 1–25 | Tier I: 1 tecnología cada 3–4 turnos. Las colonias dan +1 de conocimiento cada una (nuevo), así que no dependes solo de anomalías |
-| Expansión | 20–60 | Tier II: 1 cada 5–6 turnos. Arcologías, terraformación y bombardeo cambian cómo juegas |
-| Ascensión | 50+ | 1 Piedra Angular → Tier III de esa rama. Megaproyectos, Acorazado, Puerta Disforme, Revolución |
-| Final | 70+ | Segunda Piedra Angular · eficiencia al máximo · revelaciones únicas |
+| Arranque | 1–70 | Tier I: 1 tecnología cada 5–8 turnos. Las colonias darán +1 de conocimiento cada una (fase 6) |
+| Expansión | 50–160 | Tier II: 1 cada 8–12 turnos. Arcologías, terraformación y bombardeo cambian cómo juegas |
+| Ascensión | 120–220 | Piedras Angulares y el Tier III de las ramas que elijas primero: megaproyectos, Acorazado, Puerta Disforme, Revolución |
+| Final | 200–250 | El resto del Tier III, eficiencia al máximo y revelaciones únicas. No da tiempo a todo: elegir importa |
 
-Coste orientativo: Tier I ≈ 25 · Tier II ≈ 70 · Piedra Angular ≈ 150 · Tier III ≈ 200 · eficiencia 40 × nivel.
+**Costes aplicados en la fase 1:**
+- **Conocimiento base:** 35 (I) · 120 (II) · 260 (⭐) · 450 (III), +4 % por cada tecnología que ya tengas.
+- **Turnos mínimos:** 3 · 6 · 10 · 12.
+- **Recursos:** desde el Tier II.
+- Se ajustará en la fase 6 con el conocimiento real que dé una partida.
 
 ## 8. Lo que hay que cuidar
 

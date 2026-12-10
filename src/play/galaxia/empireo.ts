@@ -15,7 +15,10 @@ import { tzeentchResearch } from './obras';
 import { bagText, canPay, galaxy, GRES, GRES_INFO, log, ownerOf, pay, save, type GRes, type GState, gstate } from './estado';
 import {
   allTechs,
+  BASE_TECHS,
+  GRANTED_BY,
   LEGACY,
+  tierGate,
   equipable,
   FORGE_SYSTEM,
   forgeCost,
@@ -118,16 +121,41 @@ export interface EmpState {
 }
 export function emp(g: GState): EmpState {
   const e = g as GState & { emp?: EmpState & { tree?: number } };
-  e.emp ??= { research: 0, total: 0, techs: [], unique: [], revelations: 0, findings: [], studied: [], gods: {}, foe: { imperio: 0, tau: 0, orkos: 0 }, tree: 2 };
-  // partidas antiguas: cada tecnología del árbol viejo pasa a su heredera del árbol del Tratado
-  if (e.emp.tree !== 2) {
+  e.emp ??= { research: 0, total: 0, techs: [], unique: [], revelations: 0, findings: [], studied: [], gods: {}, foe: { imperio: 0, tau: 0, orkos: 0 }, tree: 3 };
+  // partidas antiguas: cada tecnología del árbol viejo pasa a su heredera del árbol del Tratado…
+  if ((e.emp.tree ?? 0) < 2) {
     e.emp.techs = [...new Set(e.emp.techs.map((id) => LEGACY[id] ?? id))];
     if (e.emp.goal && LEGACY[e.emp.goal]) e.emp.goal = LEGACY[e.emp.goal];
     e.emp.tree = 2;
   }
+  // …y del Tratado a la Turbotecnología: la que la incluye; la que no tiene heredera devuelve su conocimiento
+  if (e.emp.tree === 2) migrateTurbo(e.emp);
   return e.emp;
 }
-export const has = (id: string, g: GState | null = gstate()) => !!g && emp(g).techs.includes(id);
+/** ¿Tienes esta tecnología (o la nueva que incluye a esta vieja)? */
+export const has = (id: string, g: GState | null = gstate()) => !!g && (emp(g).techs.includes(id) || (!!GRANTED_BY[id] && emp(g).techs.includes(GRANTED_BY[id])));
+/** Árbol del Tratado → Turbotecnología (una vez por partida). */
+function migrateTurbo(e: EmpState & { tree?: number }) {
+  const known = new Set(BASE_TECHS.map((t) => t.id));
+  const keep = new Set<string>();
+  for (const id of e.techs) {
+    const to = known.has(id) ? id : GRANTED_BY[id];
+    if (to) keep.add(to);
+  }
+  // cada vieja que se queda sin heredera, o que cae en una nueva que ya tenías, devuelve 20 de conocimiento
+  let refund = (e.techs.length - keep.size) * 20;
+  e.techs = [...keep];
+  if (e.goal) {
+    const to = known.has(e.goal) ? e.goal : GRANTED_BY[e.goal];
+    if (!to || keep.has(to)) {
+      refund += e.prog ?? 0;
+      e.goal = undefined;
+      e.prog = 0;
+    } else e.goal = to;
+  }
+  e.research += Math.max(0, Math.round(refund));
+  e.tree = 3;
+}
 export const uniq = (effect: UEffect, g: GState | null = gstate()) =>
   g
     ? emp(g)
@@ -194,7 +222,8 @@ export function researchSources(g: GState): { labs: number; ships: number; total
 }
 
 /** Puntos que cuesta una investigación: crece con cada tecnología que ya tienes. */
-export const techCost = (t: Tech, g: GState | null = gstate()) => Math.round(t.cost * 1.2 * (1 + 0.15 * (g ? emp(g).techs.length : 0)));
+/** Puntos que cuesta una investigación: el base de su tier, un 4 % más por cada tecnología que ya tienes (partidas de ~250 turnos). */
+export const techCost = (t: Tech, g: GState | null = gstate()) => Math.round(t.cost * (1 + 0.04 * (g ? emp(g).techs.length : 0)));
 export function researchBlock(g: GState, id: string): string | null {
   const t = techDef(id, g);
   const e = emp(g);
@@ -202,6 +231,8 @@ export function researchBlock(g: GState, id: string): string | null {
   if (e.techs.includes(id)) return L('Ya la tienes.', 'Already researched.');
   if (e.goal === id) return L('Ya está en curso.', 'Already in progress.');
   if (t.minTurn && g.turn < t.minTurn) return L(`No antes del turno ${t.minTurn}.`, `Not before turn ${t.minTurn}.`);
+  const gate = tierGate(g, t);
+  if (gate) return gate;
   const miss = t.prereq.filter((p) => !e.techs.includes(p));
   if (miss.length) return L(`Primero: ${miss.map((p) => techDef(p, g)?.name ?? p).join(', ')}.`, `Requires first: ${miss.map((p) => techDef(p, g)?.name ?? p).join(', ')}.`);
   if (!canPay(g, t.coste.recursos)) return L(`Para empezarla hacen falta ${bagText(t.coste.recursos)} en Roca Negra.`, `Starting it requires ${bagText(t.coste.recursos)} at Black Rock.`);

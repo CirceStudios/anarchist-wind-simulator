@@ -16,7 +16,7 @@ import { other } from './gen';
 import { ECO, x100 } from './escala';
 import { buildersAt, eco, isSurveyed, network, survey } from './economia';
 import { fl, piratesAllied, type Fleet, type ShipCls, SHIPS } from './flotas';
-import { emp } from './empireo';
+import { emp, has } from './empireo';
 import { obras } from './obras';
 
 type Bag = Partial<Record<GRes, number>>;
@@ -49,7 +49,7 @@ const WORK_TURNS = 3;
 /** Turnos que tarda una nave científica parada en sondear un sistema (dos naves, la mitad). */
 export const SCI_SCAN = 3;
 /** Turnos·nave para sondear un sistema (Espíritus Cartógrafos lo deja en 2). */
-export const sciScan = (g: GState) => (emp(g).techs.includes('sondeo_automatico') ? 2 : SCI_SCAN);
+export const sciScan = (g: GState) => (has('sondeo_automatico', g) ? 2 : SCI_SCAN);
 
 interface Site {
   kind: SiteKind;

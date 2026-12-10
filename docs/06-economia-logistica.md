@@ -72,7 +72,8 @@ propia y ampliable. Oro rico garantizado en el sector inicial.
 
 ## 6.7 Megaproyectos y terraformación (`galaxia/megaproyectos.ts`)
 
-- Son las cumbres del árbol del Tratado: **Esfera de Dyson Oscura**, **Relés de transporte**, **terraformación**.
+- Son premios de la Turbotecnología: **Esfera de Dyson Oscura** (Industria III), **Relés de transporte** (Empíreo III)
+  y **terraformación** (Respirabilidad en Industria II; Siembra y Tectónica en Industria III; Mundo Bastión en Guerra III).
 - Se pagan turno a turno con el almacén del sector: si los convoyes no llegan, la obra se para.
 - **Sondeo automático** de las naves científicas.
 

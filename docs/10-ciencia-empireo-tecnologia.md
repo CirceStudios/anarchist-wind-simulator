@@ -13,15 +13,28 @@ La disformidad como ciencia y como tentación.
   (cinco por cruzada), con nombre y leyenda propios y un efecto de una lista cerrada.
 - Los rivales también avanzan: su nivel endurece patrullas y defensas.
 
-## 10.2 Árbol tecnológico sinérgico (`galaxia/tecnologia.ts`, 1.313 l.)
+## 10.2 Turbotecnología (`galaxia/tecnologia.ts`)
 
-Basado en «Diseño/Tratado del Árbol Tecnológico».
-- **Ramas:** ⚖ Gobierno (políticas por sector), 🛰 Logística (vehículos, rutas, muelles), ⚙ Minería e industria,
-  ⚔ Armamento (penetración, cadencia, blindaje, armas nuevas), 🔮 Empíreo (conocimiento, sigilo, pactos),
-  🏗 Megaproyectos (Esfera de Dyson Oscura y Relés) y 🌱 Terraformación.
-- **Estadísticas reales** de una lista cerrada: cada una mueve un cálculo concreto del juego.
-- **Sinergias multiplicativas acotadas**, desbloqueos utilizables y un **validador de balance**.
-- **Forja con DeepSeek:** tecnologías nuevas generadas, validadas antes de entrar.
+Plan completo en «Diseño/Turbotecnología - Plan.md» (6 fases). **Fase 1 hecha:** árbol nuevo, registro de
+desbloqueos y migración.
+- **5 ramas × 3 tiers, 40 tecnologías:** ⚙ Industria, ⚓ Flota, ⚔ Guerra, ⚖ Gobierno y 🔮 Empíreo. Cada rama tiene
+  3 de Tier I, 3 de Tier II (una es la **⭐ Piedra Angular**) y 2 de Tier III.
+- **Candado por tiers** (`tierGate`): el Tier II pide 2 del Tier I de su rama; la Piedra Angular, 2 del Tier II; el Tier
+  III, la Piedra Angular. Todas las ramas pueden llegar al Tier III pagando conocimiento.
+- **Ritmo para partidas de ~250 turnos:** conocimiento base 35 (I) · 120 (II) · 260 (⭐) · 450 (III), +4 % por cada
+  tecnología que ya tengas, y turnos mínimos de desarrollo 3 · 6 · 10 · 12. Los tiers altos piden también recursos.
+- **Cada tecnología desbloquea algo** (`unlocks`, claves de `ELEMENTS`): edificios (`inst:`), defensas (`def:`), obras
+  (`obra:`), módulos (`mod:`), terraformaciones (`terra:`), megaproyectos (`mega:`), espionaje y elementos nuevos
+  (`nuevo:`, que llegan en las fases 4–5). `unlocked(g, clave)` dice si está disponible (lo que no pide tecnología,
+  siempre) y `unlockTech(clave)` qué tecnología lo abre. **Los candados se conectan en la fase 2.**
+- Las tecnologías ya no dan porcentajes: los números irán a los Proyectos de eficiencia (fase 2). Las políticas,
+  armas, mejoras y reglas se reutilizan del catálogo del Tratado (`TRATADO`, que ya no se investiga).
+- **Equivalencias** (`grants` → `GRANTED_BY`): una tecnología nueva incluye a las viejas que sustituye, y `has(id)` de
+  `empireo.ts` responde por ellas, así que el código que pregunta por reglas viejas (`enlaces_blindados`,
+  `hipervias`…) sigue funcionando. Todo el que mire tecnologías debe usar `has()`.
+- **Migración** (`emp.tree` 2 → 3): cada tecnología del Tratado pasa a la nueva que la incluye. La que se queda sin
+  heredera, o repite, devuelve 20 de conocimiento; la investigación en curso sigue si su heredera no la tienes ya.
+- **Forja con DeepSeek:** sigue igual, con las ramas nuevas y tiers 1–3 (las forjas viejas se traducen).
 - Las armas tácticas desbloqueadas llegan al tablero a través de `vetFx`.
 - `efectos.ts` registra las fuentes de efectos sin importaciones (rompe ciclos).
 

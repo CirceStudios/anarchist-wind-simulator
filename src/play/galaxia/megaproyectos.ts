@@ -8,7 +8,7 @@ import { armada, findPath, fl, fleetById, type Fleet } from './flotas';
 import { atPeace } from './diplomacia';
 import { ex, expOf } from './expediciones';
 import { knownSite, lg, startTask, taskBlock } from './logistica';
-import { emp } from './empireo';
+import { emp, has } from './empireo';
 import { DEF_MAX, gu } from './guerra';
 import { EFFECT_SOURCES } from './efectos';
 import type { Efecto, Stat } from './tecnologia';
@@ -16,7 +16,7 @@ import type { Body } from './gen';
 
 type Bag = Partial<Record<GRes, number>>;
 const techs = (g: GState) => (g as GState & { emp?: { techs: string[] } }).emp?.techs ?? [];
-const hasTech = (g: GState, id: string) => techs(g).includes(id);
+const hasTech = (g: GState, id: string) => has(id, g);
 
 // ───────── estado ─────────
 export interface MegaState {
@@ -58,7 +58,7 @@ export const DYSON_STAGES: { name: string; cost: Bag; turns: number }[] = [
 /** Lo que da la esfera según las etapas terminadas (los saltos grandes que el Tratado reserva a las obras únicas). */
 export const dysonFx = (stage: number) => ({ sector: { industria: 10 * stage, extraccion: 5 * stage }, global: { conocimiento: 4 * stage, casco: 2 * stage, industria: stage >= 4 ? 10 : 0 } });
 export function dysonBlock(g: GState, sys: string): string | null {
-  if (!hasTech(g, 'proyecto_dyson_oscura')) return L('Investiga el Proyecto de la Esfera de Dyson Oscura (Megaproyectos, tier V).', 'Research the Dark Dyson Sphere Project (Megaprojects, tier V).');
+  if (!hasTech(g, 'proyecto_dyson_oscura')) return L('Investiga el Proyecto de la Esfera de Dyson Oscura (Industria, Tier III).', 'Research the Dark Dyson Sphere Project (Industry, Tier III).');
   if (mega(g).dyson) return L('Solo hay una esfera: ya está iniciada.', 'Only one sphere can exist: already started.');
   if (ownerOf(g, sys) !== 'anarquia') return L('Solo alrededor de la estrella de un sector tuyo.', 'Only around the star of one of your sectors.');
   return null;
@@ -82,7 +82,7 @@ export const JUMP_COST: Bag = x100({ materia: 2 });
 export const relayReady = (g: GState, sys: string) => mega(g).relays[sys]?.left === 0 && ownerOf(g, sys) === 'anarquia';
 export const readyRelays = (g: GState) => Object.keys(mega(g).relays).filter((s) => relayReady(g, s));
 export function relayBlock(g: GState, sys: string): string | null {
-  if (!hasTech(g, 'reles_transporte')) return L('Investiga los Relés de Transporte Interplanetarios (Megaproyectos, tier V).', 'Research Interplanetary Transport Relays (Megaprojects, tier V).');
+  if (!hasTech(g, 'reles_transporte')) return L('Investiga los Relés de Transporte Interplanetarios (Empíreo, Tier III).', 'Research Interplanetary Transport Relays (Empyrean, Tier III).');
   if (ownerOf(g, sys) !== 'anarquia') return L('Solo en sectores tuyos.', 'Only in your own sectors.');
   if (mega(g).relays[sys]) return L('Ya hay un relé aquí.', 'There is already a relay here.');
   if (Object.keys(mega(g).relays).length >= RELAY_MAX) return L(`Como mucho ${RELAY_MAX} relés.`, `At most ${RELAY_MAX} relays.`);

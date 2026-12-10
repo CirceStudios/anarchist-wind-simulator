@@ -9,51 +9,41 @@ import { getLang, L } from '../../i18n';
 type Bag = Partial<Record<GRes, number>>;
 
 // ───────── ramas ─────────
-export type Rama = 'gobierno' | 'logistica' | 'economia' | 'armamento' | 'empireo' | 'megaproyectos' | 'terraformacion';
+export type Rama = 'industria' | 'flota' | 'guerra' | 'gobierno' | 'empireo';
 export const RAMAS: Record<Rama, { name: string; sign: string; color: string; text: string }> = {
+  industria: {
+    get name() { return L('Industria', 'Industry'); },
+    sign: '⚙',
+    color: '#a3e635',
+    get text() { return L('Más mundos, más casillas, más producción: minas, forjas, terraformación y la Esfera de Dyson.', 'More worlds, more slots, more output: mines, forges, terraforming and the Dyson Sphere.'); },
+  },
+  flota: {
+    get name() { return L('Flota', 'Fleet'); },
+    sign: '⚓',
+    color: '#38bdf8',
+    get text() { return L('Módulos de nave, rutas, convoyes y el navío insignia.', 'Ship modules, lanes, convoys and the flagship.'); },
+  },
+  guerra: {
+    get name() { return L('Guerra', 'War'); },
+    sign: '⚔',
+    color: '#f87171',
+    get text() { return L('Asaltos, legiones, armas y defensas planetarias.', 'Assaults, legions, weapons and planetary defenses.'); },
+  },
   gobierno: {
     get name() { return L('Gobierno', 'Government'); },
     sign: '⚖',
     color: '#fbbf24',
-    get text() { return L('Leyes vivas: políticas que se asignan a cada sector.', 'Living laws: policies assigned to each sector.'); },
-  },
-  logistica: {
-    get name() { return L('Logística', 'Logistics'); },
-    sign: '🛰',
-    color: '#38bdf8',
-    get text() { return L('Vehículos de transporte, rutas y herramientas de muelle.', 'Transport vessels, routes, and dockyard tools.'); },
-  },
-  economia: {
-    get name() { return L('Minería e industria', 'Mining & Industry'); },
-    sign: '⚙',
-    color: '#a3e635',
-    get text() { return L('Extracción, cosechas, forjas y herramientas de trabajo.', 'Extraction, harvests, forges, and labor tools.'); },
-  },
-  armamento: {
-    get name() { return L('Armamento', 'Armaments'); },
-    sign: '⚔',
-    color: '#f87171',
-    get text() { return L('Penetración, cadencia, blindaje y armas nuevas.', 'Armor penetration, fire rate, plating, and new weapons.'); },
+    get text() { return L('Políticas de sector, espías y diplomacia.', 'Sector policies, spies and diplomacy.'); },
   },
   empireo: {
     get name() { return L('Empíreo', 'Empyrean'); },
     sign: '🔮',
     color: '#c084fc',
-    get text() { return L('Conocimiento, sigilo y pactos con la disformidad.', 'Knowledge, stealth, and pacts with the Warp.'); },
-  },
-  megaproyectos: {
-    get name() { return L('Megaproyectos', 'Megaprojects'); },
-    sign: '🏗',
-    color: '#fb923c',
-    get text() { return L('Cadenas que culminan en la Esfera de Dyson Oscura y los Relés.', 'Tech chains culminating in the Dark Dyson Sphere and Relays.'); },
-  },
-  terraformacion: {
-    get name() { return L('Terraformación', 'Terraforming'); },
-    sign: '🌱',
-    color: '#34d399',
-    get text() { return L('Transformar mundos a cambio de recursos y turnos.', 'Reshape worlds in exchange for resources and turns.'); },
+    get text() { return L('Ciencia, disformidad, expediciones y sigilo.', 'Science, the Warp, expeditions and stealth.'); },
   },
 };
+/** Partidas y forjas con las ramas del Tratado: su rama de la Turbotecnología. */
+export const RAMA_VIEJA: Record<string, Rama> = { logistica: 'flota', economia: 'industria', armamento: 'guerra', megaproyectos: 'industria', terraformacion: 'industria' };
 
 // ───────── estadísticas reales (lista cerrada: cada una mueve un cálculo del juego) ─────────
 export type Stat =
@@ -145,6 +135,9 @@ export interface TechDef {
   narr: { titulo: string; lema: string; descripcion: string };
   pilar?: boolean; // (ya no se usa: el árbol entero sigue la escala del Tratado)
   minTurn?: number; // no se puede investigar antes de este turno
+  key?: boolean; // ⭐ Piedra Angular: abre el Tier III de su rama
+  unlocks?: string[]; // elementos del juego que desbloquea (ELEMENTS)
+  grants?: string[]; // tecnologías del árbol viejo que incluye (sus reglas siguen funcionando)
   origen?: 'base' | 'deepseek' | 'forja';
   // lo que usa la interfaz antigua
   branch: Rama;
@@ -172,8 +165,9 @@ export const synText = (s: Sinergia) =>
     `each 1% of ${STATS[s.fuente].name.toLowerCase()} multiplies ${STATS[s.objetivo].name.toLowerCase()} ×${(1 + s.factor).toFixed(2)} (${CONDICIONES[s.condicion]}, cap ×${SYN_CAP})`,
   );
 function describe(t: Omit<TechDef, 'branch' | 'name' | 'text' | 'cost'>): string {
+  const un = (t.unlocks ?? []).map((k) => ELEMENTS[k]).filter(Boolean);
   const parts = [...t.efectos.map(efText), ...t.sinergias.map(synText), ...t.usos.map((u) => `${USO_TIPOS[u.tipo]}: ${u.nombre}`)];
-  return parts.join(' · ');
+  return [un.length ? `${L('Desbloquea', 'Unlocks')}: ${un.map((e) => `${e.sign} ${e.name}${e.nuevo ? ' 🆕' : ''}`).join(', ')}` : '', ...parts].filter(Boolean).join(' · ');
 }
 function mk(
   t: Omit<TechDef, 'branch' | 'name' | 'text' | 'cost' | 'sinergias' | 'usos' | 'unica' | 'coste'> & Partial<Pick<TechDef, 'sinergias' | 'usos' | 'coste' | 'unica'>> & { text?: string },
@@ -228,7 +222,9 @@ const rule = (id: string, nombre: string, texto: string, enNombre?: string, enTe
   efectos: [],
 });
 const C = (conocimiento: number, recursos: Bag = {}, turnos = 1) => ({ conocimiento, recursos: x100(recursos), turnos });
-export const BASE_TECHS: TechDef[] = [
+/** Catálogo del Tratado (árbol viejo): ya no se investiga; de aquí salen las políticas, armas, mejoras y textos que
+ * reutiliza el árbol de la Turbotecnología. */
+const TRATADO: TechDef[] = [
   // ⚖ Gobierno
   mk({
     id: 'asamblea_barrio',
@@ -432,7 +428,7 @@ export const BASE_TECHS: TechDef[] = [
   // 🛰 Logística
   mk({
     id: 'balizas_silenciosas',
-    rama: 'logistica',
+    rama: 'flota',
     tier: 1,
     prereq: [],
     efectos: [fx('sigilo', 5), fx('carga', 3)],
@@ -448,7 +444,7 @@ export const BASE_TECHS: TechDef[] = [
   }),
   mk({
     id: 'logistica_corredores_sincronizados',
-    rama: 'logistica',
+    rama: 'flota',
     tier: 2,
     prereq: ['balizas_silenciosas'],
     efectos: [fx('carga', 4)],
@@ -464,7 +460,7 @@ export const BASE_TECHS: TechDef[] = [
   }),
   mk({
     id: 'motores_deriva',
-    rama: 'logistica',
+    rama: 'flota',
     tier: 2,
     prereq: ['balizas_silenciosas'],
     efectos: [fx('velocidad', 6), fx('carga', 2)],
@@ -479,7 +475,7 @@ export const BASE_TECHS: TechDef[] = [
   }),
   mk({
     id: 'bodegas_reforzadas',
-    rama: 'logistica',
+    rama: 'flota',
     tier: 3,
     prereq: ['logistica_corredores_sincronizados'],
     efectos: [fx('carga', 5)],
@@ -508,7 +504,7 @@ export const BASE_TECHS: TechDef[] = [
   }),
   mk({
     id: 'toberas_vectoriales',
-    rama: 'logistica',
+    rama: 'flota',
     tier: 3,
     prereq: ['motores_deriva'],
     efectos: [fx('velocidad', 5)],
@@ -537,7 +533,7 @@ export const BASE_TECHS: TechDef[] = [
   }),
   mk({
     id: 'enlaces_blindados',
-    rama: 'logistica',
+    rama: 'flota',
     tier: 3,
     prereq: ['logistica_corredores_sincronizados'],
     efectos: [fx('carga', 3), fx('sigilo', 3)],
@@ -553,7 +549,7 @@ export const BASE_TECHS: TechDef[] = [
   }),
   mk({
     id: 'gruas_magneticas',
-    rama: 'logistica',
+    rama: 'flota',
     tier: 4,
     prereq: ['bodegas_reforzadas'],
     efectos: [fx('carga', 6)],
@@ -583,7 +579,7 @@ export const BASE_TECHS: TechDef[] = [
   }),
   mk({
     id: 'hipervias',
-    rama: 'logistica',
+    rama: 'flota',
     tier: 3,
     prereq: ['motores_deriva'],
     efectos: [fx('velocidad', 4)],
@@ -608,7 +604,7 @@ export const BASE_TECHS: TechDef[] = [
   }),
   mk({
     id: 'hipervias_mayores',
-    rama: 'logistica',
+    rama: 'flota',
     tier: 5,
     prereq: ['hipervias', 'toberas_vectoriales'],
     efectos: [fx('velocidad', 6)],
@@ -625,7 +621,7 @@ export const BASE_TECHS: TechDef[] = [
   }),
   mk({
     id: 'flota_mercante_libre',
-    rama: 'logistica',
+    rama: 'flota',
     tier: 5,
     prereq: ['gruas_magneticas', 'toberas_vectoriales'],
     efectos: [fx('carga', 8), fx('velocidad', 6), fx('coste_naves', 6)],
@@ -642,7 +638,7 @@ export const BASE_TECHS: TechDef[] = [
   // ⚙ Minería e industria
   mk({
     id: 'hidroponia_colmena',
-    rama: 'economia',
+    rama: 'industria',
     tier: 1,
     prereq: [],
     efectos: [fx('agro', 6), fx('voluntarios', 2)],
@@ -657,7 +653,7 @@ export const BASE_TECHS: TechDef[] = [
   }),
   mk({
     id: 'pozos_hondos',
-    rama: 'economia',
+    rama: 'industria',
     tier: 1,
     prereq: [],
     efectos: [fx('extraccion', 5), fx('construccion', 2)],
@@ -672,7 +668,7 @@ export const BASE_TECHS: TechDef[] = [
   }),
   mk({
     id: 'mineria_fractura_termica',
-    rama: 'economia',
+    rama: 'industria',
     tier: 2,
     prereq: ['pozos_hondos'],
     efectos: [fx('extraccion', 4)],
@@ -700,7 +696,7 @@ export const BASE_TECHS: TechDef[] = [
   }),
   mk({
     id: 'granjas_niebla',
-    rama: 'economia',
+    rama: 'industria',
     tier: 2,
     prereq: ['hidroponia_colmena'],
     efectos: [fx('agro', 6), fx('estabilidad', 2)],
@@ -715,7 +711,7 @@ export const BASE_TECHS: TechDef[] = [
   }),
   mk({
     id: 'taladros_microfisura',
-    rama: 'economia',
+    rama: 'industria',
     tier: 3,
     prereq: ['mineria_fractura_termica'],
     efectos: [fx('extraccion', 5), fx('construccion', 3)],
@@ -745,7 +741,7 @@ export const BASE_TECHS: TechDef[] = [
   }),
   mk({
     id: 'forjas_comunales',
-    rama: 'economia',
+    rama: 'industria',
     tier: 3,
     prereq: ['mineria_fractura_termica'],
     efectos: [fx('industria', 7)],
@@ -762,7 +758,7 @@ export const BASE_TECHS: TechDef[] = [
   }),
   mk({
     id: 'astilleros_autogestionados',
-    rama: 'economia',
+    rama: 'industria',
     tier: 4,
     prereq: ['forjas_comunales'],
     efectos: [fx('coste_naves', 8), fx('industria', 5)],
@@ -778,7 +774,7 @@ export const BASE_TECHS: TechDef[] = [
   }),
   mk({
     id: 'extraccion_alta_densidad',
-    rama: 'economia',
+    rama: 'industria',
     tier: 4,
     prereq: ['taladros_microfisura'],
     efectos: [fx('extraccion', 8), fx('industria', 4)],
@@ -794,7 +790,7 @@ export const BASE_TECHS: TechDef[] = [
   }),
   mk({
     id: 'colmenas_sin_amo',
-    rama: 'economia',
+    rama: 'industria',
     tier: 5,
     prereq: ['astilleros_autogestionados', 'extraccion_alta_densidad'],
     efectos: [fx('agro', 7), fx('industria', 7), fx('extraccion', 6)],
@@ -811,7 +807,7 @@ export const BASE_TECHS: TechDef[] = [
   // ⚔ Armamento
   mk({
     id: 'blindaje_ablativo',
-    rama: 'armamento',
+    rama: 'guerra',
     tier: 1,
     prereq: [],
     efectos: [fx('casco', 5), fx('asalto', 2)],
@@ -826,7 +822,7 @@ export const BASE_TECHS: TechDef[] = [
   }),
   mk({
     id: 'cogitadores_punteria',
-    rama: 'armamento',
+    rama: 'guerra',
     tier: 1,
     prereq: [],
     efectos: [fx('punteria', 5), fx('casco', 2)],
@@ -841,7 +837,7 @@ export const BASE_TECHS: TechDef[] = [
   }),
   mk({
     id: 'canones_estriados',
-    rama: 'armamento',
+    rama: 'guerra',
     tier: 2,
     prereq: ['cogitadores_punteria'],
     efectos: [fx('punteria', 4), fx('casco', 2)],
@@ -856,7 +852,7 @@ export const BASE_TECHS: TechDef[] = [
   }),
   mk({
     id: 'refrigeracion_disipacion',
-    rama: 'armamento',
+    rama: 'guerra',
     tier: 2,
     prereq: ['blindaje_ablativo'],
     efectos: [fx('punteria', 3), fx('asalto', 3)],
@@ -871,7 +867,7 @@ export const BASE_TECHS: TechDef[] = [
   }),
   mk({
     id: 'capsulas_desembarco',
-    rama: 'armamento',
+    rama: 'guerra',
     tier: 3,
     prereq: ['refrigeracion_disipacion'],
     efectos: [fx('asalto', 4)],
@@ -887,7 +883,7 @@ export const BASE_TECHS: TechDef[] = [
   }),
   mk({
     id: 'cuchillas_plasma',
-    rama: 'armamento',
+    rama: 'guerra',
     tier: 3,
     prereq: ['refrigeracion_disipacion'],
     efectos: [fx('asalto', 4)],
@@ -916,7 +912,7 @@ export const BASE_TECHS: TechDef[] = [
   }),
   mk({
     id: 'canones_asalto',
-    rama: 'armamento',
+    rama: 'guerra',
     tier: 3,
     prereq: ['canones_estriados'],
     efectos: [fx('punteria', 4)],
@@ -945,7 +941,7 @@ export const BASE_TECHS: TechDef[] = [
   }),
   mk({
     id: 'lanzadores_sismicos',
-    rama: 'armamento',
+    rama: 'guerra',
     tier: 4,
     prereq: ['canones_estriados'],
     efectos: [fx('punteria', 4), fx('asalto', 4)],
@@ -974,7 +970,7 @@ export const BASE_TECHS: TechDef[] = [
   }),
   mk({
     id: 'filos_monomolecular',
-    rama: 'armamento',
+    rama: 'guerra',
     tier: 4,
     prereq: ['cuchillas_plasma'],
     efectos: [fx('asalto', 6), fx('casco', 3)],
@@ -1003,7 +999,7 @@ export const BASE_TECHS: TechDef[] = [
   }),
   mk({
     id: 'doctrina_guerrillera',
-    rama: 'armamento',
+    rama: 'guerra',
     tier: 5,
     prereq: ['capsulas_desembarco', 'lanzadores_sismicos'],
     efectos: [fx('asalto', 10), fx('punteria', 4), fx('sigilo', 4)],
@@ -1150,7 +1146,7 @@ export const BASE_TECHS: TechDef[] = [
   // 🏗 Megaproyectos
   mk({
     id: 'contencion_flujo_estelar',
-    rama: 'megaproyectos',
+    rama: 'industria',
     tier: 3,
     prereq: ['lectura_empireo'],
     efectos: [fx('conocimiento', 3), fx('industria', 3)],
@@ -1166,7 +1162,7 @@ export const BASE_TECHS: TechDef[] = [
   }),
   mk({
     id: 'anillos_orbitales',
-    rama: 'megaproyectos',
+    rama: 'industria',
     tier: 4,
     prereq: ['contencion_flujo_estelar'],
     efectos: [fx('construccion', 5), fx('industria', 4)],
@@ -1182,7 +1178,7 @@ export const BASE_TECHS: TechDef[] = [
   }),
   mk({
     id: 'control_termico_nucleo',
-    rama: 'megaproyectos',
+    rama: 'industria',
     tier: 4,
     prereq: ['contencion_flujo_estelar'],
     efectos: [fx('industria', 5), fx('casco', 3)],
@@ -1198,7 +1194,7 @@ export const BASE_TECHS: TechDef[] = [
   }),
   mk({
     id: 'proyecto_dyson_oscura',
-    rama: 'megaproyectos',
+    rama: 'industria',
     tier: 5,
     unica: true,
     prereq: ['anillos_orbitales', 'control_termico_nucleo', 'extraccion_alta_densidad'],
@@ -1229,7 +1225,7 @@ export const BASE_TECHS: TechDef[] = [
   }),
   mk({
     id: 'cartografia_corredores',
-    rama: 'megaproyectos',
+    rama: 'industria',
     tier: 3,
     prereq: ['motores_deriva'],
     efectos: [fx('velocidad', 4), fx('sigilo', 2)],
@@ -1244,7 +1240,7 @@ export const BASE_TECHS: TechDef[] = [
   }),
   mk({
     id: 'salto_calibrado',
-    rama: 'megaproyectos',
+    rama: 'industria',
     tier: 4,
     prereq: ['cartografia_corredores'],
     efectos: [fx('velocidad', 6)],
@@ -1260,7 +1256,7 @@ export const BASE_TECHS: TechDef[] = [
   }),
   mk({
     id: 'balizas_transito',
-    rama: 'megaproyectos',
+    rama: 'industria',
     tier: 4,
     prereq: ['cartografia_corredores', 'enlaces_blindados'],
     efectos: [fx('carga', 4), fx('velocidad', 3)],
@@ -1276,7 +1272,7 @@ export const BASE_TECHS: TechDef[] = [
   }),
   mk({
     id: 'reles_transporte',
-    rama: 'megaproyectos',
+    rama: 'industria',
     tier: 5,
     unica: true,
     prereq: ['salto_calibrado', 'balizas_transito'],
@@ -1308,7 +1304,7 @@ export const BASE_TECHS: TechDef[] = [
   // 🌱 Terraformación
   mk({
     id: 'analisis_atmosferico',
-    rama: 'terraformacion',
+    rama: 'industria',
     tier: 2,
     prereq: ['hidroponia_colmena'],
     efectos: [fx('agro', 3), fx('conocimiento', 2)],
@@ -1323,7 +1319,7 @@ export const BASE_TECHS: TechDef[] = [
   }),
   mk({
     id: 'sismologia_orbital',
-    rama: 'terraformacion',
+    rama: 'industria',
     tier: 3,
     prereq: ['analisis_atmosferico'],
     efectos: [fx('construccion', 4), fx('extraccion', 3)],
@@ -1338,7 +1334,7 @@ export const BASE_TECHS: TechDef[] = [
   }),
   mk({
     id: 'biorremediacion',
-    rama: 'terraformacion',
+    rama: 'industria',
     tier: 3,
     prereq: ['analisis_atmosferico'],
     efectos: [fx('agro', 5), fx('estabilidad', 3)],
@@ -1353,7 +1349,7 @@ export const BASE_TECHS: TechDef[] = [
   }),
   mk({
     id: 'respirabilidad_basica',
-    rama: 'terraformacion',
+    rama: 'industria',
     tier: 3,
     unica: true,
     prereq: ['analisis_atmosferico'],
@@ -1384,7 +1380,7 @@ export const BASE_TECHS: TechDef[] = [
   }),
   mk({
     id: 'estabilizacion_tectonica',
-    rama: 'terraformacion',
+    rama: 'industria',
     tier: 4,
     unica: true,
     prereq: ['sismologia_orbital', 'pozos_hondos'],
@@ -1415,7 +1411,7 @@ export const BASE_TECHS: TechDef[] = [
   }),
   mk({
     id: 'siembra_biologica',
-    rama: 'terraformacion',
+    rama: 'industria',
     tier: 4,
     unica: true,
     prereq: ['biorremediacion', 'granjas_niebla'],
@@ -1446,7 +1442,7 @@ export const BASE_TECHS: TechDef[] = [
   }),
   mk({
     id: 'bastion_fronterizo',
-    rama: 'terraformacion',
+    rama: 'industria',
     tier: 5,
     unica: true,
     prereq: ['estabilizacion_tectonica', 'ley_marcial'],
@@ -1476,6 +1472,205 @@ export const BASE_TECHS: TechDef[] = [
     ),
   }),
 ];
+// ════════════════════ TURBOTECNOLOGÍA: 5 ramas × 3 tiers (Diseño/Turbotecnología - Plan.md) ════════════════════
+// Cada tecnología desbloquea algo que se ve y se usa. Tier I y II, abiertos; el Tier III de cada rama, tras su
+// ⭐ Piedra Angular. Ritmo para partidas de ~250 turnos: el Tier I llena la primera fase, el III llega muy tarde.
+
+/** Elementos del juego que abre una tecnología. 🆕 = nuevo (se programa en las fases 4–5). */
+export const ELEMENTS: Record<string, { sign: string; name: string; nuevo?: boolean }> = {
+  'inst:diamantes': { sign: '💎', get name() { return L('Minas de diamantes', 'Diamond mines'); } },
+  'inst:gas': { sign: '🌫', get name() { return L('Extractores de gas', 'Gas extractors'); } },
+  'inst:procesado': { sign: '🥫', get name() { return L('Procesadoras', 'Processing plants'); } },
+  'inst:fundicion': { sign: '🔥', get name() { return L('Fundición', 'Foundry'); } },
+  'inst:pesada': { sign: '🏭', get name() { return L('Industria pesada', 'Heavy industry'); } },
+  'inst:ocio': { sign: '🎭', get name() { return L('Ocio', 'Leisure'); } },
+  'inst:admin': { sign: '🏛', get name() { return L('Administración', 'Administration'); } },
+  'inst:coliseo': { sign: '🏟', get name() { return L('Coliseo', 'Colosseum'); } },
+  'inst:biblioteca': { sign: '📚', get name() { return L('Biblioteca', 'Library'); } },
+  'inst:altar': { sign: '🕯', get name() { return L('Altar', 'Altar'); } },
+  'def:antiaerea': { sign: '🚀', get name() { return L('Misiles antiaéreos', 'Anti-air missiles'); } },
+  'def:escudo': { sign: '🛡', get name() { return L('Escudo planetario', 'Planetary shield'); } },
+  'def:minas': { sign: '💣', get name() { return L('Campos de minas', 'Minefields'); } },
+  'obra:bateria': { sign: '🎯', get name() { return L('Batería orbital', 'Orbital battery'); } },
+  'mod:postquemadores': { sign: '🔥', get name() { return L('Módulo Postquemadores', 'Afterburners module'); } },
+  'mod:senuelos': { sign: '🎈', get name() { return L('Módulo Señuelos', 'Decoys module'); } },
+  'mod:riel': { sign: '⚡', get name() { return L('Módulo Cañones de riel', 'Railguns module'); } },
+  'mod:salto': { sign: '🌀', get name() { return L('Módulo de Salto', 'Jump module'); } },
+  'mod:lanchas': { sign: '🚤', get name() { return L('Módulo Lanchas', 'Launch bay module'); } },
+  'mod:teleporte': { sign: '✴', get name() { return L('Módulo Teleporte', 'Teleporter module'); } },
+  'terra:respirabilidad': { sign: '🌬', get name() { return L('Terraformación: Respirabilidad', 'Terraforming: Breathability'); } },
+  'terra:siembra': { sign: '🌱', get name() { return L('Terraformación: Siembra Biológica', 'Terraforming: Biological Seeding'); } },
+  'terra:tectonica': { sign: '🌋', get name() { return L('Terraformación: Estabilización Tectónica', 'Terraforming: Tectonic Stabilization'); } },
+  'terra:bastion': { sign: '🏰', get name() { return L('Terraformación: Mundo Bastión', 'Terraforming: Bastion World'); } },
+  'mega:dyson': { sign: '☀', get name() { return L('Megaproyecto: Esfera de Dyson Oscura', 'Megaproject: Dark Dyson Sphere'); } },
+  'mega:reles': { sign: '🔁', get name() { return L('Megaproyecto: Relés de Transporte', 'Megaproject: Transport Relays'); } },
+  'esp:espionaje': { sign: '🕵', get name() { return L('Espionaje', 'Espionage'); } },
+  'nuevo:granja_inhospita': { sign: '🍄', nuevo: true, get name() { return L('Granjas en mundos inhóspitos', 'Farms on barren worlds'); } },
+  'nuevo:arcologia': { sign: '🏙', nuevo: true, get name() { return L('Arcología (+2 casillas por mundo)', 'Arcology (+2 slots per world)'); } },
+  'nuevo:colonia_terraformada': { sign: '🌍', nuevo: true, get name() { return L('Colonizar mundos terraformados', 'Colonize terraformed worlds'); } },
+  'nuevo:colonia_n3': { sign: '🏘', nuevo: true, get name() { return L('Colonias de nivel 3', 'Level 3 colonies'); } },
+  'nuevo:convoy_doble': { sign: '🚚', nuevo: true, get name() { return L('Convoy doble (dos rutas)', 'Double convoy (two routes)'); } },
+  'nuevo:abordaje_masivo': { sign: '🪝', nuevo: true, get name() { return L('Orden naval «Abordaje masivo»', 'Naval order “Mass boarding”'); } },
+  'nuevo:muelle_movil': { sign: '🔧', nuevo: true, get name() { return L('Muelle móvil (reparar lejos de casa)', 'Mobile dock (repair far from home)'); } },
+  'nuevo:convoy_sin_alarma': { sign: '🤫', nuevo: true, get name() { return L('Convoyes sin alarma', 'Silent convoys'); } },
+  'nuevo:acorazado': { sign: '🛳', nuevo: true, get name() { return L('Acorazado de la Anarquía (navío insignia)', 'Anarchy Battleship (flagship)'); } },
+  'nuevo:bombardeo': { sign: '☄', nuevo: true, get name() { return L('Acción «Bombardeo orbital»', 'Action “Orbital bombardment”'); } },
+  'nuevo:guerrilla': { sign: '🏴', nuevo: true, get name() { return L('Guerrilla en tus mundos invadidos', 'Guerrilla on your invaded worlds'); } },
+  'nuevo:legion_elite': { sign: '🎖', nuevo: true, get name() { return L('Legión de élite', 'Elite legion'); } },
+  'nuevo:tratado_permanente': { sign: '🤝', nuevo: true, get name() { return L('Tratado comercial permanente', 'Permanent trade treaty'); } },
+  'nuevo:golpe': { sign: '🗡', nuevo: true, get name() { return L('Golpe de estado (espías)', 'Coup (spies)'); } },
+  'nuevo:revolucion': { sign: '✊', nuevo: true, get name() { return L('Revolución en los sistemas libres vecinos', 'Revolution in neighboring free systems'); } },
+  'nuevo:lab_colonia': { sign: '🔬', nuevo: true, get name() { return L('Laboratorio en cualquier colonia', 'Lab in any colony'); } },
+  'nuevo:expedicion_extra': { sign: '✦', nuevo: true, get name() { return L('Expediciones con una opción más', 'Expeditions with one more option'); } },
+  'nuevo:flota_invisible': { sign: '👻', nuevo: true, get name() { return L('Flota invisible (sin alarma)', 'Invisible fleet (no alarm)'); } },
+  'nuevo:expedicion_legendaria': { sign: '🌟', nuevo: true, get name() { return L('Expediciones legendarias', 'Legendary expeditions'); } },
+  'nuevo:puerta_disforme': { sign: '🌌', nuevo: true, get name() { return L('Puerta Disforme (salto instantáneo)', 'Warp Gate (instant jump)'); } },
+};
+/** Conocimiento base por tier (la ⭐ Piedra Angular cuenta aparte) y turnos mínimos de desarrollo. */
+export const TT_KNOW = { 1: 35, 2: 120, key: 260, 3: 450 } as const;
+const TT_TURNS = { 1: 3, 2: 6, key: 10, 3: 12 } as const;
+const TT_RES = { 1: {}, 2: { ceramita: 20, oro: 10 }, key: { ceramita: 40, adamantium: 10, oro: 20 }, 3: { adamantium: 20, diamantes: 6, oro: 30 } } as const;
+const fromTratado = (id: string) => TRATADO.find((t) => t.id === id);
+const usosTratado = (ids: string[]) => ids.map((u) => TRATADO.flatMap((t) => t.usos).find((x) => x.id === u)!).filter(Boolean);
+function tt(
+  id: string,
+  rama: Rama,
+  tier: 1 | 2 | 3,
+  o: { key?: boolean; unlocks?: string[]; usos?: string[]; grants?: string[]; prereq?: string[]; narr?: TechDef['narr']; from?: string },
+): TechDef {
+  const k = o.key ? 'key' : tier;
+  const old = fromTratado(o.from ?? id);
+  return mk({
+    id,
+    rama,
+    tier,
+    prereq: o.prereq ?? [],
+    efectos: [],
+    usos: usosTratado(o.usos ?? []),
+    coste: C(TT_KNOW[k], { ...TT_RES[k] }, TT_TURNS[k]),
+    narr: o.narr ?? old!.narr,
+    key: o.key,
+    unlocks: o.unlocks ?? [],
+    grants: o.grants ?? [],
+  });
+}
+export const BASE_TECHS: TechDef[] = [
+  // ⚙ INDUSTRIA
+  tt('pozos_hondos', 'industria', 1, { unlocks: ['inst:diamantes', 'inst:gas'], usos: ['cinceles_choque_termico'], grants: ['mineria_fractura_termica', 'extraccion_alta_densidad'] }),
+  tt('hidroponia_colmena', 'industria', 1, { unlocks: ['inst:procesado', 'nuevo:granja_inhospita'], grants: ['granjas_niebla'] }),
+  tt('forjas_comunales', 'industria', 1, { unlocks: ['inst:fundicion', 'inst:pesada'], usos: ['taladros_taller'], grants: ['taladros_microfisura'] }),
+  tt('arcologias', 'industria', 2, {
+    unlocks: ['nuevo:arcologia'],
+    grants: ['anillos_orbitales'],
+    narr: N('Arcologías', 'Hacia arriba, que abajo no cabe nadie más.', 'Torres-colmena autogestionadas que se apilan sobre las viejas: donde había una ciudad, ahora caben tres.', 'Arcologies', 'Build up: there is no room left below.', 'Self-managed hive towers stacked atop the old ones: where one city stood, three now fit.'),
+  }),
+  tt('respirabilidad_basica', 'industria', 2, { unlocks: ['terra:respirabilidad', 'nuevo:colonia_terraformada'], usos: ['respirabilidad'], grants: ['analisis_atmosferico', 'biorremediacion'] }),
+  tt('colmenas_sin_amo', 'industria', 2, { key: true, unlocks: ['nuevo:colonia_n3'], grants: ['astilleros_autogestionados'] }),
+  tt('siembra_biologica', 'industria', 3, {
+    unlocks: ['terra:siembra', 'terra:tectonica'],
+    usos: ['siembra', 'tectonica'],
+    prereq: ['respirabilidad_basica'],
+    grants: ['estabilizacion_tectonica', 'sismologia_orbital'],
+    narr: N('Siembra y Tectónica', 'Un mundo muerto es un mundo sin trabajar.', 'Se calman las placas, se siembra el suelo y el planeta que nadie quería da de comer a millones.', 'Seeding & Tectonics', 'A dead world is just an unworked world.', 'The plates are calmed, the soil is seeded, and the planet nobody wanted feeds millions.'),
+  }),
+  tt('proyecto_dyson_oscura', 'industria', 3, { unlocks: ['mega:dyson'], usos: ['dyson'], grants: ['contencion_flujo_estelar', 'control_termico_nucleo'] }),
+  // ⚓ FLOTA
+  tt('toberas_vectoriales', 'flota', 1, {
+    unlocks: ['mod:postquemadores', 'mod:senuelos'],
+    usos: ['nucleos_impulso'],
+    grants: ['motores_deriva'],
+    narr: N('Postquemadores', 'Si no nos alcanzan, no nos cuelgan.', 'Toberas de contrabando y globos de chatarra con firma de crucero: corre, engaña y vuelve a casa.', 'Afterburners', 'If they cannot catch us, they cannot hang us.', 'Smuggler thrusters and scrap balloons with a cruiser signature: run, deceive and come home.'),
+  }),
+  tt('bodegas_reforzadas', 'flota', 1, { unlocks: ['nuevo:convoy_doble'], usos: ['compartimentos_modulares', 'exoherramientas_muelle', 'r_alarma'], grants: ['gruas_magneticas', 'balizas_silenciosas', 'logistica_corredores_sincronizados'] }),
+  tt('canones_riel', 'flota', 1, {
+    unlocks: ['mod:riel'],
+    grants: ['cogitadores_punteria', 'canones_estriados'],
+    narr: N('Cañones de Riel', 'Un clavo a un tercio de la luz.', 'Raíles magnéticos arrancados de los montacargas de la colmena: atraviesan escudos antes de que el enemigo nos vea.', 'Railguns', 'A nail at a third of light speed.', 'Magnetic rails ripped from hive freight lifts: they pierce shields before the enemy even sees us.'),
+  }),
+  tt('motores_salto', 'flota', 2, {
+    unlocks: ['mod:salto'],
+    usos: ['r_hipervias'],
+    grants: ['hipervias', 'salto_calibrado', 'cartografia_corredores'],
+    narr: N('Motores de Salto', 'El vacío es corto si sabes cortarlo.', 'Saltos calibrados entre sistemas y las primeras hipervías: la flota llega antes de que llegue la noticia.', 'Jump Drives', 'The void is short if you know how to cut it.', 'Calibrated jumps between systems and the first hyperlanes: the fleet arrives before the news does.'),
+  }),
+  tt('cubiertas_lanchas', 'flota', 2, {
+    unlocks: ['mod:lanchas', 'mod:teleporte', 'nuevo:abordaje_masivo'],
+    grants: ['balizas_transito'],
+    narr: N('Cubiertas de Lanchas', 'Al abordaje, que la nave es de quien la pisa.', 'Hangares de lanchas y teleportadores robados al Mechanicus: tus escuadras saltan directas a los pasillos enemigos.', 'Launch Decks', 'Board them: a ship belongs to whoever walks its decks.', 'Launch hangars and teleporters stolen from the Mechanicus: your squads leap straight into enemy corridors.'),
+  }),
+  tt('flota_mercante_libre', 'flota', 2, { key: true, unlocks: ['nuevo:muelle_movil'], usos: ['r_red'], grants: ['enlaces_blindados'] }),
+  tt('hipervias_mayores', 'flota', 3, { unlocks: ['nuevo:convoy_sin_alarma'], usos: ['r_hipervias2'] }),
+  tt('acorazado_anarquia', 'flota', 3, {
+    unlocks: ['nuevo:acorazado'],
+    narr: N('Acorazado de la Anarquía', 'Una ciudad entera que vota dónde disparar.', 'Diez kilómetros de casco requisado, con asamblea en el puente y bandera negra en la proa: donde llega, la flota no retrocede.', 'Battleship of Anarchy', 'A whole city that votes where to fire.', 'Ten kilometers of requisitioned hull, an assembly on the bridge and a black flag on the prow: where it arrives, the fleet does not retreat.'),
+  }),
+  // ⚔ GUERRA
+  tt('baterias_costa', 'guerra', 1, {
+    unlocks: ['obra:bateria', 'def:antiaerea'],
+    grants: ['blindaje_ablativo'],
+    narr: N('Baterías de Costa', 'El cielo también es frontera.', 'Cañones orbitales sobre raíles de mina y misiles antiaéreos en cada azotea: quien baje, baja ardiendo.', 'Shore Batteries', 'The sky is a border too.', 'Orbital guns on mine rails and anti-air missiles on every rooftop: whoever comes down, comes down burning.'),
+  }),
+  tt('capsulas_desembarco', 'guerra', 1, { usos: ['r_capsulas'], grants: ['refrigeracion_disipacion'] }),
+  tt('cuchillas_plasma', 'guerra', 1, { usos: ['hachas_choque_termico', 'canon_asalto'], grants: ['canones_asalto'] }),
+  tt('escudo_planetario', 'guerra', 2, {
+    unlocks: ['def:escudo', 'def:minas'],
+    narr: N('Escudo Planetario', 'Que se estrellen contra nuestro cielo.', 'Generadores de vacío enterrados bajo las colmenas y campos de minas en órbita: el desembarco cuesta una flota.', 'Planetary Shield', 'Let them crash against our sky.', 'Void generators buried under the hives and minefields in orbit: a landing costs a fleet.'),
+  }),
+  tt('bombardeo_orbital', 'guerra', 2, {
+    unlocks: ['nuevo:bombardeo'],
+    narr: N('Bombardeo Orbital', 'Primero llueve fuego; luego bajamos.', 'Tus flotas machacan la guarnición desde la órbita, turno a turno, hasta que el asalto es un paseo.', 'Orbital Bombardment', 'First it rains fire; then we go down.', 'Your fleets pound the garrison from orbit, turn after turn, until the assault is a stroll.'),
+  }),
+  tt('doctrina_guerrillera', 'guerra', 2, { key: true, unlocks: ['nuevo:guerrilla'] }),
+  tt('filos_monomolecular', 'guerra', 3, { unlocks: ['terra:bastion'], usos: ['garras_monomolecular', 'morteros_fractura', 'bastion'], grants: ['lanzadores_sismicos', 'bastion_fronterizo'] }),
+  tt('legion_hierro', 'guerra', 3, {
+    unlocks: ['nuevo:legion_elite'],
+    narr: N('Legión de Hierro', 'Los que vuelven siempre, vuelven mejores.', 'Una legión escogida entre los veteranos de cien asaltos: aprende el doble de rápido y no se rinde jamás.', 'Iron Legion', 'Those who always return, return better.', 'A legion chosen from veterans of a hundred assaults: it learns twice as fast and never surrenders.'),
+  }),
+  // ⚖ GOBIERNO
+  tt('asamblea_barrio', 'gobierno', 1, { unlocks: ['inst:ocio'], usos: ['autogestion_distrito'] }),
+  tt('consejos_forja', 'gobierno', 1, { unlocks: ['inst:admin'], usos: ['fragua_continua'] }),
+  tt('ley_marcial', 'gobierno', 1, { unlocks: ['inst:coliseo'], usos: ['toque_queda'] }),
+  tt('centro_inteligencia', 'gobierno', 2, { unlocks: ['esp:espionaje'], usos: ['r_inteligencia'] }),
+  tt('carta_autonomia', 'gobierno', 2, { unlocks: ['nuevo:tratado_permanente'], usos: ['pacto_independencia'], grants: ['tribunales_obreros'] }),
+  tt('federacion_comunas', 'gobierno', 2, { key: true, usos: ['comuna_federada'] }),
+  tt('redes_durmientes', 'gobierno', 3, { unlocks: ['nuevo:golpe'], usos: ['r_durmientes'] }),
+  tt('anarquia_galactica', 'gobierno', 3, { unlocks: ['nuevo:revolucion'] }),
+  // 🔮 EMPÍREO
+  tt('sondas_del_vacio', 'empireo', 1, { usos: ['r_sondas'] }),
+  tt('lectura_empireo', 'empireo', 1, { unlocks: ['inst:biblioteca', 'nuevo:lab_colonia'] }),
+  tt('sondeo_automatico', 'empireo', 1, { unlocks: ['nuevo:expedicion_extra'], usos: ['r_autosondeo'], grants: ['cartografia_disforme'] }),
+  tt('pacto_menor', 'empireo', 2, { unlocks: ['inst:altar'], usos: ['r_pactos'] }),
+  tt('velo_del_rey', 'empireo', 2, { unlocks: ['nuevo:flota_invisible'], usos: ['r_velo'] }),
+  tt('coro_empireo', 'empireo', 2, { key: true, unlocks: ['nuevo:expedicion_legendaria'] }),
+  tt('reles_transporte', 'empireo', 3, { unlocks: ['mega:reles'], usos: ['reles'] }),
+  tt('puerta_disforme', 'empireo', 3, {
+    unlocks: ['nuevo:puerta_disforme'],
+    narr: N('Puerta Disforme', 'Entre dos mundos libres no hay distancia.', 'Dos laboratorios anclados en la disformidad se miran a través de ella: una flota entra por uno y sale por el otro.', 'Warp Gate', 'Between two free worlds there is no distance.', 'Two labs anchored in the Warp gaze at each other through it: a fleet enters one and exits the other.'),
+  }),
+];
+/** Tecnología vieja (o regla) → la tecnología nueva que la incluye: el código que pregunta por la vieja sigue funcionando. */
+export const GRANTED_BY: Record<string, string> = Object.fromEntries(BASE_TECHS.flatMap((t) => (t.grants ?? []).map((o) => [o, t.id])));
+/** Elemento → tecnología que lo desbloquea. */
+export const UNLOCKED_BY: Record<string, string> = Object.fromEntries(BASE_TECHS.flatMap((t) => (t.unlocks ?? []).map((u) => [u, t.id])));
+/** ¿Está disponible este elemento del juego? (Lo que no pide tecnología, siempre.) */
+export function unlocked(g: GState | null, key: string): boolean {
+  const id = UNLOCKED_BY[key];
+  return !id || (!!g && techsOf(g).includes(id));
+}
+/** La tecnología que hay que investigar para un elemento bloqueado (para el «🔒 Investiga…»). */
+export const unlockTech = (key: string) => (UNLOCKED_BY[key] ? BASE_TECHS.find((t) => t.id === UNLOCKED_BY[key]) : undefined);
+/** El candado por tiers: Tier II pide 2 del Tier I de su rama; la ⭐ Piedra Angular, 2 del Tier II; el Tier III, la Piedra Angular. */
+export function tierGate(g: GState, t: TechDef): string | null {
+  if (t.origen !== 'base') return null;
+  const own = techsOf(g);
+  const mine = BASE_TECHS.filter((x) => x.rama === t.rama && own.includes(x.id));
+  const name = RAMAS[t.rama].name;
+  if (t.tier === 2 && !t.key && mine.filter((x) => x.tier === 1).length < 2) return L(`Necesitas 2 tecnologías de Tier I de ${name}.`, `Requires 2 Tier I ${name} technologies.`);
+  if (t.key && mine.filter((x) => x.tier === 2 && !x.key).length < 2) return L(`Piedra Angular: necesitas 2 tecnologías de Tier II de ${name}.`, `Keystone: requires 2 Tier II ${name} technologies.`);
+  if (t.tier === 3 && !mine.some((x) => x.key)) return L(`Tier III cerrado: investiga antes la ⭐ Piedra Angular de ${name}.`, `Tier III locked: research the ⭐ ${name} Keystone first.`);
+  return null;
+}
+
 /** Partidas antiguas: tecnología del árbol viejo → su heredera en el árbol del Tratado. */
 export const LEGACY: Record<string, string> = {
   rutas_ocultas: 'balizas_silenciosas',
@@ -1510,6 +1705,12 @@ export interface TecState {
 export function tec(g: GState): TecState {
   const e = g as GState & { tec?: TecState };
   e.tec ??= { custom: [], equipped: [], pols: {} };
+  for (const t of e.tec.custom)
+    if (RAMA_VIEJA[t.rama] || t.tier > 3) {
+      t.rama = RAMA_VIEJA[t.rama] ?? t.rama;
+      t.branch = t.rama;
+      t.tier = Math.min(3, t.tier);
+    }
   return e.tec;
 }
 const techsOf = (g: GState) => (g as GState & { emp?: { techs: string[] } }).emp?.techs ?? [];
@@ -1646,15 +1847,16 @@ export function validateTech(raw: unknown, g: GState | null = gstate()): Validat
   const known = allTechs(g);
   // rama y tier
   let rama = String(r.rama ?? '') as Rama;
-  if ((r.rama as string) === 'ingenieria_megaproyectos') rama = 'megaproyectos';
+  if ((r.rama as string) === 'ingenieria_megaproyectos') rama = 'industria';
+  if (RAMA_VIEJA[rama]) rama = RAMA_VIEJA[rama];
   if (!RAMA_IDS.includes(rama)) {
     errors.push(L(`Rama desconocida: ${String(r.rama)}.`, `Unknown branch: ${String(r.rama)}.`));
-    rama = 'economia';
+    rama = 'industria';
   }
   let tier = Math.round(num(r.tier));
-  if (!(tier >= 1 && tier <= 5)) {
-    fixes.push(`tier ${String(r.tier)} → 3`);
-    tier = 3;
+  if (!(tier >= 1 && tier <= 3)) {
+    fixes.push(`tier ${String(r.tier)} → ${Math.min(3, Math.max(1, tier || 2))}`);
+    tier = Math.min(3, Math.max(1, tier || 2));
   }
   if (r.es_unica === true)
     fixes.push(
@@ -1808,7 +2010,7 @@ export function validateTech(raw: unknown, g: GState | null = gstate()): Validat
   const turnos = Math.max(1, Math.min(2 + tier, Math.round(num(ct.turnos_base)) || tier));
   const narr = { titulo: titulo || id, lema: clip(nar.lema, 80), descripcion: clip(nar.descripcion_oscura ?? nar.descripcion, 400) };
   if (errors.length) return { ok: false, errors, fixes };
-  const base = { id, rama, tier, unica: false, prereq, efectos, sinergias, usos, coste: { conocimiento: TIER_KNOW[tier], recursos, turnos }, narr, origen: 'deepseek' as const };
+  const base = { id, rama, tier, unica: false, prereq, efectos, sinergias, usos, coste: { conocimiento: TT_KNOW[tier as 1 | 2 | 3], recursos, turnos }, narr, origen: 'deepseek' as const };
   return { ok: true, def: { ...base, branch: rama, name: narr.titulo, text: describe(base), cost: base.coste.conocimiento }, errors, fixes };
 }
 
@@ -1852,7 +2054,7 @@ const LOCAL_WORDS: Record<Rama, { a: string[]; b: string[]; aEn: string[]; bEn: 
     stats: ['estabilidad', 'mantenimiento', 'construccion'],
     uso: 'politica',
   },
-  logistica: {
+  flota: {
     a: ['Balizas', 'Cuadernas', 'Toberas', 'Grúas', 'Corredores'],
     b: ['de Ceniza', 'Sincronizadas', 'del Vacío Lento', 'de Remache Caliente', 'Errantes'],
     aEn: ['Beacons', 'Bulkheads', 'Nozzles', 'Cranes', 'Corridors'],
@@ -1860,7 +2062,7 @@ const LOCAL_WORDS: Record<Rama, { a: string[]; b: string[]; aEn: string[]; bEn: 
     stats: ['carga', 'velocidad'],
     uso: 'mejora',
   },
-  economia: {
+  industria: {
     a: ['Taladros', 'Hornos', 'Cribas', 'Cosechas', 'Fuelles'],
     b: ['de Escoria Viva', 'Comunales', 'del Pozo Hondo', 'de la Veta Roja', 'Hambrientos'],
     aEn: ['Drills', 'Furnaces', 'Sieves', 'Harvests', 'Bellows'],
@@ -1868,7 +2070,7 @@ const LOCAL_WORDS: Record<Rama, { a: string[]; b: string[]; aEn: string[]; bEn: 
     stats: ['extraccion', 'industria', 'agro'],
     uso: 'herramienta',
   },
-  armamento: {
+  guerra: {
     a: ['Cañones', 'Hojas', 'Morteros', 'Placas', 'Proyectiles'],
     b: ['de Sierra', 'Estriados', 'de Fractura', 'del Martillo Rojo', 'Ablativos'],
     aEn: ['Cannons', 'Blades', 'Mortars', 'Plates', 'Shells'],
@@ -1883,22 +2085,6 @@ const LOCAL_WORDS: Record<Rama, { a: string[]; b: string[]; aEn: string[]; bEn: 
     bEn: ['of the Rift', 'from Beyond', 'Nameless', 'of Midnight', 'Twisted'],
     stats: ['conocimiento', 'sigilo'],
     uso: 'regla',
-  },
-  megaproyectos: {
-    a: ['Andamios', 'Colectores', 'Anillos', 'Vigas', 'Espejos'],
-    b: ['de Vacío', 'Estelares', 'del Sol Negro', 'Orbitales', 'de Fusión'],
-    aEn: ['Scaffolds', 'Collectors', 'Rings', 'Girders', 'Mirrors'],
-    bEn: ['of the Void', 'Stellar', 'of the Black Sun', 'Orbital', 'of Fusion'],
-    stats: ['construccion', 'industria'],
-    uso: 'herramienta',
-  },
-  terraformacion: {
-    a: ['Esporas', 'Filtros', 'Lluvias', 'Raíces', 'Cúpulas'],
-    b: ['de Ceniza', 'Ácidas', 'del Páramo', 'Hondas', 'de Escarcha'],
-    aEn: ['Spores', 'Filters', 'Rains', 'Roots', 'Domes'],
-    bEn: ['of Ash', 'Acidic', 'of the Wastes', 'Deep', 'of Frost'],
-    stats: ['agro', 'estabilidad'],
-    uso: 'herramienta',
   },
 };
 /** Ficha en bruto generada sin DeepSeek (determinista por semilla y turno): pasa por el mismo validador. */
