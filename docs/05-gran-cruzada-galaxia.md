@@ -94,3 +94,5 @@ que los imperios deliberen (`TurnoModals.tsx`), y no deja seguir si el Empíreo 
 - **Mapa vivo**: el fondo galáctico cambia de tono según quién domina cada región (rojo anarquista que se extiende).
 - **Crónica ilustrada al final**: un PDF/álbum con el mapa en momentos clave, las batallas y las frases de los caudillos.
 - **Partida compartida asíncrona**: dos jugadores con su propio Rey en la misma semilla, turnos por correo/archivo.
+
+**Niebla de prospección:** la riqueza y el agua de un sistema, y la habitabilidad y los recursos de sus mundos, solo se ven tras sondearlo (sonda o nave científica). Antes, el panel muestra «❔ sin sondear», el mapa no marca mundos colonizables 🌱 y Circe no los cuenta. La partida empieza con una nave científica (el Ojo de la Comuna), que sale en automático a sondear los vecinos.

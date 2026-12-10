@@ -1192,7 +1192,7 @@ function BodyCard({ g, s, b }: { g: GState; s: Sys; b: Body }) {
                 : b.kind === 'estacion'
                   ? L('Estación abandonada', 'Abandoned station')
                   : `${PLANET_TYPES[b.type!].name}${b.moons ? ` · ${b.moons} ${L(`luna${b.moons > 1 ? 's' : ''}`, `moon${b.moons > 1 ? 's' : ''}`)}` : ''}`}
-            {b.kind === 'planeta' && (habitable(b) ? <span className="text-emerald-300"> · {L('habitable', 'habitable')}</span> : <span className="text-amber-300"> · {L('inhóspito', 'inhospitable')}</span>)}
+            {b.kind === 'planeta' && isSurveyed(g, s.id) && (habitable(b) ? <span className="text-emerald-300"> · {L('habitable', 'habitable')}</span> : <span className="text-amber-300"> · {L('inhóspito', 'inhospitable')}</span>)}
           </div>
         </div>
       </div>
@@ -1823,8 +1823,16 @@ function SystemPanel({
       ) : (
         <>
           <div className="grid grid-cols-2 gap-x-3 text-[12px]">
-            <div>⛏ {L('Riqueza', 'Wealth')}{bar(s.wealth, '#a8a29e')}</div>
-            <div>💧 {L('Agua', 'Water')}{bar(s.water, '#38bdf8')}</div>
+            {isSurveyed(g, s.id) ? (
+              <>
+                <div>⛏ {L('Riqueza', 'Wealth')}{bar(s.wealth, '#a8a29e')}</div>
+                <div>💧 {L('Agua', 'Water')}{bar(s.water, '#38bdf8')}</div>
+              </>
+            ) : (
+              <div className="col-span-2 text-slate-400" title={L('La riqueza, el agua y la habitabilidad de sus mundos solo se saben tras sondearlo (nave científica o sonda).', 'Wealth, water and habitability are only known after a survey (science ship or probe).')}>
+                ⛏ {L('Riqueza', 'Wealth')} ❔ · 💧 {L('Agua', 'Water')} ❔ · 🌱 {L('Habitabilidad', 'Habitability')} ❔ — {L('sin sondear', 'unsurveyed')}
+              </div>
+            )}
             <div>🪐 {L('Estabilidad', 'Stability')}{bar(s.stability, '#e2e8f0')}</div>
             <div>🌀 {L('Corrupción', 'Corruption')}{bar(s.corruption, '#a855f7')}</div>
           </div>

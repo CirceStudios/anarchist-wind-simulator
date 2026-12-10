@@ -676,7 +676,7 @@ export function newFleet(g: GState, at: string, ships: Fleet['ships'], name?: st
   return f;
 }
 
-/** Arranque: Roca Negra tiene un astillero pequeño, un carguero y una corbeta. */
+/** Arranque: Roca Negra tiene un astillero pequeño, una corbeta, un carguero, una nave de construcción y una científica. */
 export function seedFleets(g: GState) {
   const s = fl(g);
   const home = galaxy(g).home;
@@ -684,6 +684,7 @@ export function seedFleets(g: GState) {
   newFleet(g, home, { corbeta: 1 }, 'Viento Negro');
   newFleet(g, home, { carguero: 1 }, 'Pan y Pólvora');
   newFleet(g, home, { constructora: 1 }, 'Martillo del Pueblo');
+  newFleet(g, home, { cientifica: 1 }, 'Ojo de la Comuna'); // sondea gratis los vecinos (empieza en automático)
   s.troops = 2;
   seedPatrols(g);
 }

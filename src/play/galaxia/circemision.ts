@@ -59,7 +59,8 @@ function means(g: GState) {
 const hostile = (fac: string, g: GState) => fac === 'piratas' || fac === 'libre' || !atPeace(fac, g);
 /** Un mundo colonizable conocido en el sistema (el más habitable). */
 export function colonizable(g: GState, id: string) {
-  if (!colonyOpen(g, id) || !g.explored.includes(id)) return undefined;
+  // la habitabilidad solo se sabe tras sondear el sistema
+  if (!colonyOpen(g, id) || !g.explored.includes(id) || !isSurveyed(g, id)) return undefined;
   return galaxy(g)
     .byId[id].bodies.filter(habitable)
     .sort((a, b) => b.habit - a.habit)[0];
