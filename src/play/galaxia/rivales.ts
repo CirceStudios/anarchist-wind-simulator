@@ -12,6 +12,7 @@
 // Fase D4 · CIENCIA, SOMBRAS Y DIPLOMACIA (rivtec.ts, rivesp.ts, rivdip.ts): proyectos de investigación propios, agentes
 // que operan contra el Rey, y pactos, guerras, coaliciones y embajadas decididas por el propio Consejo.
 // Fase D5 · LEGIONES (rivleg.ts): reclutan legiones, las escoltan con flotas y asaltan sistemas libres, rivales o tuyos.
+import { travel } from './influencia';
 import { galaxy, gstate, log, ownerOf, save, visibleSet, type GRes, type GState, garrisonOf } from './estado';
 import { ECO } from './escala';
 import { other, type Fac } from './gen';
@@ -570,7 +571,7 @@ function techStep(g: GState, f: Rival): string {
   return Lx(`⚙ ${L} alcanza el nivel tecnológico ${emp(g).foe[f]}: sus naves son más duras.`, `⚙ ${L} reaches tech level ${emp(g).foe[f]}: its ships are tougher.`);
 }
 
-/** Colonias, convoyes y flotas con rumbo: un salto por turno. */
+/** Colonias, convoyes y flotas con rumbo: un salto por turno (dos por territorio propio o aliado). */
 function moveFleets(g: GState, f: Rival, vis: Set<string>): string[] {
   const gal = galaxy(g);
   const s = rv(g)[f];
@@ -585,7 +586,7 @@ function moveFleets(g: GState, f: Rival, vis: Set<string>): string[] {
     if (p.civil === 'colonia') {
       const t = p.dest!;
       if (p.at !== t) {
-        p.at = step(g, p.at, t);
+        p.at = travel(g, f, p.at, (x) => step(g, x, t));
         if (p.at !== t) continue;
       }
       const ok = (id: string) => ownerOf(g, id) === 'libre' && !garrisonOf(g, id) && !gal.byId[id].capital && !fl(g).fleets.some((x) => x.at === id && armada(x) > 0);
@@ -639,7 +640,7 @@ function moveFleets(g: GState, f: Rival, vis: Set<string>): string[] {
         }
         continue;
       }
-      p.at = step(g, p.at, p.dest!);
+      p.at = travel(g, f, p.at, (x) => step(g, x, p.dest!));
       continue;
     }
     if (p.dest) {
@@ -647,7 +648,7 @@ function moveFleets(g: GState, f: Rival, vis: Set<string>): string[] {
         p.dest = undefined;
         continue;
       }
-      p.at = step(g, p.at, p.dest);
+      p.at = travel(g, f, p.at, (x) => step(g, x, p.dest!));
       if (p.at === p.dest) {
         p.dest = undefined;
         note(Lx(`⚓ La flota de ${L} (${fleetDesc(p)}) toma posición en ${gal.byId[p.at].name}.`, `⚓ ${L}'s fleet (${fleetDesc(p)}) takes position at ${gal.byId[p.at].name}.`), vis.has(p.at));

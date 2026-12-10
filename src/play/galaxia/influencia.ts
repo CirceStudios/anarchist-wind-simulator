@@ -1,0 +1,30 @@
+// 🛣 ÁREA DE INFLUENCIA: por territorio propio o aliado se viaja más rápido (2 sistemas por turno, para cualquier
+// imperio); por territorio enemigo, neutral o inexplorado, 1. El Rey suma las Hipervías (3 y 4).
+import { ownerOf, type GState } from './estado';
+import { dip, RIVALS, type Rival } from './diplomacia';
+import { rtOf } from './rivdip';
+import type { Fac } from './gen';
+
+const isRival = (f: string): f is Rival => (RIVALS as string[]).includes(f);
+/** ¿Es ese sistema territorio amigo para la facción `fac`? (suyo o de un aliado) */
+export function friendlyFor(g: GState, fac: Fac, sys: string): boolean {
+  const own = ownerOf(g, sys);
+  if (own === fac) return true;
+  // el Rey y la Llama Negra son aliados; un rival con alianza también
+  const kingSide = (f: Fac) => f === 'anarquia' || f === 'llama';
+  if (kingSide(fac)) return kingSide(own) || (isRival(own) && dip(g).rel[own]?.treaty === 'alianza');
+  if (isRival(fac)) {
+    if (kingSide(own)) return dip(g).rel[fac]?.treaty === 'alianza';
+    if (isRival(own)) return rtOf(g, fac, own) === 'coalicion';
+  }
+  return false;
+}
+/** ¿Ruta entre dos sistemas amigos para `fac`? */
+export const friendlyHop = (g: GState, fac: Fac, a: string, b: string) => friendlyFor(g, fac, a) && friendlyFor(g, fac, b);
+/** Un turno de viaje de una flota de IA: el primer salto siempre; un segundo si los dos van por territorio amigo. */
+export function travel(g: GState, fac: Fac, from: string, stepper: (at: string) => string): string {
+  const a = stepper(from);
+  if (a === from || !friendlyHop(g, fac, from, a)) return a;
+  const b = stepper(a);
+  return b !== a && friendlyHop(g, fac, a, b) ? b : a;
+}

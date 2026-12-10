@@ -5,6 +5,7 @@
 // desembarcan y combaten contra la guarnición: si ganan, el sistema es suyo y la legión se queda de guarnición.
 // Si hundes la escolta por el camino, la legión se hunde con ella. Acuartelada en un sistema propio, una legión
 // refuerza su defensa (también contra tus asaltos en el tablero). Azar propio por hash.
+import { travel } from './influencia';
 import { galaxy, garrisonOf, log, ownerOf, type GState } from './estado';
 import { other, type Fac } from './gen';
 import { atPeace, LEADER, RIVALS, type Rival } from './diplomacia';
@@ -276,12 +277,12 @@ export function legTurn(g: GState, f: Rival, vis: Set<string>, notes: string[]):
       }
       // la escolta aún no la ha recogido: va a por ella
       if (!l.boarded) {
-        if (esc.at !== l.at) esc.at = stepTo(g, esc.at, l.at);
+        if (esc.at !== l.at) esc.at = travel(g, f, esc.at, (x) => stepTo(g, x, l.at));
         if (esc.at === l.at) l.boarded = true;
         continue;
       }
       if (esc.at !== l.target) {
-        esc.at = stepTo(g, esc.at, l.target);
+        esc.at = travel(g, f, esc.at, (x) => stepTo(g, x, l.target!));
         l.at = esc.at;
         if (ownerOf(g, l.target) === 'anarquia' && !l.warned && (vis.has(l.at) || vis.has(l.target))) {
           l.warned = true;

@@ -3,6 +3,7 @@
 // rutas. Cada ruta usada sube la Amenaza según su alarma. Los convoyes civiles solo zarpan si su Armada (escolta)
 // iguala el Nivel de Amenaza de la ruta. En la niebla vagan patrullas imperiales, t'au, orkas y piratas: solo las
 // ves con tus sistemas, tus flotas o tus sondas. Si te cazan, batalla naval simulada (naval.ts), que luego puedes ver.
+import { friendlyHop } from './influencia';
 import { navalEdge } from './rivtec';
 import { getLang, L } from '../../i18n';
 import { afterNaval, fleetTpl, podsOf, sumBags, tplById, tplCost, xenoEdge } from './taller';
@@ -526,7 +527,8 @@ export function findPath(g: GState, from: string, to: string, mode: Fleet['mode'
       if (done.has(v) || l.danger > maxDanger) continue;
       // las capitales enemigas no se cruzan: sus defensas orbitales lo impiden
       if (v !== to && gal.byId[v].capital && HOSTILE.includes(ownerOf(g, v))) continue;
-      const w = l.len * (mode === 'discreto' ? 1 + l.alarm * 1.6 : 1) + (l.kind === 'salto' ? 40 : 0);
+      // por territorio propio o aliado se va más rápido: la ruta lo aprovecha
+      const w = (l.len * (mode === 'discreto' ? 1 + l.alarm * 1.6 : 1)) / (friendlyLane(g, l) ? friendlyHops(g) : 1) + (l.kind === 'salto' ? 40 : 0);
       const nd = dist[u] + w;
       if (nd < (dist[v] ?? Infinity)) {
         dist[v] = nd;
@@ -759,11 +761,14 @@ export function hyperLvl(g: GState): number {
   const t = emp(g).techs;
   return t.includes('hipervias_mayores') ? 3 : t.includes('hipervias') ? 2 : 1;
 }
-export const friendlyLane = (g: GState, l: { a: string; b: string }) => [l.a, l.b].every((id) => ['anarquia', 'llama'].includes(ownerOf(g, id)));
-/** Turnos que cuesta cruzar una ruta: 1 salto por turno (2 turnos si la ruta es más larga que la velocidad de la flota); por territorio amigo, las hipervías lo dividen. */
+/** Territorio propio o aliado (tus sectores, la Llama Negra y los rivales con alianza): 2 saltos por turno (+1 con cada Hipervía). */
+export const friendlyLane = (g: GState, l: { a: string; b: string }) => friendlyHop(g, 'anarquia', l.a, l.b);
+/** Saltos por turno en territorio amigo: 2, 3 con Hipervías, 4 con Hipervías mayores. */
+export const friendlyHops = (g: GState) => hyperLvl(g) + 1;
+/** Turnos que cuesta cruzar una ruta: 1 salto por turno (2 turnos si la ruta es más larga que la velocidad de la flota); por territorio propio o aliado, 2 saltos por turno (más con hipervías). */
 export function laneCost(g: GState, f: Fleet, l: Lane): number {
   const base = l.len > speedOf(f) ? 2 : 1;
-  return friendlyLane(g, l) ? base / hyperLvl(g) : base;
+  return friendlyLane(g, l) ? base / friendlyHops(g) : base;
 }
 const EPS = 1e-6;
 /** Turnos que tardará la flota en recorrer su ruta (o `path`), con el mismo avance que endTurn. */

@@ -5,6 +5,7 @@
 // - PLANES: cada pocos turnos elige una orden (expandirse, fortificar un paso, incursión, conquista, rearme, caza,
 //   ¡Waaagh!, traición…). El código calcula las opciones legales y una elección de reserva; DeepSeek, con el carácter
 //   del líder, elige entre ellas y escribe su «orden del día». La ejecución es determinista (no toca el RNG de batallas).
+import { travel } from './influencia';
 import { defenseOf } from './guerra';
 import { pol } from './politica';
 import { piracy } from './logistica';
@@ -452,7 +453,8 @@ function moveRaids(g: GState, notes: string[]) {
         continue;
       }
       // una horda que vuelve a casa deja de tener objetivo al llegar a territorio propio
-      p.at = nx;
+      // por territorio propio o aliado, dos saltos por turno
+      p.at = travel(g, p.fac as Fac, p.at, (x) => (x === p.at ? nx : (stepToward(g, x, p.goal!) ?? x)));
       p.stay = 0;
       continue;
     }

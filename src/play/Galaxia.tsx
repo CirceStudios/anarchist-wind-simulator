@@ -133,6 +133,7 @@ import {
   splitShips,
   findPath,
   hyperLvl,
+  friendlyHops,
   etaTurns,
   formFrom,
   stopFleet,
@@ -2787,12 +2788,12 @@ function FleetPanel({
         </div>
         <div
           title={L(
-            `Las flotas avanzan 1 salto por turno. Una ruta más larga que la velocidad de la flota (${speedOf(f)}) cuesta 2 turnos. Por tus sectores y los de la Llama: ${hyperLvl(g)} salto${hyperLvl(g) > 1 ? 's' : ''} por turno${hyperLvl(g) < 3 ? ' (más con Hipervías, en Logística)' : ''}.`,
-            `Fleets move 1 jump per turn. A lane longer than fleet speed (${speedOf(f)}) takes 2 turns. Through your sectors and the Flame's: ${hyperLvl(g)} jump${hyperLvl(g) > 1 ? 's' : ''} per turn${hyperLvl(g) < 3 ? ' (more with Hyperlanes, in Logistics)' : ''}.`,
+            `Por territorio enemigo, neutral o inexplorado, las flotas avanzan 1 salto por turno; una ruta más larga que la velocidad de la flota (${speedOf(f)}) cuesta 2 turnos. Por territorio propio o aliado (tus sectores, la Llama Negra y los rivales con alianza): ${friendlyHops(g)} saltos por turno${hyperLvl(g) < 3 ? ' (más con Hipervías, en Logística)' : ''}. Los imperios rivales también van a 2 por su territorio.`,
+            `Through enemy, neutral or unexplored space, fleets move 1 jump per turn; a lane longer than fleet speed (${speedOf(f)}) takes 2 turns. Through own or allied territory (your sectors, the Black Flame and allied rivals): ${friendlyHops(g)} jumps per turn${hyperLvl(g) < 3 ? ' (more with Hyperlanes, in Logistics)' : ''}. Rival empires also move 2 per turn through their own territory.`,
           )}
         >
           ➤ {L('1 salto/turno', '1 jump/turn')}
-          {hyperLvl(g) > 1 ? ` · ${hyperLvl(g)} ${L('en casa', 'at home')}` : ''} <span className="text-slate-500">({L('vel.', 'spd')} {speedOf(f)})</span>
+          {` · ${friendlyHops(g)} ${L('en territorio amigo', 'in friendly space')}`} <span className="text-slate-500">({L('vel.', 'spd')} {speedOf(f)})</span>
         </div>
         {cargoCap(f) > 0 && (
           <div className="col-span-2">

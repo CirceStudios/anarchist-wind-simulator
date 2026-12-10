@@ -592,9 +592,9 @@ const TRATADO: TechDef[] = [
       rule(
         'r_hipervias',
         L('Hipervías', 'Hyperlanes'),
-        L('Por tus sectores y los de la Llama Negra, las flotas recorren 2 saltos por turno (fuera, 1).', 'Through your sectors and those of the Black Flame, fleets travel 2 jumps per turn (outside, 1).'),
+        L('Por territorio propio o aliado (tus sectores, la Llama Negra y los rivales con alianza), las flotas recorren 3 saltos por turno en vez de 2 (fuera, 1).', 'Through your own or allied territory (your sectors, the Black Flame and allied rivals), fleets travel 3 jumps per turn instead of 2 (outside, 1).'),
         'Hyperlanes',
-        'Through your sectors and Black Flame territory, fleets travel 2 jumps per turn (1 outside).',
+        'Through your own or allied territory, fleets travel 3 jumps per turn instead of 2 (1 outside).',
       ),
     ],
     coste: C(TIER_KNOW[3], { ceramita: 20, adamantium: 5 }, 2),
@@ -613,7 +613,7 @@ const TRATADO: TechDef[] = [
     tier: 5,
     prereq: ['hipervias', 'toberas_vectoriales'],
     efectos: [fx('velocidad', 6)],
-    usos: [rule('r_hipervias2', L('Hipervías mayores', 'Major hyperlanes'), L('Por territorio amigo, las flotas recorren 3 saltos por turno.', 'Through friendly territory, fleets travel 3 jumps per turn.'), 'Greater Hyperlanes', 'Through friendly territory, fleets travel 3 jumps per turn.')],
+    usos: [rule('r_hipervias2', L('Hipervías mayores', 'Major hyperlanes'), L('Por territorio propio o aliado, las flotas recorren 4 saltos por turno.', 'Through own or allied territory, fleets travel 4 jumps per turn.'), 'Greater Hyperlanes', 'Through own or allied territory, fleets travel 4 jumps per turn.')],
     coste: C(TIER_KNOW[5], { ceramita: 40, adamantium: 15, materia: 5 }, 4),
     narr: N(
       'Hipervías Mayores',

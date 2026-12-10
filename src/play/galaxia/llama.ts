@@ -1,6 +1,7 @@
 // 🔥 LA LEGIÓN DE LA LLAMA NEGRA: imperio del Caos aliado desde el primer turno. Ocupa un puñado de sistemas cerca
 // de Roca Negra, comparte visión contigo, te manda tributo de guerra y crece despacio a costa de los sistemas libres.
 // Su azar es propio (semilla + turno): no toca el de las batallas.
+import { travel } from './influencia';
 import { getLang, L } from '../../i18n';
 import { CLOSE_PROMPT, freshBond, MEM_PROMPT, remember, settle, trivialPenalty, type Bond } from './vinculos';
 import { galaxy, GRES_INFO, gstate, log, ownerOf, save, type GState, type GRes } from './estado';
@@ -318,7 +319,7 @@ function moveAllyFleets(g: GState) {
       else f.to = pick(mine, 140 + i);
       if (f.kind === 'construccion' || f.kind === 'convoy') f.wait = f.kind === 'construccion' ? 3 : 1;
     }
-    if (f.to) f.at = stepTo(g, f.at, f.to);
+    if (f.to) f.at = travel(g, 'llama', f.at, (x) => stepTo(g, x, f.to!));
   });
 }
 export const allyFleetsAt = (g: GState, sys: string) => allyFleets(g).filter((f) => f.at === sys);
