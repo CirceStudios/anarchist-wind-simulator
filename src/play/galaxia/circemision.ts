@@ -1,5 +1,6 @@
 // 🜏 Misiones de Circe: el juego calcula qué misiones son realistas AHORA (cercanas, medibles y con plazo) y Circe
 // elige una del menú y la cuenta con su voz. Cada turno se comprueba si se ha cumplido.
+import { inInfluence } from './influencia';
 import { L } from '../../i18n';
 import { FAC_NAME, galaxy, GRES_INFO, mineSys, ownerOf, type GRes, type GState, garrisonOf } from './estado';
 import { armada, fl } from './flotas';
@@ -21,11 +22,12 @@ export interface CMision {
   text: string; // lo que se mide, en claro
   plazo: number; // turnos
 }
-/** Sistemas a 1..max saltos de tus mundos (sin contar los propios), con su distancia. */
+/** Sistemas a 1..max saltos de tu área de influencia (tus mundos, atalayas y puestos; sin contar los propios), con su distancia.
+ *  Un sistema libre con atalaya tuya cuenta como a 1 salto. */
 export function nearIds(g: GState, max = 3): Map<string, number> {
   const gal = galaxy(g);
   const dist = new Map<string, number>();
-  let front = mineSys(g).map((s) => s.id);
+  let front = gal.systems.filter((s) => inInfluence(g, s.id)).map((s) => s.id);
   front.forEach((id) => dist.set(id, 0));
   for (let d = 1; d <= max; d++) {
     const next: string[] = [];
@@ -39,7 +41,7 @@ export function nearIds(g: GState, max = 3): Map<string, number> {
       }
     front = next;
   }
-  for (const [id, d] of [...dist]) if (!d) dist.delete(id);
+  for (const [id, d] of [...dist]) if (!d) (ownerOf(g, id) === 'anarquia' ? dist.delete(id) : dist.set(id, 1));
   return dist;
 }
 /** Lo que tenemos para cumplir misiones: así Circe solo propone lo que está a nuestro alcance. */

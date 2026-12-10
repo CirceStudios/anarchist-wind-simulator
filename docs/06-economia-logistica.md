@@ -63,6 +63,7 @@ propia y ampliable. Oro rico garantizado en el sector inicial.
   su guarnición).
 - **Sitios:** las sondas y naves científicas descubren ruinas (se excavan) y puntos de disformidad (se estudian y
   admiten un puesto de investigación avanzado, que hay que fortificar).
+- **Área de influencia** (`inInfluence`, `nearInfluence` en `influencia.ts`): tus sistemas, tus atalayas y tus puestos de investigación. Para colonizar (expedición o pedir colonia desde el planeta) y para levantar un puesto de avanzada, basta con que el sistema esté dentro de ella o a un salto. Circe mide sus distancias desde ahí.
 - **Puestos de avanzada** para minar sistemas no colonizados. Si el sistema tiene un mundo habitable, el puesto se puede ascender a colonia después (`colonyOpen` y `outpostUpgrade` en `economia.ts`): con la nave colonia allí, o pidiendo la colonia desde el planeta. No hace falta que esté a un salto, conserva sus estaciones y Circe lo propone como misión.
 
 ## 6.6 Obras militares y monumentos (`galaxia/obras.ts`)

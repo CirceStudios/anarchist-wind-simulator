@@ -3,6 +3,7 @@
 // asignados), que sale de las colonias y de los voluntarios a la causa anarquista. Las colonias comen y beben.
 // Lo producido se guarda en el almacén del sistema; solo llega a tu reserva central si el sistema está unido a
 // Roca Negra por sistemas tuyos (red interna). Lo demás tendrá que viajar en convoyes (fase D).
+import { nearInfluence } from './influencia';
 import { L } from '../../i18n';
 import { budgetMult, govMult, isRebel, upkeepOf } from './politica';
 import { civilTurn, lg, WATCH_SUPPLY } from './logistica';
@@ -995,7 +996,7 @@ export function colonizeBlock(g: GState, sys: string): string | null {
   const gal = galaxy(g);
   if (!colonyOpen(g, sys)) return L('Solo sistemas sin dueño o puestos de avanzada tuyos sin colonia.', 'Only unclaimed systems or your outposts without a colony.');
   const own = outpostUpgrade(g, sys);
-  if (!own && !gal.adj[sys].some((l) => l.kind !== 'salto' && ownerOf(g, other(l, sys)) === 'anarquia')) return L('Tiene que estar a un salto de un sistema tuyo.', 'Must be 1 jump away from one of your systems.');
+  if (!own && !nearInfluence(g, sys)) return L('Tiene que estar a un salto de tu área de influencia (tus sistemas, atalayas o puestos de investigación).', 'Must be 1 jump from your area of influence (your systems, watchtowers or research posts).');
   if (!isSurveyed(g, sys)) return L('Sin prospectar: manda antes una sonda o una nave científica para saber si hay un mundo habitable.', 'Unsurveyed: send a probe or science ship first to check for a habitable world.');
   if (!gal.byId[sys].bodies.some(habitable)) return L('No hay ningún mundo habitable: para explotarlo, levanta un puesto de avanzada con una nave de construcción.', 'No habitable world: raise an outpost with a construction ship to exploit it.');
   if (!own && garrisonOf(g, sys) > 0) return L('Hay piratas en el sistema: habrá que limpiarlo por las armas (fase E).', 'Pirates are in the system: clear them by force first.');

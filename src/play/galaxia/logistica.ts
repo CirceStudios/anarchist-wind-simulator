@@ -8,6 +8,7 @@
 //   puesto de investigación avanzado, que hay que fortificar contra los piratas).
 // · Atalayas: puestos de vigilancia en sistemas libres; dan visión a 2 saltos y su guarnición hay que abastecerla.
 // Azar propio (semilla + turno + sal): no toca el de las batallas.
+import { nearInfluence } from './influencia';
 import { L } from '../../i18n';
 import { statMult } from './tecnologia';
 import { militaryMult } from './politica';
@@ -291,7 +292,7 @@ export function workBlock(g: GState, sys: string, kind: Work['kind']): string | 
   } else if (kind === 'avanzada') {
     if (own !== 'libre') return L('Solo en sistemas sin dueño.', 'Only in unclaimed systems.');
     if (!isSurveyed(g, sys)) return L('Sin prospectar: manda antes una sonda o una nave científica.', 'Unsurveyed: send a probe or science ship first.');
-    if (!galaxy(g).adj[sys].some((l) => l.kind !== 'salto' && ownerOf(g, l.a === sys ? l.b : l.a) === 'anarquia')) return L('Tiene que estar a un salto de un sector tuyo.', 'Must be 1 jump away from your sector.');
+    if (!nearInfluence(g, sys)) return L('Tiene que estar a un salto de tu área de influencia (tus sistemas, atalayas o puestos de investigación).', 'Must be 1 jump from your area of influence (your systems, watchtowers or research posts).');
     if (garrisonOf(g, sys) > 0) return L('Hay piratas atrincherados: límpialo antes.', 'Pirates are entrenched here: clear them first.');
     if (!canPay(g, OUTPOST_COST)) return L(`Necesitas ${bagText(OUTPOST_COST)} en Roca Negra.`, `Need ${bagText(OUTPOST_COST)} at Black Rock.`);
   } else {

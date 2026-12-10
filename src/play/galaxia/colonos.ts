@@ -1,6 +1,7 @@
 // 🌱 PEDIR UNA COLONIA DESDE EL PLANETA: al pulsar un mundo habitable de un sistema sondeado, se encarga una nave
 // colonia en el astillero que antes la pueda tener allí (grada + viaje). Al botarse zarpa sola (flotas.launchReady)
 // y, al llegar, funda la colonia en ese planeta (colonize) en cuanto haya mano de obra y suministros.
+import { nearInfluence } from './influencia';
 import { L } from '../../i18n';
 import { galaxy, gstate, ownerOf, save, type GState } from './estado';
 import { colonize, colonizeBlock, colonyOpen, habitable, isSurveyed, outpostUpgrade } from './economia';
@@ -51,7 +52,7 @@ export function requestBlock(g: GState, sys: string, b: Body): string | null {
   if (b.kind !== 'planeta' || !habitable(b)) return L('Solo en mundos habitables.', 'Only on habitable worlds.');
   if (!colonyOpen(g, sys)) return L('Solo en sistemas sin dueño o en puestos de avanzada tuyos sin colonia.', 'Only in unclaimed systems or your outposts without a colony.');
   if (!isSurveyed(g, sys)) return L('Sondéalo antes con una sonda o una nave científica.', 'Survey it first with a probe or science ship.');
-  if (!outpostUpgrade(g, sys) && !gal.adj[sys].some((l) => l.kind !== 'salto' && ownerOf(g, other(l, sys)) === 'anarquia')) return L('Tiene que estar a un salto de un sistema tuyo.', 'Must be 1 jump from one of your systems.');
+  if (!outpostUpgrade(g, sys) && !nearInfluence(g, sys)) return L('Tiene que estar a un salto de tu área de influencia (tus sistemas, atalayas o puestos de investigación).', 'Must be 1 jump from your area of influence (your systems, watchtowers or research posts).');
   if (colonyPending(g, sys)) return L('Ya hay colonos en camino a este sistema.', 'Settlers are already on their way here.');
   const plans = colonyPlans(g, sys);
   if (!plans.length) return L('Ningún astillero tuyo tiene ruta hasta aquí.', 'None of your shipyards has a route here.');

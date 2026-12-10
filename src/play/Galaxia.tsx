@@ -625,8 +625,8 @@ function GalaxyMap({
                 <g transform={`translate(${s.x - r - 6 * m} ${s.y - r - 2 * m})`}>
                   <title>
                     {L(
-                      `🌱 Mundo colonizable en ${s.name}: ${w.name} (habitabilidad ${w.habit} %).${gar ? ' Primero hay que limpiar a los piratas.' : ' Lleva una nave colonia (a 1 salto de un sistema tuyo) y pulsa Colonizar.'}`,
-                      `🌱 Colonizable world in ${s.name}: ${w.name} (habitability ${w.habit}%).${gar ? ' Clear the pirates first.' : ' Bring a colony ship (1 jump from one of your systems) and press Colonize.'}`,
+                      `🌱 Mundo colonizable en ${s.name}: ${w.name} (habitabilidad ${w.habit} %).${gar ? ' Primero hay que limpiar a los piratas.' : ' Lleva una nave colonia (a 1 salto de tu área de influencia: tus sistemas, atalayas o puestos) y pulsa Colonizar.'}`,
+                      `🌱 Colonizable world in ${s.name}: ${w.name} (habitability ${w.habit}%).${gar ? ' Clear the pirates first.' : ' Bring a colony ship (1 jump from your area of influence: systems, watchtowers or posts) and press Colonize.'}`,
                     )}
                   </title>
                   <circle r={6 * m} fill="#052e16" stroke={gar ? '#f59e0b' : '#4ade80'} strokeWidth={1 * k} />
