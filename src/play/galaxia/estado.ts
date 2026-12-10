@@ -18,6 +18,7 @@ import { expTurn } from './expediciones';
 import { cazaPreTurn } from './caza';
 import { bombardTurn } from './bombardeo';
 import { colonosTurn } from './colonos';
+import { insurgenciaTurn } from './insurgencia';
 import { agentsTurn, intelSnapshot } from './agentes';
 import { rivalsTurn } from './rivales';
 import { allyEyes, dipSnapshot, dipTurn } from './diplomacia';
@@ -374,6 +375,7 @@ export function endTurn(): string[] {
   notes.push(...fleetsTurn(g));
   notes.push(...bombardTurn(g));
   notes.push(...colonosTurn(g));
+  notes.push(...insurgenciaTurn(g));
   notes.push(...megaTurn(g));
   notes.push(...espTurn(g));
   notes.push(...enclaveTurn(g));

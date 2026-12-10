@@ -65,6 +65,7 @@ export interface Legion {
   fleet?: string; // flota que la lleva
   recruited: boolean;
   training?: number; // turnos que le quedan en los cuarteles
+  elite?: boolean; // 🎖 legión de élite (Legión de Hierro): sus veteranos ganan el doble de experiencia; solo una
 }
 export interface Entry {
   uid: string;
@@ -429,6 +430,16 @@ export const newLegion = (cap: Legion['cap']) =>
     s.legions.push({ id: `lg${s.next++}`, name: getLang() === 'en' ? `${names[s.next % 7]} Legion` : `Legión ${names[s.next % 7]}`, cap, entries: [], recruited: false });
   });
 export const legionById = (g: GState, id: string) => gu(g).legions.find((l) => l.id === id);
+/** 🎖 Nombra legión de élite a esta (solo una a la vez): sus veteranos suben de rango el doble de rápido. */
+export const setElite = (id: string) =>
+  edit((g) => {
+    const lock = lockReason(g, 'nuevo:legion_elite');
+    if (lock) return lock;
+    const l = legionById(g, id)!;
+    const on = !l.elite;
+    for (const x of gu(g).legions) x.elite = undefined;
+    if (on) l.elite = true;
+  });
 export const renameLegion = (id: string, name: string) => edit((g) => void (legionById(g, id)!.name = name.slice(0, 40) || L('Legión', 'Legion')));
 export const setCap = (id: string, cap: Legion['cap']) =>
   edit((g) => {

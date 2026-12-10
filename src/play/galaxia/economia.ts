@@ -669,6 +669,8 @@ export function buildBlock(g: GState, sys: string, b: Body, k: InstKind, slot?: 
     if (jobs.some((j) => j.slot === slot)) return L('Ya está en obras.', 'Already under construction.');
     lvl = cur.lvl + 1;
     if (lvl > maxLvl(k)) return L('Ya está al máximo.', 'Already at max level.');
+    // 🏘 una colonia solo llega a nivel 3 con la Piedra Angular Colmenas sin Amo
+    if (k === 'colonia' && lvl >= 3 && !unlocked(g, 'nuevo:colonia_n3')) return lockReason(g, 'nuevo:colonia_n3');
   } else if (have.length + jobs.filter((j) => j.slot === undefined).length >= slotsOf(b, g, sys)) return L(`No quedan huecos (${slotsOf(b, g, sys)} en este cuerpo).`, `No slots left (${slotsOf(b, g, sys)} on this body).`);
   if (eco(g).labor < d.labor) return L(`Necesitas ${fmt(d.labor)} de mano de obra libre.`, `Need ${fmt(d.labor)} free labor.`);
   if (ignoreCost) return null;

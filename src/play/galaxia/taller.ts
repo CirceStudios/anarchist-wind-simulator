@@ -12,6 +12,7 @@ import { x100 } from './escala';
 import { fl, fleetById, SHIPS, type Fleet, type ShipCls } from './flotas';
 export { applyTpl } from './naval';
 import { lg } from './logistica';
+import { unlocked } from './tecnologia';
 
 type Bag = Partial<Record<GRes, number>>;
 export type Slot = 'laser' | 'cinetico' | 'misiles' | 'abordaje' | 'escudo' | 'blindaje';
@@ -38,6 +39,7 @@ export const HULL_SLOTS: Record<ShipCls, number> = {
   crucero: 4,
   fragata: 5,
   fortaleza: 7,
+  acorazado: 8,
 };
 export interface Tpl {
   id: string;
@@ -187,7 +189,10 @@ export function tallerTurn(g: GState): string[] {
         .fleets.filter((x) => x.at === f.at && x !== f && !x.prog)
         .reduce((a, x) => a + (x.ships.constructora ?? 0), 0);
     let gain = 0;
+    // 🔧 Muelle móvil (Flota Mercante Libre): los cargueros de la flota hacen de dique flotante en cualquier parte
+    const dock = unlocked(g, 'nuevo:muelle_movil') && ((f.ships.carguero ?? 0) + (f.ships.granCarguero ?? 0)) > 0;
     if (yard && (g.res.ceramita ?? 0) >= 200) ((gain = 25), (g.res.ceramita -= 200));
+    else if (dock && (g.res.ceramita ?? 0) >= 100) ((gain = 15), (g.res.ceramita -= 100));
     else if (builders) gain = 10;
     if (!gain) continue;
     f.hull = Math.min(100, (f.hull ?? 100) + gain);

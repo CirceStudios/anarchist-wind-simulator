@@ -34,7 +34,7 @@ export const SITE_INFO: Record<SiteKind, { name: string; sign: string; text: str
   },
 };
 /** Índice de supresión de piratería de cada clase de nave (las civiles no suprimen nada). */
-export const SUPP: Partial<Record<ShipCls, number>> = { corbeta: 2, destructor: 3, crucero: 3, fragata: 5, fortaleza: 8, barcaza: 1 };
+export const SUPP: Partial<Record<ShipCls, number>> = { corbeta: 2, destructor: 3, crucero: 3, fragata: 5, fortaleza: 8, acorazado: 9, barcaza: 1 };
 export const POST_COST: Bag = x100({ ceramita: 25, oro: 15, diamantes: 3 });
 export const POST_FORT: Bag = x100({ ceramita: 10, armas: 10 });
 export const WATCH_COST: Bag = x100({ ceramita: 15, armas: 5, alimentos: 10 });

@@ -19,11 +19,11 @@ import { bagText, canPay, canPayAt, FAC_NAME, galaxy, GRES, lackAt, payAt, stock
 import { eco, hasColony, network, putAt, spareOf, wantOf } from './economia';
 /** Amenaza máxima de una ruta por la que un convoy zarpa sin escolta. */
 export const SAFE_DANGER = 3;
-import { enemyFleet, epithet, MOD_MAX, MODS, navalRank, NAVAL_RANKS, simulate, systemMap, type EnemyFac, type ModKind, type NavalRecord, type Orden, type Formacion, type Retirada, HULLS } from './naval';
+import { enemyFleet, epithet, MOD_MAX, MODS, navalRank, NAVAL_RANKS, NAVAL_XP, simulate, systemMap, type EnemyFac, type ModKind, type NavalRecord, type Orden, type Formacion, type Retirada, HULLS } from './naval';
 
 type Bag = Partial<Record<GRes, number>>;
 export type ShipKind = 'civil' | 'transporte' | 'combate';
-export type ShipCls = 'carguero' | 'granCarguero' | 'lanzadera' | 'barcaza' | 'crucero' | 'corbeta' | 'destructor' | 'fragata' | 'cientifica' | 'fortaleza' | 'constructora' | 'colonia';
+export type ShipCls = 'carguero' | 'granCarguero' | 'lanzadera' | 'barcaza' | 'crucero' | 'corbeta' | 'destructor' | 'fragata' | 'cientifica' | 'fortaleza' | 'constructora' | 'colonia' | 'acorazado';
 export interface ShipDef {
   name: string;
   kind: ShipKind;
@@ -208,6 +208,23 @@ export const SHIPS: Record<ShipCls, ShipDef> = {
       return L('Una ciudad blindada que cruza el vacío. Buque insignia: puede cargar una Bomba de Vacío Caótico.', 'An armored city crossing the void. Flagship: can carry a Chaos Void Bomb.');
     },
   },
+  acorazado: {
+    get name() {
+      return L('Acorazado de la Anarquía', 'Anarchy Battleship');
+    },
+    kind: 'combate',
+    yard: 3,
+    cost: { ceramita: 160, adamantium: 60, armas: 70, explosivos: 35, diamantes: 20, materia: 20, oro: 40 },
+    labor: 20,
+    turns: 14,
+    cargo: 0,
+    troops: 4,
+    armada: 18,
+    speed: 115,
+    get text() {
+      return L('El navío insignia de la Anarquía: uno solo en todo el imperio. Su bandera negra enardece a la flota que lo acompaña (+1 de veteranía en combate naval). (Flota III: Acorazado de la Anarquía.)', 'The Anarchy’s flagship: only one in the whole empire. Its black banner fires up the fleet that sails with it (+1 veterancy in naval combat). (Fleet III: Anarchy Battleship.)');
+    },
+  },
   constructora: {
     get name() {
       return L('Nave de construcción', 'Construction Ship');
@@ -251,7 +268,7 @@ for (const d of Object.values(SHIPS)) {
 }
 /** Artículo: un destructor, una corbeta. */
 export const una = (c: ShipCls) => (c === 'destructor' || c === 'crucero' || c === 'carguero' || c === 'granCarguero' ? 'un' : 'una');
-export const SHIP_ORDER: ShipCls[] = ['constructora', 'colonia', 'carguero', 'granCarguero', 'cientifica', 'lanzadera', 'barcaza', 'crucero', 'corbeta', 'destructor', 'fragata', 'fortaleza'];
+export const SHIP_ORDER: ShipCls[] = ['constructora', 'colonia', 'carguero', 'granCarguero', 'cientifica', 'lanzadera', 'barcaza', 'crucero', 'corbeta', 'destructor', 'fragata', 'fortaleza', 'acorazado'];
 export const KIND_INFO: Record<ShipKind, { name: string; color: string; sign: string }> = {
   civil: {
     get name() {
@@ -308,6 +325,8 @@ export interface Fleet {
   pir?: PirMod[]; // mejoras compradas en el enclave pirata (enclave.ts)
   merc?: number; // flota mercenaria: turno en que acaba su contrato
   orden?: Orden; // orden de combate de toda la flota (combate naval)
+  velo?: boolean; // 👻 flota invisible: no levanta alarma (El Velo del Rey; una sola a la vez)
+  masivo?: boolean; // 🪝 abordaje masivo en su próxima batalla (Cubiertas de Lanchas)
   formacion?: Formacion; // formación inicial en combate naval
   retirada?: Retirada; // cuándo saltan al hiperespacio las naves dañadas
   ordenes?: Partial<Record<ShipCls, Orden>>; // órdenes por clase de nave
@@ -440,6 +459,7 @@ const PLURAL_ES: Record<ShipCls, string> = {
   fragata: 'fragatas',
   cientifica: 'naves científicas',
   fortaleza: 'fortalezas móviles',
+  acorazado: 'acorazados',
   constructora: 'naves de construcción',
   colonia: 'naves colonia',
 };
@@ -454,6 +474,7 @@ const PLURAL_EN: Record<ShipCls, string> = {
   fragata: 'frigates',
   cientifica: 'science vessels',
   fortaleza: 'mobile fortresses',
+  acorazado: 'battleships',
   constructora: 'construction ships',
   colonia: 'colony ships',
 };
@@ -555,10 +576,17 @@ export function buildYard(sys: string): string | null {
   save();
   return null;
 }
+/** 🛳 Acorazados que tienes (en flotas y en grada): solo puede haber uno. */
+export const acorazados = (g: GState) => fl(g).fleets.reduce((a, f) => a + (f.ships.acorazado ?? 0), 0) + Object.values(fl(g).yards).reduce((a, y) => a + y.queue.filter((b) => b.cls === 'acorazado').length, 0);
 export function shipBlock(g: GState, sys: string, cls: ShipCls): string | null {
   const d = SHIPS[cls];
   const y = fl(g).yards[sys];
   if (!y) return L('Necesita un astillero.', 'Requires a shipyard.');
+  if (cls === 'acorazado') {
+    const lock = lockReason(g, 'nuevo:acorazado');
+    if (lock) return lock;
+    if (acorazados(g) > 0) return L('Solo puede haber un Acorazado de la Anarquía en todo el imperio.', 'There can be only one Anarchy Battleship in the whole empire.');
+  }
   if (y.queue.length >= yardQueueMax(y.lvl)) return L(`La cola del astillero está llena (${yardQueueMax(y.lvl)}): amplía el astillero para más gradas.`, `Shipyard queue is full (${yardQueueMax(y.lvl)}): upgrade the shipyard for more slipways.`);
   if (eco(g).labor < d.labor) return L(`Necesitas ${d.labor} de mano de obra para la tripulación.`, `You need ${d.labor} labor for the crew.`);
   if (!canPayAt(g, sys, shipCost(cls, g, sys))) return lackAt(g, sys, shipCost(cls, g, sys));
@@ -729,6 +757,18 @@ export function setConvoy(id: string, a: string, b_?: string): string | null {
   save();
   return null;
 }
+/** 👻 Envuelve una flota en el Velo del Rey (solo una a la vez): no levanta alarma en las rutas. */
+export function toggleVelo(id: string): string | null {
+  const g = gstate();
+  const f = g && fleetById(g, id);
+  if (!g || !f) return L('Esa flota ya no existe.', 'That fleet no longer exists.');
+  if (!f.velo && !unlocked(g, 'nuevo:flota_invisible')) return lockReason(g, 'nuevo:flota_invisible');
+  const on = !f.velo;
+  for (const x of fl(g).fleets) x.velo = undefined;
+  if (on) f.velo = true;
+  save();
+  return null;
+}
 /** 🚚 Convoy doble (Bodegas Reforzadas, Flota I): una tercera parada; la ruta pasa a ser circular a → b → c → a. */
 export function addConvoyStop(id: string, c: string): string | null {
   const g = gstate();
@@ -819,7 +859,7 @@ export function formFleet(sys: string): string | null {
   return left.length ? L(`Unidas en ${head.name}, salvo: ${left.join(' · ')}`, `Merged into ${head.name}, except: ${left.join(' · ')}`) : null;
 }
 /** Rango de las naves (de más a menos): la de mayor rango da la foto e identidad a la flota. */
-export const SHIP_RANK: ShipCls[] = ['fortaleza', 'crucero', 'fragata', 'destructor', 'corbeta', 'barcaza', 'lanzadera', 'granCarguero', 'colonia', 'cientifica', 'constructora', 'carguero'];
+export const SHIP_RANK: ShipCls[] = ['acorazado', 'fortaleza', 'crucero', 'fragata', 'destructor', 'corbeta', 'barcaza', 'lanzadera', 'granCarguero', 'colonia', 'cientifica', 'constructora', 'carguero'];
 export const flagship = (f: { ships: Partial<Record<ShipCls, number>> }): ShipCls => SHIP_RANK.find((c) => (f.ships[c] ?? 0) > 0) ?? 'carguero';
 /** Separa naves de una clase (todas, o solo `n`) en una flota nueva. */
 export function splitFleet(id: string, cls: ShipCls, n?: number): string | null {
@@ -1190,7 +1230,9 @@ export function fleetsTurn(g: GState): string[] {
       f.at = f.path.shift()!;
       const toll = pirateToll(g, f, f.at);
       if (toll) notes.push(toll);
-      alarm += Math.max(0, l.alarm - alarmCut() - laneEase(l.kind, g)) * Math.ceil(shipCount(f) / 3);
+      // 🤫 convoyes sin alarma (Hipervías Mayores) y 👻 la flota invisible (El Velo del Rey) no suben la Amenaza
+      const silent = (f.convoy && unlocked(g, 'nuevo:convoy_sin_alarma')) || (f.velo && unlocked(g, 'nuevo:flota_invisible'));
+      if (!silent) alarm += Math.max(0, l.alarm - alarmCut() - laneEase(l.kind, g)) * Math.ceil(shipCount(f) / 3);
       // peligros de la ruta: piratas, restos, tormentas
       const risk = Math.max(0, (pirateSafe(g, f) ? l.danger / 2 : l.danger) - armada(f)) * 0.04;
       if (risk && r() < risk) {
@@ -1421,13 +1463,14 @@ function navalBattle(g: GState, f: Fleet, name: string, fac: EnemyFac, str: numb
       ships: { ...f.ships },
       ...(f.orden && f.orden !== 'avance' ? { orden: f.orden } : {}),
       ...(f.ordenes && Object.keys(f.ordenes).length ? { ordenes: { ...f.ordenes } } : {}),
+      ...(f.masivo && unlocked(g, 'nuevo:abordaje_masivo') ? { masivo: true } : {}),
       ...(f.troops ? { troops: f.troops } : {}),
       ...(f.legion ? { legion: true } : {}),
       ...(f.pir?.includes('garfios') ? { garfios: true } : {}),
       ...(f.formacion && f.formacion !== 'pantalla' ? { formacion: f.formacion } : {}),
       ...(f.retirada && f.retirada !== 'nunca' ? { retirada: f.retirada } : {}),
       mods: { ...(f.mods ?? {}) },
-      rank: navalRank(f.xp),
+      rank: Math.min(NAVAL_XP.length - 1, navalRank(f.xp) + (f.ships.acorazado ? 1 : 0)), // 🛳 el acorazado enardece a su flota
       // la batería orbital ya no da casco: sus plataformas luchan en la batalla (ver planet)
       tech: { ...navalBonus(g), hp: navalBonus(g).hp + (f.pir?.includes('chatarra') ? 15 : 0) },
       ...(fleetTpl(g, f) ? { tpl: fleetTpl(g, f) } : {}),

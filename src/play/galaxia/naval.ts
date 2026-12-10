@@ -49,6 +49,7 @@ export const HULLS: Record<ShipCls, HullDef> = {
   colonia: { get name() { return L('Nave colonia', 'Colony Ship'); }, hp: 50, shield: 6, energy: 2, speed: 34, size: 9, weapons: [], civil: true, str: 0 },
   cientifica: { get name() { return L('Nave científica', 'Science Vessel'); }, hp: 35, shield: 18, energy: 4, speed: 50, size: 7, weapons: [], civil: true, str: 0 },
   fortaleza: { get name() { return L('Fortaleza móvil', 'Mobile Fortress'); }, hp: 420, shield: 140, energy: 16, speed: 26, size: 20, weapons: [K(6, 200), K(6, 200), K(6, 200), E(8, 300), E(8, 300, 2.5), M(10, 360), M(10, 360, 3.6)], hangar: 6, str: 18 },
+  acorazado: { get name() { return L('Acorazado de la Anarquía', 'Anarchy Battleship'); }, hp: 520, shield: 170, energy: 18, speed: 28, size: 21, weapons: [K(7, 210), K(7, 210), K(7, 210), E(9, 310), E(9, 310, 2.5), M(11, 370), M(11, 370, 3.6)], hangar: 4, str: 22 },
   fragata: { get name() { return L('Fragata', 'Frigate'); }, hp: 165, shield: 50, energy: 9, speed: 38, size: 14, weapons: [K(5, 190), K(5, 190), E(6, 280), M(8, 340)], hangar: 4, str: 9 },
 };
 
@@ -424,6 +425,7 @@ export interface NavalRecord {
     edge?: number; // tecnología xenos interceptada a esta facción
     orden?: Orden; // orden de toda la flota
     ordenes?: Partial<Record<ShipCls, Orden>>; // órdenes por clase
+    masivo?: boolean; // 🪝 Abordaje masivo (Cubiertas de Lanchas): toda la flota aborda desde el principio
     troops?: number; // escuadras a bordo (para los abordajes)
     legion?: boolean; // lleva una legión: abordajes de élite
     garfios?: boolean; // garfios magnéticos piratas: lanchas más rápidas y duras
@@ -637,7 +639,8 @@ function build(rec: NavalRecord): Ent[] {
     const combat = !h.civil;
     // las corbetas cubren la flota salvo que les mandes otra cosa (una orden de flota «Atacar» no las saca de la pantalla)
     const gen = rec.ours.orden && rec.ours.orden !== 'avance' ? rec.ours.orden : h.escolta ? 'pantalla' : 'avance';
-    const orden: Orden = h.civil ? 'avance' : (rec.ours.ordenes?.[c] ?? gen);
+    // 🪝 abordaje masivo: todas las naves grandes asaltan (las escoltas siguen cubriendo)
+    const orden: Orden = h.civil ? 'avance' : rec.ours.masivo && !h.escolta ? 'abordar' : (rec.ours.ordenes?.[c] ?? gen);
     const slow = (orden === 'escudos' ? 1.2 : 1) / vP.rate;
     const ws: (Weapon & { t: number })[] = h.weapons.map((w) => ({
       ...w,
@@ -905,7 +908,7 @@ export function simulate(rec: NavalRecord, record = false, opts: { pause?: boole
   for (const e of ents) if (real(e) && !e.hull.civil) hp0[e.side] += e.maxHp;
   const eliteK = (s: 'P' | 'E') => (elite[s] ? 1.5 : 1);
   const crewEff = (f: Ent) => f.crew * (0.35 + 0.65 * Math.max(0, f.hp) / f.maxHp); // una nave destrozada tiene menos gente en pie
-  const need = (f: Ent, s: 'P' | 'E') => crewEff(f) / eliteK(s); // escuadras para la masa crítica
+  const need = (f: Ent, s: 'P' | 'E') => crewEff(f) / eliteK(s) / (s === 'P' && rec.ours.masivo ? 1.15 : 1); // escuadras para la masa crítica (🪝 el asalto masivo coordinado necesita menos)
   const boarderShips = (s: 'P' | 'E') => live(s).filter((x) => big(x) && x.sq >= 1 && x.evac === undefined && x.jump === undefined && (s === 'P' ? x.orden === 'abordar' : !!x.raider));
   const flying = (s: 'P' | 'E', to: number) => ents.filter((x) => x.alive && x.boat && !x.boat.back && x.side === s && x.boat.to === to).reduce((a, x) => a + x.boat!.troops, 0);
   const inside = (f: Ent, s: 'P' | 'E') => (f.boarders?.side === s ? f.boarders.troops : 0);
@@ -1036,7 +1039,7 @@ export function simulate(rec: NavalRecord, record = false, opts: { pause?: boole
           if (f.hull.civil || f.jumped || f.decoy) continue;
           if (s === 'E' && f.hp > f.maxHp * 0.4) continue; // el enemigo solo remata pecios
           if (s === 'P' && f.hp < f.maxHp * 0.12 && f.hull.str < 3) continue; // una escolta a punto de estallar no vale el riesgo
-          const late = stage >= 0.45 || (stage >= 0.2 && (f.hp <= f.maxHp * 0.55 || strong));
+          const late = (s === 'P' && rec.ours.masivo) || stage >= 0.45 || (stage >= 0.2 && (f.hp <= f.maxHp * 0.55 || strong));
           const left = need(f, s) * 1.25 - inside(f, s) - flying(s, f.id); // un 25 % de margen por las que caigan
           if (!late || left > avail) continue;
           const sc = Math.hypot(f.x - bx, f.y - by) / 300 - f.hull.str / 2.5 + left / avail; // lo más gordo que se pueda tomar

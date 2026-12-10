@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { L, useLang } from '../i18n';
 import { save, type GState } from './galaxia/estado';
 import { fl, type Fleet, type ShipCls } from './galaxia/flotas';
+import { unlocked } from './galaxia/tecnologia';
+import { Candado } from './Candado';
 import { FORMACION_INFO, FORMACION_LIST, HULLS, ORDEN_INFO, ORDEN_LIST, RETIRADA_INFO, RETIRADA_LIST, type Orden } from './galaxia/naval';
 
 export default function OrdenesNaval({ g, f, compact = false }: { g: GState; f: Fleet; compact?: boolean }) {
@@ -52,6 +54,17 @@ export default function OrdenesNaval({ g, f, compact = false }: { g: GState; f: 
                 {ORDEN_INFO[o].sign} {ORDEN_INFO[o].name}
               </button>
             ))}
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              disabled={!unlocked(g, 'nuevo:abordaje_masivo')}
+              onClick={() => ((live.masivo = !live.masivo || undefined), save(), bump((x) => x + 1))}
+              title={L('Abordaje masivo: todas las naves grandes lanzan sus escuadras desde el primer minuto, sin esperar a que el enemigo esté tocado. Arriesgado contra flotas enteras; demoledor contra una presa gorda.', 'Mass boarding: every large ship launches its squads from the first minute, without waiting for the enemy to be damaged. Risky against intact fleets; devastating against a fat prize.')}
+              className={`rounded border px-1.5 py-0.5 text-[11px] disabled:opacity-40 ${live.masivo ? 'border-red-400 bg-red-800/60 text-white' : 'border-white/10 text-slate-300 hover:bg-white/5'}`}
+            >
+              🪝 {L('Abordaje masivo', 'Mass boarding')} {live.masivo ? '✓' : ''}
+            </button>
+            <Candado k="nuevo:abordaje_masivo" />
           </div>
           {combat.length > 1 && (
             <div className="space-y-0.5 pt-0.5">

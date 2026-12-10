@@ -8,6 +8,7 @@ import { galaxy, GRES, GRES_INFO, gstate, log, ownerOf, save, type GRes, type GS
 import { ECO } from './escala';
 import { fl, newFleet, SHIPS, armada, type Fleet, type ShipCls } from './flotas';
 import { emp } from './empireo';
+import { unlocked } from './tecnologia';
 
 type Bag = Partial<Record<GRes, number>>;
 export type ExpKind = 'pecio' | 'boveda' | 'faro' | 'colmena' | 'agujero' | 'fantasma' | 'estacion' | 'tumba' | 'jardin' | 'tormenta';
@@ -71,8 +72,12 @@ export function expOf(g: GState, sys: string): ExpKind | null {
 }
 export const riquezaOf = (g: GState, sys: string): Riqueza => {
   const r = hash(g.seed, `expr:${sys}`);
-  return r < 0.55 ? 'modesta' : r < 0.9 ? 'notable' : 'legendaria';
+  // 🌟 Expediciones legendarias (Coro del Empíreo): la riqueza de cada hallazgo sube un grado
+  const up = unlocked(g, 'nuevo:expedicion_legendaria') ? 1 : 0;
+  return (['modesta', 'notable', 'legendaria'] as const)[Math.min(2, (r < 0.55 ? 0 : r < 0.9 ? 1 : 2) + up)];
 };
+/** ✦ Espíritus Cartógrafos: las expediciones traen una decisión más. */
+const extraOpt = (g: GState) => unlocked(g, 'nuevo:expedicion_extra');
 const TOP: Record<Riqueza, number> = { modesta: 25, notable: 45, legendaria: 80 };
 /** Sistemas con expedición que ya conoces y aún no has hecho. */
 export const knownExps = (g: GState) => g.explored.filter((id) => expOf(g, id) && !ex(g).done[id]);
@@ -122,11 +127,11 @@ const clip = (s: unknown, n: number) =>
     .slice(0, n);
 const num = (v: unknown, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(Number(v) || 0)));
 const SHIP_OK: ShipCls[] = ['corbeta', 'destructor', 'fragata', 'cientifica', 'carguero', 'lanzadera'];
-const prompt = (top: number) =>
+const prompt = (top: number, extra = false) =>
   getLang() === 'en'
-    ? `You are the narrator of the Great Crusade of The Anarchist Wind (anarchist Chaos Space Marines, Warhammer 40,000). A science vessel (with whatever escort and squads it carries) has reached a SPECIAL SITE. Write an expedition: a title, a vivid situation (3-5 sentences, grimdark with dry irony, specific to THIS site and system, never generic), and 2 or 3 choices that are genuinely different (cautious, bold, cunning...). Each choice has: "riesgo" (0 to 0.6: chance it goes wrong), what happens if it works ("exito"), what happens if it fails ("fracaso"), and consequences ONLY from this list: recursos (ceramita, alimentos, agua, bienes, armas, explosivos, oro, diamantes, adamantium, materia; up to ${top} each, a few may be negative as costs), conocimiento (-20..${top}), amenaza (-5..+8), mano_de_obra (-5..+10), escuadras (0..4), nave (optional, only if it fits the story: corbeta, destructor, fragata, cientifica, carguero, lanzadera), and on failure "recursos_fracaso" (negative, up to -${Math.round(top / 2)} each) and "pierde_cientifica" (true/false). The riskier choice must pay more. The site's richness is "${top >= 80 ? 'legendary' : top >= 45 ? 'notable' : 'modest'}": scale rewards to it. Vary rewards: do not always give the same resources. Never use real-world names. Write user-facing text in English, keep JSON keys exact.
+    ? `You are the narrator of the Great Crusade of The Anarchist Wind (anarchist Chaos Space Marines, Warhammer 40,000). A science vessel (with whatever escort and squads it carries) has reached a SPECIAL SITE. Write an expedition: a title, a vivid situation (3-5 sentences, grimdark with dry irony, specific to THIS site and system, never generic), and ${extra ? '3 or 4' : '2 or 3'} choices that are genuinely different (cautious, bold, cunning...). Each choice has: "riesgo" (0 to 0.6: chance it goes wrong), what happens if it works ("exito"), what happens if it fails ("fracaso"), and consequences ONLY from this list: recursos (ceramita, alimentos, agua, bienes, armas, explosivos, oro, diamantes, adamantium, materia; up to ${top} each, a few may be negative as costs), conocimiento (-20..${top}), amenaza (-5..+8), mano_de_obra (-5..+10), escuadras (0..4), nave (optional, only if it fits the story: corbeta, destructor, fragata, cientifica, carguero, lanzadera), and on failure "recursos_fracaso" (negative, up to -${Math.round(top / 2)} each) and "pierde_cientifica" (true/false). The riskier choice must pay more. The site's richness is "${top >= 80 ? 'legendary' : top >= 45 ? 'notable' : 'modest'}": scale rewards to it. Vary rewards: do not always give the same resources. Never use real-world names. Write user-facing text in English, keep JSON keys exact.
 Reply ONLY with JSON: {"titulo":"...","texto":"...","opciones":[{"etiqueta":"...","riesgo":0.2,"exito":"1 sentence","fracaso":"1 sentence","recursos":{"oro":20},"conocimiento":0,"amenaza":0,"mano_de_obra":0,"escuadras":0,"nave":null,"recursos_fracaso":{"ceramita":-10},"pierde_cientifica":false}]}`
-    : `Eres el narrador de la Gran Cruzada de The Anarchist Wind (Marines del Caos anarquistas, Warhammer 40.000). Una nave científica (con la escolta y las escuadras que lleve) ha llegado a un LUGAR ESPECIAL. Escribe una expedición: un título, una situación viva (3 a 5 frases, grimdark con ironía seca, propia de ESTE lugar y sistema, nunca genérica) y 2 o 3 decisiones de verdad distintas (prudente, audaz, astuta…). Cada decisión tiene: "riesgo" (de 0 a 0.6: probabilidad de que salga mal), lo que pasa si sale bien ("exito"), lo que pasa si sale mal ("fracaso") y consecuencias SOLO de esta lista: recursos (ceramita, alimentos, agua, bienes, armas, explosivos, oro, diamantes, adamantium, materia; hasta ${top} cada uno, alguno puede ser negativo como coste), conocimiento (-20..${top}), amenaza (-5..+8), mano_de_obra (-5..+10), escuadras (0..4), nave (opcional, solo si encaja en la historia: corbeta, destructor, fragata, cientifica, carguero, lanzadera) y, si sale mal, "recursos_fracaso" (negativos, hasta -${Math.round(top / 2)} cada uno) y "pierde_cientifica" (true/false). La decisión más arriesgada debe pagar más. La riqueza del lugar es "${top >= 80 ? 'legendaria' : top >= 45 ? 'notable' : 'modesta'}": escala las recompensas a ella. Varía las recompensas: no des siempre los mismos recursos. Nunca uses nombres reales. Español de España.
+    : `Eres el narrador de la Gran Cruzada de The Anarchist Wind (Marines del Caos anarquistas, Warhammer 40.000). Una nave científica (con la escolta y las escuadras que lleve) ha llegado a un LUGAR ESPECIAL. Escribe una expedición: un título, una situación viva (3 a 5 frases, grimdark con ironía seca, propia de ESTE lugar y sistema, nunca genérica) y ${extra ? '3 o 4' : '2 o 3'} decisiones de verdad distintas (prudente, audaz, astuta…). Cada decisión tiene: "riesgo" (de 0 a 0.6: probabilidad de que salga mal), lo que pasa si sale bien ("exito"), lo que pasa si sale mal ("fracaso") y consecuencias SOLO de esta lista: recursos (ceramita, alimentos, agua, bienes, armas, explosivos, oro, diamantes, adamantium, materia; hasta ${top} cada uno, alguno puede ser negativo como coste), conocimiento (-20..${top}), amenaza (-5..+8), mano_de_obra (-5..+10), escuadras (0..4), nave (opcional, solo si encaja en la historia: corbeta, destructor, fragata, cientifica, carguero, lanzadera) y, si sale mal, "recursos_fracaso" (negativos, hasta -${Math.round(top / 2)} cada uno) y "pierde_cientifica" (true/false). La decisión más arriesgada debe pagar más. La riqueza del lugar es "${top >= 80 ? 'legendaria' : top >= 45 ? 'notable' : 'modesta'}": escala las recompensas a ella. Varía las recompensas: no des siempre los mismos recursos. Nunca uses nombres reales. Español de España.
 Responde SOLO con JSON: {"titulo":"...","texto":"...","opciones":[{"etiqueta":"...","riesgo":0.2,"exito":"1 frase","fracaso":"1 frase","recursos":{"oro":20},"conocimiento":0,"amenaza":0,"mano_de_obra":0,"escuadras":0,"nave":null,"recursos_fracaso":{"ceramita":-10},"pierde_cientifica":false}]}`;
 async function ask(system: string, user: unknown): Promise<Record<string, unknown> | null> {
   try {
@@ -164,6 +169,9 @@ function fallback(g: GState, sys: string, k: ExpKind): ExpMission {
     text: `${EXP[k].text} ${L('La tripulación espera tu decisión.', 'The crew awaits your decision.')}`,
     options: [
       { label: L('Explorar con cautela', 'Explore cautiously'), text: L('Volvéis con algo útil y sin bajas.', 'You return with something useful and no losses.'), risk: 0.1, fail: L('Un derrumbe se lleva parte del material.', 'A collapse takes part of the gear.'), res: { [a]: Math.round((top * 0.4) / rk(a)) * ECO }, research: Math.round(top * 0.3), threat: 0, labor: 0, troops: 0, failRes: { ceramita: -5 * ECO } },
+      ...(extraOpt(g)
+        ? [{ label: L('✦ Seguir el mapa de los Cartógrafos', '✦ Follow the Cartographers’ map'), text: L('Los espíritus señalan el camino seguro hasta lo mejor del lugar.', 'The spirits point the safe way to the best of the site.'), risk: 0.05, fail: L('El mapa miente por una vez.', 'For once the map lies.'), res: { [b]: Math.round((top * 0.45) / rk(b)) * ECO }, research: Math.round(top * 0.4), threat: 0, labor: 0, troops: 0, failRes: {} }]
+        : []),
       { label: L('Saquearlo todo', 'Strip it bare'), text: L('Las bodegas vuelven llenas.', 'The holds come back full.'), risk: 0.4, fail: L('Algo despierta. Hay que huir.', 'Something wakes. You have to flee.'), res: { [b]: Math.round((top * 0.6) / rk(b)) * ECO, [a]: Math.round(top / rk(a)) * ECO }, research: 0, threat: 2, labor: 0, troops: 0, failRes: { [a]: -Math.round(top / 3 / rk(a)) * ECO }, failLoseSci: h('l') < 0.3 },
     ],
   };
@@ -180,7 +188,7 @@ export async function writeExp(sys: string, snapshot: unknown): Promise<string |
   if (!f0) return L('No hay ninguna nave científica preparada aquí.', 'No science ship is ready here.');
   const top = TOP[riquezaOf(g0, sys)];
   const s = galaxy(g0).byId[sys];
-  const r = await ask(prompt(top), {
+  const r = await ask(prompt(top, extraOpt(g0)), {
     lugar: EXP[k].name,
     descripcion: EXP[k].text,
     sistema: s.name,
@@ -195,7 +203,7 @@ export async function writeExp(sys: string, snapshot: unknown): Promise<string |
   if (!g) return null;
   const x = ex(g);
   if (x.open[sys] || x.done[sys]) return null;
-  const opts = Array.isArray(r?.opciones) ? (r!.opciones as Record<string, unknown>[]).slice(0, 3) : [];
+  const opts = Array.isArray(r?.opciones) ? (r!.opciones as Record<string, unknown>[]).slice(0, extraOpt(g) ? 4 : 3) : [];
   if (r && opts.length >= 2)
     x.open[sys] = {
       title: clip(r.titulo, 90) || EXP[k].name,

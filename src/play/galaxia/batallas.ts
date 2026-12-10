@@ -17,7 +17,9 @@ import { legionGarrison } from './rivleg';
 import { SCENARIOS } from '../battle';
 import { CRUSADE_MAPS, isCrusadeMap } from '../../data/crusadeMaps';
 import { SIEGE_IDS } from '../../data/siegeLegion';
-import { legion, rankOf, UNIT_IDS, unitName } from '../veteranos';
+import { legion, rankOf, UNIT_IDS, unitName, XP_MULT } from '../veteranos';
+import { legionById } from './guerra';
+import { unlocked } from './tecnologia';
 import { saveTemple } from '../templo';
 import { galaxy, garrisonOf, gstate, log, ownerOf, refreshFog, save, type GState } from './estado';
 import { armada, botinOf, fl, fleetById, resumeNaval, piratesAllied, pirateBoardNeed, orbitHeld, PATROL_NAME, SHIPS, shipCount, troopCap, una, type Fleet, type Patrol, type ShipCls } from './flotas';
@@ -488,12 +490,22 @@ export function resolveInstant(): string[] {
     v.gear = [];
     notes.push(L(`☠ ${unitName(id)} cae en combate.`, `☠ ${unitName(id)} falls in battle.`));
   }
-  for (const id of pend.army) if (L_[id] && !dead.includes(id)) ((L_[id].xp += won ? 3 : 1), (L_[id].battles += 1));
+  for (const id of pend.army) if (L_[id] && !dead.includes(id)) ((L_[id].xp += (won ? 3 : 1) * eliteMult(g, pend)), (L_[id].battles += 1));
   saveTemple(true);
   return [...notes, ...apply(g, pend, won, false)];
 }
 
 /** Aplica el resultado de una batalla jugada en el tablero; devuelve las notas para el jugador. */
+/** 🎖 ×2 de experiencia si la flota de la batalla lleva la legión de élite (Legión de Hierro). */
+function eliteMult(g: GState, pend: Pending): number {
+  const f = fleetById(g, pend.fleet);
+  return f?.legion && legionById(g, f.legion)?.elite && unlocked(g, 'nuevo:legion_elite') ? 2 : 1;
+}
+XP_MULT.fn = () => {
+  const g = gstate();
+  const pend = g && pendingBattle(g);
+  return g && pend ? eliteMult(g, pend) : 1;
+};
 export function resolveBattle(gm: Game): string[] {
   const g = gstate();
   const pend = g && pendingBattle(g);

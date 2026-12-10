@@ -145,6 +145,7 @@ export const FOTO_KEYS: Record<FotoDir, { readonly title: string; keys: string[]
       'destructor',
       'fragata',
       'fortaleza',
+      'acorazado',
       'nave_imperio',
       'nave_tau',
       'nave_orkos',

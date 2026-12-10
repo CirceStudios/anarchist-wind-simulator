@@ -108,6 +108,8 @@ export function revive(id: string): string | null {
  * Al acabar una batalla libre: experiencia para cada unidad con nombre, ascensos, caídos y disformidad ganada.
  * Experiencia: 1 por luchar, 1 por miniatura enemiga eliminada, 3 por vehículo, 3 al héroe, 1 por sobrevivir.
  */
+/** Multiplicador de experiencia de la batalla en curso (la Cruzada lo pone: 🎖 legión de élite ×2). */
+export const XP_MULT: { fn?: () => number } = {};
 export function recordVeterans(g: Game, mvp?: string): string[] {
   const notes: string[] = [];
   const leg = legion();
@@ -120,7 +122,7 @@ export function recordVeterans(g: Game, mvp?: string): string[] {
     const v = leg[u.id];
     if (!v || v.fallen) continue; // los reemplazos no ganan la gloria de los caídos
     const before = rankOf(v.xp);
-    const xp = 1 + u.kills + u.vehicles * 3 + (mvp === u.id ? 3 : 0) + (u.alive > 0 ? 1 : 0);
+    const xp = (1 + u.kills + u.vehicles * 3 + (mvp === u.id ? 3 : 0) + (u.alive > 0 ? 1 : 0)) * (XP_MULT.fn?.() ?? 1);
     v.xp += xp;
     v.battles += 1;
     const after = rankOf(v.xp);

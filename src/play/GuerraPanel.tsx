@@ -9,6 +9,8 @@ import { UnitTray } from './UnitCards';
 import VetTree from './Legion';
 import { LegionCards } from './GuerraBits';
 import Galeria from './Galeria';
+import { Candado } from './Candado';
+import { unlocked } from './galaxia/tecnologia';
 import { bagText, galaxy, ownerOf, type GState } from './galaxia/estado';
 import { fmt } from './galaxia/escala';
 import { fl, SHIP_ORDER, SHIPS, type ShipCls } from './galaxia/flotas';
@@ -33,6 +35,7 @@ import {
   recruitLegion,
   removeEntry,
   renameLegion,
+  setElite,
   ROLE_ORDER,
   setCap,
   setEntry,
@@ -206,6 +209,15 @@ function LegionEditor({ g, l, run, onFleet }: { g: GState; l: Legion; run: (r: s
           {pts}/{l.cap}
         </span>
         <span className="text-[12px] text-slate-400">· {L(`ocupa ${legionSquads(l)} escuadras de bodega`, `takes ${legionSquads(l)} hold squads`)}</span>
+        <button
+          disabled={!l.elite && !unlocked(g, 'nuevo:legion_elite')}
+          onClick={() => run(setElite(l.id), l.elite ? L('Ya no es la legión de élite.', 'No longer the elite legion.') : L(`🎖 ${l.name} es tu legión de élite: sus veteranos ganan el doble de experiencia.`, `🎖 ${l.name} is your elite legion: its veterans earn double experience.`))}
+          title={L('Legión de élite: sus veteranos ganan el doble de experiencia en cada batalla. Solo una a la vez.', 'Elite legion: its veterans earn double experience in every battle. Only one at a time.')}
+          className={`rounded border px-2 py-0.5 text-[11px] disabled:opacity-40 ${l.elite ? 'border-amber-400 bg-amber-800/50 text-amber-50' : 'border-white/15 text-slate-300 hover:bg-white/5'}`}
+        >
+          🎖 {l.elite ? L('Legión de élite', 'Elite legion') : L('Nombrar de élite', 'Make elite')}
+        </button>
+        <Candado k="nuevo:legion_elite" />
         {!l.fleet && (
           <button onClick={() => run(deleteLegion(l.id), L('Legión disuelta.', 'Legion disbanded.'))} className="ml-auto text-[11px] text-slate-500 hover:text-red-300">
             {L('disolver', 'disband')}

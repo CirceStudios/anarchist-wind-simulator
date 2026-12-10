@@ -1,14 +1,14 @@
 // 🕵 Fase 7: el Centro de Inteligencia. Naves espía furtivas (no levantan alarma ni combaten) que viajan a sistemas
 // enemigos y cumplen misiones: robar tecnología, robar fondos, sublevar el sector o leer los planes del caudillo.
 // Cada misión les da experiencia; si las pillan, el caudillo se entera (y no lo olvida).
-import { bagText, canPay, galaxy, gstate, log, ownerOf, pay, save, type GRes, type GState } from './estado';
+import { bagText, canPay, galaxy, gstate, log, ownerOf, pay, refreshFog, save, type GRes, type GState } from './estado';
 import { ECO, x100 } from './escala';
 import { findPath } from './flotas';
 import { rng } from './gen';
 import { dip, LEADER, RIVALS, type Rival } from './diplomacia';
 import { ag } from './agentes';
 import { emp, has } from './empireo';
-import { statPct } from './tecnologia';
+import { lockReason, statPct } from './tecnologia';
 import { addClue, traceBlock } from './enclave';
 import { hasTec } from './rivtec';
 import { L as Lx } from '../../i18n';
@@ -16,7 +16,7 @@ import { L as Lx } from '../../i18n';
 type Bag = Partial<Record<GRes, number>>;
 const hasTech = (g: GState, id: string) => has(id, g);
 
-export type MisKind = 'tecnologia' | 'fondos' | 'sublevar' | 'planes' | 'rastro';
+export type MisKind = 'tecnologia' | 'fondos' | 'sublevar' | 'planes' | 'rastro' | 'golpe';
 export const MISSION: Record<MisKind, { name: string; sign: string; text: string; turns: number; base: number; minLvl: number; xp: number }> = {
   planes: { name: Lx('Leer los planes', 'Read the plans'), sign: '📜', text: Lx('Se cuela en el mando del caudillo y copia su plan en curso.', 'Slips into the warlord\'s command and copies his current plan.'), turns: 1, base: 0.7, minLvl: 0, xp: 1 },
   fondos: { name: 'Robar fondos', sign: '💰', text: Lx('Vacía las arcas del gobernador: oro para tu tesoro.', 'Empties the governor\'s coffers: gold for your treasury.'), turns: 2, base: 0.6, minLvl: 0, xp: 2 },
@@ -31,6 +31,15 @@ export const MISSION: Record<MisKind, { name: string; sign: string; text: string
     xp: 1,
   },
   sublevar: { name: Lx('Sublevar el sector', 'Raise the sector in revolt'), sign: '🔥', text: Lx('Arma a los descontentos: si sale bien, el sistema se rebela y deja de ser suyo.', 'Arms the discontented: if it works, the system rebels and is no longer theirs.'), turns: 4, base: 0.35, minLvl: 2, xp: 3 },
+  golpe: {
+    name: Lx('Golpe de estado', 'Coup'),
+    sign: '🗡',
+    text: Lx('Compra a los oficiales y decapita al gobernador: si sale bien, el sistema se pasa a la Anarquía con todo lo que tiene. Muy difícil. (Gobierno III: Redes Durmientes.)', 'Buys off the officers and beheads the governor: if it works, the system defects to the Anarchy with everything in it. Very hard. (Government III: Sleeper Networks.)'),
+    turns: 4,
+    base: 0.3,
+    minLvl: 2,
+    xp: 4,
+  },
 };
 export const MIS_ORDER = Object.keys(MISSION) as MisKind[];
 export const RANKS = ['Novato', 'Agente', 'Veterano', Lx('Maestro de sombras', 'Master of shadows')];
@@ -136,6 +145,11 @@ export function missionBlock(g: GState, s: Spy, k: MisKind): string | null {
   if (rankOf(s.xp) < MISSION[k].minLvl) return `Necesita rango ${RANKS[MISSION[k].minLvl]}.`;
   if (k === 'planes' && (!ag(g).plan[fac] || ag(g).plan[fac]!.done || ag(g).plan[fac]!.read)) return Lx('No hay ningún plan nuevo que leer.', 'There is no new plan to read.');
   if (k === 'sublevar' && galaxy(g).home === s.at) return Lx('Aquí no.', 'Not here.');
+  if (k === 'golpe') {
+    const lock = lockReason(g, 'nuevo:golpe');
+    if (lock) return lock;
+    if (!galaxy(g).adj[s.at].some((l) => ownerOf(g, l.a === s.at ? l.b : l.a) === 'anarquia')) return Lx('Solo en un sistema vecino de los tuyos: los golpistas necesitan tu apoyo cerca.', 'Only in a system bordering yours: the plotters need your support nearby.');
+  }
   return null;
 }
 export function startMission(id: string, k: MisKind): string | null {
@@ -213,6 +227,15 @@ export function espTurn(g: GState): string[] {
         const pl = ag(g).plan[fac];
         if (pl) pl.read = true;
         note(Lx(`📜 «${s.name}» copia el plan de ${L.name}: ya lo puedes leer en Guerra.`, `📜 «${s.name}» copies ${L.name}'s plan: you can now read it in War.`), true);
+      } else if (k === 'golpe') {
+        // 🗡 el sistema se pasa entero a la Anarquía
+        g.owner[s.at] = 'anarquia';
+        if (g.explored.includes(s.at)) g.known[s.at] = 'anarquia';
+        g.garrison[s.at] = 0;
+        refreshFog(g);
+        dip(g).rel[fac].att = Math.max(-100, dip(g).rel[fac].att - 15);
+        note(Lx(`🗡 «${s.name}» da el golpe en ${gal.byId[s.at].name}: el gobernador de ${L.name} cae y el sistema se pasa a la Anarquía.`, `🗡 «${s.name}» stages the coup at ${gal.byId[s.at].name}: ${L.name}'s governor falls and the system defects to the Anarchy.`), true);
+        log(g, 'sistema', Lx(`🗡 Golpe de estado: ${gal.byId[s.at].name} se pasa a la Anarquía.`, `🗡 Coup: ${gal.byId[s.at].name} defects to the Anarchy.`));
       } else {
         g.owner[s.at] = 'libre';
         if (g.explored.includes(s.at)) g.known[s.at] = 'libre';
@@ -229,7 +252,7 @@ export function espTurn(g: GState): string[] {
     const rel = dip(g).rel[fac];
     if (caught) {
       e.spies = e.spies.filter((x) => x.id !== s.id);
-      rel.att = Math.max(-100, rel.att - (k === 'sublevar' ? 12 : 7));
+      rel.att = Math.max(-100, rel.att - (k === 'golpe' ? 18 : k === 'sublevar' ? 12 : 7));
       note(Lx(`⛓ «${s.name}» cae en ${gal.byId[s.at].name}. ${L.name} sabe que eras tú: su actitud empeora.`, `⛓ «${s.name}» is caught at ${gal.byId[s.at].name}. ${L.name} knows it was you: their attitude worsens.`), false);
       log(g, 'sistema', Lx(`⛓ Una nave espía cae en manos de ${L.name}.`, `⛓ A spy ship falls into ${L.name}'s hands.`));
     } else {

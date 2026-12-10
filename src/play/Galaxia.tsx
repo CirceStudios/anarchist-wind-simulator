@@ -47,6 +47,7 @@ import { CienciaPanel } from './CienciaPanel';
 import { lockReason, unlocked } from './galaxia/tecnologia';
 import { Candado } from './Candado';
 import { bombardBlock, bombingAt, toggleBombard } from './galaxia/bombardeo';
+import { gateBlock, gateWait, warpJump, GATE_COOLDOWN } from './galaxia/puerta';
 import { colonyPending, colonyPlans, requestBlock, requestColony } from './galaxia/colonos';
 import { caza, isHunting, RANGE as HUNT_RANGE, toggleHunt } from './galaxia/caza';
 import { EXP, ex as exS, expOf } from './galaxia/expediciones';
@@ -117,6 +118,7 @@ import {
   recruitBlock,
   setConvoy,
   addConvoyStop,
+  toggleVelo,
   setMode,
   SHIP_ORDER,
   SHIPS,
@@ -2627,7 +2629,7 @@ function FleetPanel({
   f: Fleet;
   onTrato: () => void;
   onWatch: (rec: NavalRecord) => void;
-  onAim: (kind: 'move' | 'convoy' | 'parada') => void;
+  onAim: (kind: 'move' | 'convoy' | 'parada' | 'puerta') => void;
   onPick: (id: string) => void;
   onBattle: (kind: BKind, patrol?: string) => void;
 }) {
@@ -2812,6 +2814,29 @@ function FleetPanel({
         </button>
       </div>
       <FleetMega g={g} f={f} />
+      <div className="flex items-center gap-1.5 text-[11px]">
+        <button
+          disabled={!f.velo && !unlocked(g, 'nuevo:flota_invisible')}
+          onClick={() => (toggleVelo(f.id), bumpP((x) => x + 1))}
+          title={L('El Velo del Rey envuelve a esta flota: no levanta alarma por las rutas. Solo una flota a la vez.', 'The King’s Veil shrouds this fleet: it raises no alarm on lanes. Only one fleet at a time.')}
+          className={`rounded border px-1.5 py-0.5 disabled:opacity-40 ${f.velo ? 'border-fuchsia-400 bg-fuchsia-900/50 text-fuchsia-50' : 'border-white/10 text-slate-300 hover:bg-white/5'}`}
+        >
+          👻 {f.velo ? L('Bajo el Velo', 'Veiled') : L('Velo del Rey', 'King’s Veil')}
+        </button>
+        <Candado k="nuevo:flota_invisible" />
+        <button
+          disabled={!!gateBlock(g, f)}
+          onClick={() => onAim('puerta')}
+          title={gateBlock(g, f) ?? L('Salto instantáneo a otro sistema tuyo con centro de investigación disforme. Se recarga en 5 turnos.', 'Instant jump to another of your systems with a warp research hub. Recharges in 5 turns.')}
+          className="rounded border border-fuchsia-500/50 px-1.5 py-0.5 text-fuchsia-200 hover:bg-fuchsia-900/40 disabled:opacity-40"
+        >
+          🌌 {L('Puerta Disforme', 'Warp Gate')}
+          {gateWait(g) > 0 && unlocked(g, 'nuevo:puerta_disforme') ? ` (${gateWait(g)})` : ''}
+        </button>
+        <Candado k="nuevo:puerta_disforme" />
+        {f.convoy && !f.convoy.ally && unlocked(g, 'nuevo:convoy_sin_alarma') && <span className="text-emerald-300">🤫 {L('convoy sin alarma', 'silent convoy')}</span>}
+        {unlocked(g, 'nuevo:muelle_movil') && ((f.ships.carguero ?? 0) + (f.ships.granCarguero ?? 0)) > 0 && (f.hull ?? 100) < 100 && <span className="text-amber-200">🔧 {L('muelle móvil: +15 % de casco por turno', 'mobile dock: +15% hull per turn')}</span>}
+      </div>
       <div className="flex items-center gap-2 text-[11px]">
         <span className="text-slate-400">{L('Rumbo:', 'Heading:')}</span>
         {(['discreto', 'rapido'] as const).map((m) => (
@@ -3482,7 +3507,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
   const [body, setBody] = useState<string | null>(null);
   const [lane, setLane] = useState<Lane | null>(null);
   const [fleet, setFleet] = useState<string | null>(null);
-  const [aim, setAim] = useState<{ id: string; kind: 'move' | 'convoy' | 'parada'; a?: string } | null>(null);
+  const [aim, setAim] = useState<{ id: string; kind: 'move' | 'convoy' | 'parada' | 'puerta'; a?: string } | null>(null);
   const [trato, setTrato] = useState<string | null>(null);
   const [prep, setPrep] = useState<{ kind: BKind; fleet: string; patrol?: string } | null>(null);
   const [viewNaval, setViewNaval] = useState<NavalRecord | null>(null);
@@ -3578,6 +3603,13 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
     return () => window.removeEventListener('keydown', k);
   }, [menu, sys, lane, side, tour, aim, fleet]);
   const pick = (id: string) => {
+    if (aim?.kind === 'puerta') {
+      const err = warpJump(aim.id, id);
+      setAim(null);
+      if (!err) sfx.click('build');
+      setNotes([err ?? L(`🌌 La flota cruza la Puerta Disforme y aparece en ${gal.byId[id].name}. La puerta tarda ${GATE_COOLDOWN} turnos en recargarse.`, `🌌 The fleet passes through the Warp Gate and emerges at ${gal.byId[id].name}. The gate needs ${GATE_COOLDOWN} turns to recharge.`)]);
+      return;
+    }
     if (aim?.kind === 'parada') {
       const err = addConvoyStop(aim.id, id);
       setAim(null);
@@ -4392,7 +4424,9 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
           )}
           {aim && (
             <div className="absolute left-1/2 top-2 z-[7] -translate-x-1/2 rounded-lg border border-amber-500/60 bg-amber-950/90 px-3 py-1.5 text-[12px] text-amber-100 shadow-lg">
-              {aim.kind === 'parada'
+              {aim.kind === 'puerta'
+                ? L('🌌 Elige el sistema de destino (tuyo, con centro de investigación disforme)', '🌌 Pick the destination (yours, with a warp research hub)')
+                : aim.kind === 'parada'
                 ? L('🚚 Elige la tercera parada del convoy', '🚚 Pick the convoy’s third stop')
                 : aim.kind === 'move'
                 ? L('➤ Elige el destino de la flota en el mapa', '➤ Pick the fleet destination on the map')
