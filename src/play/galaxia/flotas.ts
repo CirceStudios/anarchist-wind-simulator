@@ -1189,9 +1189,11 @@ export function fleetsTurn(g: GState): string[] {
     const here = s.patrols.filter((p) => p.at === f.at && !atPeace(p.fac, g) && !(pirOk && (p.fac === 'piratas' || p.fac === 'libre'))).sort((a, b) => +!!a.civil - +!!b.civil);
     // trabadas que ya no tienen a su flota delante: sueltas
     for (const p of s.patrols) if (p.held && !s.fleets.some((x) => x.id === p.held!.f && x.at === p.at && !x.prog)) delete p.held;
+    const fought = (f as Fleet & { fought?: number }).fought === g.turn; // ya combatió este turno a mano
     for (const p of here) {
       if (!shipCount(f)) break;
       if (!s.patrols.includes(p)) continue;
+      if (fought && !p.civil) continue;
       // naves civiles rivales: si van solas y desprotegidas, se abordan y pasan a la causa
       // (nave colonia → tuya; convoy → un carguero tuyo y su carga saqueada). Con escolta, hay que vencerla antes.
       if (p.civil) {
@@ -1333,6 +1335,33 @@ export function resumeNaval(g: GState, id: string, r?: 'P' | 'E' | 'salto'): str
     return [];
   }
   return finishNaval(g, f, rec, sim);
+}
+/** ¿Puede esta flota trabar combate naval ahora mismo con esa patrulla? */
+export function engageBlock(g: GState, f: Fleet, p: Patrol): string | null {
+  if (f.prog) return L('La flota está en ruta.', 'The fleet is in transit.');
+  if (p.at !== f.at) return L('La patrulla ya no está aquí.', 'The patrol is no longer here.');
+  if (!armada(f)) return L('Hacen falta naves de guerra.', 'Warships are required.');
+  if ((f as Fleet & { fought?: number }).fought === g.turn) return L('Esta flota ya ha combatido este turno.', 'This fleet has already fought this turn.');
+  if (p.civil) return L('Es una nave civil: se aborda sola al acabar el turno.', 'It is a civilian ship: it is boarded automatically at turn end.');
+  return null;
+}
+/** Combate naval ahora mismo contra una patrulla del sistema (para verlo en el radar). Devuelve las notas y la batalla. */
+export function engagePatrol(fid: string, pid: string): { notes: string[]; rec?: NavalRecord; err?: string } {
+  const g = gstate();
+  if (!g) return { notes: [], err: L('No hay cruzada.', 'No active crusade.') };
+  const f = fleetById(g, fid);
+  const p = fl(g).patrols.find((x) => x.id === pid);
+  if (!f || !p) return { notes: [], err: L('Ya no está.', 'It is gone.') };
+  const why = engageBlock(g, f, p);
+  if (why) return { notes: [], err: why };
+  (f as Fleet & { fought?: number }).fought = g.turn;
+  delete p.held;
+  const notes = navalBattle(g, f, PATROL_NAME[p.fac], p.fac === 'libre' || p.fac === 'anarquia' ? 'piratas' : (p.fac as EnemyFac), p.str, { k: 'patrulla', id: p.id }, p.hulls);
+  const s = fl(g);
+  if (!shipCount(f)) s.fleets = s.fleets.filter((x) => x !== f);
+  for (const n of notes) log(g, 'flota', n);
+  save();
+  return { notes, rec: s.naval?.at(-1) };
 }
 function navalBattle(g: GState, f: Fleet, name: string, fac: EnemyFac, str: number, ctx: NavalRecord['ctx'], hulls?: number[]): string[] {
   const s = fl(g);

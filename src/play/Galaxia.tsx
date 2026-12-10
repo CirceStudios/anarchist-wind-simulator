@@ -90,6 +90,8 @@ import {
   embark,
   fl,
   fleetById,
+  engageBlock,
+  engagePatrol,
   fleetKind,
   fleetPos,
   fleetText,
@@ -2550,10 +2552,12 @@ function FleetPanel({
   onPick,
   onBattle,
   onTrato,
+  onWatch,
 }: {
   g: GState;
   f: Fleet;
   onTrato: () => void;
+  onWatch: (rec: NavalRecord) => void;
   onAim: (kind: 'move' | 'convoy') => void;
   onPick: (id: string) => void;
   onBattle: (kind: BKind, patrol?: string) => void;
@@ -2762,7 +2766,17 @@ function FleetPanel({
       )}
       <FleetWar g={g} f={f} onAssault={() => onBattle('asalto')} onWar={() => window.dispatchEvent(new Event('aw-guerra'))} />
       <BotinNaval g={g} f={f} onBattle={onBattle} />
-      <FleetBattles g={g} f={f} onBattle={onBattle} />
+      <FleetBattles
+        g={g}
+        f={f}
+        onBattle={onBattle}
+        onNaval={(pid) => {
+          const r = engagePatrol(f.id, pid);
+          if (r.err) return setMsg(r.err);
+          setMsg(r.notes.join(' '));
+          if (r.rec) onWatch(r.rec);
+        }}
+      />
       <FleetPirate g={g} f={f} />
       <FleetMods g={g} f={f} />
       <OrdenesNaval g={g} f={f} compact />
@@ -2888,7 +2902,7 @@ function BotinNaval({ g, f, onBattle }: { g: GState; f: Fleet; onBattle: (kind: 
   );
 }
 
-function FleetBattles({ g, f, onBattle }: { g: GState; f: Fleet; onBattle: (kind: BKind, patrol?: string) => void }) {
+function FleetBattles({ g, f, onBattle, onNaval }: { g: GState; f: Fleet; onBattle: (kind: BKind, patrol?: string) => void; onNaval: (pid: string) => void }) {
   if (f.prog) return null;
   const own = ownerOf(g, f.at);
   const foes = fl(g).patrols.filter((p) => p.at === f.at && !p.civil);
@@ -2897,7 +2911,7 @@ function FleetBattles({ g, f, onBattle }: { g: GState; f: Fleet; onBattle: (kind
   const ab = canAssault ? assaultBlock(g, f) : null;
   return (
     <div className="space-y-1 rounded-lg border border-red-700/40 bg-red-950/20 p-1.5">
-      <div className="text-[11px] uppercase tracking-wider text-red-300">{L('Batallas terrestres', 'Ground battles')}</div>
+      <div className="text-[11px] uppercase tracking-wider text-red-300">{L('Batallas', 'Battles')}</div>
       {canAssault && (
         <button
           disabled={!!ab}
@@ -2910,9 +2924,19 @@ function FleetBattles({ g, f, onBattle }: { g: GState; f: Fleet; onBattle: (kind
       )}
       {foes.map((p) => {
         const b = boardingBlock(g, f, p);
+        const nb = engageBlock(g, f, p);
         return (
+          <div key={p.id} className="space-y-1">
           <button
-            key={p.id}
+            disabled={!!nb}
+            onClick={() => onNaval(p.id)}
+            className="w-full rounded border border-red-500/60 bg-red-950/30 px-2 py-1 text-left text-[12px] font-bold text-red-100 hover:bg-red-900/50 disabled:opacity-40"
+          >
+            ⚓ {L('Combate naval contra', 'Naval combat vs')} {PATROL_NAME[p.fac].toLowerCase()} ({L('fuerza', 'strength')} {p.str})
+            <div className="text-[10px] font-normal text-red-200/70">{L('Se libra ahora y lo ves en el radar del sistema. Si no, al acabar el turno se libra igual.', 'Fought now and shown on the system radar. Otherwise it is fought at turn end anyway.')}</div>
+            {nb && <div className="text-[10px] font-normal text-slate-400">{nb}</div>}
+          </button>
+          <button
             disabled={!!b}
             onClick={() => onBattle('abordaje', p.id)}
             className="w-full rounded border border-amber-500/50 px-2 py-1 text-left text-[12px] font-bold text-amber-100 hover:bg-amber-900/40 disabled:opacity-40"
@@ -2922,6 +2946,7 @@ function FleetBattles({ g, f, onBattle }: { g: GState; f: Fleet; onBattle: (kind
             <div className="text-[10px] font-normal text-amber-200/70">{L('Aniquila a su tripulación y la nave es tuya.', 'Wipe out its crew and the ship is yours.')}</div>
             {b && <div className="text-[10px] font-normal text-slate-400">{b}</div>}
           </button>
+          </div>
         );
       })}
     </div>
@@ -4191,7 +4216,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                 ) : s ? (
                   <SystemPanel g={g} s={s} body={body} setBody={setBody} onLane={(l) => setLane(l)} onFleet={pickFleet} multi={multi} />
                 ) : fo ? (
-                  <FleetPanel g={g} f={fo} onAim={(kind) => (setAim({ id: fo.id, kind }), setSys(null))} onPick={pick} onBattle={(kind, patrol) => setPrep({ kind, fleet: fo.id, patrol })} onTrato={() => setTrato(fo.id)} />
+                  <FleetPanel g={g} f={fo} onAim={(kind) => (setAim({ id: fo.id, kind }), setSys(null))} onPick={pick} onBattle={(kind, patrol) => setPrep({ kind, fleet: fo.id, patrol })} onTrato={() => setTrato(fo.id)} onWatch={(r) => (setNavFrom(undefined), setViewNaval(r))} />
                 ) : null}
               </div>
             </div>
