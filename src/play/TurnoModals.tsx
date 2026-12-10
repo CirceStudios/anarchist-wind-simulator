@@ -5,7 +5,7 @@ import { useEffect } from 'react';
 import { type GState } from './galaxia/estado';
 import { bagText } from './galaxia/estado';
 import { type Mission } from './galaxia/politica';
-import { BRANCHES, emp, research, researchOptions, techCost } from './galaxia/empireo';
+import { BRANCHES, emp, recommendTech, research, researchOptions, techCost } from './galaxia/empireo';
 import { LEADER, type Rival } from './galaxia/diplomacia';
 import { speak } from './voice';
 import { L } from '../i18n';
@@ -98,11 +98,17 @@ export function DecisionModals({ g, delib, won, onWon, quiet, onEmpireo }: { g: 
           <div className="font-display text-lg font-bold uppercase tracking-widest text-violet-300">🔮 {L('El Empíreo está callado', 'The Empyrean is silent')}</div>
           <div className="mb-2 text-[12px] text-slate-400">{L('No hay ninguna investigación en curso y el conocimiento se pudre en la reserva. Elige una para seguir.', 'No research is currently active and lore is rotting in reserve. Choose one to continue.')}</div>
           <div className="grid max-h-[55vh] gap-1.5 overflow-y-auto sm:grid-cols-2">
-            {researchOptions(g).map((t) => (
-              <button key={t.id} onClick={() => (research(t.id), sfx.click('build'))} className="rounded-lg border border-violet-700/50 bg-violet-950/30 p-2 text-left hover:bg-violet-900/50">
+            {(() => {
+              // la ⭐ recomendada, primero
+              const rec = recommendTech(g)?.id;
+              return researchOptions(g).sort((a, b) => Number(b.id === rec) - Number(a.id === rec));
+            })().map((t) => (
+              <button key={t.id} onClick={() => (research(t.id), sfx.click('build'))} className={`rounded-lg border bg-violet-950/30 p-2 text-left hover:bg-violet-900/50 ${t.id === recommendTech(g)?.id ? 'border-amber-500/70' : 'border-violet-700/50'}`}>
                 <div className="text-[13px] font-bold" style={{ color: BRANCHES[t.branch].color }}>
+                  {t.id === recommendTech(g)?.id ? '⭐ ' : ''}
                   {BRANCHES[t.branch].sign} {t.name}
                 </div>
+                {t.id === recommendTech(g)?.id && <div className="text-[10px] text-amber-300">{L('Recomendada', 'Recommended')}: {recommendTech(g)?.why}</div>}
                 <div className="text-[11px] text-slate-300">{t.text}</div>
                 <div className="text-[10px] text-slate-500">{techCost(t, g)} {L('de conocimiento', 'lore')}</div>
               </button>

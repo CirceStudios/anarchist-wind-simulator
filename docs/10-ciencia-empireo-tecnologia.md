@@ -15,8 +15,8 @@ La disformidad como ciencia y como tentación.
 
 ## 10.2 Turbotecnología (`galaxia/tecnologia.ts`)
 
-Plan completo en «Diseño/Turbotecnología - Plan.md» (6 fases). **Fases 1 y 2 hechas:** árbol nuevo, registro de
-desbloqueos y migración; candados, navíos siempre disponibles y proyectos de eficiencia.
+Plan completo en «Diseño/Turbotecnología - Plan.md» (6 fases). **Fases 1–3 hechas:** árbol nuevo, registro de
+desbloqueos y migración; candados, navíos siempre disponibles y proyectos de eficiencia; interfaz nueva.
 - **5 ramas × 3 tiers, 40 tecnologías:** ⚙ Industria, ⚓ Flota, ⚔ Guerra, ⚖ Gobierno y 🔮 Empíreo. Cada rama tiene
   3 de Tier I, 3 de Tier II (una es la **⭐ Piedra Angular**) y 2 de Tier III.
 - **Candado por tiers** (`tierGate`): el Tier II pide 2 del Tier I de su rama; la Piedra Angular, 2 del Tier II; el Tier
@@ -43,6 +43,17 @@ desbloqueos y migración; candados, navíos siempre disponibles y proyectos de e
   `hipervias`…) sigue funcionando. Todo el que mire tecnologías debe usar `has()`.
 - **Migración** (`emp.tree` 2 → 3): cada tecnología del Tratado pasa a la nueva que la incluye. La que se queda sin
   heredera, o repite, devuelve 20 de conocimiento; la investigación en curso sigue si su heredera no la tienes ya.
+- **Interfaz** (`ArbolTec.tsx`): el Empíreo tiene 4 pestañas (Investigación · Equipo y leyes · Revelaciones y Fragua ·
+  Hallazgos y dioses). Investigación es una rejilla de tiers en filas × ramas en columnas; cada tarjeta lleva el icono
+  de lo que desbloquea y una línea con todo lo que abre (el detalle, al pulsar el nombre). Debajo, los 📈 proyectos de
+  eficiencia con su barra de niveles.
+- **Cola de 3** (`emp.queue`, `enqueue`/`unqueue`): al completar una investigación empieza sola la siguiente que se
+  pueda; las que aún no se pueden se saltan con aviso. Si no hay nada en curso, «+ cola» la empieza ya.
+- **⭐ Recomendada** (`recommendTech`): mira el conocimiento por turno, los piratas, los mundos inhóspitos, las casillas
+  y lo que ya llevas en cada rama, y da su porqué. Sale arriba de la rejilla y primera en la ventana de «El Empíreo
+  está callado».
+- **Candados con enlace** (`Candado.tsx`, `openTech`): el 🔒 de edificios, obras, módulos y defensas abre el Empíreo
+  con esa tecnología señalada (evento `aw-tecnologia`, que escucha `Galaxia.tsx`).
 - **Forja con DeepSeek:** sigue igual, con las ramas nuevas y tiers 1–3 (las forjas viejas se traducen).
 - Las armas tácticas desbloqueadas llegan al tablero a través de `vetFx`.
 - `efectos.ts` registra las fuentes de efectos sin importaciones (rompe ciclos).

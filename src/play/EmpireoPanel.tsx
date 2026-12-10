@@ -1,6 +1,7 @@
 // 🔮 Panel del Empíreo: árbol de la Anarquía, revelaciones (tecnologías únicas de DeepSeek), hallazgos con sus dilemas,
 // Dioses Menores y el avance tecnológico enemigo.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import ArbolTec from './ArbolTec';
 import { L, useLang } from '../i18n';
 import {
   choose,
@@ -35,11 +36,6 @@ import {
   policyActive,
   POLICY_DELAY,
   RAMAS,
-  EFF,
-  EFF_IDS,
-  EFF_MAX,
-  effLevel,
-  effNext,
   STAT_IDS,
   STATS,
   statPct,
@@ -59,14 +55,13 @@ import { galaxy, galaxySnapshot, GRES_INFO, type GRes, type GState } from './gal
 import { grantShip, SHIPS } from './galaxia/flotas';
 import { PHENOMENA } from './galaxia/gen';
 
-type Tab = 'arbol' | 'usos' | 'fragua' | 'revelaciones' | 'hallazgos' | 'dioses';
+// 4 pestañas: la Fragua va con las Revelaciones y los Dioses con los Hallazgos
+type Tab = 'arbol' | 'usos' | 'revelaciones' | 'hallazgos';
 const getTabs = (): { id: Tab; label: string }[] => [
-  { id: 'arbol', label: L('🌳 Árbol de la Anarquía', '🌳 Anarchy Tree') },
-  { id: 'usos', label: L('🔧 Arsenal y leyes', '🔧 Arsenal & Laws') },
-  { id: 'fragua', label: L('⚒ Fragua', '⚒ Forge') },
-  { id: 'revelaciones', label: L('✨ Revelaciones', '✨ Revelations') },
-  { id: 'hallazgos', label: L('🔭 Hallazgos', '🔭 Findings') },
-  { id: 'dioses', label: L('👁 Dioses y enemigos', '👁 Gods & Foes') },
+  { id: 'arbol', label: L('🌳 Investigación', '🌳 Research') },
+  { id: 'usos', label: L('🔧 Equipo y leyes', '🔧 Gear & Laws') },
+  { id: 'revelaciones', label: L('✨ Revelaciones y Fragua', '✨ Revelations & Forge') },
+  { id: 'hallazgos', label: L('🔭 Hallazgos y dioses', '🔭 Findings & Gods') },
 ];
 
 const sgn = (v: number) => (v > 0 ? `+${v}` : `${v}`);
@@ -85,11 +80,12 @@ export function optText(o: Option, god?: string): string {
     .join(' · ');
 }
 
-export default function EmpireoPanel({ g, onClose, onNotes }: { g: GState; onClose: () => void; onNotes: (n: string[]) => void }) {
+export default function EmpireoPanel({ g, onClose, onNotes, focus }: { g: GState; onClose: () => void; onNotes: (n: string[]) => void; focus?: string }) {
   useLang();
   const e = emp(g);
   const gal = galaxy(g);
-  const [tab, setTab] = useState<Tab>(pendingRevelations(g) > 0 ? 'revelaciones' : e.findings.some((f) => !f.done) ? 'hallazgos' : 'arbol');
+  const [tab, setTab] = useState<Tab>(focus ? 'arbol' : pendingRevelations(g) > 0 ? 'revelaciones' : e.findings.some((f) => !f.done) ? 'hallazgos' : 'arbol');
+  useEffect(() => void (focus && setTab('arbol')), [focus]);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState('');
   const [, bump] = useState(0);
@@ -201,42 +197,9 @@ export default function EmpireoPanel({ g, onClose, onNotes }: { g: GState; onClo
                 </div>
               );
             })()}
-          {tab === 'arbol' && (
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6" data-tour="arbol">
-              {(Object.keys(RAMAS) as Rama[]).map((br) => (
-                <div key={br} className="rounded-lg border border-white/10 bg-white/[0.03] p-2">
-                  <div className="font-display text-[13px] font-bold uppercase tracking-wider" style={{ color: RAMAS[br].color }}>
-                    {RAMAS[br].sign} {RAMAS[br].name}
-                  </div>
-                  <div className="mb-2 text-[10px] text-slate-500">{RAMAS[br].text}</div>
-                  {allTechs(g)
-                    .filter((t) => t.rama === br)
-                    .sort((x, y) => x.tier - y.tier)
-                    .map((t) => (
-                      <TechCard key={t.id} g={g} t={t} onPick={() => (setMsg(research(t.id) ?? `🔮 ${t.name}: ${L('en curso.', 'in progress.')}`), refresh())} />
-                    ))}
-                </div>
-              ))}
-              {/* 📈 los números, aparte: proyectos de eficiencia repetibles */}
-              <div className="rounded-lg border border-white/10 bg-white/[0.03] p-2">
-                <div className="font-display text-[13px] font-bold uppercase tracking-wider text-slate-200">📈 {L('Eficiencia', 'Efficiency')}</div>
-                <div className="mb-2 text-[10px] text-slate-500">
-                  {L(`Proyectos repetibles (${EFF_MAX} niveles): abaratan naves, mantenimiento y ejército, y suben producción y conocimiento.`, `Repeatable projects (${EFF_MAX} levels): cheaper ships, upkeep and army, more output and knowledge.`)}
-                </div>
-                {EFF_IDS.map((k) => (
-                  <div key={k} className="mb-1 text-[11px] text-slate-400">
-                    {EFF[k].sign} {EFF[k].name}: <b className="text-slate-200">{effLevel(g, k)}/{EFF_MAX}</b>
-                  </div>
-                ))}
-                {effNext(g).map((t) => (
-                  <TechCard key={t.id} g={g} t={t} onPick={() => (setMsg(research(t.id) ?? `🔮 ${t.name}: ${L('en curso.', 'in progress.')}`), refresh())} />
-                ))}
-              </div>
-            </div>
-          )}
+          {tab === 'arbol' && <ArbolTec g={g} focus={focus} setMsg={setMsg} refresh={refresh} />}
 
           {tab === 'usos' && <UsosTab g={g} setMsg={setMsg} refresh={refresh} />}
-          {tab === 'fragua' && <FraguaTab g={g} setMsg={setMsg} refresh={refresh} onNotes={onNotes} />}
 
           {tab === 'revelaciones' && (
             <div className="space-y-3">
@@ -282,6 +245,7 @@ export default function EmpireoPanel({ g, onClose, onNotes }: { g: GState; onClo
             </div>
           )}
 
+          {tab === 'revelaciones' && <FraguaTab g={g} setMsg={setMsg} refresh={refresh} onNotes={onNotes} />}
           {tab === 'hallazgos' && (
             <div className="space-y-3">
               {!e.findings.length && <div className="text-slate-400">{L('Ningún hallazgo todavía. Lleva una nave científica a un fenómeno disforme que no hayas estudiado.', 'No findings yet. Bring a science ship to an unstudied warp phenomenon.')}</div>}
@@ -337,7 +301,7 @@ export default function EmpireoPanel({ g, onClose, onNotes }: { g: GState; onClo
             </div>
           )}
 
-          {tab === 'dioses' && (
+          {tab === 'hallazgos' && (
             <div className="space-y-4">
               <div>
                 <div className="mb-1 font-display text-[13px] font-bold uppercase tracking-wider text-violet-300">{L('Dioses Menores', 'Minor Gods')}</div>

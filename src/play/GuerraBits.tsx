@@ -12,6 +12,7 @@ import { ROLE_SIGN, UnitCard, UnitTray } from './UnitCards';
 import { refit, refitBlock, refitCost, SLOT_INFO, sumBags, ta, tplById, tplCost, towBlock, towWreck, wrecksAt } from './galaxia/taller';
 import { OBRAS, obras } from './galaxia/obras';
 import { lockReason, unlocked } from './galaxia/tecnologia';
+import { Candado } from './Candado';
 
 const btn = 'rounded border px-1.5 py-0.5 text-[11px] disabled:opacity-35';
 const roleLabel = (r: string) =>
@@ -106,7 +107,7 @@ export function GuarnicionBox({ g, s, onWar }: { g: GState; s: Sys; onWar: () =>
               k={k}
               name={DEFS[k].name}
               sign={DEFS[k].sign}
-              count={!lvl && !unlocked(g, `def:${k}`) ? '🔒' : `${lvl}/${DEF_MAX}`}
+              count={!lvl && !unlocked(g, `def:${k}`) ? <Candado k={`def:${k}`} /> : `${lvl}/${DEF_MAX}`}
               bar={lvl / DEF_MAX}
               barColor="#f59e0b"
               dim={!lvl}

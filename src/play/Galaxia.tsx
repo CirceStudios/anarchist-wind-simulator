@@ -45,6 +45,7 @@ import InformeSituacion from './InformeSituacion';
 import ComercioAliado from './ComercioAliado';
 import { CienciaPanel } from './CienciaPanel';
 import { lockReason, unlocked } from './galaxia/tecnologia';
+import { Candado } from './Candado';
 import { caza, isHunting, RANGE as HUNT_RANGE, toggleHunt } from './galaxia/caza';
 import { EXP, ex as exS, expOf } from './galaxia/expediciones';
 import { colonizable } from './galaxia/circemision';
@@ -175,7 +176,7 @@ import { DecisionModals, type Delib } from './TurnoModals';
 import { turboDone } from './galaxia/asesor';
 import TurboTutorial from './TurboTutorial';
 import CogitadorGalaxia from './CogitadorGalaxia';
-import { emp, has, pendingRevelations, researchNow, researchSources } from './galaxia/empireo';
+import { emp, has, pendingRevelations, researchNow, researchSources, TECH_EVENT } from './galaxia/empireo';
 import { shipCost, shipTurns, yardFactor } from './galaxia/flotas';
 import { botinOf, energyCap, energyUse, fleetTitle, installMod, keepCapture, modBlock, modCost, scrapCapture } from './galaxia/flotas';
 import { MOD_MAX, MOD_ORDER, MODS, navalRank, NAVAL_RANKS, NAVAL_XP, type NavalRecord } from './galaxia/naval';
@@ -1316,8 +1317,8 @@ function SlotGrid({ g, s, b, have, setMsg }: { g: GState; s: Sys; b: Body; have:
                           className="flex items-center gap-1 rounded border border-emerald-600/40 bg-emerald-950/40 py-0.5 pl-0.5 pr-1.5 text-[11px] text-emerald-100 hover:bg-emerald-900/60 disabled:opacity-35"
                         >
                           <Foto dir="edificios" k={k} sign={<span className="text-[12px]">{d.sign}</span>} name={d.name} className="h-6 w-6" label={false} /> {d.name}
-                          {!unlocked(g, `inst:${k}`) && <span title={lockReason(g, `inst:${k}`) ?? ''}>🔒</span>}
                         </button>
+                        <Candado k={`inst:${k}`} />
                         {canAsk && (
                           <button
                             onClick={() => {
@@ -2343,7 +2344,7 @@ function ObrasPanel({ g, s }: { g: GState; s: Sys }) {
           <div key={k} className="flex items-center gap-1">
             <span className="flex-1" title={OBRAS[k].text}>
               <Foto dir="edificios" k={k} sign={OBRAS[k].sign} name={OBRAS[k].name} className="mr-1 inline-flex h-6 w-6 align-middle" label={false} />
-              {OBRAS[k].name} {lvl ? <span className="text-slate-400">{L('nv', 'lv')} {lvl}</span> : <span className="text-slate-500">{unlocked(g, `obra:${k}`) ? '—' : '🔒'}</span>}
+              {OBRAS[k].name} {lvl ? <span className="text-slate-400">{L('nv', 'lv')} {lvl}</span> : <span className="text-slate-500">{unlocked(g, `obra:${k}`) ? '—' : <Candado k={`obra:${k}`} />}</span>}
             </span>
             {lvl < OBRAS[k].max && (
               <button
@@ -3034,7 +3035,7 @@ function FleetMods({ g, f }: { g: GState; f: Fleet }) {
           <div key={k} className="flex items-center gap-1.5">
             <span title={`${MODS[k].text}${lvl ? '' : `\n${lockReason(g, `mod:${k}`) ?? ''}`}`}>
               {MODS[k].sign} {MODS[k].name}
-              {!lvl && !unlocked(g, `mod:${k}`) && ' 🔒'}
+              {!lvl && <Candado k={`mod:${k}`} />}
             </span>
             <span className="text-violet-300">
               {'▮'.repeat(lvl)}
@@ -3425,6 +3426,16 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [intro, setIntro] = useState(false);
   const [empireo, setEmpireo] = useState(false);
+  const [techFocus, setTechFocus] = useState<string | undefined>();
+  // un 🔒 de cualquier menú abre el Empíreo en la tecnología que lo desbloquea
+  useEffect(() => {
+    const on = (ev: Event) => {
+      setTechFocus((ev as CustomEvent<string>).detail);
+      setEmpireo(true);
+    };
+    window.addEventListener(TECH_EVENT, on);
+    return () => window.removeEventListener(TECH_EVENT, on);
+  }, []);
   const [gobierno, setGobierno] = useState(false);
   const [guerra, setGuerra] = useState(false);
   const [intel, setIntel] = useState(false);
@@ -3860,7 +3871,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
       {guerra && <GuerraPanel g={g} onClose={() => setGuerra(false)} onSys={(id) => (setFleet(null), setSys(id))} onFleet={(id) => (setGuerra(false), setSys(null), setFleet(id))} />}
       {gobierno && <GobiernoPanel g={g} onClose={() => setGobierno(false)} onSys={(id) => (setFleet(null), setSys(id))} />}
       {intel && <InteligenciaPanel g={g} onClose={() => setIntel(false)} onSys={(id) => (setIntel(false), setFleet(null), setSys(id))} />}
-      {empireo && <EmpireoPanel g={g} onClose={() => setEmpireo(false)} onNotes={(n) => setNotes(n)} />}
+      {empireo && <EmpireoPanel g={g} focus={techFocus} onClose={() => (setEmpireo(false), setTechFocus(undefined))} onNotes={(n) => setNotes(n)} />}
       {intro && <IntroCruzada onDone={() => (setIntro(false), sfx.sceneMusic('entropy'))} />}
       {prep && fleetById(g, prep.fleet) && (
         <BattlePrep g={g} kind={prep.kind} f={fleetById(g, prep.fleet)!} patrol={prep.patrol} onClose={() => setPrep(null)} onLaunch={onLaunch} onNotes={(n) => setNotes(n)} />

@@ -12,7 +12,7 @@ import { postsResearch } from './logistica';
 import { PHENOMENA, type Phenomenon } from './gen';
 import { ECO, x100 } from './escala';
 import { tzeentchResearch } from './obras';
-import { bagText, canPay, galaxy, GRES, GRES_INFO, log, ownerOf, pay, save, type GRes, type GState, gstate } from './estado';
+import { bagText, canPay, galaxy, GRES, GRES_INFO, log, mineSys, ownerOf, pay, save, type GRes, type GState, gstate } from './estado';
 import {
   allTechs,
   BASE_TECHS,
@@ -119,6 +119,7 @@ export interface EmpState {
   goal?: string; // investigación en curso
   prog?: number; // puntos acumulados en ella
   since?: number; // turno en que empezó (turnos mínimos de la plantilla)
+  queue?: string[]; // cola de investigación (hasta 3): al acabar la actual, empieza la siguiente
 }
 export function emp(g: GState): EmpState {
   const e = g as GState & { emp?: EmpState & { tree?: number } };
@@ -256,6 +257,84 @@ export function research(id: string): string | null {
   save();
   return null;
 }
+// ───────── cola de investigación (hasta 3) ─────────
+export const QUEUE_MAX = 3;
+export const queueOf = (g: GState) => (emp(g).queue ??= []);
+export function queueBlock(g: GState, id: string): string | null {
+  const e = emp(g);
+  const t = techDef(id, g);
+  if (!t) return L('No existe.', 'Does not exist.');
+  if (e.techs.includes(id)) return L('Ya la tienes.', 'Already researched.');
+  if (e.goal === id || queueOf(g).includes(id)) return L('Ya está en marcha o en la cola.', 'Already running or queued.');
+  if (queueOf(g).length >= QUEUE_MAX) return L(`La cola está llena (${QUEUE_MAX}).`, `The queue is full (${QUEUE_MAX}).`);
+  return null;
+}
+/** Añade a la cola (si no hay nada en curso, empieza ya). */
+export function enqueue(id: string): string | null {
+  const g = gstate();
+  if (!g) return L('No hay cruzada.', 'No active crusade.');
+  if (!emp(g).goal && !researchBlock(g, id)) return research(id);
+  const why = queueBlock(g, id);
+  if (why) return why;
+  queueOf(g).push(id);
+  save();
+  return null;
+}
+export function unqueue(id: string) {
+  const g = gstate();
+  if (!g) return;
+  emp(g).queue = queueOf(g).filter((x) => x !== id);
+  save();
+}
+/** Empieza la siguiente de la cola que se pueda (las que aún no se pueden se saltan con un aviso). */
+function startQueued(g: GState, notes: string[]) {
+  const e = emp(g);
+  while (!e.goal && queueOf(g).length) {
+    const id = queueOf(g).shift()!;
+    const t = techDef(id, g);
+    const why = researchBlock(g, id);
+    if (!t || why) {
+      if (t) notes.push(L(`🔮 «${t.name}» sale de la cola: ${why}`, `🔮 “${t.name}” leaves the queue: ${why}`));
+      continue;
+    }
+    pay(g, t.coste.recursos);
+    e.goal = id;
+    e.prog = 0;
+    e.since = g.turn;
+    notes.push(L(`🔮 De la cola: empieza «${t.name}».`, `🔮 From the queue: “${t.name}” begins.`));
+  }
+}
+
+/** ⭐ La recomendada: la Cogitadora mira tu situación y señala una tecnología que puedes empezar ya, con su porqué. */
+export function recommendTech(g: GState): { id: string; why: string } | null {
+  const opts = researchOptions(g).filter((t) => !t.eff && !queueOf(g).includes(t.id));
+  if (!opts.length) return null;
+  const e = emp(g);
+  const mine = mineSys(g);
+  const inc = researchSources(g).total;
+  const pirates = fl(g).patrols.filter((p) => (p.fac === 'piratas' || p.fac === 'libre') && !p.civil).length;
+  const barren = mine.some((s) => s.bodies.some((b) => b.kind === 'planeta' && b.habit < 35));
+  const owned = (r: string) => BASE_TECHS.filter((t) => t.rama === r && e.techs.includes(t.id)).length;
+  const score = (t: TechDef): [number, string] => {
+    let v = 10 - t.tier * 2 + owned(t.rama) * 1.5; // cerca de abrir el tier siguiente de una rama en la que ya inviertes
+    let why = L(`acerca el siguiente tier de ${RAMAS[t.rama].name}`, `brings the next ${RAMAS[t.rama].name} tier closer`);
+    if (t.key) (v += 4), (why = L('abre el Tier III de su rama', 'opens its branch’s Tier III'));
+    if (inc < 10 && (t.id === 'lectura_empireo' || t.id === 'sondas_del_vacio')) (v += 8), (why = L(`tu conocimiento es bajo (${inc}/turno)`, `your research is low (${inc}/turn)`));
+    if (pirates >= 3 && (t.id === 'baterias_costa' || t.id === 'canones_riel')) (v += 6), (why = L(`hay ${pirates} bandas piratas sueltas`, `${pirates} pirate bands roam free`));
+    if (barren && (t.id === 'hidroponia_colmena' || t.id === 'respirabilidad_basica')) (v += 6), (why = L('tienes mundos inhóspitos que aprovechar', 'you have barren worlds to exploit'));
+    if (mine.length >= 3 && t.id === 'arcologias') (v += 5), (why = L('tus mundos se quedan sin casillas', 'your worlds are running out of slots'));
+    if ((t.unlocks ?? []).length) v += 1;
+    return [v, why];
+  };
+  const best = opts.map((t) => ({ t, s: score(t) })).sort((a, b) => b.s[0] - a.s[0])[0];
+  return { id: best.t.id, why: best.s[1] };
+}
+/** Abre el Empíreo con una tecnología señalada (desde un 🔒 de cualquier menú). */
+export const TECH_EVENT = 'aw-tecnologia';
+export function openTech(id: string) {
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(TECH_EVENT, { detail: id }));
+}
+
 /** La investigación en curso: puntos, coste y turnos que faltan al ritmo actual. */
 export function researchNow(g: GState) {
   const e = emp(g);
@@ -278,6 +357,7 @@ export function empireoTurn(g: GState): string[] {
   const inc = researchSources(g).total;
   e.income = inc;
   e.total += inc;
+  if (!e.goal) startQueued(g, notes);
   // el conocimiento llena la investigación en curso; sin ninguna elegida, solo va a la reserva (descifrar, misiones)
   const goal = e.goal ? techDef(e.goal, g) : null;
   if (goal && !e.techs.includes(goal.id)) {
@@ -292,11 +372,12 @@ export function empireoTurn(g: GState): string[] {
       const use = goal.usos.filter((u) => u.tipo !== 'regla');
       notes.push(
         L(
-          `🔮 Investigación completada: ${goal.name}. ${goal.text}${use.length ? ` Ya puedes usarla: ${use.map((u) => `${USO_TIPOS[u.tipo]} «${u.nombre}»`).join(', ')}.` : ''} Elige la siguiente en el Empíreo.`,
-          `🔮 Research complete: ${goal.name}. ${goal.text}${use.length ? ` Now available: ${use.map((u) => `${USO_TIPOS[u.tipo]} "${u.nombre}"`).join(', ')}.` : ''} Pick the next one in the Empyrean.`,
+          `🔮 Investigación completada: ${goal.name}. ${goal.text}.${use.length ? ` Ya puedes usarla: ${use.map((u) => `${USO_TIPOS[u.tipo]} «${u.nombre}»`).join(', ')}.` : ''}${queueOf(g).length ? '' : ' Elige la siguiente en el Empíreo.'}`,
+          `🔮 Research complete: ${goal.name}. ${goal.text}.${use.length ? ` Now available: ${use.map((u) => `${USO_TIPOS[u.tipo]} "${u.nombre}"`).join(', ')}.` : ''}${queueOf(g).length ? '' : ' Pick the next one in the Empyrean.'}`,
         ),
       );
       log(g, 'sistema', L(`🔮 Investigada: ${goal.name}.`, `🔮 Researched: ${goal.name}.`));
+      startQueued(g, notes);
     }
   } else {
     e.goal = undefined;
