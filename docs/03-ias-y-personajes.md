@@ -39,11 +39,20 @@ RNG**. Si DeepSeek falla, hay alternativa local.
 - **Consejo de Circe** (`consejo.ts`): en la Cruzada hablas con ella de estrategia; ve el estado real de la galaxia.
 - **Misiones de Circe** (`galaxia/circemision.ts`): el código calcula qué misiones son realistas ahora (cercanas,
   medibles y con plazo), Circe elige una y la narra, y cada turno se comprueba si se ha cumplido. El menú va **por
-  prioridad** y solo con lo que los medios permiten: colonizar un mundo habitable a 1 salto (si hay nave colonia o
-  recursos para ella; el más habitable primero) > limpiar un nido pirata (si hay escuadras; antes si esconde un mundo
+  prioridad** y solo con lo que los medios permiten: colonizar un mundo habitable **sondeado** a 1–2 saltos (si hay
+  nave colonia o recursos para ella; primero el que más vale para la economía) > **sondear** un vecino sin sondear (con
+  la nave científica o una sonda; pasa delante de todo si no hay nada sondeado que valga) > limpiar un nido pirata (si hay escuadras; antes si esconde un mundo
   habitable) > acabar con una flota enemiga o pirata que la mejor flota puede vencer > saquear un convoy enemigo >
   abastecer o conectar un sector > puesto de avanzada (con nave de construcción) > atalaya > explorar. Se le pasan las 5
   mejores con su prioridad y se le pide la primera salvo razón de peso.
+- **Inteligencia de Circe** (`circeIntel`, `resourceNeeds`, `sysValue`, `bestTarget` en `circemision.ts`): en la charla y
+  en las audiencias recibe qué sistemas cercanos (1–3 saltos) están sondeados y cuáles no, la riqueza de cada sondeado
+  (lo que de verdad podrían sacar minas, granjas y pozos), lo que pide la economía según el panel de recursos (balance
+  negativo, recurso que no produces, reserva baja, sectores que se quedan sin él) y el **mejor objetivo** ya calculado:
+  riqueza ponderada por lo que falta, más el mundo habitable y las anomalías, menos la distancia y los piratas. Tiene
+  prohibido proponer colonizar o construir sin sondear y no puede inventarse la riqueza de lo no sondeado. En los
+  primeros 20 turnos pide audiencia cada 2 turnos (luego cada 4). Lo mismo, sin DeepSeek, en el recuadro «🜏 Circe
+  vigila» de su panel.
 - En el mapa galáctico, 🌱 marca los sistemas sin dueño con un mundo colonizable conocido (borde ámbar si hay piratas).
 
 ## 3.3 El Archivo Táctico (`archivo.ts`, `Expediente.tsx`)

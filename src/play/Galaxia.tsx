@@ -51,7 +51,7 @@ import { gateBlock, gateWait, warpJump, GATE_COOLDOWN } from './galaxia/puerta';
 import { colonyPending, colonyPlans, requestBlock, requestColony } from './galaxia/colonos';
 import { caza, isHunting, RANGE as HUNT_RANGE, toggleHunt } from './galaxia/caza';
 import { EXP, ex as exS, expOf } from './galaxia/expediciones';
-import { colonizable } from './galaxia/circemision';
+import { bestTarget, colonizable, nearIds, resourceNeeds } from './galaxia/circemision';
 import { allyName, allyOf, setAllyConvoy } from './galaxia/comercio';
 import { FleetWar, GuarnicionBox, SquadCards, TroopTray, YardTemplates } from './GuerraBits';
 import { ROLE_SIGN, UnitCard, UnitTray } from './UnitCards';
@@ -2620,6 +2620,30 @@ function Yard({ g, s, onFleet }: { g: GState; s: Sys; onFleet: (id: string, add?
   );
 }
 
+/** 🜏 Lo que vigila Circe (sin DeepSeek): mejor objetivo para la economía, lo que pide el panel de recursos y lo que falta sondear. */
+function CirceIntel({ g }: { g: GState }) {
+  const gal = galaxy(g);
+  const bt = bestTarget(g);
+  const needs = resourceNeeds(g).filter((n) => n.w > 1).slice(0, 3);
+  const unsurveyed = [...nearIds(g, 3)].filter(([id, d]) => d <= 2 && g.explored.includes(id) && ownerOf(g, id) === 'libre' && !isSurveyed(g, id));
+  return (
+    <div className="space-y-0.5 rounded border border-red-800/50 bg-black/40 p-1.5 text-[11px] text-slate-300">
+      <div className="text-[10px] font-bold uppercase tracking-wider text-red-300">🜏 {L('Circe vigila', 'Circe watches')}</div>
+      <div>
+        🎯{' '}
+        {bt
+          ? L(`Mejor objetivo: ${gal.byId[bt.id].name} (${bt.d} salto${bt.d > 1 ? 's' : ''}; ${bt.why}${bt.gar ? `; nido pirata ${bt.gar}` : ''}).`, `Best target: ${gal.byId[bt.id].name} (${bt.d} jump${bt.d > 1 ? 's' : ''}; ${bt.why}${bt.gar ? `; pirate nest ${bt.gar}` : ''}).`)
+          : L('Aún no hay ningún sistema cercano sondeado que valga la pena.', 'No nearby surveyed system worth taking yet.')}
+      </div>
+      {needs.length > 0 && <div>📉 {L('La economía pide:', 'The economy needs:')} {needs.map((n) => `${GRES_INFO[n.k].sign} ${GRES_INFO[n.k].name.toLowerCase()} (${n.por})`).join(' · ')}</div>}
+      {unsurveyed.length > 0 && (
+        <div>
+          🔬 {L(`Sin sondear a 1–2 saltos: ${unsurveyed.slice(0, 5).map(([id]) => gal.byId[id].name).join(', ')}${unsurveyed.length > 5 ? '…' : ''}. Sin sondeo no se coloniza: mejor la nave científica que las sondas.`, `Unsurveyed within 1–2 jumps: ${unsurveyed.slice(0, 5).map(([id]) => gal.byId[id].name).join(', ')}${unsurveyed.length > 5 ? '…' : ''}. No survey, no colony: science ships beat probes.`)}
+        </div>
+      )}
+    </div>
+  );
+}
 /** Nota tras desplazar una flota al momento: dónde está y lo que le queda. */
 function movedText(g: GState, f: Fleet): string {
   const gal = galaxy(g);
@@ -3455,6 +3479,7 @@ function CirceChat() {
             </div>
           </div>
         ))}
+        <CirceIntel g={g} />
         {mood.mision && (
           <div className="rounded border border-amber-500/50 bg-amber-950/30 p-1.5 text-[12px]">
             <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
