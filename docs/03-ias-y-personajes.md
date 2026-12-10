@@ -38,7 +38,13 @@ RNG**. Si DeepSeek falla, hay alternativa local.
 - **2 contra 2:** en la Cruzada puede luchar a tu lado.
 - **Consejo de Circe** (`consejo.ts`): en la Cruzada hablas con ella de estrategia; ve el estado real de la galaxia.
 - **Misiones de Circe** (`galaxia/circemision.ts`): el código calcula qué misiones son realistas ahora (cercanas,
-  medibles y con plazo), Circe elige una y la narra, y cada turno se comprueba si se ha cumplido.
+  medibles y con plazo), Circe elige una y la narra, y cada turno se comprueba si se ha cumplido. El menú va **por
+  prioridad** y solo con lo que los medios permiten: colonizar un mundo habitable a 1 salto (si hay nave colonia o
+  recursos para ella; el más habitable primero) > limpiar un nido pirata (si hay escuadras; antes si esconde un mundo
+  habitable) > acabar con una flota enemiga o pirata que la mejor flota puede vencer > saquear un convoy enemigo >
+  abastecer o conectar un sector > puesto de avanzada (con nave de construcción) > atalaya > explorar. Se le pasan las 5
+  mejores con su prioridad y se le pide la primera salvo razón de peso.
+- En el mapa galáctico, 🌱 marca los sistemas sin dueño con un mundo colonizable conocido (borde ámbar si hay piratas).
 
 ## 3.3 El Archivo Táctico (`archivo.ts`, `Expediente.tsx`)
 

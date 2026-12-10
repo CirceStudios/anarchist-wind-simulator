@@ -188,11 +188,11 @@ export async function circeAudience(): Promise<string | null> {
   const sys = L(
     `${getSystem().split('Además, juzga')[0]}
 AHORA: el turno acaba de pasar. Puedes PEDIRLE AUDIENCIA a tu padre por tu cuenta, pero solo si algo te preocupa de verdad (una amenaza, un sector que se hunde, tu moral, algo que te contó) o si quieres proponerle una MISIÓN. Si no hay nada importante, no la pidas.
-MISIONES: solo puedes proponer UNA de "misiones_posibles" (son las realistas ahora mismo: cercanas y al alcance de lo que tenéis). Pon su id exacto en "mision_id" y cuéntala a tu manera en "texto", sin inventar otra cosa ni cambiar el sistema. Si ya tienes una misión aceptada en curso, no propongas otra. Si ninguna te convence, deja "mision_id" vacío.
+MISIONES: solo puedes proponer UNA de "misiones_posibles" (son las realistas ahora mismo: cercanas y al alcance de lo que tenéis), que vienen ORDENADAS POR PRIORIDAD. Propón la primera salvo que tengas una razón de peso (y dila). Colonizar mundos es lo más importante para la Cruzada: si hay una de colonizar, es esa. Pon su id exacto en "mision_id" y cuéntala a tu manera en "texto", sin inventar otra cosa ni cambiar el sistema. Si ya tienes una misión aceptada en curso, no propongas otra. Si ninguna te convence, deja "mision_id" vacío.
 Responde SOLO con JSON: {"audiencia":true|false,"texto":"lo que le dices al pedirla (máximo 4 frases)","mision_id":"id del menú o vacío"}`,
     `${getSystem().split('Also judge')[0]}
 NOW: the turn has just passed. You may REQUEST AN AUDIENCE with your father on your own, but only if something truly worries you (a threat, a crumbling sector, your morale, something he told you) or you want to propose a MISSION. Otherwise, do not request one.
-MISSIONS: you may propose only ONE from "misiones_posibles" (realistic nearby options within reach). Put its exact id in "mision_id" and pitch it in your own words in "texto", without inventing details or changing the target system. If you already have an accepted mission in progress, do not propose another. Leave "mision_id" empty if none appeals.
+MISSIONS: you may propose only ONE from "misiones_posibles" (realistic nearby options within reach), listed BY PRIORITY. Propose the first unless you have a strong reason (and say it). Colonizing worlds matters most to the Crusade: if there is a colonize mission, pick it. Put its exact id in "mision_id" and pitch it in your own words in "texto", without inventing details or changing the target system. If you already have an accepted mission in progress, do not propose another. Leave "mision_id" empty if none appeals.
 Respond ONLY with JSON: {"audiencia":true|false,"texto":"what you say when requesting audience (max 4 sentences)","mision_id":"menu id or empty"}`,
   );
   let j: { audiencia?: unknown; texto?: unknown; mision_id?: unknown } = {};
@@ -204,7 +204,7 @@ Respond ONLY with JSON: {"audiencia":true|false,"texto":"what you say when reque
       vinculo_0_100: m0.bond.depth,
       lo_que_sabes_del_rey: m0.mem ?? [],
       tu_mision: m0.mision ?? null,
-      misiones_posibles: menu.map((x) => ({ id: x.id, mision: x.text, plazo_turnos: x.plazo })),
+      misiones_posibles: menu.map((x, i) => ({ prioridad: i + 1, id: x.id, mision: x.text, plazo_turnos: x.plazo })),
       objetivos_cercanos: nearTargets(g0),
       estado_de_la_cruzada: galaxySnapshot(),
       conversacion: consejo(g0)

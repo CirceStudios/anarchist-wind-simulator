@@ -46,6 +46,7 @@ import ComercioAliado from './ComercioAliado';
 import { CienciaPanel } from './CienciaPanel';
 import { caza, isHunting, RANGE as HUNT_RANGE, toggleHunt } from './galaxia/caza';
 import { EXP, ex as exS, expOf } from './galaxia/expediciones';
+import { colonizable } from './galaxia/circemision';
 import { allyName, allyOf, setAllyConvoy } from './galaxia/comercio';
 import { FleetWar, GuarnicionBox, SquadCards, TroopTray, YardTemplates } from './GuerraBits';
 import { ROLE_SIGN, UnitCard, UnitTray } from './UnitCards';
@@ -532,7 +533,9 @@ function GalaxyMap({
         const known = ex.has(s.id);
         const live = vis.has(s.id);
         const own = known ? (live ? ownerOf(g, s.id) : (g.known[s.id] ?? 'libre')) : 'libre';
-        const col = FAC_COLOR[own];
+        // una atalaya o un puesto avanzado en un sistema sin dueño: el punto también va en rojo (más apagado)
+        const outpost = own === 'libre' && (!!lg(g).watch[s.id] || !!lg(g).posts[s.id]);
+        const col = FAC_COLOR[outpost ? 'anarquia' : own];
         const r = (s.capital ? 9 : 6) * Math.max(0.55, k);
         const isSel = sel === s.id;
         if (!known) return <circle key={s.id} cx={s.x} cy={s.y} r={2.2 * Math.max(0.6, k)} fill="#94a3b8" opacity={0.18} />;
@@ -547,7 +550,7 @@ function GalaxyMap({
               cy={s.y}
               r={r}
               fill={col}
-              fillOpacity={own === 'libre' ? 0.45 : live ? 0.95 : 0.55}
+              fillOpacity={outpost ? 0.7 : own === 'libre' ? 0.45 : live ? 0.95 : 0.55}
               stroke={isSel ? '#fff' : '#070304'}
               strokeWidth={(isSel ? 2.5 : 1.2) * Math.max(0.6, k)}
             />
@@ -597,6 +600,27 @@ function GalaxyMap({
                   {icons}
                 </text>
               ) : null;
+            })()}
+            {(() => {
+              // 🌱 mundo colonizable conocido en un sistema sin dueño
+              const w = colonizable(g, s.id);
+              if (!w) return null;
+              const m = Math.max(0.6, k);
+              const gar = garrisonOf(g, s.id) > 0;
+              return (
+                <g transform={`translate(${s.x - r - 6 * m} ${s.y - r - 2 * m})`}>
+                  <title>
+                    {L(
+                      `🌱 Mundo colonizable en ${s.name}: ${w.name} (habitabilidad ${w.habit} %).${gar ? ' Primero hay que limpiar a los piratas.' : ' Lleva una nave colonia (a 1 salto de un sistema tuyo) y pulsa Colonizar.'}`,
+                      `🌱 Colonizable world in ${s.name}: ${w.name} (habitability ${w.habit}%).${gar ? ' Clear the pirates first.' : ' Bring a colony ship (1 jump from one of your systems) and press Colonize.'}`,
+                    )}
+                  </title>
+                  <circle r={6 * m} fill="#052e16" stroke={gar ? '#f59e0b' : '#4ade80'} strokeWidth={1 * k} />
+                  <text y={3 * m} fontSize={8 * m} textAnchor="middle">
+                    🌱
+                  </text>
+                </g>
+              );
             })()}
             {known && expOf(g, s.id) && !exS(g).done[s.id] && (
               <g style={{ pointerEvents: 'none' }}>
@@ -2510,7 +2534,7 @@ function Yard({ g, s, onFleet }: { g: GState; s: Sys; onFleet: (id: string, add?
               {SHIP_ORDER.map((c) => {
                 const d = SHIPS[c];
                 const why = shipBlock(g, s.id, c);
-                if (d.yard > lvl) return null;
+                const locked = d.yard > lvl; // se ve siempre: así sabes qué hay y qué astillero pide
                 return (
                   <button
                     key={c}
@@ -2520,7 +2544,8 @@ function Yard({ g, s, onFleet }: { g: GState; s: Sys; onFleet: (id: string, add?
                     className="flex items-center gap-1 rounded border py-0.5 pl-0.5 pr-1.5 text-[11px] hover:bg-white/10 disabled:opacity-35"
                     style={{ borderColor: KIND_INFO[d.kind].color + '66', color: KIND_INFO[d.kind].color }}
                   >
-                    <Foto dir="naves" k={c} sign={<span className="text-[12px]">{KIND_INFO[d.kind].sign}</span>} name={d.name} className="h-6 w-8" label={false} /> {d.name}
+                    <Foto dir="naves" k={c} sign={<span className="text-[12px]">{KIND_INFO[d.kind].sign}</span>} name={d.name} className={`h-6 w-8 ${locked ? 'grayscale' : ''}`} label={false} /> {d.name}
+                    {locked && <span className="text-[10px] text-slate-400">🔒 {L(`astillero ${d.yard}`, `yard ${d.yard}`)}</span>}
                   </button>
                 );
               })}
