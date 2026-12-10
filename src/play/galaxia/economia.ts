@@ -740,6 +740,11 @@ function advanceJobs(g: GState, notes: string[]) {
     const help = helpersFor(work.length, n - ship.length);
     work.forEach((j, i) => step(j, help[i]));
   }
+  finishJobs(g, done, notes);
+}
+/** Termina esas obras: el edificio queda levantado (o mejorado) y sale de la cola. */
+export function finishJobs(g: GState, done: Job[], notes: string[]) {
+  const gal = galaxy(g);
   for (const j of done) {
     const list = (eco(g).inst[key(j.sys, j.body)] ??= []);
     const cur = j.slot !== undefined ? list[j.slot] : undefined;

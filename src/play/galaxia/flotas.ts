@@ -1023,6 +1023,32 @@ function loseShips(f: Fleet, n: number, r: () => number): string[] {
 }
 
 /** Mueve todas las flotas, resuelve peligros y encuentros, avanza astilleros y convoyes. Devuelve notas. */
+/** Bota las naves terminadas de ese astillero (cada una sale como flota propia). */
+export function launchReady(g: GState, sys: string, notes: string[]) {
+  const y = fl(g).yards[sys];
+  if (!y) return;
+  const gal = galaxy(g);
+  for (const b of y.queue.filter((x) => x.left <= 0)) {
+    // cada nave botada sale sola, como flota propia: tú decides después a qué flota se une (Formar flota / unir)
+    const nf = newFleet(g, sys, { [b.cls]: 1 });
+    if (b.tpl) nf.tpl = { [b.cls]: b.tpl };
+    notes.push(
+      L(
+        `⚓ Botad${una(b.cls) === 'un' ? 'o' : 'a'} ${una(b.cls)} ${SHIPS[b.cls].name.toLowerCase()} en ${gal.byId[sys].name}: la flota ${nf.name} espera tus órdenes.`,
+        `⚓ Launched a ${SHIPS[b.cls].name.toLowerCase()} at ${gal.byId[sys].name}: fleet ${nf.name} awaits your orders.`,
+      ),
+    );
+    log(
+      g,
+      'flota',
+      L(
+        `⚓ Botad${una(b.cls) === 'un' ? 'o' : 'a'} ${una(b.cls)} ${SHIPS[b.cls].name.toLowerCase()} en ${gal.byId[sys].name}.`,
+        `⚓ Launched a ${SHIPS[b.cls].name.toLowerCase()} at ${gal.byId[sys].name}.`,
+      ),
+    );
+  }
+  y.queue = y.queue.filter((x) => x.left > 0);
+}
 export function fleetsTurn(g: GState): string[] {
   const notes: string[] = [];
   const s = fl(g);
@@ -1040,26 +1066,7 @@ export function fleetsTurn(g: GState): string[] {
   for (const [sys, y] of Object.entries(s.yards)) {
     if (ownerOf(g, sys) !== 'anarquia') continue;
     for (const b of y.queue.slice(0, y.lvl)) b.left -= 1; // una nave por grada; las demás esperan
-    for (const b of y.queue.filter((x) => x.left <= 0)) {
-      // cada nave botada sale sola, como flota propia: tú decides después a qué flota se une (Formar flota / unir)
-      const nf = newFleet(g, sys, { [b.cls]: 1 });
-      if (b.tpl) nf.tpl = { [b.cls]: b.tpl };
-      notes.push(
-        L(
-          `⚓ Botad${una(b.cls) === 'un' ? 'o' : 'a'} ${una(b.cls)} ${SHIPS[b.cls].name.toLowerCase()} en ${gal.byId[sys].name}: la flota ${nf.name} espera tus órdenes.`,
-          `⚓ Launched a ${SHIPS[b.cls].name.toLowerCase()} at ${gal.byId[sys].name}: fleet ${nf.name} awaits your orders.`,
-        ),
-      );
-      log(
-        g,
-        'flota',
-        L(
-          `⚓ Botad${una(b.cls) === 'un' ? 'o' : 'a'} ${una(b.cls)} ${SHIPS[b.cls].name.toLowerCase()} en ${gal.byId[sys].name}.`,
-          `⚓ Launched a ${SHIPS[b.cls].name.toLowerCase()} at ${gal.byId[sys].name}.`,
-        ),
-      );
-    }
-    y.queue = y.queue.filter((x) => x.left > 0);
+    launchReady(g, sys, notes);
   }
   // movimiento
   let alarm = 0;

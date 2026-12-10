@@ -14,11 +14,11 @@ import { getLang, L } from '../../i18n';
 import { lessMult } from './tecnologia';
 import { bagText, canPay, FAC_NAME, galaxy, GRES_INFO, gstate, log, mineSys, ownerOf, pay, save, type GRes, type GState } from './estado';
 import { ECO, x100 } from './escala';
-import { eco, INST, moralOf, network, type InstDef } from './economia';
-import { fl, PATROL_NAME, SHIPS, type ShipCls } from './flotas';
+import { buildersAt, eco, finishJobs, INST, jobHelpers, moralOf, network, type InstDef } from './economia';
+import { fl, launchReady, PATROL_NAME, SHIPS, type ShipCls } from './flotas';
 import { emp, researchSources } from './empireo';
 import { obras } from './obras';
-import { lg, piracy, suppression } from './logistica';
+import { finishWork, lg, piracy, suppression } from './logistica';
 import { dip, type Rival } from './diplomacia';
 import { talkedToLlama } from './llama';
 
@@ -379,10 +379,27 @@ export function pact(id: PactId): string {
   };
   if (id === 'guillotina') (research(60), (p.respect = Math.min(100, p.respect + 3)));
   if (id === 'armas') ((g.res.armas = (g.res.armas ?? 0) + 3000), (fl(g).troops += 2));
+  const extra: string[] = [];
   if (id === 'cimientos') {
-    for (const j of eco(g).queue ?? []) j.left = Math.max(1, j.left - 2);
-    for (const w of lg(g).works) w.left = Math.max(1, w.left - 2);
-    for (const y of Object.values(fl(g).yards)) for (const b of y.queue) b.left = Math.max(1, b.left - 2);
+    // las obras que están en marcha avanzan 2 turnos; las que llegan a cero se terminan en el acto
+    const q = eco(g).queue ?? [];
+    const run = new Set([...new Set(q.map((j) => j.sys))].flatMap((sys) => [...jobHelpers(g, sys).keys()]));
+    for (const j of run) j.left -= 2;
+    finishJobs(
+      g,
+      q.filter((j) => run.has(j) && j.left <= 0),
+      extra,
+    );
+    for (const w of [...lg(g).works]) {
+      if (!buildersAt(g, w.sys)) continue;
+      w.left -= 2;
+      if (w.left <= 0) finishWork(g, w, extra);
+    }
+    for (const [sys, y] of Object.entries(fl(g).yards)) {
+      if (ownerOf(g, sys) !== 'anarquia') continue;
+      for (const b of y.queue.slice(0, y.lvl)) b.left -= 2;
+      launchReady(g, sys, extra);
+    }
   }
   if (id === 'ofrenda') ((g.res.materia = (g.res.materia ?? 0) + 1500), research(40));
   const msg = L(
@@ -391,7 +408,7 @@ export function pact(id: PactId): string {
   );
   log(g, 'sistema', msg);
   save();
-  return msg;
+  return extra.length ? `${msg} ${extra.join(' ')}` : msg;
 }
 export function payDemand(id: string): string | null {
   const g = gstate();

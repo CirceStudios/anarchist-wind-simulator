@@ -364,6 +364,40 @@ export function logisticsSnapshot(g: GState) {
   };
 }
 
+/** Una obra con nave de construcción terminada: puesto de avanzada, puesto de investigación o atalaya. */
+export function finishWork(g: GState, w0: Work, notes: string[]) {
+  const s = lg(g);
+  const name = (id: string) => galaxy(g).byId[id].name;
+  for (const w of [w0]) {
+    s.works = s.works.filter((x) => x !== w);
+    if (w.kind === 'avanzada') {
+      if (ownerOf(g, w.sys) !== 'libre') {
+        notes.push(L(`🏗 El puesto de avanzada de ${name(w.sys)} se abandona: el sistema ya tiene dueño.`, `🏗 Outpost at ${name(w.sys)} abandoned: the system is already claimed.`));
+        continue;
+      }
+      g.owner[w.sys] = 'anarquia';
+      delete s.watch[w.sys];
+      // la nave de construcción deja lo que sobró de la obra: lo justo para las primeras estaciones mineras
+      const st = (eco(g).stock[w.sys] ??= {});
+      for (const [k, v] of Object.entries(OUTPOST_SEED)) st[k as GRes] = (st[k as GRes] ?? 0) + (v ?? 0);
+      refreshFog(g);
+      notes.push(
+        L(
+          `🏗 Puesto de avanzada levantado en ${name(w.sys)}: ya puedes poner estaciones mineras y centros disformes (con la nave de construcción). Para llevarte lo que saque, monta un convoy.`,
+          `🏗 Outpost raised at ${name(w.sys)}: you can now build mining stations and warp hubs (with a construction ship). Set up a convoy to haul its output.`,
+        ),
+      );
+      log(g, 'sistema', L(`🏗 Puesto de avanzada en ${name(w.sys)}.`, `🏗 Outpost built at ${name(w.sys)}.`));
+    } else if (w.kind === 'puesto') {
+      s.posts[w.sys] = { def: 0 };
+      notes.push(L(`🛰 Puesto de investigación avanzado listo en ${name(w.sys)}: +6 de conocimiento por turno. Fortifícalo: los piratas huelen los datos.`, `🛰 Advanced research post ready at ${name(w.sys)}: +6 lore per turn. Fortify it: pirates smell data.`));
+    } else {
+      s.watch[w.sys] = { hungry: 0 };
+      notes.push(L(`🗼 Atalaya levantada en ${name(w.sys)}: ves a 2 saltos. Su guarnición necesita ${bagText(WATCH_SUPPLY)} por turno.`, `🗼 Watchtower built at ${name(w.sys)}: grants 2-jump vision. Its garrison needs ${bagText(WATCH_SUPPLY)} per turn.`));
+    }
+  }
+}
+
 // ───────── fin de turno ─────────
 export function logisticsTurn(g: GState): string[] {
   const notes: string[] = [];
@@ -426,32 +460,7 @@ export function logisticsTurn(g: GState): string[] {
   for (const w of [...s.works]) {
     if (!buildersAt(g, w.sys)) continue;
     if (--w.left > 0) continue;
-    s.works = s.works.filter((x) => x !== w);
-    if (w.kind === 'avanzada') {
-      if (ownerOf(g, w.sys) !== 'libre') {
-        notes.push(L(`🏗 El puesto de avanzada de ${name(w.sys)} se abandona: el sistema ya tiene dueño.`, `🏗 Outpost at ${name(w.sys)} abandoned: the system is already claimed.`));
-        continue;
-      }
-      g.owner[w.sys] = 'anarquia';
-      delete s.watch[w.sys];
-      // la nave de construcción deja lo que sobró de la obra: lo justo para las primeras estaciones mineras
-      const st = (eco(g).stock[w.sys] ??= {});
-      for (const [k, v] of Object.entries(OUTPOST_SEED)) st[k as GRes] = (st[k as GRes] ?? 0) + (v ?? 0);
-      refreshFog(g);
-      notes.push(
-        L(
-          `🏗 Puesto de avanzada levantado en ${name(w.sys)}: ya puedes poner estaciones mineras y centros disformes (con la nave de construcción). Para llevarte lo que saque, monta un convoy.`,
-          `🏗 Outpost raised at ${name(w.sys)}: you can now build mining stations and warp hubs (with a construction ship). Set up a convoy to haul its output.`,
-        ),
-      );
-      log(g, 'sistema', L(`🏗 Puesto de avanzada en ${name(w.sys)}.`, `🏗 Outpost built at ${name(w.sys)}.`));
-    } else if (w.kind === 'puesto') {
-      s.posts[w.sys] = { def: 0 };
-      notes.push(L(`🛰 Puesto de investigación avanzado listo en ${name(w.sys)}: +6 de conocimiento por turno. Fortifícalo: los piratas huelen los datos.`, `🛰 Advanced research post ready at ${name(w.sys)}: +6 lore per turn. Fortify it: pirates smell data.`));
-    } else {
-      s.watch[w.sys] = { hungry: 0 };
-      notes.push(L(`🗼 Atalaya levantada en ${name(w.sys)}: ves a 2 saltos. Su guarnición necesita ${bagText(WATCH_SUPPLY)} por turno.`, `🗼 Watchtower built at ${name(w.sys)}: grants 2-jump vision. Its garrison needs ${bagText(WATCH_SUPPLY)} per turn.`));
-    }
+    finishWork(g, w, notes);
   }
   // atalayas: suministro y pérdida
   for (const [sys, w] of Object.entries(s.watch)) {
