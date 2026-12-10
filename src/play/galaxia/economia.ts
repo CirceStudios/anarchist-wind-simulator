@@ -363,11 +363,16 @@ for (const d of Object.values(INST)) {
 }
 export const maxLvl = (k: InstKind) => INST[k].max ?? 3;
 /** Huecos de construcción de un cuerpo según su tamaño. */
+export const INHOSPITO_SLOTS = 3;
+/** En un mundo inhóspito solo se levantan minas, extracción y ciencia (hasta que se terraforme). */
+export const inhospitoAllows = (b: Body, k: InstKind) => !inhospito(b) || INST[k].cat === 'extraccion' || INST[k].cat === 'ciencia';
 export function slotsOf(b: Body): number {
   if (b.kind === 'anomalia') return 2;
   if (b.kind === 'estacion') return 4;
   if (b.kind !== 'planeta') return 6; // asteroides y gigantes
-  // 6 en un mundo inhóspito; hasta 20 en un mundo grande y habitable
+  // un mundo inhóspito (habitabilidad < 35 %) solo admite 3 explotaciones hasta que se terraforme
+  if (inhospito(b)) return INHOSPITO_SLOTS;
+  // de 6 a 20 en un mundo habitable, según tamaño y habitabilidad
   const size = Math.max(0, Math.min(1, (b.size - 3) / 5));
   return Math.max(6, Math.min(20, 6 + Math.round(14 * size * Math.min(1, b.habit / 80))));
 }
@@ -618,6 +623,7 @@ export function buildBlock(g: GState, sys: string, b: Body, k: InstKind, slot?: 
   const d = INST[k];
   const why = d.can(b, { warp: warpSpot(g, sys, b) });
   if (why) return why;
+  if (slot === undefined && !inhospitoAllows(b, k)) return L('Mundo inhóspito: hasta que se terraforme solo admite minas, extracción e investigación.', 'Inhospitable world: until terraformed it only takes mines, extraction, and research.');
   const have = instOf(g, sys, b.id);
   const jobs = jobsAt(g, sys, b.id);
   if (d.urban && !have.some((i) => i.k === 'colonia') && !jobs.some((j) => j.k === 'colonia')) return L('Necesita una colonia en este mundo.', 'Requires a colony on this world.');
@@ -998,7 +1004,7 @@ export function colonize(sys: string): string | null {
 }
 
 /** Instalaciones que tendría sentido construir en un cuerpo (para la interfaz). */
-export const instOptions = (g: GState, sys: string, b: Body): InstKind[] => (Object.keys(INST) as InstKind[]).filter((k) => !INST[k].can(b, { warp: warpSpot(g, sys, b) }));
+export const instOptions = (g: GState, sys: string, b: Body): InstKind[] => (Object.keys(INST) as InstKind[]).filter((k) => !INST[k].can(b, { warp: warpSpot(g, sys, b) }) && inhospitoAllows(b, k));
 export const bodyLabel = (b: Body) => (b.type ? PLANET_TYPES[b.type].name : b.kind);
 export const resText = (b: Bag) =>
   Object.entries(b)
