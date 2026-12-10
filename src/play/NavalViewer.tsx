@@ -3,6 +3,7 @@
 // proyectil), las lanzas de energía, los cañones de riel, los torpedos (y los que derriba la defensa de punto), los
 // escudos que se levantan y caen, las lanchas de abordaje y las naves que cambian de bando. Se mira, no se controla:
 // las órdenes de combate se cambian para la próxima batalla.
+import { isTyping } from '../utils/typing';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { L, useLang } from '../i18n';
 import Foto, { useFoto } from './Foto';
@@ -80,6 +81,7 @@ function Radar({ rec, onClose, from, onAsalto }: { rec: NavalRecord; onClose: ()
   }, [play, speed, end]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
+      if (isTyping(e)) return;
       if (e.key === 'Escape') onClose();
       if (e.key === ' ') (e.preventDefault(), setPlay((p) => !p));
     };

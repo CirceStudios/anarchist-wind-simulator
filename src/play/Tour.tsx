@@ -1,6 +1,7 @@
 // 🔦 Tutorial con foco: oscurece toda la pantalla salvo el elemento que se explica (data-tour="…"), lo narra en voz
 // alta (Polly) y, si quieres, avanza solo cuando termina la frase. Cada paso puede preparar la pantalla antes
 // (abrir un desplegable, seleccionar un planeta…).
+import { isTyping } from '../utils/typing';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { L } from '../i18n';
 import { hush, setVoiceEnabled, speak, speaking, voiceAvailable, type VoiceRole } from './voice';
@@ -81,6 +82,7 @@ export default function Tour({ steps, voice, onClose }: { steps: TourStep[]; voi
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
+      if (isTyping(e)) return;
       if (e.key === 'Escape') onClose();
       if (e.key === 'ArrowRight') setI((n) => Math.min(steps.length - 1, n + 1));
       if (e.key === 'ArrowLeft') setI((n) => Math.max(0, n - 1));

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { isTyping } from '../utils/typing';
 import { officialObjectives, officialTerrain } from '../data/officialMaps';
 import { DeploymentMapType } from '../types/warhammer';
 import { BOARD_UNITS, Placement, Pos, Ring } from '../tutorial/scenes';
@@ -840,7 +841,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (tourOpen) return; // el Tour del Cogitador gestiona su propio teclado
+      if (tourOpen || isTyping(e)) return; // el Tour del Cogitador gestiona su propio teclado; y en un chat, se escribe
       if (inRoom && !((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z')) return; // la Sala tiene su teclado
       if (replayRef.current) {
         if (e.key === 'ArrowRight' || e.key === ' ') {
@@ -2850,6 +2851,7 @@ function useOverlayTimer(ms: number, onClose: () => void): [boolean, (v: boolean
   }, [leaving, onClose]);
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
+      if (isTyping(ev)) return;
       if (ev.key !== ' ' && ev.key !== 'Enter' && ev.key !== 'Escape' && ev.key !== 'ArrowRight') return;
       ev.preventDefault();
       ev.stopImmediatePropagation();

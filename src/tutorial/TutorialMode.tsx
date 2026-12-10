@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { isTyping } from '../utils/typing';
 import { ANARCHIST_WIND_UNITS, RENEGADE_STRATAGEMS } from '../data/anarchistWindArmy';
 import { L, useLang } from '../i18n';
 import * as sfx from '../play/sfx';
@@ -201,6 +202,7 @@ export default function TutorialMode({ onExit, onPlay }: Props) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (isTyping(e)) return;
       if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter') {
         e.preventDefault();
         next();

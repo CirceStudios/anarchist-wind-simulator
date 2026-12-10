@@ -1,6 +1,7 @@
 // 🎬 Intro de la Gran Cruzada: «No Throne Owns the Living» (discurso del Rey Anarquista, Suno · circe_studios) con
 // el vídeo del trono y cinco escenas en orden con el discurso. Fundidos, zoom lento (Ken Burns) y el discurso
 // entero subtitulado con su traducción. El reloj es el del audio: si se corta o se salta, todo va con él.
+import { isTyping } from '../utils/typing';
 import { useEffect, useRef, useState } from 'react';
 import { getLang, L, useLang } from '../i18n';
 import * as sfx from './sfx';
@@ -95,7 +96,7 @@ export default function IntroCruzada({ onDone }: { onDone: () => void }) {
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
-    const k = (e: KeyboardEvent) => (e.key === 'Escape' || e.key === 'Enter') && finish();
+    const k = (e: KeyboardEvent) => !isTyping(e) && (e.key === 'Escape' || e.key === 'Enter') && finish();
     window.addEventListener('keydown', k);
     return () => {
       cancelAnimationFrame(raf);
