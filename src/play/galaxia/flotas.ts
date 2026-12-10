@@ -18,7 +18,7 @@ import { atPeace, docsOf, fortBonus, laneEase, swarmMult } from './diplomacia';
 import { emp, alarmCut, alarmMult, cargoMult, foeLevel, navalBonus, shipCostMult, speedMult, threatDecay } from './empireo';
 import { lessMult, lockReason, unlocked } from './tecnologia';
 import { bagText, canPay, canPayAt, FAC_NAME, galaxy, GRES, lackAt, payAt, stockOf, log, ownerOf, pay, refreshFog, save, type GRes, type GState, gstate, GRES_INFO } from './estado';
-import { eco, hasColony, network, putAt, spareOf, wantOf } from './economia';
+import { eatsOf, eco, hasColony, network, ordersAt, putAt, spareOf, wantOf } from './economia';
 /** Amenaza máxima de una ruta por la que un convoy zarpa sin escolta. */
 export const SAFE_DANGER = 3;
 import { enemyFleet, epithet, MOD_MAX, MODS, navalRank, NAVAL_RANKS, NAVAL_XP, simulate, systemMap, type EnemyFac, type ModKind, type NavalRecord, type Orden, type Formacion, type Retirada, HULLS } from './naval';
@@ -1265,19 +1265,32 @@ export function fleetsTurn(g: GState): string[] {
             `📦 Convoy ${f.name} unloads ${bagText(got)} at ${gal.byId[here].name}.${lost ? ` ${fmt(lost)} lost: not enough silos.` : ''}`,
           ),
         );
-      // carga lo que aquí sobra y allí hace falta, repartiendo la bodega en proporción
+      const st = stockOf(g, here);
+      let room = cargoCap(f);
+      // 📦 primero, lo pedido para obras allí (entero si cabe; en Roca Negra puede tirar de la reserva, no de la comida)
+      const ord = ordersAt(g, there);
+      for (const k of GRES) {
+        const lack = Math.max(0, (ord[k] ?? 0) - (stockOf(g, there)[k] ?? 0));
+        if (!lack || room <= 0) continue;
+        const avail = here === gal.home ? Math.max(0, (st[k] ?? 0) - (eatsOf(g, here)[k] ?? 0) * 5) : spareOf(g, here, k);
+        const n = Math.floor(Math.min(lack, avail, room));
+        if (n <= 0) continue;
+        f.cargo[k] = (f.cargo[k] ?? 0) + n;
+        st[k] = (st[k] ?? 0) - n;
+        room -= n;
+      }
+      // después, lo que aquí sobra y allí hace falta, repartiendo el resto de la bodega en proporción
       const plan: Bag = {};
       for (const k of GRES) {
-        const n = Math.min(spareOf(g, here, k), Math.max(0, wantOf(g, there, k) - (stockOf(g, there)[k] ?? 0)));
+        const n = Math.min(spareOf(g, here, k), Math.max(0, wantOf(g, there, k) - (stockOf(g, there)[k] ?? 0) - (f.cargo[k] ?? 0)));
         if (n > 0) plan[k] = Math.floor(n);
       }
       const total = Object.values(plan).reduce((x, v) => x + (v ?? 0), 0);
-      const k_ = Math.min(1, cargoCap(f) / Math.max(1, total));
-      const st = stockOf(g, here);
+      const k_ = Math.min(1, Math.max(0, room) / Math.max(1, total));
       for (const [k, v] of Object.entries(plan)) {
         const n = Math.floor((v ?? 0) * k_);
         if (n <= 0) continue;
-        f.cargo[k as GRes] = n;
+        f.cargo[k as GRes] = (f.cargo[k as GRes] ?? 0) + n;
         st[k as GRes] = (st[k as GRes] ?? 0) - n;
       }
       f.path = pathFor(g, f, there) ?? [];

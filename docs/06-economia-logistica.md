@@ -50,6 +50,13 @@ propia y ampliable. Oro rico garantizado en el sector inicial.
 - Un sistema unido a Roca Negra por sistemas propios forma parte de la red interna. Los sectores con **relé**
   terminado vuelcan y reciben del almacén central sin convoy.
 - El oro es un tesoro común.
+- **Obras sin materiales (`galaxia/suministro.ts`):** en un sistema tuyo se puede encargar cualquier obra aunque el
+  almacén no tenga con qué pagarla. Entra en cola «📦 sin materiales» (`Job.wait`), sin pagar, y lo que cuesta pasa al
+  pedido del sector. Los convoyes cargan primero lo pedido para obras (Roca Negra tira de su reserva salvo 5 turnos de
+  consumo) y, en cuanto está en el almacén, la obra se paga y arranca sola (`fundJobs`). El recuadro «Obras esperando
+  materiales» dice qué falta, quién lo trae (relés, convoy, producción) y en cuántos turnos. Si ningún convoy atiende
+  el sector, avisa (también la asesora) y ofrece asignar un transporte libre como convoy Roca Negra ⇄ sector.
+  Cancelar una obra que esperaba materiales no devuelve nada (no se había pagado) y anula su pedido.
 - Alertas de agotamiento, pestaña de recursos del sector y colonias dependientes al empezar.
 
 ## 6.5 Logística y piratería (`galaxia/logistica.ts`, `LogisticaPanel.tsx`)

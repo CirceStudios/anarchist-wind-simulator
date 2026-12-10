@@ -49,6 +49,7 @@ import { Candado } from './Candado';
 import { bombardBlock, bombingAt, toggleBombard } from './galaxia/bombardeo';
 import { gateBlock, gateWait, warpJump, GATE_COOLDOWN } from './galaxia/puerta';
 import { colonyPending, colonyPlans, requestBlock, requestColony } from './galaxia/colonos';
+import { assignSupply, supplyPlan, supplyText, waitingAt } from './galaxia/suministro';
 import { caza, isHunting, RANGE as HUNT_RANGE, toggleHunt } from './galaxia/caza';
 import { EXP, ex as exS, expOf } from './galaxia/expediciones';
 import { bestTarget, colonizable, nearIds, resourceNeeds } from './galaxia/circemision';
@@ -230,6 +231,7 @@ import {
   jobStalled,
   jobPlace,
   jobWaiting,
+  queueOf,
   warpSpot,
   buildTurns,
   CAT_NAME,
@@ -247,7 +249,6 @@ import {
   instOptions,
   relayLinked,
   ordersAt,
-  requestBuild,
   cancelOrders,
   worksHere,
   WATCH_KINDS,
@@ -924,7 +925,7 @@ function GalaxyMap({
         const n = jobs.length + works.length + yq.length;
         if (!n) return null;
         const tip = [
-          ...jobs.map((j) => `${INST[j.k].sign} ${INST[j.k].name}${j.lvl > 1 ? ` ${L('nv', 'lv')} ${j.lvl}` : ''} · ${jobWaiting(g, j) ? L('en cola', 'queued') : jobStalled(g, j) ? L('⏸ sin nave', '⏸ no ship') : `${j.left} t`}`),
+          ...jobs.map((j) => `${INST[j.k].sign} ${INST[j.k].name}${j.lvl > 1 ? ` ${L('nv', 'lv')} ${j.lvl}` : ''} · ${j.wait ? L('📦 sin materiales', '📦 no materials') : jobWaiting(g, j) ? L('en cola', 'queued') : jobStalled(g, j) ? L('⏸ sin nave', '⏸ no ship') : `${j.left} t`}`),
           ...works.map((w) => `🏗 ${w.kind === 'avanzada' ? L('Puesto de avanzada', 'Outpost') : w.kind === 'puesto' ? L('Puesto de investigación', 'Research post') : L('Atalaya', 'Watchtower')} · ${w.left} t`),
           ...yq.map((b, i) => `⚓ ${SHIPS[b.cls].name} · ${i < (fl(g).yards[s.id]?.lvl ?? 1) ? `${b.left} t` : L('en cola', 'queued')}`),
         ].join('\n');
@@ -1250,6 +1251,10 @@ function SlotGrid({ g, s, b, have, setMsg }: { g: GState; s: Sys; b: Body; have:
     const r = build(s.id, b.id, k, slot);
     const ok = !r || r.startsWith('Encargado') || r.startsWith('Ordered');
     sfx.click(ok ? 'build' : 'deny');
+    const nu = queueOf(g).at(-1);
+    // 📦 sin materiales: qué falta, quién lo trae y cuándo (o que no hay convoy)
+    if (ok && nu?.wait && nu.sys === s.id && nu.body === b.id)
+      return (setMsg(L(`📦 Encargado: ${INST[k].name}, en espera de materiales. ${supplyText(g, s.id, waitingAt(g, s.id))}`, `📦 Ordered: ${INST[k].name}, awaiting materials. ${supplyText(g, s.id, waitingAt(g, s.id))}`)), setPick(false));
     setMsg(r ?? L(`⚒ Encargado: ${INST[k].name}. Mira la cola de obras arriba (⚒).`, `⚒ Ordered: ${INST[k].name}. Check the construction queue above (⚒).`));
     if (ok) setPick(false);
   };
@@ -1278,7 +1283,8 @@ function SlotGrid({ g, s, b, have, setMsg }: { g: GState; s: Sys; b: Body; have:
       <div className="grid grid-cols-4 gap-1">
         {have.map((i, idx) => {
           const job = jobs.find((j) => j.slot === idx);
-          const why = buildBlock(g, s.id, b, i.k, idx);
+          const why = buildBlock(g, s.id, b, i.k, idx, true); // sin materiales también se encarga (espera a que lleguen)
+          const lack = !why && !!buildBlock(g, s.id, b, i.k, idx);
           const d = INST[i.k];
           const prod = i.k === 'laboratorio' || d.research ? `+${(d.research ?? 2) * i.lvl} 🔮` : d.moral ? `+${d.moral * i.lvl} ${L('moral', 'morale')}` : resText(d.out(b, i.lvl));
           return (
@@ -1287,26 +1293,22 @@ function SlotGrid({ g, s, b, have, setMsg }: { g: GState; s: Sys; b: Body; have:
               <div className="truncate text-[9px] text-emerald-100">{d.name}</div>
               <div className="text-[9px] text-slate-400">{L('nv', 'lv')} {i.lvl}</div>
               {job ? (
-                <div className="text-[9px] text-amber-300">{jobWaiting(g, job) ? `🕒 ${L('en cola', 'queued')} #${jobPlace(g, job)}` : jobStalled(g, job) ? <span className="text-red-300">{L('⏸ sin nave', '⏸ no ship')}</span> : `⏳ ${job.left}t`}</div>
+                <div className="text-[9px] text-amber-300">{job.wait ? <span className="text-sky-300">{L('📦 sin materiales', '📦 no materials')}</span> : jobWaiting(g, job) ? `🕒 ${L('en cola', 'queued')} #${jobPlace(g, job)}` : jobStalled(g, job) ? <span className="text-red-300">{L('⏸ sin nave', '⏸ no ship')}</span> : `⏳ ${job.left}t`}</div>
               ) : i.lvl < maxLvl(i.k) ? (
                 <>
                   <button
                     disabled={!!why}
-                    title={why ?? L(`Mejorar a nivel ${i.lvl + 1}: ${bagText(levelCost(d, i.lvl + 1))}`, `Upgrade to level ${i.lvl + 1}: ${bagText(levelCost(d, i.lvl + 1))}`)}
+                    title={
+                      why ??
+                      L(`Mejorar a nivel ${i.lvl + 1}: ${bagText(levelCost(d, i.lvl + 1))}`, `Upgrade to level ${i.lvl + 1}: ${bagText(levelCost(d, i.lvl + 1))}`) +
+                        (lack ? `\n📦 ${supplyText(g, s.id, levelCost(d, i.lvl + 1))} ${L('Se encarga igual y espera en cola.', 'It is queued anyway and waits.')}` : '')
+                    }
                     onClick={() => order(i.k, idx)}
-                    className="mt-0.5 w-full rounded bg-emerald-800/60 text-[9px] hover:bg-emerald-700 disabled:opacity-30"
+                    className={`mt-0.5 w-full rounded text-[9px] disabled:opacity-30 ${lack ? 'border border-sky-600/50 bg-sky-900/40 text-sky-100 hover:bg-sky-800/60' : 'bg-emerald-800/60 hover:bg-emerald-700'}`}
                   >
                     ⬆ {i.lvl + 1}
+                    {lack ? ' 📦' : ''}
                   </button>
-                  {!!why && s.id !== galaxy(g).home && !buildBlock(g, s.id, b, i.k, idx, true) && (
-                    <button
-                      onClick={() => setMsg(requestBuild(s.id, b.id, i.k, idx) ?? L(`📦 Pedido por convoy: ${bagText(levelCost(d, i.lvl + 1))} para mejorar ${d.name}.`, `📦 Requested by convoy: ${bagText(levelCost(d, i.lvl + 1))} to upgrade ${d.name}.`))}
-                      title={L('Pedir por convoy los materiales de la mejora', 'Request upgrade materials by convoy')}
-                      className="mt-0.5 w-full rounded border border-sky-600/50 text-[9px] text-sky-200 hover:bg-sky-900/40"
-                    >
-                      📦 {L('pedir', 'request')}
-                    </button>
-                  )}
                 </>
               ) : (
                 <div className="text-[9px] text-emerald-400">{L('máx', 'max')}</div>
@@ -1325,7 +1327,7 @@ function SlotGrid({ g, s, b, have, setMsg }: { g: GState; s: Sys; b: Body; have:
           <div key={j.id} className="rounded border border-amber-600/50 bg-amber-950/30 p-1 text-center" title={L(`${INST[j.k].name}: en obras`, `${INST[j.k].name}: under construction`)}>
             <Foto dir="edificios" k={j.k} sign={<span className="text-[16px]">{INST[j.k].sign}</span>} name={INST[j.k].name} className="mx-auto h-9 w-full opacity-60" />
             <div className="truncate text-[9px] text-amber-100">{INST[j.k].name}</div>
-            <div className="text-[9px] text-amber-300">{jobWaiting(g, j) ? `🕒 ${L('en cola', 'queued')} #${jobPlace(g, j)}` : jobStalled(g, j) ? <span className="text-red-300">{L('⏸ sin nave', '⏸ no ship')}</span> : `⏳ ${j.left}/${j.total}t`}</div>
+            <div className="text-[9px] text-amber-300">{j.wait ? <span className="text-sky-300">{L('📦 sin materiales', '📦 no materials')}</span> : jobWaiting(g, j) ? `🕒 ${L('en cola', 'queued')} #${jobPlace(g, j)}` : jobStalled(g, j) ? <span className="text-red-300">{L('⏸ sin nave', '⏸ no ship')}</span> : `⏳ ${j.left}/${j.total}t`}</div>
           </div>
         ))}
         {Array.from({ length: free }, (_, i) => (
@@ -1351,39 +1353,21 @@ function SlotGrid({ g, s, b, have, setMsg }: { g: GState; s: Sys; b: Body; have:
                 <div className="text-[10px] text-slate-500">{CAT_NAME[cat]}</div>
                 <div className="flex flex-wrap gap-1">
                   {ks.map((k) => {
-                    const why = buildBlock(g, s.id, b, k);
+                    const why = buildBlock(g, s.id, b, k, undefined, true); // sin materiales también se encarga
+                    const lack = !why && !!buildBlock(g, s.id, b, k);
                     const d = INST[k];
-                    const canAsk = !!why && s.id !== galaxy(g).home && !buildBlock(g, s.id, b, k, undefined, true);
                     return (
                       <span key={k} className="flex items-center">
                         <button
                           disabled={!!why}
                           onClick={() => order(k)}
-                          title={`${d.text}\n${L('Coste', 'Cost')}: ${bagText(levelCost(d, 1))} · ${fmt(d.labor)} 👥 · ${buildTurns(g, s.id, 1)} ${L('turnos', 'turns')}${why ? `\n✗ ${why}` : ''}`}
-                          className="flex items-center gap-1 rounded border border-emerald-600/40 bg-emerald-950/40 py-0.5 pl-0.5 pr-1.5 text-[11px] text-emerald-100 hover:bg-emerald-900/60 disabled:opacity-35"
+                          title={`${d.text}\n${L('Coste', 'Cost')}: ${bagText(levelCost(d, 1))} · ${fmt(d.labor)} 👥 · ${buildTurns(g, s.id, 1)} ${L('turnos', 'turns')}${why ? `\n✗ ${why}` : ''}${lack ? `\n📦 ${supplyText(g, s.id, levelCost(d, 1))} ${L('Se encarga igual y espera en cola.', 'It is queued anyway and waits.')}` : ''}`}
+                          className={`flex items-center gap-1 rounded border py-0.5 pl-0.5 pr-1.5 text-[11px] disabled:opacity-35 ${lack ? 'border-sky-600/50 bg-sky-950/40 text-sky-100 hover:bg-sky-900/60' : 'border-emerald-600/40 bg-emerald-950/40 text-emerald-100 hover:bg-emerald-900/60'}`}
                         >
                           <Foto dir="edificios" k={k} sign={<span className="text-[12px]">{d.sign}</span>} name={d.name} className="h-6 w-6" label={false} /> {d.name}
+                          {lack && <span title={L('Faltan materiales: se encarga y espera a que lleguen', 'Missing materials: it is queued until they arrive')}>📦</span>}
                         </button>
                         <Candado k={`inst:${k}`} />
-                        {canAsk && (
-                          <button
-                            onClick={() => {
-                              const r = requestBuild(s.id, b.id, k);
-                              sfx.click(r ? 'deny' : 'build');
-                              setMsg(
-                                r ??
-                                  L(
-                                    `📦 Pedido: los convoyes de ${s.name} traerán ${bagText(levelCost(d, 1))} para ${d.name}. Cuando lleguen, encárgala.`,
-                                    `📦 Requested: convoys to ${s.name} will bring ${bagText(levelCost(d, 1))} for ${d.name}. Order it once delivered.`,
-                                  ),
-                              );
-                            }}
-                            title={L(`Faltan materiales aquí: pídelos por convoy (${bagText(levelCost(d, 1))})`, `Missing materials here: request them by convoy (${bagText(levelCost(d, 1))})`)}
-                            className="ml-0.5 rounded border border-sky-600/50 px-1 text-[11px] text-sky-200 hover:bg-sky-900/40"
-                          >
-                            📦
-                          </button>
-                        )}
                       </span>
                     );
                   })}
@@ -1588,7 +1572,7 @@ function ResourceBar({ g, onSys }: { g: GState; onSys: (id: string) => void }) {
                     </div>
                   </button>
                   <span className={`whitespace-nowrap font-mono text-[11px] ${n ? 'text-amber-200' : 'text-red-300'}`}>
-                    {w ? `🕒 ${L('en cola', 'queued')} #${jobPlace(g, j)}` : n ? L(`${j.left} turno${j.left > 1 ? 's' : ''}`, `${j.left} turn${j.left > 1 ? 's' : ''}`) : L('⏸ sin nave', '⏸ no ship')}
+                    {j.wait ? L('📦 sin materiales', '📦 no materials') : w ? `🕒 ${L('en cola', 'queued')} #${jobPlace(g, j)}` : n ? L(`${j.left} turno${j.left > 1 ? 's' : ''}`, `${j.left} turn${j.left > 1 ? 's' : ''}`) : L('⏸ sin nave', '⏸ no ship')}
                   </span>
                   {(jobHelpers(g, j.sys).get(j) ?? 0) > 0 && (
                     <span className="text-[11px] text-emerald-300" title={L('Naves de construcción sobrantes que ayudan: +50 % de avance cada una', 'Spare construction ships assisting: +50% progress each')}>
@@ -1838,6 +1822,7 @@ function SystemPanel({
             <div>🌀 {L('Corrupción', 'Corruption')}{bar(s.corruption, '#a855f7')}</div>
           </div>
           {pol(g).gov[s.id] && <GovBox g={g} sys={s.id} />}
+          {own === 'anarquia' && <SupplyBox g={g} s={s} />}
           {worksHere(g, s.id) && <SysEconomy g={g} s={s} />}
           {own === 'anarquia' && <SectorPolicies g={g} s={s} />}
           {own === 'anarquia' && <MegaPanel g={g} s={s} />}
@@ -1945,6 +1930,59 @@ function SystemPanel({
   );
 }
 
+/** 📦 Obras sin materiales en este sistema: qué falta, quién lo trae y en cuántos turnos; sin convoy, asignar un transporte libre. */
+function SupplyBox({ g, s }: { g: GState; s: Sys }) {
+  const [msg, setMsg] = useState('');
+  const [, bump] = useState(0);
+  const need = waitingAt(g, s.id);
+  if (!Object.keys(need).length && !msg) return null;
+  const jobs = queueOf(g).filter((j) => j.sys === s.id && j.wait);
+  const p = supplyPlan(g, s.id, need);
+  return (
+    <div className="space-y-1 rounded-lg border border-sky-700/50 bg-sky-950/25 p-1.5 text-[11px] text-sky-100">
+      <div className="text-[10px] font-bold uppercase tracking-wider text-sky-300">📦 {L('Obras esperando materiales', 'Builds awaiting materials')}</div>
+      {jobs.length > 0 && (
+        <div className="text-slate-300">
+          {jobs.map((j) => `${INST[j.k].sign} ${INST[j.k].name}${j.lvl > 1 ? ` ${L('nv', 'lv')} ${j.lvl}` : ''}`).join(' · ')}
+        </div>
+      )}
+      {Object.keys(p.miss).length ? (
+        <>
+          <div>
+            {L('Faltan', 'Missing')}: <b>{bagText(p.miss)}</b>
+          </div>
+          <div className={p.turns === null ? 'text-red-300' : 'text-sky-200'}>
+            {p.turns !== null ? L(`⏱ Llega en ~${p.turns} turno${p.turns === 1 ? '' : 's'}: `, `⏱ Arrives in ~${p.turns} turn${p.turns === 1 ? '' : 's'}: `) : '⛔ '}
+            {p.how}
+          </div>
+        </>
+      ) : (
+        <div className="text-emerald-300">{p.how}</div>
+      )}
+      {p.warn && <div className="text-amber-300">{p.warn}</div>}
+      {p.free.length > 0 && (
+        <div className="flex flex-wrap gap-1">
+          {p.free.slice(0, 4).map(({ f, turns }) => (
+            <button
+              key={f.id}
+              onClick={() => {
+                const err = assignSupply(f.id, s.id);
+                sfx.click(err ? 'deny' : 'build');
+                setMsg(err ? `⚠ ${err}` : L(`🚚 ${f.name} hace ahora de convoy Roca Negra ⇄ ${s.name}: carga en Roca Negra lo que falta y lo trae.`, `🚚 ${f.name} now runs a convoy Black Rock ⇄ ${s.name}: it loads what is missing and brings it.`));
+                bump((x) => x + 1);
+              }}
+              title={L('Convierte este transporte en convoy entre Roca Negra y este sector (llevará y traerá solo lo que sobra y lo que falta).', 'Turns this transport into a convoy between Black Rock and this sector (it hauls surpluses and shortages automatically).')}
+              className="rounded border border-sky-500/60 bg-sky-900/40 px-1.5 py-0.5 text-sky-100 hover:bg-sky-800/60"
+            >
+              🚚 {L('Asignar', 'Assign')} {f.name} <span className="text-sky-300/80">({galaxy(g).byId[f.at].name}{turns !== null ? ` · ~${turns} t` : ''})</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {msg && <div className="text-emerald-200">{msg}</div>}
+    </div>
+  );
+}
 function SysEconomy({ g, s }: { g: GState; s: Sys }) {
   const [tab, setTab] = useState<'prod' | 'alm'>('prod');
   const o = sysOutput(g, s);

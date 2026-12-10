@@ -5,12 +5,13 @@
 //   campaña (o si no has hecho el turbotutorial) es EXHAUSTIVA; después, solo habla cuando hay algo serio o cada
 //   pocos turnos, y en una o dos frases.
 // - PREGUNTAS: chat directo con ella, contestado por DeepSeek y narrado por Polly.
+import { supplyPlan, waitingAt } from './suministro';
 import { almaPrompt, aplicar, extraMsg, freshAlma, type Alma, type Tono } from '../alma/alma';
 import { COGITADORA } from '../alma/fichas';
 import { contextoRed, trasCharla } from '../alma/red';
 import { L } from '../../i18n';
 import { MEM_PROMPT, remember } from './vinculos';
-import { galaxy, galaxySnapshot, GRES_INFO, gstate, mineSys, ownerOf, save, visibleSet, type GState } from './estado';
+import { bagText, galaxy, galaxySnapshot, GRES_INFO, gstate, mineSys, ownerOf, save, visibleSet, type GState } from './estado';
 import { ECO, fmt } from './escala';
 import { buildersAt, jobStalled, queueOf, shortages } from './economia';
 import { lg, piracy } from './logistica';
@@ -382,6 +383,21 @@ export function alerts(g: GState): Alert[] {
         ),
         go: { kind: 'sys', id: sys },
       });
+  // 📦 obras esperando materiales que nadie trae
+  for (const sys of [...new Set(queueOf(g).filter((j) => j.wait).map((j) => j.sys))]) {
+    const p = supplyPlan(g, sys, waitingAt(g, sys));
+    if (p.turns !== null) continue;
+    out.push({
+      id: `material-${sys}`,
+      sev: 'urgente',
+      icon: '📦',
+      text: L(
+        `Las obras de ${name(sys)} esperan materiales (${bagText(p.miss)}) y nadie se los lleva. ${p.warn ?? ''}`,
+        `Works in ${name(sys)} await materials (${bagText(p.miss)}) and nobody is bringing them. ${p.warn ?? ''}`,
+      ),
+      go: { kind: 'sys', id: sys },
+    });
+  }
   if (econ.laborFree >= 6 * ECO)
     out.push({
       id: 'mano',

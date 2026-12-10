@@ -22,7 +22,7 @@ import { insurgenciaTurn } from './insurgencia';
 import { agentsTurn, intelSnapshot } from './agentes';
 import { rivalsTurn } from './rivales';
 import { allyEyes, dipSnapshot, dipTurn } from './diplomacia';
-import { economy, economyTurn, seedEconomy } from './economia';
+import { economy, economyTurn, fundJobs, seedEconomy } from './economia';
 import { fleetEyes, fleetsSnapshot, fleetsTurn, seedFleets } from './flotas';
 import { empireoTurn, empSnapshot, probeCostMult, probeTurns } from './empireo';
 import { generateGalaxy, other, type Fac, type Galaxy, type Lane, type LaneKind, type Sys } from './gen';
@@ -373,6 +373,7 @@ export function endTurn(): string[] {
   notes.push(...megaPreTurn(g));
   notes.push(...economyTurn(g));
   notes.push(...fleetsTurn(g));
+  fundJobs(g, notes); // 📦 lo que acaban de descargar los convoyes paga las obras que lo esperaban
   notes.push(...bombardTurn(g));
   notes.push(...colonosTurn(g));
   notes.push(...insurgenciaTurn(g));

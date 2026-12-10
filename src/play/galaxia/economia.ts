@@ -432,6 +432,7 @@ export interface Job {
   total: number;
   slot?: number; // mejora del edificio de ese hueco (sin hueco: edificio nuevo)
   acc?: number; // avance extra acumulado por la tecnología de construcción
+  wait?: Bag; // 📦 encargada sin materiales: lo que cuesta y aún no se ha pagado (los convoyes lo traen; al llegar, se paga y arranca)
 }
 export function eco(g: GState): Eco {
   const e = g as GState & { eco?: Eco };
@@ -589,7 +590,27 @@ export const needsShip = (g: GState, j: { sys: string; body: string }) => !hasOw
 /** ¿Está parada esta obra por falta de nave de construcción? Cada nave lleva una sola obra de un mundo sin colonia. */
 export const jobStalled = (g: GState, j: Job) => needsShip(g, j) && !jobWaiting(g, j) && !jobHelpers(g, j.sys).has(j);
 /** ¿Espera turno? Cada planeta (o cuerpo) levanta un solo edificio a la vez: el resto aguarda en cola. */
-export const jobWaiting = (g: GState, j: Job) => queueOf(g).find((x) => x.sys === j.sys && x.body === j.body) !== j;
+export const jobWaiting = (g: GState, j: Job) => !!j.wait || queueOf(g).find((x) => x.sys === j.sys && x.body === j.body && !x.wait) !== j;
+/** 📦 ¿Espera materiales? (encargada sin tenerlos en el almacén del sector) */
+export const jobNoMat = (j: Job) => !!j.wait;
+/** Suma (o resta, con k = −1) a lo pedido por convoy para las obras de un sector. */
+function addOrder(g: GState, sys: string, bag: Bag, k = 1) {
+  const o = ((eco(g).orders ??= {})[sys] ??= {});
+  for (const [r, v] of Object.entries(bag)) o[r as GRes] = Math.max(0, (o[r as GRes] ?? 0) + (v ?? 0) * k);
+  if (!Object.values(o).some((v) => v)) delete eco(g).orders![sys];
+}
+/** Las obras que esperaban materiales y ya los tienen en su almacén: se pagan y arrancan (por orden de cola). */
+export function fundJobs(g: GState, notes: string[]) {
+  const gal = galaxy(g);
+  for (const j of queueOf(g)) {
+    if (!j.wait || !canPayAt(g, j.sys, j.wait)) continue;
+    payAt(g, j.sys, j.wait);
+    if (j.sys !== gal.home) addOrder(g, j.sys, j.wait, -1);
+    delete j.wait;
+    const b = gal.byId[j.sys].bodies.find((x) => x.id === j.body);
+    notes.push(L(`📦 Ya están los materiales: empiezan las obras de ${INST[j.k].sign} ${INST[j.k].name} en ${b?.name ?? gal.byId[j.sys].name}.`, `📦 Materials are in: work begins on ${INST[j.k].sign} ${INST[j.k].name} at ${b?.name ?? gal.byId[j.sys].name}.`));
+  }
+}
 /** Puesto en la cola de su planeta (0 = en obras). */
 export const jobPlace = (g: GState, j: Job) =>
   queueOf(g)
@@ -679,28 +700,49 @@ export function buildBlock(g: GState, sys: string, b: Body, k: InstKind, slot?: 
   if (!canPayAt(g, sys, cost)) return lackAt(g, sys, cost);
   return null;
 }
+/** Lo que falta de un coste en el almacén de un sector (el oro, en el tesoro). */
+export function lackBag(g: GState, sys: string, cost: Bag): Bag {
+  const out: Bag = {};
+  for (const [k, v] of Object.entries(cost)) {
+    const have = (GLOBAL_RES.includes(k as GRes) ? g.res : stockOf(g, sys))[k as GRes] ?? 0;
+    if ((v ?? 0) > have) out[k as GRes] = Math.ceil((v ?? 0) - have);
+  }
+  return out;
+}
 /** Encarga una obra: se paga ya y la levantan las naves de construcción del sistema, turno a turno. */
 export function build(sys: string, bodyId: string, k: InstKind, slot?: number): string | null {
   const g = gstate();
   if (!g) return L('No hay cruzada.', 'No active crusade.');
   const b = galaxy(g).byId[sys].bodies.find((x) => x.id === bodyId)!;
-  const why = buildBlock(g, sys, b, k, slot);
+  const why = buildBlock(g, sys, b, k, slot, true); // sin materiales también se encarga: espera a que lleguen
   if (why) return why;
   const e = eco(g);
   const lvl = slot !== undefined ? instOf(g, sys, bodyId)[slot].lvl + 1 : 1;
-  payAt(g, sys, levelCost(INST[k], lvl));
-  // lo pedido por convoy para esta obra ya no hace falta
-  const o = eco(g).orders?.[sys];
-  if (o) {
-    for (const [r, v] of Object.entries(levelCost(INST[k], lvl))) o[r as GRes] = Math.max(0, (o[r as GRes] ?? 0) - (v ?? 0));
-    if (!Object.values(o).some((v) => v)) delete eco(g).orders![sys];
+  const cost = levelCost(INST[k], lvl);
+  // 📦 sin materiales en el almacén: entra en cola esperándolos (los convoyes los traen y, al llegar, se paga y arranca)
+  const short = !canPayAt(g, sys, cost);
+  if (short) {
+    if (sys !== galaxy(g).home) addOrder(g, sys, cost);
+  } else {
+    payAt(g, sys, cost);
+    // lo pedido por convoy para esta obra ya no hace falta
+    const o = eco(g).orders?.[sys];
+    if (o) {
+      for (const [r, v] of Object.entries(cost)) o[r as GRes] = Math.max(0, (o[r as GRes] ?? 0) - (v ?? 0));
+      if (!Object.values(o).some((v) => v)) delete eco(g).orders![sys];
+    }
   }
   e.labor -= INST[k].labor;
   const t = buildTurns(g, sys, lvl);
-  queueOf(g).push({ id: `j${(e.next = (e.next ?? 0) + 1)}`, sys, body: bodyId, k, lvl, left: t, total: t, ...(slot !== undefined ? { slot } : {}) });
-  log(g, 'sistema', L(`⚒ Encargado: ${INST[k].name}${lvl > 1 ? ` (nivel ${lvl})` : ''} en ${b.name}.`, `⚒ Ordered: ${INST[k].name}${lvl > 1 ? ` (level ${lvl})` : ''} on ${b.name}.`));
+  queueOf(g).push({ id: `j${(e.next = (e.next ?? 0) + 1)}`, sys, body: bodyId, k, lvl, left: t, total: t, ...(slot !== undefined ? { slot } : {}), ...(short ? { wait: cost } : {}) });
+  log(g, 'sistema', L(`⚒ Encargado: ${INST[k].name}${lvl > 1 ? ` (nivel ${lvl})` : ''} en ${b.name}${short ? ' (esperando materiales)' : ''}.`, `⚒ Ordered: ${INST[k].name}${lvl > 1 ? ` (level ${lvl})` : ''} on ${b.name}${short ? ' (awaiting materials)' : ''}.`));
   save();
   const nu = queueOf(g).at(-1)!;
+  if (short)
+    return L(
+      `Encargado en espera de materiales: faltan ${bagText(lackBag(g, sys, cost))} en el almacén de ${galaxy(g).byId[sys].name}. Cuando lleguen, se paga y empieza sola.`,
+      `Ordered, awaiting materials: ${bagText(lackBag(g, sys, cost))} missing at ${galaxy(g).byId[sys].name}. Once delivered, it is paid and starts on its own.`,
+    );
   if (needsShip(g, nu) && buildersAt(g, sys) && jobStalled(g, nu))
     return L(
       `Encargado, pero las naves de construcción de ${galaxy(g).byId[sys].name} ya están ocupadas (cada una levanta una sola obra en un mundo sin colonia): esta esperará a que una quede libre o llegue otra.`,
@@ -732,7 +774,10 @@ export function cancelJob(id: string) {
   if (!g) return;
   const j = queueOf(g).find((x) => x.id === id);
   if (!j) return;
-  payAt(g, j.sys, Object.fromEntries(Object.entries(levelCost(INST[j.k], j.lvl)).map(([k, v]) => [k, -Math.floor((v ?? 0) / 2)])));
+  // sin pagar aún (esperaba materiales): no hay nada que devolver; se anula el pedido
+  if (j.wait) {
+    if (j.sys !== galaxy(g).home) addOrder(g, j.sys, j.wait, -1);
+  } else payAt(g, j.sys, Object.fromEntries(Object.entries(levelCost(INST[j.k], j.lvl)).map(([k, v]) => [k, -Math.floor((v ?? 0) / 2)])));
   eco(g).labor += INST[j.k].labor;
   eco(g).queue = queueOf(g).filter((x) => x !== j);
   save();
@@ -757,6 +802,7 @@ export function jobHelpers(g: GState, sys: string): Map<Job, number> {
   return new Map(work.map((j, i) => [j, help[i]]));
 }
 function advanceJobs(g: GState, notes: string[]) {
+  fundJobs(g, notes);
   const gal = galaxy(g);
   const bySys: Record<string, Job[]> = {};
   for (const j of queueOf(g)) (bySys[j.sys] ??= []).push(j);
