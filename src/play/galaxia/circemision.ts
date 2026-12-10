@@ -5,7 +5,7 @@ import { galaxy, GRES_INFO, mineSys, ownerOf, type GRes, type GState, garrisonOf
 import { fl } from './flotas';
 import { lg } from './logistica';
 import { pol } from './politica';
-import { network, relayLinked, shortages } from './economia';
+import { hasColony, network, relayLinked, shortages } from './economia';
 import { other } from './gen';
 
 export type CMisKind = 'tomar' | 'limpiar' | 'explorar' | 'convoy' | 'atalaya' | 'naval' | 'abastecer';
@@ -82,7 +82,7 @@ export function missionMenu(g: GState): CMision[] {
   const net = network(g);
   const relays = relayLinked(g);
   for (const s of mineSys(g))
-    if (s.id !== gal.home && !net.has(s.id) && !relays.includes(s.id) && !fl(g).fleets.some((f) => f.convoy && (f.convoy.a === s.id || f.convoy.b === s.id)))
+    if (s.id !== gal.home && hasColony(g, s.id) && !net.has(s.id) && !relays.includes(s.id) && !fl(g).fleets.some((f) => f.convoy && (f.convoy.a === s.id || f.convoy.b === s.id)))
       out.push({
         id: `convoy:${s.id}`,
         kind: 'convoy',

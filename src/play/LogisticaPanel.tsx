@@ -22,7 +22,6 @@ import {
   WATCH_COST,
   OUTPOST_COST,
   OUTPOST_TURNS,
-  WATCH_SUPPLY,
   workBlock,
 } from './galaxia/logistica';
 
@@ -144,11 +143,7 @@ export default function LogisticaPanel({ g, s }: { g: GState; s: Sys }) {
       {watch && (
         <div className={watch.hungry ? 'text-amber-300' : ''}>
           <Foto dir="defensas" k="atalaya" sign="🗼" name={L('Atalaya', 'Watchtower')} className="mr-1 inline-flex h-8 w-8 align-middle" />{' '}
-          {L(`Atalaya: ve a 2 saltos · consume ${bagText(WATCH_SUPPLY)}/turno`, `Watchtower: sees 2 jumps · consumes ${bagText(WATCH_SUPPLY)}/turn`)}
-          {watch.hungry
-            ? L(` · ${watch.hungry} turno${watch.hungry > 1 ? 's' : ''} sin suministro (a los 4 deserta)`, ` · ${watch.hungry} turn${watch.hungry > 1 ? 's' : ''} unsupplied (abandons at 4)`)
-            : L(' · abastecida', ' · supplied')}
-          <div className="text-[11px] text-slate-400">{L('Se abastece sola si está junto a tu red; si no, mándale un convoy.', 'Supplied automatically if adjacent to your network; otherwise send a convoy.')}</div>
+          {L('Atalaya: ve a 2 saltos · se abastece sola', 'Watchtower: sees 2 jumps · self-sufficient')}
         </div>
       )}
       {work && (

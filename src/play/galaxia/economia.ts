@@ -506,6 +506,8 @@ const BUILD_STOCK = (g: GState, sys: string): Bag => (!worksHere(g, sys) ? {} : 
 export function wantOf(g: GState, sys: string, k: GRes): number {
   if (GLOBAL_RES.includes(k)) return 0;
   if (sys === galaxy(g).home) return capOf(g, sys);
+  // atalayas y puestos de avanzada no necesitan que les lleven nada (solo lo que pidas para una obra): solo las colonias
+  if (!hasColony(g, sys)) return Math.min(capOf(g, sys), ordersAt(g, sys)[k] ?? 0);
   return Math.min(capOf(g, sys), (eatsOf(g, sys)[k] ?? 0) * (RESERVE_TURNS + 2) + (BUILD_STOCK(g, sys)[k] ?? 0) + (ordersAt(g, sys)[k] ?? 0));
 }
 /** Materiales que un sector ha pedido por convoy para sus obras (se suman a lo que quiere tener). */

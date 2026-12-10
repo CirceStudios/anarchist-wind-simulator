@@ -42,7 +42,7 @@ export const WATCH_COST: Bag = x100({ ceramita: 15, armas: 5, alimentos: 10 });
 export const OUTPOST_COST: Bag = x100({ ceramita: 20, explosivos: 4, oro: 8 });
 export const OUTPOST_TURNS = 4;
 export const OUTPOST_SEED: Bag = x100({ ceramita: 10, explosivos: 2 });
-export const WATCH_SUPPLY: Bag = { alimentos: 30, armas: 10 }; // por turno (ya a escala)
+export const WATCH_SUPPLY: Bag = {}; // la guarnición de una atalaya se abastece sola: no hay que llevarle nada
 const DIG_TURNS = 4;
 const STUDY_TURNS = 3;
 const WORK_TURNS = 3;
@@ -393,7 +393,7 @@ export function finishWork(g: GState, w0: Work, notes: string[]) {
       notes.push(L(`🛰 Puesto de investigación avanzado listo en ${name(w.sys)}: +6 de conocimiento por turno. Fortifícalo: los piratas huelen los datos.`, `🛰 Advanced research post ready at ${name(w.sys)}: +6 lore per turn. Fortify it: pirates smell data.`));
     } else {
       s.watch[w.sys] = { hungry: 0 };
-      notes.push(L(`🗼 Atalaya levantada en ${name(w.sys)}: ves a 2 saltos. Su guarnición necesita ${bagText(WATCH_SUPPLY)} por turno.`, `🗼 Watchtower built at ${name(w.sys)}: grants 2-jump vision. Its garrison needs ${bagText(WATCH_SUPPLY)} per turn.`));
+      notes.push(L(`🗼 Atalaya levantada en ${name(w.sys)}: ves a 2 saltos. Su guarnición se abastece sola.`, `🗼 Watchtower built at ${name(w.sys)}: grants 2-jump vision. Its garrison is self-sufficient.`));
     }
   }
 }
@@ -513,7 +513,6 @@ export function logisticsTurn(g: GState): string[] {
       if (s.watch[sys] && ownerOf(g, sys) !== 'anarquia') {
         const st = (s.store[sys] ??= {});
         for (const k of Object.keys(st) as GRes[]) st[k] = Math.floor((st[k] ?? 0) / 2);
-        s.watch[sys].hungry += 1;
         notes.push(L(`☠ Piratas saquean los almacenes de la atalaya de ${name(sys)}.`, `☠ Pirates loot the watchtower stores at ${name(sys)}.`));
         continue;
       }
