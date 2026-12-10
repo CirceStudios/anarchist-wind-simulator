@@ -3,7 +3,7 @@
 // y, al llegar, funda la colonia en ese planeta (colonize) en cuanto haya mano de obra y suministros.
 import { L } from '../../i18n';
 import { galaxy, gstate, ownerOf, save, type GState } from './estado';
-import { colonize, colonizeBlock, habitable, isSurveyed } from './economia';
+import { colonize, colonizeBlock, colonyOpen, habitable, isSurveyed, outpostUpgrade } from './economia';
 import { etaTurns, fl, pathFor, shipBlock, shipTurns, orderShip, type Fleet } from './flotas';
 import type { Body } from './gen';
 
@@ -49,9 +49,9 @@ export function colonyPlans(g: GState, sys: string): { yard: string; build: numb
 export function requestBlock(g: GState, sys: string, b: Body): string | null {
   const gal = galaxy(g);
   if (b.kind !== 'planeta' || !habitable(b)) return L('Solo en mundos habitables.', 'Only on habitable worlds.');
-  if (ownerOf(g, sys) !== 'libre') return L('Solo en sistemas sin dueño.', 'Only in unclaimed systems.');
+  if (!colonyOpen(g, sys)) return L('Solo en sistemas sin dueño o en puestos de avanzada tuyos sin colonia.', 'Only in unclaimed systems or your outposts without a colony.');
   if (!isSurveyed(g, sys)) return L('Sondéalo antes con una sonda o una nave científica.', 'Survey it first with a probe or science ship.');
-  if (!gal.adj[sys].some((l) => l.kind !== 'salto' && ownerOf(g, other(l, sys)) === 'anarquia')) return L('Tiene que estar a un salto de un sistema tuyo.', 'Must be 1 jump from one of your systems.');
+  if (!outpostUpgrade(g, sys) && !gal.adj[sys].some((l) => l.kind !== 'salto' && ownerOf(g, other(l, sys)) === 'anarquia')) return L('Tiene que estar a un salto de un sistema tuyo.', 'Must be 1 jump from one of your systems.');
   if (colonyPending(g, sys)) return L('Ya hay colonos en camino a este sistema.', 'Settlers are already on their way here.');
   const plans = colonyPlans(g, sys);
   if (!plans.length) return L('Ningún astillero tuyo tiene ruta hasta aquí.', 'None of your shipyards has a route here.');
@@ -95,7 +95,7 @@ export function colonosTurn(g: GState): string[] {
       continue;
     }
     const body = gal.byId[c.sys]?.bodies.find((x) => x.id === c.body);
-    if (ownerOf(g, c.sys) !== 'libre') {
+    if (!colonyOpen(g, c.sys)) {
       f.colon = undefined;
       f.wait = undefined;
       notes.push(L(`🌱 ${gal.byId[c.sys].name} ya tiene dueño: los colonos de ${f.name} esperan tus órdenes.`, `🌱 ${gal.byId[c.sys].name} is already claimed: ${f.name}'s settlers await orders.`));

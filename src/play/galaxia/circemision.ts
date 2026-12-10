@@ -6,7 +6,7 @@ import { armada, fl } from './flotas';
 import { atPeace } from './diplomacia';
 import { lg } from './logistica';
 import { pol } from './politica';
-import { colonizeCost, colonizeLabor, eco, economy, habitable, hasColony, isSurveyed, network, relayLinked, shortages, warpRaw } from './economia';
+import { colonizeCost, colonizeLabor, colonyOpen, eco, economy, habitable, hasColony, isSurveyed, network, relayLinked, shortages, warpRaw } from './economia';
 import { canPay, probeCost } from './estado';
 import { ECO, fmt } from './escala';
 import { other } from './gen';
@@ -59,7 +59,7 @@ function means(g: GState) {
 const hostile = (fac: string, g: GState) => fac === 'piratas' || fac === 'libre' || !atPeace(fac, g);
 /** Un mundo colonizable conocido en el sistema (el más habitable). */
 export function colonizable(g: GState, id: string) {
-  if (ownerOf(g, id) !== 'libre' || !g.explored.includes(id)) return undefined;
+  if (!colonyOpen(g, id) || !g.explored.includes(id)) return undefined;
   return galaxy(g)
     .byId[id].bodies.filter(habitable)
     .sort((a, b) => b.habit - a.habit)[0];
@@ -257,6 +257,24 @@ export function missionMenu(g: GState): CMision[] {
         text: L(`Levantar una atalaya en ${name(id)} para vigilar la frontera`, `Build a watchtower in ${name(id)} to guard the frontier`),
         plazo: 8,
       });
+  }
+  // 1c · ascender a colonia un puesto de avanzada propio con mundo habitable (conserva sus estaciones)
+  for (const s of mineSys(g)) {
+    const world = s.id !== gal.home && !hasColony(g, s.id) ? colonizable(g, s.id) : undefined;
+    if (!world || !isSurveyed(g, s.id) || !(m.colonyShip || m.afford)) continue;
+    const val = sysValue(g, s.id, needs);
+    out.push({
+      id: `colonizar:${s.id}`,
+      kind: 'colonizar',
+      target: s.id,
+      prio: 0.9 - Math.min(0.9, val.v / 100),
+      d: 0,
+      text: L(
+        `Colonizar ${world.name} en nuestro puesto de avanzada de ${name(s.id)} (${val.why})${m.colonyShip ? '' : ': hay que construir una nave colonia'}`,
+        `Colonize ${world.name} at our outpost in ${name(s.id)} (${val.why})${m.colonyShip ? '' : ': a colony ship must be built'}`,
+      ),
+      plazo: m.colonyShip ? 8 : 12,
+    });
   }
   // 3 · acabar con una flota enemiga que podamos vencer · 4 · saquear un convoy enemigo
   for (const p of fl(g).patrols) {

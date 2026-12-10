@@ -987,13 +987,18 @@ export function economyTurn(g: GState): string[] {
 /** Una flota parada en el sistema con al menos una nave colonia. */
 export const colonyShipAt = (g: GState, sys: string) =>
   (g as GState & { fl?: { fleets: { at: string; prog: number; ships: Record<string, number | undefined> }[] } }).fl?.fleets.find((f) => f.at === sys && !f.prog && (f.ships.colonia ?? 0) > 0);
+/** ¿Admite una colonia por su dueño? Sin dueño, o tuyo sin colonia (puesto de avanzada o enclave minero: la colonia lo asciende). */
+export const colonyOpen = (g: GState, sys: string) => ownerOf(g, sys) === 'libre' || (ownerOf(g, sys) === 'anarquia' && !hasColony(g, sys));
+/** ¿Es un sistema tuyo sin colonia (puesto de avanzada) que se puede ascender a colonia? */
+export const outpostUpgrade = (g: GState, sys: string) => ownerOf(g, sys) === 'anarquia' && !hasColony(g, sys);
 export function colonizeBlock(g: GState, sys: string): string | null {
   const gal = galaxy(g);
-  if (ownerOf(g, sys) !== 'libre') return L('Solo sistemas sin dueño.', 'Only unclaimed systems.');
-  if (!gal.adj[sys].some((l) => l.kind !== 'salto' && ownerOf(g, other(l, sys)) === 'anarquia')) return L('Tiene que estar a un salto de un sistema tuyo.', 'Must be 1 jump away from one of your systems.');
+  if (!colonyOpen(g, sys)) return L('Solo sistemas sin dueño o puestos de avanzada tuyos sin colonia.', 'Only unclaimed systems or your outposts without a colony.');
+  const own = outpostUpgrade(g, sys);
+  if (!own && !gal.adj[sys].some((l) => l.kind !== 'salto' && ownerOf(g, other(l, sys)) === 'anarquia')) return L('Tiene que estar a un salto de un sistema tuyo.', 'Must be 1 jump away from one of your systems.');
   if (!isSurveyed(g, sys)) return L('Sin prospectar: manda antes una sonda o una nave científica para saber si hay un mundo habitable.', 'Unsurveyed: send a probe or science ship first to check for a habitable world.');
   if (!gal.byId[sys].bodies.some(habitable)) return L('No hay ningún mundo habitable: para explotarlo, levanta un puesto de avanzada con una nave de construcción.', 'No habitable world: raise an outpost with a construction ship to exploit it.');
-  if (garrisonOf(g, sys) > 0) return L('Hay piratas en el sistema: habrá que limpiarlo por las armas (fase E).', 'Pirates are in the system: clear them by force first.');
+  if (!own && garrisonOf(g, sys) > 0) return L('Hay piratas en el sistema: habrá que limpiarlo por las armas (fase E).', 'Pirates are in the system: clear them by force first.');
   if (!colonyShipAt(g, sys)) return L('Necesitas una nave colonia parada en este sistema (se construye en el astillero).', 'Requires a colony ship stationed here (built at a shipyard).');
   if (eco(g).labor < colonizeLabor(g)) return L(`Necesitas ${fmt(colonizeLabor(g))} de mano de obra libre.`, `Need ${fmt(colonizeLabor(g))} free labor.`);
   if (!canPay(g, colonizeCost(g))) return L(`Necesitas ${bagText(colonizeCost(g))}.`, `Need ${bagText(colonizeCost(g))}.`);
@@ -1011,6 +1016,7 @@ export function colonize(sys: string, bodyId?: string): string | null {
   ship.ships.colonia = (ship.ships.colonia ?? 0) - 1;
   if (!ship.ships.colonia) delete ship.ships.colonia;
   eco(g).labor -= lab;
+  const upgrade = outpostUpgrade(g, sys); // un puesto de avanzada tuyo: la colonia lo asciende y conserva sus estaciones
   g.owner[sys] = 'anarquia';
   refreshFog(g);
   // la nave colonia funda la colonia en el mundo más habitable; si no hay ninguno, queda como enclave minero
@@ -1026,7 +1032,12 @@ export function colonize(sys: string, bodyId?: string): string | null {
   log(
     g,
     'sistema',
-    best
+    best && upgrade
+      ? L(
+          `⚑ Expedición colonial: colonia fundada en ${best.name}; el puesto de avanzada de ${galaxy(g).byId[sys].name} pasa a ser una colonia y conserva sus estaciones.`,
+          `⚑ Colonial expedition: colony founded on ${best.name}; the outpost at ${galaxy(g).byId[sys].name} becomes a colony and keeps its stations.`,
+        )
+      : best
       ? L(
           `⚑ Expedición colonial: colonia fundada en ${best.name}; ${galaxy(g).byId[sys].name} es ahora un sistema libre.`,
           `⚑ Colonial expedition: colony founded on ${best.name}; ${galaxy(g).byId[sys].name} is now a free system.`,

@@ -234,6 +234,8 @@ import {
   CAT_NAME,
   colonize,
   colonizeBlock,
+  colonyOpen,
+  outpostUpgrade,
   colonizeCost,
   colonizeLabor,
   demolish,
@@ -1226,7 +1228,7 @@ function BodyCard({ g, s, b }: { g: GState; s: Sys; b: Body }) {
           )}
         </div>
       )}
-      {b.kind === 'planeta' && habitable(b) && ownerOf(g, s.id) === 'libre' && isSurveyed(g, s.id) && <PedirColonia g={g} s={s} b={b} setMsg={setMsg} />}
+      {b.kind === 'planeta' && habitable(b) && colonyOpen(g, s.id) && isSurveyed(g, s.id) && <PedirColonia g={g} s={s} b={b} setMsg={setMsg} />}
       {mine && <SlotGrid g={g} s={s} b={b} have={have} setMsg={setMsg} />}
       {msg && <div className="text-[11px] text-emerald-200">{msg}</div>}
     </div>
@@ -1871,14 +1873,14 @@ function SystemPanel({
           </div>
         </>
       )}
-      {live && own === 'libre' && (
+      {live && (own === 'libre' || (outpostUpgrade(g, s.id) && s.bodies.some(habitable))) && (
         <button
           disabled={!!colonizeBlock(g, s.id)}
           title={colonizeBlock(g, s.id) ?? ''}
           onClick={() => setMsg(colonize(s.id) ?? L('La expedición colonial planta la bandera negra.', 'The colony expedition plants the black banner.'))}
           className="w-full rounded-lg border border-red-500/50 bg-red-950/40 px-3 py-1.5 text-[12px] font-bold text-red-200 hover:bg-red-900/60 disabled:opacity-40"
         >
-          ⚑ {L('Expedición colonial', 'Colony expedition')} ({bagText(colonizeCost(g))}, {fmt(colonizeLabor(g))} 👥)
+          ⚑ {own === 'libre' ? L('Expedición colonial', 'Colony expedition') : L('Colonizar el puesto de avanzada', 'Colonize the outpost')} ({bagText(colonizeCost(g))}, {fmt(colonizeLabor(g))} 👥)
           {colonizeBlock(g, s.id) && <div className="text-[10px] font-normal text-slate-400">{colonizeBlock(g, s.id)}</div>}
         </button>
       )}
