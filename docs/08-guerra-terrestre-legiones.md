@@ -21,7 +21,8 @@
 ## 8.3 Batallas de la Cruzada (`galaxia/batallas.ts`)
 
 - **Asalto planetario:** una flota con escuadras en un sistema con guarnición (y la órbita dominada si hay defensas
-  orbitales) desembarca. Si ganas, el sistema es tuyo.
+  orbitales) desembarca. Si ganas un sistema de otra facción, es tuyo. Si limpias un **nido pirata** (sistema libre con
+  guarnición), queda libre y sin guarnición: hay que levantar un puesto de avanzada o colonizarlo para hacerlo tuyo.
 - **Abordaje:** ver capítulo 7.
 - Fuerza del defensor: `assaultForce = garrisonOf + legionGarrison` (incluye legiones rivales acuarteladas).
 - Modo a elegir: jugar, 2 contra 2 con Circe, película o al instante. `BattleConfig.crusade` lleva la etiqueta y el

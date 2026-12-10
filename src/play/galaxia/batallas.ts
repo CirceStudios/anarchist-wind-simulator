@@ -312,8 +312,12 @@ function cfgOf(g: GState, pend: Pending): Partial<BattleConfig> {
       )
     : pend.kind === 'asalto'
       ? L(
-          `Asalto planetario a ${galaxy(g).byId[pend.sys].name}: aniquilad la guarnición o dominad los objetivos. Si ganamos, el sistema es nuestro.`,
-          `Planetary assault on ${galaxy(g).byId[pend.sys].name}: wipe out the garrison or hold the objectives. If we win, the system is ours.`,
+          ownerOf(g, pend.sys) === 'libre'
+            ? `Asalto al nido pirata de ${galaxy(g).byId[pend.sys].name}: aniquilad la guarnición o dominad los objetivos. Si ganamos, el sistema queda limpio para levantar un puesto o una colonia.`
+            : `Asalto planetario a ${galaxy(g).byId[pend.sys].name}: aniquilad la guarnición o dominad los objetivos. Si ganamos, el sistema es nuestro.`,
+          ownerOf(g, pend.sys) === 'libre'
+            ? `Assault on the pirate nest at ${galaxy(g).byId[pend.sys].name}: wipe out the garrison or hold the objectives. If we win, the system is clear to raise an outpost or a colony.`
+            : `Planetary assault on ${galaxy(g).byId[pend.sys].name}: wipe out the garrison or hold the objectives. If we win, the system is ours.`,
         )
       : L(
           `Abordaje a ${p ? PATROL_NAME[p.fac].toLowerCase() : 'la nave'}: tomad el puente. Si ganamos, la nave es nuestra.`,
@@ -364,13 +368,21 @@ function apply(g: GState, pend: Pending, won: boolean, draw: boolean): string[] 
     if (won) {
       const wasCapital = gal.byId[pend.sys].capital;
       const before = ownerOf(g, pend.sys);
-      g.owner[pend.sys] = 'anarquia';
       g.garrison[pend.sys] = 0;
-      refreshFog(g);
-      if (before !== 'libre') g.threat += wasCapital ? 15 : 5;
-      notes.push(L(`⚑ ¡${where} es libre! La bandera negra ondea sobre la guarnición caída.`, `⚑ ${where} is free! The black banner flies over the fallen garrison.`));
-      if (wasCapital) notes.push(L('👑 Has tomado una capital: toda la galaxia lo sabe. La Amenaza se dispara.', '👑 You have taken a capital: the entire galaxy knows. Threat spikes.'));
-      log(g, 'sistema', L(`⚑ Asalto victorioso: ${where} pasa a The Anarchist Wind.`, `⚑ Victorious assault: ${where} falls to The Anarchist Wind.`));
+      if (before === 'libre') {
+        // un nido pirata limpio no es un sector: queda libre para un puesto de avanzada o una colonia
+        if (!g.explored.includes(pend.sys)) g.explored.push(pend.sys);
+        refreshFog(g);
+        notes.push(L(`☠ ¡El nido pirata de ${where} ha caído! El sistema queda limpio: levanta un puesto de avanzada o colonízalo para hacerlo tuyo.`, `☠ The pirate nest at ${where} has fallen! The system is clear: raise an outpost or colonize it to make it yours.`));
+        log(g, 'sistema', L(`☠ Nido pirata de ${where} limpiado.`, `☠ Pirate nest at ${where} cleared.`));
+      } else {
+        g.owner[pend.sys] = 'anarquia';
+        refreshFog(g);
+        g.threat += wasCapital ? 15 : 5;
+        notes.push(L(`⚑ ¡${where} es libre! La bandera negra ondea sobre la guarnición caída.`, `⚑ ${where} is free! The black banner flies over the fallen garrison.`));
+        if (wasCapital) notes.push(L('👑 Has tomado una capital: toda la galaxia lo sabe. La Amenaza se dispara.', '👑 You have taken a capital: the entire galaxy knows. Threat spikes.'));
+        log(g, 'sistema', L(`⚑ Asalto victorioso: ${where} pasa a The Anarchist Wind.`, `⚑ Victorious assault: ${where} falls to The Anarchist Wind.`));
+      }
     } else {
       if (f) f.troops = Math.floor(f.troops / 2);
       if (!draw) g.garrison[pend.sys] = Math.max(1, garrisonOf(g, pend.sys) - 1);
