@@ -15,6 +15,7 @@ import { logisticsSnapshot, logisticsTurn, watchEyes } from './logistica';
 import { llamaSnapshot, llamaSystems, llamaTurn, seedLlama } from './llama';
 import { asesorTurn } from './asesor';
 import { expTurn } from './expediciones';
+import { cazaPreTurn } from './caza';
 import { agentsTurn, intelSnapshot } from './agentes';
 import { rivalsTurn } from './rivales';
 import { allyEyes, dipSnapshot, dipTurn } from './diplomacia';
@@ -365,6 +366,7 @@ export function endTurn(): string[] {
   const g = gstate();
   if (!g) return [];
   const notes: string[] = [];
+  notes.push(...cazaPreTurn(g));
   notes.push(...megaPreTurn(g));
   notes.push(...economyTurn(g));
   notes.push(...fleetsTurn(g));

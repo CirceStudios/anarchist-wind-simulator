@@ -44,6 +44,7 @@ import { CIRCE } from './alma/fichas';
 import InformeSituacion from './InformeSituacion';
 import ComercioAliado from './ComercioAliado';
 import { CienciaPanel } from './CienciaPanel';
+import { caza, isHunting, RANGE as HUNT_RANGE, toggleHunt } from './galaxia/caza';
 import { EXP, ex as exS, expOf } from './galaxia/expediciones';
 import { allyName, allyOf, setAllyConvoy } from './galaxia/comercio';
 import { FleetWar, GuarnicionBox, SquadCards, TroopTray, YardTemplates } from './GuerraBits';
@@ -2778,6 +2779,27 @@ function FleetPanel({
         }}
       />
       <FleetPirate g={g} f={f} />
+      {armada(f) > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-red-700/40 bg-red-950/20 p-1.5 text-[12px]">
+          <button
+            onClick={() => {
+              const err = toggleHunt(f.id);
+              setMsg(err ?? (isHunting(g, f.id) ? L(`☠ ${f.name} patrulla tu imperio y hasta ${HUNT_RANGE} saltos fuera: va a por los piratas que pueda vencer y vuelve a su base.`, `☠ ${f.name} patrols your empire and up to ${HUNT_RANGE} jumps beyond: it goes after pirates it can beat and returns to base.`) : L('Caza de piratas desactivada.', 'Pirate hunt disabled.')));
+              bumpP((x) => x + 1);
+            }}
+            className={`rounded border px-2 py-0.5 font-bold ${isHunting(g, f.id) ? 'border-red-400/70 bg-red-800/50 text-red-50' : 'border-red-600/50 text-red-200 hover:bg-red-900/40'}`}
+            title={L(`Seek and destroy: busca sola naves piratas (de fuerza no mayor que su Armada, ${armada(f)}) en tus sistemas y hasta ${HUNT_RANGE} saltos fuera de tu perímetro; si no hay, vuelve a su base.`, `Seek and destroy: hunts pirate ships (strength up to its Fleet Power, ${armada(f)}) in your systems and up to ${HUNT_RANGE} jumps beyond your border; if none, returns to base.`)}
+          >
+            ☠ {L('Caza-piratas', 'Pirate hunt')} {isHunting(g, f.id) ? 'ON' : 'OFF'}
+          </button>
+          {isHunting(g, f.id) && (
+            <span className="text-[11px] text-red-200/80">
+              {L('base', 'base')}: {galaxy(g).byId[caza(g).hunt[f.id]]?.name}
+              {f.path.length ? ` · ➤ ${galaxy(g).byId[f.path[f.path.length - 1]].name}` : ''}
+            </span>
+          )}
+        </div>
+      )}
       <CienciaPanel g={g} f={f} onChange={() => bumpP((x) => x + 1)} />
       <FleetMods g={g} f={f} />
       <OrdenesNaval g={g} f={f} compact />
@@ -3460,6 +3482,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
       }
       const err = aim.kind === 'move' ? moveFleet(aim.id, id) : setConvoy(aim.id, aim.a!, id);
       if (!err && aim.kind === 'move' && mega(g).auto.includes(aim.id)) toggleAuto(aim.id); // dirigida a mano: sale del automático
+      if (!err && aim.kind === 'move' && isHunting(g, aim.id)) toggleHunt(aim.id); // y de la caza
       setAim(null);
       setNotes([
         err ??
@@ -3478,11 +3501,13 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
     // con una flota tuya seleccionada, el clic izquierdo en otro sistema fija el rumbo directamente
     const fsel = fleet ? fleetById(g, fleet) : undefined;
     // un convoy (o una nave científica en automático) no se desvía por un clic: se abre el sistema; para cambiarle la ruta, ■ Parar o ➤ Mover
-    if (fsel && fsel.at !== id && (fsel.convoy || mega(g).auto.includes(fsel.id))) {
+    if (fsel && fsel.at !== id && (fsel.convoy || mega(g).auto.includes(fsel.id) || isHunting(g, fsel.id))) {
       setNotes([
         fsel.convoy
           ? L(`🔒 ${fsel.name} tiene una ruta de convoy y no se desvía con un clic. Para cambiarla: «■ Parar» o «➤ Mover» en su ficha.`, `🔒 ${fsel.name} runs a convoy route and won't divert on a click. To change it: “■ Stop” or “➤ Move” on its card.`)
-          : L(`🔒 ${fsel.name} va en automático. Para dirigirla tú: apaga «🛰 Automático» o usa «➤ Mover».`, `🔒 ${fsel.name} is on automatic. To steer it yourself: turn off “🛰 Automatic” or use “➤ Move”.`),
+          : isHunting(g, fsel.id)
+            ? L(`🔒 ${fsel.name} está cazando piratas. Para dirigirla tú: apaga «☠ Caza-piratas» o usa «➤ Mover».`, `🔒 ${fsel.name} is hunting pirates. To steer it yourself: turn off “☠ Pirate hunt” or use “➤ Move”.`)
+            : L(`🔒 ${fsel.name} va en automático. Para dirigirla tú: apaga «🛰 Automático» o usa «➤ Mover».`, `🔒 ${fsel.name} is on automatic. To steer it yourself: turn off “🛰 Automatic” or use “➤ Move”.`),
       ]);
       setFleet(null);
       setSys(id);
