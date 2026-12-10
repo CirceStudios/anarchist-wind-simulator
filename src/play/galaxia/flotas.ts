@@ -1135,23 +1135,6 @@ function movePatrols(g: GState) {
 }
 
 // ───────── fin de turno ─────────
-function loseShips(f: Fleet, n: number, r: () => number): string[] {
-  const lost: string[] = [];
-  for (let i = 0; i < n && shipCount(f); i++) {
-    const list = each(f);
-    // primero caen las naves sin armas
-    const soft = list.filter(([c]) => !SHIPS[c].armada);
-    const pick = (soft.length ? soft : list)[Math.floor(r() * (soft.length ? soft : list).length)][0];
-    f.ships[pick] = (f.ships[pick] ?? 0) - 1;
-    if (!f.ships[pick]) delete f.ships[pick];
-    lost.push(SHIPS[pick].name.toLowerCase());
-  }
-  f.troops = Math.min(f.troops, troopCap(f));
-  const cap = cargoCap(f);
-  const load = cargoOf(f);
-  if (load > cap) for (const k of Object.keys(f.cargo)) f.cargo[k as GRes] = Math.floor(((f.cargo[k as GRes] ?? 0) * cap) / load);
-  return lost;
-}
 
 /** Mueve todas las flotas, resuelve peligros y encuentros, avanza astilleros y convoyes. Devuelve notas. */
 /** Bota las naves terminadas de ese astillero (cada una sale como flota propia). */
@@ -1190,7 +1173,7 @@ export function launchReady(g: GState, sys: string, notes: string[]) {
   y.queue = y.queue.filter((x) => x.left > 0);
 }
 /** Avanza la flota por su ruta gastando hasta `budget` turnos de movimiento (rutas, peajes piratas, peligros, alarma). */
-function advance(g: GState, f: Fleet, budget: number, r: () => number, notes: string[], arrived?: () => void): { left: number; alarm: number } {
+function advance(g: GState, f: Fleet, budget: number, _r: () => number, notes: string[], arrived?: () => void): { left: number; alarm: number } {
   const gal = galaxy(g);
   let alarm = 0;
   while (budget > EPS && f.path.length) {
@@ -1222,17 +1205,7 @@ function advance(g: GState, f: Fleet, budget: number, r: () => number, notes: st
     // 🤫 convoyes sin alarma (Hipervías Mayores) y 👻 la flota invisible (El Velo del Rey) no suben la Amenaza
     const silent = (f.convoy && unlocked(g, 'nuevo:convoy_sin_alarma')) || (f.velo && unlocked(g, 'nuevo:flota_invisible'));
     if (!silent) alarm += Math.max(0, l.alarm - alarmCut() - laneEase(l.kind, g)) * Math.ceil(shipCount(f) / 3);
-    // peligros de la ruta: piratas, restos, tormentas
-    const risk = Math.max(0, (pirateSafe(g, f) ? l.danger / 2 : l.danger) - armada(f)) * 0.04;
-    if (risk && r() < risk) {
-      const lost = loseShips(f, 1, r);
-      notes.push(
-        L(
-          `☠ La flota ${f.name} sufre la ruta a ${gal.byId[f.at].name}: pierde ${lost.join(', ') || 'parte de la carga'}.`,
-          `☠ Fleet ${f.name} takes losses on the lane to ${gal.byId[f.at].name}: lost ${lost.join(', ') || 'part of its cargo'}.`,
-        ),
-      );
-    }
+    // sin pérdidas abstractas: una nave solo la hunden flotas reales (patrullas, piratas, defensas), al acabar el turno
     if (!f.path.length) arrived?.();
   }
   return { left: Math.max(0, budget), alarm };
