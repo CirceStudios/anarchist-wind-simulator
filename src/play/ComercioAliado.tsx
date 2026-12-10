@@ -40,7 +40,7 @@ export default function ComercioAliado({ fleetId, onClose }: { fleetId: string; 
   };
   const done = !!c.deal?.ok;
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-[175] flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
       <div className="w-full max-w-lg space-y-3 rounded-xl border border-red-700/60 bg-[#0b0506] p-4 text-[13px] text-slate-200 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-2">
           <span className="font-display text-lg font-bold uppercase text-red-300">🤝 {L('Trato de convoy', 'Convoy deal')}</span>
