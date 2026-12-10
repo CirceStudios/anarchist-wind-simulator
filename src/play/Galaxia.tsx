@@ -43,6 +43,8 @@ import { AlmaBar, SecretoNota, TonoTag } from './alma/AlmaUI';
 import { almasHablan } from './alma/red';
 import { CIRCE } from './alma/fichas';
 import InformeSituacion from './InformeSituacion';
+import ComercioAliado from './ComercioAliado';
+import { allyName, allyOf, setAllyConvoy } from './galaxia/comercio';
 import { FleetWar, GuarnicionBox, SquadCards, TroopTray, YardTemplates } from './GuerraBits';
 import { ROLE_SIGN, UnitCard, UnitTray } from './UnitCards';
 import { fleetSupp, isSite, knownSite, lg, piracy, SCI_SCAN, SUPP } from './galaxia/logistica';
@@ -2547,9 +2549,11 @@ function FleetPanel({
   onAim,
   onPick,
   onBattle,
+  onTrato,
 }: {
   g: GState;
   f: Fleet;
+  onTrato: () => void;
   onAim: (kind: 'move' | 'convoy') => void;
   onPick: (id: string) => void;
   onBattle: (kind: BKind, patrol?: string) => void;
@@ -2678,7 +2682,7 @@ function FleetPanel({
         <div className="text-amber-200">
           ➤ {L('Rumbo a', 'Bound for')} {dest.name} ({f.path.length} {L(`salto${f.path.length > 1 ? 's' : ''}`, `jump${f.path.length > 1 ? 's' : ''}`)} ·{' '}
           {etaTurns(g, f) === 1 ? L('llega el próximo turno', 'arrives next turn') : L(`${etaTurns(g, f)} turnos`, `${etaTurns(g, f)} turns`)})
-          {f.convoy ? ` · ${L('convoy', 'convoy')} ${gal.byId[f.convoy.a].name} ⇄ ${gal.byId[f.convoy.b].name}` : ''}
+          {f.convoy ? ` · ${L('convoy', 'convoy')} ${gal.byId[f.convoy.a].name} ⇄ ${gal.byId[f.convoy.b].name}${f.convoy.ally ? ` (🤝 ${allyName(f.convoy.ally)}${f.convoy.deal?.ok ? '' : L(', sin trato', ', no deal')})` : ''}` : ''}
         </div>
       )}
       {!dest && f.convoy && (
@@ -2700,9 +2704,14 @@ function FleetPanel({
           <button
             className={`${btn} border-yellow-500/50 text-yellow-200`}
             onClick={() => onAim('convoy')}
-            title={L('Ruta libre: elige dos sectores tuyos (o atalayas y puestos); el convoy irá y vendrá llevando lo que a uno le sobra y al otro le falta', 'Free route: pick two of your sectors (or watchtowers and outposts); the convoy will shuttle surplus and shortages')}
+            title={L('Ruta libre: elige dos sectores tuyos (o atalayas y puestos); el convoy irá y vendrá llevando lo que a uno le sobra y al otro le falta. Si el segundo es un sistema aliado (la Llama Negra o un rival con tratado de comercio o alianza), se abre una negociación para comerciar con él.', 'Free route: pick two of your sectors (or watchtowers and outposts); the convoy will shuttle surplus and shortages. If the second is an allied system (the Black Flame or a rival with a trade or alliance treaty), a negotiation opens to trade with them.')}
           >
             📦 {L('Convoy', 'Convoy')}
+          </button>
+        )}
+        {f.convoy?.ally && (
+          <button className={`${btn} border-red-500/50 text-red-200`} onClick={onTrato} title={L('Ver o cerrar el trato con el aliado', 'View or close the deal with the ally')}>
+            🤝 {f.convoy.deal?.ok ? L('Trato', 'Deal') : L('Negociar', 'Negotiate')}
           </button>
         )}
         {(f.path.length > 0 || f.convoy) && (
@@ -3322,6 +3331,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
   const [lane, setLane] = useState<Lane | null>(null);
   const [fleet, setFleet] = useState<string | null>(null);
   const [aim, setAim] = useState<{ id: string; kind: 'move' | 'convoy'; a?: string } | null>(null);
+  const [trato, setTrato] = useState<string | null>(null);
   const [prep, setPrep] = useState<{ kind: BKind; fleet: string; patrol?: string } | null>(null);
   const [viewNaval, setViewNaval] = useState<NavalRecord | null>(null);
   const [navFrom, setNavFrom] = useState<number | undefined>(undefined);
@@ -3413,6 +3423,15 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
         return;
       }
       if (aim.kind === 'convoy' && aim.a === id) return setNotes([L('📦 Elige un segundo sector distinto del primero.', '📦 Pick a second sector different from the first.')]);
+      // convoy hacia un aliado: se abre la negociación
+      if (aim.kind === 'convoy' && allyOf(g, id)) {
+        const err = setAllyConvoy(aim.id, aim.a!, id);
+        const fid = aim.id;
+        setAim(null);
+        if (err) return setNotes([err]);
+        setTrato(fid);
+        return;
+      }
       const err = aim.kind === 'move' ? moveFleet(aim.id, id) : setConvoy(aim.id, aim.a!, id);
       setAim(null);
       setNotes([
@@ -3699,6 +3718,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
       )}
       {!tour && !sys && !fleet && !lane && <PrimerosPasos g={g} onNotes={(n) => setNotes(n)} />}
       {informe && !turbo && <InformeSituacion g={g} onClose={() => setInforme(false)} />}
+      {trato && <ComercioAliado fleetId={trato} onClose={() => setTrato(null)} />}
       <DecisionModals g={g} delib={delib} won={won} onWon={() => setWon([])} quiet={turbo || informe || empireo} onEmpireo={() => setEmpireo(true)} />
       {turbo && (
         <TurboTutorial
@@ -4171,7 +4191,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                 ) : s ? (
                   <SystemPanel g={g} s={s} body={body} setBody={setBody} onLane={(l) => setLane(l)} onFleet={pickFleet} multi={multi} />
                 ) : fo ? (
-                  <FleetPanel g={g} f={fo} onAim={(kind) => (setAim({ id: fo.id, kind }), setSys(null))} onPick={pick} onBattle={(kind, patrol) => setPrep({ kind, fleet: fo.id, patrol })} />
+                  <FleetPanel g={g} f={fo} onAim={(kind) => (setAim({ id: fo.id, kind }), setSys(null))} onPick={pick} onBattle={(kind, patrol) => setPrep({ kind, fleet: fo.id, patrol })} onTrato={() => setTrato(fo.id)} />
                 ) : null}
               </div>
             </div>

@@ -11,6 +11,7 @@ import { gu, legionReserve } from './guerra';
 import { ECO, fmt, x100 } from './escala';
 import { other, rng, type Fac, type Lane } from './gen';
 import { batteryHp, troopCostMult } from './obras';
+import { allyConvoyStep } from './comercio';
 import { atPeace, docsOf, fortBonus, laneEase, swarmMult } from './diplomacia';
 import { emp, alarmCut, alarmMult, cargoMult, foeLevel, navalBonus, shipCostMult, speedMult, threatDecay } from './empireo';
 import { lessMult } from './tecnologia';
@@ -293,7 +294,7 @@ export interface Fleet {
   path: string[]; // sistemas que faltan por recorrer
   prog: number; // distancia recorrida en la ruta hacia path[0]
   mode: 'rapido' | 'discreto';
-  convoy?: { a: string; b: string };
+  convoy?: { a: string; b: string; ally?: import('./comercio').Ally; deal?: import('./comercio').Deal }; // con ally: convoy de comercio con un aliado (comercio.ts)
   cargo: Bag;
   sup?: Bag; // suministros que lleva al mundo aislado (vuelta del convoy)
   legion?: string; // legión embarcada (ocupa parte de las escuadras)
@@ -1075,6 +1076,7 @@ export function fleetsTurn(g: GState): string[] {
     // convoy: carga, descarga y nuevo destino
     const convoyStep = () => {
       if (!f.convoy || f.path.length) return;
+      if (f.convoy.ally) return allyConvoyStep(g, f, notes);
       const { a, b } = f.convoy;
       const here = f.at === a ? a : f.at === b ? b : null;
       if (!here) {
@@ -1119,7 +1121,7 @@ export function fleetsTurn(g: GState): string[] {
     };
     convoyStep();
     let budget = 1; // un turno: cada ruta cuesta laneCost turnos
-    f.wait = undefined;
+    if (!(f.convoy?.ally && !f.convoy.deal?.ok)) f.wait = undefined; // el convoy aliado sin trato sigue esperando
     while (budget > EPS && f.path.length) {
       const l = laneBetween(g, f.at, f.path[0]);
       if (!l) {

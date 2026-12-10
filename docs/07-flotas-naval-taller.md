@@ -28,6 +28,7 @@ astilleros se construyen en mundos forja, volcánicos, mineros o asteroides rico
   (`nest`, 4 incursores) alrededor de la zona del Rey, con icono ☠ y nivel de amenaza.
 - Mejoras piratas (`Fleet.pir`) y mercenarios (`Fleet.merc`) desde la Bahía Sin Estrellas.
 
+- **Convoyes a los aliados** (`galaxia/comercio.ts`, `ComercioAliado.tsx`): con «📦 Convoy», elige un sector tuyo y después un sistema aliado (la Llama Negra o un rival con tratado de comercio o alianza). Se abre una negociación: el aliado propone qué le llevas (lo que a tu sector le sobra de lo que necesita) y qué te trae (lo que le sobra a él y a ti te falta), con una proporción que depende de su simpatía. Puedes proponerlo tal cual, pedir un 20 % más (solo lo acepta con simpatía 65+; si no, −2) o ser generoso (−15 %, +4 de simpatía). Hasta que lo apruebe, el convoy espera. Después comercia solo, recalculando cada viaje; cada entrega suma +1 de simpatía. Si el sistema cambia de manos o se rompe el tratado, el convoy se detiene. Lo que piden y dan: Llama Negra (pide alimentos, agua, bienes, diamantes; da armas, explosivos, materia, ceramita), Imperio (pide diamantes, materia, bienes, agua; da ceramita, armas, alimentos), t'au (pide ceramita, alimentos, agua; da materia, diamantes, bienes), orkos (piden alimentos, agua, bienes; dan armas, explosivos, ceramita).
 - En el mapa de campaña cada flota tuya lleva un distintivo: ⚔ (rojo) si lleva naves de guerra, 📦 (dorado) si es civil.
 
 ## 7.3 Combate naval «radar» (`galaxia/naval.ts`, `NavalViewer.tsx`, `OrdenesNaval.tsx`)
