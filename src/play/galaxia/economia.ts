@@ -557,8 +557,8 @@ export function shortages(g: GState): { sys: string; k: GRes; runway: number }[]
 export const hasOwnInfra = (g: GState, sys: string, body: string) => instOf(g, sys, body).some((i) => i.k === 'colonia');
 /** ¿Esta obra necesita una nave de construcción en órbita? */
 export const needsShip = (g: GState, j: { sys: string; body: string }) => !hasOwnInfra(g, j.sys, j.body);
-/** ¿Está parada esta obra por falta de nave de construcción? */
-export const jobStalled = (g: GState, j: { sys: string; body: string }) => needsShip(g, j) && !buildersAt(g, j.sys);
+/** ¿Está parada esta obra por falta de nave de construcción? Cada nave lleva una sola obra de un mundo sin colonia. */
+export const jobStalled = (g: GState, j: Job) => needsShip(g, j) && !jobWaiting(g, j) && !jobHelpers(g, j.sys).has(j);
 /** ¿Espera turno? Cada planeta (o cuerpo) levanta un solo edificio a la vez: el resto aguarda en cola. */
 export const jobWaiting = (g: GState, j: Job) => queueOf(g).find((x) => x.sys === j.sys && x.body === j.body) !== j;
 /** Puesto en la cola de su planeta (0 = en obras). */
@@ -658,6 +658,12 @@ export function build(sys: string, bodyId: string, k: InstKind, slot?: number): 
   queueOf(g).push({ id: `j${(e.next = (e.next ?? 0) + 1)}`, sys, body: bodyId, k, lvl, left: t, total: t, ...(slot !== undefined ? { slot } : {}) });
   log(g, 'sistema', L(`⚒ Encargado: ${INST[k].name}${lvl > 1 ? ` (nivel ${lvl})` : ''} en ${b.name}.`, `⚒ Ordered: ${INST[k].name}${lvl > 1 ? ` (level ${lvl})` : ''} on ${b.name}.`));
   save();
+  const nu = queueOf(g).at(-1)!;
+  if (needsShip(g, nu) && buildersAt(g, sys) && jobStalled(g, nu))
+    return L(
+      `Encargado, pero las naves de construcción de ${galaxy(g).byId[sys].name} ya están ocupadas (cada una levanta una sola obra en un mundo sin colonia): esta esperará a que una quede libre o llegue otra.`,
+      `Ordered, but the construction ships at ${galaxy(g).byId[sys].name} are busy (each builds one job on an uncolonized world): this one will wait until one is free or another arrives.`,
+    );
   return !needsShip(g, { sys, body: bodyId }) || buildersAt(g, sys)
     ? null
     : L(

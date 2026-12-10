@@ -872,7 +872,7 @@ function GalaxyMap({
         const n = jobs.length + works.length + yq.length;
         if (!n) return null;
         const tip = [
-          ...jobs.map((j) => `${INST[j.k].sign} ${INST[j.k].name}${j.lvl > 1 ? ` ${L('nv', 'lv')} ${j.lvl}` : ''} · ${jobWaiting(g, j) ? L('en cola', 'queued') : `${j.left} t`}`),
+          ...jobs.map((j) => `${INST[j.k].sign} ${INST[j.k].name}${j.lvl > 1 ? ` ${L('nv', 'lv')} ${j.lvl}` : ''} · ${jobWaiting(g, j) ? L('en cola', 'queued') : jobStalled(g, j) ? L('⏸ sin nave', '⏸ no ship') : `${j.left} t`}`),
           ...works.map((w) => `🏗 ${w.kind === 'avanzada' ? L('Puesto de avanzada', 'Outpost') : w.kind === 'puesto' ? L('Puesto de investigación', 'Research post') : L('Atalaya', 'Watchtower')} · ${w.left} t`),
           ...yq.map((b, i) => `⚓ ${SHIPS[b.cls].name} · ${i < (fl(g).yards[s.id]?.lvl ?? 1) ? `${b.left} t` : L('en cola', 'queued')}`),
         ].join('\n');
@@ -1201,7 +1201,7 @@ function SlotGrid({ g, s, b, have, setMsg }: { g: GState; s: Sys; b: Body; have:
               <div className="truncate text-[9px] text-emerald-100">{d.name}</div>
               <div className="text-[9px] text-slate-400">{L('nv', 'lv')} {i.lvl}</div>
               {job ? (
-                <div className="text-[9px] text-amber-300">{jobWaiting(g, job) ? `🕒 ${L('en cola', 'queued')} #${jobPlace(g, job)}` : `⏳ ${job.left}t`}</div>
+                <div className="text-[9px] text-amber-300">{jobWaiting(g, job) ? `🕒 ${L('en cola', 'queued')} #${jobPlace(g, job)}` : jobStalled(g, job) ? <span className="text-red-300">{L('⏸ sin nave', '⏸ no ship')}</span> : `⏳ ${job.left}t`}</div>
               ) : i.lvl < maxLvl(i.k) ? (
                 <>
                   <button
@@ -1239,7 +1239,7 @@ function SlotGrid({ g, s, b, have, setMsg }: { g: GState; s: Sys; b: Body; have:
           <div key={j.id} className="rounded border border-amber-600/50 bg-amber-950/30 p-1 text-center" title={L(`${INST[j.k].name}: en obras`, `${INST[j.k].name}: under construction`)}>
             <Foto dir="edificios" k={j.k} sign={<span className="text-[16px]">{INST[j.k].sign}</span>} name={INST[j.k].name} className="mx-auto h-9 w-full opacity-60" />
             <div className="truncate text-[9px] text-amber-100">{INST[j.k].name}</div>
-            <div className="text-[9px] text-amber-300">{jobWaiting(g, j) ? `🕒 ${L('en cola', 'queued')} #${jobPlace(g, j)}` : `⏳ ${j.left}/${j.total}t`}</div>
+            <div className="text-[9px] text-amber-300">{jobWaiting(g, j) ? `🕒 ${L('en cola', 'queued')} #${jobPlace(g, j)}` : jobStalled(g, j) ? <span className="text-red-300">{L('⏸ sin nave', '⏸ no ship')}</span> : `⏳ ${j.left}/${j.total}t`}</div>
           </div>
         ))}
         {Array.from({ length: free }, (_, i) => (
