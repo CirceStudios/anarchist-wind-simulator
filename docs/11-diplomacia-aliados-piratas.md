@@ -4,6 +4,11 @@
 
 - Relación con cada facción: **actitud** (−100..100) y **tratado**: guerra → tregua → comercio → alianza.
   El Imperio nunca pasa de tregua: odia al Caos. T'au y orkos pueden ser aliados.
+- **Ofrecer tratados desde el comunicador** (`TREATY_OFFERS`, `treatyOfferBlock`): en el canal de cada líder salen siempre
+  las tres ofertas: 🕊 **Pacto de no agresión** (la tregua), 💰 **Derechos de comercio** y 🤝 **Alianza**. Las que no
+  caben salen apagadas con el motivo en el tooltip: lo que ya tienes, o lo que ese líder no firmará nunca (el Imperio no
+  pasa del pacto). Se pueden saltar escalones (de la guerra a la alianza de golpe), pero cada escalón saltado resta 20 a
+  su inclinación.
 - **Mecánica local y determinista** (quién llama, qué propone, cuánto pide); DeepSeek pone la voz del líder,
   escribe sus mensajes, contesta y decide si acepta tus propuestas, con límites duros.
 - Efectos: tregua = sus patrullas y defensas no te atacan; comercio = además ingresos por turno y sus rutas no hacen

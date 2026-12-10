@@ -17,6 +17,8 @@ import {
   LEADER,
   MAX_TREATY,
   myOptions,
+  TREATY_OFFERS,
+  treatyOfferBlock,
   PKIND,
   propose,
   reply,
@@ -26,6 +28,7 @@ import {
   RIVALS,
   TRADE,
   TREATY_INFO,
+  type Treaty,
   writeCall,
   writeIntercept,
   type Call,
@@ -408,15 +411,21 @@ export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; o
                     {!pend && (
                       <div className="flex flex-wrap items-center gap-1 text-[11px]">
                         <span className="text-slate-400">{L('Proponer:', 'Propose:')}</span>
-                        {opts.map((k) => (
-                          <button
-                            key={k}
-                            onClick={() => setKind(kind === k ? '' : k)}
-                            className={`rounded border px-2 py-0.5 ${kind === k ? 'border-red-400 bg-red-900/40' : 'border-white/15 hover:bg-white/10'}`}
-                          >
-                            {PKIND[k]}
-                          </button>
-                        ))}
+                        {[...TREATY_OFFERS, ...opts.filter((k) => !TREATY_OFFERS.includes(k))].map((k) => {
+                          const why = TREATY_OFFERS.includes(k) ? treatyOfferBlock(g, fac, k) : null;
+                          return (
+                            <button
+                              key={k}
+                              disabled={!!why}
+                              title={why ?? (TREATY_OFFERS.includes(k) ? TREATY_INFO[k as Treaty].text : '')}
+                              onClick={() => setKind(kind === k ? '' : k)}
+                              className={`rounded border px-2 py-0.5 disabled:cursor-not-allowed disabled:opacity-35 ${kind === k ? 'border-red-400 bg-red-900/40' : 'border-white/15 hover:bg-white/10'}`}
+                            >
+                              {k === 'tregua' ? '🕊 ' : k === 'comercio' ? '💰 ' : k === 'alianza' ? '🤝 ' : ''}
+                              {PKIND[k]}
+                            </button>
+                          );
+                        })}
                         {kind && kind !== 'romper' && (
                           <span className="ml-2 text-slate-500">
                             {L('inclinación:', 'inclination:')}{' '}

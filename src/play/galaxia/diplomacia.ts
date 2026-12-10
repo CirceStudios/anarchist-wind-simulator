@@ -35,7 +35,7 @@ const ti = (nEs: string, nEn: string, color: string, tEs: string, tEn: string) =
 });
 export const TREATY_INFO: Record<Treaty, { name: string; color: string; text: string }> = {
   guerra: ti('Guerra', 'War', '#ef4444', 'Sus patrullas y defensas te atacan.', 'Their patrols and defenses attack you.'),
-  tregua: ti('Tregua', 'Truce', '#facc15', 'Sus patrullas y defensas orbitales no te atacan (ni tú a ellos).', 'Their patrols and orbital defenses hold fire (and yours too).'),
+  tregua: ti('Pacto de no agresión', 'Non-aggression pact', '#facc15', 'Sus patrullas y defensas orbitales no te atacan (ni tú a ellos).', 'Their patrols and orbital defenses hold fire (and yours too).'),
   comercio: ti('Comercio', 'Trade', '#4ade80', 'Tregua + ingresos cada turno + sus rutas no hacen saltar alarmas.', 'Truce + income every turn + their lanes raise no alarms.'),
   alianza: ti('Alianza', 'Alliance', '#38bdf8', 'Comercio + visión compartida de su territorio + te pasan lo que interceptan.', 'Trade + shared vision of their territory + shared intercepts.'),
 };
@@ -99,10 +99,10 @@ export const LEADER: Record<Rival, { name: string; title: string; voice: 'bombas
 export type PKind = 'tregua' | 'comercio' | 'alianza' | 'tributo' | 'intercambio' | 'ultimatum' | 'informacion' | 'romper';
 export const PKIND: Record<PKind, string> = {
   get tregua() {
-    return L('Tregua', 'Truce');
+    return L('Pacto de no agresión', 'Non-aggression pact');
   },
   get comercio() {
-    return L('Tratado de comercio', 'Trade Treaty');
+    return L('Derechos de comercio', 'Trade rights');
   },
   get alianza() {
     return L('Alianza', 'Alliance');
@@ -694,11 +694,19 @@ function setTreaty(g: GState, f: Rival, t: Treaty, notes: string[]) {
 }
 
 /** Lo que tú puedes proponer a una facción. */
+/** Los tres tratados que se ofrecen siempre en el comunicador (pacto de no agresión, derechos de comercio, alianza). */
+export const TREATY_OFFERS: PKind[] = ['tregua', 'comercio', 'alianza'];
+/** Por qué no se puede ofrecer ese tratado ahora (null: se puede). Se puede saltar escalones: cuesta más convencerles. */
+export function treatyOfferBlock(g: GState, f: Rival, k: PKind): string | null {
+  const r = dip(g).rel[f];
+  const t = k as Treaty;
+  if (lvl(t) <= lvl(r.treaty)) return L(`Ya tenéis ${TREATY_INFO[r.treaty].name.toLowerCase()}: esto ya lo incluye.`, `You already have ${TREATY_INFO[r.treaty].name.toLowerCase()}: it already covers this.`);
+  if (lvl(t) > lvl(MAX_TREATY[f])) return L(`${LEADER[f].name} jamás firmará eso con el Caos: como mucho, ${PKIND[MAX_TREATY[f] as PKind].toLowerCase()}.`, `${LEADER[f].name} will never sign that with Chaos: at most, ${PKIND[MAX_TREATY[f] as PKind].toLowerCase()}.`);
+  return null;
+}
 export function myOptions(g: GState, f: Rival): PKind[] {
   const r = dip(g).rel[f];
-  const out: PKind[] = [];
-  const next = TREATIES[lvl(r.treaty) + 1] as Treaty | undefined;
-  if (next && lvl(next) <= lvl(MAX_TREATY[f])) out.push(next as PKind);
+  const out: PKind[] = TREATY_OFFERS.filter((k) => !treatyOfferBlock(g, f, k));
   out.push('intercambio');
   if (r.treaty !== 'guerra') out.push('romper');
   return out;
@@ -708,7 +716,9 @@ export function inclination(g: GState, f: Rival, p: Proposal): number {
   const r = dip(g).rel[f];
   const offer = (bagValue(p.give) - bagValue(p.take) * 1.2) / ECO; // give = lo que ofreces TÚ aquí
   const need: Record<PKind, number> = { tregua: -45, comercio: -10, alianza: 25, intercambio: -60, tributo: 0, ultimatum: 0, informacion: 0, romper: -999 };
-  return Math.round(r.att - need[p.kind] + offer / 2 + (f === 'orkos' ? 10 : 0) - (f === 'imperio' ? g.threat : 0) + personaBias(g, f, p.kind));
+  // saltarse escalones (de la guerra a la alianza de golpe) cuesta 20 por cada escalón saltado
+  const skip = (TREATIES as string[]).includes(p.kind) ? Math.max(0, lvl(p.kind as Treaty) - lvl(r.treaty) - 1) * 20 : 0;
+  return Math.round(r.att - need[p.kind] - skip + offer / 2 + (f === 'orkos' ? 10 : 0) - (f === 'imperio' ? g.threat : 0) + personaBias(g, f, p.kind));
 }
 /** Tú llamas: propones algo, DeepSeek decide (dentro de límites) y contesta. */
 export async function propose(f: Rival, kind: PKind, give: Bag, take: Bag, text: string): Promise<{ ok: boolean; text: string; notes: string[] }> {
