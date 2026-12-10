@@ -421,9 +421,12 @@ const hashN = (a: number, s_: string) => {
 // ───────── prospección: hasta que una sonda o una nave científica no estudia un sistema, no sabes qué se puede construir ─────────
 /** Sistemas prospectados (al cargar una partida vieja, los tuyos ya lo están). */
 export function surveyedList(g: GState): string[] {
-  return (eco(g).surveyed ??= galaxy(g)
+  const l = (eco(g).surveyed ??= galaxy(g)
     .systems.filter((s) => ownerOf(g, s.id) === 'anarquia')
     .map((s) => s.id));
+  // tus mundos se conocen al dedillo: lo conquistado sin sondear queda sondeado al pasar a tus manos
+  for (const id in g.owner) if (g.owner[id] === 'anarquia' && !l.includes(id)) l.push(id);
+  return l;
 }
 export const isSurveyed = (g: GState, sys: string) => surveyedList(g).includes(sys);
 /** Anomalía disforme oculta en un mundo inhóspito o un asteroide (fija para la semilla). */
