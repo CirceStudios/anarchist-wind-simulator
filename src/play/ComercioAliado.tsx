@@ -72,6 +72,11 @@ export default function ComercioAliado({ fleetId, onClose }: { fleetId: string; 
             'Each trip recalculates itself: it carries what your sector has spare of what they need and brings back what they have spare and you lack, at the agreed rate. This is the first trip.',
           )}{' '}
           {L('Proporción', 'Rate')}: ×{(c.deal?.ratio ?? 1).toFixed(2)}
+          {c.deal?.perm ? (
+            <div className="mt-1 text-emerald-300">
+              🤝 {L(`Tratado permanente: firmado sin negociar; mejora un 2 % por viaje (hasta ×${(c.deal.perm + 0.15).toFixed(2)}).`, `Permanent treaty: signed without haggling; improves 2% per trip (up to ×${(c.deal.perm + 0.15).toFixed(2)}).`)}
+            </div>
+          ) : null}
         </div>
         {res && <div className={`rounded px-2 py-1 text-[12px] ${res.ok ? 'bg-emerald-950/40 text-emerald-200' : 'bg-red-950/40 text-red-200'}`}>{res.text}</div>}
         {!done ? (

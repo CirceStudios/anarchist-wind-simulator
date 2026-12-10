@@ -11,7 +11,7 @@ import { knownSite, lg, startTask, taskBlock } from './logistica';
 import { emp, has } from './empireo';
 import { DEF_MAX, gu } from './guerra';
 import { EFFECT_SOURCES } from './efectos';
-import type { Efecto, Stat } from './tecnologia';
+import { unlocked, type Efecto, type Stat } from './tecnologia';
 import type { Body } from './gen';
 
 type Bag = Partial<Record<GRes, number>>;
@@ -426,6 +426,12 @@ export function megaTurn(g: GState): string[] {
         ),
       );
       log(g, 'sistema', L(`🌱 ${def.name} completada en ${b?.name}.`, `🌱 ${def.name} completed on ${b?.name}.`));
+      // 🌍 Respirabilidad Básica (Industria II): el mundo recién habitable recibe una colonia de colonos voluntarios
+      const inst = eco(g).inst;
+      if (t.kind === 'respirabilidad' && b && habitable(b) && unlocked(g, 'nuevo:colonia_terraformada') && !(inst[k] ?? []).some((i) => i.k === 'colonia')) {
+        (inst[k] ??= []).unshift({ k: 'colonia', lvl: 1 });
+        notes.push(L(`🌍 Los primeros colonos llegan solos a ${b.name}: ya tiene colonia.`, `🌍 The first settlers arrive on ${b.name} unbidden: it now has a colony.`));
+      }
     }
   }
   return notes;

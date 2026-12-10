@@ -46,6 +46,7 @@ import ComercioAliado from './ComercioAliado';
 import { CienciaPanel } from './CienciaPanel';
 import { lockReason, unlocked } from './galaxia/tecnologia';
 import { Candado } from './Candado';
+import { bombardBlock, bombingAt, toggleBombard } from './galaxia/bombardeo';
 import { caza, isHunting, RANGE as HUNT_RANGE, toggleHunt } from './galaxia/caza';
 import { EXP, ex as exS, expOf } from './galaxia/expediciones';
 import { colonizable } from './galaxia/circemision';
@@ -114,6 +115,7 @@ import {
   yardQueueMax,
   recruitBlock,
   setConvoy,
+  addConvoyStop,
   setMode,
   SHIP_ORDER,
   SHIPS,
@@ -1193,7 +1195,7 @@ function BodyCard({ g, s, b }: { g: GState; s: Sys; b: Body }) {
 /** Los huecos del cuerpo: edificios con su nivel, obras en marcha y huecos vacíos donde elegir qué levantar. */
 function SlotGrid({ g, s, b, have, setMsg }: { g: GState; s: Sys; b: Body; have: { k: InstKind; lvl: number }[]; setMsg: (m: string) => void }) {
   const [pick, setPick] = useState(false);
-  const slots = slotsOf(b);
+  const slots = slotsOf(b, g, s.id);
   const jobs = jobsAt(g, s.id, b.id);
   const fresh = jobs.filter((j) => j.slot === undefined);
   const free = Math.max(0, slots - have.length - fresh.length);
@@ -2590,7 +2592,7 @@ function FleetPanel({
   f: Fleet;
   onTrato: () => void;
   onWatch: (rec: NavalRecord) => void;
-  onAim: (kind: 'move' | 'convoy') => void;
+  onAim: (kind: 'move' | 'convoy' | 'parada') => void;
   onPick: (id: string) => void;
   onBattle: (kind: BKind, patrol?: string) => void;
 }) {
@@ -2724,7 +2726,8 @@ function FleetPanel({
       )}
       {!dest && f.convoy && (
         <div className="text-amber-200">
-          {L('Convoy', 'Convoy')} {gal.byId[f.convoy.a].name} ⇄ {gal.byId[f.convoy.b].name}
+          {L('Convoy', 'Convoy')} {gal.byId[f.convoy.a].name} {f.convoy.c ? '→' : '⇄'} {gal.byId[f.convoy.b].name}
+          {f.convoy.c ? ` → ${gal.byId[f.convoy.c].name} ↺` : ''}
         </div>
       )}
       {f.wait && <div className="rounded border border-amber-600/40 bg-amber-950/30 p-1.5 text-amber-200">⏸ {f.wait}</div>}
@@ -2745,6 +2748,19 @@ function FleetPanel({
           >
             📦 {L('Convoy', 'Convoy')}
           </button>
+        )}
+        {f.convoy && !f.convoy.ally && !f.convoy.c && (
+          <span className="flex items-center">
+            <button
+              className={`${btn} border-yellow-500/50 text-yellow-200`}
+              disabled={!unlocked(g, 'nuevo:convoy_doble')}
+              onClick={() => onAim('parada')}
+              title={unlocked(g, 'nuevo:convoy_doble') ? L('Convoy doble: añade una tercera parada (ruta circular).', 'Double convoy: add a third stop (loop route).') : (lockReason(g, 'nuevo:convoy_doble') ?? '')}
+            >
+              ➕ {L('3ª parada', '3rd stop')}
+            </button>
+            <Candado k="nuevo:convoy_doble" />
+          </span>
         )}
         {f.convoy?.ally && (
           <button className={`${btn} border-red-500/50 text-red-200`} onClick={onTrato} title={L('Ver o cerrar el trato con el aliado', 'View or close the deal with the ally')}>
@@ -2830,6 +2846,26 @@ function FleetPanel({
               {f.path.length ? ` · ➤ ${galaxy(g).byId[f.path[f.path.length - 1]].name}` : ''}
             </span>
           )}
+        </div>
+      )}
+      {armada(f) > 0 && ownerOf(g, f.at) !== 'anarquia' && garrisonOf(g, f.at) > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-orange-700/40 bg-orange-950/20 p-1.5 text-[12px]">
+          <button
+            disabled={!bombingAt(f) && !!bombardBlock(g, f)}
+            onClick={() => {
+              const err = toggleBombard(f.id);
+              setMsg(err ?? (bombingAt(f) ? L(`☄ ${f.name} bombardea ${galaxy(g).byId[f.at].name} cada turno: −1 de guarnición (hasta 1). Si la mueves, para.`, `☄ ${f.name} bombards ${galaxy(g).byId[f.at].name} each turn: −1 garrison (down to 1). Moving it stops the bombardment.`) : L('Alto el fuego.', 'Cease fire.')));
+              bumpP((x) => x + 1);
+            }}
+            title={bombingAt(f) ? L('Dejar de bombardear', 'Stop bombarding') : (bombardBlock(g, f) ?? L('Machacar la guarnición desde la órbita antes del asalto.', 'Pound the garrison from orbit before the assault.'))}
+            className={`rounded border px-2 py-0.5 font-bold disabled:opacity-40 ${bombingAt(f) ? 'border-orange-400/70 bg-orange-800/50 text-orange-50' : 'border-orange-600/50 text-orange-200 hover:bg-orange-900/40'}`}
+          >
+            ☄ {bombingAt(f) ? L('Bombardeando', 'Bombarding') : L('Bombardear', 'Bombard')}
+          </button>
+          <Candado k="nuevo:bombardeo" />
+          <span className="text-[11px] text-orange-200/80">
+            {L('guarnición', 'garrison')} {garrisonOf(g, f.at)}
+          </span>
         </div>
       )}
       <CienciaPanel g={g} f={f} onChange={() => bumpP((x) => x + 1)} />
@@ -3411,7 +3447,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
   const [body, setBody] = useState<string | null>(null);
   const [lane, setLane] = useState<Lane | null>(null);
   const [fleet, setFleet] = useState<string | null>(null);
-  const [aim, setAim] = useState<{ id: string; kind: 'move' | 'convoy'; a?: string } | null>(null);
+  const [aim, setAim] = useState<{ id: string; kind: 'move' | 'convoy' | 'parada'; a?: string } | null>(null);
   const [trato, setTrato] = useState<string | null>(null);
   const [prep, setPrep] = useState<{ kind: BKind; fleet: string; patrol?: string } | null>(null);
   const [viewNaval, setViewNaval] = useState<NavalRecord | null>(null);
@@ -3507,6 +3543,12 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
     return () => window.removeEventListener('keydown', k);
   }, [menu, sys, lane, side, tour, aim, fleet]);
   const pick = (id: string) => {
+    if (aim?.kind === 'parada') {
+      const err = addConvoyStop(aim.id, id);
+      setAim(null);
+      setNotes([err ?? L(`🚚 Tercera parada: ${gal.byId[id].name}. La ruta da la vuelta entera y lleva a cada parada lo que le falta.`, `🚚 Third stop: ${gal.byId[id].name}. The route now loops, bringing each stop what it lacks.`)]);
+      return;
+    }
     if (aim) {
       if (aim.kind === 'convoy' && !aim.a) {
         if (ownerOf(g, id) !== 'anarquia' && !isSite(g, id)) return setNotes([L('📦 El convoy une sectores tuyos, atalayas o puestos: elige uno de ellos.', '📦 Convoys link your sectors, watchtowers or outposts: pick one of them.')]);
@@ -4315,7 +4357,9 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
           )}
           {aim && (
             <div className="absolute left-1/2 top-2 z-[7] -translate-x-1/2 rounded-lg border border-amber-500/60 bg-amber-950/90 px-3 py-1.5 text-[12px] text-amber-100 shadow-lg">
-              {aim.kind === 'move'
+              {aim.kind === 'parada'
+                ? L('🚚 Elige la tercera parada del convoy', '🚚 Pick the convoy’s third stop')
+                : aim.kind === 'move'
                 ? L('➤ Elige el destino de la flota en el mapa', '➤ Pick the fleet destination on the map')
                 : !aim.a
                   ? L('📦 Ruta libre: elige el primer sector del convoy', '📦 Free route: pick the first convoy sector')

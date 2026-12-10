@@ -41,7 +41,7 @@ import {
   type TechDef,
 } from './tecnologia';
 import { fl, shipCount, type ShipCls } from './flotas';
-import { network, instOf } from './economia';
+import { network, instOf, warpSpot } from './economia';
 import { getLang, L } from '../../i18n';
 
 type Bag = Partial<Record<GRes, number>>;
@@ -203,7 +203,8 @@ export function researchSources(g: GState): { labs: number; ships: number; total
     let libs = 0;
     for (const b of s.bodies)
       for (const i of instOf(g, s.id, b.id)) {
-        if (i.k === 'laboratorio') sys += i.lvl * 2 * (b.phenomenon ? PHEN_K[b.phenomenon] : 1);
+        // sin anomalía (laboratorio de colonia, Lectura del Empíreo) rinde la mitad
+        if (i.k === 'laboratorio') sys += i.lvl * 2 * (b.phenomenon ? PHEN_K[b.phenomenon] : 1) * (b.kind === 'anomalia' || warpSpot(g, s.id, b) ? 1 : 0.5);
         // el centro rinde según lo que le llega: fuera de la red, o sin oro o sin bienes, mucho menos
         if (i.k === 'centro') sys += i.lvl * 4 * (net.has(s.id) ? 1 : 0.4) * (goldOk ? 1 : 0.5) * (goodsOk ? 1 : 0.6);
         if (i.k === 'biblioteca') ((sys += i.lvl * 2), (libs += i.lvl));

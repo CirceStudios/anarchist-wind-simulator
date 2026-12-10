@@ -6,7 +6,7 @@
 import { L } from '../../i18n';
 import { budgetMult, govMult, isRebel, upkeepOf } from './politica';
 import { civilTurn, lg, WATCH_SUPPLY } from './logistica';
-import { lockReason, statMult } from './tecnologia';
+import { lockReason, statMult, unlocked } from './tecnologia';
 import { other, PLANET_TYPES, type Body, type Sys } from './gen';
 import { sysProdMult } from './obras';
 import { prodMult, safeLane, workersFlat, workersMult } from './empireo';
@@ -38,7 +38,8 @@ export type InstKind =
   | 'admin'
   | 'ocio'
   | 'altar'
-  | 'coliseo';
+  | 'coliseo'
+  | 'arcologia';
 export interface Inst {
   k: InstKind;
   lvl: number;
@@ -341,7 +342,22 @@ export const INST: Record<InstKind, InstDef> = {
     eats: (l) => ({ alimentos: l }),
     moral: 2,
   },
+  arcologia: {
+    cat: 'poblacion',
+    get name() { return L('Arcología', 'Arcology'); },
+    sign: '🏙',
+    get text() { return L(`Torres-colmena apiladas sobre la ciudad: ocupa 1 casilla y abre ${ARCO_SLOTS}, así que el mundo gana ${ARCO_SLOTS - 1} casillas. Una por mundo colonizado. (Industria II: Arcologías.)`, `Hive towers stacked over the city: takes 1 slot and opens ${ARCO_SLOTS}, so the world gains ${ARCO_SLOTS - 1} slots. One per colonized world. (Industry II: Arcologies.)`); },
+    cost: { ceramita: 40, adamantium: 8, oro: 15 },
+    labor: 4,
+    urban: true,
+    max: 1,
+    can: (b) => (b.kind === 'planeta' ? null : L('Solo en planetas.', 'Only on planets.')),
+    out: () => ({}),
+    eats: () => ({ bienes: 1 }),
+  },
 };
+/** Casillas que abre una arcología (ocupa una: el mundo gana ARCO_SLOTS − 1). */
+export const ARCO_SLOTS = 3;
 export const CAT_NAME: Record<InstDef['cat'], string> = {
   get poblacion() { return L('Población', 'Population'); },
   get extraccion() { return L('Extracción', 'Extraction'); },
@@ -366,7 +382,11 @@ export const maxLvl = (k: InstKind) => INST[k].max ?? 3;
 export const INHOSPITO_SLOTS = 3;
 /** En un mundo inhóspito solo se levantan minas, extracción y ciencia (hasta que se terraforme). */
 export const inhospitoAllows = (b: Body, k: InstKind) => !inhospito(b) || INST[k].cat === 'extraccion' || INST[k].cat === 'ciencia';
-export function slotsOf(b: Body): number {
+export function slotsOf(b: Body, g?: GState, sys?: string): number {
+  const arco = g && sys ? instOf(g, sys, b.id).filter((i) => i.k === 'arcologia').length * ARCO_SLOTS : 0;
+  return slotsBase(b) + arco;
+}
+function slotsBase(b: Body): number {
   if (b.kind === 'anomalia') return 2;
   if (b.kind === 'estacion') return 4;
   if (b.kind === 'asteroides') return 2; // un cinturón de asteroides: dos explotaciones
@@ -629,10 +649,15 @@ export function buildBlock(g: GState, sys: string, b: Body, k: InstKind, slot?: 
     const lock = lockReason(g, `inst:${k}`);
     if (lock) return lock;
   }
-  const why = d.can(b, { warp: warpSpot(g, sys, b) });
-  if (why) return why;
-  if (slot === undefined && !inhospitoAllows(b, k)) return L('Mundo inhóspito: hasta que se terraforme solo admite minas, extracción e investigación.', 'Inhospitable world: until terraformed it only takes mines, extraction, and research.');
   const have = instOf(g, sys, b.id);
+  // 🍄 Hidroponía de la Colmena: una granja de hongos en un mundo inhóspito
+  const fungi = k === 'granja' && inhospito(b) && unlocked(g, 'nuevo:granja_inhospita');
+  if (fungi && slot === undefined && (have.some((i) => i.k === 'granja') || jobsAt(g, sys, b.id).some((j) => j.k === 'granja'))) return L('Un mundo inhóspito solo sostiene una granja de hongos: amplíala.', 'A barren world only supports one fungus farm: upgrade it.');
+  // 🔬 Lectura del Empíreo: un laboratorio en cualquier mundo con colonia (sin anomalía rinde la mitad)
+  const colonyLab = k === 'laboratorio' && have.some((i) => i.k === 'colonia') && unlocked(g, 'nuevo:lab_colonia');
+  const why = fungi || colonyLab ? null : d.can(b, { warp: warpSpot(g, sys, b) });
+  if (why) return why;
+  if (slot === undefined && !fungi && !inhospitoAllows(b, k)) return L('Mundo inhóspito: hasta que se terraforme solo admite minas, extracción e investigación.', 'Inhospitable world: until terraformed it only takes mines, extraction, and research.');
   const jobs = jobsAt(g, sys, b.id);
   if (d.urban && !have.some((i) => i.k === 'colonia') && !jobs.some((j) => j.k === 'colonia')) return L('Necesita una colonia en este mundo.', 'Requires a colony on this world.');
   if (k === 'colonia' && slot === undefined && (have.some((i) => i.k === 'colonia') || jobs.some((j) => j.k === 'colonia'))) return L('Ya hay una colonia: amplíala.', 'Colony already exists: upgrade it.');
@@ -644,7 +669,7 @@ export function buildBlock(g: GState, sys: string, b: Body, k: InstKind, slot?: 
     if (jobs.some((j) => j.slot === slot)) return L('Ya está en obras.', 'Already under construction.');
     lvl = cur.lvl + 1;
     if (lvl > maxLvl(k)) return L('Ya está al máximo.', 'Already at max level.');
-  } else if (have.length + jobs.filter((j) => j.slot === undefined).length >= slotsOf(b)) return L(`No quedan huecos (${slotsOf(b)} en este cuerpo).`, `No slots left (${slotsOf(b)} on this body).`);
+  } else if (have.length + jobs.filter((j) => j.slot === undefined).length >= slotsOf(b, g, sys)) return L(`No quedan huecos (${slotsOf(b, g, sys)} en este cuerpo).`, `No slots left (${slotsOf(b, g, sys)} on this body).`);
   if (eco(g).labor < d.labor) return L(`Necesitas ${fmt(d.labor)} de mano de obra libre.`, `Need ${fmt(d.labor)} free labor.`);
   if (ignoreCost) return null;
   const cost = levelCost(d, lvl);
@@ -1012,7 +1037,14 @@ export function colonize(sys: string): string | null {
 }
 
 /** Instalaciones que tendría sentido construir en un cuerpo (para la interfaz). */
-export const instOptions = (g: GState, sys: string, b: Body): InstKind[] => (Object.keys(INST) as InstKind[]).filter((k) => !INST[k].can(b, { warp: warpSpot(g, sys, b) }) && inhospitoAllows(b, k));
+export const instOptions = (g: GState, sys: string, b: Body): InstKind[] =>
+  (Object.keys(INST) as InstKind[]).filter(
+    (k) =>
+      (!INST[k].can(b, { warp: warpSpot(g, sys, b) }) && inhospitoAllows(b, k)) ||
+      // con su tecnología: granja de hongos en un inhóspito y laboratorio en un mundo con colonia
+      (k === 'granja' && inhospito(b) && unlocked(g, 'nuevo:granja_inhospita')) ||
+      (k === 'laboratorio' && instOf(g, sys, b.id).some((i) => i.k === 'colonia') && unlocked(g, 'nuevo:lab_colonia')),
+  );
 export const bodyLabel = (b: Body) => (b.type ? PLANET_TYPES[b.type].name : b.kind);
 export const resText = (b: Bag) =>
   Object.entries(b)

@@ -14,7 +14,7 @@ import { batteryHp, troopCostMult } from './obras';
 import { allyConvoyStep } from './comercio';
 import { atPeace, docsOf, fortBonus, laneEase, swarmMult } from './diplomacia';
 import { emp, alarmCut, alarmMult, cargoMult, foeLevel, navalBonus, shipCostMult, speedMult, threatDecay } from './empireo';
-import { lessMult, lockReason } from './tecnologia';
+import { lessMult, lockReason, unlocked } from './tecnologia';
 import { bagText, canPay, canPayAt, FAC_NAME, galaxy, GRES, lackAt, payAt, stockOf, log, ownerOf, pay, save, type GRes, type GState, gstate, GRES_INFO } from './estado';
 import { eco, hasColony, network, putAt, spareOf, wantOf } from './economia';
 /** Amenaza máxima de una ruta por la que un convoy zarpa sin escolta. */
@@ -294,7 +294,7 @@ export interface Fleet {
   path: string[]; // sistemas que faltan por recorrer
   prog: number; // distancia recorrida en la ruta hacia path[0]
   mode: 'rapido' | 'discreto';
-  convoy?: { a: string; b: string; ally?: import('./comercio').Ally; deal?: import('./comercio').Deal }; // con ally: convoy de comercio con un aliado (comercio.ts)
+  convoy?: { a: string; b: string; c?: string; ally?: import('./comercio').Ally; deal?: import('./comercio').Deal }; // con ally: convoy de comercio con un aliado (comercio.ts)
   cargo: Bag;
   sup?: Bag; // suministros que lleva al mundo aislado (vuelta del convoy)
   legion?: string; // legión embarcada (ocupa parte de las escuadras)
@@ -726,6 +726,19 @@ export function setConvoy(id: string, a: string, b_?: string): string | null {
   save();
   return null;
 }
+/** 🚚 Convoy doble (Bodegas Reforzadas, Flota I): una tercera parada; la ruta pasa a ser circular a → b → c → a. */
+export function addConvoyStop(id: string, c: string): string | null {
+  const g = gstate();
+  if (!g) return L('No hay cruzada.', 'No active crusade.');
+  const f = fleetById(g, id);
+  if (!f?.convoy || f.convoy.ally) return L('Primero dale una ruta de convoy entre dos sectores tuyos.', 'First give it a convoy route between two of your sectors.');
+  if (!unlocked(g, 'nuevo:convoy_doble')) return lockReason(g, 'nuevo:convoy_doble');
+  if (ownerOf(g, c) !== 'anarquia' && !isSite(g, c)) return L('La tercera parada tiene que ser un sector tuyo, una atalaya o un puesto.', 'The third stop must be one of your sectors, a watchtower, or an outpost.');
+  if (c === f.convoy.a || c === f.convoy.b) return L('Elige un sector distinto de los dos de la ruta.', 'Pick a sector other than the two on the route.');
+  f.convoy.c = c;
+  save();
+  return null;
+}
 export function setMode(id: string, mode: Fleet['mode']) {
   const g = gstate();
   const f = g && fleetById(g, id);
@@ -1091,13 +1104,16 @@ export function fleetsTurn(g: GState): string[] {
     const convoyStep = () => {
       if (!f.convoy || f.path.length) return;
       if (f.convoy.ally) return allyConvoyStep(g, f, notes);
-      const { a, b } = f.convoy;
-      const here = f.at === a ? a : f.at === b ? b : null;
-      if (!here) {
+      // ruta de 2 paradas (a ⇄ b) o, con Bodegas Reforzadas, circular de 3 (a → b → c → a)
+      const { a } = f.convoy;
+      const stops = [a, f.convoy.b, f.convoy.c].filter(Boolean) as string[];
+      const i = stops.indexOf(f.at);
+      if (i < 0) {
         f.path = pathFor(g, f, a) ?? [];
         return;
       }
-      const there = here === a ? b : a;
+      const here = stops[i];
+      const there = stops[(i + 1) % stops.length];
       // descarga en el almacén de este extremo (lo que no cabe, se pierde)
       const got: Bag = {};
       let lost = 0;

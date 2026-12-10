@@ -16,6 +16,7 @@ import { llamaSnapshot, llamaSystems, llamaTurn, seedLlama } from './llama';
 import { asesorTurn } from './asesor';
 import { expTurn } from './expediciones';
 import { cazaPreTurn } from './caza';
+import { bombardTurn } from './bombardeo';
 import { agentsTurn, intelSnapshot } from './agentes';
 import { rivalsTurn } from './rivales';
 import { allyEyes, dipSnapshot, dipTurn } from './diplomacia';
@@ -370,6 +371,7 @@ export function endTurn(): string[] {
   notes.push(...megaPreTurn(g));
   notes.push(...economyTurn(g));
   notes.push(...fleetsTurn(g));
+  notes.push(...bombardTurn(g));
   notes.push(...megaTurn(g));
   notes.push(...espTurn(g));
   notes.push(...enclaveTurn(g));

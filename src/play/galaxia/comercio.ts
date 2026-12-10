@@ -3,6 +3,7 @@
 // tratado de comercio o alianza. Al fijar la ruta se abre una negociación y el aliado tiene que aprobar el trato. Después
 // comercia solo: a la ida le lleva lo que ella pide (lo que a ti te sobra de lo que a ella le falta) y a la vuelta trae lo
 // que ella da (lo que a ella le sobra y a ti te falta), con la proporción pactada. Si la relación se rompe, el convoy para.
+import { unlocked } from './tecnologia';
 import { L } from '../../i18n';
 import { bagText, galaxy, GLOBAL_RES, gstate, log, ownerOf, save, stockOf, type GRes, type GState } from './estado';
 import { capOf, putAt, spareOf, takeAt, wantOf } from './economia';
@@ -18,7 +19,10 @@ export interface Deal {
   msg?: string; // su última palabra en la negociación
   asked?: boolean; // ya pediste más una vez en esta negociación
   trips?: number; // viajes completados
+  perm?: number; // 🤝 tratado permanente (Carta de Autonomía): ratio de partida; mejora un 2 % por viaje hasta +15 %
 }
+export const PERM_STEP = 0.02;
+export const PERM_MAX = 0.15;
 
 /** Lo que pide cada aliado (le falta) y lo que da (le sobra). */
 export const ALLY_TRADE: Record<Ally, { needs: GRes[]; spares: GRes[] }> = {
@@ -108,6 +112,15 @@ export function setAllyConvoy(id: string, a: string, b: string): string | null {
   const ally = allyOf(g, b);
   if (!ally) return L('Ese sistema no es de un aliado: la Llama Negra o un rival con tratado de comercio o alianza.', 'That system does not belong to an ally: the Black Flame or a rival with a trade or alliance treaty.');
   if (!pathFor(g, f, a) && f.at !== a) return L('No hay ruta hasta tu sector.', 'No route to your sector.');
+  // 🤝 Tratado comercial permanente (Carta de Autonomía, Gobierno II): aprobado al momento, sin negociar
+  if (unlocked(g, 'nuevo:tratado_permanente')) {
+    const r = fairRatio(g, ally);
+    f.convoy = { a, b, ally, deal: { ratio: r, ok: true, perm: r, msg: L(`${allyLeader(ally)} firma el tratado permanente sin discutir.`, `${allyLeader(ally)} signs the permanent treaty without argument.`) } };
+    f.wait = undefined;
+    f.path = f.at === a ? (pathFor(g, f, b) ?? []) : (pathFor(g, f, a) ?? []);
+    save();
+    return null;
+  }
   f.convoy = { a, b, ally, deal: { ratio: fairRatio(g, ally), ok: false } };
   f.path = [];
   f.wait = L('negociando el trato', 'negotiating the deal');
@@ -200,6 +213,7 @@ export function allyConvoyStep(g: GState, f: Fleet, notes: string[]): void {
   const value = bagValue(delivered);
   f.cargo = takeFor(g, f, c.ally, c.a, value * c.deal.ratio);
   c.deal.trips = (c.deal.trips ?? 0) + 1;
+  if (c.deal.perm) c.deal.ratio = Math.round(Math.min(c.deal.perm + PERM_MAX, c.deal.ratio + PERM_STEP) * 100) / 100;
   if (value > 0) {
     nudge(g, c.ally, 1); // el comercio acerca
     notes.push(
