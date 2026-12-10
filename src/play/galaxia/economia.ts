@@ -369,7 +369,8 @@ export const inhospitoAllows = (b: Body, k: InstKind) => !inhospito(b) || INST[k
 export function slotsOf(b: Body): number {
   if (b.kind === 'anomalia') return 2;
   if (b.kind === 'estacion') return 4;
-  if (b.kind !== 'planeta') return 6; // asteroides y gigantes
+  if (b.kind === 'asteroides') return 2; // un cinturón de asteroides: dos explotaciones
+  if (b.kind !== 'planeta') return 6; // gigantes gaseosos
   // un mundo inhóspito (habitabilidad < 35 %) solo admite 3 explotaciones hasta que se terraforme
   if (inhospito(b)) return INHOSPITO_SLOTS;
   // de 6 a 20 en un mundo habitable, según tamaño y habitabilidad

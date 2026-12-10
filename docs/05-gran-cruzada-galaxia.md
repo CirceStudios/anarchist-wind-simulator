@@ -20,7 +20,7 @@ con Circe, película o al instante.
 - **Regiones:** Imperio (3 sectores), T'au (2), orkos (2), el sector del Rey y, entre todos, la **Zona Muerta** (sistemas
   sin dueño, piratas y tormentas disformes).
 - **Rutas:** grafo de Gabriel más árbol mínimo; cada ruta tiene **alarma** (0–3) y **peligro** (0–10).
-- Huecos de construcción por cuerpo: 3 en un mundo inhóspito (solo minas, extracción e investigación, hasta que se terraforme), 6 en asteroides y gigantes, y de 6 a 20 en un mundo habitable según tamaño y habitabilidad. Lo ya construido por encima del límite se conserva.
+- Huecos de construcción por cuerpo: 3 en un mundo inhóspito (solo minas, extracción e investigación, hasta que se terraforme), 2 en un cinturón de asteroides, 6 en gigantes gaseosos, y de 6 a 20 en un mundo habitable según tamaño y habitabilidad. Lo ya construido por encima del límite se conserva.
 
 ## 5.3 Estado (`galaxia/estado.ts`)
 
