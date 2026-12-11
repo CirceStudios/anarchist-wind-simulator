@@ -26,7 +26,7 @@ export const ESTANCIAS: Info[] = [
   { k: 'trono', sign: '♛', name: () => L('Salón del Trono', 'Throne Hall'), who: () => L('La sala de gobierno: tus órdenes y la vista rápida', 'The government hall: your orders and the quick view'), caras: ['circe', 'cogitadora'], alt: `${import.meta.env.BASE_URL}art/trono_anarquista.jpg` },
   { k: 'cuartel', sign: '🜏', name: () => L('Cuartel de la Legión', 'Legion Quarters'), who: () => L('Circe, tu hija y lugarteniente', 'Circe, your daughter and lieutenant'), caras: ['circe'] },
   { k: 'gabinete', sign: '⚙', name: () => L('Gabinete de la Cogitadora', 'Cogitator’s Cabinet'), who: () => L('La Cogitadora: consejo, lecciones e informe', 'The Cogitator: advice, lessons and report'), caras: ['cogitadora'] },
-  { k: 'biblioteca', sign: '🪶', name: () => L('Biblioteca', 'Library'), who: () => L('La Dama del Recuerdo: rimas, leyendas y su cofre', 'The Lady of Remembrance: rhymes, legends and her chest'), caras: ['dama-recuerdo'] },
+  { k: 'biblioteca', sign: '🪶', name: () => L('Biblioteca', 'Library'), who: () => L('La Dama: rimas, leyendas y su cofre', 'The Lady: rhymes, legends and her chest'), caras: ['dama'] },
   { k: 'embajadas', sign: '📡', name: () => L('Sala de Embajadas', 'Embassy Hall'), who: () => L('Caudillos, la Llama Negra y el enclave pirata', 'Warlords, the Black Flame and the pirate enclave'), caras: ['imperio', 'tau', 'orkos'] },
   { k: 'inteligencia', sign: '🕵', name: () => L('Sala de Inteligencia', 'Intelligence Room'), who: () => L('Espías y Mando Central', 'Spies and Central Command'), caras: [] },
   { k: 'templo', sign: '🕯', name: () => L('Templo', 'Temple'), who: () => L('Los Dioses del Caos, cuando se manifiestan', 'The Chaos Gods, when they manifest'), caras: [] },
