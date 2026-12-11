@@ -736,25 +736,38 @@ export default function TurboTutorial({ ui, onClose, nav, onThrone }: { ui: Turb
     setCine(true);
   };
   const last = i === steps.length - 1;
-  // el dossier va al centro; si tapa lo que se resalta, se aparta arriba o abajo (al lado contrario)
+  // el dossier busca el sitio donde menos tape lo resaltado (abajo, arriba, a los lados, esquinas); sin nada que
+  // resaltar, al centro. Si no cabe sin tapar, se encoge.
   const paper = useRef<HTMLDivElement>(null);
-  let place: 'center' | 'top' | 'bottom' = 'center';
-  let compact = false; // si ni arriba ni abajo cabe entero, se encoge
-  if (box && typeof window !== 'undefined') {
-    const W = window.innerWidth;
-    const H = window.innerHeight;
-    const h = paper.current?.offsetHeight ?? 380;
-    const w = Math.min(760, W - 32);
-    const huge = box.width * box.height > W * H * 0.5; // el mapa entero: da igual dónde vaya
-    const hit = (top: number) => box.left < W / 2 + w / 2 && box.right > W / 2 - w / 2 && box.top < top + h && box.bottom > top;
-    if (!huge && hit((H - h) / 2)) {
-      place = box.top > H - box.bottom ? 'top' : 'bottom'; // donde quede más hueco
-      compact = Math.max(box.top - 52, H - box.bottom - 12) < 390;
+  const W = typeof window !== 'undefined' ? window.innerWidth : 1500;
+  const H = typeof window !== 'undefined' ? window.innerHeight : 900;
+  const pw = Math.min(600, W - 24);
+  const ph = paper.current?.offsetHeight ?? 300;
+  let pos = { left: (W - pw) / 2, top: Math.max(52, (H - ph) / 2) };
+  let compact = false;
+  if (box) {
+    const huge = box.width * box.height > W * H * 0.55; // el mapa entero: abajo, compacto, para que se vea el mapa
+    const T = 52;
+    const cands = [
+      { left: (W - pw) / 2, top: H - ph - 12 },
+      { left: (W - pw) / 2, top: T },
+      { left: 12, top: (H - ph) / 2 },
+      { left: W - pw - 12, top: (H - ph) / 2 },
+      { left: 12, top: H - ph - 12 },
+      { left: W - pw - 12, top: H - ph - 12 },
+      { left: 12, top: T },
+      { left: W - pw - 12, top: T },
+    ].map((c) => ({ left: Math.max(12, c.left), top: Math.max(T, c.top) }));
+    const m = 14; // margen alrededor de lo resaltado
+    const over = (c: { left: number; top: number }) =>
+      Math.max(0, Math.min(c.left + pw, box.right + m) - Math.max(c.left, box.left - m)) * Math.max(0, Math.min(c.top + ph, box.bottom + m) - Math.max(c.top, box.top - m));
+    if (huge) (pos = cands[0]), (compact = true);
+    else {
+      const best = cands.reduce((a, c) => (over(c) < over(a) ? c : a));
+      pos = best;
+      compact = over(best) > 0;
     }
   }
-  const vh = typeof window !== 'undefined' ? window.innerHeight : 900;
-  const ph = paper.current?.offsetHeight ?? 380;
-  const paperTop = place === 'center' ? Math.max(52, (vh - ph) / 2) : place === 'top' ? 52 : Math.max(52, vh - ph - 12);
   if (cine) return <ThroneCinematic onThrone={onThrone} onClose={onClose} />;
   return (
     <>
@@ -768,41 +781,41 @@ export default function TurboTutorial({ ui, onClose, nav, onThrone }: { ui: Turb
       )}
       <div
         ref={paper}
-        className={`fixed left-1/2 z-[301] w-[min(760px,calc(100vw-32px))] -translate-x-1/2 overflow-hidden rounded-sm border-2 border-red-700 bg-[#0d0405]/97 ${compact ? 'p-3 pt-2' : 'p-6 pt-4'} text-slate-100 shadow-[0_0_0_1px_#000,0_12px_40px_rgba(0,0,0,0.8),0_0_30px_rgba(185,28,28,0.35)]`}
-        style={{ top: paperTop, transition: 'top .6s cubic-bezier(.2,1.2,.4,1)', backgroundImage: 'repeating-linear-gradient(0deg, rgba(255,255,255,0.018) 0 1px, transparent 1px 22px)' }}
+        className={`fixed z-[301] w-[min(600px,calc(100vw-24px))] overflow-hidden rounded-sm border-2 border-red-700 bg-[#0d0405]/97 ${compact ? 'p-3 pt-2' : 'p-4 pt-3'} text-slate-100 shadow-[0_0_0_1px_#000,0_12px_40px_rgba(0,0,0,0.8),0_0_30px_rgba(185,28,28,0.35)]`}
+        style={{ left: pos.left, top: pos.top, transition: 'top .6s cubic-bezier(.2,1.2,.4,1), left .6s cubic-bezier(.2,1.2,.4,1)', backgroundImage: 'repeating-linear-gradient(0deg, rgba(255,255,255,0.018) 0 1px, transparent 1px 22px)' }}
       >
         {/* Ⓐ pintada de fondo y el sello del dossier */}
         <SelloAnarquista />
         <div
           key={i}
-          className="pointer-events-none absolute right-4 top-10 max-w-[230px] -rotate-[8deg] select-none rounded border-[3px] border-red-600/80 px-2 py-1 text-center font-mono text-[13px] font-bold uppercase leading-tight tracking-wider text-red-500/85 mix-blend-screen"
+          className="pointer-events-none absolute right-3 top-8 max-w-[170px] -rotate-[8deg] select-none rounded border-[3px] border-red-600/80 px-2 py-1 text-center font-mono text-[11px] font-bold uppercase leading-tight tracking-wider text-red-500/85 mix-blend-screen"
           style={{ animation: 'sello .35s cubic-bezier(.2,1.6,.4,1)' }}
         >
           {SELLOS[i % SELLOS.length]()}
         </div>
-        <div className={`relative ${compact ? 'mb-1.5' : 'mb-3'} flex items-center gap-2 border-b border-dashed border-red-800/70 pb-1.5 font-mono text-[12px] uppercase tracking-widest text-red-400/80`}>
+        <div className={`relative ${compact ? 'mb-1' : 'mb-2'} flex items-center gap-2 border-b border-dashed border-red-800/70 pb-1.5 font-mono text-[12px] uppercase tracking-widest text-red-400/80`}>
           <span>
             {L('Dossier', 'Dossier')} Nº {String(i + 1).padStart(2, '0')}/{steps.length}
           </span>
           <span className="text-slate-500 line-through decoration-red-500 decoration-2">Top Secret</span>
           <span className="text-red-300">{L('→ del pueblo', '→ the people’s')}</span>
         </div>
-        <div className="relative flex items-center gap-3 pr-[240px]">
+        <div className="relative flex items-center gap-3 pr-[180px]">
           <Foto
             dir="retratos"
             k="becquer"
             sign="🪶"
             name={L('El Gran Cronista', 'The Great Chronicler')}
-            className={`${compact ? 'h-9 w-9' : 'h-16 w-16'} shrink-0 grayscale-[30%] shadow-[0_0_16px_rgba(185,28,28,0.45)]`}
+            className={`${compact ? 'h-9 w-9' : 'h-12 w-12'} shrink-0 grayscale-[30%] shadow-[0_0_16px_rgba(185,28,28,0.45)]`}
             round
             label={false}
           />
           <div>
             <div className="font-mono text-[11px] uppercase tracking-widest text-slate-500">{L('Narra: el Gran Cronista', 'Narrated by the Great Chronicler')}</div>
-            <div className={`font-display ${compact ? 'text-[17px]' : 'text-[24px]'} font-bold uppercase leading-tight tracking-wider text-red-300`}>{step.title}</div>
+            <div className={`font-display ${compact ? 'text-[16px]' : 'text-[20px]'} font-bold uppercase leading-tight tracking-wider text-red-300`}>{step.title}</div>
           </div>
         </div>
-        <div className={`relative font-serif italic text-amber-50/90 ${compact ? 'mt-1.5 text-[14px] leading-snug' : 'mt-4 text-[18px] leading-relaxed'}`}>{step.text}</div>
+        <div className={`relative font-serif italic text-amber-50/90 ${compact ? 'mt-1.5 text-[13.5px] leading-snug' : 'mt-2.5 text-[15.5px] leading-relaxed'}`}>{step.text}</div>
         <style>{'@keyframes foco{0%,100%{box-shadow:0 0 0 9999px rgba(0,0,0,0.86),0 0 24px rgba(239,68,68,0.55)}50%{box-shadow:0 0 0 9999px rgba(0,0,0,0.86),0 0 60px 8px rgba(239,68,68,0.9)}}@keyframes sello{from{opacity:0;transform:scale(2.2) rotate(-8deg)}to{opacity:1;transform:scale(1) rotate(-8deg)}}'}</style>
         {auto ? (
           <div className="relative mt-3 text-[13px] text-red-300/70">{L('▶ Recorrido automático: avanzo cuando termine de hablar.', '▶ Auto-tour: advancing once I finish speaking.')}</div>
