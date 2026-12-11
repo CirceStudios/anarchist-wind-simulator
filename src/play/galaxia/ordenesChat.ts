@@ -1,13 +1,17 @@
 import { L } from '../../i18n';
-import { bagText, galaxy, gstate, launchProbe, probeBlock, probeCost, type GState } from './estado';
-import { fl, moveFleet, moveLeft, moveNow, speedOf, stopFleet, undoBlock, undoMove } from './flotas';
+import { bagText, galaxy, gstate, launchProbe, ownerOf, probeBlock, probeCost, type GState } from './estado';
+import { cargoCap, fl, moveFleet, moveLeft, moveNow, pathFor, setConvoy, SHIPS, shipCost, speedOf, stopFleet, undoBlock, undoMove, type Fleet } from './flotas';
 import { BUDGET_NAME, pol, setBudget, type BudgetKey } from './politica';
 import { detenerPlan, planGobierno } from './gobierno';
 import { emp, enqueue, queueBlock, queueOf as researchQueue, research, researchBlock, techCost, unqueue } from './empireo';
 import { allTechs, effNext, techDef } from './tecnologia';
-import { cancelJob, INST, levelCost, moveJob, queueOf as buildQueue, type Job } from './economia';
+import { cancelJob, colonizeCost, colonizeLabor, INST, levelCost, moveJob, queueOf as buildQueue, type Job } from './economia';
 import { fmt } from './escala';
 import { answer, dip, dipBag, LEADER, PKIND, RIVALS, TREATY_INFO, type Rival } from './diplomacia';
+import { colonyPlans, requestBlock, requestColony } from './colonos';
+import { isSite } from './logistica';
+import { mega } from './megaproyectos';
+import { isHunting } from './caza';
 
 type Orden =
   | { kind: 'sonda'; sys: string; name: string; cost: string }
@@ -17,6 +21,8 @@ type Orden =
   | { kind: 'investigar' | 'encolar' | 'desencolar'; id: string; name: string; previous: string }
   | { kind: 'cancelar_obra' | 'subir_obra' | 'bajar_obra'; id: string; sys: string; previous: string }
   | { kind: 'parar_flota' | 'avanzar_flota' | 'deshacer_flota'; fleet: string; name: string; previous: string }
+  | { kind: 'colonia'; sys: string; sysName: string; body: string; bodyName: string; previous: string }
+  | { kind: 'convoy'; fleet: string; fleetName: string; a: string; aName: string; b: string; bName: string; previous: string }
   | { kind: 'respuesta_diplomatica'; id: string; fac: Rival; yes: boolean; previous: string };
 
 export type PropuestaOrden = { turn: number; order: Orden; description: string };
@@ -25,6 +31,22 @@ export type LecturaOrden = { proposal?: PropuestaOrden; message?: string; handle
 const normalize = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[.,!?¿¡]/g, '').trim().replace(/\s+/g, ' ');
 const course = (f: ReturnType<typeof fl>['fleets'][number]) => JSON.stringify([f.at, f.path, f.prog, f.convoy, f.wait, f.colon]);
 const fleetState = (g: GState, f: ReturnType<typeof fl>['fleets'][number]) => JSON.stringify([f, fl(g).undo?.[f.id]]);
+const colonyState = (g: GState, sys: string) => {
+  const plan = colonyPlans(g, sys).find((p) => !p.why);
+  return JSON.stringify([plan, plan && shipCost('colonia', g, plan.yard), colonizeCost(g), colonizeLabor(g)]);
+};
+const convoyState = (g: GState, f: Fleet, a: string, b: string) => JSON.stringify([
+  fleetState(g, f), cargoCap(f), mega(g).auto.includes(f.id), isHunting(g, f.id),
+  ownerOf(g, a), ownerOf(g, b), isSite(g, a), isSite(g, b), pathFor(g, f, a),
+]);
+const convoyBlock = (g: GState, f: Fleet, a: string, b: string): string | null => {
+  if (f.colon || mega(g).auto.includes(f.id) || isHunting(g, f.id)) return L('Antes detén la misión colonial, el sondeo automático o la caza de piratas de esa flota.', 'First stop that fleet’s colonization mission, automatic surveying or pirate hunt.');
+  if (!cargoCap(f)) return L('La flota necesita capacidad de carga.', 'The fleet needs cargo capacity.');
+  if (a === b) return L('Elige dos sectores distintos.', 'Choose two different sectors.');
+  if ([a, b].some((id) => ownerOf(g, id) !== 'anarquia' && !isSite(g, id))) return L('Los dos extremos deben ser sectores tuyos, atalayas o puestos.', 'Both endpoints must be your sectors, watchtowers or outposts.');
+  if (f.at !== a && !pathFor(g, f, a)) return L('No hay ruta hasta el primer extremo.', 'There is no route to the first endpoint.');
+  return null;
+};
 const researchState = (g: GState, id: string) => {
   const e = emp(g);
   const t = techDef(id, g);
@@ -45,6 +67,36 @@ const budgets: { key: BudgetKey; names: string[] }[] = [
 
 export function interpretarOrden(g: GState, text: string): LecturaOrden {
   const input = normalize(text);
+  const colony = input.match(/^(?:coloniza|colonizar|pide colonia en|colonize|request colony on)\s+(.+?)\s+(?:en|in)\s+(.+)$/);
+  if (colony) {
+    const systems = galaxy(g).systems.filter((s) => g.explored.includes(s.id) && normalize(s.name) === colony[2]);
+    if (systems.length !== 1) return { handled: true, message: L('Indica el nombre exacto de un sistema explorado y sin ambigüedad.', 'Specify the exact, unambiguous name of an explored system.') };
+    const sys = systems[0];
+    const bodies = sys.bodies.filter((b) => normalize(b.name) === colony[1]);
+    if (bodies.length !== 1) return { handled: true, message: L('Indica el nombre exacto y sin ambigüedad del planeta.', 'Specify the exact, unambiguous name of the planet.') };
+    const body = bodies[0];
+    const why = requestBlock(g, sys.id, body);
+    if (why) return { handled: true, message: why };
+    const plan = colonyPlans(g, sys.id).find((p) => !p.why)!;
+    const yard = galaxy(g).byId[plan.yard];
+    const description = L(
+      `Encargar nave colonia para ${body.name}, ${sys.name}, en ${yard.name}. Coste inmediato: ${bagText(shipCost('colonia', g, plan.yard))} y ${fmt(SHIPS.colonia.labor)} de mano de obra. Estimación: ${plan.build} turnos de cola y construcción + ${plan.travel} de viaje. Al llegar, fundar exige actualmente ${bagText(colonizeCost(g))} y ${fmt(colonizeLabor(g))} de mano de obra adicionales; pueden cambiar. La nave espera si faltan requisitos y la colonia no está garantizada.`,
+      `Order a colony ship for ${body.name}, ${sys.name}, at ${yard.name}. Immediate cost: ${bagText(shipCost('colonia', g, plan.yard))} and ${fmt(SHIPS.colonia.labor)} labor. Estimate: ${plan.build} turns for queue and construction + ${plan.travel} travel. Founding currently needs an additional ${bagText(colonizeCost(g))} and ${fmt(colonizeLabor(g))} labor on arrival; these can change. The ship waits if requirements are missing and founding is not guaranteed.`,
+    );
+    return { handled: true, proposal: { turn: g.turn, order: { kind: 'colonia', sys: sys.id, sysName: sys.name, body: body.id, bodyName: body.name, previous: colonyState(g, sys.id) }, description } };
+  }
+  const convoy = input.match(/^(?:asigna|crear|crea|assign|create)\s+(?:un\s+)?(?:convoy)\s+(?:a\s+)?(?:la\s+)?(?:flota|fleet)\s+(.+?)\s+(?:entre|between)\s+(.+?)\s+(?:y|and)\s+(.+)$/);
+  if (convoy) {
+    const fleets = fl(g).fleets.filter((f) => normalize(f.name) === convoy[1]);
+    const systems = (name: string) => galaxy(g).systems.filter((s) => g.explored.includes(s.id) && normalize(s.name) === name);
+    const first = systems(convoy[2]), second = systems(convoy[3]);
+    if (fleets.length !== 1 || first.length !== 1 || second.length !== 1) return { handled: true, message: L('Indica nombres exactos y sin ambigüedad de una flota propia y dos sistemas explorados.', 'Specify exact, unambiguous names for one of your fleets and two explored systems.') };
+    const f = fleets[0], a = first[0], b = second[0];
+    const why = convoyBlock(g, f, a.id, b.id);
+    if (why) return { handled: true, message: why };
+    const description = L(`Asignar ${f.name} al convoy entre ${a.name} y ${b.name}. Sustituye su ruta y convoy anteriores; si está en tránsito termina el tramo actual. Transportará suministros automáticamente y puede sufrir ataques.`, `Assign ${f.name} to a convoy between ${a.name} and ${b.name}. This replaces its previous route and convoy; if mid-lane it finishes the current leg. It carries supplies automatically and may be attacked.`);
+    return { handled: true, proposal: { turn: g.turn, order: { kind: 'convoy', fleet: f.id, fleetName: f.name, a: a.id, aName: a.name, b: b.id, bName: b.name, previous: convoyState(g, f, a.id, b.id) }, description } };
+  }
   const diplomatic = input.match(/^(acepta|aceptar|rechaza|rechazar|accept|decline)\s+(?:la\s+)?(?:propuesta|oferta|offer|proposal)\s+(?:de\s+|from\s+)?(.+)$/);
   if (diplomatic) {
     const candidates = RIVALS.filter((f) => dip(g).rel[f].contact && [f, LEADER[f].name].some((n) => normalize(n) === diplomatic[2]));
@@ -163,6 +215,23 @@ export function interpretarOrden(g: GState, text: string): LecturaOrden {
 export function ejecutarOrden(g: GState, proposal: PropuestaOrden): string {
   if (gstate() !== g || proposal.turn !== g.turn) return L('La partida o el turno han cambiado. Solicita de nuevo la orden.', 'The campaign or turn has changed. Request the order again.');
   const o = proposal.order;
+  if (o.kind === 'colonia') {
+    const sys = galaxy(g).byId[o.sys];
+    const body = sys?.bodies.find((b) => b.id === o.body);
+    if (!sys || !body || !g.explored.includes(o.sys) || sys.name !== o.sysName || body.name !== o.bodyName) return L('El destino ha cambiado. Solicita de nuevo la orden.', 'The destination has changed. Request the order again.');
+    const why = requestBlock(g, o.sys, body);
+    if (why) return why;
+    if (colonyState(g, o.sys) !== o.previous) return L('El plan o sus costes han cambiado. Solicita de nuevo la orden.', 'The plan or its costs have changed. Request the order again.');
+    return requestColony(o.sys, o.body).text;
+  }
+  if (o.kind === 'convoy') {
+    const f = fl(g).fleets.find((fleet) => fleet.id === o.fleet);
+    const a = galaxy(g).byId[o.a], b = galaxy(g).byId[o.b];
+    if (!f || f.name !== o.fleetName || !a || !b || a.name !== o.aName || b.name !== o.bName || !g.explored.includes(a.id) || !g.explored.includes(b.id)) return L('La flota o los destinos han cambiado. Solicita de nuevo la orden.', 'The fleet or destinations have changed. Request the order again.');
+    if (convoyState(g, f, a.id, b.id) !== o.previous) return L('La flota o la ruta han cambiado. Solicita de nuevo la orden.', 'The fleet or route has changed. Request the order again.');
+    const why = convoyBlock(g, f, a.id, b.id);
+    return why ?? setConvoy(f.id, a.id, b.id) ?? L('Convoy asignado.', 'Convoy assigned.');
+  }
   if (o.kind === 'respuesta_diplomatica') {
     const c = dip(g).calls.find((x) => x.id === o.id && x.fac === o.fac && x.state === 'pendiente' && !x.mine);
     const rel = dip(g).rel[o.fac];
