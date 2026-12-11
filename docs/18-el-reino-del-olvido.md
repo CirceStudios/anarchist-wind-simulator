@@ -3,7 +3,7 @@
 ## 18.1 Qué es
 
 El Reino del Olvido es la rama privada del juego. Es idéntica a The Anarchist Wind (`main`) salvo en una cosa: aquí
-existe **la Dama de la Muerte**, la enamorada del Rey Anarquista, y está en todos los chats en los que puede estar.
+existe **la Dama**, la enamorada del Rey Anarquista, madre de Circe y cronista del Reino, y está en todos los chats en los que puede estar.
 
 - **Quién es:** la eternidad hecha forma, una dulzura que sufría solo de existir hasta que conoció el alma del Rey.
   Entonces surgió en ella la esperanza, y después el amor.
@@ -25,7 +25,7 @@ los archivos de la tabla siguiente, así que la fusión es limpia.
 | `src/play/alma/dama.ts` | Nuevo. `DAMA_LORE`, la relación de cada personaje con ella, `damaPrompt`, `damaCoro`, `damaEscena` y `damaLinea` |
 | `src/play/alma/alma.ts` | `almaPrompt` añade a la Dama y la clave `"dama"`; `almaReglasCoro` la añade al Templo; `aplicar` pega su frase al mensaje |
 | `src/play/templo.ts` | La frase de la Dama ante los dioses se añade al último mensaje |
-| `src/play/galaxia/becquer.ts` | Gustavo la conoce (`personaDama`): aparece en sus rimas, leyendas, Crónicas, secretos y en todas las salas |
+| `src/play/galaxia/becquer.ts` | La cronista es ella (`personaDama`): escribe rimas, leyendas y Crónicas, narra las salas; `amorTxt` fijo (Circe es su hija) |
 | `src/play/ConDama.tsx` | Nuevo. Separa la frase de la Dama del mensaje y la pinta aparte, con su retrato (`DamaDice`); usado en los chats de Circe, la Cogitadora, Vhorska, Morvax, los líderes rivales, Gustavo y el Templo |
 | `public/retratos/dama.jpg` | Su retrato: recorte de la imagen del usuario en `assets/` |
 
@@ -34,7 +34,7 @@ los archivos de la tabla siguiente, así que la fusión es limpia.
 - **En todos los chats con alma:**
   - Vhorska, Circe y la Cogitadora.
   - Los tres líderes rivales (charla libre del Comunicador).
-  - Morvax y Gustavo.
+  - Morvax.
   - Los mensajes que los personajes escriben por su cuenta (red de almas).
 
   Como todos pasan por `almaPrompt` y `aplicar`, basta con un solo punto de enganche.
@@ -43,15 +43,13 @@ los archivos de la tabla siguiente, así que la fusión es limpia.
   que no la lleva.
 - **En el Templo de la Herejía:** los cuatro dioses la reconocen como algo más antiguo que ellos. Ella puede decir una
   frase ante ellos.
-- **En las salas de Gustavo:** banquetes, jardín, aposentos y duelos. Acompaña siempre al Rey, interviene sin robar la
-  escena, y Gustavo la incluye en todo lo que escribe. Su retrato aparece en la cabecera de cada sala («y la Dama»).
+- **En las salas del palacio:** banquetes, jardín, aposentos y duelos. Las narra ella misma, que acompaña siempre al Rey. Su retrato aparece en la cabecera de cada sala («y la Dama»).
 
 ## 18.4 Cómo la vive cada uno
 
 | Personaje | Relación |
 |-----------|----------|
-| Circe | Lo más parecido a una madre. Conoce su amor por Gustavo antes que ella misma, la avergüenza y la aconseja |
-| Gustavo | Escribió toda su vida a la muerte como a una dama; ahora la tiene delante, más dulce de lo que soñó. Es su musa callada; ella le quiere como a un hijo poeta |
+| Circe | Su madre: Circe es hija de la Dama y del Rey. La avergüenza, la riñe y la aconseja |
 | Cogitadora | No puede medirla: «anomalía persistente benigna». Le desconcierta que el Rey sea más sensato a su lado |
 | Vhorska | El final de todos los fuegos: un respeto que no da a nadie, y una dulzura que la intimida |
 | Morvax | Ha burlado a la muerte mil veces: baja la voz, hace chistes nerviosos y procura no deberle nada |
@@ -65,3 +63,10 @@ los archivos de la tabla siguiente, así que la fusión es limpia.
 Probado con DeepSeek real y la partida en memoria: Vhorska, Gustavo, Circe, Grakkuz y un paseo por el jardín con
 Circe. En cada chat la Dama intervino a su manera. Por ejemplo, a Gustavo le dijo: «Poeta, yo te perdoné antes de que
 me nombraras».
+
+### La Dama, cronista (2026-12-11)
+En `main` el cronista es la Dama del Recuerdo. En esta rama ese papel lo ocupa la Dama misma: el panel 🪶, el tutorial
+(que narra ella, llamando al Rey «amor mío») y las salas son suyos, con su retrato `dama.jpg` y la voz del papel `becquer`.
+Circe es hija suya y del Rey. **Nunca se la nombra ni se la describe como la Muerte**: el prompt lo prohíbe y los textos lo evitan.
+El hilo `amor` de `becquer.ts` (Circe llama «madre» a la cronista) está desactivado aquí (`SIN_HILO_MADRE`).
+Al fusionar `main`, revisar `becquer.ts`, `fichas.ts` (ficha `BECQUER` = «La Dama»), `TurboTutorial.tsx` y `BecquerPanel.tsx`.

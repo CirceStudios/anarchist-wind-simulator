@@ -13,7 +13,7 @@ export function splitDama(text: string): [string, string | null] {
 export function DamaDice({ text }: { text: string }) {
   return (
     <div className="mt-1.5 flex items-start gap-2 rounded-lg border border-slate-500/30 bg-black/50 px-2 py-1.5">
-      <Foto dir="retratos" k="dama" sign="💀" name={L('La Dama de la Muerte', 'The Lady of Death')} className="h-9 w-9 shrink-0 shadow-[0_0_12px_rgba(203,213,225,0.35)]" round label={false} />
+      <Foto dir="retratos" k="dama" sign="💀" name={L('La Dama', 'The Lady')} className="h-9 w-9 shrink-0 shadow-[0_0_12px_rgba(203,213,225,0.35)]" round label={false} />
       <div className="text-[12px] leading-snug">
         <div className="text-[10px] uppercase tracking-wider text-slate-400">{L('La Dama', 'The Lady')}</div>
         <span className="italic text-slate-100">«{text}»</span>

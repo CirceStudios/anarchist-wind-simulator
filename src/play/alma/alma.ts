@@ -110,7 +110,8 @@ const CONDICION: Record<Secreto['nivel'], () => string> = {
 /** Instrucciones del alma para el system prompt: estado actual, cómo debe actuar y cómo etiquetar. */
 export function almaPrompt(f: Ficha, a: Alma, extra?: { claves?: string; reglas?: string }): string {
   // 💀 Reino del Olvido: la Dama está en la conversación; su frase va en la clave "dama"
-  const mas = `${extra?.claves ? `, ${extra.claves}` : ''}, "dama": ""`;
+  const yo = f.nombre.toLowerCase() === 'la dama';
+  const mas = `${extra?.claves ? `, ${extra.claves}` : ''}${yo ? '' : ', "dama": ""'}`;
   const reglas = `${extra?.reglas ? `\n${extra.reglas}` : ''}\n${damaPrompt(f.nombre)}`;
   const m = a.m;
   const guardados = f.secretos.filter((s) => !a.revelados?.includes(s.id));

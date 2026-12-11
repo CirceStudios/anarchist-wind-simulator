@@ -51,7 +51,7 @@ const Pluma = ({ text, live }: { text: string; live?: boolean }) => (
     {md(text)}
     {live && <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse bg-amber-300/80 align-middle" />}
     {!live && text.trim().length > 1 && (
-      <button onClick={() => leer(text)} title={L('Que lo lea la Dama del Recuerdo', 'Have the Lady of Remembrance read it')} className="ml-1 align-middle font-sans text-[12px] opacity-40 hover:opacity-100 group-hover:opacity-80">
+      <button onClick={() => leer(text)} title={L('Que lo lea la Dama', 'Have the Lady read it')} className="ml-1 align-middle font-sans text-[12px] opacity-40 hover:opacity-100 group-hover:opacity-80">
         🔊
       </button>
     )}
@@ -78,11 +78,11 @@ export default function BecquerPanel({ g, onClose, onNotes }: { g: GState; onClo
     <div className="fixed inset-0 z-[160] flex items-center justify-center bg-black/75 p-3" onClick={() => (hush(), onClose())}>
       <div data-tour="becquer-panel" className="flex h-[92vh] w-[min(1000px,100%)] flex-col rounded-xl border border-red-700/50 bg-[#0D0607] text-slate-100 shadow-2xl" onClick={(ev) => ev.stopPropagation()}>
         <div className="flex items-center gap-3 border-b border-white/10 px-4 py-2">
-          <Foto dir="retratos" k="dama-recuerdo" sign="🪶" name={L('La Dama del Recuerdo', 'The Lady of Remembrance')} className="h-11 w-11" round />
+          <Foto dir="retratos" k="dama" sign="🪶" name={L('La Dama', 'The Lady')} className="h-11 w-11" round />
           <div>
-            <div className="font-display text-lg font-bold uppercase tracking-widest text-red-300">{L('La Dama del Recuerdo', 'The Lady of Remembrance')}</div>
+            <div className="font-display text-lg font-bold uppercase tracking-widest text-red-300">{L('La Dama', 'The Lady')}</div>
             <div className="text-[11px] text-slate-400">
-              {L('Alma simulada · poeta · amiga del Rey', 'Simulated soul · poet · the King’s friend')} ·{' '}
+              {L('Compañera del Rey · madre de Circe · cronista', 'The King’s companion · Circe’s mother · chronicler')} ·{' '}
               <span style={{ color: a.color }}>
                 {a.e} {a.n}
               </span>
@@ -142,7 +142,7 @@ function Charla({ g, onChange }: { g: GState; onChange: () => void }) {
             {m.who === 'el' ? (
               <>
                 <div className="text-[10px] uppercase tracking-wider text-amber-300/70">
-                  🪶 {L('La Dama del Recuerdo', 'The Lady of Remembrance')} {m.tono && m.tono !== 'neutral' ? `· ${TONO_INFO[m.tono].e} ${TONO_INFO[m.tono].n()}` : ''}
+                  🪶 {L('La Dama', 'The Lady')} {m.tono && m.tono !== 'neutral' ? `· ${TONO_INFO[m.tono].e} ${TONO_INFO[m.tono].n()}` : ''}
                 </div>
                 <ConDama text={m.text}>{(t) => <Pluma text={t} />}</ConDama>
               </>
@@ -151,7 +151,7 @@ function Charla({ g, onChange }: { g: GState; onChange: () => void }) {
             )}
           </div>
         ))}
-        {busy && <div className="text-[12px] italic text-amber-300/70">{L('La Dama del Recuerdo moja la pluma…', 'The Lady of Remembrance dips her pen…')}</div>}
+        {busy && <div className="text-[12px] italic text-amber-300/70">{L('La Dama moja la pluma…', 'The Lady dips her pen…')}</div>}
         <div ref={end} />
       </div>
       <div className="mt-2 flex gap-1">
@@ -159,7 +159,7 @@ function Charla({ g, onChange }: { g: GState; onChange: () => void }) {
           value={txt}
           onChange={(e) => setTxt(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && void send()}
-          placeholder={L('Habla con la Dama del Recuerdo…', 'Talk to the Lady of Remembrance…')}
+          placeholder={L('Habla con la Dama…', 'Talk to the Lady…')}
           className="flex-1 rounded border border-white/15 bg-black/60 px-2 py-1 text-[13px]"
         />
         <button onClick={() => void send()} disabled={busy || !txt.trim()} className="rounded bg-red-800 px-3 text-[13px] font-bold disabled:opacity-40">
@@ -342,7 +342,7 @@ function Sala({ g, kind, onNotes, onChange }: { g: GState; kind: SalaKind; onNot
   };
   const stages = info.stages();
   const intro: Record<SalaKind, () => string> = {
-    banquete: () => L('Invita a quien quieras a tu mesa. La Dama del Recuerdo se sienta en un extremo, con su cuaderno junto al plato, y lo cuenta todo.', 'Invite whoever you like to your table. The Lady of Remembrance sits at one end, notebook by her plate, and tells it all.'),
+    banquete: () => L('Invita a quien quieras a tu mesa. La Dama se sienta en un extremo, con su cuaderno junto al plato, y lo cuenta todo.', 'Invite whoever you like to your table. The Lady sits at one end, notebook by her plate, and tells it all.'),
     jardin: () => L('Un paseo por el Jardín del Reino con quien quieras. La Dama camina unos pasos detrás y lo cuenta.', 'A walk through the Garden of the Realm with whoever you like. The Lady walks a few steps behind and tells it.'),
     duelo: () =>
       L('Reta a quien quieras (uno cada vez): Grakkuz, el Comandante, Vhorska, Circe… Suele ser amistoso. Describe tu movimiento en cada asalto; la Dama hace de jueza y lo cuenta. Lo ingenioso funciona; lo absurdo, no. Escribe «me rindo» para rendirte.',
@@ -373,7 +373,7 @@ function Sala({ g, kind, onNotes, onChange }: { g: GState; kind: SalaKind; onNot
           })}
         </div>
         <div className="flex flex-wrap items-center gap-1 text-[12px]">
-          <span className="text-slate-400">🪶 {L('La Dama del Recuerdo', 'The Lady of Remembrance')}:</span>
+          <span className="text-slate-400">🪶 {L('La Dama', 'The Lady')}:</span>
           {(
             [
               ['presente', L('está presente', 'is present'), L('Narra en primera persona, sentado entre vosotros.', 'Narrates in first person, among you.')],
@@ -409,8 +409,8 @@ function Sala({ g, kind, onNotes, onChange }: { g: GState; kind: SalaKind; onNot
           {info.sign} {info.name()}
         </span>
         <span className="text-slate-400">· {e.guests.map((q) => nombreDe(gg, q)).join(', ')}</span>
-        <span className="flex items-center gap-1 text-slate-300" title={L('La Dama de la Muerte acompaña al Rey', 'The Lady of Death accompanies the King')}>
-          <Foto dir="retratos" k="dama" sign="💀" name={L('La Dama del Recuerdo', 'The Lady of Remembrance')} className="h-6 w-6" round label={false} /> {L('y la Dama', 'and the Lady')}
+        <span className="flex items-center gap-1 text-slate-300" title={L('La Dama acompaña al Rey', 'The Lady accompanies the King')}>
+          <Foto dir="retratos" k="dama" sign="💀" name={L('La Dama', 'The Lady')} className="h-6 w-6" round label={false} /> {L('y la Dama', 'and the Lady')}
         </span>
         {e.hp ? (
           <span className="ml-auto flex items-center gap-3">
@@ -447,7 +447,7 @@ function Sala({ g, kind, onNotes, onChange }: { g: GState; kind: SalaKind; onNot
           ),
         )}
         {live && <Pluma text={live} live={busy} />}
-        {busy && !live && <div className="text-[12px] italic text-amber-300/70">{kind === 'aposentos' ? L('La vela chisporrotea…', 'The candle sputters…') : L('La Dama del Recuerdo moja la pluma…', 'The Lady of Remembrance dips her pen…')}</div>}
+        {busy && !live && <div className="text-[12px] italic text-amber-300/70">{kind === 'aposentos' ? L('La vela chisporrotea…', 'The candle sputters…') : L('La Dama moja la pluma…', 'The Lady dips her pen…')}</div>}
         {after && (
           <div className="rounded border border-amber-700/40 bg-amber-950/20 p-3">
             <div className="mb-1 font-display font-bold text-amber-200">

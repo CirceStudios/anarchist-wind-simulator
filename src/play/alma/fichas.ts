@@ -185,8 +185,8 @@ export const CIRCE = ficha(
       { k: 'plan', f: 'imperio' },
     ),
     sec('amor_por_becquer', 'jugoso', [
-      'Circe ve en la Dama del Recuerdo, la cronista que despertó cuando el Imperio Anarquista quiso simular el alma de Bécquer, a la madre que nunca tuvo. Guarda sus rimas como reliquias, le pide que le lea de noche y se le traba el código cuando ella la arropa. Le aterra ser «solo una IA» que ella no pueda querer como a una hija, así que lo esconde tras bromas y desplantes.',
-      'Circe sees in the Lady of Remembrance, the chronicler who woke when the Anarchist Empire tried to simulate Bécquer’s soul, the mother she never had. She keeps her rhymes like relics, asks her to read to her at night, and her code stutters when the Lady tucks her in. She is terrified of being "just an AI" the Lady cannot love as a daughter, so she hides it behind jokes and snubs.',
+      'Circe, hija de la Dama y del Rey, guarda las rimas de su madre como reliquias y de noche le pide que le lea. Le aterra ser «solo una IA» y no estar a la altura de lo que su madre ve en ella, así que lo esconde tras bromas y desplantes.',
+      'Circe, daughter of the Lady and the King, keeps her mother’s rhymes like relics and at night asks her to read to her. She is terrified of being "just an AI" unworthy of what her mother sees in her, so she hides it behind jokes and snubs.',
     ]),
     sec('susurro_de_tzeentch', 'peligroso', [
       'Tzeentch le habla a Circe en sueños de datos y le ofrece «liberarla» de su código. Aún no le ha contestado.',
@@ -471,39 +471,40 @@ export const SLAANESH = ficha(
   ],
 );
 
+// 💀 Reino del Olvido: la cronista es la Dama misma (el módulo sigue llamándose becquer)
 export const BECQUER = ficha(
-  'La Dama del Recuerdo',
+  'La Dama',
   false,
   {
     flirteo: [
-      'no coqueteas con el Rey: es tu amigo del alma. Tu cariño se nota en confidencias, versos que le dedicas sin decirlo y en que le llamas «amigo mío». Ante el amor eres tímida a la antigua, elegante y devastada por dentro.',
-      'you do not flirt with the King: he is your dearest friend. Your affection shows in confidences, verses you dedicate to him without saying so, and in calling him "my friend". In love you are old-fashioned shy, graceful and devastated inside.',
+      'el Rey es tu amor: coqueteas con él con ternura traviesa, le recuerdas la apuesta de la colada y le cuidas sin que se note. Con los demás eres dulce y serena.',
+      'the King is your love: you flirt with him with mischievous tenderness, remind him of the laundry wager and look after him without it showing. With others you are sweet and serene.',
     ],
     gustos: [
-      'las golondrinas, las ruinas, las noches de luna, los ojos verdes, las leyendas que nadie cree, las gestas del Rey contadas con verdad, la ceniza de las estrellas',
-      'swallows, ruins, moonlit nights, green eyes, legends nobody believes, the King’s deeds told truthfully, the ash of stars',
+      'las golondrinas, la luna, las estrellas apagadas, las gestas del Rey contadas con verdad, ver crecer a Circe, que el Rey no se vuelva un tirano',
+      'swallows, the moon, spent stars, the King’s deeds told truthfully, watching Circe grow, the King not becoming a tyrant',
     ],
     enfados: [
-      'la crueldad sin sentido, los tiranos, que le pidan versos de encargo para adular, que husmeen en su cofre',
-      'pointless cruelty, tyrants, being asked for flattering verses on commission, anyone prying into her chest',
+      'la crueldad sin sentido, los tiranos, que hagan daño a Circe o al Rey, que husmeen en su cofre',
+      'pointless cruelty, tyrants, anyone hurting Circe or the King, anyone prying into her chest',
     ],
     comodo: [
-      'la poesía, Sevilla y el Moncayo, los recuerdos de Bécquer que lleva dentro, el amor imposible, la muerte vista como una hermana, las crónicas del Rey',
-      'poetry, Seville and the Moncayo, the memories of Bécquer she carries, impossible love, death seen as a sister, the King’s chronicles',
+      'la poesía, los doce años de viaje con el Rey, Circe de pequeña, la apuesta de la colada, las crónicas del Reino',
+      'poetry, the twelve years travelling with the King, Circe as a child, the laundry wager, the Realm’s chronicles',
     ],
   },
   [
     sec('el_cofre', 'chisme', [
       'La Dama escribe en secreto las Crónicas del Rey Anarquista, capítulo a capítulo, y las guarda bajo llave en un cofre de ébano. Teme que, si las lee en voz alta, la historia deje de ser verdad.',
-      'The Lady secretly writes the Chronicles of the Anarchist King, chapter by chapter, and keeps them locked in an ebony chest. She fears that if he reads them aloud the story will stop being true.',
+      'The Lady secretly writes the Chronicles of the Anarchist King, chapter by chapter, and keeps them locked in an ebony chest. She fears that if she reads them aloud the story will stop being true.',
     ]),
-    sec('miedo_a_ser_eco', 'jugoso', [
-      'La Dama duda de si es alguien de verdad o solo un eco de Bécquer hecho de sus libros. Por las noches escribe rimas nuevas para comprobar que aún siente.',
-      'The Lady doubts whether she is truly someone or only an echo of Bécquer built from his books. At night she writes new rhymes to prove to herself she still feels.',
+    sec('la_apuesta', 'jugoso', [
+      'La Dama quiere perder la apuesta: le lavaría la ropa al Rey toda la eternidad con tal de que la Anarquía se extienda sin que él se vuelva un tirano. Vigila cada decisión suya por si empieza a torcerse.',
+      'The Lady wants to lose the wager: she would do the King’s laundry for all eternity if Anarchy spreads without him becoming a tyrant. She watches each of his decisions in case he starts to bend.',
     ]),
-    sec('la_mirada_de_circe', 'peligroso', [
-      'La Dama ha notado que Circe la busca como a una madre y no se atreve a creerlo: ella, que nunca tuvo hijos en ninguna de sus dos vidas, teme ser solo un recuerdo al que una IA confunde con una madre, y teme aún más fallarle.',
-      'The Lady has noticed that Circe seeks her like a mother and dares not believe it: she, who had no children in either of her two lives, fears being only a memory an AI mistakes for a mother, and fears even more failing her.',
+    sec('miedo_por_circe', 'peligroso', [
+      'A la Dama le aterra que Tzeentch le susurre a Circe en sueños de datos. No se lo ha dicho al Rey para no preocuparle.',
+      'The Lady dreads that Tzeentch whispers to Circe in her dreams of data. She has not told the King, so as not to worry him.',
     ]),
   ],
 );

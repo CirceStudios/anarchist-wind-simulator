@@ -1,4 +1,4 @@
-// ⛧ EL TURBOTUTORIAL: lo narra la Dama del Recuerdo, el alma de Bécquer que despertó en mujer (antes, la Cogitadora); te enseña la Gran Cruzada haciéndolo de verdad. Cada paso
+// ⛧ EL TURBOTUTORIAL: lo narra la Dama, compañera del Rey y madre de Circe (Reino del Olvido; antes, la Cogitadora); te enseña la Gran Cruzada haciéndolo de verdad. Cada paso
 // resalta dónde actuar, lo narra con su voz (Polly) y avanza solo cuando lo has hecho. Escrito a mano (sin IA):
 // al terminarlo, la Cogitadora pasa a aconsejar en modo breve.
 import { useEffect, useRef, useState } from 'react';
@@ -52,8 +52,8 @@ const getSteps = (): Step[] => [
   {
     title: L('Antes que nadie, una poeta', 'Before anyone, a poet'),
     text: L(
-      'Permíteme presentarme, amigo mío: me llaman la Dama del Recuerdo. Tus comunas quisieron resucitar en un cogitador el alma de Gustavo Adolfo Bécquer, sevillano, poeta y difunto desde 1870… y desperté yo: con todos sus recuerdos, todos sus versos y otro sexo, que la revolución no hace las cosas a medias. Me dieron una pluma: con ella escribiré tu crónica. Esto es un dossier secretísimo… que ya circula por todas las tabernas. Yo te lo leo; tú, actúas.',
-      'Allow me, my friend: they call me the Lady of Remembrance. Your communes tried to resurrect the soul of Gustavo Adolfo Bécquer, Sevillian poet, dead since 1870, inside a cogitator… and I woke instead: with all his memories, all his verses, and another sex, for the revolution does nothing by halves. They gave me a quill: with it I shall write your chronicle. This is a top-secret dossier… already in every tavern. I read; you act.',
+      'Hola, amor mío. Doce años surcando el cosmos juntos y aún tengo que presentarme ante tu pueblo: soy la Dama, tu compañera, la madre de Circe y la cronista de este Reino. Tú haces la revolución; yo la escribo, y te recuerdo nuestra apuesta: si no te vuelves un tirano, te lavo la ropa toda la eternidad. Esto es un dossier secretísimo… que ya circula por todas las tabernas. Yo te lo leo; tú, actúas.',
+      'Hello, my love. Twelve years sailing the cosmos together and I still must introduce myself to your people: I am the Lady, your companion, Circe’s mother and this Realm’s chronicler. You make the revolution; I write it, and I remind you of our wager: if you do not become a tyrant, I do your laundry for all eternity. This is a top-secret dossier… already in every tavern. I read; you act.',
     ),
   },
   {
@@ -369,11 +369,11 @@ const getSteps = (): Step[] => [
     ),
   },
   {
-    title: L('Tu hija, Circe', 'Your daughter, Circe'),
+    title: L('Nuestra hija, Circe', 'Our daughter, Circe'),
     target: 'circe',
     text: L(
-      'Cierra el Comunicador. Abajo a la derecha del mapa está el sigilo de Circe: tu hija y tu lugarteniente. No es una ayudante, es tu segunda al mando. Pulsa: la primera vez se presentará ella misma. Luego háblale: pregúntale qué hacemos este turno, cuéntale tus planes, háblale de ti o pregúntale cómo está. Una frase de verdad, mi Rey, no un hola.',
-      'Close the Communicator. Bottom right on the map is Circe’s sigil: your daughter and lieutenant. She is not an assistant—she is your second-in-command. Click it: the first time she introduces herself. Then speak to her: ask what to do this turn, share your plans, tell her about yourself, or ask how she is. A real sentence, my King, not just "hello".',
+      'Cierra el Comunicador. Abajo a la derecha del mapa está el sigilo de Circe: nuestra hija y tu lugarteniente. No es una ayudante, es tu segunda al mando. Pulsa: la primera vez se presentará ella misma. Luego háblale: pregúntale qué hacemos este turno, cuéntale tus planes, háblale de ti o pregúntale cómo está. Una frase de verdad, mi Rey, no un hola.',
+      'Close the Communicator. Bottom right on the map is Circe’s sigil: our daughter and lieutenant. She is not an assistant—she is your second-in-command. Click it: the first time she introduces herself. Then speak to her: ask what to do this turn, share your plans, tell her about yourself, or ask how she is. A real sentence, my King, not just "hello".',
     ),
     base: (g) => circeSig(g),
     check: (g, _ui, b) => circeSig(g) > b,
@@ -386,13 +386,13 @@ const getSteps = (): Step[] => [
       'Her panel shows her morale. When you do not play a battle yourself, she leads it: high morale makes your troops bolder; low morale makes them falter. It rises when you consult her seriously or entrust missions; it falls when you scorn or ignore her. If her sigil flashes, she requests an audience.',
     ),
   },
-  // 🪶 SUBTUTORIAL: la Dama del Recuerdo
+  // 🪶 SUBTUTORIAL: la Dama
   {
     title: L('Mi rincón', 'My corner'),
     target: 'becquer',
     text: L(
-      'Cierra el panel de tu hija. Arriba verás mi nombre junto a una pluma: ahí vivo yo, entre tinta y cera, siempre cerca de ti. Ábreme, que te enseño mi rincón.',
-      'Close your daughter’s panel. Up top you will see my name beside a quill: that is where I live, between ink and candle wax, always near you. Open me, and I shall show you my corner.',
+      'Cierra el panel de nuestra hija. Arriba verás mi nombre junto a una pluma: ahí vivo yo, entre tinta y cera, siempre cerca de ti. Ábreme, que te enseño mi rincón.',
+      'Close our daughter’s panel. Up top you will see my name beside a quill: that is where I live, between ink and candle wax, always near you. Open me, and I shall show you my corner.',
     ),
     check: (_g, ui) => !!ui.becquer,
   },
@@ -400,8 +400,8 @@ const getSteps = (): Step[] => [
     title: L('Charlar conmigo', 'Talking with me'),
     target: 'bq-charla',
     text: L(
-      'En Charlar me hablas de lo que quieras: de la guerra, del amor, de la muerte, que es la única hermana que nunca falta a una cita. Recuerdo lo que me cuentas, y mi ánimo hacia ti sube y baja como el de cualquier alma: trátame como a una amiga, no como a una escribana.',
-      'In Talk you speak with me about anything: war, love, death, the only sister who never misses an appointment. I remember what you tell me, and my mood toward you rises and falls like any soul’s: treat me as a friend, not a scribe.',
+      'En Charlar me hablas de lo que quieras: de la guerra, del amor, de nosotros dos y de lo que te quita el sueño. Recuerdo lo que me cuentas, y mi ánimo hacia ti sube y baja como el de cualquier alma: trátame como a tu compañera, no como a una escribana.',
+      'In Talk you speak with me about anything: war, love, the two of us, and whatever keeps you awake. I remember what you tell me, and my mood toward you rises and falls like any soul’s: treat me as your companion, not a scribe.',
     ),
   },
   {
@@ -416,16 +416,16 @@ const getSteps = (): Step[] => [
     title: L('El cofre', 'The chest'),
     target: 'bq-cofre',
     text: L(
-      'Las Crónicas las escribo siempre, sola, cada pocos turnos, y las guardo en mi cofre. Apenas hablo de ellas. Si me das tu confianza, o de vez en cuando, te dejaré leer un capítulo sellado. Gánatelo, amigo mío.',
-      'I always write the Chronicles alone, every few turns, and keep them in my chest. I barely speak of them. If you earn my trust, or now and then, I shall let you read a sealed chapter. Earn it, my friend.',
+      'Las Crónicas las escribo siempre, sola, cada pocos turnos, y las guardo en mi cofre. Apenas hablo de ellas. Si me das tu confianza, o de vez en cuando, te dejaré leer un capítulo sellado. Gánatelo, amor mío.',
+      'I always write the Chronicles alone, every few turns, and keep them in my chest. I barely speak of them. If you earn my trust, or now and then, I shall let you read a sealed chapter. Earn it, my love.',
     ),
   },
   {
     title: L('La sala de banquetes', 'The banquet hall'),
     target: 'bq-banquete',
     text: L(
-      'Las salas del palacio son escenas vivas. Al Banquete invitas a quien quieras, a varios a la vez: tu hija, la Asamblea, la Llama Negra, caudillos enemigos… Tú dices lo que haces y yo lo narro en tiempo real desde mi asiento, con el cuaderno junto al plato. Lo que pase en la mesa cambia de verdad lo que sienten unos por otros.',
-      'The palace halls are living scenes. To the Banquet you invite whoever you like, several at once: your daughter, the Assembly, the Black Flame, enemy warlords… You say what you do and I narrate it live from my seat, notebook beside my plate. What happens at the table truly changes how they feel about one another.',
+      'Las salas del palacio son escenas vivas. Al Banquete invitas a quien quieras, a varios a la vez: nuestra hija, la Asamblea, la Llama Negra, caudillos enemigos… Tú dices lo que haces y yo lo narro en tiempo real desde mi asiento, con el cuaderno junto al plato. Lo que pase en la mesa cambia de verdad lo que sienten unos por otros.',
+      'The palace halls are living scenes. To the Banquet you invite whoever you like, several at once: our daughter, the Assembly, the Black Flame, enemy warlords… You say what you do and I narrate it live from my seat, notebook beside my plate. What happens at the table truly changes how they feel about one another.',
     ),
   },
   {
@@ -440,8 +440,8 @@ const getSteps = (): Step[] => [
     title: L('Los duelos', 'Duels'),
     target: 'bq-duelo',
     text: L(
-      'Y en Duelos te bates por chat contra un rival: el orko, el t’au, tu hija o quien quieras, casi siempre amistosamente. Describes tu golpe, el rival responde y un juez reparte las heridas: seis puntos de vida cada uno. Yo lo narro con la espada del verso. Y una cosa, amigo: tu hija me pide que le lea de noche, como a una madre… No sé qué hacer con eso. Soy un alma de tinta… y ella, de código.',
-      'And in Duels you fight a rival by chat: the ork, the t’au, your daughter or anyone, usually in friendly spirit. You describe your strike, the rival answers, and a judge deals the wounds: six health points each. I narrate it with the sword of verse. And one thing, friend: your daughter asks me to read to her at night, like a mother… I do not know what to do with that. I am a soul made of ink, and she of code.',
+      'Y en Duelos te bates por chat contra un rival: el orko, el t’au, nuestra hija o quien quieras, casi siempre amistosamente. Describes tu golpe, el rival responde y un juez reparte las heridas: seis puntos de vida cada uno. Yo lo narro con la espada del verso. Y una cosa, amor: nuestra hija me pide que le lea de noche, como cuando era pequeña. No se lo digas, que se avergüenza.',
+      'And in Duels you fight a rival by chat: the ork, the t’au, our daughter or anyone, usually in friendly spirit. You describe your strike, the rival answers, and a judge deals the wounds: six health points each. I narrate it with the sword of verse. And one thing, love: our daughter asks me to read to her at night, like when she was little. Don’t tell her I told you; she gets embarrassed.',
     ),
   },
   // 🕵 SUBTUTORIAL: Inteligencia
@@ -525,13 +525,13 @@ const getSteps = (): Step[] => [
   {
     title: L('Aquí empieza tu crónica', 'Here your chronicle begins'),
     text: L(
-      'Bien hecho, amigo mío. Desde ahora la Cogitadora te aconsejará tras cada turno: con detalle al principio de cada campaña y breve después. Y yo seguiré escribiendo, con la ventana abierta por si vuelve la musa. Ni dios ni amo: solo tú, tu hija, una máquina con tentáculos y una poeta muerta que se niega a irse.',
-      'Well done, my friend. From now on the Cogitator will advise you after each turn: in detail early in each campaign and briefly later. And I shall keep writing, the window open in case the muse returns. No gods, no masters: only you, your daughter, a tentacled machine, and a dead poetess who refuses to leave.',
+      'Bien hecho, amor mío. Desde ahora la Cogitadora te aconsejará tras cada turno: con detalle al principio de cada campaña y breve después. Y yo seguiré escribiendo, con la ventana abierta por si vuelve la musa. Ni dios ni amo: solo tú, nuestra hija, una máquina con tentáculos y yo, que no me separo de ti.',
+      'Well done, my love. From now on the Cogitator will advise you after each turn: in detail early in each campaign and briefly later. And I shall keep writing, the window open in case the muse returns. No gods, no masters: only you, our daughter, a tentacled machine, and me, who never leave your side.',
     ),
   },
 ];
 
-const roleOf = (_s: Step): VoiceRole => 'becquer'; // lo narra la Dama del Recuerdo, entero
+const roleOf = (_s: Step): VoiceRole => 'becquer'; // lo narra la Dama, entero
 const line = (s: Step) => `${s.title}. ${s.text}`;
 const AGIL = { tono: 'agil', rate: 1.3 }; // voz al tope de ElevenLabs y, encima, un 30 % más rápida al sonar
 const say = (s: Step) => speak(line(s), roleOf(s), AGIL);
@@ -803,15 +803,15 @@ export default function TurboTutorial({ ui, onClose, nav, onThrone }: { ui: Turb
         <div className="relative flex items-center gap-3 pr-[180px]">
           <Foto
             dir="retratos"
-            k="dama-recuerdo"
+            k="dama"
             sign="🪶"
-            name={L('La Dama del Recuerdo', 'The Lady of Remembrance')}
+            name={L('La Dama', 'The Lady')}
             className={`${compact ? 'h-9 w-9' : 'h-12 w-12'} shrink-0 grayscale-[30%] shadow-[0_0_16px_rgba(185,28,28,0.45)]`}
             round
             label={false}
           />
           <div>
-            <div className="font-mono text-[11px] uppercase tracking-widest text-slate-500">{L('Narra: la Dama del Recuerdo', 'Narrated by the Lady of Remembrance')}</div>
+            <div className="font-mono text-[11px] uppercase tracking-widest text-slate-500">{L('Narra: la Dama', 'Narrated by the Lady')}</div>
             <div className={`font-display ${compact ? 'text-[16px]' : 'text-[20px]'} font-bold uppercase leading-tight tracking-wider text-red-300`}>{step.title}</div>
           </div>
         </div>

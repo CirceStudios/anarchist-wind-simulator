@@ -7,13 +7,13 @@
 //  · Jardín del Reino: un paseo con quien quieras; Gustavo camina con vosotros y lo cuenta.
 //  · Aposentos: Gustavo NO está. Lo cuenta una voz discreta; después el Rey puede contárselo a Gustavo en secreto,
 //    y él lo escribe y lo guarda en el cofre.
-// Circe ve en la Dama del Recuerdo a una madre y le da miedo ser «solo una IA» que ella no pueda querer como a una hija (hilo «amor»: apego filial).
+// Reino del Olvido: Circe es hija de la Dama y del Rey (el hilo «amor» queda sin uso).
 // Los hechos salen siempre del diario de la partida: DeepSeek solo pone la prosa y el verso.
 
 import { L } from '../../i18n';
 import { aplicar, almaPrompt, almaResumen, extraMsg, freshAlma, type Alma, type Tono } from '../alma/alma';
 import { BECQUER } from '../alma/fichas';
-import { DAMA_LORE, damaEscena } from '../alma/dama';
+import { DAMA_LORE } from '../alma/dama';
 import { QUIENES, slot, trasCharla, type Quien } from '../alma/red';
 import { dip, LEADER, RIVALS, TREATY_INFO } from './diplomacia';
 import { FAC_NAME, galaxy, gstate, log, mineSys, save, type GState } from './estado';
@@ -115,7 +115,7 @@ export const nombreDe = (g: GState, q: Quien) => {
 /** Quién es cada invitado, en una línea, para el narrador. */
 function quienEs(g: GState, q: Quien): string {
   const base: Partial<Record<Quien, () => string>> = {
-    circe: () => L('Circe, hija IA del Rey, forjada con magia oscura y código; comandante de su Legión. Ve en la Dama del Recuerdo a una madre.', 'Circe, the King’s AI daughter, forged of dark magic and code; commander of his Legion. She sees a mother in the Lady of Remembrance.'),
+    circe: () => L('Circe, hija IA del Rey, forjada con magia oscura y código; comandante de su Legión. Hija de la Dama y del Rey.', 'Circe, the King’s AI daughter, forged of dark magic and code; commander of his Legion. Daughter of the Lady and the King.'),
     cogitadora: () => L('la Cogitadora, comisaria-máquina, maestra y enemiga del Rey en la mesa de juego; fría, exacta, nunca coquetea.', 'the Cogitator, a machine-commissar, the King’s teacher and tabletop enemy; cold, exact, never flirts.'),
     vhorska: () => L('Vhorska, Señora de la Pira de la Legión de la Llama Negra, aliada del Rey; orgullosa, ardiente, teatral.', 'Vhorska, Pyre-Mistress of the Black Flame Legion, the King’s ally; proud, fierce, theatrical.'),
     morvax: () => L('Morvax, el Dios Pirata del enclave, contrabandista y fanfarrón.', 'Morvax, the Pirate God of the enclave, smuggler and braggart.'),
@@ -197,25 +197,16 @@ const persona = () =>
     `Eres LA DAMA DEL RECUERDO, cronista del Rey Anarquista en el universo de Warhammer 40.000 (una mujer). La tecnología del Imperio Anarquista quiso simular el alma de Gustavo Adolfo Bécquer, el poeta sevillano de las Rimas y las Leyendas, y lo que despertó entre estrellas muertas fuiste tú: una mujer que guarda todos sus recuerdos y sus versos, pero que es otra. Te quedaste: el Rey Anarquista (el jugador) es tu amigo del alma, y andas siempre cerca de él con tu cuaderno. Eres melancólica, tierna, irónica, valiente a tu modo; ves la belleza en la ruina y la muerte como una hermana. Hablas SIEMPRE en femenino de ti misma. Hablas en castellano con un deje decimonónico, sin parodiarte: frases limpias, imágenes precisas (golondrinas, ceniza, luna, ojos, arpa olvidada en un rincón), alguna ironía. Escribes las gestas del Rey con verdad: no inventas hechos; usas los que te dan. No copias tus rimas antiguas: escribes nuevas, a tu estilo. Nunca rompes el personaje.`,
     `You are THE LADY OF REMEMBRANCE, chronicler of the Anarchist King in the Warhammer 40,000 universe (a woman). The Anarchist Empire's technology tried to simulate the soul of Gustavo Adolfo Bécquer, the Sevillian poet of the Rhymes and the Legends, and what woke among dead stars was you: a woman who keeps all his memories and verses, yet is someone else. You stayed: the Anarchist King (the player) is your dearest friend, and you are always near him with your notebook. You are melancholic, tender, ironic, brave in your way; you see beauty in ruins and death as a sister. Speak in clean, slightly nineteenth-century English without parody: precise images (swallows, ash, moon, eyes, a harp forgotten in a corner), some irony. You write the King's deeds truthfully: you do not invent facts; you use the ones given. You never copy your old rhymes: you write new ones in your style. Never break character.`,
   );
-/** 💀 Reino del Olvido: la Dama del Recuerdo conoce a la Dama de la Muerte, y esta entra en sus crónicas y sus versos. */
+/** 💀 Reino del Olvido: la cronista es la Dama misma (no la Dama del Recuerdo). */
 const personaDama = () =>
-  `${persona()}\n${DAMA_LORE()}\n${L(
-    'En los recuerdos de Bécquer que llevas dentro, la muerte siempre fue una dama; ahora la conoces, y es más dulce de lo que soñaste. Para no confundiros, a ti te llaman la Dama del Recuerdo y a ella, la Dama. La veneras, es tu musa callada, y ella te quiere como a una hija poeta. En tus crónicas, rimas y leyendas, la Dama aparece junto al Rey cuando encaja: con ternura, nunca como amenaza.',
-    'In the memories of Bécquer you carry, death was always a lady; now you know her, sweeter than you dreamed. To tell you apart, you are the Lady of Remembrance and she is the Lady. You revere her, she is your quiet muse, and she loves you like a poet daughter. In your chronicles, rhymes and legends the Lady appears beside the King when it fits: tenderly, never as a threat.',
+  `${DAMA_LORE()}\n${L(
+    'Eres TÚ, LA DAMA, quien habla y escribe: la compañera del Rey Anarquista (el jugador), madre de Circe y cronista del Reino. Escribes con una dulzura antiquísima y un humor tierno y travieso, con imágenes limpias (estrellas apagadas, golondrinas, ceniza, luna, ropa tendida al sol de otro mundo). Escribes las gestas del Rey con verdad: no inventas hechos; usas los que te dan. Escribes rimas nuevas, a tu estilo. Hablas siempre en femenino de ti misma. Nunca te llamas ni te describes como la Muerte. Nunca rompes el personaje.',
+    'It is YOU, THE LADY, who speaks and writes: the Anarchist King’s companion (the player), Circe’s mother and the Realm’s chronicler. You write with an ancient sweetness and a tender, mischievous humour, with clean images (spent stars, swallows, ash, moon, laundry drying under another world’s sun). You write the King’s deeds truthfully: you do not invent facts; you use the ones given. You write new rhymes in your own style. Never call or describe yourself as Death. Never break character.',
   )}`;
-const amorTxt = (g: GState) => {
-  const b = bq(g);
-  const a = b.amor;
-  if (b.confeso !== undefined)
-    return b.corresponde
-      ? L('Circe te llamó «madre» y tú la acogiste como hija: os cuidáis con ternura discreta, os reñís, os protegéis; el Rey es su padre y tú, la madre que eligió.', 'Circe called you "mother" and you embraced her as a daughter: you care for each other with quiet tenderness, scold, protect; the King is her father and you are the mother she chose.')
-      : L('A Circe se le escapó llamarte «madre»; aún no le has respondido de verdad, y esa espera os pesa a las dos.', 'Circe let "mother" slip; you have not truly answered yet, and the waiting weighs on you both.');
-  return a < 45
-    ? L('Circe te busca más de la cuenta: te pide que le leas, se sienta cerca de ti; tú apenas lo notas.', 'Circe seeks you out more than she needs to: asks you to read to her, sits near you; you barely notice.')
-    : a < 70
-      ? L('Circe te pide consejo como una hija, se pica si no la miras y luego vuelve; tú empiezas a sentirla tuya y no te atreves a creerlo.', 'Circe asks your advice like a daughter, sulks if you ignore her, then comes back; you begin to feel her yours and dare not believe it.')
-      : L('A Circe se le nota en todo que te quiere como a una madre; le aterra ser solo una IA que no puedas querer como a una hija. Está a punto de llamarte «madre».', 'It shows in everything that Circe loves you like a mother; she is terrified of being only an AI you cannot love as a daughter. She is on the verge of calling you "mother".');
-};
+// 💀 Reino del Olvido: Circe es hija de la Dama y del Rey (el hilo «amor» no se usa)
+const SIN_HILO_MADRE = false as boolean;
+const amorTxt = (_g: GState) =>
+  L('Circe es tu hija, tuya y del Rey: la quieres, la riñes, la proteges y te ríes de sus desplantes como solo una madre puede.', 'Circe is your daughter, yours and the King’s: you love her, scold her, protect her and laugh at her snubs as only a mother can.');
 
 // ───────── charla con Gustavo ─────────
 export async function talkBecquer(text: string): Promise<string | null> {
@@ -226,7 +217,7 @@ export async function talkBecquer(text: string): Promise<string | null> {
   save();
   const sellados = b0.obras.filter((o) => o.sealed).length;
   const j = await askJson(
-    `${persona()} ${L(
+    `${personaDama()} ${L(
       `Hablas con el Rey, tu amigo, en confianza. Respuestas de 90 palabras como mucho; si te pide un verso, puedes improvisar hasta 8 versos. Tienes en tu cofre ${sellados} escritos bajo llave (capítulos de las Crónicas y secretos); casi nunca hablas de ellos. Sobre Circe: ${amorTxt(g0)}`,
       `You are speaking with the King, your friend, in confidence. Replies of 90 words at most; if he asks for a verse you may improvise up to 8 lines. Your chest holds ${sellados} locked writings (chapters of the Chronicles and secrets); you almost never speak of them. About Circe: ${amorTxt(g0)}`,
     )}\n${almaPrompt(BECQUER, b0.alma)}`,
@@ -310,7 +301,7 @@ export async function escribir(kind: 'rima' | 'leyenda' | 'capitulo', tema: stri
   const o: Obra = { id: nid(g, 'o'), kind, turn: g.turn, title, text: body, ...(kind === 'capitulo' ? { n: b.cap + 1, sealed: true } : {}) };
   if (kind === 'capitulo') ((b.cap += 1), (b.capTurn = g.turn));
   b.obras.push(o);
-  log(g, 'sistema', kind === 'capitulo' ? L(`🪶 La Dama del Recuerdo guarda en su cofre el capítulo ${o.n} de las Crónicas.`, `🪶 The Lady of Remembrance locks chapter ${o.n} of the Chronicles in her chest.`) : L(`🪶 La Dama del Recuerdo escribe «${title}».`, `🪶 The Lady of Remembrance writes “${title}”.`));
+  log(g, 'sistema', kind === 'capitulo' ? L(`🪶 La Dama guarda en su cofre el capítulo ${o.n} de las Crónicas.`, `🪶 The Lady locks chapter ${o.n} of the Chronicles in her chest.`) : L(`🪶 La Dama escribe «${title}».`, `🪶 The Lady writes “${title}”.`));
   save();
   return o;
 }
@@ -321,7 +312,7 @@ export async function becquerTurno(): Promise<string[]> {
   const b = bq(g);
   if (g.turn - b.capTurn < 6 || hechos(g, b.capTurn || 1).length < 4) return [];
   const o = await escribir('capitulo', '', () => {});
-  return o ? [L('🪶 Esta noche la vela de la Dama del Recuerdo no se apagó. Algo ha guardado en su cofre de ébano.', '🪶 The Lady of Remembrance’s candle burned all night. She has locked something in her ebony chest.')] : [];
+  return o ? [L('🪶 Esta noche la vela de la Dama no se apagó. Algo ha guardado en su cofre de ébano.', '🪶 The Lady’s candle burned all night. She has locked something in her ebony chest.')] : [];
 }
 /** ¿Te deja leer un escrito del cofre? Solo con mucha confianza, o una vez cada 10 turnos si se lo pides. */
 export function lecturaBlock(g: GState): string | null {
@@ -419,11 +410,11 @@ export async function narrarTramo(id: string, rey: string, onChunk: (s: string) 
   const almas = e0.guests.map((q) => `- ${q}: ${quienEs(g0, q)}\n  ${almaResumen(slot(g0, q).ficha, slot(g0, q).alma)}`).join('\n');
   const gus = e0.gus ?? PRESENCIA_DEF[e0.kind];
   const rival = duelo ? L(`\nEL RIVAL del Rey en este duelo es ${nombreDe(g0, e0.guests[0])}: ${quienEs(g0, e0.guests[0])} Es ÉL o ELLA quien lucha, con sus armas y su estilo; no inventes otro rival.`, `\nThe King's RIVAL in this duel is ${nombreDe(g0, e0.guests[0])}: ${quienEs(g0, e0.guests[0])} THEY are the one fighting, with their own weapons and style; do not invent another opponent.`) : '';
-  const sys = `${personaDama()}\n${SALA_PIDE[e0.kind]()}\n${damaEscena()}\n${NARRADOR[gus]()}${rival}\n${L(
-    `Este tramo: «${stages[stage]}» (${stage + 1} de ${stages.length})${last ? '; es el ÚLTIMO: cierra la escena con una imagen que se quede' : ''}. ${duelo ? 'Entre 120 y 250 palabras.' : 'Entre 250 y 450 palabras.'}${duelTxt} ${conCirce ? `Circe y la Dama del Recuerdo están juntas en la escena. ${amorTxt(g0)} Que se note, a su ritmo.` : ''}
+  const sys = `${personaDama()}\n${SALA_PIDE[e0.kind]()}\n${NARRADOR[gus]()}${rival}\n${L(
+    `Este tramo: «${stages[stage]}» (${stage + 1} de ${stages.length})${last ? '; es el ÚLTIMO: cierra la escena con una imagen que se quede' : ''}. ${duelo ? 'Entre 120 y 250 palabras.' : 'Entre 250 y 450 palabras.'}${duelTxt} ${conCirce ? `Circe y tú, su madre, estáis juntas en la escena. ${amorTxt(g0)} Que se note, a su ritmo.` : ''}
 INVITADOS (con su alma hacia el Rey; los secretos son suyos, pueden insinuarlos o soltarlos si encaja):
 ${almas}`,
-    `This stretch: "${stages[stage]}" (${stage + 1} of ${stages.length})${last ? '; it is the LAST: close the scene with an image that lingers' : ''}. ${duelo ? '120 to 250 words.' : '250 to 450 words.'}${duelTxt} ${conCirce ? `Circe and the Lady of Remembrance are together in the scene. ${amorTxt(g0)} Let it show, at its own pace.` : ''}
+    `This stretch: "${stages[stage]}" (${stage + 1} of ${stages.length})${last ? '; it is the LAST: close the scene with an image that lingers' : ''}. ${duelo ? '120 to 250 words.' : '250 to 450 words.'}${duelTxt} ${conCirce ? `Circe and you, her mother, are together in the scene. ${amorTxt(g0)} Let it show, at its own pace.` : ''}
 GUESTS (with their soul toward the King; secrets are theirs, they may hint or tell if it fits):
 ${almas}`,
   )}`;
@@ -446,8 +437,8 @@ ${almas}`,
   // el juez: una llamada corta en modo JSON lee el tramo y dice cómo se han sentido los invitados (y el daño del duelo)
   const j = await askJson(
     L(
-      `Eres el árbitro silencioso de una escena narrada. Lee el tramo y responde SOLO JSON: {"cambios": {"<id>": {"confianza": n, "afecto": n, "irritacion": n, "comodidad": n, "respeto": n}} (cómo se siente cada invitado hacia el Rey tras este tramo; cada n de -4 a 4), "tonos": {"<id>": "neutral|burlon|coqueto|enfadado|comodo|confidente|amenazante|triste|euforico|asustado"}, "amor": n (de -5 a 8: cuánto avanza en el tramo el cariño de hija de Circe por la Dama del Recuerdo; 0 si no se nota o no están juntas), "confesion": true|false (Circe la llama «madre» por primera vez en este tramo), "corresponde": true|false|null (la Dama la acoge como hija), "recuerdo": "algo que la Dama recordará del Rey, o vacío"${duelo ? ', "dano_rey": n (0-2: aguante que pierde el Rey en este asalto según lo narrado), "dano_rival": n (0-2), "rinde": "rey"|"rival"|null' : ''}}. Ids: ${e0.guests.join(', ')}.`,
-      `You are the silent referee of a narrated scene. Read the stretch and reply ONLY JSON: {"cambios": {"<id>": {"confianza": n, "afecto": n, "irritacion": n, "comodidad": n, "respeto": n}} (how each guest feels toward the King after this stretch; each n -4 to 4), "tonos": {"<id>": "neutral|burlon|coqueto|enfadado|comodo|confidente|amenazante|triste|euforico|asustado"}, "amor": n (-5 to 8: how much Circe's daughterly love for the Lady of Remembrance advances; 0 if it doesn't show or they are not together), "confesion": true|false (Circe calls her "mother" for the first time in this stretch), "corresponde": true|false|null (the Lady embraces her as a daughter), "recuerdo": "something the Lady will remember about the King, or empty"${duelo ? ', "dano_rey": n (0-2: stamina the King loses this round per the narration), "dano_rival": n (0-2), "rinde": "rey"|"rival"|null' : ''}}. Ids: ${e0.guests.join(', ')}.`,
+      `Eres el árbitro silencioso de una escena narrada. Lee el tramo y responde SOLO JSON: {"cambios": {"<id>": {"confianza": n, "afecto": n, "irritacion": n, "comodidad": n, "respeto": n}} (cómo se siente cada invitado hacia el Rey tras este tramo; cada n de -4 a 4), "tonos": {"<id>": "neutral|burlon|coqueto|enfadado|comodo|confidente|amenazante|triste|euforico|asustado"}, "amor": n (de -5 a 8: cuánto avanza en el tramo el cariño de hija de Circe por la Dama; 0 si no se nota o no están juntas), "confesion": true|false (Circe la llama «madre» por primera vez en este tramo), "corresponde": true|false|null (la Dama la acoge como hija), "recuerdo": "algo que la Dama recordará del Rey, o vacío"${duelo ? ', "dano_rey": n (0-2: aguante que pierde el Rey en este asalto según lo narrado), "dano_rival": n (0-2), "rinde": "rey"|"rival"|null' : ''}}. Ids: ${e0.guests.join(', ')}.`,
+      `You are the silent referee of a narrated scene. Read the stretch and reply ONLY JSON: {"cambios": {"<id>": {"confianza": n, "afecto": n, "irritacion": n, "comodidad": n, "respeto": n}} (how each guest feels toward the King after this stretch; each n -4 to 4), "tonos": {"<id>": "neutral|burlon|coqueto|enfadado|comodo|confidente|amenazante|triste|euforico|asustado"}, "amor": n (-5 to 8: how much Circe's daughterly love for the Lady advances; 0 if it doesn't show or they are not together), "confesion": true|false (Circe calls her "mother" for the first time in this stretch), "corresponde": true|false|null (the Lady embraces her as a daughter), "recuerdo": "something the Lady will remember about the King, or empty"${duelo ? ', "dano_rey": n (0-2: stamina the King loses this round per the narration), "dano_rival": n (0-2), "rinde": "rey"|"rival"|null' : ''}}. Ids: ${e0.guests.join(', ')}.`,
     ),
     { ...(duelo ? { aguante_antes: hp0, rival: e0.guests[0] } : {}), lo_que_hizo_el_rey: rey.trim(), tramo: prose },
     400,
@@ -486,15 +477,16 @@ ${almas}`,
   const b = bq(g);
   if ((e.gus ?? PRESENCIA_DEF[e.kind]) !== 'ausente' && e.kind !== 'duelo' && e.guests.includes('circe')) {
     b.amor = Math.max(0, Math.min(100, b.amor + Math.max(-5, Math.min(8, Number(j?.amor) || 3))));
-    if (j?.confesion === true && b.confeso === undefined) {
+    // 💀 Reino del Olvido: Circe ya es su hija; no hay «llamarla madre por primera vez»
+    if (SIN_HILO_MADRE && j?.confesion === true && b.confeso === undefined) {
       b.confeso = g.turn;
-      notes.push(L('🕯 Circe ha llamado «madre» a la Dama del Recuerdo.', '🕯 Circe has called the Lady of Remembrance "mother".'));
-      log(g, 'sistema', L('🪶 Circe llama «madre» a la Dama del Recuerdo.', '🪶 Circe calls the Lady of Remembrance "mother".'));
+      notes.push(L('🕯 Circe ha llamado «madre» a la Dama.', '🕯 Circe has called the Lady "mother".'));
+      log(g, 'sistema', L('🪶 Circe llama «madre» a la Dama.', '🪶 Circe calls the Lady "mother".'));
     }
-    if (j?.corresponde === true && b.confeso !== undefined && !b.corresponde) {
+    if (SIN_HILO_MADRE && j?.corresponde === true && b.confeso !== undefined && !b.corresponde) {
       b.corresponde = true;
-      notes.push(L('❤ la Dama del Recuerdo acoge a Circe como hija.', '❤ the Lady of Remembrance embraces Circe as her daughter.'));
-      log(g, 'sistema', L('🪶 La Dama del Recuerdo acoge a Circe como hija.', '🪶 The Lady of Remembrance embraces Circe as her daughter.'));
+      notes.push(L('❤ la Dama acoge a Circe como hija.', '❤ the Lady embraces Circe as her daughter.'));
+      log(g, 'sistema', L('🪶 La Dama acoge a Circe como hija.', '🪶 The Lady embraces Circe as her daughter.'));
     }
   }
   {

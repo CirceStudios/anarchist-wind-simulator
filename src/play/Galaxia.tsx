@@ -4083,9 +4083,9 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
             data-tour="becquer"
             onClick={() => (setMenu(null), setBecquer(true))}
             className="whitespace-nowrap rounded-md px-2 py-1 text-[12px] font-bold uppercase tracking-wider text-amber-200 hover:bg-red-950/50"
-            title={L('La Dama del Recuerdo: charla, rimas y leyendas de tus gestas, su cofre, y las salas del palacio (banquetes, jardín, aposentos, duelos)', 'The Lady of Remembrance: talk, rhymes and legends of your deeds, her chest, and the palace halls (banquets, garden, chambers, duels)')}
+            title={L('La Dama: charla, rimas y leyendas de tus gestas, su cofre, y las salas del palacio (banquetes, jardín, aposentos, duelos)', 'The Lady: talk, rhymes and legends of your deeds, her chest, and the palace halls (banquets, garden, chambers, duels)')}
           >
-            🪶 {L('Dama del Recuerdo', 'Lady of Remembrance')}
+            🪶 {L('La Dama', 'The Lady')}
           </button>
           <button
             data-tour="intel"
