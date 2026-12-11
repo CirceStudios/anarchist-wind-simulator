@@ -1,4 +1,4 @@
-// ⛧ EL TURBOTUTORIAL DEMONÍACO: la Cogitadora Maldita te enseña la Gran Cruzada haciéndolo de verdad. Cada paso
+// ⛧ EL TURBOTUTORIAL: lo narra Gustavo Adolfo Bécquer (antes, la Cogitadora); te enseña la Gran Cruzada haciéndolo de verdad. Cada paso
 // resalta dónde actuar, lo narra con su voz (Polly) y avanza solo cuando lo has hecho. Escrito a mano (sin IA):
 // al terminarlo, la Cogitadora pasa a aconsejar en modo breve.
 import { useEffect, useRef, useState } from 'react';
@@ -36,7 +36,6 @@ export interface TurboUI {
 }
 interface Step {
   id?: string;
-  who?: 'becquer'; // quién habla (por defecto, la Cogitadora)
   title: string;
   text: string;
   target?: string;
@@ -51,11 +50,10 @@ const queued = (g: GState) => Object.values(fl(g).yards).reduce((a, y) => a + y.
 
 const getSteps = (): Step[] => [
   {
-    who: 'becquer',
     title: L('Antes que nadie, un poeta', 'Before anyone, a poet'),
     text: L(
-      'Permíteme que me presente el primero, amigo mío, que los poetas llegamos siempre tarde y hoy quería llegar a tiempo. Soy Gustavo Adolfo Bécquer: sevillano, poeta y difunto desde 1870, aunque eso último, gracias a tus comunas, parece que tiene arreglo. Me han devuelto el alma dentro de un cogitador y me han dado una pluma, y he decidido usar las dos para escribir tu crónica. Lo que vas a leer es un dossier secretísimo… que ya circula por todas las tabernas. La Cogitadora te lo explicará todo; yo, mientras, tomaré notas.',
-      'Allow me to introduce myself first, my friend, for poets always arrive late and today I wished to be on time. I am Gustavo Adolfo Bécquer: Sevillian, poet, and deceased since 1870, though that last part, thanks to your communes, seems to have a remedy. They gave my soul back inside a cogitator and handed me a quill, and I have decided to use both to write your chronicle. What you are about to read is a top-secret dossier… already circulating in every tavern. The Cogitator will explain everything; I shall take notes meanwhile.',
+      'Permíteme que me presente el primero, amigo mío, que los poetas llegamos siempre tarde y hoy quería llegar a tiempo. Soy Gustavo Adolfo Bécquer: sevillano, poeta y difunto desde 1870, aunque eso último, gracias a tus comunas, parece que tiene arreglo. Me han devuelto el alma dentro de un cogitador y me han dado una pluma, y he decidido usar las dos para escribir tu crónica. Lo que vas a leer es un dossier secretísimo… que ya circula por todas las tabernas. Yo te lo iré leyendo, página a página, y tú irás haciendo. Los poetas no sabemos de logística, pero la aprendí en una noche, que es lo que dura la eternidad cuando uno no duerme.',
+      'Allow me to introduce myself first, my friend, for poets always arrive late and today I wished to be on time. I am Gustavo Adolfo Bécquer: Sevillian, poet, and deceased since 1870, though that last part, thanks to your communes, seems to have a remedy. They gave my soul back inside a cogitator and handed me a quill, and I have decided to use both to write your chronicle. What you are about to read is a top-secret dossier… already circulating in every tavern. I shall read it to you page by page, and you shall act. Poets know nothing of logistics, but I learned it in one night, which is how long eternity lasts when one cannot sleep.',
     ),
   },
   {
@@ -68,8 +66,8 @@ const getSteps = (): Step[] => [
   {
     title: L('Hierro contra el Imperio', 'Iron against the Imperium'),
     text: L(
-      'Tu cargo es sencillo: aquí nadie manda… salvo cuando hace falta hierro contra el Imperio. Entonces la última palabra es tuya. Ni dios ni amo, decían los viejos carteles; los de ahora añaden «salvo los dioses del Caos, que traen bocadillos». Yo soy la Cogitadora Maldita: comisaria, maestra y la cosa con tentáculos que vive dentro de esta tele. Te voy a enseñar a gobernar la Gran Cruzada haciéndolo. Este tutorial es voluntario, como todo en la Anarquía. Pero te lo recomiendo con mucha insistencia y un bólter cargado.',
-      'Your office is simple: here nobody rules… except when iron is needed against the Imperium. Then the last word is yours. No gods, no masters, said the old posters; the new ones add “except the Chaos gods, who bring sandwiches.” I am the Cursed Cogitator: commissar, mentor, and the tentacled thing living inside this screen. I will teach you to run the Great Crusade by doing it. This tutorial is voluntary, like everything in the Anarchy. But I recommend it very insistently, with a loaded bolter.',
+      'Tu cargo es sencillo: aquí nadie manda… salvo cuando hace falta hierro contra el Imperio. Entonces la última palabra es tuya. Ni dios ni amo, decían los viejos carteles; los de ahora añaden «salvo los dioses del Caos, que traen bocadillos». Te enseñaré la Gran Cruzada haciéndola: yo te digo qué tocar, tú lo tocas, y yo lo apunto en la crónica, aciertos y tropiezos. Este tutorial es voluntario, como todo en la Anarquía. Pero la Cogitadora, que nos vigila desde su pantalla, te lo recomienda con mucha insistencia y un bólter cargado.',
+      'Your office is simple: here nobody rules… except when iron is needed against the Imperium. Then the last word is yours. No gods, no masters, said the old posters; the new ones add “except the Chaos gods, who bring sandwiches.” I will teach you the Great Crusade by doing it: I tell you what to touch, you touch it, and I write it into the chronicle, triumphs and stumbles alike. This tutorial is voluntary, like everything in the Anarchy. But the Cogitator, watching us from her screen, recommends it very insistently, with a loaded bolter.',
     ),
   },
   {
@@ -152,8 +150,8 @@ const getSteps = (): Step[] => [
     title: L('Elige una investigación', 'Choose a research'),
     target: 'empireo',
     text: L(
-      'Elige una tecnología. Cada turno se llena con lo que generan tus laboratorios, tus colonias (una cada una) y tus naves científicas, y cada tecnología nueva cuesta un poco más. Si no hay ninguna en curso, el conocimiento se desperdicia en la reserva: te lo recordaré con mucho cariño y poca paciencia. El árbol es una rejilla: cinco ramas (Industria, Flota, Guerra, Gobierno y Empíreo) por tres tiers. Cada tecnología desbloquea algo que se ve en su tarjeta: edificios, defensas, módulos, acciones nuevas como el bombardeo orbital o el golpe de estado. El Tier II pide dos del Tier I de su rama; la Piedra Angular ⭐, dos del Tier II; y el Tier III, la Piedra Angular. Arriba te marco con una estrella la que te recomiendo, y puedes dejar hasta tres en cola. Todo lo que veas con un candado 🔒 en el juego se pulsa y te trae aquí, a su tecnología. Debajo están los proyectos de eficiencia: abaratan naves, mantenimiento y reclutas sin desbloquear nada. Una partida da para unas treinta de las cuarenta: elige qué ramas subir primero. Y en la Fragua, DeepSeek forja tecnologías nuevas que pasan por un validador; alguna abre un elemento bloqueado por otro camino.',
-      'Pick a technology. Each turn it fills with lore from your labs, your colonies (one each), and your science ships, and every new tech costs a little more. If nothing is selected, lore goes to waste in reserve—I will remind you with great affection and zero patience. The tree is a grid: five branches (Industry, Fleet, War, Government, and Empyrean) across three tiers. Every tech unlocks something shown on its card: buildings, defenses, modules, new actions like orbital bombardment or a coup. Tier II needs two Tier I techs of its branch; the Keystone ⭐, two Tier II; and Tier III, the Keystone. I mark my recommendation with a star at the top, and you can queue up to three. Anything with a 🔒 padlock in the game can be clicked to bring you here, to its tech. Below are the efficiency projects: cheaper ships, upkeep, and recruits without unlocking anything. A game has room for about thirty of the forty: choose which branches to climb first. And in the Forge, DeepSeek invents technologies that pass a validator; some open a locked element by another route.',
+      'Elige una tecnología. Cada turno se llena con lo que generan tus laboratorios, tus colonias (una cada una) y tus naves científicas, y cada tecnología nueva cuesta un poco más. Si no hay ninguna en curso, el conocimiento se desperdicia en la reserva: la Cogitadora te lo recordará con mucho cariño y poca paciencia. El árbol es una rejilla: cinco ramas (Industria, Flota, Guerra, Gobierno y Empíreo) por tres tiers. Cada tecnología desbloquea algo que se ve en su tarjeta: edificios, defensas, módulos, acciones nuevas como el bombardeo orbital o el golpe de estado. El Tier II pide dos del Tier I de su rama; la Piedra Angular ⭐, dos del Tier II; y el Tier III, la Piedra Angular. Arriba la Cogitadora marca con una estrella la que te recomienda, y puedes dejar hasta tres en cola. Todo lo que veas con un candado 🔒 en el juego se pulsa y te trae aquí, a su tecnología. Debajo están los proyectos de eficiencia: abaratan naves, mantenimiento y reclutas sin desbloquear nada. Una partida da para unas treinta de las cuarenta: elige qué ramas subir primero. Y en la Fragua, DeepSeek forja tecnologías nuevas que pasan por un validador; alguna abre un elemento bloqueado por otro camino.',
+      'Pick a technology. Each turn it fills with lore from your labs, your colonies (one each), and your science ships, and every new tech costs a little more. If nothing is selected, lore goes to waste in reserve—the Cogitator will remind you with great affection and zero patience. The tree is a grid: five branches (Industry, Fleet, War, Government, and Empyrean) across three tiers. Every tech unlocks something shown on its card: buildings, defenses, modules, new actions like orbital bombardment or a coup. Tier II needs two Tier I techs of its branch; the Keystone ⭐, two Tier II; and Tier III, the Keystone. the Cogitator marks her recommendation with a star at the top, and you can queue up to three. Anything with a 🔒 padlock in the game can be clicked to bring you here, to its tech. Below are the efficiency projects: cheaper ships, upkeep, and recruits without unlocking anything. A game has room for about thirty of the forty: choose which branches to climb first. And in the Forge, DeepSeek invents technologies that pass a validator; some open a locked element by another route.',
     ),
     check: (g) => !!emp(g).goal || emp(g).techs.length > 0,
   },
@@ -292,7 +290,7 @@ const getSteps = (): Step[] => [
     title: L('Embarcar la legión', 'Embarking the legion'),
     target: 'guerra-legiones',
     text: L(
-      'Llénala de unidades y recrútala en Roca Negra. Luego pulsa Embarcar Legión, elige un transporte en órbita y confirma el embarque; si no hay ninguno, te digo qué flota puede venir. En la ficha de esa flota tendrás Desembarcar, para dejarla de guarnición, o Asaltar, y sus unidades saltarán al tablero.',
+      'Llénala de unidades y recrútala en Roca Negra. Luego pulsa Embarcar Legión, elige un transporte en órbita y confirma el embarque; si no hay ninguno, se te indica qué flota puede venir. En la ficha de esa flota tendrás Desembarcar, para dejarla de guarnición, o Asaltar, y sus unidades saltarán al tablero.',
       'Fill it with units and recruit it on Black Rock. Then press Embark Legion, pick an orbital transport, and confirm; if none is in orbit, I will tell you which fleet can come. On that fleet’s card you will have Disembark to garrison a world, or Assault to drop its units straight onto the battlefield.',
     ),
   },
@@ -366,7 +364,7 @@ const getSteps = (): Step[] => [
     title: L('Cada palabra cuenta', 'Every word counts'),
     target: 'comms',
     text: L(
-      'Puedes hablar con cualquier caudillo sin proponerle nada: escribe y pulsa Hablar. Te juzgan. Las palabras con sustancia mejoran su actitud; las trivialidades y la insistencia, más de tres veces por turno, la empeoran. Y cuanto más habláis, más hondo es el vínculo y más pesa cada frase, para bien o para mal. Lo mismo vale para tu aliada, para mí no, que soy inmune a tu encanto, y para los dioses del Templo: si sus palabras les parecen dignas, sube su favor; si les haces perder el tiempo, se enfadan. Y no solo les importan tus actos: cuéntales tu historia, de dónde vienes, qué te mueve; lo recordarán y te preguntarán por ello. Cada pocos turnos, si les apetece, los caudillos te abrirán el intercom por su cuenta: un aviso en el Comunicador te dirá quién te habla.',
+      'Puedes hablar con cualquier caudillo sin proponerle nada: escribe y pulsa Hablar. Te juzgan. Las palabras con sustancia mejoran su actitud; las trivialidades y la insistencia, más de tres veces por turno, la empeoran. Y cuanto más habláis, más hondo es el vínculo y más pesa cada frase, para bien o para mal. Lo mismo vale para tu aliada, para mí también, que los poetas somos de alma frágil, y para los dioses del Templo: si sus palabras les parecen dignas, sube su favor; si les haces perder el tiempo, se enfadan. Y no solo les importan tus actos: cuéntales tu historia, de dónde vienes, qué te mueve; lo recordarán y te preguntarán por ello. Cada pocos turnos, si les apetece, los caudillos te abrirán el intercom por su cuenta: un aviso en el Comunicador te dirá quién te habla.',
       'You can speak with any warlord without making an offer: type and hit Speak. They judge you. Words of substance improve their attitude; small talk and nagging—more than three times per turn—sour it. The longer you converse, the deeper the bond and the heavier every phrase weighs. The same goes for your ally, the Temple gods (worthy words earn favor; wasting their time angers them)—though not for me, I am immune to your charm. Share your origin and motives; they will remember and ask about them. Every few turns, warlords may hail you on their own.',
     ),
   },
@@ -390,60 +388,60 @@ const getSteps = (): Step[] => [
   },
   // 🪶 SUBTUTORIAL: Gustavo Adolfo Bécquer
   {
-    title: L('Bécquer, el cronista', 'Bécquer, the chronicler'),
+    title: L('Mi rincón', 'My corner'),
     target: 'becquer',
     text: L(
-      'Cierra el panel de tu hija. Arriba tienes a Gustavo Adolfo Bécquer: un alma simulada con la tecnología del Imperio Anarquista, poeta, amigo tuyo y cronista de tus gestas. Siempre anda cerca, oliendo a tinta y a cera. Ábrelo.',
-      'Close your daughter’s panel. Up top is Gustavo Adolfo Bécquer: a soul simulated with Anarchist Empire technology, a poet, your friend, and the chronicler of your deeds. He is always nearby, smelling of ink and candle wax. Open him.',
+      'Cierra el panel de tu hija. Arriba verás mi nombre junto a una pluma: ahí vivo yo, entre tinta y cera, siempre cerca de ti. Ábreme, que te enseño mi rincón.',
+      'Close your daughter’s panel. Up top you will see my name beside a quill: that is where I live, between ink and candle wax, always near you. Open me, and I shall show you my corner.',
     ),
     check: (_g, ui) => !!ui.becquer,
   },
   {
-    title: L('Charlar con Gustavo', 'Talking with Gustavo'),
+    title: L('Charlar conmigo', 'Talking with me'),
     target: 'bq-charla',
     text: L(
-      'En Charlar hablas con él de lo que quieras: de la guerra, de amor, de la muerte. Recuerda lo que le cuentas y te contesta como el romántico sevillano que fue. Su ánimo hacia ti sube y baja como el de cualquier alma: trátalo como a un amigo, no como a un escribano.',
-      'In Talk you speak with him about anything: war, love, death. He remembers what you tell him and answers like the Sevillian romantic he was. His mood toward you rises and falls like any soul’s: treat him as a friend, not a scribe.',
+      'En Charlar me hablas de lo que quieras: de la guerra, del amor, de la muerte, que es la única dama que nunca falta a una cita. Recuerdo lo que me cuentas, y mi ánimo hacia ti sube y baja como el de cualquier alma: trátame como a un amigo, no como a un escribano.',
+      'In Talk you speak with me about anything: war, love, death, the only lady who never misses an appointment. I remember what you tell me, and my mood toward you rises and falls like any soul’s: treat me as a friend, not a scribe.',
     ),
   },
   {
     title: L('Encargar una obra', 'Commissioning a work'),
     target: 'bq-obras',
     text: L(
-      'En Encargar le pides que cante tus gestas: una rima en verso, una leyenda larga en prosa… o un capítulo de las Crónicas del Rey Anarquista. Escribe en directo, con lo que de verdad ha pasado en tu partida: tus victorias, tus pactos y tus vergüenzas.',
-      'In Commission you ask him to sing your deeds: a rhyme in verse, a long legend in prose… or a chapter of the Chronicles of the Anarchist King. He writes live, from what has truly happened in your game: your victories, your pacts, and your disgraces.',
+      'En Encargar me pides que cante tus gestas: una rima, una leyenda larga… o un capítulo de las Crónicas del Rey Anarquista. Escribo en directo y con verdad, con lo que de verdad ha pasado en tu partida: tus victorias, tus pactos y tus vergüenzas. No te adularé: la posteridad no perdona a los poetas aduladores.',
+      'In Commission you ask me to sing your deeds: a rhyme, a long legend… or a chapter of the Chronicles of the Anarchist King. I write live and truthfully, from what has really happened in your game: your victories, your pacts, and your disgraces. I shall not flatter you: posterity never forgives flattering poets.',
     ),
   },
   {
     title: L('El cofre', 'The chest'),
     target: 'bq-cofre',
     text: L(
-      'Las Crónicas las escribe siempre, solo, cada pocos turnos, y las guarda en su cofre. Apenas las cuenta. Si tiene confianza contigo, o de vez en cuando, te deja leer un capítulo sellado. Gánatelo.',
-      'He always writes the Chronicles himself, alone, every few turns, and keeps them in his chest. He barely speaks of them. If he trusts you, or now and then, he lets you read a sealed chapter. Earn it.',
+      'Las Crónicas las escribo siempre, solo, cada pocos turnos, y las guardo en mi cofre. Apenas hablo de ellas. Si me das tu confianza, o de vez en cuando, te dejaré leer un capítulo sellado. Gánatelo, amigo mío.',
+      'I always write the Chronicles alone, every few turns, and keep them in my chest. I barely speak of them. If you earn my trust, or now and then, I shall let you read a sealed chapter. Earn it, my friend.',
     ),
   },
   {
     title: L('La sala de banquetes', 'The banquet hall'),
     target: 'bq-banquete',
     text: L(
-      'Las salas del palacio son escenas vivas. En el Banquete invitas a quien quieras, a varios a la vez: tu hija, la Asamblea, la Llama Negra, caudillos enemigos… Tú dices lo que haces y Gustavo lo narra en tiempo real desde su asiento. Lo que pase en la mesa cambia de verdad lo que sienten unos por otros.',
-      'The palace halls are living scenes. In the Banquet you invite whoever you like, several at once: your daughter, the Assembly, the Black Flame, enemy warlords… You say what you do and Gustavo narrates it live from his seat. What happens at the table truly changes how they feel about one another.',
+      'Las salas del palacio son escenas vivas. Al Banquete invitas a quien quieras, a varios a la vez: tu hija, la Asamblea, la Llama Negra, caudillos enemigos… Tú dices lo que haces y yo lo narro en tiempo real desde mi asiento, con el cuaderno junto al plato. Lo que pase en la mesa cambia de verdad lo que sienten unos por otros.',
+      'The palace halls are living scenes. To the Banquet you invite whoever you like, several at once: your daughter, the Assembly, the Black Flame, enemy warlords… You say what you do and I narrate it live from my seat, notebook beside my plate. What happens at the table truly changes how they feel about one another.',
     ),
   },
   {
     title: L('El Jardín y los Aposentos', 'The Garden and the Chambers'),
     target: 'bq-jardin',
     text: L(
-      'En el Jardín del Reino Gustavo estará o no según el momento: si no está, lo narra igual, porque se supone que tú se lo cuentas. En los Aposentos no está nunca: lo que pase allí, se lo contarás tú después, en secreto, y él lo guardará en su cofre. Puedes elegir en cada sala si está presente, ausente o según el contexto.',
-      'In the Kingdom’s Garden Gustavo may or may not be there: if not, he still narrates it, as you are presumed to tell him. In the Chambers he is never present: whatever happens there you will tell him later, in secret, and he keeps it in his chest. In each hall you choose whether he is present, absent, or depends on context.',
+      'En el Jardín del Reino estaré o no según el momento: si no estoy, lo narro igual, porque tú me lo contarás después. En los Aposentos no estoy nunca: lo que pase allí me lo contarás en secreto, y yo lo guardaré en mi cofre. En cada sala eliges si estoy presente, ausente o según el contexto.',
+      'In the Kingdom’s Garden I may or may not be there: if not, I narrate it anyway, for you will tell me later. In the Chambers I am never present: whatever happens there you will tell me in secret, and I shall keep it in my chest. In each hall you choose whether I am present, absent, or it depends on context.',
     ),
   },
   {
     title: L('Los duelos', 'Duels'),
     target: 'bq-duelo',
     text: L(
-      'Y en Duelos te bates por chat contra un rival: el orko, el t’au, tu hija o quien quieras, casi siempre amistosamente. Describes tu golpe, el rival responde y un juez reparte las heridas: seis puntos de vida cada uno. Gustavo lo narra con la espada del verso. Ah, y vigila a Circe cuando él está cerca. Se le nota.',
-      'And in Duels you fight a rival by chat: the ork, the t’au, your daughter or anyone, usually in friendly spirit. You describe your strike, the rival answers, and a judge deals the wounds: six health points each. Gustavo narrates with the sword of verse. Oh, and watch Circe when he is near. It shows.',
+      'Y en Duelos te bates por chat contra un rival: el orko, el t’au, tu hija o quien quieras, casi siempre amistosamente. Describes tu golpe, el rival responde y un juez reparte las heridas: seis puntos de vida cada uno. Yo lo narro con la espada del verso. Y una cosa, amigo: tu hija me mira de un modo… No sé qué hacer con eso. Soy un alma de tinta.',
+      'And in Duels you fight a rival by chat: the ork, the t’au, your daughter or anyone, usually in friendly spirit. You describe your strike, the rival answers, and a judge deals the wounds: six health points each. I narrate it with the sword of verse. And one thing, friend: your daughter looks at me in a certain way… I do not know what to do with that. I am a soul made of ink.',
     ),
   },
   // 🕵 SUBTUTORIAL: Inteligencia
@@ -451,8 +449,8 @@ const getSteps = (): Step[] => [
     title: L('Inteligencia', 'Intelligence'),
     target: 'intel',
     text: L(
-      'Cierra a Gustavo, que se te enamora la hija. Al lado tienes Inteligencia: la sala sin ventanas bajo los muelles de Roca Negra, donde se cocinan mapas y mentiras. Ábrela.',
-      'Close Gustavo before your daughter swoons. Next to him is Intelligence: the windowless chamber beneath Black Rock’s docks where maps and lies are cooked. Open it.',
+      'Ciérrame, que me pongo sentimental. Al lado tienes Inteligencia: la sala sin ventanas bajo los muelles de Roca Negra, donde se cocinan mapas y mentiras. Ábrela.',
+      'Close me, before I grow sentimental. Next to me is Intelligence: the windowless chamber beneath Black Rock’s docks where maps and lies are cooked. Open it.',
     ),
     check: (_g, ui) => !!ui.intel,
   },
@@ -481,21 +479,21 @@ const getSteps = (): Step[] => [
     ),
   },
   {
-    title: L('Yo', 'Me'),
+    title: L('La Cogitadora', 'The Cogitator'),
     target: 'cogitadora',
     text: L(
-      'Ciérralo y ábreme a mí, abajo a la izquierda. En Asuntos te digo lo que estás descuidando. En Mandos, lo que sé de los líderes enemigos y sus planes: puedes descifrarlos con conocimiento.',
-      'Close it and open me, bottom left. In Matters I show what you are neglecting. In Commands, everything I know about enemy leaders and their plans—which you can decipher with lore.',
+      'Ciérralo y abre a la Cogitadora, abajo a la izquierda: comisaria, maestra y una cosa con tentáculos que vive dentro de esa pantalla. Yo pongo los versos; ella, los números. En Asuntos te dice lo que estás descuidando. En Mandos, lo que sabe de los líderes enemigos y sus planes: puedes descifrarlos con conocimiento.',
+      'Close it and open the Cogitator, bottom left: commissar, mentor, and a tentacled thing living inside that screen. I bring the verses; she brings the numbers. In Matters she tells you what you are neglecting. In Commands, what she knows of enemy leaders and their plans, which you can decipher with lore.',
     ),
     check: (_g, ui) => ui.cog,
   },
   {
     id: 'ask',
-    title: L('Pregúntame', 'Ask me'),
+    title: L('Pregúntale', 'Ask her'),
     target: 'cogitadora',
     text: L(
-      'Pregúntame lo que quieras en la pestaña Pregúntale: te contesto en voz alta. Venga, una pregunta. No muerdo. Mucho.',
-      'Ask me anything in the Ask tab: I answer aloud. Go on, ask a question. I do not bite. Much.',
+      'Pregúntale lo que quieras en la pestaña Pregúntale: te contesta en voz alta, con una voz que hace olvidar que es una máquina. Venga, una pregunta. Dice que no muerde. Mucho.',
+      'Ask her anything in the Ask tab: she answers aloud, in a voice that makes you forget she is a machine. Go on, one question. She says she does not bite. Much.',
     ),
     check: (g) => ase(g).chat.length > 0,
   },
@@ -525,15 +523,15 @@ const getSteps = (): Step[] => [
     check: (g, _ui, b) => g.turn > b,
   },
   {
-    title: L('Ya eres mío', 'Now you are mine'),
+    title: L('Aquí empieza tu crónica', 'Here your chronicle begins'),
     text: L(
-      'Bien hecho, mi Rey. A partir de ahora te aconsejo tras cada turno: con detalle al principio de cada campaña y breve después, sin darte la lata. Si me necesitas, pregúntame. Y recuerda: no hay trono que posea a los vivos. Ni dios ni amo, mi Rey. Solo tú, tu hija, un poeta muerto y yo.',
-      'Well done, my King. From now on I will advise you after each turn: in detail early in the campaign and briefly later so I do not nag. If you need me, ask. And remember: no throne owns the living. No gods, no masters, my King. Just you, your daughter, a dead poet, and me.',
+      'Bien hecho, amigo mío. Desde ahora la Cogitadora te aconsejará tras cada turno: con detalle al principio de cada campaña y breve después. Y yo seguiré escribiendo, con la ventana abierta por si vuelve la musa. Ni dios ni amo: solo tú, tu hija, una máquina con tentáculos y un poeta muerto que se niega a irse.',
+      'Well done, my friend. From now on the Cogitator will advise you after each turn: in detail early in each campaign and briefly later. And I shall keep writing, the window open in case the muse returns. No gods, no masters: only you, your daughter, a tentacled machine, and a dead poet who refuses to leave.',
     ),
   },
 ];
 
-const roleOf = (s: Step): VoiceRole => (s.who === 'becquer' ? 'becquer' : 'cogitador');
+const roleOf = (_s: Step): VoiceRole => 'becquer'; // lo narra Gustavo, entero
 const line = (s: Step) => `${s.title}. ${s.text}`;
 const AGIL = { tono: 'agil' };
 const say = (s: Step) => speak(line(s), roleOf(s), AGIL);
@@ -593,7 +591,7 @@ const throneLines = () => [
   { t: L('Puedes gobernarlo pulsando cada botón, como te he enseñado…', 'You may rule it by pressing every button, as I have taught you…') },
   { t: L('O…', 'Or…'), big: true },
   { t: L('…puedes sentarte en el Trono Anarquista y escribir tus órdenes a mano.', '…you may sit upon the Anarchist Throne and write your orders by hand.'), big: true },
-  { t: L('Circe y yo las convertiremos en hechos. Siempre te pediremos que las confirmes.', 'Circe and I will turn them into deeds. We will always ask you to confirm.') },
+  { t: L('Circe y la Cogitadora las convertirán en hechos, y siempre te pedirán que las confirmes. Yo, mientras, las pondré en verso.', 'Circe and the Cogitator will turn them into deeds, and will always ask you to confirm. Meanwhile, I shall set them to verse.') },
   { t: L('Y en un futuro… bastará con tu voz.', 'And one day… your voice alone will suffice.'), dim: true },
 ];
 function ThroneCinematic({ onThrone, onClose }: { onThrone?: () => void; onClose: () => void }) {
@@ -601,7 +599,7 @@ function ThroneCinematic({ onThrone, onClose }: { onThrone?: () => void; onClose
   const [n, setN] = useState(0);
   useEffect(() => {
     hush();
-    const v = setTimeout(() => speak(lines.map((l) => l.t).join(' '), 'cogitador'), 400);
+    const v = setTimeout(() => speak(lines.map((l) => l.t).join(' '), 'becquer'), 400);
     // cada frase entra con su tiempo de lectura; el «O…» se hace esperar
     let acc = 600;
     const ts = lines.map((l, k) => {
@@ -751,19 +749,19 @@ export default function TurboTutorial({ ui, onClose, nav, onThrone }: { ui: Turb
         <div className="flex items-start gap-2 pr-[120px]">
           <Foto
             dir="retratos"
-            k={step.who === 'becquer' ? 'becquer' : 'cogitadora'}
-            sign={step.who === 'becquer' ? '🪶' : '☩'}
-            name={step.who === 'becquer' ? 'Gustavo Adolfo Bécquer' : L('La Cogitadora', 'The Cogitator')}
+            k="becquer"
+            sign="🪶"
+            name="Gustavo Adolfo Bécquer"
             className="h-9 w-9 shrink-0 grayscale-[30%]"
             round
             label={false}
           />
           <div>
-            <div className="font-mono text-[9px] uppercase tracking-widest text-slate-500">{step.who === 'becquer' ? L('Declara: G. A. Bécquer, cronista', 'Statement: G. A. Bécquer, chronicler') : L('Informa: la Cogitadora', 'Briefing: the Cogitator')}</div>
+            <div className="font-mono text-[9px] uppercase tracking-widest text-slate-500">{L('Narra: G. A. Bécquer, cronista', 'Narrated by G. A. Bécquer, chronicler')}</div>
             <div className="font-display text-[15px] font-bold uppercase leading-tight tracking-wider text-red-300">{step.title}</div>
           </div>
         </div>
-        <div className={`mt-1.5 text-[13px] leading-snug ${step.who === 'becquer' ? 'font-serif italic text-amber-50/90' : ''}`}>{step.text}</div>
+        <div className={`mt-1.5 text-[13px] leading-snug font-serif italic text-amber-50/90`}>{step.text}</div>
         <style>{'@keyframes sello{from{opacity:0;transform:scale(2.2) rotate(-8deg)}to{opacity:1;transform:scale(1) rotate(-8deg)}}'}</style>
         {auto ? (
           <div className="mt-1.5 text-[11px] text-red-300/70">{L('▶ Recorrido automático: avanzo cuando termine de hablar.', '▶ Auto-tour: advancing once I finish speaking.')}</div>
