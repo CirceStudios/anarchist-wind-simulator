@@ -1,4 +1,5 @@
 // 📡 El Comunicador: canales con los líderes rivales (DeepSeek + Polly), intercepciones entre IAs y doctrinas enemigas.
+import ConDama from './ConDama';
 import Foto from './Foto';
 import AliadoCanal from './AliadoCanal';
 import EnclaveCanal from './EnclaveCanal';
@@ -340,7 +341,7 @@ export default function ComunicadorPanel({ g, onClose, onNotes, initialFac }: { 
                                 <Foto dir="retratos" k={fac} sign={ld.sign} name={ld.name} className="h-5 w-5" round icon /> {ld.name}
                               </div>
                             )}
-                            {m.text}
+                            <ConDama text={m.text} />
                           </div>
                         </div>
                       ))}
@@ -398,7 +399,7 @@ export default function ComunicadorPanel({ g, onClose, onNotes, initialFac }: { 
                                 {ld.name} <TonoTag tono={m.tono} />
                               </div>
                             )}
-                            {m.text}
+                            <ConDama text={m.text} />
                             {m.who === 'ellos' && <SecretoNota id={m.secreto} ficha={CAUDILLOS[fac]} />}
                           </div>
                         </div>

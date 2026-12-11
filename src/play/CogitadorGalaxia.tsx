@@ -1,5 +1,6 @@
 // ☩ La Cogitadora Maldita en la Gran Cruzada: asuntos pendientes, consejos de DeepSeek, chat directo (con su voz
 // de Polly) y lo que sabes de los mandos enemigos.
+import ConDama from './ConDama';
 import Foto from './Foto';
 import { useEffect, useRef, useState } from 'react';
 import { L, useLang } from '../i18n';
@@ -160,7 +161,7 @@ export default function CogitadorGalaxia({
                         <TonoTag tono={m.tono} nuevo={m.nuevo} />
                       </div>
                     )}
-                    {m.text}
+                    <ConDama text={m.text} />
                     {m.who === 'cog' && <SecretoNota id={m.secreto} ficha={COGITADORA} />}
                   </div>
                 ))}

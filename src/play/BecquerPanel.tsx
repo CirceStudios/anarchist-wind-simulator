@@ -1,5 +1,6 @@
 // 🪶 Gustavo Adolfo Bécquer: charla, encargos (rimas y leyendas), el cofre de ébano y las salas del palacio
 // (banquetes, Jardín del Reino y aposentos), narradas en tiempo real.
+import ConDama from './ConDama';
 import { useEffect, useRef, useState } from 'react';
 import Foto from './Foto';
 import { L, useLang } from '../i18n';
@@ -134,7 +135,7 @@ function Charla({ g, onChange }: { g: GState; onChange: () => void }) {
                 <div className="text-[10px] uppercase tracking-wider text-amber-300/70">
                   🪶 Gustavo {m.tono && m.tono !== 'neutral' ? `· ${TONO_INFO[m.tono].e} ${TONO_INFO[m.tono].n()}` : ''}
                 </div>
-                <Pluma text={m.text} />
+                <ConDama text={m.text}>{(t) => <Pluma text={t} />}</ConDama>
               </>
             ) : (
               m.text
@@ -396,6 +397,9 @@ function Sala({ g, kind, onNotes, onChange }: { g: GState; kind: SalaKind; onNot
           {info.sign} {info.name()}
         </span>
         <span className="text-slate-400">· {e.guests.map((q) => nombreDe(gg, q)).join(', ')}</span>
+        <span className="flex items-center gap-1 text-slate-300" title={L('La Dama de la Muerte acompaña al Rey', 'The Lady of Death accompanies the King')}>
+          <Foto dir="retratos" k="dama" sign="💀" name={L('La Dama', 'The Lady')} className="h-6 w-6" round label={false} /> {L('y la Dama', 'and the Lady')}
+        </span>
         {e.hp ? (
           <span className="ml-auto flex items-center gap-3">
             {(['rey', 'rival'] as const).map((w) => (

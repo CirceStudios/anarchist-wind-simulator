@@ -1,5 +1,6 @@
 // 🔥 Canal de la aliada en el Comunicador: la Señora de la Pira Vhorska (Legión de la Llama Negra). Contacto desde el turno 1.
 // Chat con DeepSeek en su papel y voz Polly propia; regalos de oro (favor) y petición de suministros de guerra.
+import ConDama from './ConDama';
 import { useEffect, useRef, useState } from 'react';
 import { getLang, L, useLang } from '../i18n';
 import Foto from './Foto';
@@ -80,7 +81,7 @@ export default function AliadoCanal({ g, onNotes }: { g: GState; onNotes: (n: st
                   </button>
                 </div>
               )}
-              {m.text}
+              <ConDama text={m.text} />
               <SecretoNota id={m.secreto} ficha={VHORSKA} />
             </div>
           </div>

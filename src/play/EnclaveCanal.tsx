@@ -1,5 +1,6 @@
 // ☠ Canal de la Bahía Sin Estrellas en el Comunicador: Morvax Corona-de-Óxido, el Dios Pirata (DeepSeek + voz Polly).
 // Chat con tratos propuestos, mercado negro, encargos de ataque, astillero pirata y mercenarios.
+import ConDama from './ConDama';
 import { useEffect, useRef, useState } from 'react';
 import { L, useLang } from '../i18n';
 import Foto from './Foto';
@@ -138,7 +139,7 @@ export default function EnclaveCanal({ g, onNotes }: { g: GState; onNotes: (n: s
                       </button>
                     </div>
                   )}
-                  {m.text}
+                  <ConDama text={m.text} />
                   {m.who === 'el' && <SecretoNota id={m.secreto} ficha={MORVAX} />}
                 </div>
               </div>

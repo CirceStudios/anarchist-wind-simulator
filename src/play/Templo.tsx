@@ -1,5 +1,6 @@
 // 🜏 TEMPLO DE LA HEREJÍA: cuatro altares, el favor de cada dios, sus maldiciones y bendiciones, y la mesa de
 // negociación: preguntas y los dioses contestan (o callan) por turnos, del favorito al despreciado, cada uno con su voz.
+import { DamaDice, splitDama } from './ConDama';
 import { bondLabel } from './galaxia/vinculos';
 import * as sfx from './sfx';
 import { useEffect, useRef, useState } from 'react';
@@ -211,7 +212,8 @@ export default function Templo({ onClose, hito, onGreeted }: { onClose: () => vo
             {g.name}
             {m.silent ? L(' · calla', ' · silent') : ''} <TonoTag tono={m.tono} />
           </div>
-          {i < ink.cursor || instant(i) ? <Rich text={m.text} /> : <Ink text={m.text} hurry={ink.hurry} onDone={ink.advance} render={(dry, wet) => <Rich text={dry} tail={wet} />} />}
+          {i < ink.cursor || instant(i) ? <Rich text={splitDama(m.text)[0]} /> : <Ink text={splitDama(m.text)[0]} hurry={ink.hurry} onDone={ink.advance} render={(dry, wet) => <Rich text={dry} tail={wet} />} />}
+          {(i < ink.cursor || instant(i)) && splitDama(m.text)[1] && <DamaDice text={splitDama(m.text)[1]!} />}
           <SecretoNota id={m.secreto} ficha={DIOSES[m.who]} />
         </div>
       </div>

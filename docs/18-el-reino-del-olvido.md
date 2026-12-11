@@ -26,6 +26,8 @@ los archivos de la tabla siguiente, así que la fusión es limpia.
 | `src/play/alma/alma.ts` | `almaPrompt` añade a la Dama y la clave `"dama"`; `almaReglasCoro` la añade al Templo; `aplicar` pega su frase al mensaje |
 | `src/play/templo.ts` | La frase de la Dama ante los dioses se añade al último mensaje |
 | `src/play/galaxia/becquer.ts` | Gustavo la conoce (`personaDama`): aparece en sus rimas, leyendas, Crónicas, secretos y en todas las salas |
+| `src/play/ConDama.tsx` | Nuevo. Separa la frase de la Dama del mensaje y la pinta aparte, con su retrato (`DamaDice`); usado en los chats de Circe, la Cogitadora, Vhorska, Morvax, los líderes rivales, Gustavo y el Templo |
+| `public/retratos/dama.jpg` | Su retrato: recorte de la imagen del usuario en `assets/` |
 
 ## 18.3 Dónde está
 
@@ -37,12 +39,12 @@ los archivos de la tabla siguiente, así que la fusión es limpia.
 
   Como todos pasan por `almaPrompt` y `aplicar`, basta con un solo punto de enganche.
 - **Su intervención:** si encaja, dice una sola frase breve (30 palabras como mucho), más o menos un tercio de las
-  veces. Se ve al final del mensaje como «💀 La Dama: «…»». No la lee la voz del personaje: la voz usa `conMarcas`,
+  veces. Se ve al final del mensaje, en un recuadro aparte con su retrato. No la lee la voz del personaje: la voz usa `conMarcas`,
   que no la lleva.
 - **En el Templo de la Herejía:** los cuatro dioses la reconocen como algo más antiguo que ellos. Ella puede decir una
   frase ante ellos.
 - **En las salas de Gustavo:** banquetes, jardín, aposentos y duelos. Acompaña siempre al Rey, interviene sin robar la
-  escena, y Gustavo la incluye en todo lo que escribe.
+  escena, y Gustavo la incluye en todo lo que escribe. Su retrato aparece en la cabecera de cada sala («y la Dama»).
 
 ## 18.4 Cómo la vive cada uno
 

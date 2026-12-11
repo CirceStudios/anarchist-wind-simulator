@@ -1,5 +1,6 @@
 // 🌌 La Gran Cruzada: el mapa galáctico (zoom y desplazamiento, niebla de guerra, rutas con su nivel de alarma) y,
 // al pulsar un sistema, su mapa táctico orbital con la estrella, planetas, cinturones, estaciones y anomalías.
+import ConDama from './ConDama';
 import { ALLY_KIND, allyFleets, allyFleetsAt, llamaCouncil, llamaName } from './galaxia/llama';
 import { getLang, L, useLang } from '../i18n';
 import {
@@ -3536,7 +3537,7 @@ function CirceChat({ onDelegation }: { onDelegation: (fac: import('./galaxia/dip
                     <TonoTag tono={m.tono} />
                   </span>
                 )}
-                {m.text}
+                <ConDama text={m.text} />
                 {m.who === 'circe' && <SecretoNota id={m.secreto} ficha={CIRCE} />}
               </span>
             </div>
