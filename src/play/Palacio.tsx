@@ -27,7 +27,7 @@ interface Info {
   alt?: string;
 }
 export const ESTANCIAS: Info[] = [
-  { k: 'asamblea', sign: '🏛', name: () => L('Sala de Asambleas', 'Assembly Hall'), who: () => L('Delegados de las comunas, sindicatos y gobernadores', 'Commune delegates, unions and governors'), caras: [] },
+  { k: 'asamblea', sign: '🏛', name: () => L('Sala de Asambleas', 'Assembly Hall'), who: () => L('Delegados de las comunas, sindicatos y gobernadores', 'Commune delegates, unions and governors'), caras: ['ysolda'], alt: `${import.meta.env.BASE_URL}estancias/asamblea.jpg` },
   { k: 'trono', sign: '♛', name: () => L('Salón del Trono', 'Throne Hall'), who: () => L('La sala de gobierno: tus órdenes y la vista rápida', 'The government hall: your orders and the quick view'), caras: ['circe', 'cogitadora'], alt: `${import.meta.env.BASE_URL}art/trono_anarquista.jpg` },
   { k: 'cuartel', sign: '🜏', name: () => L('Cuartel de la Legión', 'Legion Quarters'), who: () => L('Circe, tu hija y lugarteniente', 'Circe, your daughter and lieutenant'), caras: ['circe'] },
   { k: 'gabinete', sign: '⚙', name: () => L('Gabinete de la Cogitadora', 'Cogitator’s Cabinet'), who: () => L('La Cogitadora: consejo, lecciones e informe', 'The Cogitator: advice, lessons and report'), caras: ['cogitadora'] },
@@ -55,7 +55,7 @@ function avisos(g: GState): Partial<Record<Estancia, string>> {
 }
 
 function Tarjeta({ e, aviso, cerrada, onGo }: { e: Info; aviso?: string; cerrada?: string; onGo: () => void }) {
-  const url = useFoto('estancias', e.k, e.alt ? [e.alt] : []);
+  const url = useFoto('estancias', e.k === 'asamblea' ? 'asamblea-viva' : e.k, e.alt ? [e.alt] : []);
   return (
     <button
       onClick={onGo}

@@ -168,3 +168,19 @@ narrado.
     del diario y huéspedes) y se narra con narrador omnisciente mientras deliberan los imperios.
   - El palacio lo muestra y lo lee al amanecer, antes del parte del día. Si llega tarde, aparece en cuanto está.
 - Del parte de la noche se quitan la producción, los convoyes y las botaduras.
+
+**Fase E, hecha** (`AsambleaViva.tsx`, `galaxia/cuento.ts`):
+- **La escena**: entrar en la Sala de Asambleas abre una escena con la ilustración del usuario
+  (`public/estancias/asamblea-viva.jpg`: Ysolda, el Rey, la Dama y Circe a la mesa redonda). Lo mismo se ve en la
+  tarjeta del palacio.
+- **Ysolda** abre la escena con una frase fija que depende del Respeto y de las exigencias pendientes. Por debajo de
+  15 recuerda que la voz que se da también se quita. Su retrato es `public/retratos/ysolda.jpg`.
+- **Lo que hay sobre la mesa**: las exigencias de los sindicatos con su plazo, la última Gran Asamblea y la barra de
+  «La voz que te dieron» (el Respeto).
+- **El Rey habla a la sala**: DeepSeek, con narrador omnisciente, narra la reacción con voces concretas. La primera
+  intervención de cada jornada mueve el Respeto de −3 a +4; las siguientes solo se narran.
+- **Lo dicho en la Asamblea** entra en los acuerdos del día y en el anochecer, y queda en el cuaderno.
+- **Lo mecánico** (presupuesto, gobernadores, pactos, exigencias y órdenes) sigue en «📜 Registro de gobierno»,
+  que se abre encima.
+- **Arreglo**: en el Chromium actual `scrollIntoView` devuelve una promesa. Un efecto de React que la devuelva
+  rompe la página, así que esos efectos siempre van con llaves.

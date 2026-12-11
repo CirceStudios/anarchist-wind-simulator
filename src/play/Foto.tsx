@@ -213,7 +213,7 @@ export const FOTO_KEYS: Record<FotoDir, { readonly title: string; keys: string[]
     get title() {
       return L('Retratos', 'Portraits');
     },
-    keys: ['imperio', 'tau', 'orkos', 'llama', 'morvax', 'rey', 'cogitadora', 'circe', 'brandt', 'austral', 'khorne_dios', 'tzeentch_dios', 'nurgle_dios', 'slaanesh_dios'],
+    keys: ['imperio', 'tau', 'orkos', 'llama', 'morvax', 'rey', 'cogitadora', 'circe', 'brandt', 'austral', 'ysolda', 'khorne_dios', 'tzeentch_dios', 'nurgle_dios', 'slaanesh_dios'],
   },
   recursos: {
     get title() {
@@ -225,7 +225,7 @@ export const FOTO_KEYS: Record<FotoDir, { readonly title: string; keys: string[]
     get title() {
       return L('Estancias del palacio', 'Palace halls');
     },
-    keys: ['palacio', 'asamblea', 'trono', 'cuartel', 'gabinete', 'biblioteca', 'embajadas', 'inteligencia', 'templo', 'comedor', 'jardin', 'aposentos', 'duelos'],
+    keys: ['palacio', 'asamblea', 'asamblea-viva', 'desayuno', 'trono', 'cuartel', 'gabinete', 'biblioteca', 'embajadas', 'inteligencia', 'templo', 'comedor', 'jardin', 'jardin-vacio', 'aposentos', 'duelos'],
   },
 };
 

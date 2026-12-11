@@ -39,6 +39,7 @@ import Palacio, { ESTANCIAS, type Estancia } from './Palacio';
 import Prologo from './Prologo';
 import { anochecer, jornadaQueAcaba, marcaHablado } from './galaxia/cuento';
 import MesaAcuerdos from './MesaAcuerdos';
+import AsambleaViva from './AsambleaViva';
 import type { Quien } from './alma/red';
 import { AGENDA, calmCost, calmRebel, crushRebel, pol, REBEL_AT, REBEL_MAX, writeAssembly } from './galaxia/politica';
 import { barr, barrBlock, barrQueueMax, gu, legionArmy, legionById, SQUAD_TURNS, moveBarr, trainSquad } from './galaxia/guerra';
@@ -3673,7 +3674,8 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
   const [trono, setTrono] = useState(false); // ♛ la Sala de gobierno en grande: el Trono Anarquista
   const [palacio, setPalacio] = useState(false); // 🏰 el palacio: la partida se juega como un cuento (el mapa es la mesa de mando)
   const [prologo, setPrologo] = useState<null | 'nueva' | 'recuerdo'>(null); // 📖 el prólogo del cuento (cruzada nueva) o su recuerdo
-  const [cuartel, setCuartel] = useState(false); // 🜏 el Cuartel de la Legión: Circe en su estancia
+  const [cuartel, setCuartel] = useState(false);
+  const [asamblea, setAsamblea] = useState(false); // 🏛 la Asamblea viva (escena del cuento) // 🜏 el Cuartel de la Legión: Circe en su estancia
   const [sala0, setSala0] = useState<'charla' | 'banquete' | 'jardin' | 'aposentos' | 'duelo'>('charla');
   const [pick0, setPick0] = useState<Quien | undefined>(); // 🛎 el huésped que el Rey lleva a la sala
   const [guerra, setGuerra] = useState(false);
@@ -4050,10 +4052,11 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
             else if (k === 'embajadas') setComms(true);
             else if (k === 'inteligencia') setIntel(true);
             else if (k === 'templo') setTemplo(true);
-            else if (k === 'asamblea') setGobierno(true);
+            else if (k === 'asamblea') setAsamblea(true);
           }}
         />
       )}
+      {asamblea && <AsambleaViva g={g} onClose={() => setAsamblea(false)} onRegistro={() => setGobierno(true)} />}
       {/* 🜏 el Cuartel de la Legión: Circe, en su estancia */}
       {cuartel && (
         <div className="fixed inset-0 z-[160] flex items-center justify-center bg-black/80 p-3" onClick={() => setCuartel(false)}>

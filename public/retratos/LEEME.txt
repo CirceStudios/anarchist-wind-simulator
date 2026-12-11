@@ -10,3 +10,4 @@ Claves:
   Dioses (monumentos): khorne_dios, tzeentch_dios, nurgle_dios, slaanesh_dios
 dama-recuerdo.jpg — la Dama del Recuerdo (cronista; antes becquer.jpg)
 llama.jpg — Vhorska, señora de la Llama Negra (la aliada)
+ysolda.jpg — Ysolda, la vieja archivera de la Asamblea

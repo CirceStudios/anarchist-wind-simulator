@@ -14,6 +14,7 @@ import { en, enFound } from './enclave';
 import { LEADER } from './diplomacia';
 import { dip, RIVALS, type Rival } from './diplomacia';
 import { gstate as gstateOf, save, type GState } from './estado';
+import { pol } from './politica';
 
 export interface Huesped {
   q: Quien;
@@ -38,6 +39,14 @@ export interface CuentoSt {
   cuaderno?: { turn: number; text: string }[];
   acuerdos?: Acuerdos;
   noches?: { turn: number; text: string; visto?: boolean }[];
+  asambleas?: Intervencion[];
+}
+/** El Rey habla a la Asamblea (fase E). */
+export interface Intervencion {
+  turn: number;
+  dice: string;
+  texto: string;
+  delta: number; // Respeto ganado o perdido (solo la primera de cada jornada cuenta)
 }
 export interface Acuerdo {
   t: string; // el acuerdo, promesa o encargo
@@ -201,6 +210,8 @@ export function charlasDe(g: GState, t: number): string[] {
     for (const m of d.rel[f].talk ?? []) if (m.turn === t) out.push(`${m.who === 'tu' ? R : LEADER[f].name}: ${corta(m.text)}`);
     for (const c of d.calls) if (c.fac === f) for (const m of c.msgs) if (m.turn === t) out.push(`${m.who === 'tu' ? R : LEADER[f].name} (${L('propuesta', 'proposal')}): ${corta(m.text)}`);
   }
+  for (const x of cuento(g).asambleas ?? [])
+    if (x.turn === t) out.push(`${R} (${L('a la Asamblea', 'to the Assembly')}): ${corta(x.dice)}`, `${L('La Asamblea', 'The Assembly')}: ${corta(x.texto)}`);
   const b = bq(g);
   for (const m of b.chat) if (m.turn === t) out.push(`${m.who === 'tu' ? R : Cap(CRONISTA())}: ${corta(m.text)}`);
   for (const e of b.escenas)
@@ -276,4 +287,62 @@ export async function anochecer(j: ReturnType<typeof jornadaQueAcaba>): Promise<
     save();
   }
   return texto;
+}
+
+// ───────── la Asamblea viva ─────────
+/** Lo que la sala tiene sobre la mesa, para el narrador y para la escena. */
+export function salaHoy(g: GState) {
+  const p = pol(g);
+  const a = p.assembly.last;
+  return {
+    respeto_al_rey: p.respect,
+    rasgo_del_reinado: cuento(g).rasgo,
+    lo_que_dijo_al_ser_aclamado: cuento(g).palabras,
+    exigencias_de_los_sindicatos: p.synd.map((d) => ({ sindicato: d.synd, exige: d.text, plazo_hasta_jornada: d.until })),
+    ultima_gran_asamblea: a ? { jornada: a.turn, resumen: a.summary, gobernadores: a.lines.map((l) => `${l.who} (${l.stance}): ${l.text}`).slice(0, 8) } : null,
+    encargos_de_los_gremios: p.missions.filter((m) => m.state === 'activa').map((m) => `${m.guild}: ${m.title}`).slice(0, 6),
+    acuerdos_de_hoy: cuento(g).acuerdos?.turn === g.turn ? cuento(g).acuerdos!.items.map((x) => x.t) : [],
+    lo_dicho_hoy_en_la_sala: (cuento(g).asambleas ?? []).filter((x) => x.turn === g.turn).map((x) => ({ rey: x.dice, sala: x.texto.slice(0, 500) })),
+  };
+}
+/** El Rey habla a la Asamblea: la sala (narrador omnisciente) reacciona. La primera intervención de cada jornada
+ *  mueve el Respeto (de −3 a +4); las siguientes solo se narran. */
+export async function hablarAsamblea(g: GState, dice: string): Promise<Intervencion> {
+  const primera = !(cuento(g).asambleas ?? []).some((x) => x.turn === g.turn);
+  const r = await askJson(
+    `${L('Narras «El Cuento del Rey» (Warhammer 40.000): la Sala de Asambleas de Roca Negra, una antigua catedral imperial tomada por las comunas anarquistas del Caos. Allí se sientan los delegados de las comunas, los sindicatos (con sus exigencias), los de las forjas, los cultistas del puerto y la vieja archivera Ysolda, que recordó Roma: el pueblo le dio al Rey la voz para defenderlo, y puede quitársela. Circe y la cronista suelen estar en la sala.', 'You narrate “The King’s Tale” (Warhammer 40,000): the Assembly Hall of Black Rock, an old Imperial cathedral taken by the Chaos anarchist communes. There sit the commune delegates, the unions (with their demands), the forge crews, the harbour cultists and old Ysolda the archivist, who recalled Rome: the people gave the King their voice to defend them, and can take it back. Circe and the chronicler are often in the hall.')} ${OMNISCIENTE()}
+${L('El Rey se dirige a la Asamblea con lo que se indica. Narra en 120 a 240 palabras cómo reacciona la sala, con voces concretas (un sindicato, Ysolda, un delegado, alguien que grita desde el fondo) que le contestan, le exigen o le aplauden según lo que tienen sobre la mesa. Si promete algo, la sala lo toma como compromiso; si esquiva sus exigencias, se nota. Sé justo: con un respeto bajo la sala es dura; con uno alto, generosa. Los diálogos, con raya (—Así —dice alguien—.), nunca con comillas ni mezclando ambas. No inventes lo que el Rey dice o piensa. Responde SOLO JSON: {"texto": "…", "respeto": n (de -3 a 4: cómo cambia el respeto de la sala tras oírle)}', 'The King addresses the Assembly with what is given. Narrate in 120 to 240 words how the hall reacts, with concrete voices (a union, Ysolda, a delegate, someone shouting from the back) answering, demanding or applauding according to what is on the table. If he promises something, the hall takes it as a commitment; if he dodges their demands, it shows. Be fair: with low respect the hall is harsh; with high, generous. Dialogue in plain quotation marks. Do not invent what the King says or thinks. Reply ONLY JSON: {"texto": "…", "respeto": n (-3 to 4: how the hall’s respect changes after hearing him)}')}`,
+    { sala: salaHoy(g), el_rey_dice: dice.slice(0, 1200) },
+    900,
+  );
+  const texto =
+    typeof r?.texto === 'string' && r.texto.trim()
+      ? r.texto.trim()
+      : L('La sala escucha en silencio. Luego, poco a poco, vuelve el murmullo: nadie sabe aún si lo que ha dicho el Rey es una promesa o una excusa.', 'The hall listens in silence. Then, little by little, the murmur returns: no one yet knows whether the King made a promise or an excuse.');
+  const delta = primera ? Math.max(-3, Math.min(4, Math.round(Number(r?.respeto) || 0))) : 0;
+  const gg = gstateOf() ?? g;
+  if (delta) {
+    const p = pol(gg);
+    p.respect = Math.max(0, Math.min(100, p.respect + delta));
+  }
+  const x: Intervencion = { turn: gg.turn, dice: dice.slice(0, 1200), texto, delta };
+  const c = cuento(gg);
+  c.asambleas = [...(c.asambleas ?? []), x].slice(-60);
+  apunta(gg, L(`Habló a la Asamblea${delta ? ` (Respeto ${delta > 0 ? '+' : ''}${delta})` : ''}.`, `Addressed the Assembly${delta ? ` (Respect ${delta > 0 ? '+' : ''}${delta})` : ''}.`));
+  save();
+  return x;
+}
+/** Lo que dice Ysolda al entrar, según cómo está la sala (texto fijo). */
+export function ysolda(g: GState): string {
+  const p = pol(g);
+  const r = p.respect;
+  if (r < 15)
+    return L('Ysolda no se levanta. Desde su banco, sin alzar la voz, recuerda a la sala que en Roma la voz que se daba también se quitaba. Nadie le lleva la contraria.', 'Ysolda does not rise. From her bench, without raising her voice, she reminds the hall that in Rome the voice given could also be taken back. No one contradicts her.');
+  if (r < 30)
+    return L('Ysolda mira al Rey por encima de las gafas, como quien relee un párrafo que no le convence. La sala está tensa: hay más brazos cruzados que puños en la mesa.', 'Ysolda looks at the King over her glasses, like someone rereading a paragraph that fails to convince her. The hall is tense: more crossed arms than fists on the table.');
+  if (p.synd.length)
+    return L(`Ysolda señala con la barbilla a los delegados de ${p.synd.map((d) => d.synd).join(' y ')}: tienen algo que pedirle al Rey, y no piensan esperar mucho.`, `Ysolda nods towards the delegates of ${p.synd.map((d) => d.synd).join(' and ')}: they have something to ask the King, and won’t wait long.`);
+  if (r >= 70)
+    return L('Cuando el Rey entra, alguien empieza a golpear la mesa con el puño, como el día de la aclamación. Ysolda sonríe, apenas, y pide silencio para que hable.', 'When the King enters, someone starts pounding the table, as on the day of the acclamation. Ysolda smiles, barely, and asks for silence so he may speak.');
+  return L('La sala está a lo suyo: un debate sobre el turno de las cocinas, otro sobre las forjas. Ysolda alza la mano y, poco a poco, todos se vuelven hacia el Rey.', 'The hall is busy with its own affairs: a debate on the kitchen shifts, another on the forges. Ysolda raises a hand and, little by little, everyone turns to the King.');
 }
