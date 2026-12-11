@@ -119,3 +119,17 @@ Ilustraciones en `public/estancias/<clave>.jpg`:
 Nuevo retrato de Circe (androide de runas violetas) en `public/retratos/circe.jpg`.
 
 La guerrera del balcón en llamas está pendiente de que el usuario diga quién es.
+
+**Fase B, hecha** (`src/play/Prologo.tsx`). Cambio del usuario: todo empieza con **un desayuno del Rey con la Dama y
+Circe**.
+- Primero, el desayuno: Circe avisa de que la Asamblea quiere verlo y el Rey habla escribiendo.
+- Luego, la Sala de Asambleas: Ysolda, la archivera, recuerda Roma (Cincinato, «imperator» como aclamación que
+  el pueblo da y quita), la sala aclama al Rey y el Rey responde.
+- Lo que dice deja huella **una sola vez**: Respeto de −5 a +10 y un rasgo, guardados en `g.cuento`.
+- Narrado con narrador omnisciente y la voz de la cronista.
+- En una cruzada nueva va antes del tutorial. Al acabar, la Dama lo lleva a la mesa de mando y empieza el
+  tutorial **sin los tres primeros pasos** (presentación, «la tierra que pisas», «hierro contra el Imperio»), que
+  el prólogo ya cuenta.
+- En el palacio, «📖 Cómo empezó todo» lo vuelve a contar (sin efectos).
+
+Falta la ilustración del desayuno: `public/estancias/desayuno.jpg`. Mientras tanto se usa la de los aposentos.

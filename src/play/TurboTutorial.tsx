@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { L, useLang } from '../i18n';
 import { hush, prefetch, setVoiceEnabled, speak, speaking, voiceAvailable, type VoiceRole } from './voice';
+import { cuento } from './Prologo';
 import Foto from './Foto';
 import { galaxy, gstate, type GState } from './galaxia/estado';
 import { eco } from './galaxia/economia';
@@ -670,7 +671,22 @@ export default function TurboTutorial({ ui, onClose, nav, onThrone }: { ui: Turb
   // automático: el tutorial abre cada pantalla y pestaña él solo y avanza cuando termina de hablar
   const [auto, setAuto] = useState(!!nav);
   const [base, setBase] = useState(0);
-  const steps = getSteps();
+  // 📖 tras el prólogo del cuento, el Rey ya sabe quién es y quién le habla: la Dama va directa a la mesa de mando
+  const steps = (() => {
+    const all = getSteps();
+    const g0 = gstate();
+    if (!g0 || !cuento(g0).prologo) return all;
+    return [
+      {
+        title: L('La mesa de mando', 'The command table'),
+        text: L(
+          'Ya has oído a la Asamblea, amor mío: ahora toca ganarse el grito. Esta es la mesa de mando, donde las palabras se vuelven flotas. Yo te digo qué tocar, tú lo tocas, y yo lo apunto en la crónica. Este tutorial es voluntario, como todo en la Anarquía.',
+          'You have heard the Assembly, my love: now you must earn the cry. This is the command table, where words become fleets. I tell you what to touch, you touch it, and I write it down. This tutorial is voluntary, like everything in the Anarchy.',
+        ),
+      },
+      ...all.slice(3),
+    ];
+  })();
   const step = steps[i];
   const box = useBox(step.target);
   const uiRef = useRef(ui);

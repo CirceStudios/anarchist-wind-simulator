@@ -37,6 +37,7 @@ import { becquerTurno } from './galaxia/becquer';
 import SalaGobierno from './SalaGobierno';
 import VistaRapida from './VistaRapida';
 import Palacio, { type Estancia } from './Palacio';
+import Prologo from './Prologo';
 import { AGENDA, calmCost, calmRebel, crushRebel, pol, REBEL_AT, REBEL_MAX, writeAssembly } from './galaxia/politica';
 import { barr, barrBlock, barrQueueMax, gu, legionArmy, legionById, SQUAD_TURNS, moveBarr, trainSquad } from './galaxia/guerra';
 import GuerraPanel from './GuerraPanel';
@@ -3669,6 +3670,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
   const [becquer, setBecquer] = useState(false);
   const [trono, setTrono] = useState(false); // ♛ la Sala de gobierno en grande: el Trono Anarquista
   const [palacio, setPalacio] = useState(false); // 🏰 el palacio: la partida se juega como un cuento (el mapa es la mesa de mando)
+  const [prologo, setPrologo] = useState<null | 'nueva' | 'recuerdo'>(null); // 📖 el prólogo del cuento (cruzada nueva) o su recuerdo
   const [cuartel, setCuartel] = useState(false); // 🜏 el Cuartel de la Legión: Circe en su estancia
   const [sala0, setSala0] = useState<'charla' | 'banquete' | 'jardin' | 'aposentos' | 'duelo'>('charla');
   const [guerra, setGuerra] = useState(false);
@@ -3722,7 +3724,8 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
       g0.tuto = true;
       saveG();
       localStorage.setItem(TOUR_KEY, '1');
-      setTurbo(true);
+      setPrologo('nueva'); // 📖 el cuento empieza con el desayuno y la Asamblea; después, el tutorial
+      setPalacio(true);
     } else {
       g0.tuto = true;
       setPalacio(true); // lo primero: el palacio (el informe de la Cogitadora sale al bajar a la mesa de mando)
@@ -3926,9 +3929,9 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
         />
       )}
       {!turbo && !palacio && !sys && !fleet && !lane && <PrimerosPasos g={g} onNotes={(n) => setNotes(n)} />}
-      {informe && !turbo && !trono && !palacio && <InformeSituacion g={g} onClose={() => setInforme(false)} />}
+      {informe && !turbo && !trono && !palacio && !prologo && <InformeSituacion g={g} onClose={() => setInforme(false)} />}
       {trato && <ComercioAliado fleetId={trato} onClose={() => setTrato(null)} />}
-      <DecisionModals g={g} delib={delib} won={won} onWon={() => setWon([])} quiet={turbo || informe || empireo || trono || palacio} onEmpireo={() => setEmpireo(true)} />
+      <DecisionModals g={g} delib={delib} won={won} onWon={() => setWon([])} quiet={turbo || informe || empireo || trono || palacio || !!prologo} onEmpireo={() => setEmpireo(true)} />
       {trono && (
         <div className="fixed inset-0 z-[165] flex items-center justify-center bg-black/80 p-3" onClick={() => setTrono(false)}>
           <div
@@ -4015,10 +4018,12 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
       {intel && <InteligenciaPanel g={g} onClose={() => setIntel(false)} onSys={(id) => (setIntel(false), setFleet(null), setSys(id))} />}
       {empireo && <EmpireoPanel g={g} focus={techFocus} onClose={() => (setEmpireo(false), setTechFocus(undefined))} onNotes={(n) => setNotes(n)} />}
       {intro && <IntroCruzada onDone={() => (setIntro(false), sfx.sceneMusic('entropy'))} />}
+      {prologo && !intro && <Prologo onDone={() => (prologo === 'nueva' ? (setPalacio(false), setTurbo(true)) : setPalacio(true), setPrologo(null))} />}
       {/* 🏰 el palacio: se empieza aquí; el mapa es la mesa de mando */}
       {palacio && !turbo && (
         <Palacio
           g={g}
+          onPrologo={() => setPrologo('recuerdo')}
           onMesa={() => setPalacio(false)}
           onGo={(k: Estancia) => {
             if (k === 'trono') setTrono(true);
