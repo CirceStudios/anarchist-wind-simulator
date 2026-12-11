@@ -1,0 +1,276 @@
+import { useState } from 'react';
+import { L } from '../i18n';
+import Foto from './Foto';
+import { alerts } from './galaxia/asesor';
+import { buildersAt, buildTurns, INST, jobStalled, jobWaiting, levelCost, needsShip, queueOf, type InstKind } from './galaxia/economia';
+import { bagText, galaxy, type GState } from './galaxia/estado';
+import { fmt } from './galaxia/escala';
+import { detenerPlan, iniciarPlan, opcionesGobierno, planGobierno, type RecursoGobierno } from './galaxia/gobierno';
+import { dip, LEADER, PKIND, RIVALS, TREATY_INFO, type Rival } from './galaxia/diplomacia';
+import { ejecutarOrden, interpretarOrden, pareceOrden, traducirOrden, type PropuestaOrden } from './galaxia/ordenesChat';
+
+const resources: { resource: RecursoGobierno; words: RegExp; kind: InstKind }[] = [
+  { resource: 'oro', words: /\b(oro|gold)\b/i, kind: 'oro' },
+  { resource: 'diamantes', words: /\b(diamantes?|diamonds?)\b/i, kind: 'diamantes' },
+  { resource: 'agua', words: /\b(agua|water)\b/i, kind: 'agua' },
+  { resource: 'alimentos', words: /\b(alimentos?|comida|food)\b/i, kind: 'granja' },
+  { resource: 'ceramita', words: /\b(ceramita|ceramite)\b/i, kind: 'mina' },
+  { resource: 'adamantium', words: /\badamantium\b/i, kind: 'mina' },
+];
+
+export default function SalaGobierno({ g, onDiscuss, onDelegation, busy }: { g: GState; onDiscuss: (text: string) => void; onDelegation: (fac: Rival) => void; busy: boolean }) {
+  const [text, setText] = useState('');
+  const [proposal, setProposal] = useState<{ objective: string; resource: RecursoGobierno | null; options: ReturnType<typeof opcionesGobierno>; turn: number } | null>(null);
+  const [order, setOrder] = useState<PropuestaOrden | null>(null);
+  const [total, setTotal] = useState(1);
+  const [result, setResult] = useState('');
+  const [thinking, setThinking] = useState(false); // DeepSeek traduciendo una orden libre
+  const [, refresh] = useState(0);
+  const warnings = alerts(g).filter((a) => a.sev !== 'idea').slice(0, 3);
+  const plan = planGobierno(g);
+  const running = !!plan && (plan.status === 'activo' || plan.status === 'bloqueado');
+  const job = plan?.job && queueOf(g).find((j) => j.id === plan.job);
+  const accept = (option: ReturnType<typeof opcionesGobierno>[number]) => {
+    if (!proposal?.resource) return;
+    setResult(proposal.turn === g.turn ? iniciarPlan(g, proposal.resource, option, total) : L('El turno ha cambiado. Solicita el plan otra vez.', 'The turn has changed. Request the plan again.'));
+    setProposal(null);
+    refresh((n) => n + 1);
+  };
+  const submit = async () => {
+    const objective = text.trim();
+    if (!objective || busy || thinking) return;
+    setText('');
+    const simple = objective.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/[.!]/g, '');
+    if (/^(cancelar|cancela|rechazo|no|cancel|decline)$/.test(simple) && (order || proposal)) {
+      setOrder(null);
+      setProposal(null);
+      setResult(L('Propuesta descartada; no se ha ejecutado nada.', 'Proposal discarded; nothing was executed.'));
+      return;
+    }
+    if (/^(si|acepto|confirmo|confirmar|yes|accept|confirm)$/.test(simple) && order) {
+      setResult(ejecutarOrden(g, order));
+      setOrder(null);
+      refresh((n) => n + 1);
+      return;
+    }
+    const count = simple.match(/^([1-5])\s+(?:obras?|projects?)$/);
+    if (proposal && count) {
+      setTotal(Number(count[1]));
+      setResult(L(`Límite cambiado a ${count[1]} obras. Elige una opción.`, `Limit changed to ${count[1]} projects. Choose an option.`));
+      return;
+    }
+    const chosen = simple.match(/^(?:(?:acepto|elige|elegir|accept|choose)\s+)?(?:la\s+)?(?:opcion|option)\s+([1-4])$/);
+    if (proposal && chosen) {
+      const option = proposal.options[Number(chosen[1]) - 1];
+      if (option && !running) accept(option);
+      else setResult(L('Esa opción no está disponible o ya hay un plan activo.', 'That option is unavailable or a plan is already active.'));
+      return;
+    }
+    let parsed = interpretarOrden(g, objective);
+    // no encaja en ninguna forma pero suena a orden: DeepSeek la reescribe con los nombres reales (y se confirma igual)
+    let via = '';
+    if (!parsed.handled && pareceOrden(objective, g)) {
+      setThinking(true);
+      const t = await traducirOrden(g, objective).finally(() => setThinking(false));
+      if (t) {
+        const again = interpretarOrden(g, t);
+        if (again.handled) ((parsed = again), (via = t));
+      }
+    }
+    if (parsed.handled) {
+      setProposal(null);
+      setOrder(parsed.proposal ? { ...parsed.proposal, description: via ? `${L('Entendido como', 'Understood as')} «${via}». ${parsed.proposal.description}` : parsed.proposal.description } : null);
+      setResult(parsed.message ?? '');
+      return;
+    }
+    setOrder(null);
+    const matched = resources.filter((r) => r.words.test(objective));
+    const isOrder = /^(quiero|necesito|minar|mina|extraer|extrae|producir|produce|construir|construye|i want|mine|produce|build)\b/i.test(objective) && !/[?¿]/.test(objective);
+    const resource = isOrder && matched.length === 1 ? matched[0].resource : null;
+    setProposal(resource ? { objective, resource, options: opcionesGobierno(g, resource).slice(0, 4), turn: g.turn } : null);
+    setResult('');
+    onDiscuss(objective);
+  };
+  const gal = galaxy(g);
+  const RES_NAME: Record<RecursoGobierno, () => string> = {
+    oro: () => L('oro', 'gold'),
+    diamantes: () => L('diamantes', 'diamonds'),
+    agua: () => L('agua', 'water'),
+    alimentos: () => L('alimentos', 'food'),
+    ceramita: () => L('ceramita', 'ceramite'),
+    adamantium: () => 'adamantium',
+  };
+  const contacts = RIVALS.filter((f) => dip(g).rel[f].contact);
+  const pending = contacts.reduce((a, f) => a + dip(g).calls.filter((c) => c.fac === f && c.state === 'pendiente' && !c.mine).length, 0);
+  return (
+    <section className="space-y-1.5 rounded-lg border border-red-800/60 bg-black/50 p-2 text-[12px]">
+      {/* la sala: avisos, delegaciones, plan y ayuda, plegados para que el chat respire */}
+      <details className="group">
+        <summary className="flex cursor-pointer items-center gap-2 font-display font-bold uppercase tracking-wider text-red-300">
+          🏛 {L('Sala de gobierno', 'Government chamber')}
+          {warnings.length > 0 && <span className="rounded bg-red-900/70 px-1 text-[10px] text-red-100">☩ {warnings.length}</span>}
+          {pending > 0 && <span className="animate-pulse rounded bg-red-700 px-1 text-[10px] text-white">📡 {pending}</span>}
+          {plan && running && <span className="rounded border border-red-600/60 px-1 text-[10px] text-red-200">🜏 {RES_NAME[plan.resource]()} {plan.completed}/{plan.total}</span>}
+          <span className="ml-auto text-[10px] text-slate-500 group-open:hidden">▸</span>
+          <span className="ml-auto hidden text-[10px] text-slate-500 group-open:inline">▾</span>
+        </summary>
+        <div className="mt-1.5 max-h-[38vh] space-y-2 overflow-y-auto pr-1">
+          <div className="flex items-center gap-2 text-slate-300">
+            <Foto dir="retratos" k="circe" sign="🜏" name="Circe" className="h-8 w-8" round label={false} />
+            <Foto dir="retratos" k="cogitadora" sign="☩" name={L('Cogitadora', 'Cogitator')} className="h-8 w-8" round label={false} />
+            <span>{L('Circe y la Cogitadora esperan tus órdenes.', 'Circe and the Cogitator await your orders.')}</span>
+          </div>
+          <div className="text-slate-300">
+            <b className="text-red-200">☩ {L('La Cogitadora advierte:', 'The Cogitator advises:')}</b>{' '}
+            {warnings.length ? warnings.map((a) => a.text).join(' ') : L('No hay avisos urgentes por ahora.', 'There are no urgent warnings right now.')}
+          </div>
+          <div className="rounded border border-white/10 p-2">
+            <b className="text-red-200">{L('Delegaciones', 'Delegations')}</b>
+            {contacts.length === 0 ? (
+              <div className="text-slate-400">{L('Aún no hay delegaciones: establece contacto explorando.', 'No delegations yet: make contact by exploring.')}</div>
+            ) : (
+              contacts.map((f) => (
+                <div key={f} className="mt-1 flex items-center gap-1">
+                  <span className="flex-1">
+                    {LEADER[f].sign} {LEADER[f].name} · {TREATY_INFO[dip(g).rel[f].treaty].name}
+                    {dip(g)
+                      .calls.filter((c) => c.fac === f && c.state === 'pendiente' && !c.mine)
+                      .map((c) => (
+                        <span key={c.id} className="block text-red-200">
+                          {L('Propuesta pendiente', 'Pending offer')}: {PKIND[c.p.kind]}
+                        </span>
+                      ))}
+                  </span>
+                  <button onClick={() => onDelegation(f)} className="rounded border border-red-700/60 px-1.5 hover:bg-red-950/60">
+                    {L('Recibir', 'Receive')}
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+          {plan && (
+            <div className="rounded border border-red-700/50 p-2">
+              <b>
+                {L('Plan de Circe', "Circe's plan")}: {RES_NAME[plan.resource]()} · {plan.completed}/{plan.total}
+              </b>
+              <div>{plan.status === 'activo' ? L('En marcha', 'Active') : plan.status === 'bloqueado' ? L('Bloqueado', 'Blocked') : plan.status === 'detenido' ? L('Detenido', 'Stopped') : L('Terminado', 'Completed')}</div>
+              {job && (
+                <div className="text-slate-400">
+                  {job.wait ? L('Esperando materiales.', 'Waiting for materials.') : jobWaiting(g, job) ? L('Esperando turno en la cola.', 'Waiting in the queue.') : jobStalled(g, job) ? L('Esperando nave de construcción.', 'Waiting for a construction ship.') : L(`Obra en marcha: ${job.left} turnos restantes.`, `Construction underway: ${job.left} turns remaining.`)}
+                </div>
+              )}
+              {plan.detail && <div className="text-red-200">{plan.detail}</div>}
+              {running && (
+                <button onClick={() => (detenerPlan(g), refresh((n) => n + 1))} className="mt-1 rounded border border-red-500/60 px-2 py-1">
+                  {L('Detener plan', 'Stop plan')}
+                </button>
+              )}
+              {running && <div className="text-slate-400">{L('Detener no cancela ni reembolsa la obra ya encargada.', 'Stopping does not cancel or refund the project already ordered.')}</div>}
+            </div>
+          )}
+          <details className="text-slate-400">
+            <summary className="cursor-pointer text-red-200">{L('Qué órdenes entiende la sala', 'Orders the chamber understands')}</summary>
+            <div className="mt-1 space-y-1">
+              <div>{L('Dilo con tus palabras («manda la Martillo a Barricada», «cancela la mina de Barricada II»): si no encaja en una forma conocida, Circe la traduce y te pide confirmación. Los nombres valen aproximados si no hay duda.', 'Say it in your own words (“send the Hammer to Barricada”, “cancel the mine on Barricada II”): if it fits no known form, Circe translates it and asks you to confirm. Approximate names work when unambiguous.')}</div>
+              <div>{L('Formas: «quiero minar oro», «lanza una sonda a [sistema]», «mueve flota [nombre] a [sistema]», «pon presupuesto de ciencia al 100», «detén el plan», «investiga / encola / desencola [tecnología]», «cancela / sube / baja obra [nombre o id]», «para / avanza / deshaz flota [nombre]», «acepta / rechaza propuesta de [facción o líder]», «coloniza [planeta] en [sistema]», «asigna convoy flota [nombre] entre [sistema] y [sistema]».', 'Forms: “I want to mine gold”, “launch a probe to [system]”, “move fleet [name] to [system]”, “set budget for science to 100”, “stop plan”, “research / queue / unqueue [technology]”, “cancel / raise / lower project [name or id]”, “stop / advance / undo fleet [name]”, “accept / decline offer from [faction or leader]”, “colonize [planet] in [system]”, “assign convoy fleet [name] between [system] and [system]”.')}</div>
+              {queueOf(g).length > 0 && (
+                <div>
+                  {L('Obras en curso', 'Current projects')}:{' '}
+                  {queueOf(g)
+                    .map((j) => `${j.id}: ${INST[j.k].name} · ${gal.byId[j.sys]?.bodies.find((b) => b.id === j.body)?.name ?? j.body}`)
+                    .join(' · ')}
+                </div>
+              )}
+            </div>
+          </details>
+        </div>
+      </details>
+      {order && (
+        <div className="rounded border border-red-600/60 bg-red-950/30 p-2">
+          <div className="text-red-100">{order.description}</div>
+          <div className="text-slate-400">{L('Escribe «confirmo» o «cancelar», o usa los botones.', 'Write “confirm” or “cancel”, or use the buttons.')}</div>
+          <button onClick={() => (setResult(ejecutarOrden(g, order)), setOrder(null), refresh((n) => n + 1))} className="mr-1 rounded bg-red-700 px-2 py-1 font-bold hover:bg-red-600">
+            {L('Confirmar', 'Confirm')}
+          </button>
+          <button onClick={() => (setOrder(null), setResult(L('Propuesta descartada.', 'Proposal discarded.')))} className="rounded border border-white/20 px-2 py-1">
+            {L('Cancelar', 'Cancel')}
+          </button>
+        </div>
+      )}
+      {proposal && (
+        <div className="max-h-[34vh] space-y-1.5 overflow-y-auto border-t border-white/10 pt-2">
+          <div className="text-red-200">
+            {L('Objetivo:', 'Objective:')} {proposal.objective}
+          </div>
+          <div className="text-slate-400">{L('Elige la primera obra y el límite total («2 obras», «acepto opción 1» o los controles). Circe encargará las demás una por una si hay materiales y nave.', 'Choose the first project and total limit (“2 projects”, “accept option 1” or the controls). Circe orders the rest one at a time if materials and ships are available.')}</div>
+          {proposal.resource && (
+            <label className="block">
+              {L('Máximo de obras', 'Maximum projects')}{' '}
+              <select value={total} onChange={(e) => setTotal(Number(e.target.value))} className="rounded bg-black p-1">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {!proposal.options.length && !result && <div>{L('No encuentro obras viables ahora. Revisa tecnología, territorio sondeado, huecos y mano de obra.', 'I cannot find a feasible project now. Check technology, surveyed territory, slots, and labor.')}</div>}
+          {proposal.options.map((o, index) => {
+            const body = gal.byId[o.sys]?.bodies.find((b) => b.id === o.body);
+            if (!body) return null;
+            const d = INST[o.kind];
+            const ship = needsShip(g, o);
+            return (
+              <div key={`${o.sys}:${o.body}:${o.kind}:${o.slot ?? 'new'}`} className="rounded border border-white/10 bg-black/30 p-2">
+                <b>
+                  {L('Opción', 'Option')} {index + 1}: {d.sign} {d.name} · {body.name}, {gal.byId[o.sys].name}
+                </b>
+                <div>
+                  {L('Nivel', 'Level')} {o.level} · {L('coste', 'cost')} {bagText(levelCost(d, o.level))} · {L('mano de obra', 'labor')} {fmt(d.labor)}
+                </div>
+                <div>
+                  {L('Producción base al terminar, por turno', 'Base output per turn when finished')}: {bagText(d.out(body, o.level))} · {L('obra', 'construction')}: {buildTurns(g, o.sys, o.level)} {L('turnos', 'turns')}
+                </div>
+                <div className="text-slate-400">
+                  {L('El rendimiento real depende de la economía. La obra puede esperar materiales', 'Actual output depends on the economy. Construction may wait for materials')}
+                  {ship ? (buildersAt(g, o.sys) ? L(' y una nave disponible.', ' and an available ship.') : L(' y necesita una nave de construcción en el sistema.', ' and requires a construction ship in the system.')) : '.'}
+                </div>
+                <button disabled={running} onClick={() => accept(o)} className="mt-1 rounded bg-red-700 px-2 py-1 font-bold hover:bg-red-600 disabled:opacity-40">
+                  {L('Aceptar y encargar', 'Accept and order')}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {result && (
+        <div role="status" className="text-red-100">
+          {result}
+        </div>
+      )}
+      {thinking && <div className="text-[11px] italic text-slate-400">{L('🜏 Circe interpreta tu orden…', '🜏 Circe interprets your order…')}</div>}
+      {/* la caja de escribir, siempre abajo: Enter envía, Mayús+Enter salta de línea */}
+      <div className="flex gap-1">
+        <textarea
+          id="objetivo-gobierno"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              void submit();
+            }
+          }}
+          maxLength={400}
+          rows={1}
+          placeholder={L('Habla con Circe o dale una orden…', 'Talk to Circe or give an order…')}
+          className="flex-1 resize-none rounded border border-white/15 bg-black/60 px-2 py-1 text-[12px]"
+        />
+        <button onClick={() => void submit()} disabled={busy || thinking || !text.trim()} className="rounded bg-red-800 px-3 text-[12px] font-bold hover:bg-red-700 disabled:opacity-40">
+          ➤
+        </button>
+      </div>
+    </section>
+  );
+}

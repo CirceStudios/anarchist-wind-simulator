@@ -34,6 +34,7 @@ import LogisticaPanel from './LogisticaPanel';
 import GobiernoPanel from './GobiernoPanel';
 import BecquerPanel from './BecquerPanel';
 import { becquerTurno } from './galaxia/becquer';
+import SalaGobierno from './SalaGobierno';
 import { AGENDA, calmCost, calmRebel, crushRebel, pol, REBEL_AT, REBEL_MAX, writeAssembly } from './galaxia/politica';
 import { barr, barrBlock, barrQueueMax, gu, legionArmy, legionById, SQUAD_TURNS, moveBarr, trainSquad } from './galaxia/guerra';
 import GuerraPanel from './GuerraPanel';
@@ -3439,17 +3440,19 @@ function LanePanel({ g, l }: { g: GState; l: Lane }) {
 }
 
 // ───────── Circe ─────────
-function CirceChat() {
-  const [txt, setTxt] = useState('');
+function CirceChat({ onDelegation }: { onDelegation: (fac: import('./galaxia/diplomacia').Rival) => void }) {
   const [busy, setBusy] = useState(false);
   const g = gstate()!;
   const chat = consejo(g as never);
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => void end.current?.scrollIntoView({ block: 'end' }), [chat.length, busy]);
-  const send = async (q?: string) => {
-    const t = (q ?? txt).trim();
+  const box = useRef<HTMLDivElement>(null);
+  // al abrir y con cada mensaje, al final de la conversación (moviendo solo la caja del chat, no el panel)
+  useEffect(() => {
+    if (box.current) box.current.scrollTop = box.current.scrollHeight;
+  }, [chat.length, busy]);
+  const send = async (q: string) => {
+    const t = q.trim();
     if (!t || busy) return;
-    setTxt('');
     setBusy(true);
     const r = await circeTalk(t).finally(() => setBusy(false));
     const said = consejo((gstate() ?? g) as never).at(-1);
@@ -3502,7 +3505,7 @@ function CirceChat() {
                 )}
         </div>
       </div>
-      <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto">
+      <div ref={box} className="min-h-0 flex-1 space-y-1.5 overflow-y-auto">
         {chat.length === 0 && (
           <div className="text-[12px] text-slate-400">
             {L(
@@ -3568,7 +3571,7 @@ function CirceChat() {
             {mood.mision.state === 'propuesta' && (
               <div className="mt-1 flex gap-1">
                 <button
-                  onClick={() => (answerMission(true), setTxt(''), void send(L('Acepto tu misión, hija. Adelante.', 'I accept your mission, daughter. Proceed.')))}
+                  onClick={() => (answerMission(true), void send(L('Acepto tu misión, hija. Adelante.', 'I accept your mission, daughter. Proceed.')))}
                   disabled={busy}
                   className="rounded bg-emerald-700 px-2 py-0.5 font-bold hover:bg-emerald-600 disabled:opacity-40"
                 >
@@ -3605,17 +3608,9 @@ function CirceChat() {
           </button>
         ))}
       </div>
-      <div className="mt-1 flex gap-1">
-        <input
-          value={txt}
-          onChange={(e) => setTxt(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && void send()}
-          placeholder={L('Habla con Circe: el turno, tus planes, la próxima batalla…', 'Talk to Circe: the turn, your plans, the next battle…')}
-          className="flex-1 rounded border border-white/15 bg-black/60 px-2 py-1 text-[12px]"
-        />
-        <button onClick={() => void send()} disabled={busy || !txt.trim()} className="rounded bg-fuchsia-800 px-3 text-[12px] font-bold disabled:opacity-40">
-          ➤
-        </button>
+      {/* 🏛 la sala de gobierno y la caja de escribir, siempre abajo */}
+      <div className="mt-2">
+        <SalaGobierno g={g} busy={busy} onDiscuss={(text) => void send(text)} onDelegation={onDelegation} />
       </div>
     </div>
   );
@@ -3676,6 +3671,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
     return () => window.removeEventListener('aw-guerra', on);
   }, []);
   const [comms, setComms] = useState(false);
+  const [delegation, setDelegation] = useState<import('./galaxia/diplomacia').Rival | undefined>();
   const [freshNaval, setFreshNaval] = useState<NavalRecord[]>([]);
   // las batallas navales del turno se reproducen solas, una tras otra (también mientras deliberan los imperios)
   const [navQ, setNavQ] = useState<NavalRecord[]>([]);
@@ -4129,7 +4125,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
           }
         }}
       />
-      {comms && <ComunicadorPanel g={g} onClose={() => setComms(false)} onNotes={(n) => setNotes(n)} />}
+      {comms && <ComunicadorPanel g={g} initialFac={delegation} onClose={() => (setComms(false), setDelegation(undefined))} onNotes={(n) => setNotes(n)} />}
       {guerra && <GuerraPanel g={g} onClose={() => setGuerra(false)} onSys={(id) => (setFleet(null), setSys(id))} onFleet={(id) => (setGuerra(false), setSys(null), setFleet(id))} />}
       {gobierno && <GobiernoPanel g={g} onClose={() => setGobierno(false)} onSys={(id) => (setFleet(null), setSys(id))} />}
       {becquer && <BecquerPanel g={g} onClose={() => setBecquer(false)} onNotes={(n) => setNotes((x) => [...x, ...n])} />}
@@ -4567,7 +4563,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto p-3">
                 {side === 'circe' ? (
-                  <CirceChat />
+                  <CirceChat onDelegation={(fac) => (setDelegation(fac), setComms(true))} />
                 ) : lane ? (
                   <LanePanel g={g} l={lane} />
                 ) : s ? (

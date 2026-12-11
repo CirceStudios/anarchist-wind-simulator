@@ -4,6 +4,7 @@
 // Lo producido se guarda en el almacén del sistema; solo llega a tu reserva central si el sistema está unido a
 // Roca Negra por sistemas tuyos (red interna). Lo demás tendrá que viajar en convoyes (fase D).
 import { nearInfluence } from './influencia';
+import { completarObrasGobierno } from './gobierno';
 import { L } from '../../i18n';
 import { budgetMult, govMult, isRebel, upkeepOf } from './politica';
 import { civilTurn, lg, WATCH_SUPPLY } from './logistica';
@@ -710,7 +711,7 @@ export function lackBag(g: GState, sys: string, cost: Bag): Bag {
   return out;
 }
 /** Encarga una obra: se paga ya y la levantan las naves de construcción del sistema, turno a turno. */
-export function build(sys: string, bodyId: string, k: InstKind, slot?: number): string | null {
+export function build(sys: string, bodyId: string, k: InstKind, slot?: number, saveWhenOrdered = true): string | null {
   const g = gstate();
   if (!g) return L('No hay cruzada.', 'No active crusade.');
   const b = galaxy(g).byId[sys].bodies.find((x) => x.id === bodyId)!;
@@ -736,7 +737,7 @@ export function build(sys: string, bodyId: string, k: InstKind, slot?: number): 
   const t = buildTurns(g, sys, lvl);
   queueOf(g).push({ id: `j${(e.next = (e.next ?? 0) + 1)}`, sys, body: bodyId, k, lvl, left: t, total: t, ...(slot !== undefined ? { slot } : {}), ...(short ? { wait: cost } : {}) });
   log(g, 'sistema', L(`⚒ Encargado: ${INST[k].name}${lvl > 1 ? ` (nivel ${lvl})` : ''} en ${b.name}${short ? ' (esperando materiales)' : ''}.`, `⚒ Ordered: ${INST[k].name}${lvl > 1 ? ` (level ${lvl})` : ''} on ${b.name}${short ? ' (awaiting materials)' : ''}.`));
-  save();
+  if (saveWhenOrdered) save();
   const nu = queueOf(g).at(-1)!;
   if (short)
     return L(
@@ -843,6 +844,7 @@ export function finishJobs(g: GState, done: Job[], notes: string[]) {
     log(g, 'sistema', L(`⚒ ${INST[j.k].name}${j.lvl > 1 ? ` (nivel ${j.lvl})` : ''} terminada en ${b?.name}.`, `⚒ ${INST[j.k].name}${j.lvl > 1 ? ` (level ${j.lvl})` : ''} finished on ${b?.name}.`));
   }
   eco(g).queue = queueOf(g).filter((j) => !done.includes(j));
+  completarObrasGobierno(g, done);
 }
 /** Desmantelar el edificio de un hueco: los trabajadores vuelven, los materiales no. */
 export function demolish(sys: string, bodyId: string, slot: number) {
