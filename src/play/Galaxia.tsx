@@ -3439,7 +3439,6 @@ function LanePanel({ g, l }: { g: GState; l: Lane }) {
 
 // ───────── Circe ─────────
 function CirceChat({ onDelegation }: { onDelegation: (fac: import('./galaxia/diplomacia').Rival) => void }) {
-  const [txt, setTxt] = useState('');
   const [busy, setBusy] = useState(false);
   const g = gstate()!;
   const chat = consejo(g as never);
@@ -3449,10 +3448,9 @@ function CirceChat({ onDelegation }: { onDelegation: (fac: import('./galaxia/dip
     if (mounted.current) end.current?.scrollIntoView({ block: 'end' });
     else mounted.current = true;
   }, [chat.length, busy]);
-  const send = async (q?: string) => {
-    const t = (q ?? txt).trim();
+  const send = async (q: string) => {
+    const t = q.trim();
     if (!t || busy) return;
-    setTxt('');
     setBusy(true);
     const r = await circeTalk(t).finally(() => setBusy(false));
     const said = consejo((gstate() ?? g) as never).at(-1);
@@ -3572,7 +3570,7 @@ function CirceChat({ onDelegation }: { onDelegation: (fac: import('./galaxia/dip
             {mood.mision.state === 'propuesta' && (
               <div className="mt-1 flex gap-1">
                 <button
-                  onClick={() => (answerMission(true), setTxt(''), void send(L('Acepto tu misión, hija. Adelante.', 'I accept your mission, daughter. Proceed.')))}
+                  onClick={() => (answerMission(true), void send(L('Acepto tu misión, hija. Adelante.', 'I accept your mission, daughter. Proceed.')))}
                   disabled={busy}
                   className="rounded bg-emerald-700 px-2 py-0.5 font-bold hover:bg-emerald-600 disabled:opacity-40"
                 >
@@ -3608,18 +3606,6 @@ function CirceChat({ onDelegation }: { onDelegation: (fac: import('./galaxia/dip
             {q}
           </button>
         ))}
-      </div>
-      <div className="mt-1 flex gap-1">
-        <input
-          value={txt}
-          onChange={(e) => setTxt(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && void send()}
-          placeholder={L('Habla con Circe: el turno, tus planes, la próxima batalla…', 'Talk to Circe: the turn, your plans, the next battle…')}
-          className="flex-1 rounded border border-white/15 bg-black/60 px-2 py-1 text-[12px]"
-        />
-        <button onClick={() => void send()} disabled={busy || !txt.trim()} className="rounded bg-fuchsia-800 px-3 text-[12px] font-bold disabled:opacity-40">
-          ➤
-        </button>
       </div>
     </div>
   );

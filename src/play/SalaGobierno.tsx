@@ -7,6 +7,7 @@ import { bagText, galaxy, type GState } from './galaxia/estado';
 import { fmt } from './galaxia/escala';
 import { detenerPlan, iniciarPlan, opcionesGobierno, planGobierno, type RecursoGobierno } from './galaxia/gobierno';
 import { dip, LEADER, RIVALS, TREATY_INFO, type Rival } from './galaxia/diplomacia';
+import { ejecutarOrden, interpretarOrden, type PropuestaOrden } from './galaxia/ordenesChat';
 
 const resources: { resource: RecursoGobierno; words: RegExp; kind: InstKind }[] = [
   { resource: 'oro', words: /\b(oro|gold)\b/i, kind: 'oro' },
@@ -19,7 +20,8 @@ const resources: { resource: RecursoGobierno; words: RegExp; kind: InstKind }[] 
 
 export default function SalaGobierno({ g, onDiscuss, onDelegation, busy }: { g: GState; onDiscuss: (text: string) => void; onDelegation: (fac: Rival) => void; busy: boolean }) {
   const [text, setText] = useState('');
-  const [proposal, setProposal] = useState<{ objective: string; resource: RecursoGobierno | null; options: ReturnType<typeof opcionesGobierno> } | null>(null);
+  const [proposal, setProposal] = useState<{ objective: string; resource: RecursoGobierno | null; options: ReturnType<typeof opcionesGobierno>; turn: number } | null>(null);
+  const [order, setOrder] = useState<PropuestaOrden | null>(null);
   const [total, setTotal] = useState(1);
   const [result, setResult] = useState('');
   const [, refresh] = useState(0);
@@ -27,20 +29,56 @@ export default function SalaGobierno({ g, onDiscuss, onDelegation, busy }: { g: 
   const plan = planGobierno(g);
   const running = !!plan && (plan.status === 'activo' || plan.status === 'bloqueado');
   const job = plan?.job && queueOf(g).find((j) => j.id === plan.job);
+  const accept = (option: ReturnType<typeof opcionesGobierno>[number]) => {
+    if (!proposal?.resource) return;
+    setResult(proposal.turn === g.turn ? iniciarPlan(g, proposal.resource, option, total) : L('El turno ha cambiado. Solicita el plan otra vez.', 'The turn has changed. Request the plan again.'));
+    setProposal(null);
+    refresh((n) => n + 1);
+  };
   const submit = () => {
     const objective = text.trim();
     if (!objective || busy) return;
+    setText('');
+    const simple = objective.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/[.!]/g, '');
+    if (/^(cancelar|cancela|rechazo|no|cancel|decline)$/.test(simple) && (order || proposal)) {
+      setOrder(null);
+      setProposal(null);
+      setResult(L('Propuesta descartada; no se ha ejecutado nada.', 'Proposal discarded; nothing was executed.'));
+      return;
+    }
+    if (/^(si|acepto|confirmo|confirmar|yes|accept|confirm)$/.test(simple) && order) {
+      setResult(ejecutarOrden(g, order));
+      setOrder(null);
+      refresh((n) => n + 1);
+      return;
+    }
+    const count = simple.match(/^([1-5])\s+(?:obras?|projects?)$/);
+    if (proposal && count) {
+      setTotal(Number(count[1]));
+      setResult(L(`Límite cambiado a ${count[1]} obras. Elige una opción.`, `Limit changed to ${count[1]} projects. Choose an option.`));
+      return;
+    }
+    const chosen = simple.match(/^(?:(?:acepto|elige|elegir|accept|choose)\s+)?(?:la\s+)?(?:opcion|option)\s+([1-4])$/);
+    if (proposal && chosen) {
+      const option = proposal.options[Number(chosen[1]) - 1];
+      if (option && !running) accept(option);
+      else setResult(L('Esa opción no está disponible o ya hay un plan activo.', 'That option is unavailable or a plan is already active.'));
+      return;
+    }
+    const parsed = interpretarOrden(g, objective);
+    if (parsed.handled) {
+      setProposal(null);
+      setOrder(parsed.proposal ?? null);
+      setResult(parsed.message ?? '');
+      return;
+    }
+    setOrder(null);
     const matched = resources.filter((r) => r.words.test(objective));
-    const resource = matched.length === 1 ? matched[0].resource : null;
-    setProposal({ objective, resource, options: resource ? opcionesGobierno(g, resource).slice(0, 4) : [] });
-    setResult(matched.length === 1 ? '' : L('Para proponer obras, indica un solo recurso: oro, diamantes, agua, alimentos, ceramita o adamantium. Puedes consultar cualquier otro objetivo a Circe, pero aún no se ejecuta automáticamente.', 'To propose construction, name one resource: gold, diamonds, water, food, ceramite, or adamantium. You can discuss any other objective with Circe, but it cannot yet be automated.'));
+    const isOrder = /^(quiero|necesito|minar|mina|extraer|extrae|producir|produce|construir|construye|i want|mine|produce|build)\b/i.test(objective) && !/[?¿]/.test(objective);
+    const resource = isOrder && matched.length === 1 ? matched[0].resource : null;
+    setProposal(resource ? { objective, resource, options: opcionesGobierno(g, resource).slice(0, 4), turn: g.turn } : null);
+    setResult('');
     onDiscuss(objective);
-  };
-  const accept = (option: ReturnType<typeof opcionesGobierno>[number]) => {
-    if (!proposal?.resource) return;
-    setResult(iniciarPlan(g, proposal.resource, option, total));
-    setProposal(null);
-    refresh((n) => n + 1);
   };
   const gal = galaxy(g);
   return (
@@ -77,22 +115,31 @@ export default function SalaGobierno({ g, onDiscuss, onDelegation, busy }: { g: 
         </div>
       )}
       <label className="block text-amber-100" htmlFor="objetivo-gobierno">{L('Orden escrita', 'Written order')}</label>
-      <textarea id="objetivo-gobierno" value={text} onChange={(e) => (setText(e.target.value), setProposal(null), setResult(''))} maxLength={400} rows={2} placeholder={L('Por ejemplo: quiero minar oro', 'For example: I want to mine gold')} className="w-full rounded border border-white/15 bg-black/60 p-1.5" />
-      <button onClick={submit} disabled={busy || !text.trim()} className="rounded bg-amber-800 px-2 py-1 font-bold disabled:opacity-40">{L('Consultar el plan', 'Discuss the plan')}</button>
+      <textarea id="objetivo-gobierno" value={text} onChange={(e) => setText(e.target.value)} maxLength={400} rows={2} placeholder={L('Habla con Circe o escribe una orden…', 'Talk to Circe or write an order…')} className="w-full rounded border border-white/15 bg-black/60 p-1.5" />
+      <button onClick={submit} disabled={busy || !text.trim()} className="rounded bg-amber-800 px-2 py-1 font-bold disabled:opacity-40">{L('Enviar', 'Send')}</button>
+      <div className="text-slate-400">{L('Órdenes disponibles: «quiero minar oro», «lanza una sonda a [sistema]», «mueve flota [nombre] a [sistema]», «pon presupuesto de ciencia al 100». Usa nombres exactos.', 'Available orders: “I want to mine gold”, “launch a probe to [system]”, “move fleet [name] to [system]”, “set budget for science to 100”. Use exact names.')}</div>
+      {order && (
+        <div className="rounded border border-amber-600/50 p-2">
+          <div className="text-amber-100">{order.description}</div>
+          <div className="text-slate-400">{L('Escribe «confirmo» o «cancelar», o usa los botones.', 'Write “confirm” or “cancel”, or use the buttons.')}</div>
+          <button onClick={() => (setResult(ejecutarOrden(g, order)), setOrder(null), refresh((n) => n + 1))} className="mr-1 rounded bg-emerald-800 px-2 py-1">{L('Confirmar', 'Confirm')}</button>
+          <button onClick={() => (setOrder(null), setResult(L('Propuesta descartada.', 'Proposal discarded.')))} className="rounded border border-red-500/60 px-2 py-1">{L('Cancelar', 'Cancel')}</button>
+        </div>
+      )}
       {proposal && (
         <div className="space-y-1.5 border-t border-white/10 pt-2">
           <div className="text-amber-200">{L('Objetivo:', 'Objective:')} {proposal.objective}</div>
-          <div className="text-slate-400">{L('Elige la primera obra y el límite total. Circe encargará las demás una por una en sistemas propios, solo si hay materiales y nave disponibles; se detendrá si no puede continuar.', 'Choose the first project and total limit. Circe will order the others one at a time in your systems, only when materials and ships are available; she will stop if unable to continue.')}</div>
+          <div className="text-slate-400">{L('Elige la primera obra y el límite total: escribe «2 obras» y «acepto opción 1» o usa los controles. Circe encargará las demás una por una si hay materiales y nave disponibles.', 'Choose the first project and total limit: write “2 projects” and “accept option 1” or use the controls. Circe orders the others one at a time if materials and ships are available.')}</div>
           {proposal.resource && <label className="block">{L('Máximo de obras', 'Maximum projects')}{' '}<select value={total} onChange={(e) => setTotal(Number(e.target.value))} className="rounded bg-black p-1">{[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>}
           {!proposal.options.length && !result && <div>{L('No encuentro obras viables ahora. Revisa tecnología, territorio sondeado, huecos y mano de obra.', 'I cannot find a feasible project now. Check technology, surveyed territory, slots, and labor.')}</div>}
-          {proposal.options.map((o) => {
+          {proposal.options.map((o, index) => {
             const body = gal.byId[o.sys]?.bodies.find((b) => b.id === o.body);
             if (!body) return null;
             const d = INST[o.kind];
             const ship = needsShip(g, o);
             return (
               <div key={`${o.sys}:${o.body}:${o.kind}:${o.slot ?? 'new'}`} className="rounded border border-white/10 bg-black/30 p-2">
-                <b>{d.sign} {d.name} · {body.name}, {gal.byId[o.sys].name}</b>
+                <b>{L('Opción', 'Option')} {index + 1}: {d.sign} {d.name} · {body.name}, {gal.byId[o.sys].name}</b>
                 <div>{L('Nivel', 'Level')} {o.level} · {L('coste', 'cost')} {bagText(levelCost(d, o.level))} · {L('mano de obra', 'labor')} {fmt(d.labor)}</div>
                 <div>{L('Producción base total al terminar por turno', 'Total base output per turn when finished')}: {bagText(d.out(body, o.level))} · {L('obra', 'construction')}: {buildTurns(g, o.sys, o.level)} {L('turnos', 'turns')}</div>
                 <div className="text-slate-400">{L('El rendimiento real depende de la economía. La obra puede esperar materiales', 'Actual output depends on the economy. Construction may wait for materials')}{ship ? buildersAt(g, o.sys) ? L(' y una nave disponible.', ' and an available ship.') : L(' y necesita una nave de construcción en el sistema.', ' and requires a construction ship in the system.') : '.'}</div>
