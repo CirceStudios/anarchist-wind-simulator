@@ -5,7 +5,7 @@ import { BUDGET_NAME, pol, setBudget, type BudgetKey } from './politica';
 import { detenerPlan, planGobierno } from './gobierno';
 import { emp, enqueue, queueBlock, queueOf as researchQueue, research, researchBlock, techCost, unqueue } from './empireo';
 import { allTechs, effNext, techDef } from './tecnologia';
-import { cancelJob, colonizeCost, colonizeLabor, INST, levelCost, moveJob, queueOf as buildQueue, type Job } from './economia';
+import { build, buildBlock, cancelJob, isSurveyed, colonizeCost, colonizeLabor, INST, instOf, jobsAt, levelCost, maxLvl, moveJob, queueOf as buildQueue, worksHere, type InstKind, type Job } from './economia';
 import { fmt } from './escala';
 import { answer, dip, dipBag, LEADER, PKIND, RIVALS, TREATY_INFO, type Rival } from './diplomacia';
 import { colonyPlans, requestBlock, requestColony } from './colonos';
@@ -23,7 +23,8 @@ type Orden =
   | { kind: 'parar_flota' | 'avanzar_flota' | 'deshacer_flota'; fleet: string; name: string; previous: string }
   | { kind: 'colonia'; sys: string; sysName: string; body: string; bodyName: string; previous: string }
   | { kind: 'convoy'; fleet: string; fleetName: string; a: string; aName: string; b: string; bName: string; previous: string }
-  | { kind: 'respuesta_diplomatica'; id: string; fac: Rival; yes: boolean; previous: string };
+  | { kind: 'respuesta_diplomatica'; id: string; fac: Rival; yes: boolean; previous: string }
+  | { kind: 'obra'; sys: string; body: string; k: InstKind; slot?: number; previous: string };
 
 export type PropuestaOrden = { turn: number; order: Orden; description: string };
 export type LecturaOrden = { proposal?: PropuestaOrden; message?: string; handled: boolean };
@@ -86,8 +87,52 @@ export function interpretarOrden(g: GState, text: string): LecturaOrden {
     return { ...r, message: L(`Hay varios que encajan: ${ambig.slice(0, 6).join(' · ')}. ¿Cuál?`, `Several match: ${ambig.slice(0, 6).join(' · ')}. Which one?`) };
   return r;
 }
+/** Los cuerpos donde se puede levantar algo: los de tus sectores (y los vigilados por una atalaya). */
+const cuerposTuyos = (g: GState) =>
+  galaxy(g).systems.filter((s) => worksHere(g, s.id)).flatMap((s) => s.bodies.map((b) => ({ s, b })));
+const obraState = (g: GState, sys: string, body: string) => JSON.stringify([instOf(g, sys, body), jobsAt(g, sys, body).map((j) => j.id)]);
+/** ⚒ «construye <instalación> en <cuerpo>» / «amplia <instalación> en <cuerpo>» */
+function leerObra(g: GState, input: string): LecturaOrden | null {
+  const m = input.match(/^(construye|construir|levanta|levantar|encarga|build|amplia|ampliar|mejora|mejorar|upgrade)\s+(?:una?\s+|otra\s+|la\s+|el\s+)?(?:(?:segunda|tercera|nueva)\s+)?(.+?)\s+(?:en|on|at)\s+(.+)$/);
+  if (!m) return null;
+  const kinds = Object.keys(INST) as InstKind[];
+  const ks = kinds.filter((k) => normalize(INST[k].name) === m[2] || normalize(k) === m[2]);
+  const kc = ks.length ? ks : byName(kinds, (k) => INST[k].name, m[2]);
+  if (kc.length !== 1) return { handled: true, message: L(`No sé qué instalación es «${m[2]}»${kc.length > 1 ? `: ¿${kc.slice(0, 5).map((k) => INST[k].name).join(', ')}?` : '.'}`, `I don't know which installation "${m[2]}" is${kc.length > 1 ? `: ${kc.slice(0, 5).map((k) => INST[k].name).join(', ')}?` : '.'}`) };
+  const k = kc[0];
+  // «Roca Negra III, Roca Negra» o «Roca Negra III de Roca Negra»: el cuerpo y, si lo dice, el sistema
+  const buscar = (qb: string, qs?: string) => {
+    const all = cuerposTuyos(g).filter((x) => !qs || byName([x.s], (s) => s.name, qs).length);
+    const exact = all.filter((x) => normalize(x.b.name) === qb);
+    return exact.length ? exact : byName(all, (x) => x.b.name, qb);
+  };
+  // primero el nombre entero (hay cuerpos con «de» en el nombre); si no, «cuerpo, sistema» o «cuerpo de sistema»
+  let cs = buscar(m[3]);
+  const partes = m[3].match(/^(.+?)(?:\s*,\s*|\s+(?:de|del|in|of)\s+)([^,]+)$/);
+  if (cs.length !== 1 && partes) {
+    const otra = buscar(partes[1], partes[2]);
+    if (otra.length === 1 || !cs.length) cs = otra;
+  }
+  if (cs.length !== 1) return { handled: true, message: cs.length ? L(`Hay varios cuerpos que encajan: ${cs.slice(0, 5).map((x) => x.b.name).join(' · ')}. ¿Cuál?`, `Several bodies match: ${cs.slice(0, 5).map((x) => x.b.name).join(' · ')}. Which one?`) : L('No encuentro ese planeta o asteroide entre tus sectores.', 'I cannot find that planet or asteroid in your sectors.') };
+  const { s: sys, b } = cs[0];
+  const up = /^(amplia|ampliar|mejora|mejorar|upgrade)$/.test(m[1]);
+  const busy = jobsAt(g, sys.id, b.id).map((j) => j.slot);
+  const slot = up ? instOf(g, sys.id, b.id).findIndex((i, n) => i.k === k && i.lvl < maxLvl(k) && !busy.includes(n)) : undefined;
+  if (up && slot === -1) return { handled: true, message: L(`No hay ${INST[k].name} ampliable en ${b.name}.`, `There is no upgradable ${INST[k].name} on ${b.name}.`) };
+  const why = buildBlock(g, sys.id, b, k, slot, true);
+  if (why) return { handled: true, message: `${INST[k].name} · ${b.name}: ${why}` };
+  const lvl = slot !== undefined ? instOf(g, sys.id, b.id)[slot].lvl + 1 : 1;
+  const cost = bagText(levelCost(INST[k], lvl));
+  const description = up
+    ? L(`Ampliar ${INST[k].name} a nivel ${lvl} en ${b.name} (${sys.name}). Coste: ${cost} y ${fmt(INST[k].labor)} de mano de obra; si faltan materiales, espera en cola a que lleguen.`, `Upgrade ${INST[k].name} to level ${lvl} on ${b.name} (${sys.name}). Cost: ${cost} and ${fmt(INST[k].labor)} labor; if materials are short, it waits in the queue.`)
+    : L(`Construir ${INST[k].name} en ${b.name} (${sys.name}). Coste: ${cost} y ${fmt(INST[k].labor)} de mano de obra; si faltan materiales, espera en cola a que lleguen.`, `Build ${INST[k].name} on ${b.name} (${sys.name}). Cost: ${cost} and ${fmt(INST[k].labor)} labor; if materials are short, it waits in the queue.`);
+  return { handled: true, proposal: { turn: g.turn, order: { kind: 'obra', sys: sys.id, body: b.id, k, ...(slot !== undefined ? { slot } : {}), previous: obraState(g, sys.id, b.id) }, description } };
+}
+
 function leerOrden(g: GState, text: string): LecturaOrden {
   const input = normalize(text);
+  const obra = leerObra(g, input);
+  if (obra) return obra;
   const colony = input.match(/^(?:coloniza|colonizar|pide colonia en|colonize|request colony on)\s+(.+?)\s+(?:en|in)\s+(.+)$/);
   if (colony) {
     const systems = byName(galaxy(g).systems.filter((s) => g.explored.includes(s.id)), (s) => s.name, colony[2]);
@@ -241,6 +286,10 @@ function leerOrden(g: GState, text: string): LecturaOrden {
 export function ejecutarOrden(g: GState, proposal: PropuestaOrden): string {
   if (gstate() !== g || proposal.turn !== g.turn) return L('La partida o el turno han cambiado. Solicita de nuevo la orden.', 'The campaign or turn has changed. Request the order again.');
   const o = proposal.order;
+  if (o.kind === 'obra') {
+    if (obraState(g, o.sys, o.body) !== o.previous) return L('El cuerpo o su cola han cambiado. Solicita de nuevo la orden.', 'The body or its queue has changed. Request the order again.');
+    return build(o.sys, o.body, o.k, o.slot) ?? L('Obra encargada.', 'Project ordered.');
+  }
   if (o.kind === 'colonia') {
     const sys = galaxy(g).byId[o.sys];
     const body = sys?.bodies.find((b) => b.id === o.body);
@@ -337,18 +386,61 @@ export async function traducirOrden(g: GState, text: string): Promise<string | n
 /** 🜏 Lo que pide el Rey, en órdenes concretas: DeepSeek lo descompone en varias órdenes canónicas (con los nombres
  *  reales de la partida). Incluye «quiero minar <recurso>» para los planes de minería de Circe. Nada se ejecuta solo:
  *  la sala las propone y el Rey confirma. */
-export async function traducirOrdenes(g: GState, text: string, max = 8): Promise<string[]> {
+export async function traducirOrdenes(g: GState, text: string, max = Infinity): Promise<string[]> {
   const gal = galaxy(g);
+  const nom = (id: string) => gal.byId[id]?.name ?? id;
+  const cuerpos = cuerposTuyos(g)
+    .map(({ s: sys, b }) => {
+      const kinds = Object.keys(INST) as InstKind[];
+      const busy = jobsAt(g, sys.id, b.id).map((j) => j.slot);
+      return {
+        cuerpo: b.name,
+        sistema: sys.name,
+        tiene: instOf(g, sys.id, b.id).map((i) => `${INST[i.k].name} ${i.lvl}`),
+        se_puede_construir: kinds.filter((k) => !buildBlock(g, sys.id, b, k, undefined, true)).map((k) => INST[k].name),
+        se_puede_ampliar: kinds.filter((k) => instOf(g, sys.id, b.id).some((i, n) => i.k === k && !busy.includes(n) && !buildBlock(g, sys.id, b, k, n, true))).map((k) => INST[k].name),
+      };
+    })
+    .filter((c) => c.se_puede_construir.length || c.se_puede_ampliar.length)
+    .slice(0, 30);
+  // saltos desde tus mundos (por rutas, sin saltos disformes): para que elija vecinos de verdad
+  const saltos: Record<string, number> = {};
+  let front = galaxy(g).systems.filter((x) => ownerOf(g, x.id) === 'anarquia').map((x) => x.id);
+  front.forEach((id) => (saltos[id] = 0));
+  for (let d = 1; d <= 6 && front.length; d++) {
+    const next: string[] = [];
+    for (const a of front)
+      for (const l of gal.adj[a] ?? []) {
+        if (l.kind === 'salto') continue;
+        const b = l.a === a ? l.b : l.a;
+        if (saltos[b] === undefined) ((saltos[b] = d), next.push(b));
+      }
+    front = next;
+  }
   const datos = {
     capital_casa_del_rey: gal.byId[gal.home].name,
-    flotas: fl(g).fleets.map((f) => f.name),
-    sistemas_explorados: gal.systems.filter((s) => g.explored.includes(s.id)).map((s) => s.name),
+    flotas: fl(g).fleets.map((f) => ({
+      nombre: f.name,
+      naves: Object.entries(f.ships).filter(([, n]) => n).map(([k, n]) => `${n} ${k}`).join(', '),
+      en: f.prog ? `viajando` : nom(f.at),
+      ...(f.path.length ? { rumbo: nom(f.path.at(-1)!) } : {}),
+    })),
+    sistemas_explorados: gal.systems
+      .filter((s) => g.explored.includes(s.id))
+      .sort((a, b) => (saltos[a.id] ?? 99) - (saltos[b.id] ?? 99))
+      .map((s) => {
+        const own = ownerOf(g, s.id);
+        return `${s.name} (${saltos[s.id] ?? '?'} saltos; ${own === 'anarquia' ? 'tuyo' : own === 'llama' ? 'de la aliada Llama Negra' : own === 'libre' ? 'sin dueño' : `de ${own}`}; ${isSurveyed(g, s.id) ? 'sondeado' : 'sin sondear'})`;
+      }),
+    cuerpos_tuyos: cuerpos,
     tecnologias: [...effNext(g), ...researchQueue(g).map((id) => techDef(id, g)).filter((t) => t !== undefined)].map((t) => t.name).slice(0, 60),
     obras_en_cola: buildQueue(g).map((j) => `${j.id}: ${INST[j.k].name} · ${gal.byId[j.sys]?.bodies.find((b) => b.id === j.body)?.name ?? ''}, ${gal.byId[j.sys]?.name ?? ''}`),
     lideres_con_contacto: RIVALS.filter((f) => dip(g).rel[f].contact).map((f) => `${f} (${LEADER[f].name})`),
-    presupuestos: budgets.map((b) => b.names[0]),
+    presupuestos_actuales: Object.fromEntries(budgets.map((b) => [b.names[0], pol(g).budget[b.key]])),
   };
   const formas = [
+    'construye <instalacion> en <cuerpo>, <sistema>',
+    'amplia <instalacion> en <cuerpo>, <sistema>',
     'quiero minar <oro|diamantes|agua|alimentos|ceramita|adamantium>',
     'lanza una sonda a <sistema>',
     'mueve flota <flota> a <sistema>',
@@ -373,11 +465,11 @@ export async function traducirOrdenes(g: GState, text: string, max = 8): Promise
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        system: `Eres el ayudante de órdenes de un juego de estrategia. El jugador escribe lo que quiere (a veces una orden, a veces un plan entero). Conviértelo en una LISTA de órdenes que el juego pueda ejecutar YA, cada una en UNA de estas formas exactas (en español, sin tildes ni comillas), sustituyendo <...> por un nombre EXACTO de los datos: ${formas.join(' | ')}. Reglas: como mucho ${max} órdenes, en orden de prioridad; solo las que se deduzcan de lo que pide (si pide «exprimir el sistema natal» o «minar oro a tope», usa «quiero minar oro» y sube el presupuesto que toque; si pide explorar, sondas; si pide un plan, tradúcelo a los primeros pasos ejecutables). No inventes nombres ni repitas órdenes. Si es solo charla o una pregunta sin nada que ejecutar, devuelve la lista vacía. Responde SOLO JSON: {"ordenes": ["...", "..."]}`,
-        user: JSON.stringify({ lo_que_pide_el_jugador: text.slice(0, 1500), datos }),
-        max: 400,
+        system: `Eres el ayudante de órdenes de un juego de estrategia. El jugador escribe lo que quiere (a veces una orden, a veces un plan entero). Conviértelo en la LISTA de órdenes que el juego pueda ejecutar YA, cada una en UNA de estas formas exactas (en español, sin tildes ni comillas), sustituyendo <...> por un nombre EXACTO de los datos: ${formas.join(' | ')}. Reglas: NO hay un número fijo de órdenes: saca TODAS las que se deduzcan de lo que pide, ni una más; una petición sencilla da una o dos, un plan rico da muchas (una por cada cosa ejecutable que mencione, en orden de prioridad). Construir o ampliar: usa «construye»/«amplia» con un cuerpo de "cuerpos_tuyos" y una instalación de su lista "se_puede_construir"/"se_puede_ampliar" (si pide «otra mina» o «una segunda mina», es otro «construye Mina en ...» en un cuerpo que la admita); «quiero minar <recurso>» solo si pide más de un recurso sin decir qué construir. Mover una nave o mandar la nave científica a sondear: «mueve flota <flota> a <sistema>» con el nombre de la flota que la lleva (la nave científica sondea sola al quedarse en el sistema). Presupuestos: "presupuestos_actuales" dice el valor de hoy; si pide subir, pon uno MAYOR (múltiplo de 10); si no habla de presupuestos, no los toques. Si pide algo sin nombrar el destino («dos sondas a los vecinos», «sondea el más rico»), elige tú los mejores de los datos (para sondas y naves científicas: sin sondear, sin dueño o enemigos, y a menos saltos; nunca los de la aliada salvo que lo pida) y saca tantas órdenes como cantidad pida. No inventes nombres ni repitas órdenes; si algo que pide no tiene forma posible (p. ej. un sistema que no está en los datos), omítelo. Si es solo charla o una pregunta sin nada que ejecutar, devuelve la lista vacía. Responde SOLO JSON: {"ordenes": ["...", "..."]}`,
+        user: JSON.stringify({ lo_que_pide_el_jugador: text.slice(0, 6000), datos }),
+        max: Math.min(4000, 400 + Math.round(text.length * 1.5)), // cuanto más rico el texto, más órdenes caben
       }),
-      signal: AbortSignal.timeout(30000),
+      signal: AbortSignal.timeout(60000),
     });
     const d = (await r.json()) as { content?: string };
     const o = r.ok && d.content ? (JSON.parse(d.content) as { ordenes?: unknown }).ordenes : null;
