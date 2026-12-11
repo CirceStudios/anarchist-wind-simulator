@@ -60,6 +60,14 @@ const abilityInfo = (a: WeaponAbility): [string, string] | undefined => {
     case 'ANTI_INFANTRY_4': return [L('Anti-Infantería 4+', 'Anti-Infantry 4+'), L('Contra INFANTERÍA, un 4+ al herir es crítico.', 'Against INFANTRY, an unmodified 4+ to wound is a Critical Wound.')];
     case 'ANTI_PSYKER_2': return [L('Anti-Psíquico 2+', 'Anti-Psyker 2+'), L('Contra PSÍQUICOS, un 2+ al herir es crítico.', 'Against PSYKERS, an unmodified 2+ to wound is a Critical Wound.')];
     case 'CLEAVE_1': return ['Cleave', L('Ataques extra contra unidades grandes.', 'Extra attacks against large units.')];
+    case 'SUSTAINED_HITS_2': return ['Sustained Hits 2', L('Cada 6 al impactar genera dos impactos extra.', 'Each 6 to hit scores 2 additional hits.')];
+    case 'RAPID_FIRE_4': return ['Rapid Fire 4', L('+4 ataques a media distancia.', '+4 attacks within half range.')];
+    case 'ANTI_FLY_2': return [L('Anti-Volador 2+', 'Anti-Fly 2+'), L('Contra VOLADORES, un 2+ al herir es crítico.', 'Against FLY units, an unmodified 2+ to wound is a Critical Wound.')];
+    case 'ONE_SHOT': return ['One Shot', L('Solo se dispara una vez por batalla.', 'Can only be fired once per battle.')];
+    case 'HUNTER_MV': return [L('Cazador (monstruos/vehículos)', 'Hunter (Monster/Vehicle)'), L('Este perfil solo ataca a MONSTRUOS y VEHÍCULOS.', 'This profile can only target MONSTERS and VEHICLES.')];
+    case 'LETHAL_HITS_NMV': return [L('Lethal Hits (no monstruos/vehículos)', 'Lethal Hits (non-Monster/Vehicle)'), L('Cada 6 al impactar hiere solo, salvo contra MONSTRUOS y VEHÍCULOS.', 'Each 6 to hit auto-wounds, except against MONSTERS and VEHICLES.')];
+    case 'DEVASTATING_WOUNDS_NMV': return [L('Devastating Wounds (no monstruos/vehículos)', 'Devastating Wounds (non-Monster/Vehicle)'), L('Cada 6 al herir es mortal, salvo contra MONSTRUOS y VEHÍCULOS.', 'Each 6 to wound is mortal, except against MONSTERS and VEHICLES.')];
+    case 'SUSTAINED_HITS_2_NMV': return [L('Sustained Hits 2 (no monstruos/vehículos)', 'Sustained Hits 2 (non-Monster/Vehicle)'), L('Cada 6 al impactar da dos impactos más, salvo contra MONSTRUOS y VEHÍCULOS.', 'Each 6 to hit scores 2 extra hits, except against MONSTERS and VEHICLES.')];
     default: return undefined;
   }
 };

@@ -3,7 +3,7 @@
 // armas explícitas, y un personaje LEADER unido se funde con su escuadra como el Capitán de siempre.
 // Las unidades que ya existían en el simulador (simId) conservan su id: fotos, nombres de crónica y reglas propias.
 import { ANARCHIST_WIND_UNITS } from '../data/anarchistWindArmy';
-import { CATALOGO, equipar } from '../data/catalogo/catalogo';
+import { CATALOGO, equipar, estadisticas } from '../data/catalogo/catalogo';
 import type { Lista, UnidadLista } from '../data/catalogo/listas';
 import type { Ficha } from '../data/catalogo/tipos';
 import type { BoardUnitInfo } from '../tutorial/scenes';
@@ -84,7 +84,7 @@ export function ejercitoP(l: Lista): EjercitoP {
       modelsCount: u.models,
       baseMm: f.baseMm,
       ...(f.ovalMm ? { ovalDimsMm: f.ovalMm } : {}),
-      stats: f.stats,
+      stats: estadisticas(f, u.models, u.picks),
       keywords: keywords(f, 'P'),
       role: f.role,
       pdfPage: 0,
@@ -144,10 +144,10 @@ export function ejercitoE(l: Lista): EjercitoE {
       baseMm: f.baseMm,
       ...(f.ovalMm ? { ovalDimsMm: f.ovalMm } : {}),
       position: { x: 46 + (col % 3) * 3, y: 6 + col * 5 }, // el despliegue automático la recoloca
-      stats: f.stats,
+      stats: estadisticas(f, u.models, u.picks),
       keywords: keywords(f, 'E'),
       ...(lf && lead
-        ? { leaderProfile: { name: lf.name, points: lf.sizes[0].points, baseMm: lf.baseMm, stats: lf.stats, keywords: keywords(lf, 'E'), grantAbility: lf.rules.map((r) => r[0]).join(', ') } }
+        ? { leaderProfile: { name: lf.name, points: lf.sizes[0].points, baseMm: lf.baseMm, stats: estadisticas(lf, lead.models, lead.picks), keywords: keywords(lf, 'E'), grantAbility: lf.rules.map((r) => r[0]).join(', ') } }
         : {}),
       specialAbility: f.rules.map((r) => `${r[0]}: ${r[1]}`).join(' '),
       weapons: split([...ws, ...lws]),

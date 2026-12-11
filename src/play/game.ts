@@ -60,6 +60,7 @@ export interface Unit {
   focus?: boolean; // Renewed Focus
   harbored?: 'LETHAL' | 'SUSTAINED'; // Harbored Power
   escalated?: boolean; // entró en la ronda 1 con Rapid Escalation
+  oneShot?: string[]; // armas [ONE SHOT] ya gastadas en esta batalla
   form?: Pos[]; // colocación libre: posición de cada miniatura respecto a (x, y); sin ella, la rejilla de siempre
   formAlive?: number; // miniaturas vivas cuando se ordenó la forma (las vivas van delante)
   style?: FormStyle; // forma al mover, la decide DeepSeek: abierta, compacta o a cubierto
@@ -225,6 +226,7 @@ export const fleshmetalChoices = () => (codex11() ? FLESHMETAL_11 : FLESHMETAL);
 export interface WeaponOpts {
   fleshmetal?: string;
   all?: boolean; // incluye las alternativas (plasma estándar / sobrecarga, ritos)
+  vsMV?: boolean; // el blanco es MONSTER o VEHICLE: las armas del creador usan su perfil [HUNTER] si lo tienen
 }
 
 /** Terminators de Circe tal como son en su mesa: 4 combi-bolters (A2, Rapid Fire 2) y el Reaper autocannon,
@@ -237,6 +239,12 @@ function termBolterKit(ws: WeaponProfile[]): WeaponProfile[] {
 /** Cambia cuántas copias del arma disparan y, si el nombre lleva «(×4)», lo pone al día («(×3)»). */
 /** Armas con varios perfiles (frag/krak, normal/supercargado) del creador de ejércitos: el principal es el que da nombre al grupo. */
 const mainProfile = (w: WeaponProfile) => !w.optionGroup || w.id.endsWith(w.optionGroup);
+/** Perfil de un arma del creador: el principal, o el [HUNTER] contra MONSTER/VEHICLE si el arma lo tiene. */
+const listProfile = (list: WeaponProfile[], vsMV?: boolean) => (w: WeaponProfile) => {
+  if (!w.optionGroup) return true;
+  const hunter = vsMV && list.find((x) => x.optionGroup === w.optionGroup && x.abilities.includes('HUNTER_MV'));
+  return hunter ? w === hunter : mainProfile(w) && !w.abilities.includes('HUNTER_MV');
+};
 
 function withCount(w: WeaponProfile, n: number): WeaponProfile {
   return { ...w, countInUnit: n, name: w.name.replace(/\(×\d+\)/, `(×${n})`) };
@@ -252,10 +260,12 @@ export function weaponsOf(u: Unit, type: 'RANGED' | 'MELEE', o: WeaponOpts = {})
     const vk = battle().cfg.vets?.[u.id];
     const base = u.id === 'chaos_terminators' && battle().cfg.termBolters ? termBolterKit(FRIENDLY[u.id].weapons) : FRIENDLY[u.id].weapons;
     const fromList = !!FRIENDLY[u.id].fromList;
-    list = base.map((w) => applyWeapon(c11 && CSM11_WEAPONS[w.id] ? { ...w, ...CSM11_WEAPONS[w.id] } : w, vk)).filter((w) => {
+    const all0 = base.map((w) => applyWeapon(c11 && CSM11_WEAPONS[w.id] ? { ...w, ...CSM11_WEAPONS[w.id] } : w, vk));
+    const pick0 = listProfile(all0, o.vsMV);
+    list = all0.filter((w) => {
       const grp = w.optionGroup;
       if (!grp) return true;
-      if (fromList) return mainProfile(w); // unidad del creador de ejércitos: perfil principal
+      if (fromList) return pick0(w); // unidad del creador de ejércitos: perfil principal (o el [HUNTER] contra monstruos y vehículos)
       if (o.all && SHOT_CHOICE.has(grp)) return true;
       const pick = grp === 'fleshmetal' && o.fleshmetal ? o.fleshmetal : loadout[grp] ?? SHOT_DEFAULT[grp];
       return w.id === pick;
@@ -264,7 +274,7 @@ export function weaponsOf(u: Unit, type: 'RANGED' | 'MELEE', o: WeaponOpts = {})
     const e = enemyOf(u.id);
     const ws = (smArmy() && !e.fromList && sm11Weapons(e.id, e.modelsCount, !!battle().cfg.smKit)) || getEnemyUnitWeapons(e);
     list = [...ws.ranged, ...ws.melee].filter((w) => !w.id.includes('leader') || u.leaderAlive);
-    if (e.fromList) list = list.filter(mainProfile); // armas con varios perfiles: dispara el principal
+    if (e.fromList) list = list.filter(listProfile(list, o.vsMV)); // armas con varios perfiles: el principal (o el [HUNTER] contra monstruos y vehículos)
     if (e.leaderProfile) {
       body = bodyguards(u);
       maxBody = u.max - 1;
@@ -316,6 +326,8 @@ export function targetOf(g: Game, id: string, precision = false): TargetProfile 
     currentWounds: toLeader ? u.leaderWounds : u.wounds,
     isVehicle: kw.includes('VEHICLE'),
     isInfantry: kw.includes('INFANTRY'),
+    isMonster: kw.includes('MONSTER'),
+    isFly: kw.includes('FLY'),
   };
 }
 
@@ -1476,7 +1488,7 @@ export interface AttackPlan {
 }
 
 function rapidFire(w: WeaponProfile, dist: number, full = false): WeaponProfile {
-  const n = w.abilities.includes('RAPID_FIRE_6') ? 6 : w.abilities.includes('RAPID_FIRE_2') ? 2 : w.abilities.includes('RAPID_FIRE_1') ? 1 : 0;
+  const n = w.abilities.includes('RAPID_FIRE_6') ? 6 : w.abilities.includes('RAPID_FIRE_4') ? 4 : w.abilities.includes('RAPID_FIRE_2') ? 2 : w.abilities.includes('RAPID_FIRE_1') ? 1 : 0;
   if (!n || typeof w.attacks !== 'number' || dist > (full ? w.rangeInches : w.rangeInches / 2)) return w;
   return { ...w, attacks: w.attacks + n };
 }
@@ -1493,8 +1505,11 @@ export function weaponsInRange(g: Game, id: string, target: string, type: 'RANGE
   const dist = squadEdge(g, id, target);
   const out: WeaponProfile[] = [];
   const pointBlank = type === 'RANGED' && g.ms?.twist === 'blank' && isEngaged(g, id); // Point Blank: disparo trabado, sin [BLAST]
+  const vsMV = isVehicle(squadOf(g, target));
   for (const m of members(g, id)) {
-    for (const w of weaponsOf(m, type, o)) {
+    for (const w of weaponsOf(m, type, { ...o, vsMV })) {
+      if (w.abilities.includes('HUNTER_MV') && !vsMV) continue; // [HUNTER]: solo contra monstruos y vehículos
+      if (w.abilities.includes('ONE_SHOT') && m.oneShot?.includes(w.id)) continue; // [ONE SHOT] ya disparado
       if (type === 'MELEE') {
         let mw = m.charged ? w : { ...w, abilities: w.abilities.filter((a) => a !== 'LANCE') };
         // Vanguard Assault (11ª): +1 A en el turno en que cargan
@@ -1687,7 +1702,13 @@ export function attack(g: Game, id: string, target: string, type: 'RANGED' | 'ME
   }
   // quién empuña cada arma (para la Sala de Resolución); no toca los dados
   const crew = members(g, id);
-  const owners = plan.weapons.map((w) => (crew.find((m) => weaponsOf(m, type, { all: true }).some((x) => x.id === w.id)) ?? crew[0])?.id ?? id);
+  const owners = plan.weapons.map((w) => (crew.find((m) => weaponsOf(m, type, { all: true, vsMV: isVehicle(squadOf(g, target)) }).some((x) => x.id === w.id)) ?? crew[0])?.id ?? id);
+  // [ONE SHOT]: el arma se gasta para el resto de la batalla
+  plan.weapons.forEach((w, i) => {
+    if (!w.abilities.includes('ONE_SHOT')) return;
+    const u = g.units[owners[i]];
+    if (u) u.oneShot = [...new Set([...(u.oneShot ?? []), w.id])];
+  });
   result.ctx = { kind: 'attack', attacker: o.who && g.units[o.who] ? o.who : id, defender: target, type, weapons: plan.weapons, owners, target: tp, mods: plan.mods, notes: plan.notes, precision: toLeader, before };
   const outcome = applyResult(g, target, result, id, toLeader);
   emit(g, { k: type === 'RANGED' ? 'shoot' : 'melee', side: g.units[id].side, unit: squadOf(g, id), target, dmg: result.damage, kills: before.alive - t.alive, ok: outcome.destroyed });
