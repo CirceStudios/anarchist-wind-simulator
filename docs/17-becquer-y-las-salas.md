@@ -120,3 +120,10 @@ tras bromas y desplantes (secreto `amor_por_becquer`).
 - **Fallo encontrado:** el JSON al final del texto en streaming no llegaba. Por eso el juez va en una llamada aparte.
 - **Fallo del navegador:** en Chromium reciente, `scrollIntoView` devuelve una promesa. Un `useEffect` que la devuelve
   rompe React al desmontar, así que los efectos llevan cuerpo `{ … }`.
+
+### Narrador omnisciente (2026-12-11)
+Todo lo narrable lleva narrador **omnisciente en tercera persona** (`OMNISCIENTE()` en `becquer.ts`): las salas, las
+leyendas, los capítulos de las Crónicas y la prosa de los secretos. El narrador entra en la cabeza de cada personaje y
+nunca dice «yo» fuera de los diálogos. Si la cronista sale en la escena, es un personaje más (`CRONISTA()`). La
+presencia (presente, ausente o según el contexto) solo decide si aparece. En primera persona quedan la charla, las
+rimas y las líneas que le dice al Rey al oír un secreto.
