@@ -594,13 +594,44 @@ function goOf(s: Step): [TurboScreen, string?] {
 }
 const visible = (t: string) => [...document.querySelectorAll(`[data-tour="${t}"]`)].find((e) => e.getBoundingClientRect().width > 2) as HTMLElement | undefined;
 
+/** Si el objetivo está tapado por un panel abierto (p. ej. el botón de la barra con su panel ya abierto encima),
+ *  el foco va al panel que lo tapa: si no, el tutorial oscurecería justo lo que está enseñando. */
+function tapado(el: Element): DOMRect | null {
+  // la capa fija (fondo de un panel, cajón lateral…) a la que pertenece un elemento; el mapa (z-120) no cuenta
+  const capaDe = (e: Element | null): Element | null => {
+    for (let x = e; x; x = x.parentElement) {
+      const st = getComputedStyle(x);
+      if (st.position === 'fixed' && (Number(st.zIndex) || 0) >= 125 && (Number(st.zIndex) || 0) < 300) return x;
+    }
+    return null;
+  };
+  // panel = la capa si es un cajón; si es un fondo a pantalla completa, su hijo más grande
+  const panelDe = (capa: Element): DOMRect => {
+    const r = capa.getBoundingClientRect();
+    if (r.width < innerWidth - 4 || r.height < innerHeight - 4) return r;
+    const hijo = [...capa.children].map((c) => c.getBoundingClientRect()).filter((b) => b.width > 40 && b.height > 40).sort((a, b) => b.width * b.height - a.width * a.height)[0];
+    return hijo ?? r;
+  };
+  // 1) el objetivo vive dentro de un panel (una pestaña, un botón): se enseña el panel entero
+  const propia = capaDe(el);
+  if (propia) return panelDe(propia);
+  // 2) el objetivo está tapado por un panel abierto encima (el botón de la barra con su panel ya abierto)
+  const r = el.getBoundingClientRect();
+  const x = Math.min(innerWidth - 1, Math.max(0, r.left + r.width / 2));
+  const y = Math.min(innerHeight - 1, Math.max(0, r.top + Math.min(r.height / 2, 40)));
+  const hit = document.elementsFromPoint(x, y).find((e) => !(e as HTMLElement).closest('.z-\\[300\\],.z-\\[301\\]'));
+  if (!hit || el.contains(hit) || hit.contains(el)) return null;
+  const capa = capaDe(hit);
+  return capa ? panelDe(capa) : null;
+}
+
 function useBox(target?: string) {
   const [box, setBox] = useState<DOMRect | null>(null);
   useEffect(() => {
     if (!target) return setBox(null);
     const id = setInterval(() => {
       const el = [...document.querySelectorAll(`[data-tour="${target}"]`)].find((e) => e.getBoundingClientRect().width > 2);
-      setBox(el ? el.getBoundingClientRect() : null);
+      setBox(el ? (tapado(el) ?? el.getBoundingClientRect()) : null);
     }, 300);
     return () => clearInterval(id);
   }, [target]);
