@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Foto from './Foto';
 import { L, useLang } from '../i18n';
 import * as sfx from './sfx';
+import { hush, speakLong } from './voice';
 import { actitud, TONO_INFO } from './alma/alma';
 import {
   abrirCofre,
@@ -41,10 +42,17 @@ const md = (t: string) =>
     .replace(/^#+\s*/gm, '')
     .split(/(\*\*[^*\n]+\*\*|\*[^*\n]+\*)/)
     .map((x, i) => (x.startsWith('**') && x.endsWith('**') && x.length > 4 ? <b key={i}>{x.slice(2, -2)}</b> : x.startsWith('*') && x.endsWith('*') && x.length > 2 ? <i key={i}>{x.slice(1, -1)}</i> : x));
+// 🔊 Gustavo lo lee con su voz (las leyendas largas, en trozos)
+const leer = (text: string) => (hush(), speakLong(text.replace(/\*\*|\*|_/g, ''), 'becquer'));
 const Pluma = ({ text, live }: { text: string; live?: boolean }) => (
-  <div className="whitespace-pre-wrap font-serif text-[14px] leading-relaxed text-amber-50/90">
+  <div className="group relative whitespace-pre-wrap font-serif text-[14px] leading-relaxed text-amber-50/90">
     {md(text)}
     {live && <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse bg-amber-300/80 align-middle" />}
+    {!live && text.trim().length > 1 && (
+      <button onClick={() => leer(text)} title={L('Que lo lea Gustavo', 'Have Gustavo read it')} className="ml-1 align-middle font-sans text-[12px] opacity-40 hover:opacity-100 group-hover:opacity-80">
+        🔊
+      </button>
+    )}
   </div>
 );
 
@@ -65,7 +73,7 @@ export default function BecquerPanel({ g, onClose, onNotes }: { g: GState; onClo
     ['duelo', `${SALA_INFO.duelo.sign} ${L('Duelos', 'Duels')}`],
   ];
   return (
-    <div className="fixed inset-0 z-[160] flex items-center justify-center bg-black/75 p-3" onClick={onClose}>
+    <div className="fixed inset-0 z-[160] flex items-center justify-center bg-black/75 p-3" onClick={() => (hush(), onClose())}>
       <div data-tour="becquer-panel" className="flex h-[92vh] w-[min(1000px,100%)] flex-col rounded-xl border border-red-700/50 bg-[#0D0607] text-slate-100 shadow-2xl" onClick={(ev) => ev.stopPropagation()}>
         <div className="flex items-center gap-3 border-b border-white/10 px-4 py-2">
           <Foto dir="retratos" k="becquer" sign="🪶" name="Gustavo Adolfo Bécquer" className="h-11 w-11" round />
@@ -78,7 +86,7 @@ export default function BecquerPanel({ g, onClose, onNotes }: { g: GState; onClo
               </span>
             </div>
           </div>
-          <button onClick={onClose} className="ml-auto text-xl text-slate-400 hover:text-white">
+          <button onClick={() => (hush(), onClose())} className="ml-auto text-xl text-slate-400 hover:text-white">
             ✕
           </button>
         </div>
@@ -113,7 +121,8 @@ function Charla({ g, onChange }: { g: GState; onChange: () => void }) {
     if (!t || busy) return;
     setTxt('');
     setBusy(true);
-    await talkBecquer(t).finally(() => setBusy(false));
+    const r = await talkBecquer(t).finally(() => setBusy(false));
+    if (r) leer(r);
     onChange();
   };
   return (
@@ -173,6 +182,7 @@ function Encargos({ g, onChange }: { g: GState; onChange: () => void }) {
     sfx.click();
     const o = await escribir(kind, tema.trim(), setLive).finally(() => setBusy(false));
     setDone(o);
+    if (o) leer(o.text);
     if (!o) setLive(L('«La musa no ha venido, amigo. Inténtalo luego.» (DeepSeek no responde)', '"The muse did not come, friend. Try later." (DeepSeek is not responding)'));
     onChange();
   };
@@ -305,7 +315,10 @@ function Sala({ g, kind, onNotes, onChange }: { g: GState; kind: SalaKind; onNot
     const r = await narrarTramo(sid, said, setLive).finally(() => setBusy(false));
     setLive('');
     if (!r) setLive(L('(La vela parpadea: DeepSeek no responde. Prueba otra vez.)', '(The candle flickers: DeepSeek is not responding. Try again.)'));
-    else if (r.notes.length) onNotes(r.notes);
+    else {
+      leer(r.text);
+      if (r.notes.length) onNotes(r.notes);
+    }
     onChange();
   };
   const tell = async () => {
@@ -315,6 +328,7 @@ function Sala({ g, kind, onNotes, onChange }: { g: GState; kind: SalaKind; onNot
     const o = await contarAGustavo(e.id, extra, setLive).finally(() => setBusy(false));
     setLive('');
     setAfter(o);
+    if (o) leer(o.text);
     onChange();
   };
   const rima = async () => {
@@ -324,6 +338,7 @@ function Sala({ g, kind, onNotes, onChange }: { g: GState; kind: SalaKind; onNot
     const o = await rimaDeEscena(e.id, setLive).finally(() => setBusy(false));
     setLive('');
     setAfter(o);
+    if (o) leer(o.text);
     onChange();
   };
   const stages = info.stages();
