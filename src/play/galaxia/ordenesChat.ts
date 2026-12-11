@@ -1,0 +1,380 @@
+import { L } from '../../i18n';
+import { bagText, galaxy, gstate, launchProbe, ownerOf, probeBlock, probeCost, type GState } from './estado';
+import { cargoCap, fl, moveFleet, moveLeft, moveNow, pathFor, setConvoy, SHIPS, shipCost, speedOf, stopFleet, undoBlock, undoMove, type Fleet } from './flotas';
+import { BUDGET_NAME, pol, setBudget, type BudgetKey } from './politica';
+import { detenerPlan, planGobierno } from './gobierno';
+import { emp, enqueue, queueBlock, queueOf as researchQueue, research, researchBlock, techCost, unqueue } from './empireo';
+import { allTechs, effNext, techDef } from './tecnologia';
+import { cancelJob, colonizeCost, colonizeLabor, INST, levelCost, moveJob, queueOf as buildQueue, type Job } from './economia';
+import { fmt } from './escala';
+import { answer, dip, dipBag, LEADER, PKIND, RIVALS, TREATY_INFO, type Rival } from './diplomacia';
+import { colonyPlans, requestBlock, requestColony } from './colonos';
+import { isSite } from './logistica';
+import { mega } from './megaproyectos';
+import { isHunting } from './caza';
+
+type Orden =
+  | { kind: 'sonda'; sys: string; name: string; cost: string }
+  | { kind: 'rumbo'; sys: string; name: string; fleet: string; fleetName: string; previous: string }
+  | { kind: 'presupuesto'; budget: BudgetKey; amount: number; old: number }
+  | { kind: 'detener'; previous: string }
+  | { kind: 'investigar' | 'encolar' | 'desencolar'; id: string; name: string; previous: string }
+  | { kind: 'cancelar_obra' | 'subir_obra' | 'bajar_obra'; id: string; sys: string; previous: string }
+  | { kind: 'parar_flota' | 'avanzar_flota' | 'deshacer_flota'; fleet: string; name: string; previous: string }
+  | { kind: 'colonia'; sys: string; sysName: string; body: string; bodyName: string; previous: string }
+  | { kind: 'convoy'; fleet: string; fleetName: string; a: string; aName: string; b: string; bName: string; previous: string }
+  | { kind: 'respuesta_diplomatica'; id: string; fac: Rival; yes: boolean; previous: string };
+
+export type PropuestaOrden = { turn: number; order: Orden; description: string };
+export type LecturaOrden = { proposal?: PropuestaOrden; message?: string; handled: boolean };
+
+const normalize = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[.,!?¿¡]/g, '').trim().replace(/\s+/g, ' ');
+/** Busca por nombre sin exigir que sea exacto: primero el nombre exacto; si no, el que lo contiene (o está contenido);
+ *  si no, el que tiene todas las palabras dichas. Quien llama exige que quede uno solo (si no, pide precisar). */
+let ambig: string[] = []; // la última búsqueda con varios candidatos (para preguntar «¿cuál?»)
+export function byName<T>(items: T[], name: (t: T) => string, q: string): T[] {
+  const n = (t: T) => normalize(name(t));
+  const done = (r: T[]) => ((ambig = r.length > 1 ? r.map(name) : ambig), r);
+  const exact = items.filter((t) => n(t) === q);
+  if (exact.length || q.length < 3) return done(exact);
+  const inside = items.filter((t) => n(t).includes(q) || (n(t).length >= 4 && q.includes(n(t))));
+  if (inside.length) return done(inside);
+  const words = q.split(' ').filter((w) => w.length >= 3 && !['del', 'las', 'los', 'the'].includes(w));
+  return done(words.length ? items.filter((t) => words.every((w) => n(t).includes(w))) : []);
+}
+const course = (f: ReturnType<typeof fl>['fleets'][number]) => JSON.stringify([f.at, f.path, f.prog, f.convoy, f.wait, f.colon]);
+const fleetState = (g: GState, f: ReturnType<typeof fl>['fleets'][number]) => JSON.stringify([f, fl(g).undo?.[f.id]]);
+const colonyState = (g: GState, sys: string) => {
+  const plan = colonyPlans(g, sys).find((p) => !p.why);
+  return JSON.stringify([plan, plan && shipCost('colonia', g, plan.yard), colonizeCost(g), colonizeLabor(g)]);
+};
+const convoyState = (g: GState, f: Fleet, a: string, b: string) => JSON.stringify([
+  fleetState(g, f), cargoCap(f), mega(g).auto.includes(f.id), isHunting(g, f.id),
+  ownerOf(g, a), ownerOf(g, b), isSite(g, a), isSite(g, b), pathFor(g, f, a),
+]);
+const convoyBlock = (g: GState, f: Fleet, a: string, b: string): string | null => {
+  if (f.colon || mega(g).auto.includes(f.id) || isHunting(g, f.id)) return L('Antes detén la misión colonial, el sondeo automático o la caza de piratas de esa flota.', 'First stop that fleet’s colonization mission, automatic surveying or pirate hunt.');
+  if (!cargoCap(f)) return L('La flota necesita capacidad de carga.', 'The fleet needs cargo capacity.');
+  if (a === b) return L('Elige dos sectores distintos.', 'Choose two different sectors.');
+  if ([a, b].some((id) => ownerOf(g, id) !== 'anarquia' && !isSite(g, id))) return L('Los dos extremos deben ser sectores tuyos, atalayas o puestos.', 'Both endpoints must be your sectors, watchtowers or outposts.');
+  if (f.at !== a && !pathFor(g, f, a)) return L('No hay ruta hasta el primer extremo.', 'There is no route to the first endpoint.');
+  return null;
+};
+const researchState = (g: GState, id: string) => {
+  const e = emp(g);
+  const t = techDef(id, g);
+  return JSON.stringify([e.goal, e.prog, researchQueue(g), e.techs, t?.coste.recursos, t && techCost(t, g), researchBlock(g, id)]);
+};
+const jobState = (g: GState, job: Job) => JSON.stringify([job, buildQueue(g).filter((j) => j.sys === job.sys).map((j) => j.id), levelCost(INST[job.k], job.lvl), planGobierno(g)?.job === job.id ? planGobierno(g)?.status : null]);
+const budgets: { key: BudgetKey; names: string[] }[] = [
+  { key: 'poblacion', names: ['colonias', 'poblacion', 'colonies', 'population'] },
+  { key: 'extraccion', names: ['extraccion', 'extraction'] },
+  { key: 'industria', names: ['industria', 'industry'] },
+  { key: 'ciencia', names: ['ciencia', 'science'] },
+  { key: 'logistica', names: ['logistica', 'logistics'] },
+  { key: 'moral', names: ['moral', 'morale'] },
+  { key: 'flota_civil', names: ['flota civil', 'civil fleet'] },
+  { key: 'flota_militar', names: ['flota militar', 'military fleet'] },
+  { key: 'tropas', names: ['tropas', 'troops'] },
+];
+
+/** Lee una orden escrita; si un nombre encaja con varios, pregunta cuál. */
+export function interpretarOrden(g: GState, text: string): LecturaOrden {
+  ambig = [];
+  const r = leerOrden(g, text);
+  if (!r.proposal && r.message && ambig.length > 1)
+    return { ...r, message: L(`Hay varios que encajan: ${ambig.slice(0, 6).join(' · ')}. ¿Cuál?`, `Several match: ${ambig.slice(0, 6).join(' · ')}. Which one?`) };
+  return r;
+}
+function leerOrden(g: GState, text: string): LecturaOrden {
+  const input = normalize(text);
+  const colony = input.match(/^(?:coloniza|colonizar|pide colonia en|colonize|request colony on)\s+(.+?)\s+(?:en|in)\s+(.+)$/);
+  if (colony) {
+    const systems = byName(galaxy(g).systems.filter((s) => g.explored.includes(s.id)), (s) => s.name, colony[2]);
+    if (systems.length !== 1) return { handled: true, message: L('No encuentro ese sistema entre los explorados, o hay varios que encajan: dilo un poco más completo.', 'I cannot find that system among explored ones, or several match: be a little more complete.') };
+    const sys = systems[0];
+    const bodies = byName(sys.bodies, (b) => b.name, colony[1]);
+    if (bodies.length !== 1) return { handled: true, message: L('No encuentro ese planeta en el sistema, o hay varios que encajan: dilo un poco más completo.', 'I cannot find that planet in the system, or several match: be a little more complete.') };
+    const body = bodies[0];
+    const why = requestBlock(g, sys.id, body);
+    if (why) return { handled: true, message: why };
+    const plan = colonyPlans(g, sys.id).find((p) => !p.why)!;
+    const yard = galaxy(g).byId[plan.yard];
+    const description = L(
+      `Encargar nave colonia para ${body.name}, ${sys.name}, en ${yard.name}. Coste inmediato: ${bagText(shipCost('colonia', g, plan.yard))} y ${fmt(SHIPS.colonia.labor)} de mano de obra. Estimación: ${plan.build} turnos de cola y construcción + ${plan.travel} de viaje. Al llegar, fundar exige actualmente ${bagText(colonizeCost(g))} y ${fmt(colonizeLabor(g))} de mano de obra adicionales; pueden cambiar. La nave espera si faltan requisitos y la colonia no está garantizada.`,
+      `Order a colony ship for ${body.name}, ${sys.name}, at ${yard.name}. Immediate cost: ${bagText(shipCost('colonia', g, plan.yard))} and ${fmt(SHIPS.colonia.labor)} labor. Estimate: ${plan.build} turns for queue and construction + ${plan.travel} travel. Founding currently needs an additional ${bagText(colonizeCost(g))} and ${fmt(colonizeLabor(g))} labor on arrival; these can change. The ship waits if requirements are missing and founding is not guaranteed.`,
+    );
+    return { handled: true, proposal: { turn: g.turn, order: { kind: 'colonia', sys: sys.id, sysName: sys.name, body: body.id, bodyName: body.name, previous: colonyState(g, sys.id) }, description } };
+  }
+  const convoy = input.match(/^(?:asigna|crear|crea|assign|create)\s+(?:un\s+)?(?:convoy)\s+(?:a\s+)?(?:la\s+)?(?:flota|fleet)\s+(.+?)\s+(?:entre|between)\s+(.+?)\s+(?:y|and)\s+(.+)$/);
+  if (convoy) {
+    const fleets = byName(fl(g).fleets, (f) => f.name, convoy[1]);
+    const systems = (name: string) => byName(galaxy(g).systems.filter((s) => g.explored.includes(s.id)), (s) => s.name, name);
+    const first = systems(convoy[2]), second = systems(convoy[3]);
+    if (fleets.length !== 1 || first.length !== 1 || second.length !== 1) return { handled: true, message: L('No encuentro esa flota o alguno de los dos sistemas, o hay varios que encajan: dilo un poco más completo.', 'I cannot find that fleet or one of the two systems, or several match: be a little more complete.') };
+    const f = fleets[0], a = first[0], b = second[0];
+    const why = convoyBlock(g, f, a.id, b.id);
+    if (why) return { handled: true, message: why };
+    const description = L(`Asignar ${f.name} al convoy entre ${a.name} y ${b.name}. Sustituye su ruta y convoy anteriores; si está en tránsito termina el tramo actual. Transportará suministros automáticamente y puede sufrir ataques.`, `Assign ${f.name} to a convoy between ${a.name} and ${b.name}. This replaces its previous route and convoy; if mid-lane it finishes the current leg. It carries supplies automatically and may be attacked.`);
+    return { handled: true, proposal: { turn: g.turn, order: { kind: 'convoy', fleet: f.id, fleetName: f.name, a: a.id, aName: a.name, b: b.id, bName: b.name, previous: convoyState(g, f, a.id, b.id) }, description } };
+  }
+  const diplomatic = input.match(/^(acepta|aceptar|rechaza|rechazar|accept|decline)\s+(?:la\s+)?(?:propuesta|oferta|offer|proposal)\s+(?:de\s+|from\s+)?(.+)$/);
+  if (diplomatic) {
+    const candidates = byName(RIVALS.filter((f) => dip(g).rel[f].contact), (f) => `${f} ${LEADER[f].name}`, diplomatic[2]);
+    if (candidates.length !== 1) return { handled: true, message: L('No sé de qué facción hablas (o no tienes contacto): di la facción o el nombre de su líder.', 'I don’t know which faction you mean (or you have no contact): name the faction or its leader.') };
+    const fac = candidates[0];
+    const calls = dip(g).calls.filter((c) => c.fac === fac && c.state === 'pendiente' && !c.mine);
+    if (calls.length !== 1) return { handled: true, message: L('Debe existir una sola propuesta pendiente de esa facción.', 'There must be exactly one pending offer from that faction.') };
+    const c = calls[0];
+    const rel = dip(g).rel[fac];
+    const yes = /^(acepta|aceptar|accept)$/.test(diplomatic[1]);
+    const treaty = c.p.kind === 'tregua' || c.p.kind === 'comercio' || c.p.kind === 'alianza' ? TREATY_INFO[c.p.kind].text : '';
+    const alliance = c.p.kind === 'alianza' ? L(' La facción empeora sus relaciones con los demás rivales.', ' The faction’s relations with other rivals worsen.') : '';
+    const intel = c.p.kind === 'informacion' ? L(' Revela hasta 12 sistemas no explorados.', ' Reveals up to 12 unexplored systems.') : '';
+    const description = yes
+      ? L(`Aceptar ${PKIND[c.p.kind]} de ${LEADER[fac].name}. Pagas ${dipBag(c.p.take)}; recibes ${dipBag(c.p.give)}. La actitud mejora. ${treaty}${alliance}${intel}`, `Accept ${PKIND[c.p.kind]} from ${LEADER[fac].name}. You pay ${dipBag(c.p.take)} and receive ${dipBag(c.p.give)}. Attitude improves. ${treaty}${alliance}${intel}`)
+      : L(`Rechazar ${PKIND[c.p.kind]} de ${LEADER[fac].name}. Baja la actitud; rechazar un ultimátum o ciertos tributos puede provocar guerra y aumentar la Amenaza.`, `Decline ${PKIND[c.p.kind]} from ${LEADER[fac].name}. Attitude falls; declining an ultimatum or some tributes can trigger war and increase Threat.`);
+    return { handled: true, proposal: { turn: g.turn, order: { kind: 'respuesta_diplomatica', id: c.id, fac, yes, previous: JSON.stringify([c, rel.att, rel.treaty, rel.contact]) }, description } };
+  }
+  const fleetCommand = input.match(/^(para|parar|deten|detener|stop|avanza|avanzar|advance|deshaz|deshacer|undo)\s+(?:la\s+)?(?:flota|fleet)\s+(.+)$/);
+  if (fleetCommand) {
+    const fleets = byName(fl(g).fleets, (f) => f.name, fleetCommand[2]);
+    if (fleets.length !== 1) return { handled: true, message: L('No encuentro esa flota tuya, o hay varias que encajan: dilo un poco más completo.', 'I cannot find that fleet of yours, or several match: be a little more complete.') };
+    const f = fleets[0];
+    const kind = /^(para|parar|deten|detener|stop)$/.test(fleetCommand[1]) ? 'parar_flota' : /^(avanza|avanzar|advance)$/.test(fleetCommand[1]) ? 'avanzar_flota' : 'deshacer_flota';
+    const why = kind === 'parar_flota'
+      ? (!f.path.length && !f.convoy ? L('La flota no tiene rumbo ni convoy que parar.', 'The fleet has no course or convoy to stop.') : null)
+      : kind === 'avanzar_flota'
+        ? (!f.path.length || f.convoy ? L('Necesita un rumbo activo que no sea un convoy.', 'It needs an active course that is not a convoy.') : speedOf(f) <= 0 || moveLeft(g, f) <= 1e-6 ? L('La flota no puede avanzar ahora.', 'The fleet cannot advance now.') : null)
+        : undoBlock(g, f);
+    if (why) return { handled: true, message: why };
+    const description = kind === 'parar_flota'
+      ? L(`Parar ${f.name}: se cancelan su convoy y misión de colonización. Si viaja entre sistemas, terminará el tramo actual.`, `Stop ${f.name}: its convoy and colonization mission are cancelled. If mid-lane, it finishes the current leg.`)
+      : kind === 'avanzar_flota'
+        ? L(`Avanzar ${f.name} ahora por su rumbo. Puede generar alarmas o sucesos y consume movimiento del turno.`, `Advance ${f.name} along its course now. It may trigger alarms or events and consumes this turn's movement.`)
+        : L(`Deshacer el último desplazamiento de ${f.name} de este turno, si aún está permitido.`, `Undo ${f.name}'s last movement this turn, if still permitted.`);
+    return { handled: true, proposal: { turn: g.turn, order: { kind, fleet: f.id, name: f.name, previous: fleetState(g, f) }, description } };
+  }
+  const researchMatch = input.match(/^(investiga|investigar|research|anade a la cola|encola|queue|quita de la cola|desencola|unqueue)\s+(.+)$/);
+  if (researchMatch) {
+    const action = researchMatch[1];
+    const queued = researchQueue(g).map((id) => techDef(id, g)).filter((t) => t !== undefined);
+    const techs = [...allTechs(g), ...effNext(g), ...queued].filter((t, i, arr) => arr.findIndex((other) => other.id === t.id) === i);
+    const candidates = (techs.filter((t) => normalize(t.id) === researchMatch[2]).length ? techs.filter((t) => normalize(t.id) === researchMatch[2]) : byName(techs, (t) => t.name, researchMatch[2]));
+    if (candidates.length !== 1) return { handled: true, message: L('No encuentro esa tecnología en el árbol, o hay varias que encajan: dilo un poco más completo.', 'I cannot find that technology in the tree, or several match: be a little more complete.') };
+    const t = candidates[0];
+    const kind = /^(investiga|investigar|research)$/.test(action) ? 'investigar' : /^(anade a la cola|encola|queue)$/.test(action) ? 'encolar' : 'desencolar';
+    const e = emp(g);
+    const immediate = kind === 'encolar' && !e.goal && !researchBlock(g, t.id);
+    const why = kind === 'investigar' || immediate ? researchBlock(g, t.id) : kind === 'encolar' ? queueBlock(g, t.id) : !researchQueue(g).includes(t.id) ? L('Esa tecnología no está en la cola.', 'That technology is not in the queue.') : null;
+    if (why) return { handled: true, message: why };
+    const cost = bagText(t.coste.recursos) || L('sin recursos', 'no resources');
+    const switching = e.goal && e.goal !== t.id ? L(' Cambiar de investigación conserva solo la mitad del progreso y pierde los recursos ya pagados.', ' Switching research retains only half the progress and loses resources already paid.') : '';
+    const description = kind === 'desencolar'
+      ? L(`Quitar ${t.name} de la cola.`, `Remove ${t.name} from the queue.`)
+      : kind === 'encolar' && !immediate
+        ? L(`Añadir ${t.name} a la cola. Al llegar su turno se comprobarán requisitos y se pagarán ${cost}; si no es viable se omitirá.`, `Add ${t.name} to the queue. When its turn comes, requirements are checked and ${cost} is paid; it is skipped if unavailable.`)
+        : L(`Empezar ${t.name}. Coste inicial: ${cost}; requiere ${techCost(t, g)} de conocimiento.${switching}`, `Start ${t.name}. Initial cost: ${cost}; requires ${techCost(t, g)} knowledge.${switching}`);
+    return { handled: true, proposal: { turn: g.turn, order: { kind, id: t.id, name: t.name, previous: researchState(g, t.id) }, description } };
+  }
+  const jobMatch = input.match(/^(cancela|cancelar|cancel|sube|subir|prioriza|raise|baja|bajar|lower)\s+(?:la\s+)?(?:obra|project)\s+(?:de\s+|of\s+)?(.+)$/);
+  if (jobMatch) {
+    const id = jobMatch[2];
+    // por identificador (j12) o por nombre: «cancela obra mina en barricada ii»
+    const where = (x: Job) => `${INST[x.k].name} ${galaxy(g).byId[x.sys]?.bodies.find((b) => b.id === x.body)?.name ?? ''} ${galaxy(g).byId[x.sys]?.name ?? ''}`;
+    const byId = buildQueue(g).filter((x) => normalize(x.id) === id);
+    const found = byId.length ? byId : byName(buildQueue(g), where, id.replace(/\s+(en|in|de)\s+/g, ' '));
+    if (found.length > 1) return { handled: true, message: L(`Hay ${found.length} obras que encajan (${found.slice(0, 4).map((x) => `${x.id}: ${where(x)}`).join(' · ')}): precisa cuál.`, `${found.length} projects match (${found.slice(0, 4).map((x) => `${x.id}: ${where(x)}`).join(' · ')}): be more specific.`) };
+    const j = found[0];
+    if (!j) return { handled: true, message: L('No encuentro esa obra en la cola: di su nombre y dónde está, o su identificador.', 'I cannot find that project in the queue: give its name and location, or its identifier.') };
+    const sys = galaxy(g).byId[j.sys];
+    const body = sys?.bodies.find((b) => b.id === j.body);
+    if (!sys || !body) return { handled: true, message: L('El destino de la obra ya no existe.', 'The project destination no longer exists.') };
+    const kind = /^(cancela|cancelar|cancel)$/.test(jobMatch[1]) ? 'cancelar_obra' : /^(sube|subir|prioriza|raise)$/.test(jobMatch[1]) ? 'subir_obra' : 'bajar_obra';
+    const jobs = buildQueue(g).filter((x) => x.sys === j.sys);
+    const index = jobs.findIndex((x) => x.id === j.id);
+    if ((kind === 'subir_obra' && index === 0) || (kind === 'bajar_obra' && index === jobs.length - 1)) return { handled: true, message: L('La obra ya está en el extremo de la cola de su sistema.', 'The project is already at the end of its system queue.') };
+    const subject = `${j.id}: ${INST[j.k].name} · ${body.name}, ${sys.name}`;
+    const refund = j.wait ? L('No ha pagado materiales; se anula el pedido pendiente.', 'No materials have been paid; the pending order is cancelled.') : L('Se devuelve la mitad de los materiales pagados.', 'Half the paid materials are refunded.');
+    const planWarning = planGobierno(g)?.job === j.id && planGobierno(g)?.status === 'activo' ? L(' El plan de Circe se bloqueará.', " Circe's plan will be blocked.") : '';
+    const description = kind === 'cancelar_obra'
+      ? L(`Cancelar ${subject}. ${refund} Se devuelven ${fmt(INST[j.k].labor)} de mano de obra.${planWarning}`, `Cancel ${subject}. ${refund} ${fmt(INST[j.k].labor)} labor is returned.${planWarning}`)
+      : L(`${kind === 'subir_obra' ? 'Subir' : 'Bajar'} la prioridad de ${subject} un puesto en su sistema.`, `${kind === 'subir_obra' ? 'Raise' : 'Lower'} the priority of ${subject} by one place in its system.`);
+    return { handled: true, proposal: { turn: g.turn, order: { kind, id: j.id, sys: j.sys, previous: jobState(g, j) }, description } };
+  }
+  if (/^(deten|detener|para|stop)\s+(?:el\s+)?(?:plan|plan de circe)$/.test(input)) {
+    const plan = planGobierno(g);
+    if (!plan || !['activo', 'bloqueado'].includes(plan.status)) return { handled: true, message: L('No hay ningún plan activo.', 'There is no active plan.') };
+    return { handled: true, proposal: { turn: g.turn, order: { kind: 'detener', previous: JSON.stringify(plan) }, description: L('Detener el plan de Circe. La obra ya encargada no se cancela ni se reembolsa.', "Stop Circe's plan. The project already ordered is not cancelled or refunded.") } };
+  }
+  const budget = input.match(/^(?:pon|fija|ajusta|set)\s+(?:el\s+)?(?:presupuesto|budget)\s+(?:de\s+|para\s+|for\s+)?(.+?)\s+(?:al|a|to)\s+(\d{1,3})\s*%?$/);
+  if (budget) {
+    const category = budgets.find((b) => b.names.includes(budget[1]));
+    const amount = Number(budget[2]);
+    if (!category || amount > 150 || amount % 10 !== 0)
+      return { handled: true, message: L('Indica una categoría existente y un porcentaje de 0 a 150 en múltiplos de 10.', 'Specify an existing category and a percentage from 0 to 150 in multiples of 10.') };
+    const old = pol(g).budget[category.key];
+    return { handled: true, proposal: { turn: g.turn, order: { kind: 'presupuesto', budget: category.key, amount, old }, description: L(`Cambiar ${BUDGET_NAME[category.key]} del ${old} % al ${amount} %. Afecta al gasto y al rendimiento.`, `Change ${BUDGET_NAME[category.key]} from ${old}% to ${amount}%. This affects spending and output.`) } };
+  }
+  const probe = input.match(/^(?:lanza|enviar|envia|manda|launch|send)\s+(?:una?\s+|a\s+)?(?:sonda|probe)\s+(?:a|al|hacia|to)\s+(.+)$/);
+  const move = input.match(/^(?:mueve|mover|envia|manda|move|send)\s+(?:la\s+)?(?:flota|fleet)\s+(.+?)\s+(?:a|al|hacia|to)\s+(.+)$/);
+  if (probe || move) {
+    const target = probe ? probe[1] : move![2];
+    const systems = byName(galaxy(g).systems.filter((s) => g.explored.includes(s.id)), (s) => s.name, target);
+    if (systems.length !== 1) return { handled: true, message: L('No encuentro ese sistema entre los explorados, o hay varios que encajan: dilo un poco más completo.', 'I cannot find that system among explored ones, or several match: be a little more complete.') };
+    const sys = systems[0];
+    if (probe) {
+      const why = probeBlock(g, sys.id);
+      if (why) return { handled: true, message: why };
+      const cost = bagText(probeCost());
+      return { handled: true, proposal: { turn: g.turn, order: { kind: 'sonda', sys: sys.id, name: sys.name, cost }, description: L(`Lanzar una sonda a ${sys.name}. Coste: ${cost}. Viaja y después sondea.`, `Launch a probe to ${sys.name}. Cost: ${cost}. It travels and then surveys.`) } };
+    }
+    const fleets = byName(fl(g).fleets, (f) => f.name, move![1]);
+    if (fleets.length !== 1) return { handled: true, message: L('No encuentro esa flota tuya, o hay varias que encajan: dilo un poco más completo.', 'I cannot find that fleet of yours, or several match: be a little more complete.') };
+    const f = fleets[0];
+    if (f.prog) return { handled: true, message: L('La flota está en mitad de una ruta.', 'The fleet is mid-lane.') };
+    return { handled: true, proposal: { turn: g.turn, order: { kind: 'rumbo', sys: sys.id, name: sys.name, fleet: f.id, fleetName: f.name, previous: course(f) }, description: L(`Fijar rumbo de ${f.name} a ${sys.name}. Sustituye sus órdenes de convoy y puede cancelar una misión de colonización.`, `Set ${f.name}'s course to ${sys.name}. This replaces convoy orders and can cancel a colonization mission.`) } };
+  }
+  return { handled: false };
+}
+
+export function ejecutarOrden(g: GState, proposal: PropuestaOrden): string {
+  if (gstate() !== g || proposal.turn !== g.turn) return L('La partida o el turno han cambiado. Solicita de nuevo la orden.', 'The campaign or turn has changed. Request the order again.');
+  const o = proposal.order;
+  if (o.kind === 'colonia') {
+    const sys = galaxy(g).byId[o.sys];
+    const body = sys?.bodies.find((b) => b.id === o.body);
+    if (!sys || !body || !g.explored.includes(o.sys) || sys.name !== o.sysName || body.name !== o.bodyName) return L('El destino ha cambiado. Solicita de nuevo la orden.', 'The destination has changed. Request the order again.');
+    const why = requestBlock(g, o.sys, body);
+    if (why) return why;
+    if (colonyState(g, o.sys) !== o.previous) return L('El plan o sus costes han cambiado. Solicita de nuevo la orden.', 'The plan or its costs have changed. Request the order again.');
+    return requestColony(o.sys, o.body).text;
+  }
+  if (o.kind === 'convoy') {
+    const f = fl(g).fleets.find((fleet) => fleet.id === o.fleet);
+    const a = galaxy(g).byId[o.a], b = galaxy(g).byId[o.b];
+    if (!f || f.name !== o.fleetName || !a || !b || a.name !== o.aName || b.name !== o.bName || !g.explored.includes(a.id) || !g.explored.includes(b.id)) return L('La flota o los destinos han cambiado. Solicita de nuevo la orden.', 'The fleet or destinations have changed. Request the order again.');
+    if (convoyState(g, f, a.id, b.id) !== o.previous) return L('La flota o la ruta han cambiado. Solicita de nuevo la orden.', 'The fleet or route has changed. Request the order again.');
+    const why = convoyBlock(g, f, a.id, b.id);
+    return why ?? setConvoy(f.id, a.id, b.id) ?? L('Convoy asignado.', 'Convoy assigned.');
+  }
+  if (o.kind === 'respuesta_diplomatica') {
+    const c = dip(g).calls.find((x) => x.id === o.id && x.fac === o.fac && x.state === 'pendiente' && !x.mine);
+    const rel = dip(g).rel[o.fac];
+    if (!c || dip(g).calls.find((x) => x.id === o.id) !== c || JSON.stringify([c, rel.att, rel.treaty, rel.contact]) !== o.previous || !rel.contact) return L('La propuesta o la relación han cambiado. Solicita de nuevo la orden.', 'The offer or relationship has changed. Request the order again.');
+    const notes = answer(o.id, o.yes);
+    if (c.state === 'pendiente') return notes.join(' ') || L('La propuesta no se ha resuelto.', 'The offer was not resolved.');
+    return [o.yes ? L('Propuesta aceptada.', 'Offer accepted.') : L('Propuesta rechazada.', 'Offer declined.'), ...notes].join(' ');
+  }
+  if (o.kind === 'parar_flota' || o.kind === 'avanzar_flota' || o.kind === 'deshacer_flota') {
+    const fleet = fl(g).fleets.find((f) => f.id === o.fleet);
+    if (!fleet || fleet.name !== o.name || fleetState(g, fleet) !== o.previous) return L('La flota ha cambiado. Solicita de nuevo la orden.', 'The fleet has changed. Request the order again.');
+    if (o.kind === 'parar_flota') {
+      if (!fleet.path.length && !fleet.convoy) return L('La flota ya no tiene una ruta activa.', 'The fleet no longer has an active course.');
+      stopFleet(fleet.id);
+      return L('Orden de parada emitida.', 'Stop order issued.');
+    }
+    if (o.kind === 'deshacer_flota') return undoMove(fleet.id) ?? L('Movimiento deshecho.', 'Movement undone.');
+    if (fleet.convoy) return L('No se puede avanzar manualmente un convoy desde esta orden.', 'A convoy cannot be advanced manually with this order.');
+    const moved = moveNow(fleet.id);
+    return moved.err ?? [L('Flota desplazada.', 'Fleet moved.'), ...moved.notes].join(' ');
+  }
+  if (o.kind === 'investigar' || o.kind === 'encolar' || o.kind === 'desencolar') {
+    const tech = techDef(o.id, g);
+    if (!tech || tech.name !== o.name || researchState(g, o.id) !== o.previous) return L('La investigación o la cola han cambiado. Solicita de nuevo la orden.', 'Research or the queue has changed. Request the order again.');
+    if (o.kind === 'desencolar') {
+      if (!researchQueue(g).includes(o.id)) return L('Esa tecnología ya no está en la cola.', 'That technology is no longer in the queue.');
+      unqueue(o.id);
+      return L('Tecnología retirada de la cola.', 'Technology removed from the queue.');
+    }
+    const error = o.kind === 'investigar' ? research(o.id) : enqueue(o.id);
+    return error ?? (o.kind === 'investigar' || emp(g).goal === o.id ? L('Investigación iniciada.', 'Research started.') : L('Tecnología añadida a la cola.', 'Technology added to the queue.'));
+  }
+  if (o.kind === 'cancelar_obra' || o.kind === 'subir_obra' || o.kind === 'bajar_obra') {
+    const job = buildQueue(g).find((j) => j.id === o.id && j.sys === o.sys);
+    if (!job || jobState(g, job) !== o.previous) return L('La obra o su cola han cambiado. Solicita de nuevo la orden.', 'The project or its queue has changed. Request the order again.');
+    if (o.kind === 'cancelar_obra') {
+      cancelJob(o.id);
+      return L('Obra cancelada.', 'Project cancelled.');
+    }
+    moveJob(o.id, o.kind === 'subir_obra' ? -1 : 1);
+    return L('Prioridad actualizada.', 'Priority updated.');
+  }
+  if (o.kind === 'detener') {
+    if (JSON.stringify(planGobierno(g)) !== o.previous) return L('El plan ha cambiado. Solicita de nuevo la orden.', 'The plan has changed. Request the order again.');
+    detenerPlan(g);
+    return L('Plan detenido.', 'Plan stopped.');
+  }
+  if (o.kind === 'presupuesto') {
+    if (pol(g).budget[o.budget] !== o.old) return L('El presupuesto ha cambiado. Solicita de nuevo la orden.', 'The budget has changed. Request the order again.');
+    setBudget(o.budget, o.amount);
+    return L('Presupuesto actualizado.', 'Budget updated.');
+  }
+  if (o.kind !== 'sonda' && o.kind !== 'rumbo') return L('Orden no reconocida.', 'Unrecognized order.');
+  const sys = galaxy(g).byId[o.sys];
+  if (!sys || !g.explored.includes(o.sys) || sys.name !== o.name) return L('El destino ha cambiado. Solicita de nuevo la orden.', 'The destination has changed. Request the order again.');
+  if (o.kind === 'sonda') {
+    if (bagText(probeCost()) !== o.cost) return L('El coste ha cambiado. Solicita de nuevo la orden.', 'The cost has changed. Request the order again.');
+    return launchProbe(o.sys) ?? L('Sonda lanzada.', 'Probe launched.');
+  }
+  const fleet = fl(g).fleets.find((f) => f.id === o.fleet);
+  if (!fleet || fleet.name !== o.fleetName || course(fleet) !== o.previous) return L('La flota ha cambiado. Solicita de nuevo la orden.', 'The fleet has changed. Request the order again.');
+  return moveFleet(o.fleet, o.sys) ?? L('Rumbo establecido.', 'Course set.');
+}
+
+// ───────── DeepSeek traduce órdenes libres a la forma que entiende la sala ─────────
+/** ¿Parece una orden (y no una charla)? Solo entonces se pregunta a DeepSeek. */
+export const pareceOrden = (text: string, g?: GState) =>
+  !/[?¿]\s*$/.test(text.trim()) &&
+  (/\b(flota|fleet|sonda|probe|obra|project|investiga|research|encola|queue|presupuesto|budget|convoy|coloniza|colonize|propuesta|oferta|offer|plan|mueve|move|manda|envia|send|cancela|cancel|para|stop|avanza|advance|deshaz|undo|acepta|accept|rechaza|decline)/i.test(normalize(text)) ||
+    // o nombra una flota o un sistema tuyo («que la Aurora vuelva a casa»)
+    (!!g && [...fl(g).fleets.map((f) => f.name), ...galaxy(g).systems.filter((x) => g.explored.includes(x.id)).map((x) => x.name)].some((n) => normalize(n).split(' ').some((w) => w.length >= 5 && normalize(text).split(' ').includes(w)))));
+/** Reescribe una orden dicha a la ligera en una de las formas exactas, con los nombres reales de la partida (o null). */
+export async function traducirOrden(g: GState, text: string): Promise<string | null> {
+  const gal = galaxy(g);
+  const datos = {
+    capital_casa_del_rey: gal.byId[gal.home].name,
+    flotas: fl(g).fleets.map((f) => f.name),
+    sistemas_explorados: gal.systems.filter((s) => g.explored.includes(s.id)).map((s) => s.name),
+    tecnologias: [...effNext(g), ...researchQueue(g).map((id) => techDef(id, g)).filter((t) => t !== undefined)].map((t) => t.name).slice(0, 60),
+    obras_en_cola: buildQueue(g).map((j) => `${j.id}: ${INST[j.k].name} · ${gal.byId[j.sys]?.bodies.find((b) => b.id === j.body)?.name ?? ''}, ${gal.byId[j.sys]?.name ?? ''}`),
+    lideres_con_contacto: RIVALS.filter((f) => dip(g).rel[f].contact).map((f) => `${f} (${LEADER[f].name})`),
+    presupuestos: budgets.map((b) => b.names[0]),
+  };
+  const formas = [
+    'lanza una sonda a <sistema>',
+    'mueve flota <flota> a <sistema>',
+    'pon presupuesto de <presupuesto> al <0-150>',
+    'deten el plan',
+    'investiga <tecnologia>',
+    'encola <tecnologia>',
+    'desencola <tecnologia>',
+    'cancela obra <id>',
+    'sube obra <id>',
+    'baja obra <id>',
+    'para flota <flota>',
+    'avanza flota <flota>',
+    'deshaz flota <flota>',
+    'acepta propuesta de <faccion>',
+    'rechaza propuesta de <faccion>',
+    'coloniza <planeta> en <sistema>',
+    'asigna convoy flota <flota> entre <sistema> y <sistema>',
+  ];
+  try {
+    const r = await fetch('/api/cogitador', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        system: `Traduces órdenes del jugador de un juego de estrategia a UNA de estas formas exactas (en español, sin tildes ni comillas), sustituyendo <...> por un nombre EXACTO de los datos: ${formas.join(' | ')}. Si la orden no encaja en ninguna, o es charla, o falta un dato imprescindible, devuelve "". No inventes nombres. Responde SOLO JSON: {"orden": "..."}`,
+        user: JSON.stringify({ orden_del_jugador: text.slice(0, 400), datos }),
+        max: 120,
+      }),
+      signal: AbortSignal.timeout(30000),
+    });
+    const d = (await r.json()) as { content?: string };
+    const o = r.ok && d.content ? (JSON.parse(d.content) as { orden?: unknown }).orden : null;
+    return typeof o === 'string' && o.trim().length > 4 ? o.trim() : null;
+  } catch {
+    return null;
+  }
+}

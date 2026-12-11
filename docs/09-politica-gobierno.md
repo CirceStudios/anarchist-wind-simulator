@@ -30,6 +30,47 @@ sueldos, mantenimiento y ejércitos.
 - **Misiones de gremio** y **pactos ruinosos**: tratos tentadores con un precio a largo plazo.
 - **Gran Asamblea**: escena con las voces de DeepSeek y Polly (`writeAssembly`) donde se debaten las grandes
   decisiones del imperio.
+- **Sala de Circe**: al abrir su panel, el Rey puede escribir un objetivo y consultar a Circe; la Cogitadora muestra
+  sus avisos. Para oro, diamantes, agua, alimentos, ceramita y adamantium se ofrecen obras viables en sistemas
+  propios sondeados. Se elige la primera y se autoriza un máximo de una a cinco obras; Circe encarga las siguientes
+  una por una cuando termina la anterior, seleccionando entre las viables en ese momento. Sus costes y ubicaciones
+  pueden variar. El plan se bloquea si no hay obra viable con materiales y nave libre, si se cancela la obra
+  en curso o si se pierde su sector. Detenerlo impide nuevas órdenes, pero no cancela ni reembolsa la obra ya encargada. El plan se guarda en
+  la campaña; los demás objetivos solo se conversan, no existe todavía una automatización general.
+- Las delegaciones rivales aparecen tras establecer contacto; «Recibir» abre su canal diplomático existente, con sus
+  conversaciones, propuestas y condiciones habituales. La sala no crea tratados ni contactos automáticamente.
+- **Órdenes escritas, primera etapa**: el campo de la sala acepta órdenes explícitas para fijar presupuestos,
+  lanzar sondas a sistemas explorados, fijar rumbo a flotas propias y detener el plan de Circe. Los nombres de
+  sistemas y flotas deben ser exactos. La propuesta describe consecuencias y exige «confirmo» o el botón de
+  confirmación; «cancelar» la descarta. También se puede elegir una obra escribiendo «acepto opción 1» y ajustar el
+  límite con «2 obras». Se revalidan los requisitos antes de ejecutar.
+- **Segunda etapa**: «investiga», «encola» y «desencola» aceptan el nombre o identificador exacto de una tecnología.
+  La propuesta indica el coste y el posible perjuicio de cambiar la investigación activa. «Cancela obra», «sube obra»
+  y «baja obra» aceptan el identificador de la cola, mostrado en la sala; se detallan el reembolso y el efecto sobre
+  un plan activo. Todas estas acciones requieren confirmación y comprueban de nuevo el estado antes de ejecutarse.
+- **Tercera etapa**: «para flota», «avanza flota» y «deshaz flota» utilizan el nombre exacto de una flota propia.
+  Parar cancela el convoy y la misión colonial, pero termina el tramo actual si está en tránsito. Avanzar gasta
+  movimiento y puede provocar sucesos; deshacer está sujeto a las restricciones habituales. «Acepta propuesta de»
+  y «rechaza propuesta de» responden a la única oferta rival pendiente de la facción o líder indicados; advierten de
+  sus consecuencias y comprueban los recursos y el estado al confirmar. Las demás acciones todavía requieren su interfaz.
+- **Cuarta etapa**: «coloniza [planeta] en [sistema]» propone encargar una nave colonial en el astillero viable más
+  rápido, no fundar una colonia inmediatamente. La propuesta muestra costes, mano de obra y tiempo estimado; al llegar
+  se comprueban de nuevo los requisitos y costes de fundación. «Asigna convoy flota [nombre] entre [sistema] y
+  [sistema]» establece una ruta entre dos sectores propios, atalayas o puestos y reemplaza la ruta anterior. Exige
+  capacidad de carga; se deben detener antes las misiones coloniales, el sondeo automático y la caza de piratas de esa
+  flota. Ambas órdenes usan nombres exactos, requieren confirmación y revalidan su estado. Los convoyes aliados y
+  otras acciones aún requieren su interfaz.
+- **Ajustes tras la fusión (11-12-2026)**:
+  - **Dónde está la sala:** abajo del panel de Circe, fuera del historial. Avisos, delegaciones, plan y ayuda van en un
+    desplegable con indicadores en la cabecera (☩ avisos, 📡 propuestas pendientes, 🜏 plan en marcha). La caja de
+    escribir siempre queda al final; Enter envía y Mayús+Enter salta de línea.
+  - **Nombres:** ya no hace falta escribirlos exactos (`byName`). Vale el nombre contenido o todas sus palabras, si no
+    hay duda; si varios encajan, la sala pregunta «¿Cuál?» con las opciones. Las obras se pueden nombrar por edificio
+    y lugar («cancela obra mina en Barricada II»), además de por identificador.
+  - **Órdenes libres:** si una orden no encaja en ninguna forma pero lo parece (verbos de mando, o nombra una flota o
+    un sistema tuyo), DeepSeek la reescribe en la forma exacta con los nombres reales (`traducirOrden`). La propuesta
+    dice «Entendido como «…»» y exige confirmación igual que siempre.
+  - **Estilo:** el recurso del plan se muestra traducido y la sala usa la estética rojinegra.
 
 ## 9.6 Posibles actualizaciones
 

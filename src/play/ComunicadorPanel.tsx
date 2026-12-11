@@ -90,13 +90,13 @@ const callStateLabel = (s: string): string =>
     caducado: L('caducado', 'expired'),
   })[s] ?? s;
 
-export default function ComunicadorPanel({ g, onClose, onNotes }: { g: GState; onClose: () => void; onNotes: (n: string[]) => void }) {
+export default function ComunicadorPanel({ g, onClose, onNotes, initialFac }: { g: GState; onClose: () => void; onNotes: (n: string[]) => void; initialFac?: Rival }) {
   useLang();
   const d = dip(g);
   const firstPending = d.calls.find((c) => c.state === 'pendiente' && !c.mine)?.fac ?? RIVALS.find((f) => (d.rel[f].talk ?? []).some((m) => m.new));
-  const [fac, setFac] = useState<Rival>(firstPending ?? RIVALS.find((f) => d.rel[f].contact) ?? 'imperio');
+  const [fac, setFac] = useState<Rival>(initialFac && d.rel[initialFac].contact ? initialFac : firstPending ?? RIVALS.find((f) => d.rel[f].contact) ?? 'imperio');
   const [tab, setTab] = useState<Tab>('canales');
-  const [ally, setAlly] = useState(!firstPending && !RIVALS.some((f) => d.rel[f].contact)); // sin otros contactos, abre con la aliada
+  const [ally, setAlly] = useState(!initialFac && !firstPending && !RIVALS.some((f) => d.rel[f].contact)); // sin otros contactos, abre con la aliada
   const [pirate, setPirate] = useState(false); // canal del Dios Pirata (enclave encontrado)
   const [busy, setBusy] = useState(false);
   const [text, setText] = useState('');
