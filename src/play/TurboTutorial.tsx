@@ -132,7 +132,7 @@ const getSteps = (): Step[] => [
   },
   {
     title: L('La cola de obras', 'The construction queue'),
-    target: 'cola',
+    target: 'cola-lista|cola',
     text: L(
       'Arriba a la derecha, el botón de Obras despliega todo lo que has encargado, con los turnos que le faltan: edificios y naves de los astilleros. Si una obra pone sin nave, es que no hay ninguna nave de construcción en su sistema. Ábrelo.',
       'Top right, the Works button lists everything you have queued with remaining turns: planetary buildings and shipyard hulls. If a project says no ship, there is no construction vessel in that system. Open it.',
@@ -491,7 +491,7 @@ const getSteps = (): Step[] => [
   {
     id: 'ask',
     title: L('Pregúntale', 'Ask her'),
-    target: 'cogitadora',
+    target: 'cog-panel|cogitadora',
     text: L(
       'Pregúntale lo que quieras en la pestaña Pregúntale: te contesta en voz alta, con una voz que hace olvidar que es una máquina. Venga, una pregunta. Dice que no muerde. Mucho.',
       'Ask her anything in the Ask tab: she answers aloud, in a voice that makes you forget she is a machine. Go on, one question. She says she does not bite. Much.',
@@ -588,11 +588,17 @@ function goOf(s: Step): [TurboScreen, string?] {
   if (t.startsWith('bq-')) return ['becquer', t];
   if (t === 'aliado') return ['comms', 'aliado'];
   if (t === 'orbital' || t === 'yard') return ['sys'];
+  if (t === 'cola-lista|cola') return ['map', 'cola']; // abre el desplegable de Obras
   if (t === 'side') return ['fleet'];
   if (s.id === 'ask') return ['cog'];
   return ['map'];
 }
-const visible = (t: string) => [...document.querySelectorAll(`[data-tour="${t}"]`)].find((e) => e.getBoundingClientRect().width > 2) as HTMLElement | undefined;
+// «a|b»: el primero que se vea (p. ej. el desplegable abierto y, si no, el botón que lo abre)
+const visible = (t: string) =>
+  t
+    .split('|')
+    .map((x) => [...document.querySelectorAll(`[data-tour="${x}"]`)].find((e) => e.getBoundingClientRect().width > 2) as HTMLElement | undefined)
+    .find(Boolean);
 
 /** Si el objetivo está tapado por un panel abierto (p. ej. el botón de la barra con su panel ya abierto encima),
  *  el foco va al panel que lo tapa: si no, el tutorial oscurecería justo lo que está enseñando. */
@@ -630,7 +636,7 @@ function useBox(target?: string) {
   useEffect(() => {
     if (!target) return setBox(null);
     const id = setInterval(() => {
-      const el = [...document.querySelectorAll(`[data-tour="${target}"]`)].find((e) => e.getBoundingClientRect().width > 2);
+      const el = visible(target);
       setBox(el ? (tapado(el) ?? el.getBoundingClientRect()) : null);
     }, 300);
     return () => clearInterval(id);
@@ -732,11 +738,14 @@ export default function TurboTutorial({ ui, onClose, nav, onThrone }: { ui: Turb
     hush();
     const timers: ReturnType<typeof setTimeout>[] = [];
     if (auto && nav) {
+      // el desplegable de Obras que abrió un paso anterior se cierra al pasar a otro
+      if (!step.target?.includes('cola-lista') && visible('cola-lista')) visible('cola')?.click();
       const [scr, click] = goOf(step);
       nav(scr);
       timers.push(
         setTimeout(() => {
-          if (click) visible(click)?.click();
+          // pulsa la pestaña o el botón, salvo que lo que se enseña ya esté abierto (no cerrarlo de un toque)
+          if (click && !(step.target?.includes('|') && visible(step.target.split('|')[0]))) visible(click)?.click();
           if (step.target) visible(step.target)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
         }, 220),
       );

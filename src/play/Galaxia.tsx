@@ -1565,7 +1565,7 @@ function ResourceBar({ g, onSys }: { g: GState; onSys: (id: string) => void }) {
       </button>
       {open &&
         createPortal(
-          <div className="fixed right-2 top-[84px] z-[260] max-h-[60vh] w-[min(420px,95vw)] overflow-y-auto rounded-lg border border-amber-700/50 bg-[#0D0607] p-2 shadow-2xl">
+          <div data-tour="cola-lista" className="fixed right-2 top-[84px] z-[260] max-h-[60vh] w-[min(420px,95vw)] overflow-y-auto rounded-lg border border-amber-700/50 bg-[#0D0607] p-2 shadow-2xl">
             <div className="mb-1 font-display text-[13px] font-bold uppercase tracking-wider text-amber-300">⚒ {L('Cola de construcción', 'Construction queue')}</div>
             {!q.length && !yards.length && (
               <div className="text-[12px] text-slate-400">
