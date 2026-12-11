@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { getLang, L } from '../i18n';
 import { setVoicing } from './sfx';
 
-export type VoiceRole = 'cogitador' | 'circe' | 'khorne' | 'tzeentch' | 'nurgle' | 'slaanesh' | 'brandt' | 'bombast' | 'austral' | 'grakkuz' | 'vhorska' | 'morvax' | 'capitan';
+export type VoiceRole = 'cogitador' | 'circe' | 'khorne' | 'tzeentch' | 'nurgle' | 'slaanesh' | 'brandt' | 'bombast' | 'austral' | 'grakkuz' | 'vhorska' | 'morvax' | 'capitan' | 'becquer';
 
 const KEY = 'aw-voz';
 let enabled = typeof localStorage !== 'undefined' ? localStorage.getItem(KEY) !== '0' : false;
@@ -84,6 +84,13 @@ function fetchAudio(text: string, role: VoiceRole, viva?: Viva): Promise<string 
   return p;
 }
 
+/** Pide ya el audio de una frase que sonará pronto (sin reproducirla): así no hay espera al llegar. */
+export function prefetch(raw: string, role: VoiceRole, viva?: Viva) {
+  if (!enabled) return;
+  const text = speakable(raw);
+  if (text.length >= 2) void fetchAudio(text, role, viva);
+}
+
 const queue: { text: string; role: VoiceRole; audio: Promise<string | null> }[] = [];
 let current: HTMLAudioElement | null = null;
 let playing = false;
@@ -125,6 +132,18 @@ export interface Viva {
 /** Habla un mensaje de un personaje con alma (con su tono y sus marcas si las tiene). */
 export const speakMsg = (m: { text: string; tono?: string; voz?: string }, role: VoiceRole) =>
   speak(m.text, role, { tono: m.tono, marcas: m.voz ? speakable(m.voz) : undefined });
+
+/** Textos largos (leyendas, narraciones): en trozos que quepan en la voz, cortando por párrafos y frases. */
+export function speakLong(raw: string, role: VoiceRole, max = 1300) {
+  const out: string[] = [];
+  let cur = '';
+  for (const part of raw.split(/(?<=[.!?…»])\s+|\n+/)) {
+    if (cur && (cur + ' ' + part).length > max) (out.push(cur), (cur = ''));
+    cur = cur ? `${cur} ${part}` : part.slice(0, max);
+  }
+  if (cur) out.push(cur);
+  out.slice(0, 10).forEach((t) => speak(t, role));
+}
 
 /** Encola una frase. Si hay mucha cola, las más viejas se saltan para no ir por detrás de la partida. */
 export function speak(raw: string, role: VoiceRole, viva?: Viva) {

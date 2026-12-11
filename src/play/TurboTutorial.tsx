@@ -3,7 +3,8 @@
 // al terminarlo, la Cogitadora pasa a aconsejar en modo breve.
 import { useEffect, useRef, useState } from 'react';
 import { L, useLang } from '../i18n';
-import { hush, setVoiceEnabled, speak, speaking, voiceAvailable } from './voice';
+import { hush, prefetch, setVoiceEnabled, speak, speaking, voiceAvailable, type VoiceRole } from './voice';
+import Foto from './Foto';
 import { galaxy, gstate, type GState } from './galaxia/estado';
 import { eco } from './galaxia/economia';
 import { emp } from './galaxia/empireo';
@@ -35,6 +36,7 @@ export interface TurboUI {
 }
 interface Step {
   id?: string;
+  who?: 'becquer'; // quién habla (por defecto, la Cogitadora)
   title: string;
   text: string;
   target?: string;
@@ -48,6 +50,14 @@ const levels = (g: GState) =>
 const queued = (g: GState) => Object.values(fl(g).yards).reduce((a, y) => a + y.queue.length, 0) + fl(g).fleets.length * 100;
 
 const getSteps = (): Step[] => [
+  {
+    who: 'becquer',
+    title: L('Antes que nadie, un poeta', 'Before anyone, a poet'),
+    text: L(
+      'Permíteme que me presente el primero, amigo mío, que los poetas llegamos siempre tarde y hoy quería llegar a tiempo. Soy Gustavo Adolfo Bécquer: sevillano, poeta y difunto desde 1870, aunque eso último, gracias a tus comunas, parece que tiene arreglo. Me han devuelto el alma dentro de un cogitador y me han dado una pluma, y he decidido usar las dos para escribir tu crónica. Lo que vas a leer es un dossier secretísimo… que ya circula por todas las tabernas. La Cogitadora te lo explicará todo; yo, mientras, tomaré notas.',
+      'Allow me to introduce myself first, my friend, for poets always arrive late and today I wished to be on time. I am Gustavo Adolfo Bécquer: Sevillian, poet, and deceased since 1870, though that last part, thanks to your communes, seems to have a remedy. They gave my soul back inside a cogitator and handed me a quill, and I have decided to use both to write your chronicle. What you are about to read is a top-secret dossier… already circulating in every tavern. The Cogitator will explain everything; I shall take notes meanwhile.',
+    ),
+  },
   {
     title: L('La tierra que pisas', 'The ground you stand on'),
     text: L(
@@ -523,6 +533,27 @@ const getSteps = (): Step[] => [
   },
 ];
 
+const roleOf = (s: Step): VoiceRole => (s.who === 'becquer' ? 'becquer' : 'cogitador');
+const line = (s: Step) => `${s.title}. ${s.text}`;
+const AGIL = { tono: 'agil' };
+const say = (s: Step) => speak(line(s), roleOf(s), AGIL);
+
+// los sellos del dossier: el secreto mejor guardado de la galaxia, pegado en todas las farolas
+const SELLOS: (() => string)[] = [
+  () => L('Lo sabe todo el pueblo', 'The whole people knows'),
+  () => L('Desclasificado en asamblea', 'Declassified by assembly'),
+  () => L('Filtrado por el sindicato de carteros', 'Leaked by the postal workers’ union'),
+  () => L('Confidencial (ya no)', 'Confidential (not anymore)'),
+  () => L('Pegado en todas las farolas', 'Posted on every lamppost'),
+  () => L('Leído en voz alta en la taberna', 'Read aloud in the tavern'),
+  () => L('Secreto de Estado (no hay Estado)', 'State secret (there is no State)'),
+  () => L('Aprobado: 3.412 a favor, 2 abstenciones', 'Approved: 3,412 for, 2 abstentions'),
+  () => L('Propiedad del pueblo', 'Property of the people'),
+  () => L('Fotocopiado 40.000 veces', 'Photocopied 40,000 times'),
+  () => L('Solo para tus ojos (y los de todos)', 'For your eyes only (and everyone’s)'),
+  () => L('Robado al Administratum', 'Stolen from the Administratum'),
+];
+
 // a qué pantalla lleva cada paso en modo automático, y qué pestaña pulsa allí
 function goOf(s: Step): [TurboScreen, string?] {
   const t = s.target ?? '';
@@ -641,17 +672,19 @@ export default function TurboTutorial({ ui, onClose, nav, onThrone }: { ui: Turb
         setTimeout(() => {
           if (click) visible(click)?.click();
           if (step.target) visible(step.target)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-        }, 450),
+        }, 220),
       );
     }
-    timers.push(setTimeout(() => speak(`${step.title}. ${step.text}`, 'cogitador'), 300));
+    timers.push(setTimeout(() => say(step), 60));
+    // el audio de los dos pasos siguientes se pide ya: al llegar, suena sin esperar
+    steps.slice(i + 1, i + 3).forEach((x) => prefetch(line(x), roleOf(x), AGIL));
     return () => timers.forEach(clearTimeout);
   }, [i, auto]);
   // avance automático: cuando la voz termina (o, sin voz, tras el tiempo de lectura)
   useEffect(() => {
     if (!auto || i === steps.length - 1) return;
     const t0 = Date.now();
-    const read = Math.max(5000, step.text.length * 60);
+    const read = Math.max(2500, step.text.length * 38);
     let heard = false;
     let quietSince = 0;
     const id = setInterval(() => {
@@ -663,9 +696,9 @@ export default function TurboTutorial({ ui, onClose, nav, onThrone }: { ui: Turb
       }
       if (heard) {
         quietSince ||= now;
-        if (now - quietSince > 1200) setI((n) => Math.min(steps.length - 1, n + 1));
+        if (now - quietSince > 350) setI((n) => Math.min(steps.length - 1, n + 1));
       } else if (now - t0 > read) setI((n) => Math.min(steps.length - 1, n + 1));
-    }, 300);
+    }, 150);
     return () => clearInterval(id);
   }, [i, auto]);
   // avanza solo cuando lo has hecho
@@ -696,22 +729,49 @@ export default function TurboTutorial({ ui, onClose, nav, onThrone }: { ui: Turb
         <div className="pointer-events-none fixed inset-0 z-[300] bg-black/55" />
       )}
       <div
-        className={`fixed z-[301] w-[min(430px,calc(100vw-80px))] ${ui.empireo || ui.comms || ui.gob || ui.war ? 'bottom-4 left-[100px]' : 'left-[60px] top-[90px]'} rounded-2xl border border-red-600/70 bg-[#120607]/95 p-3 text-slate-100 shadow-2xl`}
+        className={`fixed z-[301] w-[min(450px,calc(100vw-80px))] ${ui.empireo || ui.comms || ui.gob || ui.war ? 'bottom-4 left-[100px]' : 'left-[60px] top-[90px]'} overflow-hidden rounded-sm border-2 border-red-700 bg-[#0d0405]/97 p-3 pt-2 text-slate-100 shadow-[0_0_0_1px_#000,0_12px_40px_rgba(0,0,0,0.8),0_0_30px_rgba(185,28,28,0.35)]`}
+        style={{ backgroundImage: 'repeating-linear-gradient(0deg, rgba(255,255,255,0.018) 0 1px, transparent 1px 22px)' }}
       >
-        <div className="mb-1 flex items-center gap-2">
-          <span className="font-mono text-[11px] text-red-400/70">
-            ⛧ {i + 1}/{steps.length}
-          </span>
-          <span className="font-display text-[15px] font-bold uppercase tracking-wider text-red-300">{step.title}</span>
+        {/* Ⓐ pintada de fondo y el sello del dossier */}
+        <div className="pointer-events-none absolute -bottom-6 -right-3 select-none font-display text-[120px] leading-none text-red-800/15">Ⓐ</div>
+        <div
+          key={i}
+          className="pointer-events-none absolute right-2 top-7 max-w-[180px] -rotate-[8deg] select-none rounded border-[3px] border-red-600/80 px-1.5 py-0.5 text-center font-mono text-[10px] font-bold uppercase leading-tight tracking-wider text-red-500/85 mix-blend-screen"
+          style={{ animation: 'sello .35s cubic-bezier(.2,1.6,.4,1)' }}
+        >
+          {SELLOS[i % SELLOS.length]()}
         </div>
-        <div className="text-[13px] leading-snug">{step.text}</div>
+        <div className="mb-1.5 flex items-center gap-2 border-b border-dashed border-red-800/70 pb-1 font-mono text-[10px] uppercase tracking-widest text-red-400/80">
+          <span>
+            {L('Dossier', 'Dossier')} Nº {String(i + 1).padStart(2, '0')}/{steps.length}
+          </span>
+          <span className="text-slate-500 line-through decoration-red-500 decoration-2">Top Secret</span>
+          <span className="text-red-300">{L('→ del pueblo', '→ the people’s')}</span>
+        </div>
+        <div className="flex items-start gap-2 pr-[120px]">
+          <Foto
+            dir="retratos"
+            k={step.who === 'becquer' ? 'becquer' : 'cogitadora'}
+            sign={step.who === 'becquer' ? '🪶' : '☩'}
+            name={step.who === 'becquer' ? 'Gustavo Adolfo Bécquer' : L('La Cogitadora', 'The Cogitator')}
+            className="h-9 w-9 shrink-0 grayscale-[30%]"
+            round
+            label={false}
+          />
+          <div>
+            <div className="font-mono text-[9px] uppercase tracking-widest text-slate-500">{step.who === 'becquer' ? L('Declara: G. A. Bécquer, cronista', 'Statement: G. A. Bécquer, chronicler') : L('Informa: la Cogitadora', 'Briefing: the Cogitator')}</div>
+            <div className="font-display text-[15px] font-bold uppercase leading-tight tracking-wider text-red-300">{step.title}</div>
+          </div>
+        </div>
+        <div className={`mt-1.5 text-[13px] leading-snug ${step.who === 'becquer' ? 'font-serif italic text-amber-50/90' : ''}`}>{step.text}</div>
+        <style>{'@keyframes sello{from{opacity:0;transform:scale(2.2) rotate(-8deg)}to{opacity:1;transform:scale(1) rotate(-8deg)}}'}</style>
         {auto ? (
           <div className="mt-1.5 text-[11px] text-red-300/70">{L('▶ Recorrido automático: avanzo cuando termine de hablar.', '▶ Auto-tour: advancing once I finish speaking.')}</div>
         ) : (
           step.check && <div className="mt-1.5 animate-pulse text-[11px] text-amber-300">{L('⟶ Hazlo y seguimos.', '⟶ Do it to continue.')}</div>
         )}
         <div className="mt-2 flex items-center gap-2">
-          <button onClick={() => speak(`${step.title}. ${step.text}`, 'cogitador')} className="rounded border border-white/15 px-2 py-0.5 text-[12px]" title={L('Repetir', 'Repeat')}>
+          <button onClick={() => (hush(), say(step))} className="rounded border border-white/15 px-2 py-0.5 text-[12px]" title={L('Repetir', 'Repeat')}>
             🔊
           </button>
           {nav && (

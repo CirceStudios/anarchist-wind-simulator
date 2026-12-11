@@ -23,8 +23,8 @@ export interface ElevenEnv {
   modelVivo?: string; // ELEVENLABS_MODEL_VIVO: modelo para las frases con marcas de voz (por defecto eleven_v3; «no» = sin marcas)
 }
 
-type Role = 'cogitador' | 'circe' | 'khorne' | 'tzeentch' | 'nurgle' | 'slaanesh' | 'brandt' | 'bombast' | 'austral' | 'grakkuz' | 'vhorska' | 'morvax' | 'capitan';
-const ROLES: Role[] = ['cogitador', 'circe', 'khorne', 'tzeentch', 'nurgle', 'slaanesh', 'brandt', 'bombast', 'austral', 'grakkuz', 'vhorska', 'morvax', 'capitan'];
+type Role = 'cogitador' | 'circe' | 'khorne' | 'tzeentch' | 'nurgle' | 'slaanesh' | 'brandt' | 'bombast' | 'austral' | 'grakkuz' | 'vhorska' | 'morvax' | 'capitan' | 'becquer';
+const ROLES: Role[] = ['cogitador', 'circe', 'khorne', 'tzeentch', 'nurgle', 'slaanesh', 'brandt', 'bombast', 'austral', 'grakkuz', 'vhorska', 'morvax', 'capitan', 'becquer'];
 
 // Voces: el Cogitador habla con Enrique (es-ES), Circe con Lucía (aguda, de chica) y los dioses con voces deformadas
 type Engine = 'standard' | 'neural' | 'generative';
@@ -45,6 +45,7 @@ const VOICES: Record<Engine, Record<Role, { id: string; pitch?: string; rate?: s
     vhorska: { id: 'Lucia', pitch: '-18%', rate: '88%' }, // la Señora de la Pira: grave, lenta, ardiente
     morvax: { id: 'Miguel', pitch: '-20%', rate: '94%' }, // el Dios Pirata: ronco, burlón
     capitan: { id: 'Enrique', pitch: '-8%', rate: '104%' }, // capitán de tu flota: órdenes por el vox
+    becquer: { id: 'Enrique', pitch: '-6%', rate: '90%' }, // el poeta: pausado, melancólico
   },
   neural: {
     cogitador: { id: 'Lucia', rate: '92%' },
@@ -60,6 +61,7 @@ const VOICES: Record<Engine, Record<Role, { id: string; pitch?: string; rate?: s
     vhorska: { id: 'Lucia', rate: '86%' },
     morvax: { id: 'Andres', rate: '94%' },
     capitan: { id: 'Sergio', rate: '104%' },
+    becquer: { id: 'Sergio', rate: '90%' },
   },
   // generativas: texto plano (sin SSML de tono ni velocidad)
   generative: {
@@ -76,6 +78,7 @@ const VOICES: Record<Engine, Record<Role, { id: string; pitch?: string; rate?: s
     vhorska: { id: 'Lucia' },
     morvax: { id: 'Andres' },
     capitan: { id: 'Sergio' },
+    becquer: { id: 'Sergio' },
   },
 };
 
@@ -94,6 +97,7 @@ const VOICES_EN: Record<Engine, Record<Role, { id: string; pitch?: string; rate?
     vhorska: { id: 'Kendra', pitch: '-16%', rate: '88%' },
     morvax: { id: 'Geraint', pitch: '-18%', rate: '94%' },
     capitan: { id: 'Brian', pitch: '-8%', rate: '104%' },
+    becquer: { id: 'Brian', pitch: '-6%', rate: '90%' },
   },
   neural: {
     cogitador: { id: 'Amy', rate: '104%' },
@@ -109,6 +113,7 @@ const VOICES_EN: Record<Engine, Record<Role, { id: string; pitch?: string; rate?
     vhorska: { id: 'Ruth', rate: '86%' },
     morvax: { id: 'Kevin', rate: '94%' },
     capitan: { id: 'Matthew', rate: '104%' },
+    becquer: { id: 'Brian', rate: '90%' },
   },
   generative: {
     cogitador: { id: 'Amy' },
@@ -124,6 +129,7 @@ const VOICES_EN: Record<Engine, Record<Role, { id: string; pitch?: string; rate?
     vhorska: { id: 'Ruth' },
     morvax: { id: 'Brian' },
     capitan: { id: 'Matthew' },
+    becquer: { id: 'Brian' },
   },
 };
 
@@ -144,6 +150,7 @@ const ELEVEN: Record<Role, { id: string; speed?: number; stability?: number; sty
   vhorska: { id: 'z9fAnlkpzviPz146aGWa', speed: 0.88, stability: 0.35, style: 0.65 }, // Glinda: la Señora de la Pira
   morvax: { id: 'CYw3kZ02Hs0563khs1Fj', speed: 0.95, stability: 0.3, style: 0.7 }, // Dave: ronco, burlón
   capitan: { id: 'pNInz6obpgDQGcFmaJgB', speed: 1.08, stability: 0.35, style: 0.6 }, // Adam: capitán de tu flota, grave y urgente
+  becquer: { id: 'onwK4e9ZLuTAKqWW03F9', speed: 0.92, stability: 0.5, style: 0.45 }, // Daniel (si falta la diseñada): el poeta, pausado
 };
 
 const CACHE_DIR = join(process.cwd(), '.voz-cache');
@@ -162,6 +169,7 @@ const TONO_VOZ: Record<string, { stability?: number; style?: number; speed?: num
   triste: { speed: 0.9, stability: 0.1, style: 0.1 },
   euforico: { style: 0.4, speed: 1.08, stability: -0.2 },
   asustado: { speed: 1.1, stability: -0.25, style: 0.15 },
+  agil: { speed: 1.15 }, // el turbotutorial: que no se eternice
 };
 /** Las marcas que escribe DeepSeek en español, en las etiquetas que entiende ElevenLabs v3. */
 const MARCA_EN: [RegExp, string][] = [
