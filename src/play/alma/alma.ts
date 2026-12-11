@@ -6,6 +6,7 @@
 // Diseño completo: Diseño/Turbopepino - Personalidades.md
 
 import { L } from '../../i18n';
+import { damaCoro, damaLinea, damaPrompt } from './dama';
 
 export const MEDIDORES = ['confianza', 'afecto', 'irritacion', 'comodidad', 'respeto'] as const;
 export type Medidor = (typeof MEDIDORES)[number];
@@ -108,8 +109,9 @@ const CONDICION: Record<Secreto['nivel'], () => string> = {
 
 /** Instrucciones del alma para el system prompt: estado actual, cómo debe actuar y cómo etiquetar. */
 export function almaPrompt(f: Ficha, a: Alma, extra?: { claves?: string; reglas?: string }): string {
-  const mas = extra?.claves ? `, ${extra.claves}` : '';
-  const reglas = extra?.reglas ? `\n${extra.reglas}` : '';
+  // 💀 Reino del Olvido: la Dama está en la conversación; su frase va en la clave "dama"
+  const mas = `${extra?.claves ? `, ${extra.claves}` : ''}, "dama": ""`;
+  const reglas = `${extra?.reglas ? `\n${extra.reglas}` : ''}\n${damaPrompt(f.nombre)}`;
   const m = a.m;
   const guardados = f.secretos.filter((s) => !a.revelados?.includes(s.id));
   const secretos = guardados.length
@@ -162,6 +164,7 @@ export function almaResumen(f: Ficha, a: Alma): string {
   );
 }
 export const almaReglasCoro = () =>
+  `${damaCoro()}\n` +
   L(
     `ALMAS: cada uno siente lo suyo hacia el Rey (0-100) y actúa según ello sin decir los números: irritación alta = seco; comodidad alta = suelto; afecto alto = cercano (coquetea solo quien tenga permitido); respeto bajo = condescendiente. Cada uno guarda sus secretos (en tercera persona; si lo cuenta, en primera) y decide con estrategia: negar, insinuar, regatear o soltarlo si se cumple su condición. En cada respuesta añade "tono" (${TONOS.join('|')}), "cambios" {"confianza","afecto","irritacion","comodidad","respeto"} (cada uno de -5 a 5: cómo le hizo sentir el Rey), "secreto" (id si lo cuenta ENTERO, si no null) y "pista" (resumen de una insinuación, o ""). Puede poner como mucho una marca de voz entre corchetes ([susurra], [ríe], [ruge]…). Como mucho un secreto por respuesta.`,
     `SOULS: each feels their own way toward the King (0-100) and acts on it without stating numbers: high irritation = curt; high ease = loose; high affection = close (only those allowed flirt); low respect = condescending. Each keeps their secrets (third person; when told, first person) and plays them strategically: deny, hint, bargain, or tell if their condition is met. In each reply add "tono" (${TONOS.join('|')}), "cambios" {"confianza","afecto","irritacion","comodidad","respeto"} (each -5 to 5: how the King made them feel), "secreto" (id if told IN FULL, else null) and "pista" (summary of a hint, or ""). At most one voice mark in square brackets ([whispers], [laughs], [roars]…). At most one secret per reply.`,
@@ -218,7 +221,9 @@ export function aplicar(f: Ficha, a: Alma, j: Record<string, unknown> | null, tu
   const d = (k: Medidor) => aplicado[k] ?? 0;
   const favor = Math.round((d('afecto') + d('respeto') + d('confianza') - d('irritacion')) / 2);
   const delata = typeof j?.delata === 'string' && j.delata.trim() && !f.secretos.some((x) => x.id === j.delata) ? j.delata.trim().slice(0, 40) : undefined;
-  return { texto: sinMarcas(conMarcas), conMarcas, tono, secreto, pista, gancho: j?.gancho === true, delata, aplicado, favor };
+  // 💀 la frase de la Dama se añade a lo que se ve (no a la voz del personaje)
+  const dama = damaLinea(j?.dama);
+  return { texto: sinMarcas(conMarcas) + dama, conMarcas: dama ? conMarcas || '·' : conMarcas, tono, secreto, pista, gancho: j?.gancho === true, delata, aplicado, favor };
 }
 
 /** Lo que guarda cada mensaje de un personaje con alma: su tono, el secreto que soltó y el texto con marcas para la voz. */

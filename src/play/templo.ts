@@ -2,6 +2,7 @@
 // reparten favor, se ofenden y maldicen, y conceden bendiciones para la siguiente batalla.
 // The Anarchist Wind no adora a nadie: con los dioses se PACTA. Ni dioses ni amos… pero sí socios peligrosos.
 // Estado en el servidor local: data/cruzada.json (lo compartirá la Cruzada).
+import { damaLinea } from './alma/dama';
 import { aplicar, extraMsg, almaReglasCoro, almaResumen, freshAlma, type Alma, type Tono } from './alma/alma';
 import { DIOSES } from './alma/fichas';
 import { L } from '../i18n';
@@ -564,6 +565,9 @@ export async function askGods(question: string, prelude = false): Promise<Temple
     }
   }
   if (!out.length) throw new Error(L('los dioses guardan silencio', 'the gods keep silent'));
+  // 💀 Reino del Olvido: la Dama, junto al Rey, puede decir algo ante los dioses
+  const dama = damaLinea((j as { dama?: unknown }).dama);
+  if (dama) out[out.length - 1] = { ...out[out.length - 1], text: out[out.length - 1].text + dama };
   return out;
 }
 

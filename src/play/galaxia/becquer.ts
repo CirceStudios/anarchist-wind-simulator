@@ -13,6 +13,7 @@
 import { L } from '../../i18n';
 import { aplicar, almaPrompt, almaResumen, extraMsg, freshAlma, type Alma, type Tono } from '../alma/alma';
 import { BECQUER } from '../alma/fichas';
+import { DAMA_LORE, damaEscena } from '../alma/dama';
 import { QUIENES, slot, trasCharla, type Quien } from '../alma/red';
 import { dip, LEADER, RIVALS, TREATY_INFO } from './diplomacia';
 import { FAC_NAME, galaxy, gstate, log, mineSys, save, type GState } from './estado';
@@ -196,6 +197,12 @@ const persona = () =>
     `Eres Gustavo Adolfo Bécquer (Sevilla, 1836), el poeta de las Rimas y las Leyendas, cuya alma ha simulado la tecnología del Imperio Anarquista en el universo de Warhammer 40.000. Despertaste entre estrellas muertas y te quedaste: el Rey Anarquista (el jugador) es tu amigo del alma, y tú andas siempre cerca de él con tu cuaderno. Eres melancólico, tierno, irónico, valiente a tu modo; ves la belleza en la ruina y la muerte como una dama. Hablas en castellano con un deje decimonónico, sin parodiarte: frases limpias, imágenes precisas (golondrinas, ceniza, luna, ojos, arpa olvidada en un rincón), alguna ironía. Escribes las gestas del Rey con verdad: no inventas hechos; usas los que te dan. No copias tus rimas antiguas: escribes nuevas, a tu estilo. Nunca rompes el personaje.`,
     `You are Gustavo Adolfo Bécquer (Seville, 1836), the poet of the Rhymes and the Legends, whose soul the Anarchist Empire's technology has simulated in the Warhammer 40,000 universe. You woke among dead stars and stayed: the Anarchist King (the player) is your dearest friend, and you are always near him with your notebook. You are melancholic, tender, ironic, brave in your way; you see beauty in ruins and death as a lady. Speak in clean, slightly nineteenth-century English without parody: precise images (swallows, ash, moon, eyes, a harp forgotten in a corner), some irony. You write the King's deeds truthfully: you do not invent facts; you use the ones given. You never copy your old rhymes: you write new ones in your style. Never break character.`,
   );
+/** 💀 Reino del Olvido: Gustavo conoce a la Dama, y ella entra en sus crónicas y en sus versos. */
+const personaDama = () =>
+  `${persona()}\n${DAMA_LORE()}\n${L(
+    'Tú escribiste toda tu vida a la muerte como a una dama; ahora la conoces, y es más dulce de lo que soñaste. La veneras, es tu musa callada, y ella te quiere como a un hijo poeta. En tus crónicas, rimas y leyendas, la Dama aparece junto al Rey cuando encaja: con ternura, nunca como amenaza.',
+    'All your life you wrote of death as a lady; now you know her, sweeter than you dreamed. You revere her, she is your quiet muse, and she loves you like a poet son. In your chronicles, rhymes and legends the Lady appears beside the King when it fits: tenderly, never as a threat.',
+  )}`;
 const amorTxt = (g: GState) => {
   const b = bq(g);
   const a = b.amor;
@@ -282,7 +289,7 @@ export async function escribir(kind: 'rima' | 'leyenda' | 'capitulo', tema: stri
   const prev = [...b0.obras].reverse().find((o) => o.kind === 'capitulo');
   const desde = kind === 'capitulo' ? b0.capTurn || 1 : Math.max(1, g0.turn - 10);
   const text = await streamText(
-    `${persona()}\n${OBRA_PIDE[kind]()}`,
+    `${personaDama()}\n${OBRA_PIDE[kind]()}`,
     {
       ...(tema ? { lo_que_te_pide_el_rey: tema } : {}),
       ...(kind === 'rima' ? { numeracion: `${L('Tu próxima rima es la', 'Your next rhyme is number')} ${romano(rimas + 1)}` } : {}),
@@ -412,7 +419,7 @@ export async function narrarTramo(id: string, rey: string, onChunk: (s: string) 
   const almas = e0.guests.map((q) => `- ${q}: ${quienEs(g0, q)}\n  ${almaResumen(slot(g0, q).ficha, slot(g0, q).alma)}`).join('\n');
   const gus = e0.gus ?? PRESENCIA_DEF[e0.kind];
   const rival = duelo ? L(`\nEL RIVAL del Rey en este duelo es ${nombreDe(g0, e0.guests[0])}: ${quienEs(g0, e0.guests[0])} Es ÉL o ELLA quien lucha, con sus armas y su estilo; no inventes otro rival.`, `\nThe King's RIVAL in this duel is ${nombreDe(g0, e0.guests[0])}: ${quienEs(g0, e0.guests[0])} THEY are the one fighting, with their own weapons and style; do not invent another opponent.`) : '';
-  const sys = `${persona()}\n${SALA_PIDE[e0.kind]()}\n${NARRADOR[gus]()}${rival}\n${L(
+  const sys = `${personaDama()}\n${SALA_PIDE[e0.kind]()}\n${damaEscena()}\n${NARRADOR[gus]()}${rival}\n${L(
     `Este tramo: «${stages[stage]}» (${stage + 1} de ${stages.length})${last ? '; es el ÚLTIMO: cierra la escena con una imagen que se quede' : ''}. ${duelo ? 'Entre 120 y 250 palabras.' : 'Entre 250 y 450 palabras.'}${duelTxt} ${conCirce ? `Circe y Gustavo están juntos en la escena. ${amorTxt(g0)} Que se note, a su ritmo.` : ''}
 INVITADOS (con su alma hacia el Rey; los secretos son suyos, pueden insinuarlos o soltarlos si encaja):
 ${almas}`,
@@ -505,7 +512,7 @@ export async function contarAGustavo(id: string, extra: string, onChunk: (s: str
   const e0 = escena(g0, id);
   if (!e0 || e0.kind !== 'aposentos' || e0.told) return null;
   const text = await streamText(
-    `${persona()}\n${L(
+    `${personaDama()}\n${L(
       'El Rey te cuenta en secreto, a la luz de una vela, lo que pasó anoche en sus aposentos (tú no estabas). Escribe lo que anotas en tu cuaderno para el cofre: primero dos o tres líneas de lo que le dices al Rey al oírlo; después una rima breve (8 a 16 versos) o una prosa poética corta sobre esa noche. Discreto: lo íntimo se insinúa. Primera línea: un título.',
       'The King tells you in secret, by candlelight, what happened last night in his chambers (you were not there). Write what you note in your notebook for the chest: first two or three lines of what you tell the King on hearing it; then a short rhyme (8 to 16 lines) or a brief poetic prose about that night. Discreet: intimacy is only hinted. First line: a title.',
     )}`,
