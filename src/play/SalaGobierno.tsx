@@ -117,7 +117,7 @@ export default function SalaGobierno({ g, onDiscuss, onDelegation, busy }: { g: 
       <label className="block text-amber-100" htmlFor="objetivo-gobierno">{L('Orden escrita', 'Written order')}</label>
       <textarea id="objetivo-gobierno" value={text} onChange={(e) => setText(e.target.value)} maxLength={400} rows={2} placeholder={L('Habla con Circe o escribe una orden…', 'Talk to Circe or write an order…')} className="w-full rounded border border-white/15 bg-black/60 p-1.5" />
       <button onClick={submit} disabled={busy || !text.trim()} className="rounded bg-amber-800 px-2 py-1 font-bold disabled:opacity-40">{L('Enviar', 'Send')}</button>
-      <div className="text-slate-400">{L('Órdenes disponibles: «quiero minar oro», «lanza una sonda a [sistema]», «mueve flota [nombre] a [sistema]», «pon presupuesto de ciencia al 100». Usa nombres exactos.', 'Available orders: “I want to mine gold”, “launch a probe to [system]”, “move fleet [name] to [system]”, “set budget for science to 100”. Use exact names.')}</div>
+      <div className="text-slate-400">{L('Órdenes disponibles: «quiero minar oro», «lanza una sonda a [sistema]», «mueve flota [nombre] a [sistema]», «pon presupuesto de ciencia al 100» y «detén el plan». Usa nombres exactos.', 'Available orders: “I want to mine gold”, “launch a probe to [system]”, “move fleet [name] to [system]”, “set budget for science to 100”, and “stop plan”. Use exact names.')}</div>
       {order && (
         <div className="rounded border border-amber-600/50 p-2">
           <div className="text-amber-100">{order.description}</div>

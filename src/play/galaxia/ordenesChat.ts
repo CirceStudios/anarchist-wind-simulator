@@ -2,16 +2,19 @@ import { L } from '../../i18n';
 import { bagText, galaxy, gstate, launchProbe, probeBlock, probeCost, type GState } from './estado';
 import { fl, moveFleet } from './flotas';
 import { BUDGET_NAME, pol, setBudget, type BudgetKey } from './politica';
+import { detenerPlan, planGobierno } from './gobierno';
 
 type Orden =
   | { kind: 'sonda'; sys: string; name: string; cost: string }
-  | { kind: 'rumbo'; sys: string; name: string; fleet: string; fleetName: string }
-  | { kind: 'presupuesto'; budget: BudgetKey; amount: number; old: number };
+  | { kind: 'rumbo'; sys: string; name: string; fleet: string; fleetName: string; previous: string }
+  | { kind: 'presupuesto'; budget: BudgetKey; amount: number; old: number }
+  | { kind: 'detener'; previous: string };
 
 export type PropuestaOrden = { turn: number; order: Orden; description: string };
 export type LecturaOrden = { proposal?: PropuestaOrden; message?: string; handled: boolean };
 
 const normalize = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[.,!?¿¡]/g, '').trim().replace(/\s+/g, ' ');
+const course = (f: ReturnType<typeof fl>['fleets'][number]) => JSON.stringify([f.at, f.path, f.prog, f.convoy, f.wait, f.colon]);
 const budgets: { key: BudgetKey; names: string[] }[] = [
   { key: 'poblacion', names: ['colonias', 'poblacion', 'colonies', 'population'] },
   { key: 'extraccion', names: ['extraccion', 'extraction'] },
@@ -26,6 +29,11 @@ const budgets: { key: BudgetKey; names: string[] }[] = [
 
 export function interpretarOrden(g: GState, text: string): LecturaOrden {
   const input = normalize(text);
+  if (/^(deten|detener|para|stop)\s+(?:el\s+)?(?:plan|plan de circe)$/.test(input)) {
+    const plan = planGobierno(g);
+    if (!plan || !['activo', 'bloqueado'].includes(plan.status)) return { handled: true, message: L('No hay ningún plan activo.', 'There is no active plan.') };
+    return { handled: true, proposal: { turn: g.turn, order: { kind: 'detener', previous: JSON.stringify(plan) }, description: L('Detener el plan de Circe. La obra ya encargada no se cancela ni se reembolsa.', "Stop Circe's plan. The project already ordered is not cancelled or refunded.") } };
+  }
   const budget = input.match(/^(?:pon|fija|ajusta|set)\s+(?:el\s+)?(?:presupuesto|budget)\s+(?:de\s+|para\s+|for\s+)?(.+?)\s+(?:al|a|to)\s+(\d{1,3})\s*%?$/);
   if (budget) {
     const category = budgets.find((b) => b.names.includes(budget[1]));
@@ -52,7 +60,7 @@ export function interpretarOrden(g: GState, text: string): LecturaOrden {
     if (fleets.length !== 1) return { handled: true, message: L('Indica el nombre exacto de una flota propia y sin ambigüedad.', 'Specify the exact, unambiguous name of one of your fleets.') };
     const f = fleets[0];
     if (f.prog) return { handled: true, message: L('La flota está en mitad de una ruta.', 'The fleet is mid-lane.') };
-    return { handled: true, proposal: { turn: g.turn, order: { kind: 'rumbo', sys: sys.id, name: sys.name, fleet: f.id, fleetName: f.name }, description: L(`Fijar rumbo de ${f.name} a ${sys.name}. Sustituye sus órdenes de convoy y puede cancelar una misión de colonización.`, `Set ${f.name}'s course to ${sys.name}. This replaces convoy orders and can cancel a colonization mission.`) } };
+    return { handled: true, proposal: { turn: g.turn, order: { kind: 'rumbo', sys: sys.id, name: sys.name, fleet: f.id, fleetName: f.name, previous: course(f) }, description: L(`Fijar rumbo de ${f.name} a ${sys.name}. Sustituye sus órdenes de convoy y puede cancelar una misión de colonización.`, `Set ${f.name}'s course to ${sys.name}. This replaces convoy orders and can cancel a colonization mission.`) } };
   }
   return { handled: false };
 }
@@ -60,6 +68,11 @@ export function interpretarOrden(g: GState, text: string): LecturaOrden {
 export function ejecutarOrden(g: GState, proposal: PropuestaOrden): string {
   if (gstate() !== g || proposal.turn !== g.turn) return L('La partida o el turno han cambiado. Solicita de nuevo la orden.', 'The campaign or turn has changed. Request the order again.');
   const o = proposal.order;
+  if (o.kind === 'detener') {
+    if (JSON.stringify(planGobierno(g)) !== o.previous) return L('El plan ha cambiado. Solicita de nuevo la orden.', 'The plan has changed. Request the order again.');
+    detenerPlan(g);
+    return L('Plan detenido.', 'Plan stopped.');
+  }
   if (o.kind === 'presupuesto') {
     if (pol(g).budget[o.budget] !== o.old) return L('El presupuesto ha cambiado. Solicita de nuevo la orden.', 'The budget has changed. Request the order again.');
     setBudget(o.budget, o.amount);
@@ -72,6 +85,6 @@ export function ejecutarOrden(g: GState, proposal: PropuestaOrden): string {
     return launchProbe(o.sys) ?? L('Sonda lanzada.', 'Probe launched.');
   }
   const fleet = fl(g).fleets.find((f) => f.id === o.fleet);
-  if (!fleet || fleet.name !== o.fleetName) return L('La flota ha cambiado. Solicita de nuevo la orden.', 'The fleet has changed. Request the order again.');
+  if (!fleet || fleet.name !== o.fleetName || course(fleet) !== o.previous) return L('La flota ha cambiado. Solicita de nuevo la orden.', 'The fleet has changed. Request the order again.');
   return moveFleet(o.fleet, o.sys) ?? L('Rumbo establecido.', 'Course set.');
 }

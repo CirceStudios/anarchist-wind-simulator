@@ -39,6 +39,12 @@ sueldos, mantenimiento y ejércitos.
   la campaña; los demás objetivos solo se conversan, no existe todavía una automatización general.
 - Las delegaciones rivales aparecen tras establecer contacto; «Recibir» abre su canal diplomático existente, con sus
   conversaciones, propuestas y condiciones habituales. La sala no crea tratados ni contactos automáticamente.
+- **Órdenes escritas, primera etapa**: el campo de la sala acepta órdenes explícitas para fijar presupuestos,
+  lanzar sondas a sistemas explorados, fijar rumbo a flotas propias y detener el plan de Circe. Los nombres de
+  sistemas y flotas deben ser exactos. La propuesta describe consecuencias y exige «confirmo» o el botón de
+  confirmación; «cancelar» la descarta. También se puede elegir una obra escribiendo «acepto opción 1» y ajustar el
+  límite con «2 obras». Se revalidan los requisitos antes de ejecutar. El resto de acciones aún no se puede ordenar
+  por chat: se sigue usando su interfaz.
 
 ## 9.6 Posibles actualizaciones
 
