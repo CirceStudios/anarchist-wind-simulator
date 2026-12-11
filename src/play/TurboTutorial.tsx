@@ -49,26 +49,49 @@ const queued = (g: GState) => Object.values(fl(g).yards).reduce((a, y) => a + y.
 
 const getSteps = (): Step[] => [
   {
-    title: L('Despierta, mi Rey', 'Awaken, my King'),
+    title: L('La tierra que pisas', 'The ground you stand on'),
     text: L(
-      'Soy la Cogitadora Maldita: comisaria, maestra y la cosa con tentáculos que vive dentro de esta tele. Vas a aprender la Gran Cruzada a mi manera: haciéndolo. Yo te digo qué tocar, tú lo tocas, y si te equivocas… bueno, nadie sale vivo del Empíreo de todos modos.',
-      'I am the Cursed Cogitator: commissar, mentor, and the tentacled thing living inside this screen. You will learn the Great Crusade my way: by doing. I tell you what to click, you click it, and if you mess up… well, nobody gets out of the Empyrean alive anyway.',
+      'Escucha, mi Rey. Esta tierra que pisas se ha sublevado. Las comunas anarquistas del Caos se han adueñado de las calles: han quemado los registros del Administratum, han colgado al recaudador del Diezmo de su propia farola y han convertido la catedral en un comedor popular con barra libre de amasec. Y en asamblea, a mano alzada y tras tres días de debate sobre el orden del día, te han elegido democráticamente Rey Anarquista. Sí, ya sé: un rey elegido por anarquistas. Ellos tampoco lo entienden, pero votaron que sí.',
+      'Listen, my King. The ground you stand on has risen up. The Chaos anarchist communes have seized the streets: they burned the Administratum records, hung the Tithe collector from his own lamppost, and turned the cathedral into a soup kitchen with an open amasec bar. And in assembly, by show of hands and after three days of debating the agenda, they democratically elected you Anarchist King. Yes, I know: a king elected by anarchists. They do not understand it either, but they voted yes.',
+    ),
+  },
+  {
+    title: L('Hierro contra el Imperio', 'Iron against the Imperium'),
+    text: L(
+      'Tu cargo es sencillo: aquí nadie manda… salvo cuando hace falta hierro contra el Imperio. Entonces la última palabra es tuya. Ni dios ni amo, decían los viejos carteles; los de ahora añaden «salvo los dioses del Caos, que traen bocadillos». Yo soy la Cogitadora Maldita: comisaria, maestra y la cosa con tentáculos que vive dentro de esta tele. Te voy a enseñar a gobernar la Gran Cruzada haciéndolo. Este tutorial es voluntario, como todo en la Anarquía. Pero te lo recomiendo con mucha insistencia y un bólter cargado.',
+      'Your office is simple: here nobody rules… except when iron is needed against the Imperium. Then the last word is yours. No gods, no masters, said the old posters; the new ones add “except the Chaos gods, who bring sandwiches.” I am the Cursed Cogitator: commissar, mentor, and the tentacled thing living inside this screen. I will teach you to run the Great Crusade by doing it. This tutorial is voluntary, like everything in the Anarchy. But I recommend it very insistently, with a loaded bolter.',
     ),
   },
   {
     title: L('La galaxia', 'The galaxy'),
     target: 'map',
     text: L(
-      'Esto es tu galaxia. Arrastra para moverte y usa la rueda para acercarte. Los sistemas nacen sobre los brazos de estrellas, y la galaxia está partida en sectores: entre un sector y otro solo hay uno o dos pasos, marcados con un rombo dorado. Quien controla los pasos, controla la guerra.',
-      'This is your galaxy. Drag to pan and scroll to zoom. Star systems form along spiral arms, and the galaxy is split into sectors: only one or two choke passes link adjacent sectors, marked with a golden diamond. Whoever holds the passes controls the war.',
+      'Esto es tu galaxia. Arrastra para moverte y usa la rueda para acercarte. Los sistemas nacen sobre los brazos de estrellas, y la galaxia está partida en sectores: entre un sector y otro solo hay uno o dos pasos, marcados con un rombo dorado. Quien controla los pasos, controla la guerra. Abajo a la izquierda tienes los botones para acercar, alejar y volver a casa.',
+      'This is your galaxy. Drag to pan and scroll to zoom. Star systems form along spiral arms, and the galaxy is split into sectors: only one or two choke passes link adjacent sectors, marked with a golden diamond. Whoever holds the passes controls the war. Bottom left you have buttons to zoom in, zoom out, and go home.',
+    ),
+  },
+  {
+    title: L('Niebla de guerra', 'Fog of war'),
+    target: 'map',
+    text: L(
+      'Solo ves tus sistemas y los vecinos a un salto. Cada facción sombrea su territorio con su color. Lo que exploraste antes se recuerda en gris, con el último dato que tuviste, y las estrellas tenues son sistemas que nadie ha visto aún. La información quiere ser libre, mi Rey; la del enemigo, además, quiere ser robada.',
+      'You only see your own systems and neighbors one jump away. Each faction shades its territory in its color. What you explored before is remembered in gray with your last intel, and faint stars are systems nobody has seen yet. Information wants to be free, my King; the enemy’s also wants to be stolen.',
+    ),
+  },
+  {
+    title: L('Las rutas y sus alarmas', 'Lanes and their alarms'),
+    target: 'map',
+    text: L(
+      'Cada ruta tiene su nivel de alarma: las vías imperiales y la red tau hacen saltar todas las alarmas y suben la Amenaza; las de contrabando y las rutas muertas pasan desapercibidas, pero son más peligrosas. El salto disforme es un atajo carísimo en riesgo. La leyenda del mapa, arriba, te lo explica con colores. Y sí, las autopistas imperiales tienen peaje: lo pagas en Amenaza.',
+      'Every lane has an alarm level: Imperial highways and the T’au network trip every alarm and raise Threat; smuggling routes and dead lanes go unnoticed but are more dangerous. A Warp jump is a hugely risky shortcut. The map legend up top explains it in colors. And yes, Imperial highways have tolls: you pay them in Threat.',
     ),
   },
   {
     title: L('La barra perpetua', 'The perpetual bar'),
     target: 'recursos',
     text: L(
-      'Arriba, siempre a la vista, tienes tus recursos: agua, alimentos, bienes de consumo, metales, oro, diamantes, adamantium y esencia de la disformidad. El número pequeño es lo que entra o sale cada turno: si está en rojo, algo se muere de hambre. El oro ya descuenta lo que pagas en sueldos y mantenimiento. El oro es tesoro común, pero lo demás es el almacén de Roca Negra: cada sector guarda lo suyo y solo construye con lo que tiene allí. Los convoyes llevan y traen solos lo que sobra y lo que falta, las colonias nuevas llegan con provisiones para unos ocho turnos y los silos amplían lo que cabe. Para minar un sistema sin mundo habitable, levanta un puesto de avanzada con la nave de construcción. Y a la derecha, tu mano de obra libre, la corona del Respeto al Rey y la Amenaza.',
-      'Across the top, always visible, are your resources: water, food, consumer goods, metals, gold, diamonds, adamantium, and warp essence. The small number is net change per turn: if it is red, something is starving. Gold already deducts wages and upkeep. Gold is a shared treasury, while other resources sit in Black Rock storage: each sector holds its own stockpile and builds only with what it has locally. Convoys automatically haul surpluses and shortages, new colonies arrive with roughly eight turns of supplies, and silos expand storage capacity. To mine a system with no habitable world, raise an outpost with a construction ship. On the right: free labor, the King’s Respect crown, and Threat.',
+      'Arriba, siempre a la vista, tienes tus recursos: agua, alimentos, bienes de consumo, metales, oro, diamantes, adamantium y esencia de la disformidad. El número pequeño es lo que entra o sale cada turno: si está en rojo, algo se muere de hambre. El oro ya descuenta lo que pagas en sueldos y mantenimiento. El oro es tesoro común, pero lo demás es el almacén de Roca Negra: cada sector guarda lo suyo y solo construye con lo que tiene allí. Los convoyes llevan y traen solos lo que sobra y lo que falta, las colonias nuevas llegan con provisiones para unos ocho turnos y los silos amplían lo que cabe. Para minar un sistema sin mundo habitable, levanta un puesto de avanzada con la nave de construcción. Y a la derecha, tu mano de obra libre, la corona del Respeto al Rey y la Amenaza. La propiedad es un robo, mi Rey, salvo tu almacén: ese es sagrado.',
+      'Across the top, always visible, are your resources: water, food, consumer goods, metals, gold, diamonds, adamantium, and warp essence. The small number is net change per turn: if it is red, something is starving. Gold already deducts wages and upkeep. Gold is a shared treasury, while other resources sit in Black Rock storage: each sector holds its own stockpile and builds only with what it has locally. Convoys automatically haul surpluses and shortages, new colonies arrive with roughly eight turns of supplies, and silos expand storage capacity. To mine a system with no habitable world, raise an outpost with a construction ship. On the right: free labor, the King’s Respect crown, and Threat. Property is theft, my King, except your warehouse: that one is sacred.',
     ),
   },
   {
@@ -92,8 +115,8 @@ const getSteps = (): Step[] => [
     title: L('Haz crecer la roca', 'Grow the rock'),
     target: 'orbital',
     text: L(
-      'Este es el mapa orbital. Pulsa un planeta o el asteroide: verás sus huecos de construcción, tres en un mundo inhóspito (solo minas, extracción e investigación, hasta que lo terraformes), dos en un cinturón de asteroides y hasta veinte en un mundo grande y habitable. Pulsa un hueco vacío con el más y elige qué levantar: minas, granjas, plantas de procesado, carreteras, centros de investigación, altares, coliseos… En tu capital ya tienes un centro de investigación de base. Los mundos habitados con colonia construyen con su propia infraestructura. Los mundos inhóspitos y los asteroides no se pueden colonizar: allí solo van estaciones mineras, prospección y logística, y un centro de investigación disforme si hay una anomalía detectada. Todo eso lo levanta una nave de construcción en órbita, como el Martillo del Pueblo, que está aparcada aquí.',
-      'This is the orbital map. Click a planet or the asteroid to see its building slots—three on a barren world (only mines, extraction, and research until terraformed), two on an asteroid belt, and up to twenty on a large habitable world. Click an empty plus slot and pick what to build: mines, farms, processing plants, roads, research centers, altars, arenas… Your capital already has a base research center. Colonized worlds build using their own infrastructure. Barren worlds and asteroids cannot be colonized: they only take mining, prospecting, and logistics stations—plus a warp research hub if an anomaly is detected. Construction ships in orbit build those, like the People’s Hammer parked right here.',
+      'Este es el mapa orbital. Pulsa un planeta o el asteroide: verás sus huecos de construcción, tres en un mundo inhóspito (solo minas, extracción e investigación, hasta que lo terraformes), dos en un cinturón de asteroides y hasta veinte en un mundo grande y habitable. Pulsa un hueco vacío con el más y elige qué levantar: minas, granjas, plantas de procesado, carreteras, centros de investigación, altares, coliseos… En tu capital ya tienes un centro de investigación de base. Los mundos habitados con colonia construyen con su propia infraestructura. Los mundos inhóspitos y los asteroides no se pueden colonizar: allí solo van estaciones mineras, prospección y logística, y un centro de investigación disforme si hay una anomalía detectada. Todo eso lo levanta una nave de construcción en órbita, como el Martillo del Pueblo, que está aparcada aquí. Recuerda que lo construyen obreros libres en régimen de autogestión: si tarda, no es pereza, es asamblea.',
+      'This is the orbital map. Click a planet or the asteroid to see its building slots—three on a barren world (only mines, extraction, and research until terraformed), two on an asteroid belt, and up to twenty on a large habitable world. Click an empty plus slot and pick what to build: mines, farms, processing plants, roads, research centers, altars, arenas… Your capital already has a base research center. Colonized worlds build using their own infrastructure. Barren worlds and asteroids cannot be colonized: they only take mining, prospecting, and logistics stations—plus a warp research hub if an anomaly is detected. Construction ships in orbit build those, like the People’s Hammer parked right here. Remember it is built by free workers under self-management: if it is slow, it is not laziness, it is an assembly.',
     ),
     base: levels,
     check: (g, _ui, b) => levels(g) > b,
@@ -170,11 +193,19 @@ const getSteps = (): Step[] => [
     ),
   },
   {
+    title: L('Batallas navales y terrestres', 'Naval and ground battles'),
+    target: 'map',
+    text: L(
+      'Si una flota tuya acaba el turno junto a una patrulla, o en la órbita de un sistema enemigo con defensas, hay batalla naval: se simula sola y puedes verla entera, con cañones, misiles, cañones de riel y cazas. Las flotas ganan rango hasta ser legendarias. Con escuadras a bordo puedes abordar naves o asaltar planetas: esas batallas se juegan en el tablero de verdad. Abordar un crucero imperial no es robar, mi Rey: es colectivizar los medios de destrucción.',
+      'If one of your fleets ends the turn next to a patrol, or in orbit of a defended enemy system, a naval battle breaks out: it simulates itself and you can watch it all, with cannons, missiles, railguns, and fighters. Fleets gain rank until legendary. With squads aboard you can board ships or assault planets: those battles are played on the real tabletop. Boarding an Imperial cruiser is not theft, my King: it is collectivizing the means of destruction.',
+    ),
+  },
+  {
     title: L('El Gobierno', 'Government'),
     target: 'gobierno',
     text: L(
-      'Ahora abre el Gobierno, arriba. Aquí se decide quién manda, quién cobra… y quién sangra.',
-      'Now open Government at the top. Here you decide who rules, who gets paid… and who bleeds.',
+      'Ahora abre el Gobierno, arriba. Aquí se decide quién manda, quién cobra… y quién sangra. Sí, un gobierno anarquista. No le des vueltas: hasta el caos necesita a alguien que firme los albaranes.',
+      'Now open Government at the top. Here you decide who rules, who gets paid… and who bleeds. Yes, an anarchist government. Do not overthink it: even chaos needs someone to sign the delivery notes.',
     ),
     check: (_g, ui) => !!ui.gob,
   },
@@ -190,8 +221,8 @@ const getSteps = (): Step[] => [
     title: L('El presupuesto', 'The budget'),
     target: 'gob-presupuesto',
     text: L(
-      'Abre Presupuesto. El oro paga sueldos, flotas y tropas cada turno. Sube una partida y esa rama produce más, pero cuesta más oro; bájala y ahorras, a costa de producir menos. Mira el oro de la barra: el número por turno ya descuenta el mantenimiento. Venga, cambia alguna partida.',
-      'Open Budget. Gold pays wages, fleets, and troops each turn. Raise an allocation and that branch yields more, for higher gold cost; lower it to save gold at the cost of output. Check gold on the top bar: the per-turn number already nets upkeep. Go on, adjust a slider.',
+      'Abre Presupuesto. El oro paga sueldos, flotas y tropas cada turno. Sube una partida y esa rama produce más, pero cuesta más oro; bájala y ahorras, a costa de producir menos. Mira el oro de la barra: el número por turno ya descuenta el mantenimiento. Venga, cambia alguna partida. Lo que ahorres no lo guardes en un banco. Los quemamos todos en el primer turno.',
+      'Open Budget. Gold pays wages, fleets, and troops each turn. Raise an allocation and that branch yields more, for higher gold cost; lower it to save gold at the cost of output. Check gold on the top bar: the per-turn number already nets upkeep. Go on, adjust a slider. Whatever you save, do not keep it in a bank. We burned them all on turn one.',
     ),
     base: (g) => budgetSig(g),
     check: (g, _ui, b) => budgetSig(g) !== b,
@@ -224,16 +255,16 @@ const getSteps = (): Step[] => [
     title: L('La Gran Asamblea', 'The Great Assembly'),
     target: 'gob-gran',
     text: L(
-      'Cada veinticinco turnos se reúne la Gran Asamblea. Los gobernadores hablan, votan… y los traidores se pasan al Imperio con su mundo. Llega con el respeto alto y las agendas cumplidas.',
-      'Every twenty-five turns the Great Assembly convenes. Governors speak, vote… and traitors defect to the Imperium taking their worlds with them. Arrive with high Respect and fulfilled agendas.',
+      'Cada veinticinco turnos se reúne la Gran Asamblea. Los gobernadores hablan, votan… y los traidores se pasan al Imperio con su mundo. Llega con el respeto alto y las agendas cumplidas. Consejo de la Cogitadora: lleva bocadillos. Las asambleas que empiezan a las ocho acaban al alba.',
+      'Every twenty-five turns the Great Assembly convenes. Governors speak, vote… and traitors defect to the Imperium taking their worlds with them. Arrive with high Respect and fulfilled agendas. The Cogitator’s advice: bring sandwiches. Assemblies that begin at eight end at dawn.',
     ),
   },
   {
     title: L('La Guerra', 'War'),
     target: 'guerra',
     text: L(
-      'Cierra el Gobierno y abre la Guerra. Es tu sala de mando: legiones, taller naval, guarniciones y fotos.',
-      'Close Government and open War. That is your war room: legions, naval workshop, garrisons, and gallery.',
+      'Cierra el Gobierno y abre la Guerra. Es tu sala de mando: legiones, taller naval, guarniciones y fotos. Aquí la disciplina es voluntaria; la puntería, obligatoria.',
+      'Close Government and open War. That is your war room: legions, naval workshop, garrisons, and gallery. Here discipline is voluntary; marksmanship is mandatory.',
     ),
     check: (_g, ui) => !!ui.war,
   },
@@ -288,6 +319,13 @@ const getSteps = (): Step[] => [
     ),
   },
   {
+    title: L('Obras, monumentos y la Bomba', 'Works, monuments, and the Bomb'),
+    text: L(
+      'En la ficha de cada sistema tuyo hay Obras: cuarteles que abaratan tus escuadras, baterías orbitales que protegen a tus flotas y un monumento a uno de los cuatro dioses, que bendice tu territorio a dos saltos. Y al final de la guerra, en un astillero de nivel tres, podrás botar fortalezas móviles capaces de cargar una Bomba de Vacío Caótico. La galaxia entera lo verá. Úsala con cuidado: la asamblea querrá votarlo y tardará tres días.',
+      'Each of your systems has Works on its sheet: barracks that make squads cheaper, orbital batteries that guard your fleets, and a monument to one of the four gods that blesses your territory two jumps out. And late in the war, at a level-three shipyard, you can launch mobile fortresses able to carry a Chaotic Void Bomb. The whole galaxy will see it. Use it carefully: the assembly will want to vote on it, and that takes three days.',
+    ),
+  },
+  {
     title: L('El Comunicador', 'The Communicator'),
     target: 'comms',
     text: L(
@@ -310,8 +348,8 @@ const getSteps = (): Step[] => [
     title: L('Tus enemigos', 'Your enemies'),
     target: 'comms',
     text: L(
-      'Debajo, el Imperio, los t’au y los orkos. Cuando contactes con ellos, explorando uno de sus sistemas, sus líderes te llamarán. Cada partida tienen otro carácter: uno es paranoico, otro codicioso, otro traicionero. Recuerdan lo que les haces. Y conspiran.',
-      'Below are the Imperium, the T’au, and the Orks. Once you contact them by exploring one of their systems, their leaders will hail you. Every campaign rolls fresh traits: one paranoid, one greedy, one treacherous. They remember what you do. And they scheme.',
+      'Debajo, el Imperio, los t’au y los orkos. Cuando contactes con ellos, explorando uno de sus sistemas, sus líderes te llamarán. Cada partida tienen otro carácter: uno es paranoico, otro codicioso, otro traicionero. Recuerdan lo que les haces. Y conspiran. Al Lord Gobernador Bombast no le menciones su peluquín. O sí: es muy divertido.',
+      'Below are the Imperium, the T’au, and the Orks. Once you contact them by exploring one of their systems, their leaders will hail you. Every campaign rolls fresh traits: one paranoid, one greedy, one treacherous. They remember what you do. And they scheme. Do not mention Lord Governor Bombast’s wig. Or do: it is hilarious.',
     ),
   },
   {
@@ -452,6 +490,13 @@ const getSteps = (): Step[] => [
     check: (g) => ase(g).chat.length > 0,
   },
   {
+    title: L('Los dioses y el Templo', 'The gods and the Temple'),
+    text: L(
+      'Y los dioses lo ven todo. Cuando logres una gesta, se manifestarán y el Templo abrirá sus puertas unos turnos: podrás hablar con ellos, pedirles y discutirles. Son ateos los anarquistas, dices. Bueno: estos dioses existen, muerden y además votan.',
+      'And the gods see everything. When you achieve a great deed they will manifest and the Temple will open its doors for a few turns: you can speak with them, ask them, and argue with them. Anarchists are atheists, you say. Well: these gods exist, bite, and also vote.',
+    ),
+  },
+  {
     title: L('Primeros pasos', 'First steps'),
     target: 'pasos',
     text: L(
@@ -463,8 +508,8 @@ const getSteps = (): Step[] => [
     title: L('Fin de turno', 'End turn'),
     target: 'fin',
     text: L(
-      'Cuando hayas dado tus órdenes, pulsa Fin de turno. Producen tus mundos, navegan tus flotas… y los mandos enemigos mueven sus piezas. Pulsa.',
-      'Once you have issued your orders, click End Turn. Your worlds produce, your fleets sail… and enemy high commands move their pieces. Press it.',
+      'Cuando hayas dado tus órdenes, pulsa Fin de turno. Producen tus mundos, navegan tus flotas… y los mandos enemigos mueven sus piezas. Pulsa. No te preocupes, el fin de turno no requiere consenso.',
+      'Once you have issued your orders, click End Turn. Your worlds produce, your fleets sail… and enemy high commands move their pieces. Press it. Do not worry, ending the turn does not require consensus.',
     ),
     base: (g) => g.turn,
     check: (g, _ui, b) => g.turn > b,
@@ -472,8 +517,8 @@ const getSteps = (): Step[] => [
   {
     title: L('Ya eres mío', 'Now you are mine'),
     text: L(
-      'Bien hecho, mi Rey. A partir de ahora te aconsejo tras cada turno: con detalle al principio de cada campaña y breve después, sin darte la lata. Si me necesitas, pregúntame. Y recuerda: no hay trono que posea a los vivos.',
-      'Well done, my King. From now on I will advise you after each turn: in detail early in the campaign and briefly later so I do not nag. If you need me, ask. And remember: no throne owns the living.',
+      'Bien hecho, mi Rey. A partir de ahora te aconsejo tras cada turno: con detalle al principio de cada campaña y breve después, sin darte la lata. Si me necesitas, pregúntame. Y recuerda: no hay trono que posea a los vivos. Ni dios ni amo, mi Rey. Solo tú, tu hija, un poeta muerto y yo.',
+      'Well done, my King. From now on I will advise you after each turn: in detail early in the campaign and briefly later so I do not nag. If you need me, ask. And remember: no throne owns the living. No gods, no masters, my King. Just you, your daughter, a dead poet, and me.',
     ),
   },
 ];

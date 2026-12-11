@@ -28,7 +28,12 @@ Además se añadió la **rendición** para el jugador, el rival y el modo pelíc
   seleccionar un planeta…).
 - **Turbotutorial demoníaco** (`TurboTutorial.tsx`): 16 pasos interactivos escritos a mano en los que la Cogitadora
   enseña la Cruzada haciéndolo de verdad; cada paso avanza cuando el jugador lo ha hecho. Al terminarlo
-  (`aw-turbo-done`), la asesora pasa al modo breve. Hoy son 50 pasos, con dos subtutoriales:
+  (`aw-turbo-done`), la asesora pasa al modo breve. Es el único tutorial de la Cruzada: el «?» de la barra lo abre
+  igual que el botón ⛧ de la Cogitadora (el tour narrado antiguo se retiró y su contenido se pasó aquí: niebla de
+  guerra, rutas y alarmas, batallas, obras y la Bomba, dioses y Templo). Empieza con la historia: la tierra se ha
+  sublevado, las comunas anarquistas del Caos dominan las calles y la asamblea ha elegido democráticamente al Rey
+  Anarquista, la última palabra cuando hace falta hierro contra el Imperio. Va salpicado de coñas anarquistas.
+  Hoy son 56 pasos, con dos subtutoriales:
   - **Bécquer** (7 pasos): abrirlo, Charlar, Encargar, el cofre, el Banquete, el Jardín y los Aposentos (presencia de
     Gustavo) y los Duelos. En automático pulsa cada pestaña (`data-tour="bq-…"`).
   - **Inteligencia** (4 pasos): abrirla, el Centro de Inteligencia, el mando de los rivales y las naves espía con la
