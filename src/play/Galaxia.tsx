@@ -3438,7 +3438,7 @@ function LanePanel({ g, l }: { g: GState; l: Lane }) {
 }
 
 // ───────── Circe ─────────
-function CirceChat() {
+function CirceChat({ onDelegation }: { onDelegation: (fac: import('./galaxia/diplomacia').Rival) => void }) {
   const [txt, setTxt] = useState('');
   const [busy, setBusy] = useState(false);
   const g = gstate()!;
@@ -3506,7 +3506,7 @@ function CirceChat() {
         </div>
       </div>
       <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto">
-        <SalaGobierno g={g} busy={busy} onDiscuss={(text) => void send(text)} />
+        <SalaGobierno g={g} busy={busy} onDiscuss={(text) => void send(text)} onDelegation={onDelegation} />
         {chat.length === 0 && (
           <div className="text-[12px] text-slate-400">
             {L(
@@ -3679,6 +3679,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
     return () => window.removeEventListener('aw-guerra', on);
   }, []);
   const [comms, setComms] = useState(false);
+  const [delegation, setDelegation] = useState<import('./galaxia/diplomacia').Rival | undefined>();
   const [freshNaval, setFreshNaval] = useState<NavalRecord[]>([]);
   // las batallas navales del turno se reproducen solas, una tras otra (también mientras deliberan los imperios)
   const [navQ, setNavQ] = useState<NavalRecord[]>([]);
@@ -4132,7 +4133,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
           }
         }}
       />
-      {comms && <ComunicadorPanel g={g} onClose={() => setComms(false)} onNotes={(n) => setNotes(n)} />}
+      {comms && <ComunicadorPanel g={g} initialFac={delegation} onClose={() => (setComms(false), setDelegation(undefined))} onNotes={(n) => setNotes(n)} />}
       {guerra && <GuerraPanel g={g} onClose={() => setGuerra(false)} onSys={(id) => (setFleet(null), setSys(id))} onFleet={(id) => (setGuerra(false), setSys(null), setFleet(id))} />}
       {gobierno && <GobiernoPanel g={g} onClose={() => setGobierno(false)} onSys={(id) => (setFleet(null), setSys(id))} />}
       {intel && <InteligenciaPanel g={g} onClose={() => setIntel(false)} onSys={(id) => (setIntel(false), setFleet(null), setSys(id))} />}
@@ -4560,7 +4561,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto p-3">
                 {side === 'circe' ? (
-                  <CirceChat />
+                  <CirceChat onDelegation={(fac) => (setDelegation(fac), setComms(true))} />
                 ) : lane ? (
                   <LanePanel g={g} l={lane} />
                 ) : s ? (

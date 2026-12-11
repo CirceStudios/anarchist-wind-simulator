@@ -4,6 +4,7 @@
 // Lo producido se guarda en el almacén del sistema; solo llega a tu reserva central si el sistema está unido a
 // Roca Negra por sistemas tuyos (red interna). Lo demás tendrá que viajar en convoyes (fase D).
 import { nearInfluence } from './influencia';
+import { completarObrasGobierno } from './gobierno';
 import { L } from '../../i18n';
 import { budgetMult, govMult, isRebel, upkeepOf } from './politica';
 import { civilTurn, lg, WATCH_SUPPLY } from './logistica';
@@ -843,6 +844,7 @@ export function finishJobs(g: GState, done: Job[], notes: string[]) {
     log(g, 'sistema', L(`⚒ ${INST[j.k].name}${j.lvl > 1 ? ` (nivel ${j.lvl})` : ''} terminada en ${b?.name}.`, `⚒ ${INST[j.k].name}${j.lvl > 1 ? ` (level ${j.lvl})` : ''} finished on ${b?.name}.`));
   }
   eco(g).queue = queueOf(g).filter((j) => !done.includes(j));
+  completarObrasGobierno(g, done);
 }
 /** Desmantelar el edificio de un hueco: los trabajadores vuelven, los materiales no. */
 export function demolish(sys: string, bodyId: string, slot: number) {

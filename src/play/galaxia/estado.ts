@@ -23,6 +23,7 @@ import { agentsTurn, intelSnapshot } from './agentes';
 import { rivalsTurn } from './rivales';
 import { allyEyes, dipSnapshot, dipTurn } from './diplomacia';
 import { economy, economyTurn, fundJobs, seedEconomy } from './economia';
+import { gobiernoTurn } from './gobierno';
 import { fleetEyes, fleetsSnapshot, fleetsTurn, seedFleets } from './flotas';
 import { empireoTurn, empSnapshot, probeCostMult, probeTurns } from './empireo';
 import { generateGalaxy, other, type Fac, type Galaxy, type Lane, type LaneKind, type Sys } from './gen';
@@ -391,6 +392,7 @@ export function endTurn(): string[] {
   notes.push(...llamaTurn(g));
   notes.push(...obrasTurn(g));
   notes.push(...politicsTurn(g, notes));
+  notes.push(...gobiernoTurn(g));
   notes.push(...hitosCheck(g, 1)); // gestas: los dioses se manifiestan
   asesorTurn(g);
   g.turn += 1;
