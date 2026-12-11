@@ -15,6 +15,7 @@ import { persona as personaVhorska, st as llamaSt } from '../galaxia/llama';
 import { almaDios, GOD_INFO } from '../templo';
 import { almaPrompt, aplicar, extraMsg, type Alma, type Ficha, type Lectura } from './alma';
 import { aplicarSecreto } from './efectos';
+import { recuerdosPalacio } from '../galaxia/cuento';
 import { CAUDILLOS, CIRCE, COGITADORA, DIOSES, MORVAX, VHORSKA } from './fichas';
 
 export type Quien = 'vhorska' | 'morvax' | 'imperio' | 'tau' | 'orkos' | 'cogitadora' | 'circe' | 'khorne' | 'tzeentch' | 'nurgle' | 'slaanesh';
@@ -85,6 +86,8 @@ export function contextoRed(g: GState, k: Quien | 'templo'): string {
         `OTHERS' SECRETS the King knows. If in THIS message he tells you one, add the key "delata": "id" (otherwise "delata": null); you may relish the gossip, use it, or distrust a man who cannot keep secrets:\n${ajenos.slice(-8).join('\n')}`,
       ),
     );
+  const rec = recuerdosPalacio(g, k); // 🏰 lo vivido en palacio, para que lo recuerden en la mesa de mando
+  if (rec) out.push(rec);
   return out.join('\n');
 }
 

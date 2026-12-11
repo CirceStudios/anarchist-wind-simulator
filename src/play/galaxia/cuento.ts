@@ -346,3 +346,59 @@ export function ysolda(g: GState): string {
     return L('Cuando el Rey entra, alguien empieza a golpear la mesa con el puño, como el día de la aclamación. Ysolda sonríe, apenas, y pide silencio para que hable.', 'When the King enters, someone starts pounding the table, as on the day of the acclamation. Ysolda smiles, barely, and asks for silence so he may speak.');
   return L('La sala está a lo suyo: un debate sobre el turno de las cocinas, otro sobre las forjas. Ysolda alza la mano y, poco a poco, todos se vuelven hacia el Rey.', 'The hall is busy with its own affairs: a debate on the kitchen shifts, another on the forges. Ysolda raises a hand and, little by little, everyone turns to the King.');
 }
+
+// ───────── los recuerdos de palacio (para las charlas de la mesa de mando) ─────────
+const DIOSES_Q: Quien[] = ['khorne', 'tzeentch', 'nurgle', 'slaanesh'];
+const SALA_TXT = () => ({ banquete: L('un banquete', 'a banquet'), jardin: L('un paseo por el jardín', 'a garden walk'), aposentos: L('una noche en los aposentos del Rey', 'a night in the King’s chambers'), duelo: L('un duelo', 'a duel') }) as Record<string, string>;
+/** Lo que el personaje `k` vivió con el Rey en palacio, para que lo recuerde (y lo use) al hablar en la mesa de mando. */
+export function recuerdosPalacio(g: GState, k: Quien | 'templo'): string {
+  const mio = (q: Quien) => (k === 'templo' ? DIOSES_Q.includes(q) : q === k);
+  const yo = k === 'templo' ? null : nombreDe(g, k);
+  const c = cuento(g);
+  const out: string[] = [];
+  const corta = (x: string, n: number) => (x.length > n ? `${x.slice(0, n).replace(/\s+\S*$/, '')}…` : x);
+  // escenas de las salas en las que estuvo
+  for (const e of bq(g).escenas.filter((x) => x.guests.some(mio)).slice(-4)) {
+    const otros = e.guests.filter((q) => !mio(q)).map((q) => nombreDe(g, q));
+    const narr = [...e.parts].reverse().find((p) => p.who === 'narra')?.text ?? '';
+    const rey = e.parts.filter((p) => p.who === 'rey').map((p) => p.text).slice(-2).join(' / ');
+    const quien = k === 'templo' ? e.guests.filter(mio).map((q) => nombreDe(g, q)).join(', ') + ': ' : '';
+    const fin = e.kind === 'duelo' && e.winner ? L(` Resultado: ${e.winner === 'rey' ? 'ganó el Rey' : e.winner === 'rival' ? 'ganaste tú' : 'tablas'}.`, ` Outcome: ${e.winner === 'rey' ? 'the King won' : e.winner === 'rival' ? 'you won' : 'a draw'}.`) : '';
+    out.push(
+      `- ${quien}${L(`Jornada ${e.turn}: ${SALA_TXT()[e.kind]} en palacio`, `Day ${e.turn}: ${SALA_TXT()[e.kind]} at the palace`)}${otros.length ? L(` (también ${otros.join(', ')})`, ` (also ${otros.join(', ')})`) : ''}.${fin}${rey ? L(` El Rey dijo: «${corta(rey, 220)}».`, ` The King said: “${corta(rey, 220)}”.`) : ''}${narr ? L(` Cómo acabó: ${corta(narr, 260)}`, ` How it ended: ${corta(narr, 260)}`) : ''}`,
+    );
+  }
+  // visitas e invitaciones
+  const fem = k !== 'templo' && !!slot(g, k).ficha.fem;
+  for (const h of (c.huespedes ?? []).filter((x) => mio(x.q)).slice(-3))
+    out.push(
+      L(
+        `- Fuiste huésped en palacio de la jornada ${h.desde} a la ${h.hasta}${h.por === 'propia' ? ', por tu cuenta' : `, ${fem ? 'invitada' : 'invitado'} por el Rey`}${h.desde > g.turn ? ' (aún no has llegado)' : ''}.`,
+        `- You were a palace guest from day ${h.desde} to ${h.hasta}${h.por === 'propia' ? ', on your own accord' : ', invited by the King'}${h.desde > g.turn ? ' (not arrived yet)' : ''}.`,
+      ),
+    );
+  for (const i of (c.invitaciones ?? []).filter((x) => mio(x.q) && !x.acepta).slice(-2))
+    out.push(L(`- En la jornada ${i.turn} rechazaste una invitación del Rey a palacio.`, `- On day ${i.turn} you declined the King’s invitation to the palace.`));
+  // lo que el Rey le prometió, y si lo ha cumplido
+  if (yo && c.acuerdos) {
+    const n = yo.toLowerCase().split(' ')[0];
+    for (const a of c.acuerdos.items.filter((x) => x.con.toLowerCase().includes(n)))
+      out.push(L(`- El Rey se comprometió (jornada ${c.acuerdos.turn}): ${a.t}${a.hecho ? ' (lo ha cumplido)' : ''}.`, `- The King committed (day ${c.acuerdos.turn}): ${a.t}${a.hecho ? ' (done)' : ''}.`));
+  }
+  // lo público: la aclamación y la Asamblea
+  const pub: string[] = [];
+  if (c.palabras) pub.push(L(`al ser aclamado dijo: «${corta(c.palabras, 200)}»${c.rasgo ? ` (lo llaman «${c.rasgo}»)` : ''}`, `when acclaimed he said: “${corta(c.palabras, 200)}”${c.rasgo ? ` (they call it “${c.rasgo}”)` : ''}`));
+  for (const x of (c.asambleas ?? []).slice(-2)) pub.push(L(`en la Asamblea de la jornada ${x.turn} dijo: «${corta(x.dice, 200)}»`, `at the Assembly on day ${x.turn} he said: “${corta(x.dice, 200)}”`));
+  if (!out.length && !pub.length) return '';
+  return [
+    out.length
+      ? L(
+          `RECUERDOS DE PALACIO (lo que viviste con el Rey en Roca Negra, en persona; pesan más que los rumores y que el hilo de la charla anterior). Sácalos tú, con tu carácter, cuando tenga sentido y al menos de vez en cuando aunque él no los mencione: agradece, reprocha lo prometido y no cumplido (eso SIEMPRE lo recuerdas y lo reclamas si viene a cuento), presume, guarda rencor, evoca un momento concreto:\n${out.join('\n')}`,
+          `PALACE MEMORIES (what you lived with the King on Black Rock, in person; they weigh more than rumours or the previous chat thread). Bring them up yourself, in character, when it makes sense and now and then even if he doesn't: thank him, reproach unkept promises (you ALWAYS remember and claim them when relevant), boast, hold a grudge, recall a concrete moment:\n${out.join('\n')}`,
+        )
+      : '',
+    pub.length ? L(`LO QUE TODO EL MUNDO SABE del Rey: ${pub.join('; ')}.`, `WHAT EVERYONE KNOWS about the King: ${pub.join('; ')}.`) : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+}

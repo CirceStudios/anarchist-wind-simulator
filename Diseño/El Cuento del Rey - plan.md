@@ -190,3 +190,17 @@ palacio (el castillo sobre el acantilado), trono, cuartel (la armería), gabinet
 embajadas, inteligencia, templo, comedor (el comedor popular de la catedral), duelos, desayuno y asamblea-viva.
 En el prólogo: el desayuno usa desayuno.jpg; la aclamación usa trono.jpg, por el estandarte «Ni dios, ni señor,
 ni rey»; el cierre usa palacio.jpg.
+
+**Recuerdos de palacio en la mesa de mando** (`recuerdosPalacio` en `galaxia/cuento.ts`):
+- Se inyectan desde `contextoRed` (`alma/red.ts`), así que llegan a todas las charlas con alma: Circe, la
+  Cogitadora, Vhorska, Morvax, los caudillos (en sus charlas y en sus iniciativas) y los dioses del Templo.
+- Cada personaje recuerda:
+  - las escenas de las salas en que estuvo: con quién, lo último que dijo el Rey, cómo acabó y quién ganó el duelo;
+  - sus visitas a palacio y las invitaciones que rechazó;
+  - lo que el Rey le prometió, sacado de los acuerdos, y si lo ha cumplido.
+- Todos saben lo público: lo que dijo el Rey al ser aclamado y en la Asamblea.
+- El prompt les pide sacarlos por su cuenta y reclamar siempre las promesas pendientes. En la prueba, Vhorska le
+  pidió al Rey el mundo prometido: «Lo juraste con vino negro en la mano».
+
+**Tutorial**: si el objetivo de un paso vive dentro de un panel o está tapado por un panel abierto, el foco ilumina
+el panel entero. Antes oscurecía justo el panel que estaba enseñando.
