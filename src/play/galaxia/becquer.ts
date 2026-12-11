@@ -3,7 +3,7 @@
 // (leyendas) y, sin decírselo casi nunca, escribe capítulo a capítulo las «Crónicas del Rey Anarquista», que
 // guarda en un cofre de ébano.
 // Salas (con DeepSeek, narradas en tiempo real, trozo a trozo):
-//  · Banquetes: el Rey invita a quien quiera; lo cuenta Gustavo, sentado a la mesa, en primera persona.
+//  · Banquetes: el Rey invita a quien quiera; se narra con narrador omnisciente (la cronista, si está, es un personaje más).
 //  · Jardín del Reino: un paseo con quien quieras; Gustavo camina con vosotros y lo cuenta.
 //  · Aposentos: Gustavo NO está. Lo cuenta una voz discreta; después el Rey puede contárselo a Gustavo en secreto,
 //    y él lo escribe y lo guarda en el cofre.
@@ -252,13 +252,13 @@ const OBRA_PIDE: Record<'rima' | 'leyenda' | 'capitulo', () => string> = {
     ),
   leyenda: () =>
     L(
-      'Escribe una LEYENDA nueva, como tus leyendas de Soria y Toledo pero en este universo: un cuento largo (1.200 a 1.800 palabras) narrado por ti, con un comienzo evocador, un misterio, lo sobrenatural acechando y un final que deje frío. Basada en los hechos que se te dan (no inventes victorias ni muertes que no estén). Primera línea: el título. Después, el cuento, en párrafos.',
-      'Write a new LEGEND, like your legends of Soria and Toledo but in this universe: a long tale (1,200 to 1,800 words) narrated by you, with an evocative opening, a mystery, the supernatural lurking and an ending that chills. Based on the facts given (invent no victories or deaths that are not there). First line: the title. Then the tale, in paragraphs.',
+      'Escribe una LEYENDA nueva, como tus leyendas de Soria y Toledo pero en este universo: un cuento largo (1.200 a 1.800 palabras) con narrador omnisciente en tercera persona (nunca «yo»), con un comienzo evocador, un misterio, lo sobrenatural acechando y un final que deje frío. Basada en los hechos que se te dan (no inventes victorias ni muertes que no estén). Primera línea: el título. Después, el cuento, en párrafos.',
+      'Write a new LEGEND, like your legends of Soria and Toledo but in this universe: a long tale (1,200 to 1,800 words) with an omniscient third-person narrator (never "I"), with an evocative opening, a mystery, the supernatural lurking and an ending that chills. Based on the facts given (invent no victories or deaths that are not there). First line: the title. Then the tale, in paragraphs.',
     ),
   capitulo: () =>
     L(
-      'Escribe el SIGUIENTE CAPÍTULO de tu novela secreta «Crónicas del Rey Anarquista» (800 a 1.300 palabras), en prosa de novela, narrador en tercera persona con tu voz y alguna intrusión tuya en primera («yo, que lo vi…»). Continúa donde quedó el capítulo anterior y cuenta lo que pasó desde entonces según los hechos dados; no inventes victorias ni muertes. Primera línea: «Capítulo N: título». Después, el capítulo.',
-      'Write the NEXT CHAPTER of your secret novel "Chronicles of the Anarchist King" (800 to 1,300 words), novel prose, third-person narrator in your voice with an occasional first-person intrusion ("I, who saw it…"). Continue where the previous chapter ended and tell what happened since, per the facts given; invent no victories or deaths. First line: "Chapter N: title". Then the chapter.',
+      'Escribe el SIGUIENTE CAPÍTULO de tu novela secreta «Crónicas del Rey Anarquista» (800 a 1.300 palabras), en prosa de novela, con narrador OMNISCIENTE en tercera persona que entra en la cabeza de cada personaje; nunca «yo»: si sales tú, eres un personaje más, en tercera persona. Continúa donde quedó el capítulo anterior y cuenta lo que pasó desde entonces según los hechos dados; no inventes victorias ni muertes. Primera línea: «Capítulo N: título». Después, el capítulo.',
+      'Write the NEXT CHAPTER of your secret novel "Chronicles of the Anarchist King" (800 to 1,300 words), novel prose, with an OMNISCIENT third-person narrator who enters every character’s head; never "I": if you appear, you are one more character, in third person. Continue where the previous chapter ended and tell what happened since, per the facts given; invent no victories or deaths. First line: "Chapter N: title". Then the chapter.',
     ),
 };
 const romano = (n: number) => {
@@ -339,23 +339,31 @@ export function abrirCofre(id: string): string | null {
 }
 
 // ───────── salas ─────────
-/** Quién narra y desde dónde, según esté Gustavo o no. */
+/** Cómo se llama la cronista dentro de sus propios relatos (en tercera persona). */
+const CRONISTA = () => L('la Dama del Recuerdo', 'the Lady of Remembrance');
+/** 📖 Todo lo narrable, con narrador OMNISCIENTE en tercera persona: la cronista escribe, pero nunca dice «yo». */
+export const OMNISCIENTE = () =>
+  L(
+    `NARRADOR OMNISCIENTE, SIEMPRE: cuenta en TERCERA PERSONA, como un narrador que lo ve todo y entra en la cabeza de cada personaje (lo que piensan, lo que callan, lo que sienten de verdad, lo que recuerdan). PROHIBIDA la primera persona del narrador: nada de «yo», «me», «mi», «nosotros» fuera de los diálogos. Aunque lo escribas tú, dentro del relato tú eres un personaje más: «${CRONISTA()}», en tercera persona. Solo los personajes dicen «yo», y solo dentro de su diálogo con guiones.`,
+    `OMNISCIENT NARRATOR, ALWAYS: tell it in the THIRD PERSON, as a narrator who sees everything and enters every character's head (what they think, what they keep silent, what they truly feel, what they remember). The narrator may NEVER use the first person: no "I", "me", "my", "we" outside dialogue. Even though you write it, inside the story you are just another character: "${CRONISTA()}", in third person. Only characters say "I", and only inside their dialogue.`,
+  );
+/** ¿Sale la cronista en la escena? (se narra igual, omnisciente). */
 const NARRADOR: Record<Presencia, () => string> = {
   presente: () =>
-    L(
-      'NARRADORA: tú, la Dama, ESTÁS en la escena: narra en primera persona, como testigo y partícipe (hablas, te miran, te afecta).',
-      'NARRATOR: you, the Lady, ARE in the scene: narrate in first person, as witness and participant (you speak, they look at you, it touches you).',
-    ),
+    `${OMNISCIENTE()}\n${L(
+      `${CRONISTA()} ESTÁ en la escena como un personaje más: habla, la miran, le afecta; se la narra en tercera persona como a los demás.`,
+      `${CRONISTA()} IS in the scene as one more character: she speaks, they look at her, it touches her; she is narrated in third person like everyone else.`,
+    )}`,
   ausente: () =>
-    L(
-      'NARRADORA: tú, la Dama, NO estás en la escena; lo sabes todo porque el Rey te lo cuenta después en confianza, y lo narras tú igualmente, con tu voz: en tercera persona, con alguna intrusión tuya («me contó el Rey que…», «yo no estaba, pero…»). Nadie te ve ni te habla.',
-      'NARRATOR: you, the Lady, are NOT in the scene; you know everything because the King tells you later in confidence, and you narrate it anyway, in your voice: third person with occasional intrusions ("the King told me that…", "I was not there, but…"). Nobody sees you or speaks to you.',
-    ),
+    `${OMNISCIENTE()}\n${L(
+      `${CRONISTA()} NO está en la escena: no aparece, nadie la ve ni le habla.`,
+      `${CRONISTA()} is NOT in the scene: she does not appear; nobody sees or speaks to her.`,
+    )}`,
   contexto: () =>
-    L(
-      'NARRADORA: tú, la Dama. Decide TÚ, según lo que tenga sentido, si estás en la escena (primera persona, partícipe), si llegas a mitad, si te vas, o si no estás y lo sabes porque el Rey te lo cuenta (tercera persona con intrusiones tuyas). Mantén la coherencia con los tramos anteriores.',
-      'NARRATOR: you, the Lady. YOU decide, as makes sense, whether you are in the scene (first person, participant), arrive midway, leave, or are absent and know it because the King tells you (third person with your intrusions). Stay consistent with earlier stretches.',
-    ),
+    `${OMNISCIENTE()}\n${L(
+      `Decide según tenga sentido si ${CRONISTA()} está en la escena, llega a mitad, se va o no aparece; si está, es un personaje más, en tercera persona. Coherencia con los tramos anteriores.`,
+      `Decide as makes sense whether ${CRONISTA()} is in the scene, arrives midway, leaves or does not appear; if present, she is one more character, in third person. Stay consistent with earlier stretches.`,
+    )}`,
 };
 export function nuevaEscena(kind: SalaKind, guests: Quien[], gus: Presencia = PRESENCIA_DEF[kind]): Escena | null {
   const g = gstate();
@@ -512,8 +520,8 @@ export async function contarAGustavo(id: string, extra: string, onChunk: (s: str
   if (!e0 || e0.kind !== 'aposentos' || e0.told) return null;
   const text = await streamText(
     `${persona()}\n${L(
-      'El Rey te cuenta en secreto, a la luz de una vela, lo que pasó anoche en sus aposentos (tú no estabas). Escribe lo que anotas en tu cuaderno para el cofre: primero dos o tres líneas de lo que le dices al Rey al oírlo; después una rima breve (8 a 16 versos) o una prosa poética corta sobre esa noche. Discreto: lo íntimo se insinúa. Primera línea: un título.',
-      'The King tells you in secret, by candlelight, what happened last night in his chambers (you were not there). Write what you note in your notebook for the chest: first two or three lines of what you tell the King on hearing it; then a short rhyme (8 to 16 lines) or a brief poetic prose about that night. Discreet: intimacy is only hinted. First line: a title.',
+      'El Rey te cuenta en secreto, a la luz de una vela, lo que pasó anoche en sus aposentos (tú no estabas). Escribe lo que anotas en tu cuaderno para el cofre: primero dos o tres líneas de lo que le dices al Rey al oírlo (eso sí, en tu voz); después una rima breve (8 a 16 versos) o una prosa poética corta sobre esa noche, esta con narrador omnisciente en tercera persona (nunca «yo»). Discreto: lo íntimo se insinúa. Primera línea: un título.',
+      'The King tells you in secret, by candlelight, what happened last night in his chambers (you were not there). Write what you note in your notebook for the chest: first two or three lines of what you tell the King on hearing it (those in your own voice); then a short rhyme (8 to 16 lines) or a brief poetic prose about that night, the prose with an omniscient third-person narrator (never "I"). Discreet: intimacy is only hinted. First line: a title.',
     )}`,
     {
       invitados: e0.guests.map((q) => nombreDe(g0, q)),
