@@ -4042,9 +4042,9 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
             data-tour="becquer"
             onClick={() => (setMenu(null), setBecquer(true))}
             className="whitespace-nowrap rounded-md px-2 py-1 text-[12px] font-bold uppercase tracking-wider text-amber-200 hover:bg-red-950/50"
-            title={L('Gustavo Adolfo Bécquer: charla, rimas y leyendas de tus gestas, su cofre, y las salas del palacio (banquetes, jardín, aposentos, duelos)', 'Gustavo Adolfo Bécquer: talk, rhymes and legends of your deeds, his chest, and the palace halls (banquets, garden, chambers, duels)')}
+            title={L('El Gran Cronista: charla, rimas y leyendas de tus gestas, su cofre, y las salas del palacio (banquetes, jardín, aposentos, duelos)', 'The Great Chronicler: talk, rhymes and legends of your deeds, his chest, and the palace halls (banquets, garden, chambers, duels)')}
           >
-            🪶 Bécquer
+            🪶 {L('Gran Cronista', 'Great Chronicler')}
           </button>
           <button
             data-tour="intel"

@@ -49,7 +49,7 @@ const Pluma = ({ text, live }: { text: string; live?: boolean }) => (
     {md(text)}
     {live && <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse bg-amber-300/80 align-middle" />}
     {!live && text.trim().length > 1 && (
-      <button onClick={() => leer(text)} title={L('Que lo lea Gustavo', 'Have Gustavo read it')} className="ml-1 align-middle font-sans text-[12px] opacity-40 hover:opacity-100 group-hover:opacity-80">
+      <button onClick={() => leer(text)} title={L('Que lo lea el Cronista', 'Have the Chronicler read it')} className="ml-1 align-middle font-sans text-[12px] opacity-40 hover:opacity-100 group-hover:opacity-80">
         🔊
       </button>
     )}
@@ -76,11 +76,11 @@ export default function BecquerPanel({ g, onClose, onNotes }: { g: GState; onClo
     <div className="fixed inset-0 z-[160] flex items-center justify-center bg-black/75 p-3" onClick={() => (hush(), onClose())}>
       <div data-tour="becquer-panel" className="flex h-[92vh] w-[min(1000px,100%)] flex-col rounded-xl border border-red-700/50 bg-[#0D0607] text-slate-100 shadow-2xl" onClick={(ev) => ev.stopPropagation()}>
         <div className="flex items-center gap-3 border-b border-white/10 px-4 py-2">
-          <Foto dir="retratos" k="becquer" sign="🪶" name="Gustavo Adolfo Bécquer" className="h-11 w-11" round />
+          <Foto dir="retratos" k="becquer" sign="🪶" name={L('El Gran Cronista', 'The Great Chronicler')} className="h-11 w-11" round />
           <div>
-            <div className="font-display text-lg font-bold uppercase tracking-widest text-red-300">Gustavo Adolfo Bécquer</div>
+            <div className="font-display text-lg font-bold uppercase tracking-widest text-red-300">{L('El Gran Cronista', 'The Great Chronicler')}</div>
             <div className="text-[11px] text-slate-400">
-              {L('Alma simulada · amigo del Rey · cronista', 'Simulated soul · the King’s friend · chronicler')} ·{' '}
+              {L('Alma simulada · poeta · amigo del Rey', 'Simulated soul · poet · the King’s friend')} ·{' '}
               <span style={{ color: a.color }}>
                 {a.e} {a.n}
               </span>
@@ -130,9 +130,8 @@ function Charla({ g, onChange }: { g: GState; onChange: () => void }) {
       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
         {!chat.length && (
           <div className="text-[13px] italic text-slate-400">
-            {L(
-              'Gustavo levanta la vista del cuaderno y sonríe a medias. «Amigo mío. Siéntate; las estrellas pueden esperar un rato.»',
-              'Gustavo looks up from his notebook with half a smile. "My friend. Sit; the stars can wait a while."',
+            {L('El Cronista levanta la vista del cuaderno y sonríe a medias. «Amigo mío. Siéntate; las estrellas pueden esperar un rato.»',
+              'The Chronicler looks up from his notebook with half a smile. "My friend. Sit; the stars can wait a while."',
             )}
           </div>
         )}
@@ -141,7 +140,7 @@ function Charla({ g, onChange }: { g: GState; onChange: () => void }) {
             {m.who === 'el' ? (
               <>
                 <div className="text-[10px] uppercase tracking-wider text-amber-300/70">
-                  🪶 Gustavo {m.tono && m.tono !== 'neutral' ? `· ${TONO_INFO[m.tono].e} ${TONO_INFO[m.tono].n()}` : ''}
+                  🪶 {L('El Cronista', 'The Chronicler')} {m.tono && m.tono !== 'neutral' ? `· ${TONO_INFO[m.tono].e} ${TONO_INFO[m.tono].n()}` : ''}
                 </div>
                 <Pluma text={m.text} />
               </>
@@ -150,7 +149,7 @@ function Charla({ g, onChange }: { g: GState; onChange: () => void }) {
             )}
           </div>
         ))}
-        {busy && <div className="text-[12px] italic text-amber-300/70">{L('Gustavo moja la pluma…', 'Gustavo dips his pen…')}</div>}
+        {busy && <div className="text-[12px] italic text-amber-300/70">{L('El Cronista moja la pluma…', 'The Chronicler dips his pen…')}</div>}
         <div ref={end} />
       </div>
       <div className="mt-2 flex gap-1">
@@ -158,7 +157,7 @@ function Charla({ g, onChange }: { g: GState; onChange: () => void }) {
           value={txt}
           onChange={(e) => setTxt(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && void send()}
-          placeholder={L('Habla con Gustavo…', 'Talk to Gustavo…')}
+          placeholder={L('Habla con el Cronista…', 'Talk to the Chronicler…')}
           className="flex-1 rounded border border-white/15 bg-black/60 px-2 py-1 text-[13px]"
         />
         <button onClick={() => void send()} disabled={busy || !txt.trim()} className="rounded bg-red-800 px-3 text-[13px] font-bold disabled:opacity-40">
@@ -190,9 +189,8 @@ function Encargos({ g, onChange }: { g: GState; onChange: () => void }) {
   return (
     <div className="flex h-full flex-col gap-2 p-3">
       <div className="text-[12px] text-slate-400">
-        {L(
-          'Pídele a Gustavo que cante tus gestas. Si no le das tema, elige él entre lo que ha pasado estos últimos turnos.',
-          'Ask Gustavo to sing your deeds. Without a theme, he picks from what happened these last turns.',
+        {L('Pídele al Cronista que cante tus gestas. Si no le das tema, elige él entre lo que ha pasado estos últimos turnos.',
+          'Ask the Chronicler to sing your deeds. Without a theme, he picks from what happened these last turns.',
         )}
       </div>
       <input
@@ -228,9 +226,8 @@ function Cofre({ g, onChange }: { g: GState; onChange: () => void }) {
     <div className="flex h-full gap-3 p-3">
       <div className="w-[300px] shrink-0 space-y-1 overflow-y-auto pr-1">
         <div className="text-[11px] text-slate-400">
-          {L(
-            'Lo que Gustavo ha escrito. Las Crónicas y los secretos de alcoba los guarda bajo llave: casi nunca los enseña.',
-            'What Gustavo has written. The Chronicles and bedchamber secrets stay locked: he almost never shows them.',
+          {L('Lo que el Cronista ha escrito. Las Crónicas y los secretos de alcoba los guarda bajo llave: casi nunca los enseña.',
+            'What the Chronicler has written. The Chronicles and bedchamber secrets stay locked: he almost never shows them.',
           )}
         </div>
         {!list.length && <div className="text-[12px] italic text-slate-500">{L('El cofre está vacío… por ahora.', 'The chest is empty… for now.')}</div>}
@@ -255,7 +252,7 @@ function Cofre({ g, onChange }: { g: GState; onChange: () => void }) {
           <div className="space-y-2 text-[13px]">
             <div className="font-display text-[16px] font-bold text-amber-200">🔒 {o.title}</div>
             <div className="italic text-slate-400">
-              {L('Un legajo atado con cinta negra, sellado con lacre. Gustavo lo mira de reojo.', 'A bundle tied with black ribbon, sealed with wax. Gustavo eyes it sideways.')}
+              {L('Un legajo atado con cinta negra, sellado con lacre. El Cronista lo mira de reojo.', 'A bundle tied with black ribbon, sealed with wax. The Chronicler eyes it sideways.')}
             </div>
             <button
               onClick={() => {
@@ -343,14 +340,13 @@ function Sala({ g, kind, onNotes, onChange }: { g: GState; kind: SalaKind; onNot
   };
   const stages = info.stages();
   const intro: Record<SalaKind, () => string> = {
-    banquete: () => L('Invita a quien quieras a tu mesa. Gustavo se sienta en un extremo, con su cuaderno junto al plato, y lo cuenta todo.', 'Invite whoever you like to your table. Gustavo sits at one end, notebook by his plate, and tells it all.'),
-    jardin: () => L('Un paseo por el Jardín del Reino con quien quieras. Gustavo camina unos pasos detrás y lo cuenta.', 'A walk through the Garden of the Realm with whoever you like. Gustavo walks a few steps behind and tells it.'),
+    banquete: () => L('Invita a quien quieras a tu mesa. El Cronista se sienta en un extremo, con su cuaderno junto al plato, y lo cuenta todo.', 'Invite whoever you like to your table. The Chronicler sits at one end, notebook by his plate, and tells it all.'),
+    jardin: () => L('Un paseo por el Jardín del Reino con quien quieras. El Cronista camina unos pasos detrás y lo cuenta.', 'A walk through the Garden of the Realm with whoever you like. The Chronicler walks a few steps behind and tells it.'),
     duelo: () =>
-      L(
-        'Reta a quien quieras (uno cada vez): Grakkuz, el Comandante, Vhorska, Circe… Suele ser amistoso. Describe tu movimiento en cada asalto; Gustavo hace de juez y lo cuenta. Lo ingenioso funciona; lo absurdo, no. Escribe «me rindo» para rendirte.',
-        'Challenge whoever you like (one at a time): Grakkuz, the Commander, Vhorska, Circe… Usually friendly. Describe your move each round; Gustavo judges and tells it. Cleverness works; nonsense does not. Type “I yield” to surrender.',
+      L('Reta a quien quieras (uno cada vez): Grakkuz, el Comandante, Vhorska, Circe… Suele ser amistoso. Describe tu movimiento en cada asalto; el Cronista hace de juez y lo cuenta. Lo ingenioso funciona; lo absurdo, no. Escribe «me rindo» para rendirte.',
+        'Challenge whoever you like (one at a time): Grakkuz, the Commander, Vhorska, Circe… Usually friendly. Describe your move each round; the Chronicler judges and tells it. Cleverness works; nonsense does not. Type “I yield” to surrender.',
       ),
-    aposentos: () => L('Tus aposentos, de noche, con quien quieras. Gustavo no está: lo cuenta la vela. Después, si quieres, se lo cuentas a él en secreto.', 'Your chambers, at night, with whoever you like. Gustavo is not there: the candle tells it. Afterwards, if you wish, you tell him in secret.'),
+    aposentos: () => L('Tus aposentos, de noche, con quien quieras. El Cronista no está: lo cuenta la vela. Después, si quieres, se lo cuentas a él en secreto.', 'Your chambers, at night, with whoever you like. The Chronicler is not there: the candle tells it. Afterwards, if you wish, you tell him in secret.'),
   };
   if (!e)
     return (
@@ -375,7 +371,7 @@ function Sala({ g, kind, onNotes, onChange }: { g: GState; kind: SalaKind; onNot
           })}
         </div>
         <div className="flex flex-wrap items-center gap-1 text-[12px]">
-          <span className="text-slate-400">🪶 Gustavo:</span>
+          <span className="text-slate-400">🪶 {L('El Cronista', 'The Chronicler')}:</span>
           {(
             [
               ['presente', L('está presente', 'is present'), L('Narra en primera persona, sentado entre vosotros.', 'Narrates in first person, among you.')],
@@ -397,7 +393,7 @@ function Sala({ g, kind, onNotes, onChange }: { g: GState; kind: SalaKind; onNot
             {pasadas.slice(0, 8).map((x) => (
               <button key={x.id} onClick={() => (setId(x.id), setAfter(null))} className="block w-full rounded border border-white/10 px-2 py-1 text-left text-[12px] hover:bg-white/5">
                 T{x.turn} · {x.guests.map((q) => nombreDe(gg, q)).join(', ')}
-                {x.kind === 'aposentos' && x.told ? ` · ${L('contado a Gustavo', 'told to Gustavo')}` : ''}
+                {x.kind === 'aposentos' && x.told ? ` · ${L('contado al Cronista', 'told to the Chronicler')}` : ''}
               </button>
             ))}
           </div>
@@ -446,7 +442,7 @@ function Sala({ g, kind, onNotes, onChange }: { g: GState; kind: SalaKind; onNot
           ),
         )}
         {live && <Pluma text={live} live={busy} />}
-        {busy && !live && <div className="text-[12px] italic text-amber-300/70">{kind === 'aposentos' ? L('La vela chisporrotea…', 'The candle sputters…') : L('Gustavo moja la pluma…', 'Gustavo dips his pen…')}</div>}
+        {busy && !live && <div className="text-[12px] italic text-amber-300/70">{kind === 'aposentos' ? L('La vela chisporrotea…', 'The candle sputters…') : L('El Cronista moja la pluma…', 'The Chronicler dips his pen…')}</div>}
         {after && (
           <div className="rounded border border-amber-700/40 bg-amber-950/20 p-3">
             <div className="mb-1 font-display font-bold text-amber-200">
@@ -486,7 +482,7 @@ function Sala({ g, kind, onNotes, onChange }: { g: GState; kind: SalaKind; onNot
               className="flex-1 rounded border border-white/15 bg-black/60 px-2 py-1 text-[13px]"
             />
             <button disabled={busy} onClick={() => void tell()} className="rounded border border-amber-700/60 bg-amber-950/40 px-3 text-[12px] font-bold text-amber-100 hover:bg-amber-900/50 disabled:opacity-40">
-              🤫 {L('Contárselo a Gustavo en secreto', 'Tell Gustavo in secret')}
+              🤫 {L('Contárselo al Cronista en secreto', 'Tell the Chronicler in secret')}
             </button>
           </div>
         )
