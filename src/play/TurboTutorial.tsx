@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { L, useLang } from '../i18n';
 import { hush, prefetch, setVoiceEnabled, speak, speaking, voiceAvailable, type VoiceRole } from './voice';
-import { cuento } from './Prologo';
+import { cuento } from './galaxia/cuento';
 import Foto from './Foto';
 import { galaxy, gstate, type GState } from './galaxia/estado';
 import { eco } from './galaxia/economia';

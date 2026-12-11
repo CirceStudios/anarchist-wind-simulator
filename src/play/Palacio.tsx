@@ -1,6 +1,7 @@
 // 🏰 EL PALACIO DE ROCA NEGRA: la partida se juega como un cuento. Se empieza aquí, no en el mapa. El Rey recorre
 // las estancias y parlamenta con los personajes; cuando ha decidido, baja a la mesa de mando (el mapa galáctico).
 // Cada estancia busca su ilustración en public/estancias/<clave>.jpg; si aún no hay, se ve su emoji y «📷».
+import { useEffect, useRef, useState } from 'react';
 import { L, useLang } from '../i18n';
 import Foto, { useFoto } from './Foto';
 import type { GState } from './galaxia/estado';
@@ -8,6 +9,10 @@ import { pol } from './galaxia/politica';
 import { dip } from './galaxia/diplomacia';
 import { audience } from './galaxia/hitos';
 import { circeMood } from './consejo';
+import { QUIENES, type Quien } from './alma/red';
+import { nombreDe } from './galaxia/becquer';
+import { alcanzable, amanecer, caraDe, cuento, despedir, enCamino, enPalacio, ganas, invitadoHoy, invitar, parlamentado, presentes, type Invitacion } from './galaxia/cuento';
+import { hush, speak, type VoiceRole } from './voice';
 
 export type Estancia = 'asamblea' | 'trono' | 'cuartel' | 'gabinete' | 'biblioteca' | 'comedor' | 'jardin' | 'aposentos' | 'duelos' | 'embajadas' | 'templo' | 'inteligencia';
 
@@ -27,7 +32,7 @@ export const ESTANCIAS: Info[] = [
   { k: 'cuartel', sign: '🜏', name: () => L('Cuartel de la Legión', 'Legion Quarters'), who: () => L('Circe, tu hija y lugarteniente', 'Circe, your daughter and lieutenant'), caras: ['circe'] },
   { k: 'gabinete', sign: '⚙', name: () => L('Gabinete de la Cogitadora', 'Cogitator’s Cabinet'), who: () => L('La Cogitadora: consejo, lecciones e informe', 'The Cogitator: advice, lessons and report'), caras: ['cogitadora'] },
   { k: 'biblioteca', sign: '🪶', name: () => L('Biblioteca', 'Library'), who: () => L('La Dama: rimas, leyendas y su cofre', 'The Lady: rhymes, legends and her chest'), caras: ['dama'] },
-  { k: 'embajadas', sign: '📡', name: () => L('Sala de Embajadas', 'Embassy Hall'), who: () => L('Caudillos, la Llama Negra y el enclave pirata', 'Warlords, the Black Flame and the pirate enclave'), caras: ['imperio', 'tau', 'orkos'] },
+  { k: 'embajadas', sign: '📡', name: () => L('Sala de Embajadas', 'Embassy Hall'), who: () => L('Caudillos, la Llama Negra y el enclave pirata', 'Warlords, the Black Flame and the pirate enclave'), caras: ['llama', 'imperio', 'tau', 'orkos'] },
   { k: 'inteligencia', sign: '🕵', name: () => L('Sala de Inteligencia', 'Intelligence Room'), who: () => L('Espías y Mando Central', 'Spies and Central Command'), caras: [] },
   { k: 'templo', sign: '🕯', name: () => L('Templo', 'Temple'), who: () => L('Los Dioses del Caos, cuando se manifiestan', 'The Chaos Gods, when they manifest'), caras: [] },
   { k: 'comedor', sign: '🍷', name: () => L('Comedor', 'Banquet Hall'), who: () => L('Un banquete con quien invites', 'A banquet with whoever you invite'), caras: [] },
@@ -85,11 +90,136 @@ function Tarjeta({ e, aviso, cerrada, onGo }: { e: Info; aviso?: string; cerrada
   );
 }
 
-export default function Palacio({ g, onGo, onMesa, onPrologo }: { g: GState; onGo: (k: Estancia) => void; onMesa: () => void; onPrologo: () => void }) {
+type SalaK = 'banquete' | 'jardin' | 'aposentos' | 'duelo';
+
+/** ✉ Invitar a palacio: a quien se le pueda escribir; viene si quiere. */
+function Invitar({ g, onDone }: { g: GState; onDone: () => void }) {
+  const [q, setQ] = useState<Quien | null>(null);
+  const [nota, setNota] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [resp, setResp] = useState<Invitacion | null>(null);
+  const lista = QUIENES.filter((x) => alcanzable(g, x));
+  const humor = (x: Quien) => {
+    const v = ganas(g, x);
+    return v >= 70 ? L('te tiene ganas', 'eager to see you') : v >= 40 ? L('vendría', 'would come') : v >= 25 ? L('dudaría', 'hesitant') : L('no quiere verte', 'wants nothing of you');
+  };
+  const enviar = async () => {
+    if (!q || busy) return;
+    setBusy(true);
+    const r = await invitar(g, q, nota).finally(() => setBusy(false));
+    setResp(r);
+    speak(r.texto, VOZ[r.q] ?? 'becquer');
+  };
+  return (
+    <div className="rounded-xl border border-red-900/60 bg-black/80 p-4">
+      <div className="mb-2 font-display text-[14px] font-bold uppercase tracking-widest text-red-300">✉ {L('Invitar a palacio', 'Invite to the palace')}</div>
+      {resp ? (
+        <div className="space-y-2">
+          <div className="flex items-start gap-3">
+            <Foto dir="retratos" k={caraDe(resp.q)} sign="✉" name={nombreDe(g, resp.q)} className="h-14 w-14 shrink-0" round label={false} />
+            <div>
+              <div className={`text-[12px] font-bold uppercase tracking-wider ${resp.acepta ? 'text-emerald-300' : 'text-red-400'}`}>
+                {nombreDe(g, resp.q)} · {resp.acepta ? L('acepta: llega mañana', 'accepts: arrives tomorrow') : L('declina', 'declines')}
+              </div>
+              <p className="mt-1 whitespace-pre-line font-serif text-[15px] italic text-slate-200">{resp.texto}</p>
+            </div>
+          </div>
+          <div className="flex justify-end gap-2">
+            <button onClick={() => (setResp(null), setQ(null), setNota(''))} className="rounded border border-white/20 px-3 py-1 text-[12px] hover:bg-white/10">
+              {L('Invitar a otro', 'Invite someone else')}
+            </button>
+            <button onClick={onDone} className="rounded bg-red-800 px-3 py-1 text-[12px] font-bold hover:bg-red-700">
+              {L('Cerrar', 'Close')}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          <div className="flex flex-wrap gap-1.5">
+            {lista.map((x) => {
+              const ya = enPalacio(g, x) || enCamino(g, x);
+              const hoy = invitadoHoy(g, x);
+              return (
+                <button
+                  key={x}
+                  disabled={ya || hoy}
+                  onClick={() => setQ(x)}
+                  title={ya ? L('Ya está en palacio o de camino', 'Already here or on the way') : hoy ? L('Ya le invitaste hoy', 'Already invited today') : humor(x)}
+                  className={`flex items-center gap-1.5 rounded-full border py-0.5 pl-0.5 pr-2.5 text-[12px] disabled:opacity-35 ${q === x ? 'border-red-500 bg-red-900/50' : 'border-white/15 hover:bg-white/5'}`}
+                >
+                  <Foto dir="retratos" k={caraDe(x)} sign="·" name={nombreDe(g, x)} className="h-6 w-6" round label={false} />
+                  {nombreDe(g, x)}
+                  {!ya && !hoy && <span className="text-[10px] text-slate-500">· {humor(x)}</span>}
+                </button>
+              );
+            })}
+          </div>
+          {q && (
+            <>
+              <textarea
+                rows={2}
+                value={nota}
+                onChange={(e) => setNota(e.target.value)}
+                placeholder={L(`Unas líneas para ${nombreDe(g, q)} (opcional; una buena carta convence a los dudosos)`, `A few lines for ${nombreDe(g, q)} (optional; a good letter sways the hesitant)`)}
+                className="w-full rounded border border-red-900/60 bg-black p-2 text-[14px] outline-none focus:border-red-500"
+              />
+              <div className="flex justify-end gap-2">
+                <button onClick={onDone} className="rounded border border-white/20 px-3 py-1 text-[12px] hover:bg-white/10">
+                  {L('Cancelar', 'Cancel')}
+                </button>
+                <button onClick={() => void enviar()} disabled={busy} className="rounded bg-red-800 px-4 py-1 text-[13px] font-bold hover:bg-red-700 disabled:opacity-50">
+                  {busy ? L('El mensajero vuela…', 'The messenger flies…') : L('Enviar la invitación ✉', 'Send the invitation ✉')}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const VOZ: Partial<Record<Quien, VoiceRole>> = { vhorska: 'vhorska', morvax: 'morvax', imperio: 'bombast', tau: 'austral', orkos: 'grakkuz', circe: 'circe', cogitadora: 'cogitador', khorne: 'khorne', tzeentch: 'tzeentch', nurgle: 'nurgle', slaanesh: 'slaanesh' };
+
+export default function Palacio({
+  g,
+  noche,
+  onGo,
+  onSala,
+  onMesa,
+  onPrologo,
+}: {
+  g: GState;
+  noche: string[];
+  onGo: (k: Estancia) => void;
+  onSala: (k: SalaK, q: Quien) => void;
+  onMesa: () => void;
+  onPrologo: () => void;
+}) {
   useLang();
   const fondo = useFoto('estancias', 'palacio', [`${import.meta.env.BASE_URL}art/trono_anarquista.jpg`]);
   const av = avisos(g);
   const templo = audience(g) ? undefined : L('Cerrado: los dioses solo se manifiestan tras una gran gesta', 'Closed: the gods only manifest after a great deed');
+  // 🌅 el amanecer de la jornada (una vez por turno), leído por la cronista
+  const [alba] = useState(() => {
+    const c = cuento(g);
+    const nuevo = c.alba?.turn !== g.turn || !c.alba.visto;
+    const l = amanecer(g, Object.entries(av).map(([k, v]) => `${ESTANCIAS.find((e) => e.k === k)?.name()}: ${v}`), noche);
+    return nuevo ? l : null;
+  });
+  const [verAlba, setVerAlba] = useState(!!alba);
+  const leida = useRef(false);
+  useEffect(() => {
+    const c = cuento(g);
+    if (c.alba) c.alba.visto = true;
+    if (alba && !leida.current) (leida.current = true), speak(alba.join(' '), 'becquer');
+  }, [alba, g]);
+  const [inv, setInv] = useState(false);
+  const [cuad, setCuad] = useState(false);
+  const [, bump] = useState(0);
+  const hs = presentes(g);
+  const libre = parlamentado(g);
+  const cuaderno = [...(cuento(g).cuaderno ?? [])].reverse().slice(0, 60);
   return (
     <div className="fixed inset-0 z-[124] flex flex-col bg-black text-slate-100">
       {fondo && <div className="absolute inset-0 bg-cover bg-center opacity-25" style={{ backgroundImage: `url(${fondo})` }} />}
@@ -100,8 +230,12 @@ export default function Palacio({ g, onGo, onMesa, onPrologo }: { g: GState; onG
           <div className="font-display text-2xl font-bold uppercase tracking-[0.25em] text-red-300">{L('Palacio de Roca Negra', 'Black Rock Palace')}</div>
           <div className="text-[13px] text-slate-400">
             {L(`Jornada ${g.turn} · el Rey Anarquista recorre su palacio. Antes de mandar, se parlamenta.`, `Day ${g.turn} · the Anarchist King walks his palace. Before commanding, one parleys.`)}
+            {cuento(g).rasgo && <span className="ml-2 italic text-red-300/80">«{cuento(g).rasgo}»</span>}
           </div>
         </div>
+        <button onClick={() => setCuad(!cuad)} className={`rounded-lg border px-3 py-2 text-[13px] hover:bg-red-950/60 ${cuad ? 'border-red-500 text-red-100' : 'border-red-900/70 text-red-200'}`}>
+          📓 {L('Cuaderno', 'Notebook')}
+        </button>
         <button
           onClick={onPrologo}
           className="rounded-lg border border-red-900/70 px-3 py-2 text-[13px] text-red-200 hover:bg-red-950/60"
@@ -111,18 +245,95 @@ export default function Palacio({ g, onGo, onMesa, onPrologo }: { g: GState; onG
         </button>
         <button
           onClick={onMesa}
-          className="rounded-lg border-2 border-red-600 bg-red-950/70 px-5 py-3 font-display text-[15px] font-bold uppercase tracking-widest text-red-100 shadow-[0_0_20px_rgba(220,38,38,0.35)] hover:bg-red-800"
-          title={L('Bajar a la mesa de mando: el mapa galáctico, donde se dan las órdenes', 'Go down to the command table: the galactic map, where orders are given')}
+          disabled={!libre}
+          className="rounded-lg border-2 border-red-600 bg-red-950/70 px-5 py-3 font-display text-[15px] font-bold uppercase tracking-widest text-red-100 shadow-[0_0_20px_rgba(220,38,38,0.35)] hover:bg-red-800 disabled:cursor-not-allowed disabled:border-white/15 disabled:bg-black/60 disabled:text-slate-500 disabled:shadow-none"
+          title={libre ? L('Bajar a la mesa de mando: el mapa galáctico, donde se dan las órdenes', 'Go down to the command table: the galactic map, where orders are given') : L('Antes de mandar, parlamenta con alguien en alguna estancia', 'Before commanding, parley with someone in one of the rooms')}
         >
           🗺 {L('Mesa de mando', 'Command table')}
+          {!libre && <div className="text-[10px] normal-case tracking-normal">{L('antes, habla con alguien', 'first, talk to someone')}</div>}
         </button>
       </header>
-      <div className="relative min-h-0 flex-1 overflow-y-auto p-6">
-        <div className="mx-auto grid max-w-[1500px] grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
-          {ESTANCIAS.map((e) => (
-            <Tarjeta key={e.k} e={e} aviso={av[e.k]} cerrada={e.k === 'templo' ? templo : undefined} onGo={() => onGo(e.k)} />
-          ))}
+      <div className="relative flex min-h-0 flex-1">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-6">
+          {verAlba && alba && (
+            <div className="mx-auto max-w-[1500px] rounded-xl border border-amber-800/50 bg-gradient-to-r from-amber-950/50 to-black/70 p-4">
+              <div className="mb-1 flex items-center justify-between">
+                <span className="font-display text-[13px] font-bold uppercase tracking-widest text-amber-300">🌅 {L('Amanece', 'Dawn')}</span>
+                <button onClick={() => (hush(), setVerAlba(false))} className="text-[12px] text-slate-400 hover:text-white">
+                  ✕
+                </button>
+              </div>
+              <div className="space-y-1 font-serif text-[16px] leading-relaxed text-slate-200">
+                {alba.map((l, i) => (
+                  <p key={i}>{l}</p>
+                ))}
+              </div>
+            </div>
+          )}
+          {/* 🛎 los huéspedes: van y vienen si se les invita y si quieren */}
+          <div className="mx-auto flex max-w-[1500px] flex-wrap items-center gap-3 rounded-xl border border-red-900/50 bg-black/60 px-4 py-3">
+            <span className="font-display text-[13px] font-bold uppercase tracking-widest text-red-300">🛎 {L('Huéspedes', 'Guests')}</span>
+            {hs.length === 0 && <span className="text-[13px] text-slate-500">{L('Hoy no hay nadie de fuera en palacio.', 'No outsiders in the palace today.')}</span>}
+            {hs.map((h) => (
+              <div key={h.q} className="flex items-center gap-2 rounded-full border border-red-800/60 bg-red-950/30 py-1 pl-1 pr-2">
+                <Foto dir="retratos" k={caraDe(h.q)} sign="·" name={nombreDe(g, h.q)} className="h-9 w-9" round label={false} />
+                <div className="leading-tight">
+                  <div className="text-[13px] font-bold text-red-100">{nombreDe(g, h.q)}</div>
+                  <div className="text-[10px] text-slate-400">
+                    {h.por === 'propia' ? L('vino por su cuenta', 'came uninvited') : L('invitado', 'guest')} · {L(`hasta la jornada ${h.hasta}`, `until day ${h.hasta}`)}
+                  </div>
+                </div>
+                {(
+                  [
+                    ['banquete', '🍷', L('Sentarle a la mesa', 'Seat them at the table')],
+                    ['jardin', '🌿', L('Pasear juntos por el jardín', 'Walk the garden together')],
+                    ['aposentos', '🕯', L('A los aposentos', 'To the chambers')],
+                    ['duelo', '⚔', L('Retar a duelo', 'Challenge to a duel')],
+                  ] as [SalaK, string, string][]
+                ).map(([k, s, t]) => (
+                  <button key={k} title={t} onClick={() => onSala(k, h.q)} className="rounded-full px-1 text-[15px] hover:bg-white/10">
+                    {s}
+                  </button>
+                ))}
+                <button title={L('Despedir', 'Bid farewell')} onClick={() => (despedir(g, h.q), bump((x) => x + 1))} className="rounded-full px-1 text-[13px] text-slate-500 hover:bg-white/10 hover:text-white">
+                  👋
+                </button>
+              </div>
+            ))}
+            {(cuento(g).huespedes ?? [])
+              .filter((h) => h.desde > g.turn)
+              .map((h) => (
+                <span key={h.q} className="text-[12px] italic text-slate-400">
+                  {L(`${nombreDe(g, h.q)} llega mañana`, `${nombreDe(g, h.q)} arrives tomorrow`)}
+                </span>
+              ))}
+            <button onClick={() => setInv(!inv)} className="ml-auto rounded-lg border border-red-700 px-3 py-1 text-[13px] font-bold text-red-100 hover:bg-red-900/60">
+              ✉ {L('Invitar a palacio', 'Invite to the palace')}
+            </button>
+          </div>
+          {inv && (
+            <div className="mx-auto max-w-[1500px]">
+              <Invitar g={g} onDone={() => (setInv(false), bump((x) => x + 1))} />
+            </div>
+          )}
+          <div className="mx-auto grid max-w-[1500px] grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
+            {ESTANCIAS.map((e) => (
+              <Tarjeta key={e.k} e={e} aviso={av[e.k]} cerrada={e.k === 'templo' ? templo : undefined} onGo={() => onGo(e.k)} />
+            ))}
+          </div>
         </div>
+        {cuad && (
+          <aside className="w-[340px] shrink-0 overflow-y-auto border-l border-red-900/60 bg-black/85 p-4">
+            <div className="mb-2 font-display text-[14px] font-bold uppercase tracking-widest text-red-300">📓 {L('Cuaderno del Rey', 'The King’s notebook')}</div>
+            {cuaderno.length === 0 && <div className="text-[13px] text-slate-500">{L('Aún no hay nada apuntado.', 'Nothing written yet.')}</div>}
+            {cuaderno.map((x, i) => (
+              <div key={i} className="border-b border-white/5 py-1 text-[13px] text-slate-300">
+                <span className="mr-1 font-mono text-[11px] text-red-400">J{x.turn}</span>
+                {x.text}
+              </div>
+            ))}
+          </aside>
+        )}
       </div>
     </div>
   );

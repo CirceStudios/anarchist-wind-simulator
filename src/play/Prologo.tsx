@@ -8,15 +8,8 @@ import { useFoto } from './Foto';
 import { gstate, save, type GState } from './galaxia/estado';
 import { pol } from './galaxia/politica';
 import { CRONISTA, OMNISCIENTE } from './galaxia/becquer';
+import { cuento } from './galaxia/cuento';
 import { hush, prefetch, speak, speaking } from './voice';
-
-/** Lo que el cuento recuerda del prólogo (en la partida). */
-export interface CuentoSt {
-  prologo?: number; // turno en que se jugó
-  rasgo?: string; // el primer rasgo del reinado
-  palabras?: string; // lo que dijo el Rey a la Asamblea
-}
-export const cuento = (g: GState) => ((g as GState & { cuento?: CuentoSt }).cuento ??= {});
 
 const Cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** Quiénes son, para el narrador. */
@@ -187,6 +180,7 @@ export default function Prologo({ onDone }: { onDone: () => void }) {
         c.palabras = txt.trim().slice(0, 400);
       }
       c.prologo ??= g.turn;
+      c.hablado = g.turn; // la Asamblea cuenta como haber parlamentado
       save();
     }
     setExtra(r?.texto ?? L('La sala contesta con un rumor que crece hasta hacerse rugido. Nadie sabrá después repetir las palabras exactas del Rey, pero todos recordarán cómo sonaron.', 'The hall answers with a murmur that swells into a roar. No one will later recall the King’s exact words, but all will remember how they sounded.'));

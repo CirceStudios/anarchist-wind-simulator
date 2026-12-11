@@ -28,6 +28,7 @@ import {
 } from './galaxia/becquer';
 import { gstate, type GState } from './galaxia/estado';
 import type { Quien } from './alma/red';
+import { enPalacio } from './galaxia/cuento';
 
 export type Tab = 'charla' | 'obras' | 'cofre' | SalaKind;
 const KIND_NAME: Record<Obra['kind'], () => string> = {
@@ -58,7 +59,7 @@ const Pluma = ({ text, live }: { text: string; live?: boolean }) => (
   </div>
 );
 
-export default function BecquerPanel({ g, onClose, onNotes, tab0 = 'charla' }: { g: GState; onClose: () => void; onNotes: (n: string[]) => void; tab0?: Tab }) {
+export default function BecquerPanel({ g, onClose, onNotes, tab0 = 'charla', pick0 }: { g: GState; onClose: () => void; onNotes: (n: string[]) => void; tab0?: Tab; pick0?: Quien }) {
   useLang();
   const [tab, setTab] = useState<Tab>(tab0);
   const [, bump] = useState(0);
@@ -103,7 +104,7 @@ export default function BecquerPanel({ g, onClose, onNotes, tab0 = 'charla' }: {
           {tab === 'charla' && <Charla g={g} onChange={refresh} />}
           {tab === 'obras' && <Encargos g={g} onChange={refresh} />}
           {tab === 'cofre' && <Cofre g={g} onChange={refresh} />}
-          {(tab === 'banquete' || tab === 'jardin' || tab === 'aposentos' || tab === 'duelo') && <Sala key={tab} g={g} kind={tab} onNotes={onNotes} onChange={refresh} />}
+          {(tab === 'banquete' || tab === 'jardin' || tab === 'aposentos' || tab === 'duelo') && <Sala key={tab} g={g} kind={tab} pick0={tab === tab0 ? pick0 : undefined} onNotes={onNotes} onChange={refresh} />}
         </div>
       </div>
     </div>
@@ -281,13 +282,13 @@ function Cofre({ g, onChange }: { g: GState; onChange: () => void }) {
   );
 }
 
-function Sala({ g, kind, onNotes, onChange }: { g: GState; kind: SalaKind; onNotes: (n: string[]) => void; onChange: () => void }) {
+function Sala({ g, kind, pick0, onNotes, onChange }: { g: GState; kind: SalaKind; pick0?: Quien; onNotes: (n: string[]) => void; onChange: () => void }) {
   const info = SALA_INFO[kind];
   const img = useFoto('estancias', kind === 'banquete' ? 'comedor' : kind === 'duelo' ? 'duelos' : kind);
   const gg = gstate() ?? g;
   const open = [...bq(gg).escenas].reverse().find((e) => e.kind === kind && !e.done);
   const [id, setId] = useState<string | null>(open?.id ?? null);
-  const [pick, setPick] = useState<Quien[]>([]);
+  const [pick, setPick] = useState<Quien[]>(pick0 ? [pick0] : []);
   const [gus, setGus] = useState<Presencia>(PRESENCIA_DEF[kind]);
   const [rey, setRey] = useState('');
   const [live, setLive] = useState('');
@@ -363,11 +364,15 @@ function Sala({ g, kind, onNotes, onChange }: { g: GState; kind: SalaKind; onNot
         <div className="flex flex-wrap gap-1">
           {invitables().map((q) => {
             const on = pick.includes(q);
+            // 🛎 solo se sienta quien está en palacio (vive aquí o es huésped); a los demás, se les invita desde el palacio
+            const fuera = !enPalacio(gg, q);
             return (
               <button
                 key={q}
+                disabled={fuera && !on}
+                title={fuera ? L('No está en palacio: invítale desde el palacio (✉) y, si quiere, vendrá.', 'Not in the palace: invite them from the palace (✉) and, if willing, they will come.') : undefined}
                 onClick={() => setPick(on ? pick.filter((x) => x !== q) : info.max === 1 ? [q] : pick.length < info.max ? [...pick, q] : pick)}
-                className={`rounded border px-2 py-1 text-[12px] ${on ? 'border-red-500 bg-red-900/50 text-red-100' : 'border-white/15 text-slate-300 hover:bg-white/5'}`}
+                className={`rounded border px-2 py-1 text-[12px] disabled:cursor-not-allowed disabled:opacity-30 ${on ? 'border-red-500 bg-red-900/50 text-red-100' : 'border-white/15 text-slate-300 hover:bg-white/5'}`}
               >
                 {on ? '✓ ' : ''}
                 {nombreDe(gg, q)}
