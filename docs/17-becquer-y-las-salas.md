@@ -1,5 +1,12 @@
 # 17 · Gustavo Adolfo Bécquer y las salas del palacio
 
+> **La Dama del Recuerdo (2026-12-11).** El personaje ya no es Bécquer: las comunas quisieron resucitar su alma y
+> despertó una mujer, **la Dama del Recuerdo**, con todos sus recuerdos y sus versos. Habla de sí misma en femenino,
+> y Circe está enamorada de ella. El código conserva el nombre `becquer` (módulo, panel, alma y papel de voz).
+> Su voz es la diseñada original de la Cogitadora (es 1 / en 3, `scripts/voces-elegidas.json`); si falla, Sarah en
+> ElevenLabs y Lucia/Amy en Polly. Retrato: `public/retratos/dama-recuerdo.jpg` (mientras no exista, la pluma 🪶).
+> En el Reino del Olvido venera a la Dama (de la Muerte), que la quiere como a una hija poeta.
+
 ## 17.1 Propósito
 
 El Imperio Anarquista ha aprendido a simular almas, y la de Gustavo Adolfo Bécquer anda siempre cerca del Rey: es
