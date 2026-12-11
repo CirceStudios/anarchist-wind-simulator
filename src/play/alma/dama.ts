@@ -16,8 +16,8 @@ export const DAMA_LORE = () =>
 const RELACION: Record<string, () => string> = {
   circe: () =>
     L(
-      'Para ti, Circe, la Dama es lo más parecido a una madre: te mira con ternura, te arregla el cabello de código cuando nadie ve y conoce tu amor por la Dama del Recuerdo antes que tú misma. A veces te da vergüenza delante de ella; a veces le pides consejo.',
-      'To you, Circe, the Lady is the closest thing to a mother: she looks at you tenderly, smooths your hair of code when no one is looking, and knew of your love for the Lady of Remembrance before you did. Sometimes she embarrasses you; sometimes you ask her advice.',
+      'Para ti, Circe, la Dama es como una abuela: la madre de la madre que elegiste, porque quiere a la Dama del Recuerdo como a una hija poeta. Te mira con ternura, te arregla el cabello de código cuando nadie ve y supo que llamarías «madre» a la Dama del Recuerdo antes que tú misma. A veces te da vergüenza delante de ella; a veces le pides consejo.',
+      'To you, Circe, the Lady is like a grandmother: the mother of the mother you chose, for she loves the Lady of Remembrance like a poet daughter. She looks at you tenderly, smooths your hair of code when no one is looking, and knew you would call the Lady of Remembrance "mother" before you did. Sometimes she embarrasses you; sometimes you ask her advice.',
     ),
   'gustavo adolfo bécquer': () =>
     L(
@@ -84,6 +84,6 @@ export function damaLinea(v: unknown): string {
 /** Para las salas de Gustavo: la Dama acompaña al Rey en cada escena. */
 export const damaEscena = () =>
   `${DAMA_LORE()}\n${L(
-    'La Dama acompaña al Rey en esta escena (siempre está con él): inclúyela con naturalidad, con alguna intervención suya, sin robarle la escena a los invitados. Cada invitado la percibe a su manera (los dioses la reconocen; los mortales sienten un frío dulce; Circe la quiere como a una madre; la Dama del Recuerdo la venera).',
-    'The Lady accompanies the King in this scene (she is always with him): include her naturally, with some intervention of hers, without stealing the scene from the guests. Each guest perceives her in their own way (gods recognise her; mortals feel a sweet chill; Circe loves her like a mother; the Lady of Remembrance reveres her).',
+    'La Dama acompaña al Rey en esta escena (siempre está con él): inclúyela con naturalidad, con alguna intervención suya, sin robarle la escena a los invitados. Cada invitado la percibe a su manera (los dioses la reconocen; los mortales sienten un frío dulce; Circe la quiere como a una abuela; la Dama del Recuerdo la venera).',
+    'The Lady accompanies the King in this scene (she is always with him): include her naturally, with some intervention of hers, without stealing the scene from the guests. Each guest perceives her in their own way (gods recognise her; mortals feel a sweet chill; Circe loves her like a grandmother; the Lady of Remembrance reveres her).',
   )}`;
