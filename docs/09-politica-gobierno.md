@@ -53,6 +53,13 @@ sueldos, mantenimiento y ejércitos.
   movimiento y puede provocar sucesos; deshacer está sujeto a las restricciones habituales. «Acepta propuesta de»
   y «rechaza propuesta de» responden a la única oferta rival pendiente de la facción o líder indicados; advierten de
   sus consecuencias y comprueban los recursos y el estado al confirmar. Las demás acciones todavía requieren su interfaz.
+- **Cuarta etapa**: «coloniza [planeta] en [sistema]» propone encargar una nave colonial en el astillero viable más
+  rápido, no fundar una colonia inmediatamente. La propuesta muestra costes, mano de obra y tiempo estimado; al llegar
+  se comprueban de nuevo los requisitos y costes de fundación. «Asigna convoy flota [nombre] entre [sistema] y
+  [sistema]» establece una ruta entre dos sectores propios, atalayas o puestos y reemplaza la ruta anterior. Exige
+  capacidad de carga; se deben detener antes las misiones coloniales, el sondeo automático y la caza de piratas de esa
+  flota. Ambas órdenes usan nombres exactos, requieren confirmación y revalidan su estado. Los convoyes aliados y
+  otras acciones aún requieren su interfaz.
 
 ## 9.6 Posibles actualizaciones
 
