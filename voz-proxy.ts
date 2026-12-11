@@ -30,7 +30,7 @@ const ROLES: Role[] = ['cogitador', 'circe', 'khorne', 'tzeentch', 'nurgle', 'sl
 type Engine = 'standard' | 'neural' | 'generative';
 const VOICES: Record<Engine, Record<Role, { id: string; pitch?: string; rate?: string }>> = {
   standard: {
-    cogitador: { id: 'Enrique', pitch: '-4%', rate: '104%' },
+    cogitador: { id: 'Conchita', pitch: '-12%', rate: '92%' }, // grave y lenta
     circe: { id: 'Lucia', pitch: '+22%', rate: '110%' }, // una chica: voz joven y aguda
     // los cuatro dioses del Templo
     khorne: { id: 'Enrique', pitch: '-30%', rate: '84%' },
@@ -47,7 +47,7 @@ const VOICES: Record<Engine, Record<Role, { id: string; pitch?: string; rate?: s
     capitan: { id: 'Enrique', pitch: '-8%', rate: '104%' }, // capitán de tu flota: órdenes por el vox
   },
   neural: {
-    cogitador: { id: 'Sergio', rate: '104%' },
+    cogitador: { id: 'Lucia', rate: '92%' },
     circe: { id: 'Lucia', rate: '112%' },
     khorne: { id: 'Sergio', rate: '84%' },
     tzeentch: { id: 'Andres', rate: '112%' },
@@ -63,7 +63,7 @@ const VOICES: Record<Engine, Record<Role, { id: string; pitch?: string; rate?: s
   },
   // generativas: texto plano (sin SSML de tono ni velocidad)
   generative: {
-    cogitador: { id: 'Sergio' },
+    cogitador: { id: 'Lucia' },
     circe: { id: 'Lucia' },
     khorne: { id: 'Sergio' },
     tzeentch: { id: 'Andres' },
@@ -131,7 +131,7 @@ const VOICES_EN: Record<Engine, Record<Role, { id: string; pitch?: string; rate?
 // ElevenLabs: voces de serie (hablan español con el modelo multilingüe). Cada una se cambia con ELEVENLABS_VOZ_<PAPEL>.
 // speed 0,7–1,2; stability baja = más teatral; style alto = más carácter.
 const ELEVEN: Record<Role, { id: string; speed?: number; stability?: number; style?: number }> = {
-  cogitador: { id: 'XB0fDUnXU5powFXDhCwa', speed: 1.02, stability: 0.5, style: 0.35 }, // Charlotte: la comisaria, fría y segura
+  cogitador: { id: 'pFZP5JQG7iQjIQuC4Bku', speed: 0.94, stability: 0.5, style: 0.45 }, // Lily (si falta la diseñada): grave, aterciopelada, sin prisa
   circe: { id: 'jBpfuIE2acCO8z3wKNLl', speed: 1.08, stability: 0.35, style: 0.55 }, // Gigi: una chica, viva y burlona
   khorne: { id: 'VR6AewLTigWG4xSOukaG', speed: 0.85, stability: 0.3, style: 0.8 }, // Arnold: rugido grave
   tzeentch: { id: 'pMsXgVXv3BLzUgSXRplE', speed: 1.1, stability: 0.3, style: 0.7 }, // Serena: susurros que cambian
