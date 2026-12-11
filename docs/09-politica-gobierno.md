@@ -45,6 +45,10 @@ sueldos, mantenimiento y ejércitos.
   confirmación; «cancelar» la descarta. También se puede elegir una obra escribiendo «acepto opción 1» y ajustar el
   límite con «2 obras». Se revalidan los requisitos antes de ejecutar. El resto de acciones aún no se puede ordenar
   por chat: se sigue usando su interfaz.
+- **Segunda etapa**: «investiga», «encola» y «desencola» aceptan el nombre o identificador exacto de una tecnología.
+  La propuesta indica el coste y el posible perjuicio de cambiar la investigación activa. «Cancela obra», «sube obra»
+  y «baja obra» aceptan el identificador de la cola, mostrado en la sala; se detallan el reembolso y el efecto sobre
+  un plan activo. Todas estas acciones requieren confirmación y comprueban de nuevo el estado antes de ejecutarse.
 
 ## 9.6 Posibles actualizaciones
 

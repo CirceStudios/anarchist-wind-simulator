@@ -3,18 +3,30 @@ import { bagText, galaxy, gstate, launchProbe, probeBlock, probeCost, type GStat
 import { fl, moveFleet } from './flotas';
 import { BUDGET_NAME, pol, setBudget, type BudgetKey } from './politica';
 import { detenerPlan, planGobierno } from './gobierno';
+import { emp, enqueue, queueBlock, queueOf as researchQueue, research, researchBlock, techCost, unqueue } from './empireo';
+import { allTechs, effNext, techDef } from './tecnologia';
+import { cancelJob, INST, levelCost, moveJob, queueOf as buildQueue, type Job } from './economia';
+import { fmt } from './escala';
 
 type Orden =
   | { kind: 'sonda'; sys: string; name: string; cost: string }
   | { kind: 'rumbo'; sys: string; name: string; fleet: string; fleetName: string; previous: string }
   | { kind: 'presupuesto'; budget: BudgetKey; amount: number; old: number }
-  | { kind: 'detener'; previous: string };
+  | { kind: 'detener'; previous: string }
+  | { kind: 'investigar' | 'encolar' | 'desencolar'; id: string; name: string; previous: string }
+  | { kind: 'cancelar_obra' | 'subir_obra' | 'bajar_obra'; id: string; sys: string; previous: string };
 
 export type PropuestaOrden = { turn: number; order: Orden; description: string };
 export type LecturaOrden = { proposal?: PropuestaOrden; message?: string; handled: boolean };
 
 const normalize = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[.,!?¿¡]/g, '').trim().replace(/\s+/g, ' ');
 const course = (f: ReturnType<typeof fl>['fleets'][number]) => JSON.stringify([f.at, f.path, f.prog, f.convoy, f.wait, f.colon]);
+const researchState = (g: GState, id: string) => {
+  const e = emp(g);
+  const t = techDef(id, g);
+  return JSON.stringify([e.goal, e.prog, researchQueue(g), e.techs, t?.coste.recursos, t && techCost(t, g)]);
+};
+const jobState = (g: GState, job: Job) => JSON.stringify([job, buildQueue(g).filter((j) => j.sys === job.sys).map((j) => j.id), levelCost(INST[job.k], job.lvl)]);
 const budgets: { key: BudgetKey; names: string[] }[] = [
   { key: 'poblacion', names: ['colonias', 'poblacion', 'colonies', 'population'] },
   { key: 'extraccion', names: ['extraccion', 'extraction'] },
@@ -29,6 +41,47 @@ const budgets: { key: BudgetKey; names: string[] }[] = [
 
 export function interpretarOrden(g: GState, text: string): LecturaOrden {
   const input = normalize(text);
+  const researchMatch = input.match(/^(investiga|investigar|research|anade a la cola|encola|queue|quita de la cola|desencola|unqueue)\s+(.+)$/);
+  if (researchMatch) {
+    const action = researchMatch[1];
+    const techs = [...allTechs(g), ...effNext(g)].filter((t, i, arr) => arr.findIndex((other) => other.id === t.id) === i);
+    const candidates = techs.filter((t) => normalize(t.name) === researchMatch[2] || normalize(t.id) === researchMatch[2]);
+    if (candidates.length !== 1) return { handled: true, message: L('Indica el nombre o identificador exacto y sin ambigüedad de una tecnología del árbol.', 'Specify the exact, unambiguous name or identifier of a technology in the tree.') };
+    const t = candidates[0];
+    const kind = /^(investiga|investigar|research)$/.test(action) ? 'investigar' : /^(anade a la cola|encola|queue)$/.test(action) ? 'encolar' : 'desencolar';
+    const e = emp(g);
+    const immediate = kind === 'encolar' && !e.goal && !researchBlock(g, t.id);
+    const why = kind === 'investigar' || immediate ? researchBlock(g, t.id) : kind === 'encolar' ? queueBlock(g, t.id) : !researchQueue(g).includes(t.id) ? L('Esa tecnología no está en la cola.', 'That technology is not in the queue.') : null;
+    if (why) return { handled: true, message: why };
+    const cost = bagText(t.coste.recursos) || L('sin recursos', 'no resources');
+    const switching = e.goal && e.goal !== t.id ? L(' Cambiar de investigación conserva solo la mitad del progreso y pierde los recursos ya pagados.', ' Switching research retains only half the progress and loses resources already paid.') : '';
+    const description = kind === 'desencolar'
+      ? L(`Quitar ${t.name} de la cola.`, `Remove ${t.name} from the queue.`)
+      : kind === 'encolar' && !immediate
+        ? L(`Añadir ${t.name} a la cola. Al llegar su turno se comprobarán requisitos y se pagarán ${cost}; si no es viable se omitirá.`, `Add ${t.name} to the queue. When its turn comes, requirements are checked and ${cost} is paid; it is skipped if unavailable.`)
+        : L(`Empezar ${t.name}. Coste inicial: ${cost}; requiere ${techCost(t, g)} de conocimiento.${switching}`, `Start ${t.name}. Initial cost: ${cost}; requires ${techCost(t, g)} knowledge.${switching}`);
+    return { handled: true, proposal: { turn: g.turn, order: { kind, id: t.id, name: t.name, previous: researchState(g, t.id) }, description } };
+  }
+  const jobMatch = input.match(/^(cancela|cancelar|cancel|sube|subir|prioriza|raise|baja|bajar|lower)\s+(?:la\s+)?(?:obra|project)\s+([a-z0-9_-]+)$/);
+  if (jobMatch) {
+    const id = jobMatch[2];
+    const j = buildQueue(g).find((x) => normalize(x.id) === id);
+    if (!j) return { handled: true, message: L('No existe una obra con ese identificador en la cola.', 'There is no project with that identifier in the queue.') };
+    const sys = galaxy(g).byId[j.sys];
+    const body = sys?.bodies.find((b) => b.id === j.body);
+    if (!sys || !body) return { handled: true, message: L('El destino de la obra ya no existe.', 'The project destination no longer exists.') };
+    const kind = /^(cancela|cancelar|cancel)$/.test(jobMatch[1]) ? 'cancelar_obra' : /^(sube|subir|prioriza|raise)$/.test(jobMatch[1]) ? 'subir_obra' : 'bajar_obra';
+    const jobs = buildQueue(g).filter((x) => x.sys === j.sys);
+    const index = jobs.findIndex((x) => x.id === j.id);
+    if ((kind === 'subir_obra' && index === 0) || (kind === 'bajar_obra' && index === jobs.length - 1)) return { handled: true, message: L('La obra ya está en el extremo de la cola de su sistema.', 'The project is already at the end of its system queue.') };
+    const subject = `${j.id}: ${INST[j.k].name} · ${body.name}, ${sys.name}`;
+    const refund = j.wait ? L('No ha pagado materiales; se anula el pedido pendiente.', 'No materials have been paid; the pending order is cancelled.') : L('Se devuelve la mitad de los materiales pagados.', 'Half the paid materials are refunded.');
+    const planWarning = planGobierno(g)?.job === j.id && planGobierno(g)?.status === 'activo' ? L(' El plan de Circe se bloqueará.', " Circe's plan will be blocked.") : '';
+    const description = kind === 'cancelar_obra'
+      ? L(`Cancelar ${subject}. ${refund} Se devuelven ${fmt(INST[j.k].labor)} de mano de obra.${planWarning}`, `Cancel ${subject}. ${refund} ${fmt(INST[j.k].labor)} labor is returned.${planWarning}`)
+      : L(`${kind === 'subir_obra' ? 'Subir' : 'Bajar'} la prioridad de ${subject} un puesto en su sistema.`, `${kind === 'subir_obra' ? 'Raise' : 'Lower'} the priority of ${subject} by one place in its system.`);
+    return { handled: true, proposal: { turn: g.turn, order: { kind, id: j.id, sys: j.sys, previous: jobState(g, j) }, description } };
+  }
   if (/^(deten|detener|para|stop)\s+(?:el\s+)?(?:plan|plan de circe)$/.test(input)) {
     const plan = planGobierno(g);
     if (!plan || !['activo', 'bloqueado'].includes(plan.status)) return { handled: true, message: L('No hay ningún plan activo.', 'There is no active plan.') };
@@ -68,6 +121,27 @@ export function interpretarOrden(g: GState, text: string): LecturaOrden {
 export function ejecutarOrden(g: GState, proposal: PropuestaOrden): string {
   if (gstate() !== g || proposal.turn !== g.turn) return L('La partida o el turno han cambiado. Solicita de nuevo la orden.', 'The campaign or turn has changed. Request the order again.');
   const o = proposal.order;
+  if (o.kind === 'investigar' || o.kind === 'encolar' || o.kind === 'desencolar') {
+    const tech = techDef(o.id, g);
+    if (!tech || tech.name !== o.name || researchState(g, o.id) !== o.previous) return L('La investigación o la cola han cambiado. Solicita de nuevo la orden.', 'Research or the queue has changed. Request the order again.');
+    if (o.kind === 'desencolar') {
+      if (!researchQueue(g).includes(o.id)) return L('Esa tecnología ya no está en la cola.', 'That technology is no longer in the queue.');
+      unqueue(o.id);
+      return L('Tecnología retirada de la cola.', 'Technology removed from the queue.');
+    }
+    const error = o.kind === 'investigar' ? research(o.id) : enqueue(o.id);
+    return error ?? (o.kind === 'investigar' || emp(g).goal === o.id ? L('Investigación iniciada.', 'Research started.') : L('Tecnología añadida a la cola.', 'Technology added to the queue.'));
+  }
+  if (o.kind === 'cancelar_obra' || o.kind === 'subir_obra' || o.kind === 'bajar_obra') {
+    const job = buildQueue(g).find((j) => j.id === o.id && j.sys === o.sys);
+    if (!job || jobState(g, job) !== o.previous) return L('La obra o su cola han cambiado. Solicita de nuevo la orden.', 'The project or its queue has changed. Request the order again.');
+    if (o.kind === 'cancelar_obra') {
+      cancelJob(o.id);
+      return L('Obra cancelada.', 'Project cancelled.');
+    }
+    moveJob(o.id, o.kind === 'subir_obra' ? -1 : 1);
+    return L('Prioridad actualizada.', 'Priority updated.');
+  }
   if (o.kind === 'detener') {
     if (JSON.stringify(planGobierno(g)) !== o.previous) return L('El plan ha cambiado. Solicita de nuevo la orden.', 'The plan has changed. Request the order again.');
     detenerPlan(g);
@@ -78,6 +152,7 @@ export function ejecutarOrden(g: GState, proposal: PropuestaOrden): string {
     setBudget(o.budget, o.amount);
     return L('Presupuesto actualizado.', 'Budget updated.');
   }
+  if (o.kind !== 'sonda' && o.kind !== 'rumbo') return L('Orden no reconocida.', 'Unrecognized order.');
   const sys = galaxy(g).byId[o.sys];
   if (!sys || !g.explored.includes(o.sys) || sys.name !== o.name) return L('El destino ha cambiado. Solicita de nuevo la orden.', 'The destination has changed. Request the order again.');
   if (o.kind === 'sonda') {
