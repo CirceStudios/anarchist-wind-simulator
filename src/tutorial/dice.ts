@@ -44,6 +44,8 @@ export interface TargetProfile {
   models: number;
   isVehicle?: boolean;
   isInfantry?: boolean;
+  isMonster?: boolean; // MONSTER (las condicionales «non-MONSTER/VEHICLE» no valen contra él)
+  isFly?: boolean; // FLY (Anti-Fly)
   currentWounds?: number; // heridas que le quedan a la miniatura ya dañada
 }
 
@@ -197,6 +199,7 @@ function antiThreshold(w: WeaponProfile, t: TargetProfile): number | null {
   if (t.isVehicle && w.abilities.includes('ANTI_VEHICLE_2')) return 2;
   if (t.isVehicle && w.abilities.includes('ANTI_VEHICLE_3')) return 3;
   if (t.isInfantry && w.abilities.includes('ANTI_INFANTRY_4')) return 4;
+  if (t.isFly && w.abilities.includes('ANTI_FLY_2')) return 2;
   return null;
 }
 
@@ -257,21 +260,24 @@ function resolveAttack(spec: AttackSpec): RollResult {
       }
       const crit = r === 6;
       const ok = hits(r);
-      const sustained = crit && (m.sustained || w.abilities.includes('SUSTAINED_HITS_1'));
-      const lethal = crit && (m.lethal || w.abilities.includes('LETHAL_HITS'));
+      const nmv = !t.isVehicle && !t.isMonster; // las condicionales «non-MONSTER/VEHICLE»
+      const sus2 = w.abilities.includes('SUSTAINED_HITS_2') || (nmv && w.abilities.includes('SUSTAINED_HITS_2_NMV'));
+      const sustained = crit && (m.sustained || sus2 || w.abilities.includes('SUSTAINED_HITS_1'));
+      const extraHits = sustained ? (sus2 ? 2 : 1) : 0;
+      const lethal = crit && (m.lethal || w.abilities.includes('LETHAL_HITS') || (nmv && w.abilities.includes('LETHAL_HITS_NMV')));
       hitRow.dice.push({
         value: r,
         ok,
         crit,
         rerolled,
         first: rerolled ? r0 : undefined,
-        note: cmd ? 'Command Re-roll' : sustained ? L('+1 impacto', '+1 hit') : lethal ? L('hiere solo', 'auto-wound') : undefined,
+        note: cmd ? 'Command Re-roll' : sustained ? L(`+${extraHits} impacto${extraHits > 1 ? 's' : ''}`, `+${extraHits} hit${extraHits > 1 ? 's' : ''}`) : lethal ? L('hiere solo', 'auto-wound') : undefined,
         weapon: wi,
       });
       if (ok) {
         hitsToWound.push({ w, autoWound: lethal, i: wi });
-        if (sustained) hitsToWound.push({ w, autoWound: false, i: wi });
-        tally[wi].hits += sustained ? 2 : 1;
+        for (let k = 0; k < extraHits; k++) hitsToWound.push({ w, autoWound: false, i: wi });
+        tally[wi].hits += 1 + extraHits;
         if (crit) tally[wi].critHits++;
       }
     }
@@ -319,7 +325,7 @@ function resolveAttack(spec: AttackSpec): RollResult {
     }
     const crit = r === 6 || (anti !== null && r >= anti);
     const ok = !fails(r);
-    const devastating = crit && (m.devastating || h.w.abilities.includes('DEVASTATING_WOUNDS'));
+    const devastating = crit && (m.devastating || h.w.abilities.includes('DEVASTATING_WOUNDS') || (!t.isVehicle && !t.isMonster && h.w.abilities.includes('DEVASTATING_WOUNDS_NMV')));
     woundRow.dice.push({ value: r, ok, crit, rerolled, first: rerolled ? r0 : undefined, note: devastating ? L('mortal', 'mortal wound') : cmdW ? 'Command Re-roll' : undefined, weapon: h.i });
     if (!ok) continue;
     tally[h.i].wounds++;

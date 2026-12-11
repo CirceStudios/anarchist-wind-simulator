@@ -32,7 +32,16 @@ export type WeaponAbility =
   | 'ANTI_VEHICLE_3'
   | 'ANTI_INFANTRY_4'
   | 'ANTI_PSYKER_2'
-  | 'CLEAVE_1';
+  | 'CLEAVE_1'
+  // 11ª: habilidades del catálogo del creador de ejércitos
+  | 'SUSTAINED_HITS_2'
+  | 'RAPID_FIRE_4'
+  | 'ANTI_FLY_2'
+  | 'ONE_SHOT' // una vez por batalla
+  | 'HUNTER_MV' // [HUNTER: MONSTER/VEHICLE]: este perfil solo ataca a MONSTER o VEHICLE
+  | 'LETHAL_HITS_NMV' // las condicionales «non-MONSTER/VEHICLE»: solo contra lo que no es monstruo ni vehículo
+  | 'DEVASTATING_WOUNDS_NMV'
+  | 'SUSTAINED_HITS_2_NMV';
 
 export type UnitKeyword = 'HERETIC_ASTARTES' | 'INFANTRY' | 'CHARACTER' | 'MOUNTED' | 'VEHICLE' | 'MONSTER' | 'PSYKER' | 'TERMINATOR' | 'DEEP_STRIKE' | 'GRENADES' | 'FLY';
 

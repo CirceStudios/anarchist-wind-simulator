@@ -35,11 +35,16 @@ Decisiones tomadas:
 - [x] Las 50 fichas leídas de Wahapedia 11ª (perfiles, armas, opciones, puntos del primer tramo), con su URL.
 
 Pendientes que salieron en la fase A:
-- [ ] Habilidades de arma que el motor aún no aplica: Sustained Hits 2, Rapid Fire 4, Blast 2, Anti-Fly 2+, One Shot,
-      Hunter (Chainfist), y las condicionales «solo contra no MONSTER/VEHICLE» (Redemptor, Relic Blade).
+- [x] Habilidades de arma que el motor aún no aplica: Sustained Hits 2, Rapid Fire 4, Anti-Fly 2+, One Shot,
+      Hunter (Chainfist), y las condicionales «solo contra no MONSTER/VEHICLE» (Redemptor, Relic Blade). Hecho el
+      2026-12-12 (fase 1 del TODO): el Chainfist usa su perfil Hunter contra monstruos y vehículos y el estándar contra
+      el resto; el misil Hunter-killer se gasta al dispararlo.
+- [ ] **[BLAST] no suma ataques en la partida libre ni en la Cruzada** (+1 A por cada 5 miniaturas del objetivo): solo
+      impide disparar a quien está trabado. Aplicarlo cambia las tiradas de los ejércitos de siempre: decidir antes.
 - [ ] Accursed Cultists: Torments y Mutants tienen perfiles y peanas distintos; el catálogo usa uno común.
 - [ ] Dark Apostle: los 2 Dark Disciples tienen su propio perfil (W1, Sv 6+, peana 25 mm).
-- [ ] Equipo sin perfil de arma (Relic Shield +1 W, Storm Shield, Combat Shield 5++): solo aparece como texto.
+- [x] Equipo sin perfil de arma: el escudo reliquia da +1 W y el escudo tormenta +1 W o InSv 4+, según la ficha
+      (`estadisticas` en `catalogo.ts`). El Combat Shield no está en el catálogo.
 - [ ] Puntos de 3ª copia en adelante (en 11ª suben): hoy se usa siempre el primer tramo.
 - [ ] Lieutenant, Apothecary y Master of Executions son SUPPORT (no LEADER): decidir cómo se unen en la fase B.
 - [ ] Huella de casco aproximada para Predators y Rhino (Wahapedia dice «usa el modelo»).

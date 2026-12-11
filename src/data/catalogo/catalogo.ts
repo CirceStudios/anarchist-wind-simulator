@@ -13,6 +13,7 @@ const KNOWN: ReadonlySet<string> = new Set<WeaponAbility>([
   'ASSAULT', 'CLOSE_QUARTERS', 'HEAVY', 'RAPID_FIRE_1', 'RAPID_FIRE_2', 'RAPID_FIRE_6', 'BLAST', 'TORRENT', 'IGNORES_COVER',
   'IGNORES_HIT_MODS', 'INDIRECT_FIRE', 'LETHAL_HITS', 'SUSTAINED_HITS_1', 'DEVASTATING_WOUNDS', 'PRECISION', 'HAZARDOUS',
   'MELTA_2', 'LANCE', 'EXTRA_ATTACKS', 'TWIN_LINKED', 'PSYCHIC', 'ANTI_VEHICLE_2', 'ANTI_VEHICLE_3', 'ANTI_INFANTRY_4',
+  'SUSTAINED_HITS_2', 'RAPID_FIRE_4', 'ANTI_FLY_2', 'ONE_SHOT', 'HUNTER_MV', 'LETHAL_HITS_NMV', 'DEVASTATING_WOUNDS_NMV', 'SUSTAINED_HITS_2_NMV',
   'ANTI_PSYKER_2', 'CLEAVE_1',
 ]);
 const DICE: ReadonlySet<string> = new Set(['D3', 'D3+2', 'D3+3', 'D6', 'D6+1', 'D6+2', 'D6+3', 'D6+6', '2D6']);
@@ -84,12 +85,25 @@ function reparto(v: unknown, where: string): Reparto {
   return 1;
 }
 
+/** Cómo llegan escritas algunas habilidades de 11ª en los datos de Wahapedia → su código en el motor. */
+const ALIAS: Record<string, string> = {
+  'SUSTAINED HITS 2': 'SUSTAINED_HITS_2',
+  'RAPID FIRE 4': 'RAPID_FIRE_4',
+  'ANTI-FLY 2+': 'ANTI_FLY_2',
+  'ONE SHOT': 'ONE_SHOT',
+  'HUNTER: MONSTER/VEHICLE': 'HUNTER_MV',
+  'LETHAL HITS: non-MONSTER/VEHICLE': 'LETHAL_HITS_NMV',
+  'DEVASTATING WOUNDS: non-MONSTER/VEHICLE': 'DEVASTATING_WOUNDS_NMV',
+  'SUSTAINED HITS 2: non-MONSTER/VEHICLE': 'SUSTAINED_HITS_2_NMV',
+};
+
 function arma(r: RawArma, fid: string, opt: boolean): ArmaFicha {
   const [name, t, range, a, skill, s, ap, d, abil, count] = r;
   const where = `${fid} · ${name}`;
   const abilities: WeaponAbility[] = [];
   const extra: string[] = [];
-  for (const x of abil) {
+  for (const x0 of abil) {
+    const x = ALIAS[x0] ?? x0;
     if (KNOWN.has(x)) abilities.push(x as WeaponAbility);
     else if (/^BLAST\b/.test(x)) {
       abilities.push('BLAST');
@@ -276,6 +290,26 @@ export function validarEquipo(f: Ficha, models: number, picks: Eleccion[]): stri
 }
 
 /** Las armas de la unidad, listas para el motor, con su tamaño y elecciones de equipo. */
+/** 🛡 El equipo sin perfil de arma también cuenta: el escudo reliquia (+1 W) y el escudo tormenta (+1 W o InSv 4+,
+ *  según diga la ficha) cambian las características si la lista los lleva. Las +1 W de una escuadra solo se aplican
+ *  si TODAS sus miniaturas llevan el escudo (el motor usa una W por miniatura). */
+export function estadisticas(f: Ficha, models: number, picks: Eleccion[] = []): Ficha['stats'] {
+  const s = { ...f.stats };
+  const tomado = (re: RegExp) =>
+    picks.filter((p) => re.test(f.options?.choices.find((c) => c.id === p.option)?.label ?? '')).reduce((n, p) => n + p.models, 0);
+  for (const [name, txt] of f.rules) {
+    const shield = /^(Relic|Storm) Shield$/i.test(name) ? new RegExp(name, 'i') : null;
+    if (!shield) continue;
+    const n = tomado(shield);
+    if (!n) continue;
+    const t = String(txt);
+    if (/\+1 W/.test(t) && n >= models) s.woundsPerModel += 1;
+    const inv = /InSv (\d)\+/.exec(t);
+    if (inv) s.invuln = Math.min(s.invuln ?? 7, Number(inv[1]));
+  }
+  return s;
+}
+
 export function equipar(f: Ficha, models: number, picks: Eleccion[] = []): WeaponProfile[] {
   const pool = [...f.weapons, ...(f.options?.weapons ?? [])];
   const count = new Map<string, number>();
