@@ -536,6 +536,27 @@ const line = (s: Step) => `${s.title}. ${s.text}`;
 const AGIL = { tono: 'agil', rate: 1.3 }; // voz al tope de ElevenLabs y, encima, un 30 % más rápida al sonar
 const say = (s: Step) => speak(line(s), roleOf(s), AGIL);
 
+/** Marca de agua: el sello de las comunas, una Ⓐ en un círculo con el lema alrededor. */
+function SelloAnarquista() {
+  const lema = L('NI DIOS NI AMO · COMUNAS ANARQUISTAS DEL CAOS · ', 'NO GODS NO MASTERS · CHAOS ANARCHIST COMMUNES · ');
+  return (
+    <svg viewBox="0 0 200 200" className="pointer-events-none absolute left-1/2 top-1/2 h-[94%] w-auto -translate-x-1/2 -translate-y-1/2 -rotate-12 select-none text-red-600 opacity-[0.16]" aria-hidden>
+      <defs>
+        <path id="sello-aro" d="M100,100 m-78,0 a78,78 0 1,1 156,0 a78,78 0 1,1 -156,0" />
+      </defs>
+      <circle cx="100" cy="100" r="96" fill="none" stroke="currentColor" strokeWidth="5" />
+      <circle cx="100" cy="100" r="64" fill="none" stroke="currentColor" strokeWidth="3" />
+      <text fill="currentColor" fontSize="15" fontWeight="bold" letterSpacing="2.4" fontFamily="monospace">
+        <textPath href="#sello-aro">{lema}</textPath>
+      </text>
+      <text x="100" y="130" textAnchor="middle" fill="currentColor" fontSize="92" fontWeight="bold" fontFamily="serif">
+        A
+      </text>
+      <circle cx="100" cy="101" r="50" fill="none" stroke="currentColor" strokeWidth="7" />
+    </svg>
+  );
+}
+
 // los sellos del dossier: el secreto mejor guardado de la galaxia, pegado en todas las farolas
 const SELLOS: (() => string)[] = [
   () => L('Lo sabe todo el pueblo', 'The whole people knows'),
@@ -727,78 +748,78 @@ export default function TurboTutorial({ ui, onClose, nav, onThrone }: { ui: Turb
         <div className="pointer-events-none fixed inset-0 z-[300] bg-black/55" />
       )}
       <div
-        className={`fixed z-[301] w-[min(450px,calc(100vw-80px))] ${ui.empireo || ui.comms || ui.gob || ui.war ? 'bottom-4 left-[100px]' : 'left-[60px] top-[90px]'} overflow-hidden rounded-sm border-2 border-red-700 bg-[#0d0405]/97 p-3 pt-2 text-slate-100 shadow-[0_0_0_1px_#000,0_12px_40px_rgba(0,0,0,0.8),0_0_30px_rgba(185,28,28,0.35)]`}
+        className={`fixed left-1/2 top-1/2 z-[301] w-[min(760px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-sm border-2 border-red-700 bg-[#0d0405]/97 p-6 pt-4 text-slate-100 shadow-[0_0_0_1px_#000,0_12px_40px_rgba(0,0,0,0.8),0_0_30px_rgba(185,28,28,0.35)]`}
         style={{ backgroundImage: 'repeating-linear-gradient(0deg, rgba(255,255,255,0.018) 0 1px, transparent 1px 22px)' }}
       >
         {/* Ⓐ pintada de fondo y el sello del dossier */}
-        <div className="pointer-events-none absolute -bottom-6 -right-3 select-none font-display text-[120px] leading-none text-red-800/15">Ⓐ</div>
+        <SelloAnarquista />
         <div
           key={i}
-          className="pointer-events-none absolute right-2 top-7 max-w-[180px] -rotate-[8deg] select-none rounded border-[3px] border-red-600/80 px-1.5 py-0.5 text-center font-mono text-[10px] font-bold uppercase leading-tight tracking-wider text-red-500/85 mix-blend-screen"
+          className="pointer-events-none absolute right-4 top-10 max-w-[230px] -rotate-[8deg] select-none rounded border-[3px] border-red-600/80 px-2 py-1 text-center font-mono text-[13px] font-bold uppercase leading-tight tracking-wider text-red-500/85 mix-blend-screen"
           style={{ animation: 'sello .35s cubic-bezier(.2,1.6,.4,1)' }}
         >
           {SELLOS[i % SELLOS.length]()}
         </div>
-        <div className="mb-1.5 flex items-center gap-2 border-b border-dashed border-red-800/70 pb-1 font-mono text-[10px] uppercase tracking-widest text-red-400/80">
+        <div className="relative mb-3 flex items-center gap-2 border-b border-dashed border-red-800/70 pb-1.5 font-mono text-[12px] uppercase tracking-widest text-red-400/80">
           <span>
             {L('Dossier', 'Dossier')} Nº {String(i + 1).padStart(2, '0')}/{steps.length}
           </span>
           <span className="text-slate-500 line-through decoration-red-500 decoration-2">Top Secret</span>
           <span className="text-red-300">{L('→ del pueblo', '→ the people’s')}</span>
         </div>
-        <div className="flex items-start gap-2 pr-[120px]">
+        <div className="relative flex items-center gap-3 pr-[240px]">
           <Foto
             dir="retratos"
             k="becquer"
             sign="🪶"
             name="Gustavo Adolfo Bécquer"
-            className="h-9 w-9 shrink-0 grayscale-[30%]"
+            className="h-16 w-16 shrink-0 grayscale-[30%] shadow-[0_0_16px_rgba(185,28,28,0.45)]"
             round
             label={false}
           />
           <div>
-            <div className="font-mono text-[9px] uppercase tracking-widest text-slate-500">{L('Narra: G. A. Bécquer, cronista', 'Narrated by G. A. Bécquer, chronicler')}</div>
-            <div className="font-display text-[15px] font-bold uppercase leading-tight tracking-wider text-red-300">{step.title}</div>
+            <div className="font-mono text-[11px] uppercase tracking-widest text-slate-500">{L('Narra: G. A. Bécquer, cronista', 'Narrated by G. A. Bécquer, chronicler')}</div>
+            <div className="font-display text-[24px] font-bold uppercase leading-tight tracking-wider text-red-300">{step.title}</div>
           </div>
         </div>
-        <div className={`mt-1.5 text-[13px] leading-snug font-serif italic text-amber-50/90`}>{step.text}</div>
+        <div className="relative mt-4 font-serif text-[18px] italic leading-relaxed text-amber-50/90">{step.text}</div>
         <style>{'@keyframes sello{from{opacity:0;transform:scale(2.2) rotate(-8deg)}to{opacity:1;transform:scale(1) rotate(-8deg)}}'}</style>
         {auto ? (
-          <div className="mt-1.5 text-[11px] text-red-300/70">{L('▶ Recorrido automático: avanzo cuando termine de hablar.', '▶ Auto-tour: advancing once I finish speaking.')}</div>
+          <div className="relative mt-3 text-[13px] text-red-300/70">{L('▶ Recorrido automático: avanzo cuando termine de hablar.', '▶ Auto-tour: advancing once I finish speaking.')}</div>
         ) : (
-          step.check && <div className="mt-1.5 animate-pulse text-[11px] text-amber-300">{L('⟶ Hazlo y seguimos.', '⟶ Do it to continue.')}</div>
+          step.check && <div className="relative mt-3 animate-pulse text-[14px] text-amber-300">{L('⟶ Hazlo y seguimos.', '⟶ Do it to continue.')}</div>
         )}
-        <div className="mt-2 flex items-center gap-2">
-          <button onClick={() => (hush(), say(step))} className="rounded border border-white/15 px-2 py-0.5 text-[12px]" title={L('Repetir', 'Repeat')}>
+        <div className="relative mt-4 flex items-center gap-3">
+          <button onClick={() => (hush(), say(step))} className="rounded border border-white/15 px-3 py-1 text-[15px]" title={L('Repetir', 'Repeat')}>
             🔊
           </button>
           {nav && (
             <button
               onClick={() => setAuto(!auto)}
-              className={`rounded border px-2 py-0.5 text-[11px] ${auto ? 'border-red-500/60 text-red-200' : 'border-white/15 text-slate-400'}`}
+              className={`rounded border px-3 py-1 text-[14px] ${auto ? 'border-red-500/60 text-red-200' : 'border-white/15 text-slate-400'}`}
               title={auto ? L('Pausar: pasa a manual (tú haces cada paso)', 'Pause: switch to manual (you do every step)') : L('Reanudar el recorrido automático', 'Resume auto-tour')}
             >
               {auto ? L('⏸ Pausa', '⏸ Pause') : L('▶ Auto', '▶ Auto')}
             </button>
           )}
           {i > 0 && (
-            <button onClick={() => setI(i - 1)} className="rounded border border-white/15 px-2 py-0.5 text-[11px] text-slate-400 hover:text-white" title={L('Paso anterior', 'Previous step')}>
+            <button onClick={() => setI(i - 1)} className="rounded border border-white/15 px-3 py-1 text-[14px] text-slate-400 hover:text-white" title={L('Paso anterior', 'Previous step')}>
               ◀
             </button>
           )}
-          <button onClick={finish} className="text-[11px] text-slate-500 hover:text-white">
+          <button onClick={finish} className="text-[14px] text-slate-500 hover:text-white">
             {L('Salir', 'Exit')}
           </button>
           {last ? (
-            <button onClick={finish} className="ml-auto rounded bg-red-700 px-3 py-1 text-[12px] font-bold hover:bg-red-600">
+            <button onClick={finish} className="ml-auto rounded bg-red-700 px-5 py-1.5 text-[16px] font-bold hover:bg-red-600">
               {L('A la guerra ⛧', 'To war ⛧')}
             </button>
           ) : step.check && !auto ? (
-            <button onClick={() => setI(i + 1)} className="ml-auto rounded border border-white/15 px-2 py-0.5 text-[11px] text-slate-400 hover:text-white">
+            <button onClick={() => setI(i + 1)} className="ml-auto rounded border border-white/15 px-3 py-1 text-[14px] text-slate-400 hover:text-white">
               {L('Saltar paso', 'Skip step')}
             </button>
           ) : (
-            <button onClick={() => setI(i + 1)} className="ml-auto rounded bg-red-700 px-3 py-1 text-[12px] font-bold hover:bg-red-600">
+            <button onClick={() => setI(i + 1)} className="ml-auto rounded bg-red-700 px-5 py-1.5 text-[16px] font-bold hover:bg-red-600">
               {L('Siguiente ▶', 'Next ▶')}
             </button>
           )}
