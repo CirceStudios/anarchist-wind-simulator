@@ -45,7 +45,7 @@ export const HULLS: Record<ShipCls, HullDef> = {
   crucero: { get name() { return L('Crucero de asalto', 'Assault Cruiser'); }, hp: 120, shield: 30, energy: 5, speed: 32, size: 13, weapons: [K(4), E(5), M(6)], str: 3 },
   corbeta: { get name() { return L('Corbeta', 'Corvette'); }, hp: 42, shield: 10, energy: 4, speed: 62, size: 7, weapons: [K(3, 150, 0.8), E(3, 220, 2), M(5)], escolta: true, str: 2 },
   destructor: { get name() { return L('Destructor', 'Destroyer'); }, hp: 105, shield: 25, energy: 6, speed: 46, size: 10, weapons: [K(4), M(7, 320, 3), M(7, 320, 3.4)], str: 3 },
-  constructora: { get name() { return L('Nave de construcción', 'Construction Ship'); }, hp: 40, shield: 4, energy: 2, speed: 40, size: 8, weapons: [], civil: true, str: 0 },
+  constructora: { get name() { return L('🔧 Nave de construcción', '🔧 Construction Ship'); }, hp: 40, shield: 4, energy: 2, speed: 40, size: 8, weapons: [], civil: true, str: 0 },
   colonia: { get name() { return L('Nave colonia', 'Colony Ship'); }, hp: 50, shield: 6, energy: 2, speed: 34, size: 9, weapons: [], civil: true, str: 0 },
   cientifica: { get name() { return L('Nave científica', 'Science Vessel'); }, hp: 35, shield: 18, energy: 4, speed: 50, size: 7, weapons: [], civil: true, str: 0 },
   fortaleza: { get name() { return L('Fortaleza móvil', 'Mobile Fortress'); }, hp: 420, shield: 140, energy: 16, speed: 26, size: 20, weapons: [K(6, 200), K(6, 200), K(6, 200), E(8, 300), E(8, 300, 2.5), M(10, 360), M(10, 360, 3.6)], hangar: 6, str: 18 },

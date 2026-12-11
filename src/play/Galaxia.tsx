@@ -894,18 +894,24 @@ function GalaxyMap({
                 ⏸
               </text>
             )}
-            {/* distintivo: ⚔ flota militar (lleva naves de guerra) · 📦 flota civil */}
+            {/* distintivo: ⚔ flota militar (lleva naves de guerra) · 🔧 lleva naves de construcción · 📦 flota civil */}
             {(() => {
               const mil = armada(f) > 0;
+              const tool = !mil && (f.ships.constructora ?? 0) > 0;
               const bx = -R * 0.78;
               const by = -R * 0.78;
               const br = 4.6 * m;
               return (
                 <g style={{ pointerEvents: 'none' }}>
-                  <circle cx={bx} cy={by} r={br} fill={mil ? '#7f1d1d' : '#422006'} stroke={mil ? '#ef4444' : '#facc15'} strokeWidth={0.8 * k} />
+                  <circle cx={bx} cy={by} r={br} fill={mil ? '#7f1d1d' : tool ? '#1c1917' : '#422006'} stroke={mil ? '#ef4444' : tool ? '#fb923c' : '#facc15'} strokeWidth={0.8 * k} />
                   <text x={bx} y={by + br * 0.42} fontSize={br * 1.25} textAnchor="middle" fill="#fecaca" fontWeight={700}>
-                    {mil ? '⚔' : '📦'}
+                    {mil ? '⚔' : tool ? '🔧' : '📦'}
                   </text>
+                  {mil && (f.ships.constructora ?? 0) > 0 && (
+                    <text x={-bx} y={by + br * 0.42} fontSize={br * 1.25} textAnchor="middle">
+                      🔧
+                    </text>
+                  )}
                 </g>
               );
             })()}
@@ -2383,7 +2389,10 @@ function FleetsHere({ g, s, onFleet, multi = [] }: { g: GState; s: Sys; onFleet:
           className={`flex w-full items-center gap-1.5 rounded px-1 text-left hover:bg-white/5 ${multi.includes(f.id) ? 'bg-sky-900/40 ring-1 ring-sky-500/60' : ''}`}
         >
           <Foto dir="naves" k={flagship(f)} sign={<span style={{ color: KIND_INFO[fleetKind(f)].color }}>▲</span>} name={SHIPS[flagship(f)].name} className="h-10 w-14" icon />
-          <b>{f.name}</b>
+          <b>
+            {(f.ships.constructora ?? 0) > 0 && <span title={L('Lleva naves de construcción', 'Carries construction ships')}>🔧 </span>}
+            {f.name}
+          </b>
           <span className="truncate text-slate-400">{fleetText(f)}</span>
         </button>
       ))}
@@ -2740,7 +2749,7 @@ function FleetPanel({
       <Foto dir="naves" k={flagship(f)} sign={<span className="text-[28px]">{KIND_INFO[kind].sign}</span>} name={`${SHIPS[flagship(f)].name} ${L('insignia', 'flagship')}`} className="h-28 w-full" />
       <div>
         <div className="font-display text-lg font-bold uppercase" style={{ color: KIND_INFO[kind].color }}>
-          {KIND_INFO[kind].sign} {fleetTitle(f)}
+          {(f.ships.constructora ?? 0) > 0 ? '🔧' : KIND_INFO[kind].sign} {fleetTitle(f)}
         </div>
         <div className="text-[11px] text-amber-200/80">
           {'★'.repeat(navalRank(f.xp))}

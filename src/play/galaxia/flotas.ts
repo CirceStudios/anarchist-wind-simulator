@@ -229,7 +229,7 @@ export const SHIPS: Record<ShipCls, ShipDef> = {
   },
   constructora: {
     get name() {
-      return L('Nave de construcción', 'Construction Ship');
+      return L('🔧 Nave de construcción', '🔧 Construction Ship');
     },
     kind: 'civil',
     yard: 1,
