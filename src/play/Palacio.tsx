@@ -64,16 +64,16 @@ function Tarjeta({ e, aviso, cerrada, onGo }: { e: Info; aviso?: string; cerrada
       className={`group relative aspect-video overflow-hidden rounded-lg border text-left transition ${cerrada ? 'cursor-not-allowed border-white/10 opacity-50' : 'border-red-900/60 hover:-translate-y-0.5 hover:border-red-500 hover:shadow-[0_0_24px_rgba(220,38,38,0.35)]'} ${aviso ? 'ring-2 ring-red-500/70' : ''}`}
     >
       {url ? (
-        <img src={url} alt="" className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-105" />
+        <img src={url} alt="" className="absolute inset-0 h-full w-full object-cover brightness-110 saturate-[1.1] transition duration-700 group-hover:scale-105 group-hover:brightness-125" />
       ) : (
         <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-br from-red-950/80 to-black">
           <span className="text-4xl opacity-70">{e.sign}</span>
           <span className="mt-1 text-[10px] text-slate-500">📷 public/estancias/{e.k}.jpg</span>
         </div>
       )}
-      <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent" />
+      <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/10 via-35% to-transparent to-60%" />
       {aviso && <span className="absolute right-2 top-2 animate-pulse rounded-full bg-red-600 px-2 py-0.5 text-[11px] font-bold text-white">{aviso}</span>}
-      <div className="absolute inset-x-0 bottom-0 p-2.5">
+      <div className="absolute inset-x-0 bottom-0 p-2.5 [text-shadow:0_1px_3px_#000,0_0_8px_#000]">
         <div className="font-display text-[15px] font-bold uppercase tracking-wider text-red-200">
           {e.sign} {e.name()}
         </div>
@@ -240,8 +240,8 @@ export default function Palacio({
   const cuaderno = [...(cuento(g).cuaderno ?? [])].reverse().slice(0, 60);
   return (
     <div className="fixed inset-0 z-[124] flex flex-col bg-black text-slate-100">
-      {fondo && <div className="absolute inset-0 bg-cover bg-center opacity-40" style={{ backgroundImage: `url(${fondo})` }} />}
-      <div className="absolute inset-0 bg-gradient-to-b from-black/80 via-black/60 to-black" />
+      {fondo && <div className="absolute inset-0 bg-cover bg-center opacity-60" style={{ backgroundImage: `url(${fondo})` }} />}
+      <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/40 to-black/85" />
       <header className="relative flex items-center gap-4 border-b border-red-900/60 px-6 py-3">
         <Foto dir="retratos" k="rey" sign="♛" name={L('El Rey Anarquista', 'The Anarchist King')} className="h-14 w-14 border-2 border-red-700" round label={false} />
         <div className="min-w-0 flex-1">
