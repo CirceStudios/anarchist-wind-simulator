@@ -1,6 +1,7 @@
 // 🏰 EL PALACIO DE ROCA NEGRA: la partida se juega como un cuento. Se empieza aquí, no en el mapa. El Rey recorre
 // las estancias y parlamenta con los personajes; cuando ha decidido, baja a la mesa de mando (el mapa galáctico).
 // Cada estancia busca su ilustración en public/estancias/<clave>.jpg; si aún no hay, se ve su emoji y «📷».
+import Ilustracion from './Ilustracion';
 import { useEffect, useRef, useState } from 'react';
 import { L, useLang } from '../i18n';
 import Foto, { useFoto } from './Foto';
@@ -284,7 +285,10 @@ export default function Palacio({
               {nocheTxt && (
                 <div className="mb-3 border-b border-amber-900/40 pb-3">
                   <div className="mb-1 font-display text-[12px] font-bold uppercase tracking-widest text-indigo-300">🌙 {L(`Anocheció la jornada ${g.turn - 1}`, `Nightfall of day ${g.turn - 1}`)}</div>
-                  <p className="whitespace-pre-line font-serif text-[16px] italic leading-relaxed text-slate-300">{nocheTxt}</p>
+                  <div className="flex gap-3">
+                    <p className="flex-1 whitespace-pre-line font-serif text-[16px] italic leading-relaxed text-slate-300">{nocheTxt}</p>
+                    <Ilustracion id={`noche_${g.turn - 1}`} texto={nocheTxt} className="w-[46%] shrink-0 self-start" />
+                  </div>
                 </div>
               )}
               <div className="space-y-1 font-serif text-[16px] leading-relaxed text-slate-200">

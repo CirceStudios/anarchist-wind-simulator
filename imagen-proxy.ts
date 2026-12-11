@@ -10,6 +10,9 @@ import type { Plugin } from 'vite';
 
 const MODEL_DEF = 'gemini-3.1-flash-image'; // GEMINI_IMAGE_MODEL lo cambia (p. ej. gemini-3-pro-image, más fino y más caro)
 const REFS = ['ysolda.jpg', 'llama.jpg', 'circe.jpg']; // el estilo de la casa
+const REFS_ESCENA = ['palacio.jpg', 'comedor.jpg']; // estancias: el estilo de las escenas
+const STYLE_ESCENA =
+  'A cinematic illustration in EXACTLY the same art style, palette, brushwork and lighting as the style reference images (the first ones): grimdark gothic sci-fi oil painting, candlelight, fire and forge glow, deep reds and blacks, dramatic chiaroscuro, rich detail. If character reference portraits are given after them, those characters must look exactly like their portraits (face, hair, clothing). Original scene, no text, no letters, no logos, no watermark, no frame.';
 const STYLE =
   'Painted portrait in EXACTLY the same art style, palette and lighting as the reference images: grimdark gothic sci-fi oil painting, candlelight and forge glow, deep reds and blacks, dramatic chiaroscuro, head and shoulders, looking at the viewer, rich detail. Original character, no text, no logos, no watermark, no frame.';
 
@@ -41,12 +44,17 @@ export function imagenProxy(root: string, initialKey?: string, initialModel?: st
   const enCurso = new Map<string, Promise<string | null>>(); // dos peticiones del mismo retrato: se pinta una vez
   const file = (id: string) => ['png', 'jpg', 'webp'].map((e) => join(dir, `${id}.${e}`)).find((f) => existsSync(f));
 
-  const pintar = async (id: string, prompt: string): Promise<string | null> => {
+  const pintar = async (id: string, prompt: string, escena: boolean, caras: string[]): Promise<string | null> => {
     const key = getKey();
     if (!key) return null;
-    const refs = REFS.map((f) => join(root, 'public', 'retratos', f))
+    const inline = (f: string) => ({ inline_data: { mime_type: 'image/jpeg', data: readFileSync(f).toString('base64') } });
+    const refs = [
+      ...(escena ? REFS_ESCENA.map((f) => join(root, 'public', 'estancias', f)) : REFS.map((f) => join(root, 'public', 'retratos', f))),
+      // escenas: los retratos de quienes aparecen, para que sean ellos
+      ...(escena ? caras.map((c) => join(root, 'public', 'retratos', `${c}.jpg`)) : []),
+    ]
       .filter((f) => existsSync(f))
-      .map((f) => ({ inline_data: { mime_type: 'image/jpeg', data: readFileSync(f).toString('base64') } }));
+      .map(inline);
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 120_000);
     try {
@@ -54,8 +62,8 @@ export function imagenProxy(root: string, initialKey?: string, initialModel?: st
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
         body: JSON.stringify({
-          contents: [{ parts: [{ text: `${STYLE}\n\nCharacter: ${prompt}` }, ...refs] }],
-          generationConfig: { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: '1:1' } },
+          contents: [{ parts: [{ text: escena ? `${STYLE_ESCENA}\n\nScene: ${prompt}${caras.length ? `\nCharacters with reference portraits, in order: ${caras.join(', ')}.` : ''}` : `${STYLE}\n\nCharacter: ${prompt}` }, ...refs] }],
+          generationConfig: { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: escena ? '16:9' : '1:1' } },
         }),
         signal: ctrl.signal,
       });
@@ -98,14 +106,16 @@ export function imagenProxy(root: string, initialKey?: string, initialModel?: st
     if (req.method === 'GET') return send(res, 200, { ok: !!getKey(), model: model() });
     if (req.method !== 'POST') return send(res, 405, { error: 'method not allowed' });
     try {
-      const body = JSON.parse(await readBody(req)) as { id?: string; prompt?: string };
+      const body = JSON.parse(await readBody(req)) as { id?: string; prompt?: string; tipo?: string; caras?: unknown };
+      const escena = body.tipo === 'escena';
+      const caras = (Array.isArray(body.caras) ? body.caras : []).filter((c): c is string => typeof c === 'string' && /^[a-z_]{2,30}$/.test(c)).slice(0, 3);
       const id = String(body.id ?? '');
       const prompt = String(body.prompt ?? '').slice(0, 1500);
       if (!/^[a-z0-9_-]{1,60}$/i.test(id) || prompt.length < 10) return send(res, 400, { error: 'invalid request' });
       const ya = file(id);
       if (ya) return send(res, 200, { url: `/api/imagen/${ya.split('/').pop()}` });
       if (!getKey()) return send(res, 503, { error: 'Missing GEMINI_API_KEY in .env.local' });
-      if (!enCurso.has(id)) enCurso.set(id, pintar(id, prompt).finally(() => setTimeout(() => enCurso.delete(id), 1000)));
+      if (!enCurso.has(id)) enCurso.set(id, pintar(id, prompt, escena, caras).finally(() => setTimeout(() => enCurso.delete(id), 1000)));
       const url = await enCurso.get(id)!;
       return url ? send(res, 200, { url }) : send(res, 502, { error: 'no image' });
     } catch {
