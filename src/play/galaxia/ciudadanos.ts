@@ -65,8 +65,8 @@ export async function naceCiudadano(g: GState): Promise<Ciudadano | null> {
   const ya = e.ciudadanos.map((c) => `${c.nombre} (${c.oficio})`);
   const r = await askJson(
     L(
-      `Creas personajes para «El Cuento del Rey» (Warhammer 40.000): las comunas anarquistas del Caos del Rey Anarquista, donde nadie posee las empresas (cada taller, mina o forja lo gestiona su asamblea de trabajadores y es de todos), la escuela es libre y a cada niño se le impulsa desde pequeño, todo el mundo tiene sitio y se dan los buenos días a todo el que pasa. Inventa a UNA persona que destacó desde niña en la escuela de ${cuerpo} (${sysName}) y hoy se presenta a la Asamblea. Puede ser de cualquier oficio: artista, cineasta, escultora, poeta, músico, actriz, arquitecta, ingeniero, agrónoma, minera, médica, maestra, cocinero, científica, astrónomo, piloto, almirante, general de milicias… Elige uno DISTINTO de los ya presentes y que sorprenda. Nada de nombres reales de personas. Responde SOLO JSON: {"nombre": "nombre y apellido inventados", "fem": true|false, "oficio": "su oficio en minúsculas", "familia": "arte|cuidado|oficio|ciencia|mando", "bio": "2-3 frases: qué la hizo destacar y cómo la escuela y su barrio la empujaron desde pequeña", "caracter": "3-6 palabras", "saludo": "cómo da los buenos días al Rey al cruzárselo, en una frase con raya de diálogo"}`,
-      `You create characters for “The King’s Tale” (Warhammer 40,000): the Anarchist King’s Chaos anarchist communes, where nobody owns the enterprises (every workshop, mine or forge is run by its workers’ assembly and belongs to all), school is free and every child is encouraged from an early age, everyone has a place and everyone says good morning to whoever passes by. Invent ONE person who stood out as a child at the school of ${cuerpo} (${sysName}) and today presents themselves to the Assembly. Any trade: artist, filmmaker, sculptor, poet, musician, actor, architect, engineer, agronomist, miner, doctor, teacher, cook, scientist, astronomer, pilot, admiral, militia general… Pick one DIFFERENT from those present, and surprising. No real people's names. Reply ONLY JSON: {"nombre": "invented full name", "fem": true|false, "oficio": "their trade, lowercase", "familia": "arte|cuidado|oficio|ciencia|mando", "bio": "2-3 sentences: what made them stand out and how school and neighbourhood pushed them from childhood", "caracter": "3-6 words", "saludo": "how they greet the King in passing, one line of dialogue"}`,
+      `Creas personajes para «El Cuento del Rey» (Warhammer 40.000): las comunas anarquistas del Caos del Rey Anarquista, donde nadie posee las empresas (cada taller, mina o forja lo gestiona su asamblea de trabajadores y es de todos), la escuela es libre y a cada niño se le impulsa desde pequeño, todo el mundo tiene sitio y se dan los buenos días a todo el que pasa. Inventa a UNA persona que destacó desde niña en la escuela de ${cuerpo} (${sysName}) y hoy se presenta a la Asamblea. Puede ser de cualquier oficio: artista, cineasta, escultora, poeta, músico, actriz, arquitecta, ingeniero, agrónoma, minera, médica, maestra, cocinero, científica, astrónomo, piloto, almirante, general de milicias… Elige uno DISTINTO de los ya presentes y que sorprenda. Nada de nombres reales de personas. Responde SOLO JSON: {"nombre": "nombre y apellido inventados", "fem": true|false, "oficio": "su oficio en minúsculas", "familia": "arte|cuidado|oficio|ciencia|mando", "bio": "2-3 frases: qué la hizo destacar y cómo la escuela y su barrio la empujaron desde pequeña", "caracter": "3-6 palabras", "saludo": "cómo da los buenos días al Rey al cruzárselo, en una frase con raya de diálogo", "aspecto": "en INGLÉS, 40-70 palabras para pintar su retrato: edad, rasgos, pelo, ropa de trabajo de su oficio, un objeto de su oficio y algún detalle del Caos anarquista (tatuajes, un pañuelo rojo y negro, una runa)"}`,
+      `You create characters for “The King’s Tale” (Warhammer 40,000): the Anarchist King’s Chaos anarchist communes, where nobody owns the enterprises (every workshop, mine or forge is run by its workers’ assembly and belongs to all), school is free and every child is encouraged from an early age, everyone has a place and everyone says good morning to whoever passes by. Invent ONE person who stood out as a child at the school of ${cuerpo} (${sysName}) and today presents themselves to the Assembly. Any trade: artist, filmmaker, sculptor, poet, musician, actor, architect, engineer, agronomist, miner, doctor, teacher, cook, scientist, astronomer, pilot, admiral, militia general… Pick one DIFFERENT from those present, and surprising. No real people's names. Reply ONLY JSON: {"nombre": "invented full name", "fem": true|false, "oficio": "their trade, lowercase", "familia": "arte|cuidado|oficio|ciencia|mando", "bio": "2-3 sentences: what made them stand out and how school and neighbourhood pushed them from childhood", "caracter": "3-6 words", "saludo": "how they greet the King in passing, one line of dialogue", "aspecto": "40-70 words to paint their portrait: age, features, hair, work clothes of their trade, an object of their trade and some anarchist-Chaos detail (tattoos, a red-and-black scarf, a rune)"}`,
     ),
     { ya_presentes: ya, mundo: sysName, escuela_en: cuerpo, jornada: g.turn },
     600,
@@ -75,7 +75,7 @@ export async function naceCiudadano(g: GState): Promise<Ciudadano | null> {
   const familia = FAMILIAS.includes(r?.familia as Familia) ? (r!.familia as Familia) : fb.familia;
   const s = (v: unknown, d: string) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 800) : d);
   const c: Ciudadano = {
-    id: `c${g.turn}_${e.ciudadanos.length}`,
+    id: `c${g.turn}_${e.ciudadanos.length}_${Date.now().toString(36)}`, // único: el retrato se guarda por id
     nombre: s(r?.nombre, fb.nombre).slice(0, 60),
     fem: typeof r?.fem === 'boolean' ? r.fem : fb.fem,
     oficio: s(r?.oficio, fb.oficio).slice(0, 50),
@@ -86,6 +86,7 @@ export async function naceCiudadano(g: GState): Promise<Ciudadano | null> {
     bio: s(r?.bio, L(`Destacó desde niño en la escuela de ${cuerpo}; su barrio entero le empujó hasta aquí.`, `Stood out as a child at the school of ${cuerpo}; the whole neighbourhood pushed them here.`)),
     caracter: s(r?.caracter, L('curioso, testarudo, generoso', 'curious, stubborn, generous')).slice(0, 80),
     saludo: s(r?.saludo, L('—¡Buenos días, compañero Rey! —y sigue su camino con prisa.', '“Good morning, comrade King!” —and hurries on.')),
+    ...(typeof r?.aspecto === 'string' && r.aspecto.trim() ? { aspecto: r.aspecto.trim().slice(0, 600) } : {}),
     chat: [],
   };
   e.ciudadanos = [...e.ciudadanos, c].slice(-40);
@@ -93,7 +94,24 @@ export async function naceCiudadano(g: GState): Promise<Ciudadano | null> {
   const { apunta } = await import('./cuento');
   apunta(g, L(`🏫 ${c.nombre}, ${c.oficio} criad${c.fem ? 'a' : 'o'} en la escuela de ${cuerpo}, se presentó a la Asamblea.`, `🏫 ${c.nombre}, ${c.oficio} raised at the school of ${cuerpo}, came before the Assembly.`));
   save();
+  void pintaRetrato(c);
   return c;
+}
+
+/** 🎨 Gemini pinta su retrato (una vez: el servidor lo guarda en data/retratos/). Devuelve la URL o null. */
+export async function pintaRetrato(c: Ciudadano): Promise<string | null> {
+  if (c.retrato) return c.retrato;
+  const prompt = `${c.fem ? 'A woman' : 'A man'}, ${c.oficio} (${c.caracter}). ${c.aspecto ?? c.bio}`;
+  try {
+    const r = await fetch('/api/imagen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: `ciud_${c.id}`, prompt }), signal: AbortSignal.timeout(150_000) });
+    const d = (await r.json().catch(() => null)) as { url?: string } | null;
+    if (!r.ok || !d?.url) return null;
+    c.retrato = d.url;
+    save();
+    return d.url;
+  } catch {
+    return null;
+  }
 }
 
 export const AYUDA: Record<Familia, () => string> = {

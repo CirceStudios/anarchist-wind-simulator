@@ -19,6 +19,8 @@ export interface Ciudadano {
   bio: string;
   caracter: string;
   saludo: string; // cómo da los buenos días
+  aspecto?: string; // su físico, en inglés, para pintar el retrato
+  retrato?: string; // URL del retrato pintado (Gemini, /api/imagen)
   chat: { who: 'rey' | 'yo'; text: string; turn: number }[];
 }
 export interface EscuelaSt {

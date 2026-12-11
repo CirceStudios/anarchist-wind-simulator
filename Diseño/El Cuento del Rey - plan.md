@@ -217,3 +217,7 @@ el panel entero. Antes oscurecía justo el panel que estaba enseñando.
 - **En la Asamblea:** tienen su lista, saludan al Rey al entrar, el narrador les da voz en la sala y se puede charlar
   con cada uno.
 - **Arenga:** si el discurso del Rey sube el Respeto, da +3 % de producción por punto durante 3 jornadas.
+- 🎨 **Retratos con Gemini** (`imagen-proxy.ts` y `/api/imagen`):
+  - La clave va en `GEMINI_API_KEY`, en `.env.local`. El modelo por defecto es `gemini-3.1-flash-image` y se cambia con `GEMINI_IMAGE_MODEL`.
+  - Cada ciudadano se pinta una sola vez, con su aspecto descrito por DeepSeek. Se le pasan Ysolda, Vhorska y Circe como
+    referencia de estilo. Tarda unos 8 segundos y se guarda en `data/retratos/`, junto a la partida y fuera del repo.
