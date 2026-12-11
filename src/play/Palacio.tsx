@@ -240,7 +240,7 @@ export default function Palacio({
   const cuaderno = [...(cuento(g).cuaderno ?? [])].reverse().slice(0, 60);
   return (
     <div className="fixed inset-0 z-[124] flex flex-col bg-black text-slate-100">
-      {fondo && <div className="absolute inset-0 bg-cover bg-center opacity-25" style={{ backgroundImage: `url(${fondo})` }} />}
+      {fondo && <div className="absolute inset-0 bg-cover bg-center opacity-40" style={{ backgroundImage: `url(${fondo})` }} />}
       <div className="absolute inset-0 bg-gradient-to-b from-black/80 via-black/60 to-black" />
       <header className="relative flex items-center gap-4 border-b border-red-900/60 px-6 py-3">
         <Foto dir="retratos" k="rey" sign="♛" name={L('El Rey Anarquista', 'The Anarchist King')} className="h-14 w-14 border-2 border-red-700" round label={false} />
