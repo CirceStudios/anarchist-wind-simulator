@@ -24,9 +24,9 @@ const course = (f: ReturnType<typeof fl>['fleets'][number]) => JSON.stringify([f
 const researchState = (g: GState, id: string) => {
   const e = emp(g);
   const t = techDef(id, g);
-  return JSON.stringify([e.goal, e.prog, researchQueue(g), e.techs, t?.coste.recursos, t && techCost(t, g)]);
+  return JSON.stringify([e.goal, e.prog, researchQueue(g), e.techs, t?.coste.recursos, t && techCost(t, g), researchBlock(g, id)]);
 };
-const jobState = (g: GState, job: Job) => JSON.stringify([job, buildQueue(g).filter((j) => j.sys === job.sys).map((j) => j.id), levelCost(INST[job.k], job.lvl)]);
+const jobState = (g: GState, job: Job) => JSON.stringify([job, buildQueue(g).filter((j) => j.sys === job.sys).map((j) => j.id), levelCost(INST[job.k], job.lvl), planGobierno(g)?.job === job.id ? planGobierno(g)?.status : null]);
 const budgets: { key: BudgetKey; names: string[] }[] = [
   { key: 'poblacion', names: ['colonias', 'poblacion', 'colonies', 'population'] },
   { key: 'extraccion', names: ['extraccion', 'extraction'] },
@@ -44,7 +44,8 @@ export function interpretarOrden(g: GState, text: string): LecturaOrden {
   const researchMatch = input.match(/^(investiga|investigar|research|anade a la cola|encola|queue|quita de la cola|desencola|unqueue)\s+(.+)$/);
   if (researchMatch) {
     const action = researchMatch[1];
-    const techs = [...allTechs(g), ...effNext(g)].filter((t, i, arr) => arr.findIndex((other) => other.id === t.id) === i);
+    const queued = researchQueue(g).map((id) => techDef(id, g)).filter((t) => t !== undefined);
+    const techs = [...allTechs(g), ...effNext(g), ...queued].filter((t, i, arr) => arr.findIndex((other) => other.id === t.id) === i);
     const candidates = techs.filter((t) => normalize(t.name) === researchMatch[2] || normalize(t.id) === researchMatch[2]);
     if (candidates.length !== 1) return { handled: true, message: L('Indica el nombre o identificador exacto y sin ambigüedad de una tecnología del árbol.', 'Specify the exact, unambiguous name or identifier of a technology in the tree.') };
     const t = candidates[0];
