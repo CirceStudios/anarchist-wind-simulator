@@ -367,7 +367,8 @@ const NARRADOR: Record<Presencia, () => string> = {
 };
 export function nuevaEscena(kind: SalaKind, guests: Quien[], gus: Presencia = PRESENCIA_DEF[kind]): Escena | null {
   const g = gstate();
-  if (!g || !guests.length) return null;
+  // 🪶 a solas con la Dama: sin invitados vale si ella está (no en los duelos, que necesitan rival)
+  if (!g || (!guests.length && (gus !== 'presente' || kind === 'duelo'))) return null;
   const b = bq(g);
   const e: Escena = { id: nid(g, 'e'), kind, turn: g.turn, guests: [...new Set(guests)].slice(0, SALA_INFO[kind].max), parts: [], stage: 0, gus, ...(kind === 'duelo' ? { hp: { rey: DUEL_HP, rival: DUEL_HP } } : {}) };
   b.escenas = [...b.escenas.filter((x) => x.done || x.parts.length), e].slice(-20);
@@ -420,7 +421,13 @@ export async function narrarTramo(id: string, rey: string, onChunk: (s: string) 
   const almas = e0.guests.map((q) => `- ${q}: ${quienEs(g0, q)}\n  ${almaResumen(slot(g0, q).ficha, slot(g0, q).alma)}`).join('\n');
   // solo están los que el Rey ha invitado: el narrador no puede sentar a nadie más a la mesa
   const nombres = e0.guests.map((q) => nombreDe(g0, q)).join(', ');
-  const soloEllos = L(
+  const solos = !e0.guests.length;
+  const soloEllos = solos
+    ? L(
+        `\nA SOLAS: en la escena están SOLO el Rey y ${CRONISTA()}, nadie más (ni Circe, ni la Cogitadora, ni caudillos, ni dioses; como mucho se les nombra de pasada, ausentes). Ella es la protagonista junto al Rey: habla con su voz, recuerda, pregunta, calla, siente; lo que el Rey le dice le afecta de verdad. Si hace falta servicio, criados sin nombre que se retiran.`,
+        `\nALONE: ONLY the King and ${CRONISTA()} are in the scene, no one else (not Circe, not the Cogitator, no warlords, no gods; at most mentioned in passing, absent). She is the protagonist beside the King: she speaks in her own voice, remembers, asks, falls silent, feels; what the King tells her truly touches her. If service is needed, nameless servants who withdraw.`,
+      )
+    : L(
     `\nPRESENTES, Y NADIE MÁS: el Rey, ${nombres}${(e0.gus ?? PRESENCIA_DEF[e0.kind]) === 'ausente' ? '' : ' y tú'}. No aparece, no habla y no se sienta a la mesa ningún otro personaje con nombre (ni caudillos, ni dioses, ni la Cogitadora, ni gobernadores), aunque salgan en los secretos o en la conversación: como mucho se les nombra de pasada, ausentes. Si hace falta servicio, criados sin nombre.`,
     `\nPRESENT, AND NO ONE ELSE: the King, ${nombres}${(e0.gus ?? PRESENCIA_DEF[e0.kind]) === 'ausente' ? '' : ' and you'}. No other named character appears, speaks or sits at the table (no warlords, gods, Cogitator or governors), even if they come up in secrets or conversation: at most they are mentioned in passing, absent. If service is needed, nameless servants.`,
   );
@@ -429,10 +436,10 @@ export async function narrarTramo(id: string, rey: string, onChunk: (s: string) 
   const sys = `${persona()}\n${SALA_PIDE[e0.kind]()}\n${NARRADOR[gus]()}${rival}${soloEllos}\n${L(
     `Este tramo: «${stages[stage]}» (${stage + 1} de ${stages.length})${last ? '; es el ÚLTIMO: cierra la escena con una imagen que se quede' : ''}. ${duelo ? 'Entre 120 y 250 palabras.' : 'Entre 250 y 450 palabras.'}${duelTxt} ${conCirce ? `Circe y la Dama del Recuerdo están juntas en la escena. ${amorTxt(g0)} Que se note, a su ritmo.` : ''}
 INVITADOS (con su alma hacia el Rey; los secretos son suyos, pueden insinuarlos o soltarlos si encaja):
-${almas}`,
+${almas || L('(ninguno: el Rey y la Dama, a solas)', '(none)')}`,
     `This stretch: "${stages[stage]}" (${stage + 1} of ${stages.length})${last ? '; it is the LAST: close the scene with an image that lingers' : ''}. ${duelo ? '120 to 250 words.' : '250 to 450 words.'}${duelTxt} ${conCirce ? `Circe and the Lady of Remembrance are together in the scene. ${amorTxt(g0)} Let it show, at its own pace.` : ''}
 GUESTS (with their soul toward the King; secrets are theirs, they may hint or tell if it fits):
-${almas}`,
+${almas || '(none: the King and the Lady, alone)'}`,
   )}`;
   const text = await streamText(
     sys,

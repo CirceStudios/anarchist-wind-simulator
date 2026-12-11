@@ -350,7 +350,7 @@ function Sala({ g, kind, pick0, onNotes, onChange }: { g: GState; kind: SalaKind
       L('Reta a quien quieras (uno cada vez): Grakkuz, el Comandante, Vhorska, Circe… Suele ser amistoso. Describe tu movimiento en cada asalto; la Dama hace de jueza y lo cuenta. Lo ingenioso funciona; lo absurdo, no. Escribe «me rindo» para rendirte.',
         'Challenge whoever you like (one at a time): Grakkuz, the Commander, Vhorska, Circe… Usually friendly. Describe your move each round; the Lady judges and tells it. Cleverness works; nonsense does not. Type “I yield” to surrender.',
       ),
-    aposentos: () => L('Tus aposentos, de noche, con quien quieras. La Dama no está: lo cuenta la vela. Después, si quieres, se lo cuentas a ella en secreto.', 'Your chambers, at night, with whoever you like. The Lady is not there: the candle tells it. Afterwards, if you wish, you tell her in secret.'),
+    aposentos: () => L('Tus aposentos, de noche, con quien quieras. La Dama no suele estar: lo cuenta la vela, y después, si quieres, se lo cuentas en secreto. O elígela a ella y pasad la noche hablando a solas.', 'Your chambers, at night, with whoever you like. The Lady is usually not there: the candle tells it, and afterwards, if you wish, you tell her in secret. Or pick her and spend the night talking alone.'),
   };
   if (!e)
     return (
@@ -362,6 +362,16 @@ function Sala({ g, kind, pick0, onNotes, onChange }: { g: GState; kind: SalaKind
         </div>
         <div className="text-[13px] text-slate-300">{intro[kind]()}</div>
         <div className="flex flex-wrap gap-1">
+          {/* 🪶 la Dama vive en palacio: se la puede elegir, incluso para estar a solas con ella (no en los duelos) */}
+          {kind !== 'duelo' && (
+            <button
+              onClick={() => setGus(gus === 'presente' ? 'ausente' : 'presente')}
+              title={L('La Dama del Recuerdo. Elígela sola para estar a solas con ella.', 'The Lady of Remembrance. Pick her alone to be alone with her.')}
+              className={`rounded border px-2 py-1 text-[12px] ${gus === 'presente' ? 'border-amber-500 bg-amber-950/50 text-amber-100' : 'border-amber-700/40 text-amber-200/80 hover:bg-white/5'}`}
+            >
+              {gus === 'presente' ? '✓ ' : ''}🪶 {L('La Dama del Recuerdo', 'The Lady of Remembrance')}
+            </button>
+          )}
           {invitables().map((q) => {
             const on = pick.includes(q);
             // 🛎 solo se sienta quien está en palacio (vive aquí o es huésped); a los demás, se les invita desde el palacio
@@ -394,7 +404,10 @@ function Sala({ g, kind, pick0, onNotes, onChange }: { g: GState; kind: SalaKind
             </button>
           ))}
         </div>
-        <button disabled={!pick.length || busy} onClick={start} className="rounded bg-red-800 px-4 py-1.5 font-display text-[13px] font-bold uppercase tracking-wider hover:bg-red-700 disabled:opacity-40">
+        {!pick.length && gus === 'presente' && kind !== 'duelo' && (
+          <div className="text-[12px] italic text-amber-200/80">{L('🕯 A solas con la Dama del Recuerdo.', '🕯 Alone with the Lady of Remembrance.')}</div>
+        )}
+        <button disabled={(!pick.length && (gus !== 'presente' || kind === 'duelo')) || busy} onClick={start} className="rounded bg-red-800 px-4 py-1.5 font-display text-[13px] font-bold uppercase tracking-wider hover:bg-red-700 disabled:opacity-40">
           {kind === 'duelo' ? L('⚔ Lanzar el guante', '⚔ Throw down the gauntlet') : kind === 'banquete' ? L('🍷 Que empiece el banquete', '🍷 Let the banquet begin') : kind === 'jardin' ? L('🌹 Salir al jardín', '🌹 Step into the garden') : L('🕯 Cerrar la puerta', '🕯 Close the door')}
         </button>
         {pasadas.length > 0 && (
@@ -402,7 +415,7 @@ function Sala({ g, kind, pick0, onNotes, onChange }: { g: GState; kind: SalaKind
             <div className="text-[11px] uppercase tracking-wider text-slate-500">{L('Veladas anteriores', 'Past evenings')}</div>
             {pasadas.slice(0, 8).map((x) => (
               <button key={x.id} onClick={() => (setId(x.id), setAfter(null))} className="block w-full rounded border border-white/10 px-2 py-1 text-left text-[12px] hover:bg-white/5">
-                T{x.turn} · {x.guests.map((q) => nombreDe(gg, q)).join(', ')}
+                T{x.turn} · {x.guests.map((q) => nombreDe(gg, q)).join(', ') || L('🪶 a solas con la Dama', '🪶 alone with the Lady')}
                 {x.kind === 'aposentos' && x.told ? ` · ${L('contado a la Dama', 'told to the Lady')}` : ''}
               </button>
             ))}
@@ -416,7 +429,7 @@ function Sala({ g, kind, pick0, onNotes, onChange }: { g: GState; kind: SalaKind
         <span className="font-display font-bold uppercase tracking-wider text-red-300">
           {info.sign} {info.name()}
         </span>
-        <span className="text-slate-400">· {e.guests.map((q) => nombreDe(gg, q)).join(', ')}</span>
+        <span className="text-slate-400">· {e.guests.map((q) => nombreDe(gg, q)).join(', ') || L('🪶 a solas con la Dama', '🪶 alone with the Lady')}</span>
         {e.hp ? (
           <span className="ml-auto flex items-center gap-3">
             {(['rey', 'rival'] as const).map((w) => (
