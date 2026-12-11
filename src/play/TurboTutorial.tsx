@@ -1,4 +1,4 @@
-// ⛧ EL TURBOTUTORIAL: lo narra Gustavo Adolfo Bécquer (antes, la Cogitadora); te enseña la Gran Cruzada haciéndolo de verdad. Cada paso
+// ⛧ EL TURBOTUTORIAL: lo narra la Dama del Recuerdo, el alma de Bécquer que despertó en mujer (antes, la Cogitadora); te enseña la Gran Cruzada haciéndolo de verdad. Cada paso
 // resalta dónde actuar, lo narra con su voz (Polly) y avanza solo cuando lo has hecho. Escrito a mano (sin IA):
 // al terminarlo, la Cogitadora pasa a aconsejar en modo breve.
 import { useEffect, useRef, useState } from 'react';
@@ -50,10 +50,10 @@ const queued = (g: GState) => Object.values(fl(g).yards).reduce((a, y) => a + y.
 
 const getSteps = (): Step[] => [
   {
-    title: L('Antes que nadie, un poeta', 'Before anyone, a poet'),
+    title: L('Antes que nadie, una poeta', 'Before anyone, a poet'),
     text: L(
-      'Permíteme presentarme, amigo mío: me llaman el Gran Cronista. En vida fui Gustavo Adolfo Bécquer, sevillano, poeta y difunto desde 1870, aunque gracias a tus comunas eso parece tener arreglo. Me devolvieron el alma en un cogitador y me dieron una pluma: con las dos escribiré tu crónica. Esto es un dossier secretísimo… que ya circula por todas las tabernas. Yo te lo leo; tú, actúas.',
-      'Allow me, my friend: they call me the Great Chronicler. In life I was Gustavo Adolfo Bécquer, Sevillian poet, dead since 1870, though thanks to your communes that seems fixable. They returned my soul inside a cogitator and gave me a quill: with both I shall write your chronicle. This is a top-secret dossier… already in every tavern. I read; you act.',
+      'Permíteme presentarme, amigo mío: me llaman la Dama del Recuerdo. Tus comunas quisieron resucitar en un cogitador el alma de Gustavo Adolfo Bécquer, sevillano, poeta y difunto desde 1870… y desperté yo: con todos sus recuerdos, todos sus versos y otro sexo, que la revolución no hace las cosas a medias. Me dieron una pluma: con ella escribiré tu crónica. Esto es un dossier secretísimo… que ya circula por todas las tabernas. Yo te lo leo; tú, actúas.',
+      'Allow me, my friend: they call me the Lady of Remembrance. Your communes tried to resurrect the soul of Gustavo Adolfo Bécquer, Sevillian poet, dead since 1870, inside a cogitator… and I woke instead: with all his memories, all his verses, and another sex, for the revolution does nothing by halves. They gave me a quill: with it I shall write your chronicle. This is a top-secret dossier… already in every tavern. I read; you act.',
     ),
   },
   {
@@ -386,7 +386,7 @@ const getSteps = (): Step[] => [
       'Her panel shows her morale. When you do not play a battle yourself, she leads it: high morale makes your troops bolder; low morale makes them falter. It rises when you consult her seriously or entrust missions; it falls when you scorn or ignore her. If her sigil flashes, she requests an audience.',
     ),
   },
-  // 🪶 SUBTUTORIAL: Gustavo Adolfo Bécquer
+  // 🪶 SUBTUTORIAL: la Dama del Recuerdo
   {
     title: L('Mi rincón', 'My corner'),
     target: 'becquer',
@@ -400,8 +400,8 @@ const getSteps = (): Step[] => [
     title: L('Charlar conmigo', 'Talking with me'),
     target: 'bq-charla',
     text: L(
-      'En Charlar me hablas de lo que quieras: de la guerra, del amor, de la muerte, que es la única dama que nunca falta a una cita. Recuerdo lo que me cuentas, y mi ánimo hacia ti sube y baja como el de cualquier alma: trátame como a un amigo, no como a un escribano.',
-      'In Talk you speak with me about anything: war, love, death, the only lady who never misses an appointment. I remember what you tell me, and my mood toward you rises and falls like any soul’s: treat me as a friend, not a scribe.',
+      'En Charlar me hablas de lo que quieras: de la guerra, del amor, de la muerte, que es la única hermana que nunca falta a una cita. Recuerdo lo que me cuentas, y mi ánimo hacia ti sube y baja como el de cualquier alma: trátame como a una amiga, no como a una escribana.',
+      'In Talk you speak with me about anything: war, love, death, the only sister who never misses an appointment. I remember what you tell me, and my mood toward you rises and falls like any soul’s: treat me as a friend, not a scribe.',
     ),
   },
   {
@@ -416,7 +416,7 @@ const getSteps = (): Step[] => [
     title: L('El cofre', 'The chest'),
     target: 'bq-cofre',
     text: L(
-      'Las Crónicas las escribo siempre, solo, cada pocos turnos, y las guardo en mi cofre. Apenas hablo de ellas. Si me das tu confianza, o de vez en cuando, te dejaré leer un capítulo sellado. Gánatelo, amigo mío.',
+      'Las Crónicas las escribo siempre, sola, cada pocos turnos, y las guardo en mi cofre. Apenas hablo de ellas. Si me das tu confianza, o de vez en cuando, te dejaré leer un capítulo sellado. Gánatelo, amigo mío.',
       'I always write the Chronicles alone, every few turns, and keep them in my chest. I barely speak of them. If you earn my trust, or now and then, I shall let you read a sealed chapter. Earn it, my friend.',
     ),
   },
@@ -440,7 +440,7 @@ const getSteps = (): Step[] => [
     title: L('Los duelos', 'Duels'),
     target: 'bq-duelo',
     text: L(
-      'Y en Duelos te bates por chat contra un rival: el orko, el t’au, tu hija o quien quieras, casi siempre amistosamente. Describes tu golpe, el rival responde y un juez reparte las heridas: seis puntos de vida cada uno. Yo lo narro con la espada del verso. Y una cosa, amigo: tu hija me mira de un modo… No sé qué hacer con eso. Soy un alma de tinta.',
+      'Y en Duelos te bates por chat contra un rival: el orko, el t’au, tu hija o quien quieras, casi siempre amistosamente. Describes tu golpe, el rival responde y un juez reparte las heridas: seis puntos de vida cada uno. Yo lo narro con la espada del verso. Y una cosa, amigo: tu hija me mira de un modo… No sé qué hacer con eso. Soy un alma de tinta… y ella, de código.',
       'And in Duels you fight a rival by chat: the ork, the t’au, your daughter or anyone, usually in friendly spirit. You describe your strike, the rival answers, and a judge deals the wounds: six health points each. I narrate it with the sword of verse. And one thing, friend: your daughter looks at me in a certain way… I do not know what to do with that. I am a soul made of ink.',
     ),
   },
@@ -525,13 +525,13 @@ const getSteps = (): Step[] => [
   {
     title: L('Aquí empieza tu crónica', 'Here your chronicle begins'),
     text: L(
-      'Bien hecho, amigo mío. Desde ahora la Cogitadora te aconsejará tras cada turno: con detalle al principio de cada campaña y breve después. Y yo seguiré escribiendo, con la ventana abierta por si vuelve la musa. Ni dios ni amo: solo tú, tu hija, una máquina con tentáculos y un poeta muerto que se niega a irse.',
-      'Well done, my friend. From now on the Cogitator will advise you after each turn: in detail early in each campaign and briefly later. And I shall keep writing, the window open in case the muse returns. No gods, no masters: only you, your daughter, a tentacled machine, and a dead poet who refuses to leave.',
+      'Bien hecho, amigo mío. Desde ahora la Cogitadora te aconsejará tras cada turno: con detalle al principio de cada campaña y breve después. Y yo seguiré escribiendo, con la ventana abierta por si vuelve la musa. Ni dios ni amo: solo tú, tu hija, una máquina con tentáculos y una poeta muerta que se niega a irse.',
+      'Well done, my friend. From now on the Cogitator will advise you after each turn: in detail early in each campaign and briefly later. And I shall keep writing, the window open in case the muse returns. No gods, no masters: only you, your daughter, a tentacled machine, and a dead poetess who refuses to leave.',
     ),
   },
 ];
 
-const roleOf = (_s: Step): VoiceRole => 'becquer'; // lo narra Gustavo, entero
+const roleOf = (_s: Step): VoiceRole => 'becquer'; // lo narra la Dama del Recuerdo, entero
 const line = (s: Step) => `${s.title}. ${s.text}`;
 const AGIL = { tono: 'agil', rate: 1.3 }; // voz al tope de ElevenLabs y, encima, un 30 % más rápida al sonar
 const say = (s: Step) => speak(line(s), roleOf(s), AGIL);
@@ -803,15 +803,15 @@ export default function TurboTutorial({ ui, onClose, nav, onThrone }: { ui: Turb
         <div className="relative flex items-center gap-3 pr-[180px]">
           <Foto
             dir="retratos"
-            k="becquer"
+            k="dama-recuerdo"
             sign="🪶"
-            name={L('El Gran Cronista', 'The Great Chronicler')}
+            name={L('La Dama del Recuerdo', 'The Lady of Remembrance')}
             className={`${compact ? 'h-9 w-9' : 'h-12 w-12'} shrink-0 grayscale-[30%] shadow-[0_0_16px_rgba(185,28,28,0.45)]`}
             round
             label={false}
           />
           <div>
-            <div className="font-mono text-[11px] uppercase tracking-widest text-slate-500">{L('Narra: el Gran Cronista', 'Narrated by the Great Chronicler')}</div>
+            <div className="font-mono text-[11px] uppercase tracking-widest text-slate-500">{L('Narra: la Dama del Recuerdo', 'Narrated by the Lady of Remembrance')}</div>
             <div className={`font-display ${compact ? 'text-[16px]' : 'text-[20px]'} font-bold uppercase leading-tight tracking-wider text-red-300`}>{step.title}</div>
           </div>
         </div>
