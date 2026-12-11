@@ -35,6 +35,7 @@ import BecquerPanel from './BecquerPanel';
 import { becquerTurno } from './galaxia/becquer';
 import SalaGobierno from './SalaGobierno';
 import VistaRapida from './VistaRapida';
+import Palacio, { type Estancia } from './Palacio';
 import { AGENDA, calmCost, calmRebel, crushRebel, pol, REBEL_AT, REBEL_MAX, writeAssembly } from './galaxia/politica';
 import { barr, barrBlock, barrQueueMax, gu, legionArmy, legionById, SQUAD_TURNS, moveBarr, trainSquad } from './galaxia/guerra';
 import GuerraPanel from './GuerraPanel';
@@ -3666,6 +3667,9 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
   const [gobierno, setGobierno] = useState(false);
   const [becquer, setBecquer] = useState(false);
   const [trono, setTrono] = useState(false); // ♛ la Sala de gobierno en grande: el Trono Anarquista
+  const [palacio, setPalacio] = useState(false); // 🏰 el palacio: la partida se juega como un cuento (el mapa es la mesa de mando)
+  const [cuartel, setCuartel] = useState(false); // 🜏 el Cuartel de la Legión: Circe en su estancia
+  const [sala0, setSala0] = useState<'charla' | 'banquete' | 'jardin' | 'aposentos' | 'duelo'>('charla');
   const [guerra, setGuerra] = useState(false);
   const [intel, setIntel] = useState(false);
   useEffect(() => {
@@ -3720,7 +3724,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
       setTurbo(true);
     } else {
       g0.tuto = true;
-      setTrono(true); // lo primero: el Trono (el informe de la Cogitadora sale al levantarte)
+      setPalacio(true); // lo primero: el palacio (el informe de la Cogitadora sale al bajar a la mesa de mando)
       setInforme(true);
     }
   }, []);
@@ -3920,10 +3924,10 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
           }
         />
       )}
-      {!turbo && !sys && !fleet && !lane && <PrimerosPasos g={g} onNotes={(n) => setNotes(n)} />}
-      {informe && !turbo && !trono && <InformeSituacion g={g} onClose={() => setInforme(false)} />}
+      {!turbo && !palacio && !sys && !fleet && !lane && <PrimerosPasos g={g} onNotes={(n) => setNotes(n)} />}
+      {informe && !turbo && !trono && !palacio && <InformeSituacion g={g} onClose={() => setInforme(false)} />}
       {trato && <ComercioAliado fleetId={trato} onClose={() => setTrato(null)} />}
-      <DecisionModals g={g} delib={delib} won={won} onWon={() => setWon([])} quiet={turbo || informe || empireo || trono} onEmpireo={() => setEmpireo(true)} />
+      <DecisionModals g={g} delib={delib} won={won} onWon={() => setWon([])} quiet={turbo || informe || empireo || trono || palacio} onEmpireo={() => setEmpireo(true)} />
       {trono && (
         <div className="fixed inset-0 z-[165] flex items-center justify-center bg-black/80 p-3" onClick={() => setTrono(false)}>
           <div
@@ -3958,13 +3962,14 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
       {turbo && (
         <TurboTutorial
           ui={{ sys, fleet, empireo, comms, cog: cogOpen, gob: gobierno, war: guerra, intel, becquer }}
-          onClose={() => setTurbo(false)}
+          onClose={() => (setTurbo(false), setPalacio(true))}
           onThrone={() => {
             // 🜏 el Trono Anarquista: el panel de Circe con la caja de órdenes lista para escribir
             setTurbo(false);
             setMenu(null);
             (setEmpireo(false), setGobierno(false), setGuerra(false), setComms(false), setCogOpen(false), setIntel(false), setBecquer(false), setSys(null), setFleet(null));
             setSide(null);
+            setPalacio(true);
             setTrono(true);
           }}
           nav={(scr) => {
@@ -4005,10 +4010,47 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
       {comms && <ComunicadorPanel g={g} initialFac={delegation} onClose={() => (setComms(false), setDelegation(undefined))} onNotes={(n) => setNotes(n)} />}
       {guerra && <GuerraPanel g={g} onClose={() => setGuerra(false)} onSys={(id) => (setFleet(null), setSys(id))} onFleet={(id) => (setGuerra(false), setSys(null), setFleet(id))} />}
       {gobierno && <GobiernoPanel g={g} onClose={() => setGobierno(false)} onSys={(id) => (setFleet(null), setSys(id))} />}
-      {becquer && <BecquerPanel g={g} onClose={() => setBecquer(false)} onNotes={(n) => setNotes((x) => [...x, ...n])} />}
+      {becquer && <BecquerPanel g={g} tab0={sala0} onClose={() => (setBecquer(false), setSala0('charla'))} onNotes={(n) => setNotes((x) => [...x, ...n])} />}
       {intel && <InteligenciaPanel g={g} onClose={() => setIntel(false)} onSys={(id) => (setIntel(false), setFleet(null), setSys(id))} />}
       {empireo && <EmpireoPanel g={g} focus={techFocus} onClose={() => (setEmpireo(false), setTechFocus(undefined))} onNotes={(n) => setNotes(n)} />}
       {intro && <IntroCruzada onDone={() => (setIntro(false), sfx.sceneMusic('entropy'))} />}
+      {/* 🏰 el palacio: se empieza aquí; el mapa es la mesa de mando */}
+      {palacio && !turbo && (
+        <Palacio
+          g={g}
+          onMesa={() => setPalacio(false)}
+          onGo={(k: Estancia) => {
+            if (k === 'trono') setTrono(true);
+            else if (k === 'cuartel') setCuartel(true);
+            else if (k === 'gabinete') setCogOpen(true);
+            else if (k === 'biblioteca') (setSala0('charla'), setBecquer(true));
+            else if (k === 'comedor') (setSala0('banquete'), setBecquer(true));
+            else if (k === 'jardin') (setSala0('jardin'), setBecquer(true));
+            else if (k === 'aposentos') (setSala0('aposentos'), setBecquer(true));
+            else if (k === 'duelos') (setSala0('duelo'), setBecquer(true));
+            else if (k === 'embajadas') setComms(true);
+            else if (k === 'inteligencia') setIntel(true);
+            else if (k === 'templo') setTemplo(true);
+            else if (k === 'asamblea') setGobierno(true);
+          }}
+        />
+      )}
+      {/* 🜏 el Cuartel de la Legión: Circe, en su estancia */}
+      {cuartel && (
+        <div className="fixed inset-0 z-[160] flex items-center justify-center bg-black/80 p-3" onClick={() => setCuartel(false)}>
+          <div className="relative flex h-[90vh] w-[min(860px,100%)] flex-col overflow-hidden rounded-xl border-2 border-fuchsia-800/70 bg-black shadow-[0_0_60px_rgba(168,85,247,0.25)]" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center gap-3 border-b border-fuchsia-900/60 bg-fuchsia-950/30 px-4 py-2">
+              <span className="font-display text-lg font-bold uppercase tracking-widest text-fuchsia-200">🜏 {L('Cuartel de la Legión', 'Legion Quarters')}</span>
+              <button onClick={() => setCuartel(false)} className="ml-auto rounded border border-white/20 px-3 py-1 text-[12px] hover:bg-white/10">
+                {L('Salir ✕', 'Leave ✕')}
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto p-3">
+              <CirceChat onDelegation={(fac) => (setCuartel(false), setDelegation(fac), setComms(true))} />
+            </div>
+          </div>
+        </div>
+      )}
       {prep && fleetById(g, prep.fleet) && (
         <BattlePrep g={g} kind={prep.kind} f={fleetById(g, prep.fleet)!} patrol={prep.patrol} onClose={() => setPrep(null)} onLaunch={onLaunch} onNotes={(n) => setNotes(n)} />
       )}
@@ -4069,6 +4111,14 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
           >
             ⚖ {L('Gobierno', 'Government')}
             {(pol(g).synd.length > 0 || (!!pol(g).assembly.last && pol(g).seen !== pol(g).assembly.last?.turn)) && <span className="ml-1 animate-pulse text-[11px] text-amber-300">●</span>}
+          </button>
+          <button
+            data-tour="palacio"
+            onClick={() => (setMenu(null), setSide(null), setSys(null), setFleet(null), setPalacio(true))}
+            className="whitespace-nowrap rounded-md bg-red-950/60 px-2 py-1 text-[12px] font-bold uppercase tracking-wider text-red-200 ring-1 ring-red-600/70 hover:bg-red-800/60"
+            title={L('Volver al palacio: las estancias, donde se parlamenta con los personajes', 'Back to the palace: the halls where you parley with the characters')}
+          >
+            🏰 {L('Palacio', 'Palace')}
           </button>
           <button
             data-tour="trono"

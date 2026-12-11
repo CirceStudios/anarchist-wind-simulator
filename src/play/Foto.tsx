@@ -4,7 +4,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { L } from '../i18n';
 
-export type FotoDir = 'unidades' | 'naves' | 'edificios' | 'defensas' | 'modulos' | 'planetas' | 'retratos' | 'recursos';
+export type FotoDir = 'unidades' | 'naves' | 'edificios' | 'defensas' | 'modulos' | 'planetas' | 'retratos' | 'recursos' | 'estancias';
 const base = import.meta.env.BASE_URL;
 const found = new Map<string, string | null>(); // clave → url (o null si no hay)
 const pending = new Map<string, Promise<string | null>>();
@@ -220,6 +220,12 @@ export const FOTO_KEYS: Record<FotoDir, { readonly title: string; keys: string[]
       return L('Recursos', 'Resources');
     },
     keys: ['ceramita', 'alimentos', 'agua', 'bienes', 'armas', 'explosivos', 'oro', 'diamantes', 'adamantium', 'materia'],
+  },
+  estancias: {
+    get title() {
+      return L('Estancias del palacio', 'Palace halls');
+    },
+    keys: ['palacio', 'asamblea', 'trono', 'cuartel', 'gabinete', 'biblioteca', 'embajadas', 'inteligencia', 'templo', 'comedor', 'jardin', 'aposentos', 'duelos'],
   },
 };
 
