@@ -15,7 +15,7 @@ import { militaryMult } from './politica';
 import { bagText, canPay, galaxy, gstate, GRES_INFO, log, ownerOf, pay, probeScanTurns, refreshFog, save, type GRes, type GState, garrisonOf } from './estado';
 import { other } from './gen';
 import { ECO, x100 } from './escala';
-import { buildersAt, eco, isSurveyed, network, survey } from './economia';
+import { buildersAt, eco, isSurveyed, network, roadsOf, survey } from './economia';
 import { fl, piratesAllied, type Fleet, type ShipCls, SHIPS } from './flotas';
 import { emp, has } from './empireo';
 import { obras } from './obras';
@@ -182,7 +182,8 @@ export function pirateToll(g: GState, f: Fleet, sys: string): string | null {
   if (!p || !load) return null;
   const arm = Object.entries(f.ships).reduce((a, [c, n]) => a + SHIPS[c as ShipCls].armada * (n ?? 0), 0);
   if (arm >= p * 2 || tr(g, `toll${f.id}${sys}`) > p * 0.07) return null;
-  const k = Math.min(0.6, p * 0.08);
+  // 🛣 el centro logístico del sistema (muelles vigilados, rutas cortas) protege a los convoyes que llegan: −12 %/nivel
+  const k = Math.min(0.6, p * 0.08) * (1 - 0.12 * roadsOf(g, sys));
   for (const bag of [f.cargo, f.sup ?? {}]) for (const r of Object.keys(bag) as GRes[]) bag[r] = Math.floor((bag[r] ?? 0) * (1 - k));
   return L(
     `☠ Piratas asaltan al convoy ${f.name} en ${galaxy(g).byId[sys].name}: se llevan el ${Math.round(k * 100)} % de la carga. Dale escolta (Armada ${p * 2}) o limpia la zona.`,

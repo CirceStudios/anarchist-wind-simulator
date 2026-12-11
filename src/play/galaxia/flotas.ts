@@ -18,7 +18,7 @@ import { atPeace, docsOf, fortBonus, laneEase, swarmMult } from './diplomacia';
 import { emp, alarmCut, alarmMult, cargoMult, foeLevel, navalBonus, shipCostMult, speedMult, threatDecay } from './empireo';
 import { lessMult, lockReason, unlocked } from './tecnologia';
 import { bagText, canPay, canPayAt, FAC_NAME, galaxy, GRES, lackAt, payAt, stockOf, log, ownerOf, pay, refreshFog, save, type GRes, type GState, gstate, GRES_INFO } from './estado';
-import { eatsOf, eco, hasColony, network, ordersAt, putAt, spareOf, wantOf } from './economia';
+import { eatsOf, eco, hasColony, network, ordersAt, putAt, roadsFor, spareOf, wantOf } from './economia';
 /** Amenaza máxima de una ruta por la que un convoy zarpa sin escolta. */
 export const SAFE_DANGER = 3;
 import { enemyFleet, epithet, MOD_MAX, MODS, navalRank, NAVAL_RANKS, NAVAL_XP, simulate, systemMap, type EnemyFac, type ModKind, type NavalRecord, type Orden, type Formacion, type Retirada, HULLS } from './naval';
@@ -444,7 +444,9 @@ export const shipCount = (f: Fleet) => each(f).reduce((a, [, n]) => a + n, 0);
 export const armada = (f: Fleet) => each(f).reduce((a, [c, n]) => a + SHIPS[c].armada * n, 0);
 export const cargoCap = (f: Fleet) => {
   const g = gstate();
-  return Math.floor(each(f).reduce((a, [c, n]) => a + SHIPS[c].cargo * n, 0) * cargoMult(g, !!f.convoy) * (g ? civilMult(g) : 1));
+  // 🛣 los centros logísticos de su ruta amplían la bodega de los cargueros pequeños (+6 %/nivel); los grandes, no
+  const red = g ? 1 + 0.06 * roadsFor(g, f) : 1;
+  return Math.floor(each(f).reduce((a, [c, n]) => a + SHIPS[c].cargo * n * (c === 'carguero' ? red : 1), 0) * cargoMult(g, !!f.convoy) * (g ? civilMult(g) : 1));
 };
 export const troopCap = (f: Fleet) => {
   const g = gstate();

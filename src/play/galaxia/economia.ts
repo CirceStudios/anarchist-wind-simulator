@@ -287,7 +287,7 @@ export const INST: Record<InstKind, InstDef> = {
     cat: 'logistica',
     get name() { return L('Complejo de carreteras', 'Transit Network'); },
     sign: '🛣',
-    get text() { return L('Logística en 5 niveles (carreteras, lanzaderas, cintas de carga): +5 % de producción de todo el sistema por nivel y las obras van más rápido. En los inhóspitos, para extraer mejor y más rápido.', '5-level logistics (highways, shuttles, cargo conveyors): +5% system-wide production per level and faster construction. On barren worlds, speeds up and boosts extraction.'); },
+    get text() { return L('Centro logístico del sistema en 5 niveles (carreteras, lanzaderas, cintas de carga, muelles): da servicio a TODO el sistema, no solo a su mundo. Por nivel: +5 % de producción del sistema, obras más rápidas, +6 % de bodega para los cargueros de las rutas que tocan el sistema y −12 % de lo que roban los piratas a los convoyes que llegan. En los inhóspitos, para extraer mejor y más rápido.', 'The system’s 5-level logistics hub (highways, shuttles, conveyors, docks): it serves the WHOLE system, not just its world. Per level: +5% system production, faster construction, +6% hold for freighters on routes touching the system, and −12% of what pirates steal from arriving convoys. On barren worlds, speeds up and boosts extraction.'); },
     cost: { ceramita: 6, explosivos: 1 },
     labor: 1,
     max: 5,
@@ -631,6 +631,10 @@ export function roadsOf(g: GState, sys: string): number {
   let m = 0;
   for (const [k, list] of Object.entries(eco(g).inst)) if (k.startsWith(`${sys}:`)) for (const i of list) if (i.k === 'carreteras') m = Math.max(m, i.lvl);
   return m;
+}
+/** 🛣 El centro logístico de una flota civil: el mejor de los sistemas que toca su ruta (o donde está). */
+export function roadsFor(g: GState, f: { at: string; convoy?: { a: string; b: string; c?: string } }): number {
+  return Math.max(roadsOf(g, f.at), ...(f.convoy ? [f.convoy.a, f.convoy.b, f.convoy.c].filter((x): x is string => !!x).map((x) => roadsOf(g, x)) : []));
 }
 /** Moral del sistema: edificios administrativos, de ocio, altares y coliseos. */
 export function moralOf(g: GState, sys: string): number {
