@@ -328,6 +328,8 @@ function Radar({ rec, onClose, from, onAsalto }: { rec: NavalRecord; onClose: ()
               </filter>
             </defs>
             <rect x={vb.cx - vb.w} y={vb.cy - vb.h} width={vb.w * 2} height={vb.h * 2} fill="url(#rbg)" />
+            {/* 🎨 la nebulosa pintada del fondo (public/espacio/) */}
+            {rec.map?.star.fondo && <image href={`${import.meta.env.BASE_URL}espacio/${rec.map?.star.fondo}.jpg`} x={vb.cx - vb.w} y={vb.cy - vb.h} width={vb.w * 2} height={vb.h * 2} preserveAspectRatio="xMidYMid slice" opacity={0.55} pointerEvents="none" />}
             {rec.map && <SystemLayer map={rec.map} zk={zk} />}
             {/* rejilla y barrido, centrados en la batalla */}
             <g transform={`translate(${vb.cx} ${vb.cy}) scale(${vb.w / 1400})`}>
@@ -564,8 +566,18 @@ function SystemLayer({ map, zk }: { map: NavalMap; zk: number }) {
         .map((b) => (
           <circle key={`o${b.id}`} r={b.orbit} fill="none" stroke={b.kind === 'asteroides' ? 'rgba(168,162,158,0.22)' : 'rgba(173,139,139,0.12)'} strokeWidth={b.kind === 'asteroides' ? 60 : 2 * zk} />
         ))}
-      <circle r={star.r * 2.6} fill="url(#nv-star)" opacity={0.8} />
-      <circle r={star.r} fill={black ? '#000' : map.star.color} stroke={black ? '#7c3aed' : 'none'} strokeWidth={4} />
+      {map.star.img ? (
+        <>
+          {/* 🎨 la estrella pintada (quásar, magnetar, Wolf-Rayet…): el negro de su cuadro se funde con el espacio */}
+          <circle r={star.r * 2.2} fill="url(#nv-star)" opacity={0.3} />
+          <image href={`${import.meta.env.BASE_URL}estrellas/${map.star.img}.jpg`} x={-star.r * 2.6} y={-star.r * 2.6} width={star.r * 5.2} height={star.r * 5.2} style={{ mixBlendMode: 'screen' }} pointerEvents="none" />
+        </>
+      ) : (
+        <>
+          <circle r={star.r * 2.6} fill="url(#nv-star)" opacity={0.8} />
+          <circle r={star.r} fill={black ? '#000' : map.star.color} stroke={black ? '#7c3aed' : 'none'} strokeWidth={4} />
+        </>
+      )}
       {map.bodies.slice(1).map((b, i) => (
         <BodyG key={b.id} b={b} anchor={i + 1 === map.anchor} zk={zk} />
       ))}

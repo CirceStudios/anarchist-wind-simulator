@@ -248,12 +248,18 @@ export default function TutorialBoard({
             ))}
           {/* estilo del simulador avanzado: tapete gris pizarra, cuadrícula de 1" y 6", ruinas en ámbar */}
           <pattern id="tb-grid1" width="1" height="1" patternUnits="userSpaceOnUse">
-            <path d="M1 0 L0 0 0 1" fill="none" stroke="rgba(173,139,139,0.08)" strokeWidth="0.04" />
+            <path d="M1 0 L0 0 0 1" fill="none" stroke="rgba(214,190,190,0.13)" strokeWidth="0.04" />
           </pattern>
           <pattern id="tb-grid" width="6" height="6" patternUnits="userSpaceOnUse">
             <rect width="6" height="6" fill="url(#tb-grid1)" />
-            <path d="M6 0 L0 0 0 6" fill="none" stroke="rgba(173,139,139,0.18)" strokeWidth="0.08" />
+            <path d="M6 0 L0 0 0 6" fill="none" stroke="rgba(214,190,190,0.3)" strokeWidth="0.08" />
           </pattern>
+          {/* 🎨 terreno pintado (public/terreno/): cada pieza se rellena con su textura vista desde arriba */}
+          {(['ruina', 'contenedor', 'barricada', 'caja'] as const).map((k) => (
+            <pattern key={k} id={`tb-t-${k}`} patternContentUnits="objectBoundingBox" width="1" height="1">
+              <image href={`${import.meta.env.BASE_URL}terreno/${k}.jpg`} width="1" height="1" preserveAspectRatio="none" />
+            </pattern>
+          ))}
           <pattern id="tb-hatch" width="1.2" height="1.2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
             <line x1="0" y1="0" x2="0" y2="1.2" stroke="rgba(217,119,6,0.22)" strokeWidth="0.14" />
           </pattern>
@@ -265,6 +271,9 @@ export default function TutorialBoard({
         </defs>
 
         <rect width={W} height={H} fill="#1A0F11" />
+        {/* 🎨 el suelo pintado del mapa (public/mapas/<mapa>.jpg), algo oscurecido para que se lean las peanas */}
+        <image href={`${import.meta.env.BASE_URL}mapas/${mapaSlug(map)}.jpg`} width={W} height={H} preserveAspectRatio="none" opacity={0.95} pointerEvents="none" />
+        <rect width={W} height={H} fill="#000" opacity={0.28} pointerEvents="none" />
         <rect width={W} height={H} fill="url(#tb-grid)" />
         <line x1={W / 2} y1="0" x2={W / 2} y2={H} stroke="rgba(173,139,139,0.16)" strokeWidth="0.08" strokeDasharray="0.45 0.35" />
         <line x1="0" y1={H / 2} x2={W} y2={H / 2} stroke="rgba(173,139,139,0.16)" strokeWidth="0.08" strokeDasharray="0.45 0.35" />
@@ -782,6 +791,18 @@ const Label = ({ t }: { t: TerrainZone }) =>
     </text>
   ) : null;
 
+/** 🎨 El nombre de archivo del suelo pintado de un mapa: «Hammer and Anvil» → hammer-and-anvil. */
+const mapaSlug = (m: string) =>
+  m
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+/** La textura pintada de una pieza de terreno según lo que es. */
+const texturaDe = (t: TerrainZone) =>
+  t.wallStyle === 'CONTAINER' ? 'url(#tb-t-contenedor)' : t.wallStyle === 'BAR_H' || t.wallStyle === 'BAR_V' ? 'url(#tb-t-barricada)' : /caja|crate|carga|cargo/i.test(t.name) ? 'url(#tb-t-caja)' : 'url(#tb-t-ruina)';
+
 // Dibuja una pieza del mapa oficial con el estilo del simulador avanzado: huella rayada en ámbar, muros ámbar.
 function TerrainPiece({ t }: { t: TerrainZone }) {
   const cx = t.x + t.width / 2;
@@ -794,7 +815,7 @@ function TerrainPiece({ t }: { t: TerrainZone }) {
     const [a, b] = [t.outline[0], t.outline[1]];
     return (
       <g>
-        <polygon points={pts} fill="url(#tb-hatch)" stroke={EDGE} strokeWidth={0.1} />
+        <polygon points={pts} fill={texturaDe(t)} stroke={EDGE} strokeWidth={0.1} />
         <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={AMBER} strokeWidth={0.22} strokeLinecap="square" />
       </g>
     );
@@ -805,7 +826,7 @@ function TerrainPiece({ t }: { t: TerrainZone }) {
     const n = 2;
     return (
       <g transform={rot}>
-        <rect x={x} y={y} width={w} height={h} rx={0.25} fill="url(#tb-hatch)" stroke={EDGE} strokeWidth={0.1} />
+        <rect x={x} y={y} width={w} height={h} rx={0.25} fill={texturaDe(t)} stroke={EDGE} strokeWidth={0.1} />
         {Array.from({ length: n }, (_, i) => {
           const f = (i + 0.5) / n;
           return (
@@ -832,7 +853,7 @@ function TerrainPiece({ t }: { t: TerrainZone }) {
     const posts = Math.max(2, Math.round((horiz ? w : h) / 2.5));
     return (
       <g transform={rot}>
-        <rect x={x} y={y} width={w} height={h} rx={0.25} fill="url(#tb-hatch)" stroke={EDGE} strokeWidth={0.1} />
+        <rect x={x} y={y} width={w} height={h} rx={0.25} fill={texturaDe(t)} stroke={EDGE} strokeWidth={0.1} />
         {horiz ? (
           <line x1={x + 0.3} y1={cy} x2={x + w - 0.3} y2={cy} stroke={AMBER} strokeWidth={high ? 0.4 : 0.22} strokeLinecap="square" />
         ) : (
@@ -861,7 +882,7 @@ function TerrainPiece({ t }: { t: TerrainZone }) {
   if (t.wallStyle === 'U_SHAPE') walls.push([x, y, x + w, y], [x, y, x, y + h], [x + w, y, x + w, y + h]);
   return (
     <g transform={rot}>
-      <rect x={x} y={y} width={w} height={h} rx={0.25} fill="url(#tb-hatch)" stroke={EDGE} strokeWidth={0.1} />
+      <rect x={x} y={y} width={w} height={h} rx={0.25} fill={texturaDe(t)} stroke={EDGE} strokeWidth={0.1} />
       {t.splitDiagonal && <line x1={x} y1={y + h} x2={x + w} y2={y} stroke="rgba(217,119,6,0.45)" strokeWidth={0.1} strokeDasharray="0.4 0.3" />}
       {walls.map(([x1, y1, x2, y2], i) => (
         <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke={AMBER} strokeWidth={0.22} strokeLinecap="square" />

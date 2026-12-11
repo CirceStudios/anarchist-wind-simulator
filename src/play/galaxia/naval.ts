@@ -8,7 +8,7 @@
 // batalla, así que se guarda solo la foto y se vuelve a simular para verla. Las batallas antiguas (sin v: 2) se
 // libraron con el motor anterior: de ellas solo queda el parte.
 import { getLang, L } from '../../i18n';
-import { PHENOMENA, PLANET_TYPES, rng, type Sys } from './gen';
+import { PHENOMENA, PLANET_TYPES, rng, starLook, type Sys } from './gen';
 import type { ShipCls } from './flotas';
 
 export type WKind = 'cinetico' | 'lanza' | 'misil' | 'riel' | 'caza';
@@ -348,7 +348,7 @@ export interface MapBody {
 export interface NavalMap {
   sys: string;
   name: string;
-  star: { kind: string; color: string };
+  star: { kind: string; color: string; img?: string; fondo?: string }; // img: estrella pintada; fondo: nebulosa pintada
   bodies: MapBody[];
   R: number; // radio del sistema
   anchor: number; // índice del cuerpo junto al que se pelea
@@ -361,7 +361,7 @@ const SYS_K = 8;
 /** Monta el campo de batalla a partir del sistema generado (las mismas órbitas y planetas que se ven en el mapa). */
 export function systemMap(sys: Sys, seed: number, opts: { defended?: boolean; ours?: boolean } = {}): NavalMap {
   const r = rng(seed ^ 0x5eed);
-  const bodies: MapBody[] = [{ id: 'star', name: sys.star.kind, kind: 'estrella', x: 0, y: 0, r: sys.star.size * 1.6 * SYS_K * 0.8, orbit: 0, col: sys.star.color, obst: true }];
+  const bodies: MapBody[] = [{ id: 'star', name: starLook(sys).name, kind: 'estrella', x: 0, y: 0, r: sys.star.size * 1.6 * SYS_K * 0.8, orbit: 0, col: sys.star.color, obst: true }];
   for (const b of sys.bodies) {
     const a = (b.angle * Math.PI) / 180;
     const o = b.orbit * SYS_K;
@@ -382,7 +382,7 @@ export function systemMap(sys: Sys, seed: number, opts: { defended?: boolean; ou
   // el atacante llega desde fuera del sistema (por el lado contrario a la estrella, más o menos)
   const out = Math.hypot(an.x, an.y) > 1 ? Math.atan2(an.y, an.x) : r() * Math.PI * 2;
   const enter = out + (r() - 0.5) * 1.6;
-  return { sys: sys.id, name: sys.name, star: { kind: sys.star.kind, color: sys.star.color }, bodies, R, anchor, enter, ...(opts.defended ? { defE: true } : {}), ...(opts.ours ? { defP: true } : {}) };
+  return { sys: sys.id, name: sys.name, star: { kind: sys.star.kind, color: sys.star.color, img: starLook(sys).img, fondo: ['nebulosa-roja', 'nebulosa-violeta', 'nebulosa-verde'][parseInt(sys.id.replace(/\D/g, '') || '0', 10) % 3] }, bodies, R, anchor, enter, ...(opts.defended ? { defE: true } : {}), ...(opts.ours ? { defP: true } : {}) };
 }
 /** ¿Tapa algún cuerpo la línea entre dos puntos? */
 export function blocked(map: NavalMap | undefined, ax: number, ay: number, bx: number, by: number): boolean {

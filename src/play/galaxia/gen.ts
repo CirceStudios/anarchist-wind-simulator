@@ -204,6 +204,55 @@ const STAR_NAMES: Record<string, [string, string]> = {
   'agujero negro': ['agujero negro', 'black hole'],
   'estrella moribunda': ['estrella moribunda', 'dying star'],
 };
+/** 🌟 Cómo es de verdad cada estrella: una variante vistosa de su tipo (quásar, magnetar, Wolf-Rayet…). Sale de un
+ *  hash del sistema, NO del generador aleatorio: las galaxias y las partidas guardadas no cambian. `img` es su cuadro
+ *  pintado (public/estrellas/<img>.jpg). */
+const LOOK: Record<string, [string, string, string]> = {
+  'enana-amarilla': ['enana amarilla', 'yellow dwarf', 'enana-amarilla'],
+  'enana-roja': ['enana roja', 'red dwarf', 'enana-roja'],
+  'gigante-roja': ['gigante roja', 'red giant', 'gigante-roja'],
+  'gigante-azul': ['gigante azul', 'blue giant', 'gigante-azul'],
+  'enana-blanca': ['enana blanca', 'white dwarf', 'enana-blanca'],
+  'estrella-binaria': ['estrella binaria', 'binary star', 'estrella-binaria'],
+  pulsar: ['púlsar', 'pulsar', 'pulsar'],
+  'agujero-negro': ['agujero negro', 'black hole', 'agujero-negro'],
+  'estrella-moribunda': ['estrella moribunda', 'dying star', 'estrella-moribunda'],
+  quasar: ['quásar', 'quasar', 'quasar'],
+  'estrella-de-neutrones': ['estrella de neutrones', 'neutron star', 'estrella-de-neutrones'],
+  magnetar: ['magnetar', 'magnetar', 'magnetar'],
+  'supergigante-azul': ['supergigante azul', 'blue supergiant', 'supergigante-azul'],
+  'wolf-rayet': ['estrella de Wolf-Rayet', 'Wolf-Rayet star', 'wolf-rayet'],
+  'enana-marron': ['enana marrón', 'brown dwarf', 'enana-marron'],
+  'nebulosa-planetaria': ['nebulosa planetaria', 'planetary nebula', 'nebulosa-planetaria'],
+  'hipergigante-roja': ['hipergigante roja', 'red hypergiant', 'hipergigante-roja'],
+  'estrella-del-caos': ['estrella tocada por la disformidad', 'warp-touched star', 'estrella-del-caos'],
+};
+const VARIANTES: Record<string, [string, number][]> = {
+  'agujero negro': [['quasar', 0.35]],
+  púlsar: [['estrella-de-neutrones', 0.35], ['magnetar', 0.25]],
+  'gigante azul': [['supergigante-azul', 0.3], ['wolf-rayet', 0.2]],
+  'enana roja': [['enana-marron', 0.2]],
+  'gigante roja': [['hipergigante-roja', 0.25]],
+  'estrella moribunda': [['nebulosa-planetaria', 0.5]],
+};
+const slugStar = (k: string) => k.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, '-');
+export function starLook(s: { id: string; star: Star; corruption?: number }): { key: string; name: string; img: string } {
+  let h = 2166136261;
+  for (const c of `${s.id}*`) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+  let x = (h % 10000) / 10000;
+  let key = slugStar(s.star.kind);
+  if ((s.corruption ?? 0) >= 60 && x < 0.3) key = 'estrella-del-caos';
+  else
+    for (const [v, p] of VARIANTES[s.star.kind] ?? []) {
+      if (x < p) {
+        key = v;
+        break;
+      }
+      x -= p;
+    }
+  const l = LOOK[key] ?? [s.star.kind, s.star.kind, key];
+  return { key, name: L(l[0], l[1]), img: l[2] };
+}
 export const starKindName = (k: string) => {
   const pair = STAR_NAMES[k];
   return pair ? L(pair[0], pair[1]) : k;
