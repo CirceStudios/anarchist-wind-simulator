@@ -13,6 +13,7 @@ import { pol } from './galaxia/politica';
 import { gu } from './galaxia/guerra';
 import { st as llamaSt } from './galaxia/llama';
 import { consejo } from './consejo';
+import { MISSION, MIS_ORDER } from './galaxia/espionaje';
 
 // firmas para saber si el jugador ha hecho algo (presupuesto cambiado, charla o regalo a la aliada)
 const budgetSig = (g: GState) => Object.values(pol(g).budget).reduce((a, v, i) => a + v * (i + 1) * 7, 0);
@@ -20,7 +21,7 @@ const circeSig = (g: GState) => consejo(g).filter((m) => m.who === 'rey').length
 const llamaSig = (g: GState) => (llamaSt(g).chat ?? []).filter((m) => m.who === 'tu').length * 1000 + (llamaSt(g).favor ?? 0);
 
 /** Pantallas a las que el tutorial automático puede llevarte. */
-export type TurboScreen = 'map' | 'sys' | 'fleet' | 'empireo' | 'gob' | 'war' | 'comms' | 'cog' | 'circe' | 'intel';
+export type TurboScreen = 'map' | 'sys' | 'fleet' | 'empireo' | 'gob' | 'war' | 'comms' | 'cog' | 'circe' | 'intel' | 'becquer';
 export interface TurboUI {
   sys: string | null;
   fleet: string | null;
@@ -29,6 +30,8 @@ export interface TurboUI {
   cog: boolean;
   gob?: boolean;
   war?: boolean;
+  intel?: boolean;
+  becquer?: boolean;
 }
 interface Step {
   id?: string;
@@ -337,12 +340,96 @@ const getSteps = (): Step[] => [
       'At the top of her panel you see her morale and your bond. When you do not command a battle yourself—in film mode or 2v2—she leads it: at high morale (70+), your units fight harder, hold objectives better, and test steadier Leadership; at low morale, they falter. Her mood right now matters too: consulting her seriously, entrusting missions, or rallying her before an assault boosts morale, while contempt, nonsense, or ignoring her cools it. Victories lift her and defeats crush her. Speak with your daughter before sending her into battle, and heed her when her sigil flashes for an audience.',
     ),
   },
+  // 🪶 SUBTUTORIAL: Gustavo Adolfo Bécquer
+  {
+    title: L('Bécquer, el cronista', 'Bécquer, the chronicler'),
+    target: 'becquer',
+    text: L(
+      'Cierra el panel de tu hija. Arriba tienes a Gustavo Adolfo Bécquer: un alma simulada con la tecnología del Imperio Anarquista, poeta, amigo tuyo y cronista de tus gestas. Siempre anda cerca, oliendo a tinta y a cera. Ábrelo.',
+      'Close your daughter’s panel. Up top is Gustavo Adolfo Bécquer: a soul simulated with Anarchist Empire technology, a poet, your friend, and the chronicler of your deeds. He is always nearby, smelling of ink and candle wax. Open him.',
+    ),
+    check: (_g, ui) => !!ui.becquer,
+  },
+  {
+    title: L('Charlar con Gustavo', 'Talking with Gustavo'),
+    target: 'bq-charla',
+    text: L(
+      'En Charlar hablas con él de lo que quieras: de la guerra, de amor, de la muerte. Recuerda lo que le cuentas y te contesta como el romántico sevillano que fue. Su ánimo hacia ti sube y baja como el de cualquier alma: trátalo como a un amigo, no como a un escribano.',
+      'In Talk you speak with him about anything: war, love, death. He remembers what you tell him and answers like the Sevillian romantic he was. His mood toward you rises and falls like any soul’s: treat him as a friend, not a scribe.',
+    ),
+  },
+  {
+    title: L('Encargar una obra', 'Commissioning a work'),
+    target: 'bq-obras',
+    text: L(
+      'En Encargar le pides que cante tus gestas: una rima en verso, una leyenda larga en prosa… o un capítulo de las Crónicas del Rey Anarquista. Escribe en directo, con lo que de verdad ha pasado en tu partida: tus victorias, tus pactos y tus vergüenzas.',
+      'In Commission you ask him to sing your deeds: a rhyme in verse, a long legend in prose… or a chapter of the Chronicles of the Anarchist King. He writes live, from what has truly happened in your game: your victories, your pacts, and your disgraces.',
+    ),
+  },
+  {
+    title: L('El cofre', 'The chest'),
+    target: 'bq-cofre',
+    text: L(
+      'Las Crónicas las escribe siempre, solo, cada pocos turnos, y las guarda en su cofre. Apenas las cuenta. Si tiene confianza contigo, o de vez en cuando, te deja leer un capítulo sellado. Gánatelo.',
+      'He always writes the Chronicles himself, alone, every few turns, and keeps them in his chest. He barely speaks of them. If he trusts you, or now and then, he lets you read a sealed chapter. Earn it.',
+    ),
+  },
+  {
+    title: L('La sala de banquetes', 'The banquet hall'),
+    target: 'bq-banquete',
+    text: L(
+      'Las salas del palacio son escenas vivas. En el Banquete invitas a quien quieras, a varios a la vez: tu hija, la Asamblea, la Llama Negra, caudillos enemigos… Tú dices lo que haces y Gustavo lo narra en tiempo real desde su asiento. Lo que pase en la mesa cambia de verdad lo que sienten unos por otros.',
+      'The palace halls are living scenes. In the Banquet you invite whoever you like, several at once: your daughter, the Assembly, the Black Flame, enemy warlords… You say what you do and Gustavo narrates it live from his seat. What happens at the table truly changes how they feel about one another.',
+    ),
+  },
+  {
+    title: L('El Jardín y los Aposentos', 'The Garden and the Chambers'),
+    target: 'bq-jardin',
+    text: L(
+      'En el Jardín del Reino Gustavo estará o no según el momento: si no está, lo narra igual, porque se supone que tú se lo cuentas. En los Aposentos no está nunca: lo que pase allí, se lo contarás tú después, en secreto, y él lo guardará en su cofre. Puedes elegir en cada sala si está presente, ausente o según el contexto.',
+      'In the Kingdom’s Garden Gustavo may or may not be there: if not, he still narrates it, as you are presumed to tell him. In the Chambers he is never present: whatever happens there you will tell him later, in secret, and he keeps it in his chest. In each hall you choose whether he is present, absent, or depends on context.',
+    ),
+  },
+  {
+    title: L('Los duelos', 'Duels'),
+    target: 'bq-duelo',
+    text: L(
+      'Y en Duelos te bates por chat contra un rival: el orko, el t’au, tu hija o quien quieras, casi siempre amistosamente. Describes tu golpe, el rival responde y un juez reparte las heridas: seis puntos de vida cada uno. Gustavo lo narra con la espada del verso. Ah, y vigila a Circe cuando él está cerca. Se le nota.',
+      'And in Duels you fight a rival by chat: the ork, the t’au, your daughter or anyone, usually in friendly spirit. You describe your strike, the rival answers, and a judge deals the wounds: six health points each. Gustavo narrates with the sword of verse. Oh, and watch Circe when he is near. It shows.',
+    ),
+  },
+  // 🕵 SUBTUTORIAL: Inteligencia
   {
     title: L('Inteligencia', 'Intelligence'),
     target: 'intel',
     text: L(
-      'Arriba tienes Inteligencia. Cuando investigues el Centro de Inteligencia, en la rama de Gobierno, podrás formar naves espía furtivas: viajan sin levantar alarmas, roban tecnología y fondos, leen los planes de los caudillos y sublevan sus mundos. Ganan experiencia con cada misión… y si las pillan, el caudillo sabrá que fuiste tú.',
-      'Up top is Intelligence. Once you research the Intelligence Center in the Government branch, you can build stealth spy ships: they slip unseen past borders, steal tech and funds, read warlord plans, and incite rebellions. They gain experience each mission… and if caught, the warlord knows who sent them.',
+      'Cierra a Gustavo, que se te enamora la hija. Al lado tienes Inteligencia: la sala sin ventanas bajo los muelles de Roca Negra, donde se cocinan mapas y mentiras. Ábrela.',
+      'Close Gustavo before your daughter swoons. Next to him is Intelligence: the windowless chamber beneath Black Rock’s docks where maps and lies are cooked. Open it.',
+    ),
+    check: (_g, ui) => !!ui.intel,
+  },
+  {
+    title: L('El Centro de Inteligencia', 'The Intelligence Center'),
+    target: 'intel-centro',
+    text: L(
+      'Primero, el Centro de Inteligencia: se investiga en la rama de Gobierno, Tier II, y luego se levanta y se amplía aquí mismo. Cada nivel te da dos plazas de naves espía y un cinco por ciento más de éxito en las misiones. Con él puedes formar naves espía en Roca Negra.',
+      'First, the Intelligence Center: research it in the Government branch, Tier II, then build and upgrade it right here. Each level grants two spy ship slots and five percent more mission success. With it you can train spy ships at Black Rock.',
+    ),
+  },
+  {
+    title: L('El mando de tus rivales', 'Your rivals’ command'),
+    target: 'intel-mando',
+    text: L(
+      'Aquí ves los imperios rivales. Cada caudillo gobierna con su propio Consejo de mando: tesoro, guarniciones, flotas, astilleros, investigación y colonias. Sin espías solo ves lo que se divisa desde tus sistemas; con una nave espía en su territorio, ves su tesoro exacto y cada decisión que toma. Abre el panel de mando para leer su expediente.',
+      'Here you see the rival empires. Each warlord rules through their own Command Council: treasury, garrisons, fleets, shipyards, research, and colonies. Without spies you only see what your systems can glimpse; with a spy ship in their territory, you see their exact treasury and every decision. Open the command panel to read their dossier.',
+    ),
+  },
+  {
+    title: L('Naves espía y misiones', 'Spy ships and missions'),
+    target: 'inteligencia',
+    text: L(
+      `Tus naves espía viajan furtivas, sin levantar alarmas: les fijas rumbo a un sistema enemigo y allí eliges misión. ${MIS_ORDER.map((k) => `${MISSION[k].sign} ${MISSION[k].name}`).join(', ')}. Cada misión tarda unos turnos y tiene su probabilidad; las difíciles piden una nave veterana. Con cada misión ganan experiencia… y si las pillan, el caudillo sabrá que fuiste tú. Abajo quedan los informes.`,
+      `Your spy ships travel stealthily, raising no alarms: set course to an enemy system and choose a mission there. ${MIS_ORDER.map((k) => `${MISSION[k].sign} ${MISSION[k].name}`).join(', ')}. Each mission takes a few turns and has its odds; the hard ones need a veteran ship. Every mission earns experience… and if caught, the warlord knows who sent them. Reports collect below.`,
     ),
   },
   {
@@ -399,7 +486,10 @@ function goOf(s: Step): [TurboScreen, string?] {
   if (t === 'empireo') return ['empireo'];
   if (t === 'comms') return ['comms'];
   if (t === 'circe' || t === 'circe-moral') return ['circe'];
-  if (t === 'intel') return ['intel'];
+  if (t === 'intel' || t === 'inteligencia') return ['intel'];
+  if (t.startsWith('intel-')) return ['intel'];
+  if (t === 'becquer') return ['map'];
+  if (t.startsWith('bq-')) return ['becquer', t];
   if (t === 'aliado') return ['comms', 'aliado'];
   if (t === 'orbital' || t === 'yard') return ['sys'];
   if (t === 'side') return ['fleet'];
@@ -421,8 +511,66 @@ function useBox(target?: string) {
   return box;
 }
 
-export default function TurboTutorial({ ui, onClose, nav }: { ui: TurboUI; onClose: () => void; nav?: (s: TurboScreen) => void }) {
+// 🜏 la cinemática del final: el Trono Anarquista (órdenes escritas a mano en la Sala de gobierno; algún día, de viva voz)
+const throneLines = () => [
+  { t: L('Ya conoces tu imperio, mi Rey: sus mundos, sus flotas y sus almas.', 'You know your empire now, my King: its worlds, its fleets, and its souls.') },
+  { t: L('Puedes gobernarlo pulsando cada botón, como te he enseñado…', 'You may rule it by pressing every button, as I have taught you…') },
+  { t: L('O…', 'Or…'), big: true },
+  { t: L('…puedes sentarte en el Trono Anarquista y escribir tus órdenes a mano.', '…you may sit upon the Anarchist Throne and write your orders by hand.'), big: true },
+  { t: L('Circe y yo las convertiremos en hechos. Siempre te pediremos que las confirmes.', 'Circe and I will turn them into deeds. We will always ask you to confirm.') },
+  { t: L('Y en un futuro… bastará con tu voz.', 'And one day… your voice alone will suffice.'), dim: true },
+];
+function ThroneCinematic({ onThrone, onClose }: { onThrone?: () => void; onClose: () => void }) {
+  const lines = throneLines();
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    hush();
+    const v = setTimeout(() => speak(lines.map((l) => l.t).join(' '), 'cogitador'), 400);
+    // cada frase entra con su tiempo de lectura; el «O…» se hace esperar
+    let acc = 600;
+    const ts = lines.map((l, k) => {
+      const at = acc;
+      acc += k === 2 ? 2600 : Math.max(2400, l.t.length * 55);
+      return setTimeout(() => setN(k + 1), at);
+    });
+    return () => (clearTimeout(v), ts.forEach(clearTimeout), hush());
+  }, []);
+  const done = n >= lines.length;
+  return (
+    <div className="fixed inset-0 z-[400] flex flex-col items-center justify-center overflow-hidden bg-black px-6 text-center" onClick={() => setN(lines.length)}>
+      <div className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(ellipse at 50% 60%, rgba(153,27,27,0.45), rgba(0,0,0,0.95) 60%)', animation: 'pulse 6s ease-in-out infinite' }} />
+      <div className="pointer-events-none absolute bottom-[-8vh] left-1/2 -translate-x-1/2 select-none text-[38vh] leading-none text-red-900/25" style={{ filter: 'blur(1px)' }}>
+        Ⓐ
+      </div>
+      <div className="relative max-w-3xl space-y-5">
+        {lines.slice(0, n).map((l, k) => (
+          <div
+            key={k}
+            className={`font-display transition-all duration-1000 ${l.big ? 'text-3xl font-bold uppercase tracking-widest text-red-300 md:text-4xl' : l.dim ? 'text-lg italic text-slate-400' : 'text-xl text-slate-100'}`}
+            style={{ animation: 'fadeIn 1.4s ease-out' }}
+          >
+            {l.t}
+          </div>
+        ))}
+      </div>
+      <div className={`relative mt-10 flex gap-3 transition-opacity duration-1000 ${done ? 'opacity-100' : 'pointer-events-none opacity-0'}`}>
+        {onThrone && (
+          <button onClick={(e) => (e.stopPropagation(), hush(), onThrone())} className="rounded-lg border border-red-500 bg-red-800 px-5 py-2 font-display text-lg font-bold uppercase tracking-wider text-white shadow-[0_0_30px_rgba(239,68,68,0.5)] hover:bg-red-700">
+            🜏 {L('Sentarme en el trono', 'Take the throne')}
+          </button>
+        )}
+        <button onClick={(e) => (e.stopPropagation(), hush(), onClose())} className="rounded-lg border border-white/20 px-5 py-2 font-display text-lg font-bold uppercase tracking-wider text-slate-300 hover:bg-white/10">
+          {L('A la guerra ⛧', 'To war ⛧')}
+        </button>
+      </div>
+      <style>{'@keyframes fadeIn{from{opacity:0;transform:translateY(8px);filter:blur(4px)}to{opacity:1;transform:none;filter:none}}'}</style>
+    </div>
+  );
+}
+
+export default function TurboTutorial({ ui, onClose, nav, onThrone }: { ui: TurboUI; onClose: () => void; nav?: (s: TurboScreen) => void; onThrone?: () => void }) {
   useLang();
+  const [cine, setCine] = useState(false);
   const [i, setI] = useState(0);
   // automático: el tutorial abre cada pantalla y pestaña él solo y avanza cuando termina de hablar
   const [auto, setAuto] = useState(!!nav);
@@ -484,11 +632,14 @@ export default function TurboTutorial({ ui, onClose, nav }: { ui: TurboUI; onClo
     }, 500);
     return () => clearInterval(id);
   }, [i, base, auto]);
+  // al acabar (o al salir), la cinemática del Trono Anarquista
   const finish = () => {
     localStorage.setItem(TURBO_KEY, '1');
-    onClose();
+    hush();
+    setCine(true);
   };
   const last = i === steps.length - 1;
+  if (cine) return <ThroneCinematic onThrone={onThrone} onClose={onClose} />;
   return (
     <>
       {box ? (

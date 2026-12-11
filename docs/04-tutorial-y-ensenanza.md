@@ -28,7 +28,14 @@ Además se añadió la **rendición** para el jugador, el rival y el modo pelíc
   seleccionar un planeta…).
 - **Turbotutorial demoníaco** (`TurboTutorial.tsx`): 16 pasos interactivos escritos a mano en los que la Cogitadora
   enseña la Cruzada haciéndolo de verdad; cada paso avanza cuando el jugador lo ha hecho. Al terminarlo
-  (`aw-turbo-done`), la asesora pasa al modo breve.
+  (`aw-turbo-done`), la asesora pasa al modo breve. Hoy son 50 pasos, con dos subtutoriales:
+  - **Bécquer** (7 pasos): abrirlo, Charlar, Encargar, el cofre, el Banquete, el Jardín y los Aposentos (presencia de
+    Gustavo) y los Duelos. En automático pulsa cada pestaña (`data-tour="bq-…"`).
+  - **Inteligencia** (4 pasos): abrirla, el Centro de Inteligencia, el mando de los rivales y las naves espía con la
+    lista real de misiones (`MISSION`).
+  - **Cinemática del Trono Anarquista** (`ThroneCinematic`): al acabar o al salir del tutorial, pantalla negra con la
+    voz de la Cogitadora: «…O… puedes sentarte en el Trono Anarquista y escribir tus órdenes a mano», y en un futuro,
+    de viva voz. «Sentarme en el trono» abre el panel de Circe con la caja de la Sala de gobierno ya enfocada.
 - **Primeros Pasos** (`galaxia/pasos.ts`): diez metas que enseñan cada sistema, cada una con recompensa; se
   comprueban mirando el estado.
 
