@@ -18,7 +18,7 @@ const resources: { resource: RecursoGobierno; words: RegExp; kind: InstKind }[] 
   { resource: 'adamantium', words: /\badamantium\b/i, kind: 'mina' },
 ];
 
-export default function SalaGobierno({ g, onDiscuss, onDelegation, busy }: { g: GState; onDiscuss: (text: string) => void; onDelegation: (fac: Rival) => void; busy: boolean }) {
+export default function SalaGobierno({ g, onDiscuss, onDelegation, busy, big }: { g: GState; onDiscuss: (text: string) => void; onDelegation: (fac: Rival) => void; busy: boolean; big?: boolean }) {
   const [text, setText] = useState('');
   const [proposal, setProposal] = useState<{ objective: string; resource: RecursoGobierno | null; options: ReturnType<typeof opcionesGobierno>; turn: number } | null>(null);
   const [order, setOrder] = useState<PropuestaOrden | null>(null);
@@ -103,9 +103,9 @@ export default function SalaGobierno({ g, onDiscuss, onDelegation, busy }: { g: 
   const contacts = RIVALS.filter((f) => dip(g).rel[f].contact);
   const pending = contacts.reduce((a, f) => a + dip(g).calls.filter((c) => c.fac === f && c.state === 'pendiente' && !c.mine).length, 0);
   return (
-    <section className="space-y-1.5 rounded-lg border border-red-800/60 bg-black/50 p-2 text-[12px]">
+    <section className={`space-y-1.5 rounded-lg border border-red-800/60 bg-black/50 ${big ? 'flex h-full flex-col p-4 text-[14px]' : 'p-2 text-[12px]'}`}>
       {/* la sala: avisos, delegaciones, plan y ayuda, plegados para que el chat respire */}
-      <details className="group">
+      <details className={`group ${big ? 'min-h-0 flex-1 overflow-y-auto' : ''}`} open={big || undefined}>
         <summary className="flex cursor-pointer items-center gap-2 font-display font-bold uppercase tracking-wider text-red-300">
           🏛 {L('Sala de gobierno', 'Government chamber')}
           {warnings.length > 0 && <span className="rounded bg-red-900/70 px-1 text-[10px] text-red-100">☩ {warnings.length}</span>}
@@ -114,7 +114,7 @@ export default function SalaGobierno({ g, onDiscuss, onDelegation, busy }: { g: 
           <span className="ml-auto text-[10px] text-slate-500 group-open:hidden">▸</span>
           <span className="ml-auto hidden text-[10px] text-slate-500 group-open:inline">▾</span>
         </summary>
-        <div className="mt-1.5 max-h-[38vh] space-y-2 overflow-y-auto pr-1">
+        <div className={`mt-1.5 space-y-2 pr-1 ${big ? '' : 'max-h-[38vh] overflow-y-auto'}`}>
           <div className="flex items-center gap-2 text-slate-300">
             <Foto dir="retratos" k="circe" sign="🜏" name="Circe" className="h-8 w-8" round label={false} />
             <Foto dir="retratos" k="cogitadora" sign="☩" name={L('Cogitadora', 'Cogitator')} className="h-8 w-8" round label={false} />
@@ -263,9 +263,10 @@ export default function SalaGobierno({ g, onDiscuss, onDelegation, busy }: { g: 
             }
           }}
           maxLength={400}
-          rows={1}
-          placeholder={L('Habla con Circe o dale una orden…', 'Talk to Circe or give an order…')}
-          className="flex-1 resize-none rounded border border-white/15 bg-black/60 px-2 py-1 text-[12px]"
+          rows={big ? 3 : 1}
+          autoFocus={big}
+          placeholder={big ? L('Escribe tus órdenes, mi Rey: «manda la Aurora a Barricada», «investiga Pozos Hondos», «quiero minar oro»… o simplemente habla con Circe.', 'Write your orders, my King: “send the Aurora to Barricada”, “research Deep Wells”, “I want to mine gold”… or just talk to Circe.') : L('Habla con Circe o dale una orden…', 'Talk to Circe or give an order…')}
+          className={`flex-1 resize-none rounded border border-white/15 bg-black/60 ${big ? 'px-3 py-2 text-[16px]' : 'px-2 py-1 text-[12px]'}`}
         />
         <button onClick={() => void submit()} disabled={busy || thinking || !text.trim()} className="rounded bg-red-800 px-3 text-[12px] font-bold hover:bg-red-700 disabled:opacity-40">
           ➤
