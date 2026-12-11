@@ -26,7 +26,7 @@ Además se añadió la **rendición** para el jugador, el rival y el modo pelíc
 - **Tour con foco** (`Tour.tsx`): oscurece la pantalla salvo el elemento que se explica (`data-tour="…"`), lo narra
   con Polly y puede avanzar solo al terminar la frase. Cada paso puede preparar la pantalla (abrir un menú,
   seleccionar un planeta…).
-- **Turbotutorial demoníaco** (`TurboTutorial.tsx`): 16 pasos interactivos escritos a mano en los que la Cogitadora
+- **Turbotutorial** (`TurboTutorial.tsx`): pasos interactivos escritos a mano en los que Bécquer (antes, la Cogitadora)
   enseña la Cruzada haciéndolo de verdad; cada paso avanza cuando el jugador lo ha hecho. Al terminarlo
   (`aw-turbo-done`), la asesora pasa al modo breve. Es el único tutorial de la Cruzada: el «?» de la barra lo abre
   igual que el botón ⛧ de la Cogitadora (el tour narrado antiguo se retiró y su contenido se pasó aquí: niebla de
@@ -35,7 +35,8 @@ Además se añadió la **rendición** para el jugador, el rival y el modo pelíc
   Anarquista, la última palabra cuando hace falta hierro contra el Imperio. Va salpicado de coñas anarquistas.
   Aspecto de dossier anarquista: «TOP SECRET» tachado («→ del pueblo»), un sello distinto en cada paso («Lo sabe
   todo el pueblo», «Filtrado por el sindicato de carteros», «Secreto de Estado (no hay Estado)»…) y una Ⓐ de fondo.
-  Lo abre Bécquer presentándose con su voz y su retrato (`who: 'becquer'`); el resto lo cuenta la Cogitadora. Para
+  Lo narra entero Gustavo Adolfo Bécquer, con su voz y su retrato: se presenta nada más empezar y habla en primera
+  persona de su rincón; a la Cogitadora la presenta él, y la cinemática del Trono también la dice él. Para
   que sea ágil, la voz va con el tono `agil` (más rápida), el audio de los dos pasos siguientes se precarga
   (`prefetch`) y el automático avanza en cuanto termina de hablar.
   Hoy son 57 pasos, con dos subtutoriales:
