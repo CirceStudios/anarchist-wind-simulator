@@ -1,6 +1,7 @@
 // Partida libre: reglas simplificadas (10ª/11ª) para jugar de verdad contra la IA.
 // Todo es geometría sobre un mapa oficial: distancias borde a borde, línea de visión
 // a través de ruinas, cobertura, objetivos y zona de amenaza (alcance de trabado).
+import { fotoFicha } from './fotoAlias';
 import { generateCoherentClusterOffsets, resolveDiceExpr } from '../engine/combatEngine';
 import { getEnemyUnitWeapons, isPositionInDeploymentZone } from '../engine/opponentAi';
 import { DiceExpr, ObjectiveMarker, TerrainZone, UnitKeyword, UnitStats, WeaponProfile } from '../types/warhammer';
@@ -157,6 +158,8 @@ export const DIFFICULTY: Record<Difficulty, { label: string; hint: string; start
 // ───────────── perfiles ─────────────
 
 const enemyOf = (id: string) => battle().enemies[id];
+/** 📷 La clave de la foto de una unidad: la de su ficha del creador de ejércitos o, si no, su propio id. */
+export const fotoDe = (id: string): string => fotoFicha(FRIENDLY[id]?.ficha ?? enemyOf(id)?.ficha ?? id);
 
 export function hasLeader(u: Unit): boolean {
   return u.side === 'E' && !!enemyOf(u.id)?.leaderProfile && !!u.leaderAlive;

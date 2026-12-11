@@ -1,5 +1,7 @@
 // Creador de ejércitos, fase D: la pantalla para montar, guardar y cargar listas (Caos para ti o para Circe; Space
 // Marines para el Cogitador). Lee el catálogo de 11ª y valida en vivo con las reglas de la fase B.
+import { fotoFicha } from './fotoAlias';
+import { useFoto } from './Foto';
 import { useMemo, useState } from 'react';
 import { CATALOGO, costeUnidad, cuantas, equipar, etiquetaES, FACCION_NOMBRE, fichasDe } from '../data/catalogo/catalogo';
 import { DESTACAMENTOS, destacamento, dpLista, FORMATOS, mejoras, puedeLlevar, puntosLista, validarLista, type Formato, type Lista, type UnidadLista } from '../data/catalogo/listas';
@@ -30,7 +32,8 @@ const dice = (d: unknown) => String(d);
 
 /** Retrato: la foto de la miniatura si el simulador la tiene; si no, una ficha con las iniciales. */
 function Retrato({ f, size = 40 }: { f: Ficha; size?: number }) {
-  const photo = f.simId && MINI_PHOTOS[f.simId];
+  const pintada = useFoto('unidades', fotoFicha(f.id)); // 🎨 la foto de su ficha (public/unidades/<ficha>.jpg)
+  const photo = (f.simId && MINI_PHOTOS[f.simId]) || pintada;
   if (photo) return <img src={photo} alt="" style={{ width: size, height: size }} className="shrink-0 rounded-full border border-red-500/60 object-cover" />;
   const ini = f.name
     .replace(/\b(Squad|With|Jump|Packs|of|the|in|on)\b/gi, '')

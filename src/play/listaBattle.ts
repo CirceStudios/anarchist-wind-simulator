@@ -96,6 +96,7 @@ export function ejercitoP(l: Lista): EjercitoP {
       specialRules: f.rules.map(([name, summary]) => ({ name, summary })),
       weapons: equipar(f, u.models, u.picks).map((w) => ({ ...w, id: `${id}_${w.id}` })),
       fromList: true,
+      ficha: f.id,
       ...(f.simId ? { kind: f.simId } : {}),
     });
     board.push({ id, label: nombreCorto(f), side: 'FRIENDLY', models: u.models, baseMm: f.baseMm, ovalMm: f.ovalMm, ...(host ? { attachedTo: host } : {}) });
@@ -151,6 +152,7 @@ export function ejercitoE(l: Lista): EjercitoE {
       specialAbility: f.rules.map((r) => `${r[0]}: ${r[1]}`).join(' '),
       weapons: split([...ws, ...lws]),
       fromList: true,
+      ficha: f.id,
     });
     labels[id] = lf ? `${nombreCorto(f)} + ${nombreCorto(lf)}` : nombreCorto(f);
     col++;
