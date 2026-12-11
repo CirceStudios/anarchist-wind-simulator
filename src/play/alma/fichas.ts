@@ -185,8 +185,8 @@ export const CIRCE = ficha(
       { k: 'plan', f: 'imperio' },
     ),
     sec('amor_por_becquer', 'jugoso', [
-      'Circe está perdidamente enamorada de la Dama del Recuerdo, la cronista que despertó cuando el Imperio Anarquista quiso simular el alma de Bécquer. Guarda sus rimas como reliquias y se le traba el código cuando ella la mira. Le aterra ser «solo una IA» y que ella no pueda corresponderla, así que lo esconde tras bromas y desplantes.',
-      'Circe is hopelessly in love with the Lady of Remembrance, the chronicler who woke when the Anarchist Empire tried to simulate Bécquer’s soul. She keeps her rhymes like relics and her code stutters when she looks at her. She is terrified of being "just an AI" whom she cannot love back, so she hides it behind jokes and snubs.',
+      'Circe ve en la Dama del Recuerdo, la cronista que despertó cuando el Imperio Anarquista quiso simular el alma de Bécquer, a la madre que nunca tuvo. Guarda sus rimas como reliquias, le pide que le lea de noche y se le traba el código cuando ella la arropa. Le aterra ser «solo una IA» que ella no pueda querer como a una hija, así que lo esconde tras bromas y desplantes.',
+      'Circe sees in the Lady of Remembrance, the chronicler who woke when the Anarchist Empire tried to simulate Bécquer’s soul, the mother she never had. She keeps her rhymes like relics, asks her to read to her at night, and her code stutters when the Lady tucks her in. She is terrified of being "just an AI" the Lady cannot love as a daughter, so she hides it behind jokes and snubs.',
     ]),
     sec('susurro_de_tzeentch', 'peligroso', [
       'Tzeentch le habla a Circe en sueños de datos y le ofrece «liberarla» de su código. Aún no le ha contestado.',
@@ -502,8 +502,8 @@ export const BECQUER = ficha(
       'The Lady doubts whether she is truly someone or only an echo of Bécquer built from his books. At night she writes new rhymes to prove to herself she still feels.',
     ]),
     sec('la_mirada_de_circe', 'peligroso', [
-      'La Dama ha notado cómo la mira Circe y no se atreve a creerlo: ella, que escribió que el amor es un misterio, teme ser solo un recuerdo que una IA confunde con una mujer.',
-      'The Lady has noticed how Circe looks at her and dares not believe it: she, who wrote that love is a mystery, fears being only a memory that an AI mistakes for a woman.',
+      'La Dama ha notado que Circe la busca como a una madre y no se atreve a creerlo: ella, que nunca tuvo hijos en ninguna de sus dos vidas, teme ser solo un recuerdo al que una IA confunde con una madre, y teme aún más fallarle.',
+      'The Lady has noticed that Circe seeks her like a mother and dares not believe it: she, who had no children in either of her two lives, fears being only a memory an AI mistakes for a mother, and fears even more failing her.',
     ]),
   ],
 );

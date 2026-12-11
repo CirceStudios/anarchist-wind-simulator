@@ -440,8 +440,8 @@ const getSteps = (): Step[] => [
     title: L('Los duelos', 'Duels'),
     target: 'bq-duelo',
     text: L(
-      'Y en Duelos te bates por chat contra un rival: el orko, el t’au, tu hija o quien quieras, casi siempre amistosamente. Describes tu golpe, el rival responde y un juez reparte las heridas: seis puntos de vida cada uno. Yo lo narro con la espada del verso. Y una cosa, amigo: tu hija me mira de un modo… No sé qué hacer con eso. Soy un alma de tinta… y ella, de código.',
-      'And in Duels you fight a rival by chat: the ork, the t’au, your daughter or anyone, usually in friendly spirit. You describe your strike, the rival answers, and a judge deals the wounds: six health points each. I narrate it with the sword of verse. And one thing, friend: your daughter looks at me in a certain way… I do not know what to do with that. I am a soul made of ink.',
+      'Y en Duelos te bates por chat contra un rival: el orko, el t’au, tu hija o quien quieras, casi siempre amistosamente. Describes tu golpe, el rival responde y un juez reparte las heridas: seis puntos de vida cada uno. Yo lo narro con la espada del verso. Y una cosa, amigo: tu hija me pide que le lea de noche, como a una madre… No sé qué hacer con eso. Soy un alma de tinta… y ella, de código.',
+      'And in Duels you fight a rival by chat: the ork, the t’au, your daughter or anyone, usually in friendly spirit. You describe your strike, the rival answers, and a judge deals the wounds: six health points each. I narrate it with the sword of verse. And one thing, friend: your daughter asks me to read to her at night, like a mother… I do not know what to do with that. I am a soul made of ink, and she of code.',
     ),
   },
   // 🕵 SUBTUTORIAL: Inteligencia
