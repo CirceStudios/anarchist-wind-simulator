@@ -30,6 +30,11 @@ sueldos, mantenimiento y ejércitos.
 - **Misiones de gremio** y **pactos ruinosos**: tratos tentadores con un precio a largo plazo.
 - **Gran Asamblea**: escena con las voces de DeepSeek y Polly (`writeAssembly`) donde se debaten las grandes
   decisiones del imperio.
+- **Sala de Circe**: al abrir su panel, el Rey puede escribir un objetivo y consultar a Circe; la Cogitadora muestra
+  sus avisos. Para oro, diamantes, agua, alimentos, ceramita y adamantium se ofrecen obras viables en sistemas
+  propios sondeados. Al aceptar una opción se encarga esa única obra, con las reglas habituales de materiales y
+  construcción; modificar la orden permite pedir otras opciones. Los demás objetivos solo se conversan: todavía no
+  existe una automatización general ni delegaciones rivales en esta sala.
 
 ## 9.6 Posibles actualizaciones
 

@@ -36,7 +36,7 @@ export default function SalaGobierno({ g, onDiscuss, busy }: { g: GState; onDisc
   const [text, setText] = useState('');
   const [proposal, setProposal] = useState<{ objective: string; options: Option[] } | null>(null);
   const [result, setResult] = useState('');
-  const [, refresh] = useState  (0);
+  const [, refresh] = useState(0);
   const warnings = alerts(g).filter((a) => a.sev !== 'idea').slice(0, 3);
   const submit = () => {
     const objective = text.trim();
@@ -82,7 +82,7 @@ export default function SalaGobierno({ g, onDiscuss, busy }: { g: GState; onDisc
         {warnings.length ? warnings.map((a) => a.text).join(' ') : L('No hay avisos urgentes por ahora.', 'There are no urgent warnings right now.')}
       </div>
       <label className="block text-amber-100" htmlFor="objetivo-gobierno">{L('Orden escrita', 'Written order')}</label>
-      <textarea id="objetivo-gobierno" value={text} onChange={(e) => setText(e.target.value)} maxLength={400} rows={2} placeholder={L('Por ejemplo: quiero minar oro', 'For example: I want to mine gold')} className="w-full rounded border border-white/15 bg-black/60 p-1.5" />
+      <textarea id="objetivo-gobierno" value={text} onChange={(e) => (setText(e.target.value), setProposal(null), setResult(''))} maxLength={400} rows={2} placeholder={L('Por ejemplo: quiero minar oro', 'For example: I want to mine gold')} className="w-full rounded border border-white/15 bg-black/60 p-1.5" />
       <button onClick={submit} disabled={busy || !text.trim()} className="rounded bg-amber-800 px-2 py-1 font-bold disabled:opacity-40">{L('Consultar el plan', 'Discuss the plan')}</button>
       {proposal && (
         <div className="space-y-1.5 border-t border-white/10 pt-2">
@@ -98,7 +98,7 @@ export default function SalaGobierno({ g, onDiscuss, busy }: { g: GState; onDisc
               <div key={`${o.sys}:${o.body}:${o.kind}:${o.slot ?? 'new'}`} className="rounded border border-white/10 bg-black/30 p-2">
                 <b>{d.sign} {d.name} · {body.name}, {gal.byId[o.sys].name}</b>
                 <div>{L('Nivel', 'Level')} {o.level} · {L('coste', 'cost')} {bagText(levelCost(d, o.level))} · {L('mano de obra', 'labor')} {fmt(d.labor)}</div>
-                <div>{L('Producción base adicional por turno', 'Additional base output per turn')}: {bagText(d.out(body, 1))} · {L('obra', 'construction')}: {buildTurns(g, o.sys, o.level)} {L('turnos', 'turns')}</div>
+                <div>{L('Producción base total al terminar por turno', 'Total base output per turn when finished')}: {bagText(d.out(body, o.level))} · {L('obra', 'construction')}: {buildTurns(g, o.sys, o.level)} {L('turnos', 'turns')}</div>
                 <div className="text-slate-400">{L('El rendimiento real depende de la economía. La obra puede esperar materiales', 'Actual output depends on the economy. Construction may wait for materials')}{ship ? buildersAt(g, o.sys) ? L(' y una nave disponible.', ' and an available ship.') : L(' y necesita una nave de construcción en el sistema.', ' and requires a construction ship in the system.') : '.'}</div>
                 <button onClick={() => accept(o)} className="mt-1 rounded bg-emerald-800 px-2 py-1 font-bold hover:bg-emerald-700">{L('Aceptar y encargar', 'Accept and order')}</button>
               </div>

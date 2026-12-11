@@ -73,7 +73,10 @@ Respond ONLY with JSON: {"texto":"...","moral":number,"recuerdo":""}`,
 
 /** Su prompt de charla con el alma: se quita el formato de respuesta antiguo (el alma trae el suyo, con "moral"). */
 const circeSystem = (m: CirceMood) =>
-  `${getSystem().replace(/\n(Responde SOLO|Respond ONLY)[^\n]*$/, '')}\n${almaPrompt(CIRCE, m.alma!, {
+  `${getSystem().replace(/\n(Responde SOLO|Respond ONLY)[^\n]*$/, '')}\n${L(
+    'En la sala de gobierno puedes aconsejar, pero esta conversación no ejecuta órdenes. Las propuestas de construcción se calculan aparte y solo se encargan si el Rey confirma una opción. No afirmes que has realizado acciones ni que hay una automatización en marcha.',
+    'In the government chamber you can advise, but this conversation does not execute orders. Construction proposals are calculated separately and ordered only when the King confirms an option. Do not claim to have performed actions or started automation.',
+  )}\n${almaPrompt(CIRCE, m.alma!, {
     claves: L('"moral": número entre -8 y 8 (cómo te ha hecho sentir para tu moral de combate)', '"moral": number from -8 to 8 (how he made you feel, for your battle morale)'),
   })}`;
 
