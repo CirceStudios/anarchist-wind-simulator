@@ -2,7 +2,7 @@
 // (banquetes, Jardín del Reino y aposentos), narradas en tiempo real.
 import ConDama, { splitDama } from './ConDama';
 import { useEffect, useRef, useState } from 'react';
-import Foto from './Foto';
+import Foto, { useFoto } from './Foto';
 import { L, useLang } from '../i18n';
 import * as sfx from './sfx';
 import { hush, speakLong } from './voice';
@@ -29,7 +29,7 @@ import {
 import { gstate, type GState } from './galaxia/estado';
 import type { Quien } from './alma/red';
 
-type Tab = 'charla' | 'obras' | 'cofre' | SalaKind;
+export type Tab = 'charla' | 'obras' | 'cofre' | SalaKind;
 const KIND_NAME: Record<Obra['kind'], () => string> = {
   rima: () => L('Rima', 'Rhyme'),
   leyenda: () => L('Leyenda', 'Legend'),
@@ -58,9 +58,9 @@ const Pluma = ({ text, live }: { text: string; live?: boolean }) => (
   </div>
 );
 
-export default function BecquerPanel({ g, onClose, onNotes }: { g: GState; onClose: () => void; onNotes: (n: string[]) => void }) {
+export default function BecquerPanel({ g, onClose, onNotes, tab0 = 'charla' }: { g: GState; onClose: () => void; onNotes: (n: string[]) => void; tab0?: Tab }) {
   useLang();
-  const [tab, setTab] = useState<Tab>('charla');
+  const [tab, setTab] = useState<Tab>(tab0);
   const [, bump] = useState(0);
   const refresh = () => bump((x) => x + 1);
   const b = bq(g);
@@ -283,6 +283,7 @@ function Cofre({ g, onChange }: { g: GState; onChange: () => void }) {
 
 function Sala({ g, kind, onNotes, onChange }: { g: GState; kind: SalaKind; onNotes: (n: string[]) => void; onChange: () => void }) {
   const info = SALA_INFO[kind];
+  const img = useFoto('estancias', kind === 'banquete' ? 'comedor' : kind === 'duelo' ? 'duelos' : kind);
   const gg = gstate() ?? g;
   const open = [...bq(gg).escenas].reverse().find((e) => e.kind === kind && !e.done);
   const [id, setId] = useState<string | null>(open?.id ?? null);
@@ -353,6 +354,8 @@ function Sala({ g, kind, onNotes, onChange }: { g: GState; kind: SalaKind; onNot
   if (!e)
     return (
       <div className="h-full space-y-3 overflow-y-auto p-3">
+        {/* 🏰 la ilustración de la estancia (public/estancias), si la hay */}
+        {img && <img src={img} alt="" className="h-44 w-full rounded-lg border border-red-900/50 object-cover" />}
         <div className="font-display text-[16px] font-bold uppercase tracking-wider text-red-300">
           {info.sign} {info.name()}
         </div>

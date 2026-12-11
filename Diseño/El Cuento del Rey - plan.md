@@ -1,0 +1,121 @@
+# 📖 El Cuento del Rey — jugar la Gran Cruzada como un cuento
+
+Propuesta del 2026-12-11.
+
+**Idea del usuario.** Jugar debe ser como un cuento, usando todos los sistemas que ya existen:
+- El Rey es un avatar que vive en palacio.
+- Antes de mandar, parlamenta con los personajes IA (NPCIA).
+- Cuando ha decidido, va a su **mesa de mando**.
+- El mapa galáctico ya no abre la partida: primero se habla con los personajes, en las **estancias**.
+- Todo empieza unos meses después de la Revuelta, en la **Sala de Asambleas**. Allí alguien recuerda Roma: los
+  verdaderos emperadores los elegía la voz del pueblo, para defenderlo en tiempos de necesidad.
+
+## El ritmo de un turno: «una jornada en palacio»
+
+1. **Amanece en palacio.** Al empezar cada jornada, el Cronista narra con narrador omnisciente lo que trae el día:
+   la carta que ha llegado, quién espera audiencia y qué se rumorea en los pasillos.
+2. **Las estancias.** El Rey recorre el palacio y parlamenta con quien quiera:
+   - Circe, la Cogitadora y la Dama del Recuerdo.
+   - Los caudillos, por el Comunicador de la Sala de Embajadas.
+   - Los dioses, en el Templo.
+   - La Llama Negra y el enclave pirata.
+   - Los gobernadores, en la Asamblea.
+
+   Lo que se acuerda en esas charlas se convierte en **acuerdos**. Es la misma pieza que ya saca el lote de órdenes
+   en la Sala de gobierno (`traducirOrdenes`): nada se ejecuta solo.
+3. **La mesa de mando.** El mapa galáctico de ahora es la mesa de guerra del palacio. Se abre con los acuerdos del
+   día preparados para confirmar, y ahí el Rey hace de comandante: mueve flotas, construye y pasa turno.
+4. **El anochecer.** Al pasar turno, el Cronista cierra la jornada como una página de las Crónicas (lo que salió
+   bien y lo que costó), y el Rey vuelve a despertar en palacio.
+
+## Las estancias (todas existen ya; cambia cómo se llega a ellas)
+
+| Estancia | Qué hay | Sistema que usa |
+|---|---|---|
+| 🏛 Sala de Asambleas | Gobernadores, sindicatos, votaciones; el prólogo | `politica.ts` (Asamblea, sindicatos, agendas) |
+| ♛ Salón del Trono | Sala de gobierno grande + vista rápida | `SalaGobierno`, `VistaRapida` |
+| 🜏 Cuartel de la Legión | Circe: consejo, misiones, audiencias | `consejo.ts`, `circemision.ts` |
+| ⚙ Gabinete de la Cogitadora | Consejos, informe de situación, lecciones | `CogitadorGalaxia`, `InformeSituacion` |
+| 🪶 Biblioteca | La Dama del Recuerdo: rimas, leyendas, el cofre | `becquer.ts` |
+| 📡 Sala de Embajadas | Caudillos, Llama Negra, Morvax, propuestas | `ComunicadorPanel`, `AliadoCanal`, `EnclaveCanal` |
+| 🕯 Templo | Los cuatro dioses y los Dioses Menores | `Templo`, `empireo.ts` |
+| 🕵 Sala de Inteligencia | Espías y Mando Central | `InteligenciaPanel` |
+| 🍷 Comedor, jardín, aposentos y sala de duelos | Las escenas de palacio | salas de `becquer.ts` |
+| 🗺 Mesa de mando | El mapa galáctico | `Galaxia` |
+
+## El prólogo: «Unos meses después de la Revuelta»
+
+- **El escenario.** La Sala de Asambleas de Roca Negra, llena: delegados de las comunas, sindicatos, milicianos y
+  Circe en una columna.
+- **Roma.** Una vieja delegada (o un archivero) recuerda Roma: en las horas de peligro, el pueblo daba la voz a
+  uno solo para que lo defendiera, y cuando el peligro pasaba, volvía al arado. Los verdaderos emperadores no
+  heredaban la corona: los aclamaba el pueblo.
+- **La aclamación.** La Asamblea aclama al Rey Anarquista: no como amo, sino como «la última palabra cuando hace
+  falta hierro contra el Imperio».
+- **Cómo se juega.** El Rey contesta escribiendo, con su voz y no con un menú, y la Asamblea reacciona. La
+  respuesta deja un primer rasgo de carácter y el primer Respeto.
+- **El enlace con el tutorial.** El turbotutorial se vuelve el «capítulo 1» del cuento: la Dama del Recuerdo
+  narra la primera jornada.
+
+## Fases (con parada para revisar al final de cada una)
+
+- **A · El palacio como pantalla de inicio.**
+  - La partida abre en el palacio, con las estancias como lugares pulsables sobre una ilustración.
+  - El avatar del Rey aparece en la estancia donde está.
+  - La mesa de mando abre el mapa de siempre.
+  - Desde el mapa se vuelve a palacio.
+- **B · El prólogo de la Asamblea.**
+  - La escena de Roma y la aclamación, narrada y con voz.
+  - Se juega escribiendo.
+  - Al acabar, la primera jornada.
+- **C · La jornada.**
+  - El amanecer narrado, y quién pide audiencia (lo que ya existe: audiencias de Circe, llamadas, sindicatos,
+    misiones y avisos).
+  - Los acuerdos que salen de cada charla se acumulan en el **cuaderno del Rey**.
+  - La mesa de mando no se abre hasta haber parlamentado (ver decisiones).
+- **D · La mesa de mando con los acuerdos.**
+  - El mapa abre con los acuerdos del día listos para confirmar.
+  - Al pasar turno, el anochecer narrado y la vuelta a palacio.
+- **E · La Asamblea viva.**
+  - La Asamblea de gobernadores (hoy, una vez cada 25 turnos) se convierte en una estancia jugable.
+  - Debates, votaciones, peticiones y desplantes, con sus efectos de siempre.
+- **F · Pulido.**
+  - Ilustración y música por estancia, transiciones, voz del narrador en el amanecer y el anochecer, y el cuento
+    entero guardado como libro.
+
+**Lo que no cambia:** las reglas, la economía, las flotas, las batallas, la IA de los rivales, el orden del RNG y
+los datos guardados. El cuento es la forma de llegar a los sistemas, no un juego nuevo.
+
+## Decisiones pendientes del usuario
+
+1. **¿Sustituye o convive?** ¿El modo cuento reemplaza la forma actual de jugar, o se elige al empezar la cruzada
+   («Cuento» o «Comandante»)?
+2. **¿Cómo de cerrada está la mesa de mando?** ¿Hay que hablar con alguien cada jornada para abrirla, o solo
+   la primera vez y cuando alguien pide audiencia urgente?
+3. **Ilustraciones.** Hace falta una imagen por estancia (como la del trono), o un plano del palacio. ¿Las
+   hace el usuario, o se usan provisionales hasta entonces?
+
+## Estado
+
+Decisiones del usuario (2026-12-11):
+- El cuento **sustituye** a la forma de jugar de antes.
+- La mesa de mando exige **haber hablado antes con alguien** en cada jornada.
+- Las ilustraciones **son del usuario**.
+
+**Fase A, hecha.** `src/play/Palacio.tsx`:
+- La cruzada empezada abre en el palacio. Tras el tutorial también se vuelve al palacio.
+- Hay doce estancias pulsables, con aviso de quién espera (exigencias, audiencia de Circe, propuestas, dioses).
+- El botón 🗺 Mesa de mando baja al mapa y el botón 🏰 Palacio, en la barra del mapa, vuelve.
+- El Templo está cerrado si los dioses no conceden audiencia.
+- El Cuartel de la Legión es una estancia propia con Circe.
+- El comedor, el jardín, los aposentos y los duelos abren directamente su sala.
+- En el palacio callan los avisos de la mesa de mando (decisiones y Primeros pasos).
+
+Ilustraciones en `public/estancias/<clave>.jpg`:
+- **Ya están:** `asamblea`, `jardin` (el paseo), `jardin-vacio` y `aposentos`.
+- **Faltan:** `palacio` (el fondo; mientras, el del trono), `trono`, `cuartel`, `gabinete`, `biblioteca`, `embajadas`,
+  `inteligencia`, `templo`, `comedor` y `duelos`.
+
+Nuevo retrato de Circe (androide de runas violetas) en `public/retratos/circe.jpg`.
+
+La guerrera del balcón en llamas está pendiente de que el usuario diga quién es.
