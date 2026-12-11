@@ -84,6 +84,13 @@ function fetchAudio(text: string, role: VoiceRole, viva?: Viva): Promise<string 
   return p;
 }
 
+/** Pide ya el audio de una frase que sonará pronto (sin reproducirla): así no hay espera al llegar. */
+export function prefetch(raw: string, role: VoiceRole, viva?: Viva) {
+  if (!enabled) return;
+  const text = speakable(raw);
+  if (text.length >= 2) void fetchAudio(text, role, viva);
+}
+
 const queue: { text: string; role: VoiceRole; audio: Promise<string | null> }[] = [];
 let current: HTMLAudioElement | null = null;
 let playing = false;

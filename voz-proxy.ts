@@ -169,6 +169,7 @@ const TONO_VOZ: Record<string, { stability?: number; style?: number; speed?: num
   triste: { speed: 0.9, stability: 0.1, style: 0.1 },
   euforico: { style: 0.4, speed: 1.08, stability: -0.2 },
   asustado: { speed: 1.1, stability: -0.25, style: 0.15 },
+  agil: { speed: 1.15 }, // el turbotutorial: que no se eternice
 };
 /** Las marcas que escribe DeepSeek en español, en las etiquetas que entiende ElevenLabs v3. */
 const MARCA_EN: [RegExp, string][] = [

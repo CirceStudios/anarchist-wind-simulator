@@ -33,7 +33,12 @@ Además se añadió la **rendición** para el jugador, el rival y el modo pelíc
   guerra, rutas y alarmas, batallas, obras y la Bomba, dioses y Templo). Empieza con la historia: la tierra se ha
   sublevado, las comunas anarquistas del Caos dominan las calles y la asamblea ha elegido democráticamente al Rey
   Anarquista, la última palabra cuando hace falta hierro contra el Imperio. Va salpicado de coñas anarquistas.
-  Hoy son 56 pasos, con dos subtutoriales:
+  Aspecto de dossier anarquista: «TOP SECRET» tachado («→ del pueblo»), un sello distinto en cada paso («Lo sabe
+  todo el pueblo», «Filtrado por el sindicato de carteros», «Secreto de Estado (no hay Estado)»…) y una Ⓐ de fondo.
+  Lo abre Bécquer presentándose con su voz y su retrato (`who: 'becquer'`); el resto lo cuenta la Cogitadora. Para
+  que sea ágil, la voz va con el tono `agil` (más rápida), el audio de los dos pasos siguientes se precarga
+  (`prefetch`) y el automático avanza en cuanto termina de hablar.
+  Hoy son 57 pasos, con dos subtutoriales:
   - **Bécquer** (7 pasos): abrirlo, Charlar, Encargar, el cofre, el Banquete, el Jardín y los Aposentos (presencia de
     Gustavo) y los Duelos. En automático pulsa cada pestaña (`data-tour="bq-…"`).
   - **Inteligencia** (4 pasos): abrirla, el Centro de Inteligencia, el mando de los rivales y las naves espía con la
