@@ -208,12 +208,30 @@ export default function Palacio({
     return nuevo ? l : null;
   });
   const [verAlba, setVerAlba] = useState(!!alba);
+  // 🌙 el anochecer de la jornada anterior (se narra mientras deliberan los imperios; puede llegar un poco tarde)
+  const nocheDe = () => (cuento(g).noches ?? []).find((x) => x.turn === g.turn - 1 && !x.visto);
+  const [nocheTxt, setNocheTxt] = useState(() => (alba ? nocheDe()?.text ?? null : null));
   const leida = useRef(false);
   useEffect(() => {
     const c = cuento(g);
     if (c.alba) c.alba.visto = true;
-    if (alba && !leida.current) (leida.current = true), speak(alba.join(' '), 'becquer');
+    if (!alba || leida.current) return;
+    leida.current = true;
+    const n0 = nocheDe();
+    if (n0) (n0.visto = true), speak(n0.text, 'becquer');
+    speak(alba.join(' '), 'becquer');
   }, [alba, g]);
+  useEffect(() => {
+    if (!alba || nocheTxt) return;
+    // si aún no ha llegado, se espera un rato
+    let k = 0;
+    const iv = setInterval(() => {
+      const n = nocheDe();
+      if (n) (n.visto = true), setNocheTxt(n.text), speak(n.text, 'becquer'), clearInterval(iv);
+      else if (++k > 45) clearInterval(iv);
+    }, 2000);
+    return () => clearInterval(iv);
+  }, [alba, g, nocheTxt]);
   const [inv, setInv] = useState(false);
   const [cuad, setCuad] = useState(false);
   const [, bump] = useState(0);
@@ -263,6 +281,12 @@ export default function Palacio({
                   ✕
                 </button>
               </div>
+              {nocheTxt && (
+                <div className="mb-3 border-b border-amber-900/40 pb-3">
+                  <div className="mb-1 font-display text-[12px] font-bold uppercase tracking-widest text-indigo-300">🌙 {L(`Anocheció la jornada ${g.turn - 1}`, `Nightfall of day ${g.turn - 1}`)}</div>
+                  <p className="whitespace-pre-line font-serif text-[16px] italic leading-relaxed text-slate-300">{nocheTxt}</p>
+                </div>
+              )}
               <div className="space-y-1 font-serif text-[16px] leading-relaxed text-slate-200">
                 {alba.map((l, i) => (
                   <p key={i}>{l}</p>

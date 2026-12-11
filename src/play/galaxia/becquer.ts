@@ -153,7 +153,7 @@ function estadoReino(g: GState) {
 }
 
 // ───────── DeepSeek ─────────
-async function askJson(system: string, user: unknown, max = 900): Promise<Record<string, unknown> | null> {
+export async function askJson(system: string, user: unknown, max = 900): Promise<Record<string, unknown> | null> {
   try {
     const r = await fetch('/api/cogitador', {
       method: 'POST',
