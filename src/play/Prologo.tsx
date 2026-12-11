@@ -19,7 +19,8 @@ const FAMILIA = () =>
     `The palace is home to the Anarchist King (the player), ${CRONISTA()} (the Realm’s chronicler, who knows him like no one else) and Circe (the King’s daughter and commander of his Legion: a Chaos android with violet runes, ironic, cocky and secretly tender, who sees ${CRONISTA()} as a mother).`,
   );
 
-type Paso = { img: 'desayuno' | 'asamblea'; titulo?: string; texto: string } | { img: 'desayuno' | 'asamblea'; habla: 'desayuno' | 'asamblea' };
+type Img = 'desayuno' | 'asamblea' | 'trono' | 'palacio';
+type Paso = { img: Img; titulo?: string; texto: string } | { img: Img; habla: 'desayuno' | 'asamblea' };
 
 const guion = (): Paso[] => [
   { img: 'desayuno', titulo: L('Unos meses después de la Revuelta', 'A few months after the Uprising'), texto: L('Unos meses después de la Revuelta.', 'A few months after the Uprising.') },
@@ -74,15 +75,15 @@ const guion = (): Paso[] => [
     ),
   },
   {
-    img: 'asamblea',
+    img: 'trono',
     texto: L(
       'La sala se queda en silencio. Alguien (nunca se sabrá quién, aunque Circe jura que no fue ella) dice el nombre del Rey. Otro lo repite. Luego son diez, cien, cuatrocientas voces golpeando la mesa con los puños: no como se aclama a un amo, sino como se elige a la última palabra cuando hace falta hierro contra el Imperio.',
       'The hall falls silent. Someone (no one will ever know who, though Circe swears it was not her) says the King’s name. Another repeats it. Then ten, a hundred, four hundred voices pounding the table with their fists: not as one acclaims a master, but as one chooses the last word when iron is needed against the Imperium.',
     ),
   },
-  { img: 'asamblea', habla: 'asamblea' },
+  { img: 'trono', habla: 'asamblea' },
   {
-    img: 'asamblea',
+    img: 'palacio',
     texto: L(
       `Así empezó la primera jornada del Rey Anarquista. ${Cap(CRONISTA())} lo apuntó todo esa misma noche, con la ventana abierta. Y a la mañana siguiente, antes de que nadie pidiera audiencia, lo llevó a la mesa de mando: había muchas cosas que enseñarle.`,
       `Thus began the Anarchist King’s first day. ${Cap(CRONISTA())} wrote it all down that very night, the window open. And the next morning, before anyone asked for an audience, she took him to the command table: there was much to show him.`,
@@ -142,7 +143,9 @@ export default function Prologo({ onDone }: { onDone: () => void }) {
   const p = pasos[i];
   const des = useFoto('estancias', 'desayuno', [`${import.meta.env.BASE_URL}estancias/aposentos.jpg`]);
   const asa = useFoto('estancias', 'asamblea');
-  const fondo = p.img === 'desayuno' ? des : asa;
+  const tro = useFoto('estancias', 'trono', [`${import.meta.env.BASE_URL}estancias/asamblea.jpg`]);
+  const pal = useFoto('estancias', 'palacio', [`${import.meta.env.BASE_URL}estancias/asamblea.jpg`]);
+  const fondo = { desayuno: des, asamblea: asa, trono: tro, palacio: pal }[p.img];
   const leido = useRef(-1);
   const habla = 'habla' in p;
   const ahora = habla ? extra : p.texto;

@@ -184,3 +184,9 @@ narrado.
   que se abre encima.
 - **Arreglo**: en el Chromium actual `scrollIntoView` devuelve una promesa. Un efecto de React que la devuelva
   rompe la página, así que esos efectos siempre van con llaves.
+
+**Ilustraciones (2026-12-11)**: el usuario mandó todas las estancias. Están en public/estancias:
+palacio (el castillo sobre el acantilado), trono, cuartel (la armería), gabinete (el consejo de guerra), biblioteca,
+embajadas, inteligencia, templo, comedor (el comedor popular de la catedral), duelos, desayuno y asamblea-viva.
+En el prólogo: el desayuno usa desayuno.jpg; la aclamación usa trono.jpg, por el estandarte «Ni dios, ni señor,
+ni rey»; el cierre usa palacio.jpg.
