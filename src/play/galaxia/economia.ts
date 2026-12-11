@@ -3,6 +3,7 @@
 // asignados), que sale de las colonias y de los voluntarios a la causa anarquista. Las colonias comen y beben.
 // Lo producido se guarda en el almacén del sistema; solo llega a tu reserva central si el sistema está unido a
 // Roca Negra por sistemas tuyos (red interna). Lo demás tendrá que viajar en convoyes (fase D).
+import { arengaPct, moralCiudadanos, prodCiudadanos } from './escuela';
 import { nearInfluence } from './influencia';
 import { completarObrasGobierno } from './gobierno';
 import { L } from '../../i18n';
@@ -41,7 +42,8 @@ export type InstKind =
   | 'ocio'
   | 'altar'
   | 'coliseo'
-  | 'arcologia';
+  | 'arcologia'
+  | 'escuela';
 export interface Inst {
   k: InstKind;
   lvl: number;
@@ -293,6 +295,19 @@ export const INST: Record<InstKind, InstDef> = {
     max: 5,
     can: (b) => (b.kind === 'planeta' || b.kind === 'asteroides' ? null : L('Solo en planetas o asteroides.', 'Only on planets or asteroids.')),
     out: () => ({}),
+  },
+  escuela: {
+    cat: 'poblacion',
+    get name() { return L('Escuela', 'School'); },
+    sign: '🏫',
+    get text() { return L('Escuela libre de la comuna, gestionada por su asamblea de maestras, familias y alumnos: aquí se impulsa a cada niña y cada niño desde pequeños. Cada nivel cría talento; quien destaca acabará presentándose a la Asamblea como ciudadano ilustre (artistas, cineastas, escultoras, generales, ingenieros…), y cada uno ayuda a su mundo. +1 de moral por nivel.', 'A free commune school, run by its assembly of teachers, families and pupils: every child is encouraged from an early age. Each level nurtures talent; whoever stands out will one day present themselves to the Assembly as an illustrious citizen (artists, filmmakers, sculptors, generals, engineers…), each helping their world. +1 morale per level.'); },
+    cost: { ceramita: 6, oro: 3 },
+    labor: 1,
+    urban: true,
+    max: 5,
+    can: (b) => (b.kind === 'planeta' || b.kind === 'estacion' ? null : L('Solo en planetas o estaciones.', 'Only on planets or stations.')),
+    out: () => ({}),
+    moral: 1,
   },
   admin: {
     cat: 'moral',
@@ -640,7 +655,7 @@ export function roadsFor(g: GState, f: { at: string; convoy?: { a: string; b: st
 export function moralOf(g: GState, sys: string): number {
   let m = 0;
   for (const [k, list] of Object.entries(eco(g).inst)) if (k.startsWith(`${sys}:`)) for (const i of list) m += (INST[i.k].moral ?? 0) * i.lvl;
-  return m;
+  return m + moralCiudadanos(g, sys); // 🏫 los ciudadanos ilustres que se criaron aquí
 }
 export function laborUsed(g: GState): number {
   let n = 0;
@@ -944,7 +959,8 @@ export function sysOutput(g: GState, s: Sys): { out: Bag; eats: Bag; workers: nu
     }
   }
   // carreteras (+5 %/nivel) y moral (+3 %/punto, hasta +30 %)
-  const k_ = (1 + 0.05 * roadsOf(g, s.id) + Math.min(0.3, 0.03 * moralOf(g, s.id))) * govMult(g, s.id);
+  // ✊ y lo que nadie posee y todos trabajan: los ciudadanos ilustres del mundo y la arenga del Rey a la Asamblea
+  const k_ = (1 + 0.05 * roadsOf(g, s.id) + Math.min(0.3, 0.03 * moralOf(g, s.id)) + prodCiudadanos(g, s.id) + arengaPct(g)) * govMult(g, s.id);
   for (const k of Object.keys(out) as GRes[]) out[k] = Math.round((out[k] ?? 0) * prodMult(k, g, s.id) * sysProdMult(g, s.id, k) * k_);
   return { out, eats, workers };
 }

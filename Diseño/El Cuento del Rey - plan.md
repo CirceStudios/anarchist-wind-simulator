@@ -204,3 +204,16 @@ ni rey»; el cierre usa palacio.jpg.
 
 **Tutorial**: si el objetivo de un paso vive dentro de un panel o está tapado por un panel abierto, el foco ilumina
 el panel entero. Antes oscurecía justo el panel que estaba enseñando.
+
+**Escuelas, ciudadanos ilustres y arengas** (`galaxia/escuela.ts`, `galaxia/ciudadanos.ts`):
+- Los edificios los gestiona su asamblea de trabajadores: son de todos y nadie los posee. Lo dice la ficha de cada uno.
+- **🏫 Escuela:** va en colonias, tiene 5 niveles y da +1 de moral por nivel. Cada jornada suma talento según los niveles
+  de todas las escuelas. Cada 10 puntos, alguien destaca en una escuela (sale más en la que tiene más niveles) y se
+  presenta a la Asamblea.
+- **El ciudadano ilustre:** DeepSeek lo crea con nombre, oficio (de artista a general), una historia de cómo le empujaron
+  desde pequeño, su carácter y su manera de dar los buenos días. Ayuda a su mundo:
+  - arte, cuidados y mando: +1 de moral;
+  - oficio y ciencia: +4 % de producción.
+- **En la Asamblea:** tienen su lista, saludan al Rey al entrar, el narrador les da voz en la sala y se puede charlar
+  con cada uno.
+- **Arenga:** si el discurso del Rey sube el Respeto, da +3 % de producción por punto durante 3 jornadas.
