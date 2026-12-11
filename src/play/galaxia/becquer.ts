@@ -408,9 +408,15 @@ export async function narrarTramo(id: string, rey: string, onChunk: (s: string) 
       )
     : '';
   const almas = e0.guests.map((q) => `- ${q}: ${quienEs(g0, q)}\n  ${almaResumen(slot(g0, q).ficha, slot(g0, q).alma)}`).join('\n');
+  // solo están los que el Rey ha invitado: el narrador no puede sentar a nadie más a la mesa
+  const nombres = e0.guests.map((q) => nombreDe(g0, q)).join(', ');
+  const soloEllos = L(
+    `\nPRESENTES, Y NADIE MÁS: el Rey, ${nombres}${(e0.gus ?? PRESENCIA_DEF[e0.kind]) === 'ausente' ? '' : ' y tú'}. No aparece, no habla y no se sienta a la mesa ningún otro personaje con nombre (ni caudillos, ni dioses, ni la Cogitadora, ni gobernadores), aunque salgan en los secretos o en la conversación: como mucho se les nombra de pasada, ausentes. Si hace falta servicio, criados sin nombre.`,
+    `\nPRESENT, AND NO ONE ELSE: the King, ${nombres}${(e0.gus ?? PRESENCIA_DEF[e0.kind]) === 'ausente' ? '' : ' and you'}. No other named character appears, speaks or sits at the table (no warlords, gods, Cogitator or governors), even if they come up in secrets or conversation: at most they are mentioned in passing, absent. If service is needed, nameless servants.`,
+  );
   const gus = e0.gus ?? PRESENCIA_DEF[e0.kind];
   const rival = duelo ? L(`\nEL RIVAL del Rey en este duelo es ${nombreDe(g0, e0.guests[0])}: ${quienEs(g0, e0.guests[0])} Es ÉL o ELLA quien lucha, con sus armas y su estilo; no inventes otro rival.`, `\nThe King's RIVAL in this duel is ${nombreDe(g0, e0.guests[0])}: ${quienEs(g0, e0.guests[0])} THEY are the one fighting, with their own weapons and style; do not invent another opponent.`) : '';
-  const sys = `${personaDama()}\n${SALA_PIDE[e0.kind]()}\n${NARRADOR[gus]()}${rival}\n${L(
+  const sys = `${personaDama()}\n${SALA_PIDE[e0.kind]()}\n${NARRADOR[gus]()}${rival}${soloEllos}\n${L(
     `Este tramo: «${stages[stage]}» (${stage + 1} de ${stages.length})${last ? '; es el ÚLTIMO: cierra la escena con una imagen que se quede' : ''}. ${duelo ? 'Entre 120 y 250 palabras.' : 'Entre 250 y 450 palabras.'}${duelTxt} ${conCirce ? `Circe y tú, su madre, estáis juntas en la escena. ${amorTxt(g0)} Que se note, a su ritmo.` : ''}
 INVITADOS (con su alma hacia el Rey; los secretos son suyos, pueden insinuarlos o soltarlos si encaja):
 ${almas}`,
