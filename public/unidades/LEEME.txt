@@ -11,3 +11,8 @@ Claves:
     warpsmith, cultists, forgefiend, defiler, predator (legión de asedio)
   Catálogo extra: cultist_mob, legionaries_band, chaos_lord, dark_apostle, daemon_prince, accursed_cultists, chosen,
     raptors, warp_talons, chaos_spawn, helbrute, venomcrawler, rhino, land_raider
+
+Creador de ejércitos: cada ficha del catálogo busca public/unidades/<id de ficha>.jpg (csm_…, sm_…). Las que comparten
+miniatura con una unidad de la Cruzada usan su foto (src/play/fotoAlias.ts). Las que faltan las pinta Gemini con
+  python3 scripts/pintar_fotos.py unidades
+usando como referencia de estilo tus fotos de chaos_lord, legionaries y raptors.

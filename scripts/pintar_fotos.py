@@ -113,6 +113,8 @@ LOTES = {
         'adamantium': 'a dark gleaming bar of adamantium metal with a blue sheen',
         'materia': 'a glass flask of glowing purple dark matter',
     }),
+    'unidades': ('3:4', 765, 'A photograph of a single painted tabletop wargame miniature unit on its base, studio-lit on a dark '
+                  'background or on a ruined battlefield diorama, matching the reference photos exactly in style and paint quality.', {}),
     'retratos': ('1:1', 800, 'A head-and-shoulders portrait, looking at the viewer, matching the reference portraits.', {
         'morvax': 'Morvax Rust-Crown, the pirate god: a towering old corsair king with a crown of rusted iron, scarred grin, gold teeth, a coat of stolen admirals\' medals, a hook-blade',
         'brandt': 'a stern middle-aged male planetary governor of the anarchist communes, worker\'s coat with a red-and-black sash, grey stubble, holding a ledger',
@@ -120,11 +122,37 @@ LOTES = {
     }),
 }
 
+ALIAS = {'csm_chaos_lord', 'csm_dark_apostle', 'csm_cultist_mob', 'csm_chosen', 'csm_raptors', 'csm_warp_talons', 'csm_accursed_cultists', 'csm_helbrute', 'csm_venomcrawler', 'csm_defiler', 'csm_forgefiend', 'csm_chaos_predator_destructor', 'csm_chaos_rhino'}  # comparten foto con una unidad de la Cruzada (src/play/UnitPhoto.tsx)
+
+def lote_unidades():
+    """Las fichas del creador de ejércitos (Caos y Marines) y las de la Cruzada que aún no tienen foto."""
+    items = {}
+    sim = {'csm_master_of_executions', 'csm_master_of_possession', 'csm_possessed', 'csm_legionaries', 'csm_lord_discordant_on_helstalker',
+           'csm_chaos_terminator_squad', 'csm_havocs', 'csm_obliterators'}  # ya tienen la foto de su miniatura
+    for fac, f in (('csm', 'csm.ts'), ('sm', 'sm.ts')):
+        txt = open(os.path.join(RAIZ, 'src', 'data', 'catalogo', f), encoding='utf-8').read()
+        for m in re.finditer(r'\{"id":"([a-z0-9_]+)","name":"([^"]+)".*?"role":"([a-z_]+)".*?"kw":\[([^\]]*)\]', txt):
+            fid, name, role, kw = m.groups()
+            if fid in sim or fid in ALIAS: continue
+            kws = ', '.join(k.strip('"').lower() for k in kw.split(',')[:6])
+            if fac == 'csm':
+                items[fid] = (f'"{name}" ({role}; {kws}) of a Chaos Space Marine warband, painted in the army\'s colours like the '
+                              'references: yellow-gold and black power armour with purple and bronze accents, spikes, trophies, '
+                              'a red-and-black anarchist circle-A emblem')
+            else:
+                items[fid] = (f'"{name}" ({role}; {kws}) of a loyalist Space Marine army, the enemy: deep blue power armour with '
+                              'gold trim and white details, Imperial eagles and purity seals, NO Chaos or anarchist symbols')
+    items['warpsmith'] = 'a Chaos Warpsmith: a techno-heretic engineer marine with mechadendrites and a flamer, yellow-gold and black armour'
+    items['cultists'] = 'a mob of Chaos cultists: ragged human rebels with autoguns and red-and-black scarves, anarchist circle-A daubed on their gear'
+    items['forgefiend'] = 'a Forgefiend: a daemonic war-engine on four mechanical legs with twin ectoplasma cannons, yellow-gold and black'
+    return items
+
 def refs_de(carpeta):
     """Hasta 3 imágenes de la casa como referencia de estilo (las de su carpeta; si no tiene, edificios y naves)."""
     d = os.path.join(PUB, carpeta)
     fs = [os.path.join(d, f) for f in sorted(os.listdir(d)) if f.endswith('.jpg')] if os.path.isdir(d) else []
     if carpeta == 'retratos': fs = [os.path.join(d, f) for f in ('ysolda.jpg', 'llama.jpg', 'circe.jpg')]
+    if carpeta == 'unidades': fs = [os.path.join(d, f) for f in ('chaos_lord.jpg', 'legionaries.jpg', 'raptors.jpg')]
     if carpeta in ('modulos', 'recursos') or not fs: fs = [os.path.join(PUB, 'edificios', 'mina.jpg'), os.path.join(PUB, 'naves', 'carguero.jpg')]
     out = []
     for f in [x for x in fs if os.path.exists(x)][:3]:
@@ -157,6 +185,7 @@ def main():
     forzar = '--forzar' in sys.argv
     key, mod = clave(), modelo()
     tareas = []
+    LOTES['unidades'] = (*LOTES['unidades'][:3], lote_unidades())
     for carpeta, (ratio, ancho, encuadre, items) in LOTES.items():
         refs = None
         for k, desc in items.items():

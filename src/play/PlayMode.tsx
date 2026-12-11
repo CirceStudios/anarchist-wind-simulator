@@ -47,7 +47,7 @@ import { BoardLayers, Datasheet, ExamCard, Heatmap, LayerBar, LayerKey, PhaseBar
 import { examFor, examReport } from './professor';
 import * as Mi from './missions';
 import { clearCurrent, loadCurrent, loadReplays, SavedGame, saveCurrent, Session, storeReplay } from './session';
-import { bodyguards, DIFFICULTY, Difficulty, Game, hasLeader, isEngaged, leaderName, maxWounds, objectiveOf, objectivesHeld, PHASE_NAME, ROUNDS, squadOf, statsOf, unitName, woundsLeft } from './game';
+import { bodyguards, DIFFICULTY, fotoDe, Difficulty, Game, hasLeader, isEngaged, leaderName, maxWounds, objectiveOf, objectivesHeld, PHASE_NAME, ROUNDS, squadOf, statsOf, unitName, woundsLeft } from './game';
 import { stratCard } from './smStrats';
 import * as sfx from './sfx';
 import { chargeCry, playVolley, volleyOf } from './disparos';
@@ -1663,7 +1663,7 @@ function UnitPanel({ g, id, actions, onAction }: { g: Game; id: string; actions:
   return (
     <div data-tour="unit-panel" className={`tb-card rounded-xl border p-3 ${mine ? 'border-red-500/40 bg-red-950/30' : 'border-blue-500/40 bg-blue-950/30'}`}>
       <div className="flex gap-3">
-        {mine && <UnitPhoto unit={id} name={u.name} hideMissing={!MINI_PHOTOS[id]} />}
+        <UnitPhoto unit={MINI_PHOTOS[id] ? id : fotoDe(id)} name={u.name} hideMissing />
         <div className="min-w-0 flex-1">
           <div className="font-display text-lg font-bold uppercase leading-tight">
             {u.name}
