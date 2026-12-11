@@ -52,8 +52,8 @@ const getSteps = (): Step[] => [
   {
     title: L('Antes que nadie, un poeta', 'Before anyone, a poet'),
     text: L(
-      'Permíteme presentarme, amigo mío: soy Gustavo Adolfo Bécquer, sevillano, poeta y difunto desde 1870, aunque gracias a tus comunas eso parece tener arreglo. Me devolvieron el alma en un cogitador y me dieron una pluma: con las dos escribiré tu crónica. Esto es un dossier secretísimo… que ya circula por todas las tabernas. Yo te lo leo; tú, actúas.',
-      'Allow me, my friend: I am Gustavo Adolfo Bécquer, Sevillian, poet, and dead since 1870, though thanks to your communes that seems fixable. They returned my soul inside a cogitator and gave me a quill: with both I shall write your chronicle. This is a top-secret dossier… already in every tavern. I read; you act.',
+      'Permíteme presentarme, amigo mío: me llaman el Gran Cronista. En vida fui Gustavo Adolfo Bécquer, sevillano, poeta y difunto desde 1870, aunque gracias a tus comunas eso parece tener arreglo. Me devolvieron el alma en un cogitador y me dieron una pluma: con las dos escribiré tu crónica. Esto es un dossier secretísimo… que ya circula por todas las tabernas. Yo te lo leo; tú, actúas.',
+      'Allow me, my friend: they call me the Great Chronicler. In life I was Gustavo Adolfo Bécquer, Sevillian poet, dead since 1870, though thanks to your communes that seems fixable. They returned my soul inside a cogitator and gave me a quill: with both I shall write your chronicle. This is a top-secret dossier… already in every tavern. I read; you act.',
     ),
   },
   {
@@ -736,20 +736,40 @@ export default function TurboTutorial({ ui, onClose, nav, onThrone }: { ui: Turb
     setCine(true);
   };
   const last = i === steps.length - 1;
+  // el dossier va al centro; si tapa lo que se resalta, se aparta arriba o abajo (al lado contrario)
+  const paper = useRef<HTMLDivElement>(null);
+  let place: 'center' | 'top' | 'bottom' = 'center';
+  let compact = false; // si ni arriba ni abajo cabe entero, se encoge
+  if (box && typeof window !== 'undefined') {
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    const h = paper.current?.offsetHeight ?? 380;
+    const w = Math.min(760, W - 32);
+    const huge = box.width * box.height > W * H * 0.5; // el mapa entero: da igual dónde vaya
+    const hit = (top: number) => box.left < W / 2 + w / 2 && box.right > W / 2 - w / 2 && box.top < top + h && box.bottom > top;
+    if (!huge && hit((H - h) / 2)) {
+      place = box.top > H - box.bottom ? 'top' : 'bottom'; // donde quede más hueco
+      compact = Math.max(box.top - 52, H - box.bottom - 12) < 390;
+    }
+  }
+  const vh = typeof window !== 'undefined' ? window.innerHeight : 900;
+  const ph = paper.current?.offsetHeight ?? 380;
+  const paperTop = place === 'center' ? Math.max(52, (vh - ph) / 2) : place === 'top' ? 52 : Math.max(52, vh - ph - 12);
   if (cine) return <ThroneCinematic onThrone={onThrone} onClose={onClose} />;
   return (
     <>
       {box ? (
         <div
           className="pointer-events-none fixed z-[300] rounded-xl ring-4 ring-red-500 transition-all duration-500"
-          style={{ left: box.left - 6, top: box.top - 6, width: box.width + 12, height: box.height + 12, boxShadow: '0 0 0 9999px rgba(0,0,0,0.72), 0 0 40px rgba(239,68,68,0.6)' }}
+          style={{ left: box.left - 8, top: box.top - 8, width: box.width + 16, height: box.height + 16, boxShadow: '0 0 0 9999px rgba(0,0,0,0.86)', animation: 'foco 1.6s ease-in-out infinite' }}
         />
       ) : (
-        <div className="pointer-events-none fixed inset-0 z-[300] bg-black/55" />
+        <div className="pointer-events-none fixed inset-0 z-[300] bg-black/70" />
       )}
       <div
-        className={`fixed left-1/2 top-1/2 z-[301] w-[min(760px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-sm border-2 border-red-700 bg-[#0d0405]/97 p-6 pt-4 text-slate-100 shadow-[0_0_0_1px_#000,0_12px_40px_rgba(0,0,0,0.8),0_0_30px_rgba(185,28,28,0.35)]`}
-        style={{ backgroundImage: 'repeating-linear-gradient(0deg, rgba(255,255,255,0.018) 0 1px, transparent 1px 22px)' }}
+        ref={paper}
+        className={`fixed left-1/2 z-[301] w-[min(760px,calc(100vw-32px))] -translate-x-1/2 overflow-hidden rounded-sm border-2 border-red-700 bg-[#0d0405]/97 ${compact ? 'p-3 pt-2' : 'p-6 pt-4'} text-slate-100 shadow-[0_0_0_1px_#000,0_12px_40px_rgba(0,0,0,0.8),0_0_30px_rgba(185,28,28,0.35)]`}
+        style={{ top: paperTop, transition: 'top .6s cubic-bezier(.2,1.2,.4,1)', backgroundImage: 'repeating-linear-gradient(0deg, rgba(255,255,255,0.018) 0 1px, transparent 1px 22px)' }}
       >
         {/* Ⓐ pintada de fondo y el sello del dossier */}
         <SelloAnarquista />
@@ -760,7 +780,7 @@ export default function TurboTutorial({ ui, onClose, nav, onThrone }: { ui: Turb
         >
           {SELLOS[i % SELLOS.length]()}
         </div>
-        <div className="relative mb-3 flex items-center gap-2 border-b border-dashed border-red-800/70 pb-1.5 font-mono text-[12px] uppercase tracking-widest text-red-400/80">
+        <div className={`relative ${compact ? 'mb-1.5' : 'mb-3'} flex items-center gap-2 border-b border-dashed border-red-800/70 pb-1.5 font-mono text-[12px] uppercase tracking-widest text-red-400/80`}>
           <span>
             {L('Dossier', 'Dossier')} Nº {String(i + 1).padStart(2, '0')}/{steps.length}
           </span>
@@ -772,18 +792,18 @@ export default function TurboTutorial({ ui, onClose, nav, onThrone }: { ui: Turb
             dir="retratos"
             k="becquer"
             sign="🪶"
-            name="Gustavo Adolfo Bécquer"
-            className="h-16 w-16 shrink-0 grayscale-[30%] shadow-[0_0_16px_rgba(185,28,28,0.45)]"
+            name={L('El Gran Cronista', 'The Great Chronicler')}
+            className={`${compact ? 'h-9 w-9' : 'h-16 w-16'} shrink-0 grayscale-[30%] shadow-[0_0_16px_rgba(185,28,28,0.45)]`}
             round
             label={false}
           />
           <div>
-            <div className="font-mono text-[11px] uppercase tracking-widest text-slate-500">{L('Narra: G. A. Bécquer, cronista', 'Narrated by G. A. Bécquer, chronicler')}</div>
-            <div className="font-display text-[24px] font-bold uppercase leading-tight tracking-wider text-red-300">{step.title}</div>
+            <div className="font-mono text-[11px] uppercase tracking-widest text-slate-500">{L('Narra: el Gran Cronista', 'Narrated by the Great Chronicler')}</div>
+            <div className={`font-display ${compact ? 'text-[17px]' : 'text-[24px]'} font-bold uppercase leading-tight tracking-wider text-red-300`}>{step.title}</div>
           </div>
         </div>
-        <div className="relative mt-4 font-serif text-[18px] italic leading-relaxed text-amber-50/90">{step.text}</div>
-        <style>{'@keyframes sello{from{opacity:0;transform:scale(2.2) rotate(-8deg)}to{opacity:1;transform:scale(1) rotate(-8deg)}}'}</style>
+        <div className={`relative font-serif italic text-amber-50/90 ${compact ? 'mt-1.5 text-[14px] leading-snug' : 'mt-4 text-[18px] leading-relaxed'}`}>{step.text}</div>
+        <style>{'@keyframes foco{0%,100%{box-shadow:0 0 0 9999px rgba(0,0,0,0.86),0 0 24px rgba(239,68,68,0.55)}50%{box-shadow:0 0 0 9999px rgba(0,0,0,0.86),0 0 60px 8px rgba(239,68,68,0.9)}}@keyframes sello{from{opacity:0;transform:scale(2.2) rotate(-8deg)}to{opacity:1;transform:scale(1) rotate(-8deg)}}'}</style>
         {auto ? (
           <div className="relative mt-3 text-[13px] text-red-300/70">{L('▶ Recorrido automático: avanzo cuando termine de hablar.', '▶ Auto-tour: advancing once I finish speaking.')}</div>
         ) : (

@@ -310,7 +310,7 @@ export async function escribir(kind: 'rima' | 'leyenda' | 'capitulo', tema: stri
   const o: Obra = { id: nid(g, 'o'), kind, turn: g.turn, title, text: body, ...(kind === 'capitulo' ? { n: b.cap + 1, sealed: true } : {}) };
   if (kind === 'capitulo') ((b.cap += 1), (b.capTurn = g.turn));
   b.obras.push(o);
-  log(g, 'sistema', kind === 'capitulo' ? L(`🪶 Gustavo guarda en su cofre el capítulo ${o.n} de las Crónicas.`, `🪶 Gustavo locks chapter ${o.n} of the Chronicles in his chest.`) : L(`🪶 Gustavo escribe «${title}».`, `🪶 Gustavo writes “${title}”.`));
+  log(g, 'sistema', kind === 'capitulo' ? L(`🪶 El Cronista guarda en su cofre el capítulo ${o.n} de las Crónicas.`, `🪶 The Chronicler locks chapter ${o.n} of the Chronicles in his chest.`) : L(`🪶 El Cronista escribe «${title}».`, `🪶 The Chronicler writes “${title}”.`));
   save();
   return o;
 }
@@ -321,7 +321,7 @@ export async function becquerTurno(): Promise<string[]> {
   const b = bq(g);
   if (g.turn - b.capTurn < 6 || hechos(g, b.capTurn || 1).length < 4) return [];
   const o = await escribir('capitulo', '', () => {});
-  return o ? [L('🪶 Esta noche la vela de Gustavo no se apagó. Algo ha guardado en su cofre de ébano.', '🪶 Gustavo’s candle burned all night. He has locked something in his ebony chest.')] : [];
+  return o ? [L('🪶 Esta noche la vela del Cronista no se apagó. Algo ha guardado en su cofre de ébano.', '🪶 The Chronicler’s candle burned all night. He has locked something in his ebony chest.')] : [];
 }
 /** ¿Te deja leer un escrito del cofre? Solo con mucha confianza, o una vez cada 10 turnos si se lo pides. */
 export function lecturaBlock(g: GState): string | null {
@@ -488,13 +488,13 @@ ${almas}`,
     b.amor = Math.max(0, Math.min(100, b.amor + Math.max(-5, Math.min(8, Number(j?.amor) || 3))));
     if (j?.confesion === true && b.confeso === undefined) {
       b.confeso = g.turn;
-      notes.push(L('💔 Circe se le ha declarado a Gustavo.', '💔 Circe has confessed her love to Gustavo.'));
-      log(g, 'sistema', L('🪶 Circe se declara a Gustavo.', '🪶 Circe confesses to Gustavo.'));
+      notes.push(L('💔 Circe se le ha declarado al Cronista.', '💔 Circe has confessed her love to the Chronicler.'));
+      log(g, 'sistema', L('🪶 Circe se declara al Cronista.', '🪶 Circe confesses to the Chronicler.'));
     }
     if (j?.corresponde === true && b.confeso !== undefined && !b.corresponde) {
       b.corresponde = true;
-      notes.push(L('❤ Gustavo corresponde a Circe.', '❤ Gustavo returns Circe’s love.'));
-      log(g, 'sistema', L('🪶 Gustavo corresponde a Circe.', '🪶 Gustavo returns Circe’s love.'));
+      notes.push(L('❤ el Cronista corresponde a Circe.', '❤ the Chronicler returns Circe’s love.'));
+      log(g, 'sistema', L('🪶 El Cronista corresponde a Circe.', '🪶 The Chronicler returns Circe’s love.'));
     }
   }
   {

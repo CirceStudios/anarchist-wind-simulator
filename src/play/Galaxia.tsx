@@ -3440,7 +3440,7 @@ function LanePanel({ g, l }: { g: GState; l: Lane }) {
 }
 
 // ───────── Circe ─────────
-function CirceChat({ onDelegation }: { onDelegation: (fac: import('./galaxia/diplomacia').Rival) => void }) {
+function CirceChat({ onDelegation, big }: { onDelegation: (fac: import('./galaxia/diplomacia').Rival) => void; big?: boolean }) {
   const [busy, setBusy] = useState(false);
   const g = gstate()!;
   const chat = consejo(g as never);
@@ -3460,8 +3460,8 @@ function CirceChat({ onDelegation }: { onDelegation: (fac: import('./galaxia/dip
   };
   const mood = circeMood(g);
   return (
-    <div className="flex h-full flex-col">
-      <div className="mb-2 rounded-lg border border-fuchsia-700/40 bg-fuchsia-950/20 p-2 text-[11px]" data-tour="circe-moral">
+    <div className={big ? 'grid h-full grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] grid-rows-[auto_minmax(0,1fr)_auto] gap-x-5' : 'flex h-full flex-col'}>
+      <div className="col-start-1 row-start-1 mb-2 rounded-lg border border-fuchsia-700/40 bg-fuchsia-950/20 p-2 text-[11px]" data-tour="circe-moral">
         <div className="mb-1.5 flex items-center gap-3">
           <Foto dir="retratos" k="circe" sign={<span className="text-3xl">🜏</span>} name="Circe" className="h-20 w-20 shadow-[0_0_18px_rgba(217,70,239,0.45)]" round />
           <div>
@@ -3505,7 +3505,7 @@ function CirceChat({ onDelegation }: { onDelegation: (fac: import('./galaxia/dip
                 )}
         </div>
       </div>
-      <div ref={box} className="min-h-0 flex-1 space-y-1.5 overflow-y-auto">
+      <div ref={box} className={`col-start-1 row-start-2 min-h-0 flex-1 space-y-1.5 overflow-y-auto ${big ? 'text-[14px]' : ''}`}>
         {chat.length === 0 && (
           <div className="text-[12px] text-slate-400">
             {L(
@@ -3591,7 +3591,7 @@ function CirceChat({ onDelegation }: { onDelegation: (fac: import('./galaxia/dip
         {busy && <div className="animate-pulse text-[12px] text-fuchsia-300/70">{L('Circe piensa…', 'Circe is thinking…')}</div>}
         <div ref={end} />
       </div>
-      <div className="mt-2 flex flex-wrap gap-1">
+      <div className="col-start-1 row-start-3 mt-2 flex flex-wrap gap-1">
         {[
           L('¿Qué hacemos este turno, hija?', 'What should we do this turn, daughter?'),
           L('¿Por dónde exploro?', 'Where should I explore?'),
@@ -3609,8 +3609,8 @@ function CirceChat({ onDelegation }: { onDelegation: (fac: import('./galaxia/dip
         ))}
       </div>
       {/* 🏛 la sala de gobierno y la caja de escribir, siempre abajo */}
-      <div className="mt-2">
-        <SalaGobierno g={g} busy={busy} onDiscuss={(text) => void send(text)} onDelegation={onDelegation} />
+      <div className={big ? 'col-start-2 row-span-3 row-start-1 min-h-0 overflow-y-auto' : 'mt-2'}>
+        <SalaGobierno g={g} busy={busy} big={big} onDiscuss={(text) => void send(text)} onDelegation={onDelegation} />
       </div>
     </div>
   );
@@ -3663,6 +3663,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
   }, []);
   const [gobierno, setGobierno] = useState(false);
   const [becquer, setBecquer] = useState(false);
+  const [trono, setTrono] = useState(false); // ♛ la Sala de gobierno en grande: el Trono Anarquista
   const [guerra, setGuerra] = useState(false);
   const [intel, setIntel] = useState(false);
   useEffect(() => {
@@ -3717,6 +3718,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
       setTurbo(true);
     } else {
       g0.tuto = true;
+      setTrono(true); // lo primero: el Trono (el informe de la Cogitadora sale al levantarte)
       setInforme(true);
     }
   }, []);
@@ -3917,9 +3919,34 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
         />
       )}
       {!turbo && !sys && !fleet && !lane && <PrimerosPasos g={g} onNotes={(n) => setNotes(n)} />}
-      {informe && !turbo && <InformeSituacion g={g} onClose={() => setInforme(false)} />}
+      {informe && !turbo && !trono && <InformeSituacion g={g} onClose={() => setInforme(false)} />}
       {trato && <ComercioAliado fleetId={trato} onClose={() => setTrato(null)} />}
-      <DecisionModals g={g} delib={delib} won={won} onWon={() => setWon([])} quiet={turbo || informe || empireo} onEmpireo={() => setEmpireo(true)} />
+      <DecisionModals g={g} delib={delib} won={won} onWon={() => setWon([])} quiet={turbo || informe || empireo || trono} onEmpireo={() => setEmpireo(true)} />
+      {trono && (
+        <div className="fixed inset-0 z-[165] flex items-center justify-center bg-black/80 p-3" onClick={() => setTrono(false)}>
+          <div
+            className="relative flex h-[92vh] w-[min(1280px,100%)] flex-col overflow-hidden rounded-xl border-2 border-red-800/70 bg-[#0B0405] text-slate-100 shadow-[0_0_60px_rgba(185,28,28,0.35)]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* la sala del trono: «Ni dios, ni señor, ni rey — sólo el Caos» */}
+            <div className="pointer-events-none absolute inset-0 bg-cover bg-center" style={{ backgroundImage: 'url(/art/trono_anarquista.jpg)' }} />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/45 via-black/60 to-black/85" />
+            <div className="relative flex items-center gap-3 border-b border-red-900/60 px-5 py-3">
+              <span className="text-3xl">♛</span>
+              <div>
+                <div className="font-display text-2xl font-bold uppercase tracking-widest text-red-300">{L('El Trono Anarquista', 'The Anarchist Throne')}</div>
+                <div className="text-[12px] text-slate-400">{L('Sala de gobierno · aquí nadie manda, salvo cuando hace falta hierro contra el Imperio', 'Government chamber · nobody rules here, except when iron is needed against the Imperium')}</div>
+              </div>
+              <button onClick={() => setTrono(false)} className="ml-auto rounded px-3 py-1 font-display text-sm font-bold uppercase tracking-wider text-slate-300 ring-1 ring-white/15 hover:bg-white/10">
+                {L('Levantarse ✕', 'Rise ✕')}
+              </button>
+            </div>
+            <div className="relative min-h-0 flex-1 p-5">
+              <CirceChat big onDelegation={(fac) => (setTrono(false), setDelegation(fac), setComms(true))} />
+            </div>
+          </div>
+        </div>
+      )}
       {turbo && (
         <TurboTutorial
           ui={{ sys, fleet, empireo, comms, cog: cogOpen, gob: gobierno, war: guerra, intel, becquer }}
@@ -3929,12 +3956,8 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
             setTurbo(false);
             setMenu(null);
             (setEmpireo(false), setGobierno(false), setGuerra(false), setComms(false), setCogOpen(false), setIntel(false), setBecquer(false), setSys(null), setFleet(null));
-            setSide('circe');
-            setTimeout(() => {
-              const t = document.getElementById('objetivo-gobierno') as HTMLTextAreaElement | null;
-              t?.scrollIntoView({ block: 'center' });
-              t?.focus();
-            }, 500);
+            setSide(null);
+            setTrono(true);
           }}
           nav={(scr) => {
             setMenu(null);
@@ -4040,12 +4063,20 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
             {(pol(g).synd.length > 0 || (!!pol(g).assembly.last && pol(g).seen !== pol(g).assembly.last?.turn)) && <span className="ml-1 animate-pulse text-[11px] text-amber-300">●</span>}
           </button>
           <button
+            data-tour="trono"
+            onClick={() => (setMenu(null), setSide(null), setTrono(true))}
+            className="whitespace-nowrap rounded-md bg-red-900/40 px-2 py-1 text-[12px] font-bold uppercase tracking-wider text-red-200 ring-1 ring-red-700/60 hover:bg-red-800/60"
+            title={L('El Trono Anarquista: la Sala de gobierno en grande, con Circe, la Cogitadora y tus órdenes escritas', 'The Anarchist Throne: the government chamber in full, with Circe, the Cogitator, and your written orders')}
+          >
+            ♛ {L('Trono', 'Throne')}
+          </button>
+          <button
             data-tour="becquer"
             onClick={() => (setMenu(null), setBecquer(true))}
             className="whitespace-nowrap rounded-md px-2 py-1 text-[12px] font-bold uppercase tracking-wider text-amber-200 hover:bg-red-950/50"
-            title={L('Gustavo Adolfo Bécquer: charla, rimas y leyendas de tus gestas, su cofre, y las salas del palacio (banquetes, jardín, aposentos, duelos)', 'Gustavo Adolfo Bécquer: talk, rhymes and legends of your deeds, his chest, and the palace halls (banquets, garden, chambers, duels)')}
+            title={L('El Gran Cronista: charla, rimas y leyendas de tus gestas, su cofre, y las salas del palacio (banquetes, jardín, aposentos, duelos)', 'The Great Chronicler: talk, rhymes and legends of your deeds, his chest, and the palace halls (banquets, garden, chambers, duels)')}
           >
-            🪶 Bécquer
+            🪶 {L('Gran Cronista', 'Great Chronicler')}
           </button>
           <button
             data-tour="intel"

@@ -71,6 +71,11 @@ sueldos, mantenimiento y ejércitos.
     un sistema tuyo), DeepSeek la reescribe en la forma exacta con los nombres reales (`traducirOrden`). La propuesta
     dice «Entendido como «…»» y exige confirmación igual que siempre.
   - **Estilo:** el recurso del plan se muestra traducido y la sala usa la estética rojinegra.
+- **El Trono Anarquista (♛ Trono)**: la Sala de gobierno en grande, en su propia ventana, sobre la ilustración de la sala
+  del trono (`public/art/trono_anarquista.jpg`, «Ni dios, ni señor, ni rey — sólo el Caos»). A la izquierda, Circe y la
+  conversación; a la derecha, la sala desplegada (avisos, delegaciones, plan) y una caja de órdenes grande con el foco
+  puesto. Es lo primero que sale al entrar en una cruzada empezada (el informe de la Cogitadora aparece al levantarse)
+  y adonde lleva «Sentarme en el trono» al acabar el tutorial. En el panel lateral de Circe la sala sigue en pequeño.
 
 ## 9.6 Posibles actualizaciones
 
