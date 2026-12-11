@@ -99,7 +99,7 @@ export default function CogitadorGalaxia({
       </div>
 
       {open && (
-        <div className="fixed bottom-24 left-3 z-[127] flex h-[62vh] w-[min(440px,94vw)] flex-col rounded-xl border border-red-700/60 bg-[#0D0607]/95 text-slate-100 shadow-2xl">
+        <div data-tour="cog-panel" className="fixed bottom-24 left-3 z-[127] flex h-[62vh] w-[min(440px,94vw)] flex-col rounded-xl border border-red-700/60 bg-[#0D0607]/95 text-slate-100 shadow-2xl">
           <div className="flex items-center gap-2 border-b border-white/10 px-3 py-2">
             <Foto dir="retratos" k="cogitadora" sign="☩" name={L('La Cogitadora Maldita', 'The Cursed Cogitator')} className="h-9 w-9" round />
             <div className="font-display text-[14px] font-bold uppercase tracking-widest text-red-300">{L('La Cogitadora Maldita', 'The Cursed Cogitator')}</div>
