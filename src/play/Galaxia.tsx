@@ -32,6 +32,7 @@ import { setVoiceEnabled, useVoice } from './voice';
 import Tour, { type TourStep } from './Tour';
 import LogisticaPanel from './LogisticaPanel';
 import GobiernoPanel from './GobiernoPanel';
+import SalaGobierno from './SalaGobierno';
 import { AGENDA, calmCost, calmRebel, crushRebel, pol, REBEL_AT, REBEL_MAX, writeAssembly } from './galaxia/politica';
 import { barr, barrBlock, barrQueueMax, gu, legionArmy, legionById, SQUAD_TURNS, moveBarr, trainSquad } from './galaxia/guerra';
 import GuerraPanel from './GuerraPanel';
@@ -3501,6 +3502,7 @@ function CirceChat() {
         </div>
       </div>
       <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto">
+        <SalaGobierno g={g} busy={busy} onDiscuss={(text) => void send(text)} />
         {chat.length === 0 && (
           <div className="text-[12px] text-slate-400">
             {L(
