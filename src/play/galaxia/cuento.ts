@@ -6,10 +6,14 @@
 // · El cuaderno del Rey guarda lo que ha pasado en cada jornada.
 import { L } from '../../i18n';
 import { slot, QUIENES, type Quien } from '../alma/red';
-import { CRONISTA, nombreDe, quienEs } from './becquer';
+import { askJson, bq, CRONISTA, hechos, nombreDe, OMNISCIENTE, quienEs } from './becquer';
+import { consejo } from '../consejo';
+import { ase } from './asesor';
+import { st as llamaSt } from './llama';
+import { en, enFound } from './enclave';
+import { LEADER } from './diplomacia';
 import { dip, RIVALS, type Rival } from './diplomacia';
-import { enFound } from './enclave';
-import { save, type GState } from './estado';
+import { gstate as gstateOf, save, type GState } from './estado';
 
 export interface Huesped {
   q: Quien;
@@ -32,6 +36,18 @@ export interface CuentoSt {
   huespedes?: Huesped[];
   invitaciones?: Invitacion[];
   cuaderno?: { turn: number; text: string }[];
+  acuerdos?: Acuerdos;
+  noches?: { turn: number; text: string; visto?: boolean }[];
+}
+export interface Acuerdo {
+  t: string; // el acuerdo, promesa o encargo
+  con: string; // con quién
+  hecho?: boolean;
+}
+export interface Acuerdos {
+  turn: number;
+  n: number; // cuántas frases de charla se tuvieron en cuenta (si hay más, se vuelven a sacar)
+  items: Acuerdo[];
 }
 export const cuento = (g: GState) => ((g as GState & { cuento?: CuentoSt }).cuento ??= {});
 
@@ -154,6 +170,8 @@ export function amanecer(g: GState, quienEspera: string[], noche: string[]): str
       `Day ${t} dawns over Black Rock. The forge smoke rises straight, windless, and in the palace someone is already waiting for the King.`,
     ),
   );
+  // de la noche, solo lo que importa (la producción y los convoyes de cada turno no son noticia)
+  noche = noche.filter((x) => !/produce|descarga|mano de obra|produces|unloads|workforce|botada|launched/i.test(x));
   if (noche.length) lineas.push(L(`La noche dejó noticias: ${noche.slice(0, 4).join(' · ')}`, `The night left news: ${noche.slice(0, 4).join(' · ')}`));
   for (const h of llegan) lineas.push(L(`${n(h.q)} llega a palacio, invitado por el Rey; se quedará unos días.`, `${n(h.q)} arrives at the palace, the King’s guest; staying a few days.`));
   for (const q of propios) lineas.push(L(`${n(q)} se presenta en palacio sin que nadie lo haya llamado: quiere ver al Rey.`, `${n(q)} turns up at the palace uninvited: wants to see the King.`));
@@ -166,4 +184,96 @@ export function amanecer(g: GState, quienEspera: string[], noche: string[]): str
   for (const h of se_van) apunta(g, L(`Se marchó ${n(h.q)}.`, `${n(h.q)} left.`));
   save();
   return lineas;
+}
+
+// ───────── los acuerdos de la jornada ─────────
+/** Todo lo que se habló en la jornada `t`, en frases «Quién: texto». */
+export function charlasDe(g: GState, t: number): string[] {
+  const out: string[] = [];
+  const corta = (x: string) => x.replace(/\s+/g, ' ').slice(0, 420);
+  const R = L('El Rey', 'The King');
+  for (const m of consejo(g) as { who: string; text: string; turn: number }[]) if (m.turn === t) out.push(`${m.who === 'rey' ? R : 'Circe'}: ${corta(m.text)}`);
+  for (const m of ase(g).chat) if (m.turn === t) out.push(`${m.who === 'rey' ? R : L('La Cogitadora', 'The Cogitator')}: ${corta(m.text)}`);
+  for (const m of llamaSt(g).chat ?? []) if (m.turn === t) out.push(`${m.who === 'tu' ? R : 'Vhorska'}: ${corta(m.text)}`);
+  for (const m of en(g).chat) if (m.turn === t) out.push(`${m.who === 'tu' ? R : 'Morvax'}: ${corta(m.text)}`);
+  const d = dip(g);
+  for (const f of RIVALS) {
+    for (const m of d.rel[f].talk ?? []) if (m.turn === t) out.push(`${m.who === 'tu' ? R : LEADER[f].name}: ${corta(m.text)}`);
+    for (const c of d.calls) if (c.fac === f) for (const m of c.msgs) if (m.turn === t) out.push(`${m.who === 'tu' ? R : LEADER[f].name} (${L('propuesta', 'proposal')}): ${corta(m.text)}`);
+  }
+  const b = bq(g);
+  for (const m of b.chat) if (m.turn === t) out.push(`${m.who === 'tu' ? R : Cap(CRONISTA())}: ${corta(m.text)}`);
+  for (const e of b.escenas)
+    if (e.turn === t)
+      for (const p of e.parts) out.push(`${p.who === 'rey' ? R : `${L('Narración', 'Narration')} (${e.kind}, ${e.guests.map((q) => nombreDe(g, q)).join(', ')})`}: ${corta(p.text)}`);
+  return out;
+}
+const Cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
+
+/** Saca (con DeepSeek) los acuerdos, promesas y encargos de la jornada. Si no ha cambiado nada, devuelve los que había. */
+export async function sacarAcuerdos(g: GState): Promise<Acuerdos | null> {
+  const c = cuento(g);
+  const t = g.turn;
+  const lineas = charlasDe(g, t);
+  if (c.acuerdos?.turn === t && c.acuerdos.n === lineas.length) return c.acuerdos;
+  if (!lineas.length) return (c.acuerdos = { turn: t, n: 0, items: [] });
+  const j = await askJson(
+    L(
+      'Eres el secretario del Rey Anarquista (Warhammer 40.000). Te dan lo que se habló hoy en palacio. Extrae los ACUERDOS: lo que el Rey decidió, prometió, ordenó o aceptó, y lo que le pidieron y él no rechazó. Nada de resúmenes de ambiente ni de coqueteos: solo lo que tiene que hacer o vigilar en la mesa de mando (el mapa: flotas, colonias, tratados, investigación, ataques, comercio). De 0 a 6 puntos, cada uno de 6 a 20 palabras, en imperativo o como compromiso. Responde SOLO JSON: {"acuerdos": [{"t": "…", "con": "con quién"}]}',
+      'You are the Anarchist King’s secretary (Warhammer 40,000). You get what was said today in the palace. Extract the AGREEMENTS: what the King decided, promised, ordered or accepted, and what he was asked and did not refuse. No mood summaries or flirting: only what he must do or watch at the command table (the map: fleets, colonies, treaties, research, attacks, trade). 0 to 6 items, each 6 to 20 words, as an imperative or commitment. Reply ONLY JSON: {"acuerdos": [{"t": "…", "con": "with whom"}]}',
+    ),
+    { charlas: lineas.slice(-60).join('\n').slice(-7000) },
+    700,
+  );
+  const raw = Array.isArray(j?.acuerdos) ? (j!.acuerdos as { t?: unknown; con?: unknown }[]) : null;
+  if (!raw) return c.acuerdos?.turn === t ? c.acuerdos : null;
+  const viejos = c.acuerdos?.turn === t ? c.acuerdos.items : [];
+  const items: Acuerdo[] = raw
+    .map((x) => ({ t: String(x.t ?? '').trim().slice(0, 200), con: String(x.con ?? '').trim().slice(0, 60) }))
+    .filter((x) => x.t)
+    .slice(0, 6)
+    .map((x) => ({ ...x, hecho: viejos.find((v) => v.t === x.t)?.hecho }));
+  c.acuerdos = { turn: t, n: lineas.length, items };
+  for (const a of items) apunta(g, `🤝 ${a.t}${a.con ? ` (${a.con})` : ''}`);
+  save();
+  return c.acuerdos;
+}
+export function marcaAcuerdo(g: GState, i: number) {
+  const a = cuento(g).acuerdos?.items[i];
+  if (!a) return;
+  a.hecho = !a.hecho;
+  save();
+}
+
+// ───────── el anochecer ─────────
+/** Lo que el anochecer necesita de la jornada que acaba (se toma ANTES de pasar el turno). */
+export function jornadaQueAcaba(g: GState) {
+  const c = cuento(g);
+  const t = g.turn;
+  return {
+    turn: t,
+    cuaderno: (c.cuaderno ?? []).filter((x) => x.turn === t).map((x) => x.text),
+    acuerdos: c.acuerdos?.turn === t ? c.acuerdos.items.map((a) => `${a.hecho ? '✓' : '·'} ${a.t}`) : [],
+    charlas: charlasDe(g, t).slice(-12),
+    hechos: hechos(g, t, 12),
+    huespedes: presentes(g).map((h) => nombreDe(g, h.q)),
+    rasgo: c.rasgo,
+  };
+}
+/** Narra el anochecer (narrador omnisciente) y lo guarda para que el palacio lo lea al amanecer. */
+export async function anochecer(j: ReturnType<typeof jornadaQueAcaba>): Promise<string | null> {
+  const r = await askJson(
+    `${L('Narras «El Cuento del Rey» (Warhammer 40.000: comunas anarquistas del Caos sublevadas contra el Imperio, en la roca de Roca Negra). En el palacio viven el Rey Anarquista, su hija Circe y la cronista.', 'You narrate “The King’s Tale” (Warhammer 40,000: Chaos anarchist communes risen against the Imperium, on Black Rock). The palace is home to the Anarchist King, his daughter Circe and the chronicler.')} ${OMNISCIENTE()}\n${L('Escribe el ANOCHECER de la jornada que te dan: en 90 a 170 palabras, cómo cae la noche sobre Roca Negra y el palacio, qué ha hecho hoy el Rey (con quién habló, qué acordó, qué pasó en la galaxia) y qué queda en el aire para mañana. Sin inventar hechos que no estén en los datos. Responde SOLO JSON: {"texto": "…"}', 'Write the NIGHTFALL of the given day: in 90 to 170 words, how night falls on Black Rock and the palace, what the King did today (who he spoke with, what he agreed, what happened in the galaxy) and what hangs in the air for tomorrow. Do not invent facts not in the data. Reply ONLY JSON: {"texto": "…"}')}`,
+    j,
+    700,
+  );
+  const texto = typeof r?.texto === 'string' ? r.texto.trim() : '';
+  if (!texto) return null;
+  const g = gstateOf();
+  if (g) {
+    const c = cuento(g);
+    c.noches = [...(c.noches ?? []).filter((x) => x.turn !== j.turn), { turn: j.turn, text: texto }].slice(-40);
+    save();
+  }
+  return texto;
 }

@@ -154,3 +154,17 @@ Falta la ilustración del desayuno: `public/estancias/desayuno.jpg`. Mientras ta
 
 Pendiente para la D: los **acuerdos** sacados de las charlas, que la mesa de mando abra con ellos, y el anochecer
 narrado.
+
+**Fase D, hecha** (`galaxia/cuento.ts`, `MesaAcuerdos.tsx`):
+- **Acuerdos de la jornada**:
+  - Al bajar a la mesa de mando, DeepSeek repasa lo hablado ese día: Circe, la Cogitadora, la Dama, Vhorska,
+    Morvax, los caudillos (charla y propuestas) y las escenas de las salas.
+  - Saca de 0 a 6 acuerdos, promesas u órdenes, con quién se hicieron.
+  - Salen en un panel sobre el mapa (arriba a la izquierda, plegable). Se tachan a mano al cumplirlos y se apuntan
+    en el cuaderno.
+  - Si se vuelve a palacio y se habla más, al bajar se vuelven a sacar sin perder las marcas.
+- **El anochecer**:
+  - Al pulsar «Fin de turno» se toma la jornada que acaba (cuaderno, acuerdos y si se cumplieron, charlas, hechos
+    del diario y huéspedes) y se narra con narrador omnisciente mientras deliberan los imperios.
+  - El palacio lo muestra y lo lee al amanecer, antes del parte del día. Si llega tarde, aparece en cuanto está.
+- Del parte de la noche se quitan la producción, los convoyes y las botaduras.

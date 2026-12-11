@@ -37,7 +37,8 @@ import SalaGobierno from './SalaGobierno';
 import VistaRapida from './VistaRapida';
 import Palacio, { ESTANCIAS, type Estancia } from './Palacio';
 import Prologo from './Prologo';
-import { marcaHablado } from './galaxia/cuento';
+import { anochecer, jornadaQueAcaba, marcaHablado } from './galaxia/cuento';
+import MesaAcuerdos from './MesaAcuerdos';
 import type { Quien } from './alma/red';
 import { AGENDA, calmCost, calmRebel, crushRebel, pol, REBEL_AT, REBEL_MAX, writeAssembly } from './galaxia/politica';
 import { barr, barrBlock, barrQueueMax, gu, legionArmy, legionById, SQUAD_TURNS, moveBarr, trainSquad } from './galaxia/guerra';
@@ -4021,6 +4022,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
       {empireo && <EmpireoPanel g={g} focus={techFocus} onClose={() => (setEmpireo(false), setTechFocus(undefined))} onNotes={(n) => setNotes(n)} />}
       {intro && <IntroCruzada onDone={() => (setIntro(false), sfx.sceneMusic('entropy'))} />}
       {prologo && !intro && <Prologo onDone={() => (prologo === 'nueva' ? (setPalacio(false), setTurbo(true)) : setPalacio(true), setPrologo(null))} />}
+      {!palacio && !turbo && !prologo && <MesaAcuerdos key={g.turn} g={g} />}
       {/* 🏰 el palacio: se empieza aquí; el mapa es la mesa de mando */}
       {palacio && !turbo && (
         <Palacio
@@ -4193,6 +4195,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                 );
                 const before = fl(g).naval?.length ?? 0;
                 const last = fl(g).naval?.[before - 1]?.id;
+                void anochecer(jornadaQueAcaba(g)); // 🌙 la noche se narra mientras deliberan; el palacio la lee al amanecer
                 const n = [...endTurn()];
                 // si se lo has encargado, Circe libra al instante los abordajes del botín
                 n.push(...circeBoardings((fl_) => legionArmy(g, fl_).filter((id) => !isFallen(id)).concat(armyPool().filter((id) => !isFallen(id))).filter((id, i, a) => a.indexOf(id) === i)));
