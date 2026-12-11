@@ -95,3 +95,12 @@ sueldos, mantenimiento y ejércitos.
 - **Herejes dentro de la herejía**: un culto que quiere volver a adorar a un dios y rompe el pacto anarquista.
 - **Prensa clandestina**: hojas de propaganda generadas por DeepSeek que circulan por tus mundos y por los rivales.
 - **Juicios populares** a gobernadores corruptos, con el jugador como testigo.
+
+### Órdenes en lote y planes largos
+Si lo que escribes en la sala no es una orden exacta, Circe te contesta y, a la vez, DeepSeek (`traducirOrdenes` en
+`ordenesChat.ts`) lo convierte en hasta 8 órdenes ejecutables con los nombres reales de la partida: sondas, presupuestos,
+investigación, flotas, convoyes, colonias o «quiero minar X» (abre las opciones de minería). Salen como una lista
+**«Órdenes que Circe ha formulado»**, con ✓/✕ en cada una y un botón «Confirmar todas» (o escribe «sí» o «todas»).
+Nada se ejecuta sin confirmar. Las preguntas cortas son solo charla.
+Si pides un plan, un análisis o medidas a corto, medio y largo plazo (`pidePlan` en `consejo.ts`), Circe contesta largo,
+de 250 a 600 palabras, por fases y con pasos numerados, y la voz lo lee en trozos.

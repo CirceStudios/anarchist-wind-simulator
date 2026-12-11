@@ -266,7 +266,7 @@ import {
   type InstKind,
 } from './galaxia/economia';
 import { fmt } from './galaxia/escala';
-import { speak, speakMsg } from './voice';
+import { speak, speakLong, speakMsg } from './voice';
 
 const TOUR_KEY = 'aw-gal-tour';
 type View = { x: number; y: number; w: number };
@@ -3457,7 +3457,9 @@ function CirceChat({ onDelegation, big }: { onDelegation: (fac: import('./galaxi
     setBusy(true);
     const r = await circeTalk(t).finally(() => setBusy(false));
     const said = consejo((gstate() ?? g) as never).at(-1);
-    speakMsg(said && said.who === 'circe' ? said : { text: r }, 'circe');
+    // los planes largos, en trozos (la voz no lee más de 1500 caracteres de una vez)
+    if (r.length > 900) speakLong(r, 'circe');
+    else speakMsg(said && said.who === 'circe' ? said : { text: r }, 'circe');
   };
   const mood = circeMood(g);
   return (
@@ -3531,7 +3533,7 @@ function CirceChat({ onDelegation, big }: { onDelegation: (fac: import('./galaxi
                 round
                 label={false}
               />
-              <span className="min-w-0 flex-1">
+              <span className="min-w-0 flex-1 whitespace-pre-line">
                 {m.who === 'circe' && m.tono && m.tono !== 'neutral' && (
                   <span className="mr-1 text-[10px]">
                     <TonoTag tono={m.tono} />

@@ -331,6 +331,13 @@ export const pareceOrden = (text: string, g?: GState) =>
     (!!g && [...fl(g).fleets.map((f) => f.name), ...galaxy(g).systems.filter((x) => g.explored.includes(x.id)).map((x) => x.name)].some((n) => normalize(n).split(' ').some((w) => w.length >= 5 && normalize(text).split(' ').includes(w)))));
 /** Reescribe una orden dicha a la ligera en una de las formas exactas, con los nombres reales de la partida (o null). */
 export async function traducirOrden(g: GState, text: string): Promise<string | null> {
+  return (await traducirOrdenes(g, text, 1))[0] ?? null;
+}
+
+/** 🜏 Lo que pide el Rey, en órdenes concretas: DeepSeek lo descompone en varias órdenes canónicas (con los nombres
+ *  reales de la partida). Incluye «quiero minar <recurso>» para los planes de minería de Circe. Nada se ejecuta solo:
+ *  la sala las propone y el Rey confirma. */
+export async function traducirOrdenes(g: GState, text: string, max = 8): Promise<string[]> {
   const gal = galaxy(g);
   const datos = {
     capital_casa_del_rey: gal.byId[gal.home].name,
@@ -342,6 +349,7 @@ export async function traducirOrden(g: GState, text: string): Promise<string | n
     presupuestos: budgets.map((b) => b.names[0]),
   };
   const formas = [
+    'quiero minar <oro|diamantes|agua|alimentos|ceramita|adamantium>',
     'lanza una sonda a <sistema>',
     'mueve flota <flota> a <sistema>',
     'pon presupuesto de <presupuesto> al <0-150>',
@@ -365,16 +373,16 @@ export async function traducirOrden(g: GState, text: string): Promise<string | n
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        system: `Traduces órdenes del jugador de un juego de estrategia a UNA de estas formas exactas (en español, sin tildes ni comillas), sustituyendo <...> por un nombre EXACTO de los datos: ${formas.join(' | ')}. Si la orden no encaja en ninguna, o es charla, o falta un dato imprescindible, devuelve "". No inventes nombres. Responde SOLO JSON: {"orden": "..."}`,
-        user: JSON.stringify({ orden_del_jugador: text.slice(0, 400), datos }),
-        max: 120,
+        system: `Eres el ayudante de órdenes de un juego de estrategia. El jugador escribe lo que quiere (a veces una orden, a veces un plan entero). Conviértelo en una LISTA de órdenes que el juego pueda ejecutar YA, cada una en UNA de estas formas exactas (en español, sin tildes ni comillas), sustituyendo <...> por un nombre EXACTO de los datos: ${formas.join(' | ')}. Reglas: como mucho ${max} órdenes, en orden de prioridad; solo las que se deduzcan de lo que pide (si pide «exprimir el sistema natal» o «minar oro a tope», usa «quiero minar oro» y sube el presupuesto que toque; si pide explorar, sondas; si pide un plan, tradúcelo a los primeros pasos ejecutables). No inventes nombres ni repitas órdenes. Si es solo charla o una pregunta sin nada que ejecutar, devuelve la lista vacía. Responde SOLO JSON: {"ordenes": ["...", "..."]}`,
+        user: JSON.stringify({ lo_que_pide_el_jugador: text.slice(0, 1500), datos }),
+        max: 400,
       }),
       signal: AbortSignal.timeout(30000),
     });
     const d = (await r.json()) as { content?: string };
-    const o = r.ok && d.content ? (JSON.parse(d.content) as { orden?: unknown }).orden : null;
-    return typeof o === 'string' && o.trim().length > 4 ? o.trim() : null;
+    const o = r.ok && d.content ? (JSON.parse(d.content) as { ordenes?: unknown }).ordenes : null;
+    return Array.isArray(o) ? [...new Set(o.filter((x): x is string => typeof x === 'string' && x.trim().length > 4).map((x) => x.trim()))].slice(0, max) : [];
   } catch {
-    return null;
+    return [];
   }
 }

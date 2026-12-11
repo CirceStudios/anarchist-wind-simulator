@@ -81,11 +81,17 @@ const circeSystem = (m: CirceMood) =>
   })}`;
 
 /** El Rey pregunta a Circe. Devuelve su respuesta (o un aviso si DeepSeek no contesta). */
+/** ¿Pide un plan o un análisis? Entonces Circe contesta largo y en serio, no en cuatro frases. */
+export const pidePlan = (t: string) =>
+  t.length > 220 ||
+  /\b(plan|planes|planifica|estrategia|medidas|prop[oó]n|propone|detall|anali[zs]|corto[^.]{0,40}medio|largo plazo|paso a paso|explica|soluciones|hoja de ruta|prioridades|informe|strategy|in detail|analy[sz]e|step by step|roadmap)/i.test(t);
+
 export async function circeTalk(text: string): Promise<string> {
   const g = gstate();
   if (!g) return '';
   const chat = consejo(g);
-  chat.push({ who: 'rey', text: text.slice(0, 400), turn: g.turn });
+  chat.push({ who: 'rey', text: text.slice(0, 1500), turn: g.turn });
+  const largo = pidePlan(text);
   save();
   const mood0 = circeMood(g);
   const user = JSON.stringify({
@@ -103,7 +109,18 @@ export async function circeTalk(text: string): Promise<string> {
   let moral = 0;
   let recuerdo: unknown;
   try {
-    const r = await fetch('/api/cogitador', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ system: `${circeSystem(mood0)}\n${(await import('./alma/red')).contextoRed(g, 'circe')}`, user, max: 800 }) });
+    const r = await fetch('/api/cogitador', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+        system: `${circeSystem(mood0)}\n${(await import('./alma/red')).contextoRed(g, 'circe')}${
+          largo
+            ? L(
+                '\nESTA VEZ te pide un plan o un análisis serio: OLVIDA el límite de frases. En "texto" da un plan COMPLETO de 250 a 600 palabras, por fases (este turno · próximos 5 turnos · a largo plazo), con pasos concretos y numerados, usando los nombres reales de sistemas, flotas, recursos y tecnologías de los datos, cifras, turnos estimados, riesgos y qué necesitas que él decida. Separa las fases con saltos de línea. Sigue siendo tú, con tu voz y tu chulería.',
+                '\nTHIS TIME he asks for a serious plan or analysis: FORGET the sentence limit. In "texto" give a COMPLETE plan of 250 to 600 words, by phases (this turn · next 5 turns · long term), with concrete numbered steps using the real names of systems, fleets, resources and technologies from the data, figures, estimated turns, risks, and what you need him to decide. Separate phases with line breaks. Stay yourself, with your voice and swagger.',
+              )
+            : ''
+        }`,
+        user,
+        max: largo ? 3000 : 800,
+      }) });
     const data = (await r.json()) as { content?: string };
     if (r.ok && data.content) {
       const j = JSON.parse(data.content) as { texto?: string; moral?: unknown; recuerdo?: unknown };
@@ -128,7 +145,7 @@ export async function circeTalk(text: string): Promise<string> {
   if (lect?.texto) void import('./alma/red').then((red) => (red.trasCharla(fresh, 'circe', lect), save()));
   ext(fresh).consejo = [
     ...consejo(fresh),
-    { who: 'circe' as const, text: reply.slice(0, 600), turn: fresh.turn, ...extraMsg(lect) },
+    { who: 'circe' as const, text: reply.slice(0, largo ? 6000 : 900), turn: fresh.turn, ...extraMsg(lect) },
   ].slice(-30);
   save();
   return reply;
