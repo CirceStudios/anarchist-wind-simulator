@@ -6,7 +6,9 @@ import { L, useLang } from '../i18n';
 import Foto, { useFoto } from './Foto';
 import type { GState } from './galaxia/estado';
 import { pol } from './galaxia/politica';
-import { cuento, hablarAsamblea, ysolda } from './galaxia/cuento';
+import { cuento, hablarAsamblea, salaHoy, ysolda } from './galaxia/cuento';
+import { escuelaSt, arengaPct } from './galaxia/escuela';
+import { AYUDA, hablarCiudadano } from './galaxia/ciudadanos';
 import { hush, speak } from './voice';
 
 export default function AsambleaViva({ g, onClose, onRegistro }: { g: GState; onClose: () => void; onRegistro: () => void }) {
@@ -20,6 +22,23 @@ export default function AsambleaViva({ g, onClose, onRegistro }: { g: GState; on
   const hoy = (cuento(g).asambleas ?? []).filter((x) => x.turn === g.turn);
   const entrada = useRef(ysolda(g)).current;
   const a = p.assembly.last;
+  const ilustres = escuelaSt(g).ciudadanos;
+  const arenga = arengaPct(g);
+  const [con, setCon] = useState<string | null>(null); // con qué ciudadano ilustre charla el Rey
+  const [dicho, setDicho] = useState('');
+  const [pensando, setPensando] = useState(false);
+  const cc = ilustres.find((x) => x.id === con);
+  const charlar = async () => {
+    if (!cc || !dicho.trim() || pensando) return;
+    setPensando(true);
+    const t = await hablarCiudadano(g, cc.id, dicho.trim(), salaHoy(g)).finally(() => setPensando(false));
+    setDicho('');
+    hush();
+    speak(t, 'becquer');
+    bump((v) => v + 1);
+  };
+  // aquí se dan los buenos días a todo el que pasa
+  const saludos = useRef(ilustres.slice(-3).map((c) => `${c.nombre}: ${c.saludo}`)).current;
   useEffect(() => {
     speak(entrada, 'becquer');
     return () => hush();
@@ -48,6 +67,11 @@ export default function AsambleaViva({ g, onClose, onRegistro }: { g: GState; on
             {L(`Jornada ${g.turn} · Ni dios, ni señor, ni rey: solo el Caos`, `Day ${g.turn} · No god, no lord, no king: only Chaos`)}
           </div>
         </div>
+        {arenga > 0 && (
+          <div className="rounded-lg border border-emerald-700/60 bg-emerald-950/40 px-3 py-1.5 text-[12px] text-emerald-200" title={L('Tu último discurso convenció a la sala: los talleres, que son de todos, trabajan con más ganas.', 'Your last speech convinced the hall: the workshops, which belong to all, work with more will.')}>
+            ✊ {L(`Arenga: +${Math.round(arenga * 100)} % de producción`, `Rally: +${Math.round(arenga * 100)}% production`)}
+          </div>
+        )}
         <div className="w-56">
           <div className="flex justify-between text-[12px]">
             <span className="text-slate-400">{L('La voz que te dieron', 'The voice they gave you')}</span>
@@ -84,6 +108,27 @@ export default function AsambleaViva({ g, onClose, onRegistro }: { g: GState; on
             )}
           </div>
           <div className="rounded-xl border border-red-900/60 bg-black/75 p-3">
+            <div className="mb-1 font-display text-[13px] font-bold uppercase tracking-widest text-red-300">🏫 {L('Ciudadanos ilustres', 'Illustrious citizens')}</div>
+            {ilustres.length === 0 && (
+              <div className="text-[13px] text-slate-500">
+                {L('Aún nadie. Levanta escuelas en tus colonias: quien destaque desde pequeño acabará sentándose aquí.', 'No one yet. Build schools in your colonies: whoever stands out from childhood will one day sit here.')}
+              </div>
+            )}
+            {ilustres.map((c) => (
+              <button
+                key={c.id}
+                onClick={() => setCon(con === c.id ? null : c.id)}
+                className={`block w-full border-t border-white/5 py-1.5 text-left text-[13px] hover:bg-red-950/40 ${con === c.id ? 'bg-red-950/50' : ''}`}
+                title={`${c.bio}\n${L('Carácter', 'Character')}: ${c.caracter}\n${AYUDA[c.familia]()}`}
+              >
+                <b className="text-red-200">{c.nombre}</b> <span className="text-slate-400">· {c.oficio}</span>
+                <div className="text-[11px] text-slate-500">
+                  {L(`Escuela de ${c.cuerpo} · desde la jornada ${c.desde}`, `School of ${c.cuerpo} · since day ${c.desde}`)} · <span className="text-emerald-300/80">{AYUDA[c.familia]()}</span>
+                </div>
+              </button>
+            ))}
+          </div>
+          <div className="rounded-xl border border-red-900/60 bg-black/75 p-3">
             <div className="mb-1 font-display text-[13px] font-bold uppercase tracking-widest text-red-300">🗳 {L('La última Gran Asamblea', 'The last Grand Assembly')}</div>
             {!a && <div className="text-[13px] text-slate-500">{L(`Los gobernadores se reunirán en la jornada ${p.assembly.next}.`, `The governors will meet on day ${p.assembly.next}.`)}</div>}
             {a && (
@@ -106,6 +151,13 @@ export default function AsambleaViva({ g, onClose, onRegistro }: { g: GState; on
               <Foto dir="retratos" k="ysolda" sign="📜" name="Ysolda" className="h-16 w-16 shrink-0 border border-red-900" round label={false} />
               <p className="italic text-slate-300">{entrada}</p>
             </div>
+            {saludos.length > 0 && (
+              <div className="space-y-0.5 font-sans text-[13px] italic text-slate-400">
+                {saludos.map((x, i) => (
+                  <div key={i}>☀ {x}</div>
+                ))}
+              </div>
+            )}
             {hoy.map((x, i) => (
               <div key={i} className="space-y-2">
                 <div className="rounded-lg border-l-4 border-red-600 bg-red-950/30 px-3 py-2 font-sans text-[15px] text-red-100">
@@ -123,6 +175,36 @@ export default function AsambleaViva({ g, onClose, onRegistro }: { g: GState; on
             {busy && <p className="animate-pulse italic text-slate-400">{L('La sala escucha…', 'The hall listens…')}</p>}
             <div ref={end} />
           </div>
+          {cc && (
+            <div className="max-h-[38%] overflow-y-auto border-t border-red-900/50 bg-black/70 p-3 font-sans text-[14px]">
+              <div className="mb-1 flex items-center gap-2">
+                <b className="text-red-200">🏫 {cc.nombre}</b>
+                <span className="text-[12px] text-slate-400">{cc.oficio}</span>
+                <button onClick={() => setCon(null)} className="ml-auto text-[12px] text-slate-400 hover:text-white">
+                  ✕
+                </button>
+              </div>
+              {cc.chat.length === 0 && <div className="italic text-slate-400">{cc.saludo}</div>}
+              {cc.chat.slice(-8).map((m, i) => (
+                <div key={i} className={m.who === 'rey' ? 'text-red-100' : 'text-slate-200'}>
+                  <b className="text-[11px] uppercase tracking-widest text-red-400">{m.who === 'rey' ? L('El Rey', 'The King') : cc.nombre}</b> {m.text}
+                </div>
+              ))}
+              {pensando && <div className="animate-pulse italic text-slate-400">…</div>}
+              <div className="mt-1 flex gap-1">
+                <input
+                  value={dicho}
+                  onChange={(e) => setDicho(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && void charlar()}
+                  placeholder={L(`Habla con ${cc.nombre}…`, `Talk to ${cc.nombre}…`)}
+                  className="flex-1 rounded border border-red-800/70 bg-black/80 px-2 py-1 outline-none focus:border-red-500"
+                />
+                <button onClick={() => void charlar()} disabled={pensando || !dicho.trim()} className="rounded bg-red-800 px-3 font-bold hover:bg-red-700 disabled:opacity-50">
+                  ▸
+                </button>
+              </div>
+            </div>
+          )}
           <div className="border-t border-red-900/50 p-3">
             <textarea
               rows={3}

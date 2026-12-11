@@ -1303,7 +1303,7 @@ function SlotGrid({ g, s, b, have, setMsg }: { g: GState; s: Sys; b: Body; have:
           const d = INST[i.k];
           const prod = i.k === 'laboratorio' || d.research ? `+${(d.research ?? 2) * i.lvl} 🔮` : d.moral ? `+${d.moral * i.lvl} ${L('moral', 'morale')}` : resText(d.out(b, i.lvl));
           return (
-            <div key={idx} className="group relative rounded border border-emerald-700/50 bg-emerald-950/40 p-1 text-center" title={`${d.name} · ${L('nivel', 'level')} ${i.lvl}/${maxLvl(i.k)}\n${d.text}\n${prod}`}>
+            <div key={idx} className="group relative rounded border border-emerald-700/50 bg-emerald-950/40 p-1 text-center" title={`${d.name} · ${L('nivel', 'level')} ${i.lvl}/${maxLvl(i.k)}\n${d.text}\n${prod}\n✊ ${L('La gestiona su asamblea de trabajadores: no es de nadie, es de todos.', 'Run by its workers’ assembly: owned by no one, shared by all.')}`}>
               <Foto dir="edificios" k={i.k} sign={<span className="text-[16px]">{d.sign}</span>} name={d.name} className="mx-auto h-9 w-full" />
               <div className="truncate text-[9px] text-emerald-100">{d.name}</div>
               <div className="text-[9px] text-slate-400">{L('nv', 'lv')} {i.lvl}</div>

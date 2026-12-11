@@ -15,6 +15,8 @@ import { LEADER } from './diplomacia';
 import { dip, RIVALS, type Rival } from './diplomacia';
 import { gstate as gstateOf, save, type GState } from './estado';
 import { pol } from './politica';
+import { cosechaTalento, ilustresEnSala } from './ciudadanos';
+import { escuelaSt } from './escuela';
 
 export interface Huesped {
   q: Quien;
@@ -185,6 +187,8 @@ export function amanecer(g: GState, quienEspera: string[], noche: string[]): str
   for (const h of llegan) lineas.push(L(`${n(h.q)} llega a palacio, invitado por el Rey; se quedará unos días.`, `${n(h.q)} arrives at the palace, the King’s guest; staying a few days.`));
   for (const q of propios) lineas.push(L(`${n(q)} se presenta en palacio sin que nadie lo haya llamado: quiere ver al Rey.`, `${n(q)} turns up at the palace uninvited: wants to see the King.`));
   for (const h of se_van) lineas.push(L(`${n(h.q)} se ha marchado con las primeras luces.`, `${n(h.q)} left at first light.`));
+  const talento = cosechaTalento(g); // 🏫 alguien destacó en una escuela
+  if (talento) lineas.push(talento);
   if (quienEspera.length) lineas.push(L(`Esperan: ${quienEspera.join(' · ')}.`, `Waiting: ${quienEspera.join(' · ')}.`));
   lineas.push(L('La mesa de mando espera también, pero antes de mandar se parlamenta.', 'The command table waits too, but before commanding, one parleys.'));
   c.alba = { turn: t, lineas };
@@ -302,6 +306,7 @@ export function salaHoy(g: GState) {
     ultima_gran_asamblea: a ? { jornada: a.turn, resumen: a.summary, gobernadores: a.lines.map((l) => `${l.who} (${l.stance}): ${l.text}`).slice(0, 8) } : null,
     encargos_de_los_gremios: p.missions.filter((m) => m.state === 'activa').map((m) => `${m.guild}: ${m.title}`).slice(0, 6),
     acuerdos_de_hoy: cuento(g).acuerdos?.turn === g.turn ? cuento(g).acuerdos!.items.map((x) => x.t) : [],
+    ciudadanos_ilustres_en_la_sala: ilustresEnSala(g),
     lo_dicho_hoy_en_la_sala: (cuento(g).asambleas ?? []).filter((x) => x.turn === g.turn).map((x) => ({ rey: x.dice, sala: x.texto.slice(0, 500) })),
   };
 }
@@ -311,7 +316,7 @@ export async function hablarAsamblea(g: GState, dice: string): Promise<Intervenc
   const primera = !(cuento(g).asambleas ?? []).some((x) => x.turn === g.turn);
   const r = await askJson(
     `${L('Narras «El Cuento del Rey» (Warhammer 40.000): la Sala de Asambleas de Roca Negra, una antigua catedral imperial tomada por las comunas anarquistas del Caos. Allí se sientan los delegados de las comunas, los sindicatos (con sus exigencias), los de las forjas, los cultistas del puerto y la vieja archivera Ysolda, que recordó Roma: el pueblo le dio al Rey la voz para defenderlo, y puede quitársela. Circe y la cronista suelen estar en la sala.', 'You narrate “The King’s Tale” (Warhammer 40,000): the Assembly Hall of Black Rock, an old Imperial cathedral taken by the Chaos anarchist communes. There sit the commune delegates, the unions (with their demands), the forge crews, the harbour cultists and old Ysolda the archivist, who recalled Rome: the people gave the King their voice to defend them, and can take it back. Circe and the chronicler are often in the hall.')} ${OMNISCIENTE()}
-${L('El Rey se dirige a la Asamblea con lo que se indica. Narra en 120 a 240 palabras cómo reacciona la sala, con voces concretas (un sindicato, Ysolda, un delegado, alguien que grita desde el fondo) que le contestan, le exigen o le aplauden según lo que tienen sobre la mesa. Si promete algo, la sala lo toma como compromiso; si esquiva sus exigencias, se nota. Sé justo: con un respeto bajo la sala es dura; con uno alto, generosa. Los diálogos, con raya (—Así —dice alguien—.), nunca con comillas ni mezclando ambas. No inventes lo que el Rey dice o piensa. Responde SOLO JSON: {"texto": "…", "respeto": n (de -3 a 4: cómo cambia el respeto de la sala tras oírle)}', 'The King addresses the Assembly with what is given. Narrate in 120 to 240 words how the hall reacts, with concrete voices (a union, Ysolda, a delegate, someone shouting from the back) answering, demanding or applauding according to what is on the table. If he promises something, the hall takes it as a commitment; if he dodges their demands, it shows. Be fair: with low respect the hall is harsh; with high, generous. Dialogue in plain quotation marks. Do not invent what the King says or thinks. Reply ONLY JSON: {"texto": "…", "respeto": n (-3 to 4: how the hall’s respect changes after hearing him)}')}`,
+${L('El Rey se dirige a la Asamblea con lo que se indica. Narra en 120 a 240 palabras cómo reacciona la sala, con voces concretas (un sindicato, Ysolda, un delegado, alguno de los ciudadanos ilustres si los hay, alguien que grita desde el fondo) que le contestan, le exigen o le aplauden según lo que tienen sobre la mesa. Si promete algo, la sala lo toma como compromiso; si esquiva sus exigencias, se nota. Sé justo: con un respeto bajo la sala es dura; con uno alto, generosa. Los diálogos, con raya (—Así —dice alguien—.), nunca con comillas ni mezclando ambas. No inventes lo que el Rey dice o piensa. Responde SOLO JSON: {"texto": "…", "respeto": n (de -3 a 4: cómo cambia el respeto de la sala tras oírle)}', 'The King addresses the Assembly with what is given. Narrate in 120 to 240 words how the hall reacts, with concrete voices (a union, Ysolda, a delegate, one of the illustrious citizens if any, someone shouting from the back) answering, demanding or applauding according to what is on the table. If he promises something, the hall takes it as a commitment; if he dodges their demands, it shows. Be fair: with low respect the hall is harsh; with high, generous. Dialogue in plain quotation marks. Do not invent what the King says or thinks. Reply ONLY JSON: {"texto": "…", "respeto": n (-3 to 4: how the hall’s respect changes after hearing him)}')}`,
     { sala: salaHoy(g), el_rey_dice: dice.slice(0, 1200) },
     900,
   );
@@ -325,10 +330,12 @@ ${L('El Rey se dirige a la Asamblea con lo que se indica. Narra en 120 a 240 pal
     const p = pol(gg);
     p.respect = Math.max(0, Math.min(100, p.respect + delta));
   }
+  // ✊ un discurso por la causa que convence a la sala se nota en los talleres: +3 % de producción por punto, 3 jornadas
+  if (delta > 0) escuelaSt(gg).arenga = { turn: gg.turn, hasta: gg.turn + 2, pct: 0.03 * delta };
   const x: Intervencion = { turn: gg.turn, dice: dice.slice(0, 1200), texto, delta };
   const c = cuento(gg);
   c.asambleas = [...(c.asambleas ?? []), x].slice(-60);
-  apunta(gg, L(`Habló a la Asamblea${delta ? ` (Respeto ${delta > 0 ? '+' : ''}${delta})` : ''}.`, `Addressed the Assembly${delta ? ` (Respect ${delta > 0 ? '+' : ''}${delta})` : ''}.`));
+  apunta(gg, L(`Habló a la Asamblea${delta ? ` (Respeto ${delta > 0 ? '+' : ''}${delta})` : ''}${delta > 0 ? `; los talleres trabajan con ganas: +${3 * delta} % de producción tres jornadas` : ''}.`, `Addressed the Assembly${delta ? ` (Respect ${delta > 0 ? '+' : ''}${delta})` : ''}${delta > 0 ? `; the workshops work with a will: +${3 * delta}% production for three days` : ''}.`));
   save();
   return x;
 }
