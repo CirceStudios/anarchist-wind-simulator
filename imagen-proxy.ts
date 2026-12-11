@@ -1,0 +1,120 @@
+// Puente local hacia la generación de imágenes de Gemini (retratos de los personajes que nacen en la partida).
+// La clave (GEMINI_API_KEY en .env.local) solo vive en el servidor de Vite: el navegador pide /api/imagen con un id y
+// una descripción, y recibe la URL del retrato. Cada retrato se pinta UNA vez y se guarda en data/retratos/ (fuera
+// del repo, con la partida): pedirlo de nuevo no cuesta nada. Para que todos tengan el mismo estilo que las
+// ilustraciones del juego, se le pasan como referencia algunos retratos de public/retratos/.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
+import { join } from 'path';
+import type { IncomingMessage, ServerResponse } from 'http';
+import type { Plugin } from 'vite';
+
+const MODEL_DEF = 'gemini-3.1-flash-image'; // GEMINI_IMAGE_MODEL lo cambia (p. ej. gemini-3-pro-image, más fino y más caro)
+const REFS = ['ysolda.jpg', 'llama.jpg', 'circe.jpg']; // el estilo de la casa
+const STYLE =
+  'Painted portrait in EXACTLY the same art style, palette and lighting as the reference images: grimdark gothic sci-fi oil painting, candlelight and forge glow, deep reds and blacks, dramatic chiaroscuro, head and shoulders, looking at the viewer, rich detail. Original character, no text, no logos, no watermark, no frame.';
+
+function readBody(req: IncomingMessage, limit = 20_000): Promise<string> {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const parts: Buffer[] = [];
+    req.on('data', (c: Buffer) => {
+      size += c.length;
+      if (size > limit) {
+        reject(new Error('request too large'));
+        req.destroy();
+      } else parts.push(c);
+    });
+    req.on('end', () => resolve(Buffer.concat(parts).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+const send = (res: ServerResponse, code: number, data: unknown) => {
+  res.statusCode = code;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.end(JSON.stringify(data));
+};
+
+export function imagenProxy(root: string, initialKey?: string, initialModel?: string): Plugin {
+  const dir = join(root, 'data', 'retratos');
+  const getKey = () => process.env.GEMINI_API_KEY?.trim() || initialKey?.trim() || undefined;
+  const model = () => process.env.GEMINI_IMAGE_MODEL?.trim() || initialModel?.trim() || MODEL_DEF;
+  const enCurso = new Map<string, Promise<string | null>>(); // dos peticiones del mismo retrato: se pinta una vez
+  const file = (id: string) => ['png', 'jpg', 'webp'].map((e) => join(dir, `${id}.${e}`)).find((f) => existsSync(f));
+
+  const pintar = async (id: string, prompt: string): Promise<string | null> => {
+    const key = getKey();
+    if (!key) return null;
+    const refs = REFS.map((f) => join(root, 'public', 'retratos', f))
+      .filter((f) => existsSync(f))
+      .map((f) => ({ inline_data: { mime_type: 'image/jpeg', data: readFileSync(f).toString('base64') } }));
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 120_000);
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model()}:generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: `${STYLE}\n\nCharacter: ${prompt}` }, ...refs] }],
+          generationConfig: { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: '1:1' } },
+        }),
+        signal: ctrl.signal,
+      });
+      const d = (await r.json().catch(() => null)) as {
+        candidates?: { content?: { parts?: { inlineData?: { mimeType?: string; data?: string }; inline_data?: { mime_type?: string; data?: string } }[] } }[];
+        error?: { message?: string };
+      } | null;
+      if (!r.ok) {
+        console.warn(`[imagen] Gemini ${r.status}: ${d?.error?.message ?? ''}`.slice(0, 300));
+        return null;
+      }
+      const part = d?.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data || p.inline_data?.data);
+      const data = part?.inlineData?.data ?? part?.inline_data?.data;
+      if (!data) return null;
+      const mime = part?.inlineData?.mimeType ?? part?.inline_data?.mime_type ?? 'image/png';
+      const ext = mime.includes('jpeg') ? 'jpg' : mime.includes('webp') ? 'webp' : 'png';
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, `${id}.${ext}`), Buffer.from(data, 'base64'));
+      return `/api/imagen/${id}.${ext}`;
+    } catch (e) {
+      console.warn('[imagen]', (e as Error).message);
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  const handler = async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
+    if (!req.url?.startsWith('/api/imagen')) return next();
+    // el retrato ya pintado
+    const m = req.url.match(/^\/api\/imagen\/([a-z0-9_-]{1,60})\.(png|jpg|webp)$/i);
+    if (m && req.method === 'GET') {
+      const f = join(dir, `${m[1]}.${m[2]}`);
+      if (!existsSync(f)) return send(res, 404, { error: 'not found' });
+      res.statusCode = 200;
+      res.setHeader('Content-Type', m[2] === 'jpg' ? 'image/jpeg' : `image/${m[2]}`);
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      return res.end(readFileSync(f));
+    }
+    if (req.method === 'GET') return send(res, 200, { ok: !!getKey(), model: model() });
+    if (req.method !== 'POST') return send(res, 405, { error: 'method not allowed' });
+    try {
+      const body = JSON.parse(await readBody(req)) as { id?: string; prompt?: string };
+      const id = String(body.id ?? '');
+      const prompt = String(body.prompt ?? '').slice(0, 1500);
+      if (!/^[a-z0-9_-]{1,60}$/i.test(id) || prompt.length < 10) return send(res, 400, { error: 'invalid request' });
+      const ya = file(id);
+      if (ya) return send(res, 200, { url: `/api/imagen/${ya.split('/').pop()}` });
+      if (!getKey()) return send(res, 503, { error: 'Missing GEMINI_API_KEY in .env.local' });
+      if (!enCurso.has(id)) enCurso.set(id, pintar(id, prompt).finally(() => setTimeout(() => enCurso.delete(id), 1000)));
+      const url = await enCurso.get(id)!;
+      return url ? send(res, 200, { url }) : send(res, 502, { error: 'no image' });
+    } catch {
+      return send(res, 400, { error: 'invalid request' });
+    }
+  };
+  return {
+    name: 'imagen-proxy',
+    configureServer: (s) => void s.middlewares.use(handler),
+    configurePreviewServer: (s) => void s.middlewares.use(handler),
+  };
+}

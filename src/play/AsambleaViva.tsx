@@ -8,8 +8,20 @@ import type { GState } from './galaxia/estado';
 import { pol } from './galaxia/politica';
 import { cuento, hablarAsamblea, salaHoy, ysolda } from './galaxia/cuento';
 import { escuelaSt, arengaPct } from './galaxia/escuela';
-import { AYUDA, hablarCiudadano } from './galaxia/ciudadanos';
+import { AYUDA, hablarCiudadano, pintaRetrato } from './galaxia/ciudadanos';
 import { hush, speak } from './voice';
+
+const pintando = new Set<string>();
+/** El retrato de un ciudadano ilustre (o 🏫 mientras Gemini lo pinta). */
+function Retrato({ c, size }: { c: { retrato?: string; nombre: string }; size: string }) {
+  return c.retrato ? (
+    <img src={c.retrato} alt={c.nombre} className={`${size} shrink-0 rounded-full border border-red-900 object-cover`} />
+  ) : (
+    <span className={`${size} flex shrink-0 items-center justify-center rounded-full border border-red-900/60 bg-black/60 text-lg`} title={L('Pintando su retrato…', 'Painting their portrait…')}>
+      🏫
+    </span>
+  );
+}
 
 export default function AsambleaViva({ g, onClose, onRegistro }: { g: GState; onClose: () => void; onRegistro: () => void }) {
   useLang();
@@ -37,6 +49,12 @@ export default function AsambleaViva({ g, onClose, onRegistro }: { g: GState; on
     speak(t, 'becquer');
     bump((v) => v + 1);
   };
+  // 🎨 quien aún no tiene retrato se pinta al entrar en la sala (una vez por sesión y personaje)
+  useEffect(() => {
+    const faltan = ilustres.filter((c) => !c.retrato && !pintando.has(c.id));
+    faltan.forEach((c) => (pintando.add(c.id), void pintaRetrato(c).then((u) => u && bump((v) => v + 1))));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ilustres.length]);
   // aquí se dan los buenos días a todo el que pasa
   const saludos = useRef(ilustres.slice(-3).map((c) => `${c.nombre}: ${c.saludo}`)).current;
   useEffect(() => {
@@ -121,7 +139,12 @@ export default function AsambleaViva({ g, onClose, onRegistro }: { g: GState; on
                 className={`block w-full border-t border-white/5 py-1.5 text-left text-[13px] hover:bg-red-950/40 ${con === c.id ? 'bg-red-950/50' : ''}`}
                 title={`${c.bio}\n${L('Carácter', 'Character')}: ${c.caracter}\n${AYUDA[c.familia]()}`}
               >
-                <b className="text-red-200">{c.nombre}</b> <span className="text-slate-400">· {c.oficio}</span>
+                <span className="flex items-center gap-2">
+                  <Retrato c={c} size="h-10 w-10" />
+                  <span className="min-w-0">
+                    <b className="text-red-200">{c.nombre}</b> <span className="text-slate-400">· {c.oficio}</span>
+                  </span>
+                </span>
                 <div className="text-[11px] text-slate-500">
                   {L(`Escuela de ${c.cuerpo} · desde la jornada ${c.desde}`, `School of ${c.cuerpo} · since day ${c.desde}`)} · <span className="text-emerald-300/80">{AYUDA[c.familia]()}</span>
                 </div>
@@ -178,7 +201,8 @@ export default function AsambleaViva({ g, onClose, onRegistro }: { g: GState; on
           {cc && (
             <div className="max-h-[38%] overflow-y-auto border-t border-red-900/50 bg-black/70 p-3 font-sans text-[14px]">
               <div className="mb-1 flex items-center gap-2">
-                <b className="text-red-200">🏫 {cc.nombre}</b>
+                <Retrato c={cc} size="h-16 w-16" />
+                <b className="text-red-200">{cc.nombre}</b>
                 <span className="text-[12px] text-slate-400">{cc.oficio}</span>
                 <button onClick={() => setCon(null)} className="ml-auto text-[12px] text-slate-400 hover:text-white">
                   ✕

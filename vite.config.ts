@@ -5,6 +5,7 @@ import {defineConfig, loadEnv} from 'vite';
 import {cogitadorProxy} from './cogitador-proxy.ts';
 import {vozProxy} from './voz-proxy.ts';
 import {archivoProxy, cruzadaProxy} from './archivo-proxy.ts';
+import {imagenProxy} from './imagen-proxy.ts';
 
 export default defineConfig(({mode}) => {
   // DEEPSEEK_API_KEY se lee aquí (servidor) y no se expone al navegador: no lleva prefijo VITE_
@@ -25,6 +26,8 @@ export default defineConfig(({mode}) => {
       archivoProxy(process.cwd()),
       // Templo de la Herejía y Cruzada: data/cruzada.json
       cruzadaProxy(process.cwd()),
+      // Retratos pintados por Gemini (GEMINI_API_KEY): data/retratos/, uno por personaje
+      imagenProxy(process.cwd(), env.GEMINI_API_KEY, env.GEMINI_IMAGE_MODEL),
     ],
     resolve: {
       alias: {
