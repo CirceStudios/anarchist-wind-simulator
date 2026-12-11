@@ -11,7 +11,7 @@ import { ejecutarOrden, interpretarOrden, traducirOrdenes, type PropuestaOrden }
 import { pidePlan } from './consejo';
 
 // 🜏 un lote: las órdenes que Circe ha sacado de lo que pediste, para confirmar todas o una a una
-type ItemLote = { t: string; done?: string } & ({ kind: 'orden'; p: PropuestaOrden } | { kind: 'plan'; resource: RecursoGobierno });
+type ItemLote = { t: string; done?: string } & ({ kind: 'orden'; p: PropuestaOrden } | { kind: 'plan'; resource: RecursoGobierno } | { kind: 'fallo'; msg: string });
 
 const resources: { resource: RecursoGobierno; words: RegExp; kind: InstKind }[] = [
   { resource: 'oro', words: /\b(oro|gold)\b/i, kind: 'oro' },
@@ -112,6 +112,8 @@ export default function SalaGobierno({ g, onDiscuss, onDelegation, busy, big }: 
       const pr = interpretarOrden(g, t);
       const same = pr.proposal?.description.match(/(\d+) % (?:al|to) (\d+) %/); // presupuesto que no cambia nada
       if (pr.proposal && !(same && same[1] === same[2]) && !items.some((x) => x.kind === 'orden' && x.p.description === pr.proposal!.description)) items.push({ kind: 'orden', p: pr.proposal, t });
+      // lo que no se puede hacer también se ve, con el porqué (antes se perdía en silencio)
+      else if (!pr.proposal) items.push({ kind: 'fallo', msg: pr.message ?? L('No sé convertir esto en una orden del juego.', 'I cannot turn this into a game order.'), t });
     }
     setLote(items.length ? { via: objective, items } : null);
     if (!items.length && ts.length) setResult(L('Circe no ha podido convertir eso en órdenes que se puedan ejecutar ahora.', 'Circe could not turn that into orders that can run right now.'));
@@ -234,10 +236,19 @@ export default function SalaGobierno({ g, onDiscuss, onDelegation, busy, big }: 
             <div key={k} className="flex items-start gap-2 border-t border-white/10 pt-1">
               <span className="font-mono text-[11px] text-red-400">{k + 1}.</span>
               <span className="min-w-0 flex-1">
-                {it.kind === 'orden' ? it.p.description : `⛏ ${L('Plan de minería', 'Mining plan')}: ${RES_NAME[it.resource]()} — ${L('elige la obra y cuántas', 'choose the project and how many')}`}
+                {it.kind === 'orden' ? (
+                  it.p.description
+                ) : it.kind === 'fallo' ? (
+                  <span className="text-slate-400">
+                    <s>{it.t}</s> <span className="block text-[11px] text-red-300">⚠ {it.msg}</span>
+                  </span>
+                ) : (
+                  `⛏ ${L('Plan de minería', 'Mining plan')}: ${RES_NAME[it.resource]()} — ${L('elige la obra y cuántas', 'choose the project and how many')}`
+                )}
                 {it.done && <span className="block text-[11px] text-emerald-300">{it.done}</span>}
               </span>
               {!it.done &&
+                it.kind !== 'fallo' &&
                 (it.kind === 'orden' ? (
                   <span className="flex shrink-0 gap-1">
                     <button onClick={() => (runItem(k), refresh((n) => n + 1))} className="rounded bg-red-700 px-2 py-0.5 font-bold hover:bg-red-600">
@@ -264,7 +275,7 @@ export default function SalaGobierno({ g, onDiscuss, onDelegation, busy, big }: 
               </button>
             )}
             <button onClick={() => setLote(null)} className="rounded border border-white/20 px-3 py-1">
-              {lote.items.every((it) => it.done) ? L('Cerrar', 'Close') : L('Descartar el resto', 'Discard the rest')}
+              {lote.items.every((it) => it.done || it.kind === 'fallo') ? L('Cerrar', 'Close') : L('Descartar el resto', 'Discard the rest')}
             </button>
           </div>
         </div>
