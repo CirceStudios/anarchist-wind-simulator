@@ -33,6 +33,57 @@ CASA = ('Painted in EXACTLY the same art style, palette, brushwork and lighting 
         'symbols painted on walls, eight-pointed Chaos stars, scrap-built industry run by workers. Original design, no text, '
         'no letters, no logos, no watermark, no frame.')
 
+TOP = ('Straight top-down orthographic view from directly above, like a printed tabletop wargame battle mat seen from above: '
+       'flat ground only, NO standing buildings, NO miniatures, NO people, no perspective, no horizon, no text, no grid lines, '
+       'evenly lit so it works as a game board background, painterly grimdark texture with lots of small detail. Ground: ')
+MAPAS = {
+    'hammer-and-anvil': 'an ash-covered ruined city square: cracked flagstones, rubble, shell craters, scorched earth, a broken road across the middle',
+    'dawn-of-war': 'a war-torn industrial wasteland: oily mud, tank tracks, craters, scattered girders and pipes, toxic puddles glowing green',
+    'search-and-destroy': 'a shattered hive-city district: broken plazas, sewer grates, rubble fields, burnt vehicles seen from above',
+    'crucible-of-battle': 'a cratered battlefield of red dust and black ash, trenches, barbed wire coils, spent shell casings',
+    'sweeping-engagement': 'a frozen battlefield of dirty snow, ice-cracked asphalt, ash and frozen mud, burnt wreckage',
+    'carguero-clase-gelida': 'the frost-covered metal cargo deck of a starship: riveted deck plates, ice crystals, hazard stripes, cargo rails',
+    'crucero-de-escolta': 'the armoured interior deck of a warship: riveted steel floor, gun-deck markings, cable trenches, red emergency light',
+    'muelle-orbital': 'an orbital dock floor: landing pad markings, fuel lines, magnetic clamps, oil stains on steel plates',
+    'distrito-del-diezmo': 'a hive-city tithe district: cobbled streets, market rubble, gutters, sacks and broken carts seen from above',
+    'muralla-de-la-colmena': 'the top of a hive-city wall: massive stone and rockcrete blocks, gun emplacement footprints, cracks and soot',
+    'el-ultimo-bastion': 'a fortress courtyard under siege: rockcrete slabs, sandbag lines, craters, scorch marks, broken banners on the ground',
+}
+TERRENO = {
+    'ruina': ('1:1', 'the rubble-strewn floor of a bombed-out gothic ruin seen from above: broken tiles, fallen masonry, burnt beams, dust'),
+    'contenedor': ('16:9', 'a rusted shipping container seen from directly above: corrugated roof, rust, hazard stripes, a red-and-black anarchist circle-A daubed on it'),
+    'barricada': ('21:9', 'a long barricade seen from directly above: sandbags, scrap plates, tyres and barbed wire'),
+    'caja': ('1:1', 'a stack of military supply crates seen from directly above: wooden and steel crates, stencils, ropes'),
+}
+ESTRELLAS = {
+    'enana-amarilla': 'a yellow dwarf star, warm golden sun with granulated surface and soft corona',
+    'enana-roja': 'a small dim red dwarf star, deep crimson with dark sunspots and faint flares',
+    'gigante-roja': 'a huge swollen red giant star, boiling orange-red surface, enormous convection cells, huge prominences',
+    'gigante-azul': 'a blazing blue giant star, intense blue-white light, violent stellar wind',
+    'enana-blanca': 'a tiny white dwarf star, piercing white-blue point of light with a faint glowing shell of old gas',
+    'estrella-binaria': 'a binary star: a golden star and a smaller orange star orbiting close, a bridge of plasma flowing between them',
+    'pulsar': 'a pulsar: a tiny spinning neutron star shooting two thin violet-white beams of light from its poles, magnetic field lines',
+    'agujero-negro': 'a black hole: a perfectly black sphere surrounded by a glowing orange accretion disk, light bent around it (gravitational lensing)',
+    'estrella-moribunda': 'a dying star: a dim grey-orange star shedding its outer layers in tattered smoke-like shells',
+    'quasar': 'a quasar: a supermassive black hole with a blinding accretion disk and two colossal blue-white relativistic jets',
+    'estrella-de-neutrones': 'a neutron star: a tiny incandescent blue-white sphere with crackling magnetic arcs and a faint hot halo',
+    'magnetar': 'a magnetar: a neutron star wrapped in violent magenta and violet magnetic field loops, starquake cracks of light',
+    'supergigante-azul': 'a blue supergiant star of overwhelming size and brilliance, blue-white glare and huge plasma storms',
+    'wolf-rayet': 'a Wolf-Rayet star: a fierce blue-violet star inside a vast expanding shell of glowing red and blue gas',
+    'enana-marron': 'a brown dwarf: a dim banded magenta-brown sub-star, like a glowing gas giant, faint red heat',
+    'nebulosa-planetaria': 'a planetary nebula: a tiny white star at the centre of a glowing ring of turquoise, red and gold gas',
+    'hipergigante-roja': 'a red hypergiant: a monstrous dark-red star with a turbulent surface and clouds of ejected dust around it',
+    'estrella-del-caos': 'a warp-tainted star: a sickly star with purple and green warp fire licking its surface, an eight-pointed shimmer',
+}
+ESPACIO = {
+    'nebulosa-roja': 'a deep-space backdrop: a vast crimson and black nebula, distant stars, dust lanes',
+    'nebulosa-violeta': 'a deep-space backdrop: a violet and magenta warp-touched nebula with dark dust clouds and distant stars',
+    'nebulosa-verde': 'a deep-space backdrop: a toxic green and teal nebula, dark filaments, a faint distant galaxy',
+}
+
+SPACE = ('Painted in EXACTLY the same art style, palette and brushwork as the reference images: grimdark sci-fi oil '
+         'painting of deep space, dramatic light, rich colour. No text, no letters, no logos, no symbols, no watermark, no frame.')
+
 # carpeta: (proporción, ancho final, texto de encuadre, {clave: descripción})
 LOTES = {
     'edificios': ('1:1', 640, 'A wide establishing view of one building or industrial complex, workers busy around it.', {
@@ -115,6 +166,13 @@ LOTES = {
     }),
     'unidades': ('3:4', 765, 'A photograph of a single painted tabletop wargame miniature unit on its base, studio-lit on a dark '
                   'background or on a ruined battlefield diorama, matching the reference photos exactly in style and paint quality.', {}),
+    'mapas': ('4:3', 1500, TOP, {k: v for k, v in MAPAS.items()}),
+    'terreno': ('1:1', 640, TOP, TERRENO),
+    'estrellas': ('1:1', 768, 'A single celestial object, centred, filling about half of the frame, painted against a PURE BLACK '
+                  'empty background (no other stars, no nebula, nothing around it; the edges of the image must be pure black). '
+                  'Grimdark painterly space art matching the reference planets.', ESTRELLAS),
+    'espacio': ('16:9', 1920, 'A painted deep-space backdrop for a space battle map, wide and dark so ships stand out, matching '
+                'the reference planets in style. No planets in the foreground, no ships.', ESPACIO),
     'retratos': ('1:1', 800, 'A head-and-shoulders portrait, looking at the viewer, matching the reference portraits.', {
         'morvax': 'Morvax Rust-Crown, the pirate god: a towering old corsair king with a crown of rusted iron, scarred grin, gold teeth, a coat of stolen admirals\' medals, a hook-blade',
         'brandt': 'a stern middle-aged male planetary governor of the anarchist communes, worker\'s coat with a red-and-black sash, grey stubble, holding a ledger',
@@ -123,6 +181,7 @@ LOTES = {
 }
 
 ALIAS = {'csm_chaos_lord', 'csm_dark_apostle', 'csm_cultist_mob', 'csm_chosen', 'csm_raptors', 'csm_warp_talons', 'csm_accursed_cultists', 'csm_helbrute', 'csm_venomcrawler', 'csm_defiler', 'csm_forgefiend', 'csm_chaos_predator_destructor', 'csm_chaos_rhino'}  # comparten foto con una unidad de la Cruzada (src/play/UnitPhoto.tsx)
+
 
 def lote_unidades():
     """Las fichas del creador de ejércitos (Caos y Marines) y las de la Cruzada que aún no tienen foto."""
@@ -152,8 +211,10 @@ def refs_de(carpeta):
     d = os.path.join(PUB, carpeta)
     fs = [os.path.join(d, f) for f in sorted(os.listdir(d)) if f.endswith('.jpg')] if os.path.isdir(d) else []
     if carpeta == 'retratos': fs = [os.path.join(d, f) for f in ('ysolda.jpg', 'llama.jpg', 'circe.jpg')]
+    if carpeta in ('estrellas', 'espacio'): fs = [os.path.join(PUB, 'planetas', f) for f in ('volcanico.jpg', 'gaseoso.jpg', 'anomalia.jpg')]
+    if carpeta in ('mapas', 'terreno'): fs = [os.path.join(PUB, 'edificios', f) for f in ('mina.jpg', 'colonia.jpg')]
     if carpeta == 'unidades': fs = [os.path.join(d, f) for f in ('chaos_lord.jpg', 'legionaries.jpg', 'raptors.jpg')]
-    if carpeta in ('modulos', 'recursos') or not fs: fs = [os.path.join(PUB, 'edificios', 'mina.jpg'), os.path.join(PUB, 'naves', 'carguero.jpg')]
+    if carpeta in ('modulos', 'recursos') or (not fs and carpeta not in ('mapas', 'terreno', 'estrellas', 'espacio')): fs = [os.path.join(PUB, 'edificios', 'mina.jpg'), os.path.join(PUB, 'naves', 'carguero.jpg')]
     out = []
     for f in [x for x in fs if os.path.exists(x)][:3]:
         im = Image.open(f).convert('RGB'); im.thumbnail((640, 640))
@@ -163,7 +224,11 @@ def refs_de(carpeta):
 
 def pinta(carpeta, k, desc, ratio, ancho, encuadre, refs, key, mod):
     dest = os.path.join(PUB, carpeta, f'{k}.jpg')
-    body = {'contents': [{'parts': [{'text': f'{CASA}\n\n{encuadre}\nSubject: {desc}.'}, *refs]}],
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    if isinstance(desc, tuple): ratio, desc = desc  # (proporción propia, descripción)
+    # el espacio no lleva banderas ni símbolos: solo el estilo pictórico de la casa
+    casa = SPACE if carpeta in ('estrellas', 'espacio') else CASA
+    body = {'contents': [{'parts': [{'text': f'{casa}\n\n{encuadre}\nSubject: {desc}.'}, *refs]}],
             'generationConfig': {'responseModalities': ['IMAGE'], 'imageConfig': {'aspectRatio': ratio}}}
     req = urllib.request.Request(f'https://generativelanguage.googleapis.com/v1beta/models/{mod}:generateContent',
                                  data=json.dumps(body).encode(), headers={'Content-Type': 'application/json', 'x-goog-api-key': key})

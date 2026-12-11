@@ -69,7 +69,7 @@ import { fleetSupp, isSite, knownSite, lg, piracy, sciScan, SUPP } from './galax
 import Templo from './Templo';
 import { onTemple, restartCrusade, temple } from './templo';
 import { audience, hitos, hitosCheckNow, markGreeted } from './galaxia/hitos';
-import { GH, GW, other, PHENOMENA, PLANET_TYPES, type Body, type Lane, type Sys } from './galaxia/gen';
+import { GH, GW, other, PHENOMENA, PLANET_TYPES, starLook, type Body, type Lane, type Sys } from './galaxia/gen';
 import {
   ALARM_NAME,
   bagText,
@@ -1035,8 +1035,19 @@ function OrbitalMap({ g, s, body, setBody, onFleet }: { g: GState; s: Sys; body:
         </radialGradient>
       </defs>
       {/* estrella */}
-      <circle r={s.star.size * 4.5} fill="url(#or-star)" opacity={0.85} />
-      <circle r={s.star.size * 1.6} fill={black ? '#000' : s.star.color} stroke={black ? '#7c3aed' : 'none'} strokeWidth={1.5} />
+      {/* 🎨 la estrella pintada de su variante; el negro del cuadro se funde con el fondo */}
+      <circle r={s.star.size * 3} fill="url(#or-star)" opacity={0.3} />
+      <image
+        href={`${import.meta.env.BASE_URL}estrellas/${starLook(s).img}.jpg`}
+        x={-s.star.size * 5}
+        y={-s.star.size * 5}
+        width={s.star.size * 10}
+        height={s.star.size * 10}
+        style={{ mixBlendMode: 'screen' }}
+        pointerEvents="none"
+      >
+        <title>{starLook(s).name}</title>
+      </image>
       {s.bodies.map((b) => {
         const sel = body === b.id;
         if (b.kind === 'asteroides') {
@@ -1812,7 +1823,7 @@ function SystemPanel({
         </div>
         {known && (
           <div className="text-[12px] text-slate-400">
-            {s.star.kind} · {FAC_NAME[own]}
+            {starLook(s).name} · {FAC_NAME[own]}
             {s.capital ? ` · ${L('capital', 'capital')}` : ''}
             {!live ? ` · ${L('(último dato conocido)', '(last known data)')}` : ''}
           </div>
