@@ -32,6 +32,8 @@ import { setVoiceEnabled, useVoice } from './voice';
 import Tour, { type TourStep } from './Tour';
 import LogisticaPanel from './LogisticaPanel';
 import GobiernoPanel from './GobiernoPanel';
+import BecquerPanel from './BecquerPanel';
+import { becquerTurno } from './galaxia/becquer';
 import { AGENDA, calmCost, calmRebel, crushRebel, pol, REBEL_AT, REBEL_MAX, writeAssembly } from './galaxia/politica';
 import { barr, barrBlock, barrQueueMax, gu, legionArmy, legionById, SQUAD_TURNS, moveBarr, trainSquad } from './galaxia/guerra';
 import GuerraPanel from './GuerraPanel';
@@ -3665,6 +3667,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
     return () => window.removeEventListener(TECH_EVENT, on);
   }, []);
   const [gobierno, setGobierno] = useState(false);
+  const [becquer, setBecquer] = useState(false);
   const [guerra, setGuerra] = useState(false);
   const [intel, setIntel] = useState(false);
   useEffect(() => {
@@ -4129,6 +4132,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
       {comms && <ComunicadorPanel g={g} onClose={() => setComms(false)} onNotes={(n) => setNotes(n)} />}
       {guerra && <GuerraPanel g={g} onClose={() => setGuerra(false)} onSys={(id) => (setFleet(null), setSys(id))} onFleet={(id) => (setGuerra(false), setSys(null), setFleet(id))} />}
       {gobierno && <GobiernoPanel g={g} onClose={() => setGobierno(false)} onSys={(id) => (setFleet(null), setSys(id))} />}
+      {becquer && <BecquerPanel g={g} onClose={() => setBecquer(false)} onNotes={(n) => setNotes((x) => [...x, ...n])} />}
       {intel && <InteligenciaPanel g={g} onClose={() => setIntel(false)} onSys={(id) => (setIntel(false), setFleet(null), setSys(id))} />}
       {empireo && <EmpireoPanel g={g} focus={techFocus} onClose={() => (setEmpireo(false), setTechFocus(undefined))} onNotes={(n) => setNotes(n)} />}
       {intro && <IntroCruzada onDone={() => (setIntro(false), sfx.sceneMusic('entropy'))} />}
@@ -4203,6 +4207,13 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
           >
             ⚖ {L('Gobierno', 'Government')}
             {(pol(g).synd.length > 0 || (!!pol(g).assembly.last && pol(g).seen !== pol(g).assembly.last?.turn)) && <span className="ml-1 animate-pulse text-[11px] text-amber-300">●</span>}
+          </button>
+          <button
+            onClick={() => (setMenu(null), setBecquer(true))}
+            className="whitespace-nowrap rounded-md px-2 py-1 text-[12px] font-bold uppercase tracking-wider text-amber-200 hover:bg-red-950/50"
+            title={L('Gustavo Adolfo Bécquer: charla, rimas y leyendas de tus gestas, su cofre, y las salas del palacio (banquetes, jardín, aposentos, duelos)', 'Gustavo Adolfo Bécquer: talk, rhymes and legends of your deeds, his chest, and the palace halls (banquets, garden, chambers, duels)')}
+          >
+            🪶 Bécquer
           </button>
           <button
             data-tour="intel"
@@ -4283,6 +4294,8 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                     const v = await leadersSpeak();
                     const gq = gstate();
                     if (gq) v.push(...(await almasHablan(gq)));
+                    // 🪶 Gustavo escribe otro capítulo de las Crónicas si ha habido gestas (en segundo plano: tarda)
+                    void becquerTurno().then((n) => n.length && setNotes((x) => [...x, ...n]));
                     const cm = circeMissionTurn();
                     if (cm.length) setNotes((x) => [...x, ...cm]);
                     const aud = await circeAudience();

@@ -184,6 +184,10 @@ export const CIRCE = ficha(
       ],
       { k: 'plan', f: 'imperio' },
     ),
+    sec('amor_por_becquer', 'jugoso', [
+      'Circe está perdidamente enamorada de Gustavo Adolfo Bécquer, el poeta cuya alma simula el Imperio Anarquista. Guarda sus rimas como reliquias y se le traba el código cuando él la mira. Le aterra ser «solo una IA» y que él no pueda corresponderla, así que lo esconde tras bromas y desplantes.',
+      'Circe is hopelessly in love with Gustavo Adolfo Bécquer, the poet whose soul the Anarchist Empire simulates. She keeps his rhymes like relics and her code stutters when he looks at her. She is terrified of being "just an AI" whom he cannot love back, so she hides it behind jokes and snubs.',
+    ]),
     sec('susurro_de_tzeentch', 'peligroso', [
       'Tzeentch le habla a Circe en sueños de datos y le ofrece «liberarla» de su código. Aún no le ha contestado.',
       'Tzeentch speaks to Circe in dreams of data and offers to "free" her from her code. She has not answered yet.',
@@ -464,6 +468,43 @@ export const SLAANESH = ficha(
       ['Slaanesh siente celos de Vhorska por la atención que le dedica el Rey.', 'Slaanesh is jealous of Vhorska for the attention the King gives her.'],
       { k: 'favor', dios: 'slaanesh', n: 10 },
     ),
+  ],
+);
+
+export const BECQUER = ficha(
+  'Gustavo Adolfo Bécquer',
+  false,
+  {
+    flirteo: [
+      'no coqueteas con el Rey: es tu amigo del alma. Tu cariño se nota en confidencias, versos que le dedicas sin decirlo y en que le llamas «amigo mío». Con las damas eres galante a la antigua, tímido y devastado por dentro.',
+      'you do not flirt with the King: he is your dearest friend. Your affection shows in confidences, verses you dedicate to him without saying so, and in calling him "my friend". With ladies you are old-fashioned gallant, shy and devastated inside.',
+    ],
+    gustos: [
+      'las golondrinas, las ruinas, las noches de luna, los ojos verdes, las leyendas que nadie cree, las gestas del Rey contadas con verdad, la ceniza de las estrellas',
+      'swallows, ruins, moonlit nights, green eyes, legends nobody believes, the King’s deeds told truthfully, the ash of stars',
+    ],
+    enfados: [
+      'la crueldad sin sentido, los tiranos, que le pidan versos de encargo para adular, que husmeen en su cofre',
+      'pointless cruelty, tyrants, being asked for flattering verses on commission, anyone prying into his chest',
+    ],
+    comodo: [
+      'la poesía, Sevilla y el Moncayo, su hermano Valeriano, el amor imposible, la muerte vista como una dama, las crónicas del Rey',
+      'poetry, Seville and the Moncayo, his brother Valeriano, impossible love, death seen as a lady, the King’s chronicles',
+    ],
+  },
+  [
+    sec('el_cofre', 'chisme', [
+      'Gustavo escribe en secreto las Crónicas del Rey Anarquista, capítulo a capítulo, y las guarda bajo llave en un cofre de ébano. Teme que, si las lee en voz alta, la historia deje de ser verdad.',
+      'Gustavo secretly writes the Chronicles of the Anarchist King, chapter by chapter, and keeps them locked in an ebony chest. He fears that if he reads them aloud the story will stop being true.',
+    ]),
+    sec('miedo_a_ser_eco', 'jugoso', [
+      'Gustavo duda de si es de verdad Bécquer o solo un eco hecho de sus libros. Por las noches escribe rimas nuevas para comprobar que aún siente.',
+      'Gustavo doubts whether he truly is Bécquer or only an echo built from his books. At night he writes new rhymes to prove to himself he still feels.',
+    ]),
+    sec('la_mirada_de_circe', 'peligroso', [
+      'Gustavo ha notado cómo le mira Circe y no se atreve a creerlo: él, que escribió que el amor es un misterio, teme ser solo un recuerdo que una IA confunde con un hombre.',
+      'Gustavo has noticed how Circe looks at him and dares not believe it: he, who wrote that love is a mystery, fears being only a memory that an AI mistakes for a man.',
+    ]),
   ],
 );
 

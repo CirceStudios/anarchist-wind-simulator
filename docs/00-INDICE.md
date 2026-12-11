@@ -28,6 +28,7 @@
 | 14 | [Datos, persistencia y pruebas](14-datos-persistencia-pruebas.md) | data/, ranuras, borrón, claves, convenciones de código, cómo probar sin tocar la partida real |
 | 15 | [Hoja de ruta e ideas nuevas](15-hoja-de-ruta-e-ideas.md) | Deuda pendiente, actualizaciones priorizadas y un banco de ideas nuevas |
 | 16 | [Creador de ejércitos](16-creador-de-ejercitos.md) | Catálogo de 11ª, reglas de construcción, motor con listas, pantalla del creador, DeepSeek forma ejércitos, partidas a 2000 y 3000, tono de las IAs, equilibrio |
+| 17 | [Bécquer y las salas del palacio](17-becquer-y-las-salas.md) | Gustavo Adolfo Bécquer: rimas, leyendas, las Crónicas del Rey en su cofre; banquetes, Jardín del Reino, aposentos y duelos narrados en tiempo real; el amor de Circe |
 
 ## Cómo leer este documento
 
