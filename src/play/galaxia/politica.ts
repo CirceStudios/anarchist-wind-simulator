@@ -11,7 +11,7 @@
 // · Gran Asamblea de gobernadores cada 25 turnos: el resultado se decide aquí (determinista); DeepSeek pone las palabras.
 // Azar propio (semilla + turno + sal).
 import { getLang, L } from '../../i18n';
-import { lessMult } from './tecnologia';
+import { lessMult, unlocked } from './tecnologia';
 import { bagText, canPay, FAC_NAME, galaxy, GRES_INFO, gstate, log, mineSys, ownerOf, pay, save, type GRes, type GState } from './estado';
 import { ECO, x100 } from './escala';
 import { buildersAt, eco, finishJobs, INST, jobHelpers, moralOf, network, type InstDef } from './economia';
@@ -249,8 +249,24 @@ const instCount = (g: GState, k: string, sys?: string) =>
     .filter(([key]) => !sys || key.startsWith(`${sys}:`))
     .reduce((a, [, l]) => a + l.filter((i) => i.k === k).length, 0);
 
+/** Los edificios que dan moral y los templos piden tecnología: sin ella, esa agenda no se puede cumplir. */
+const MORAL_INST = ['admin', 'ocio', 'altar', 'coliseo'] as const;
+/** ¿Puede el Rey cumplir esta agenda ya, con lo que tiene investigado? (o ya la cumple) */
+export function agendaOpen(g: GState, sys: string, a: Agenda): boolean {
+  if (agendaMet(g, sys, a)) return true;
+  switch (a) {
+    case 'templos':
+      return unlocked(g, 'inst:altar') || unlocked(g, 'inst:coliseo');
+    case 'moral':
+      return MORAL_INST.some((k) => unlocked(g, `inst:${k}`));
+    default:
+      return true;
+  }
+}
+/** Agendas que se pueden pedir en ese mundo ahora mismo. */
+const openAgendas = (g: GState, sys: string) => (Object.keys(AGENDA) as Agenda[]).filter((a) => agendaOpen(g, sys, a));
 function elect(g: GState, sys: string, notes: string[], n = 0) {
-  const agendas = Object.keys(AGENDA) as Agenda[];
+  const agendas = openAgendas(g, sys);
   const gv: Gov = { name: govName(g, sys, n + g.turn), agenda: pick(agendas, hashN(g.seed, `ag${sys}${g.turn}${n}`)), loyalty: 55, since: g.turn };
   pol(g).gov[sys] = gv;
   if (g.turn > 1)
@@ -707,6 +723,21 @@ export function politicsTurn(g: GState, turnNotes: string[]): string[] {
   }
   let met = 0;
   for (const [sys, gv] of Object.entries(p.gov)) {
+    // una agenda que pide lo que aún no está investigado: la asamblea cambia la petición por una alcanzable
+    if (!agendaOpen(g, sys, gv.agenda)) {
+      const old = AGENDA[gv.agenda];
+      const opts = openAgendas(g, sys);
+      gv.agenda = pick(opts, hashN(g.seed, `ag${sys}${g.turn}x`));
+      gv.ok = undefined;
+      gv.since = Math.max(gv.since, g.turn - GRACE + 3); // unos turnos de margen para la nueva petición
+      const A = AGENDA[gv.agenda];
+      notes.push(
+        L(
+          `🏛 ${galaxy(g).byId[sys].name}: la asamblea retira «${old.name}» (aún no tienes la tecnología para ello) y ${gv.name} pide ahora ${A.sign} «${A.name}» — ${A.text}`,
+          `🏛 ${galaxy(g).byId[sys].name}: the assembly drops “${old.name}” (you lack the technology) and ${gv.name} now asks for ${A.sign} “${A.name}” — ${A.text}`,
+        ),
+      );
+    }
     const was = gv.ok;
     gv.ok = agendaMet(g, sys, gv.agenda);
     if (gv.ok) met++;
@@ -919,7 +950,7 @@ async function writeAssembly_(): Promise<boolean> {
   const p0 = pol(g0);
   const r = await ask(
     L(
-      'Eres el narrador de la Gran Asamblea de gobernadores de un imperio anarquista del Caos (Warhammer 40k grimdark). El Rey Anarquista preside. Cada gobernador habla UNA vez (máx 220 car.), en español, en primera persona, según su postura (leal: jura lealtad y pide algo; díscolo: reprocha y amenaza veladamente; traidor: anuncia que se pasa al Imperio y escupe en el suelo). Menciona su mundo y su agenda. Añade un resumen de cronista (máx 300 car.). Responde SOLO JSON: {"discursos": [{"sistema": id, "texto": string}], "resumen": string}.',
+      'Eres el narrador de la Gran Asamblea de gobernadores de un imperio anarquista del Caos (Warhammer 40k grimdark). El Rey Anarquista preside. Cada gobernador habla UNA vez (máx 220 car.), en español, en primera persona, según su postura (leal: jura lealtad y pide lo de su agenda; díscolo: reprocha y amenaza veladamente; traidor: anuncia que se pasa al Imperio y escupe en el suelo). Menciona su mundo y su agenda. Lo que pidan o reprochen debe ser su agenda o algo que el Rey pueda hacer YA: nunca edificios, naves ni tecnologías que aún no ha investigado. Añade un resumen de cronista (máx 300 car.). Responde SOLO JSON: {"discursos": [{"sistema": id, "texto": string}], "resumen": string}.',
       'You are the narrator of the Great Assembly of governors of an anarchist Chaos empire (Warhammer 40k grimdark). The Anarchist King presides. Each governor speaks ONCE (max 220 chars), in English, first person, matching their stance (leal: swears loyalty and asks for something; díscolo: reproaches and veiled threats; traidor: announces defection to the Imperium and spits on the floor). Mention their world and agenda. Add a chronicler summary (max 300 chars). Respond ONLY JSON (keep JSON keys in Spanish): {"discursos": [{"sistema": id, "texto": string}], "resumen": string}.',
     ),
     {

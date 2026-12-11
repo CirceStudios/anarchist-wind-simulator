@@ -7,6 +7,9 @@
 ## 9.2 Asambleas y gobernadores
 
 - Cada mundo con colonia tiene una **asamblea anarquista** que elige gobernador, con agenda propia y lealtad.
+- Solo se piden agendas alcanzables ya (`agendaOpen`): «Los dioses miran» exige tener investigado el altar o el coliseo,
+  y «Pan y circo» algún edificio de moral. Si un gobernador tiene una agenda imposible, la asamblea la cambia por otra
+  al pasar turno, con unos turnos de gracia. En la Gran Asamblea, DeepSeek tampoco puede pedir lo que no está investigado.
 - La lealtad baja con agendas incumplidas (suavizado en la fase B de depuración) y puede acabar en **rebelión**.
 
 ## 9.3 Respeto al Rey
