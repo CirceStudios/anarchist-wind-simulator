@@ -39,8 +39,8 @@ export default function AsambleaViva({ g, onClose, onRegistro }: { g: GState; on
   const voz = p.respect < 15 ? L('la sala podría quitártela', 'the hall could take it back') : p.respect < 30 ? L('vacila', 'wavers') : p.respect >= 70 ? L('te aclama', 'acclaims you') : L('te escucha', 'listens to you');
   return (
     <div className="fixed inset-0 z-[140] flex flex-col bg-black text-slate-100">
-      {fondo && <img src={fondo} alt="" className="absolute inset-0 h-full w-full object-cover opacity-50" />}
-      <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/30 to-black/90" />
+      {fondo && <img src={fondo} alt="" className="absolute inset-0 h-full w-full object-cover opacity-90" />}
+      <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/15 to-black/60" />
       <header className="relative flex items-center gap-4 border-b border-red-900/60 px-6 py-3">
         <div className="min-w-0 flex-1">
           <div className="font-display text-2xl font-bold uppercase tracking-[0.25em] text-red-300">🏛 {L('Sala de Asambleas', 'Assembly Hall')}</div>

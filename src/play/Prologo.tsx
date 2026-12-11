@@ -202,9 +202,9 @@ export default function Prologo({ onDone }: { onDone: () => void }) {
 
   return (
     <div className="fixed inset-0 z-[180] flex items-end justify-center bg-black text-slate-100">
-      {fondo && <img key={p.img} src={fondo} alt="" className="absolute inset-0 h-full w-full animate-[kb_30s_ease-out_forwards] object-cover opacity-60" />}
+      {fondo && <img key={p.img} src={fondo} alt="" className="absolute inset-0 h-full w-full animate-[kb_30s_ease-out_forwards] object-cover opacity-95" />}
       <style>{'@keyframes kb{from{transform:scale(1.02)}to{transform:scale(1.12)}}'}</style>
-      <div className="absolute inset-0 bg-gradient-to-t from-black via-black/70 to-black/20" />
+      <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/25 via-40% to-transparent" />
       <button onClick={saltar} className="absolute right-4 top-4 rounded border border-white/20 bg-black/50 px-3 py-1 text-[12px] text-slate-300 hover:bg-white/10">
         {L('Saltar el prólogo ⏭', 'Skip the prologue ⏭')}
       </button>
