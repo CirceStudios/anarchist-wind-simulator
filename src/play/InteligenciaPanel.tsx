@@ -73,7 +73,7 @@ export default function InteligenciaPanel({ g, onClose, onSys }: { g: GState; on
         {msg && <div className="border-b border-white/10 bg-red-950/40 px-4 py-1.5 text-[12px] text-red-100">{msg}</div>}
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 text-[12px]">
           {!unlocked ? (
-            <div className="rounded-lg border border-white/10 bg-black/40 p-3 text-slate-300">
+            <div data-tour="intel-centro" className="rounded-lg border border-white/10 bg-black/40 p-3 text-slate-300">
               {L(
                 <>
                   Bajo los muelles de Roca Negra hay una sala vacía esperando mapas y mentiras. Investiga el <b>Centro de Inteligencia</b> (Gobierno, Tier II) para formar naves espía furtivas: roban tecnología y fondos, leen los planes de los caudillos y sublevan sus mundos.
@@ -84,7 +84,7 @@ export default function InteligenciaPanel({ g, onClose, onSys }: { g: GState; on
               )}
             </div>
           ) : (
-            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-white/10 bg-black/40 p-2">
+            <div data-tour="intel-centro" className="flex flex-wrap items-center gap-2 rounded-lg border border-white/10 bg-black/40 p-2">
               <span>
                 {L(
                   `🏛 Centro de Inteligencia: nivel ${e.center}. Cada nivel da 2 plazas de naves espía y +5 % de éxito en las misiones.`,
@@ -113,7 +113,7 @@ export default function InteligenciaPanel({ g, onClose, onSys }: { g: GState; on
               )}
             </div>
           )}
-          <div className="rounded-lg border border-red-900/50 bg-black/40 p-2">
+          <div data-tour="intel-mando" className="rounded-lg border border-red-900/50 bg-black/40 p-2">
             <div className="mb-1 flex items-center gap-2">
               <div className="font-bold text-red-200">{L('🏛 Mando de los imperios rivales', '🏛 Rival Empires Command')}</div>
               <button onClick={() => setMando(RIVALS[0])} className="ml-auto rounded border border-red-500/50 px-2 py-0.5 text-red-100 hover:bg-red-900/40">

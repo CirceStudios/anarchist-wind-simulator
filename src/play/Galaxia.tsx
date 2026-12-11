@@ -4089,8 +4089,20 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
       <DecisionModals g={g} delib={delib} won={won} onWon={() => setWon([])} quiet={turbo || informe || empireo} onEmpireo={() => setEmpireo(true)} />
       {turbo && (
         <TurboTutorial
-          ui={{ sys, fleet, empireo, comms, cog: cogOpen, gob: gobierno, war: guerra }}
+          ui={{ sys, fleet, empireo, comms, cog: cogOpen, gob: gobierno, war: guerra, intel, becquer }}
           onClose={() => setTurbo(false)}
+          onThrone={() => {
+            // 🜏 el Trono Anarquista: el panel de Circe con la caja de órdenes lista para escribir
+            setTurbo(false);
+            setMenu(null);
+            (setEmpireo(false), setGobierno(false), setGuerra(false), setComms(false), setCogOpen(false), setIntel(false), setBecquer(false), setSys(null), setFleet(null));
+            setSide('circe');
+            setTimeout(() => {
+              const t = document.getElementById('objetivo-gobierno') as HTMLTextAreaElement | null;
+              t?.scrollIntoView({ block: 'center' });
+              t?.focus();
+            }, 500);
+          }}
           nav={(scr) => {
             setMenu(null);
             setEmpireo(scr === 'empireo');
@@ -4099,6 +4111,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
             setComms(scr === 'comms');
             setCogOpen(scr === 'cog');
             setIntel(scr === 'intel');
+            setBecquer(scr === 'becquer');
             setSide(scr === 'circe' ? 'circe' : null);
             setSys(scr === 'sys' ? galaxy(g).home : null);
             setFleet(scr === 'fleet' ? (fl(g).fleets.find((f) => shipCount(f))?.id ?? null) : null);
@@ -4205,6 +4218,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
             {(pol(g).synd.length > 0 || (!!pol(g).assembly.last && pol(g).seen !== pol(g).assembly.last?.turn)) && <span className="ml-1 animate-pulse text-[11px] text-amber-300">●</span>}
           </button>
           <button
+            data-tour="becquer"
             onClick={() => (setMenu(null), setBecquer(true))}
             className="whitespace-nowrap rounded-md px-2 py-1 text-[12px] font-bold uppercase tracking-wider text-amber-200 hover:bg-red-950/50"
             title={L('Gustavo Adolfo Bécquer: charla, rimas y leyendas de tus gestas, su cofre, y las salas del palacio (banquetes, jardín, aposentos, duelos)', 'Gustavo Adolfo Bécquer: talk, rhymes and legends of your deeds, his chest, and the palace halls (banquets, garden, chambers, duels)')}

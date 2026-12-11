@@ -66,7 +66,7 @@ export default function BecquerPanel({ g, onClose, onNotes }: { g: GState; onClo
   ];
   return (
     <div className="fixed inset-0 z-[160] flex items-center justify-center bg-black/75 p-3" onClick={onClose}>
-      <div className="flex h-[92vh] w-[min(1000px,100%)] flex-col rounded-xl border border-red-700/50 bg-[#0D0607] text-slate-100 shadow-2xl" onClick={(ev) => ev.stopPropagation()}>
+      <div data-tour="becquer-panel" className="flex h-[92vh] w-[min(1000px,100%)] flex-col rounded-xl border border-red-700/50 bg-[#0D0607] text-slate-100 shadow-2xl" onClick={(ev) => ev.stopPropagation()}>
         <div className="flex items-center gap-3 border-b border-white/10 px-4 py-2">
           <Foto dir="retratos" k="becquer" sign="🪶" name="Gustavo Adolfo Bécquer" className="h-11 w-11" round />
           <div>
@@ -84,7 +84,7 @@ export default function BecquerPanel({ g, onClose, onNotes }: { g: GState; onClo
         </div>
         <div className="flex flex-wrap gap-1 border-b border-white/10 px-3 py-1.5">
           {tabs.map(([k, n]) => (
-            <button key={k} onClick={() => setTab(k)} className={`rounded px-2 py-1 text-[12px] font-bold uppercase tracking-wider ${tab === k ? 'bg-red-900/60 text-red-100' : 'text-slate-400 hover:bg-white/5'}`}>
+            <button key={k} data-tour={`bq-${k}`} onClick={() => setTab(k)} className={`rounded px-2 py-1 text-[12px] font-bold uppercase tracking-wider ${tab === k ? 'bg-red-900/60 text-red-100' : 'text-slate-400 hover:bg-white/5'}`}>
               {n}
             </button>
           ))}
