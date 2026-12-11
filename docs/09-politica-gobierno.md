@@ -76,6 +76,10 @@ sueldos, mantenimiento y ejércitos.
   conversación; a la derecha, la sala desplegada (avisos, delegaciones, plan) y una caja de órdenes grande con el foco
   puesto. Es lo primero que sale al entrar en una cruzada empezada (el informe de la Cogitadora aparece al levantarse)
   y adonde lleva «Sentarme en el trono» al acabar el tutorial. En el panel lateral de Circe la sala sigue en pequeño.
+  A la izquierda, la **vista rápida** (`VistaRapida.tsx`): recursos con su saldo por turno, mano de obra, Respeto,
+  Amenaza y mantenimiento; investigación en curso y cola; tus sistemas (población, gobernador, obras); tus flotas
+  (naves, dónde están, rumbo, convoy, cascos, tropas) y legiones; obras y astilleros; diplomacia con la Llama Negra;
+  y lo pendiente (propuestas, sindicatos, misiones). Pulsar un sistema o una flota te lleva a él en el mapa.
 
 ## 9.6 Posibles actualizaciones
 

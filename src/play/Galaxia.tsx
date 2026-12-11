@@ -35,6 +35,7 @@ import GobiernoPanel from './GobiernoPanel';
 import BecquerPanel from './BecquerPanel';
 import { becquerTurno } from './galaxia/becquer';
 import SalaGobierno from './SalaGobierno';
+import VistaRapida from './VistaRapida';
 import { AGENDA, calmCost, calmRebel, crushRebel, pol, REBEL_AT, REBEL_MAX, writeAssembly } from './galaxia/politica';
 import { barr, barrBlock, barrQueueMax, gu, legionArmy, legionById, SQUAD_TURNS, moveBarr, trainSquad } from './galaxia/guerra';
 import GuerraPanel from './GuerraPanel';
@@ -3925,7 +3926,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
       {trono && (
         <div className="fixed inset-0 z-[165] flex items-center justify-center bg-black/80 p-3" onClick={() => setTrono(false)}>
           <div
-            className="relative flex h-[92vh] w-[min(1280px,100%)] flex-col overflow-hidden rounded-xl border-2 border-red-800/70 bg-[#0B0405] text-slate-100 shadow-[0_0_60px_rgba(185,28,28,0.35)]"
+            className="relative flex h-[94vh] w-[min(1640px,100%)] flex-col overflow-hidden rounded-xl border-2 border-red-800/70 bg-[#0B0405] text-slate-100 shadow-[0_0_60px_rgba(185,28,28,0.35)]"
             onClick={(e) => e.stopPropagation()}
           >
             {/* la sala del trono: «Ni dios, ni señor, ni rey — sólo el Caos» */}
@@ -3941,8 +3942,14 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                 {L('Levantarse ✕', 'Rise ✕')}
               </button>
             </div>
-            <div className="relative min-h-0 flex-1 p-5">
-              <CirceChat big onDelegation={(fac) => (setTrono(false), setDelegation(fac), setComms(true))} />
+            <div className="relative grid min-h-0 flex-1 grid-cols-[minmax(300px,380px)_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] gap-5 p-5">
+              {/* 📊 la vista rápida: todo de un vistazo */}
+              <div className="min-h-0 overflow-y-auto pr-1">
+                <VistaRapida g={g} onSys={(id) => (setTrono(false), setFleet(null), setSys(id))} onFleet={(id) => (setTrono(false), setSys(null), setFleet(id))} />
+              </div>
+              <div className="min-h-0 overflow-hidden">
+                <CirceChat big onDelegation={(fac) => (setTrono(false), setDelegation(fac), setComms(true))} />
+              </div>
             </div>
           </div>
         </div>
