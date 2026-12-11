@@ -85,7 +85,7 @@ function Tarjeta({ e, aviso, cerrada, onGo }: { e: Info; aviso?: string; cerrada
   );
 }
 
-export default function Palacio({ g, onGo, onMesa }: { g: GState; onGo: (k: Estancia) => void; onMesa: () => void }) {
+export default function Palacio({ g, onGo, onMesa, onPrologo }: { g: GState; onGo: (k: Estancia) => void; onMesa: () => void; onPrologo: () => void }) {
   useLang();
   const fondo = useFoto('estancias', 'palacio', [`${import.meta.env.BASE_URL}art/trono_anarquista.jpg`]);
   const av = avisos(g);
@@ -102,6 +102,13 @@ export default function Palacio({ g, onGo, onMesa }: { g: GState; onGo: (k: Esta
             {L(`Jornada ${g.turn} · el Rey Anarquista recorre su palacio. Antes de mandar, se parlamenta.`, `Day ${g.turn} · the Anarchist King walks his palace. Before commanding, one parleys.`)}
           </div>
         </div>
+        <button
+          onClick={onPrologo}
+          className="rounded-lg border border-red-900/70 px-3 py-2 text-[13px] text-red-200 hover:bg-red-950/60"
+          title={L('Recordar cómo empezó todo: el desayuno y la aclamación en la Asamblea', 'Recall how it all began: the breakfast and the acclamation in the Assembly')}
+        >
+          📖 {L('Cómo empezó todo', 'How it all began')}
+        </button>
         <button
           onClick={onMesa}
           className="rounded-lg border-2 border-red-600 bg-red-950/70 px-5 py-3 font-display text-[15px] font-bold uppercase tracking-widest text-red-100 shadow-[0_0_20px_rgba(220,38,38,0.35)] hover:bg-red-800"

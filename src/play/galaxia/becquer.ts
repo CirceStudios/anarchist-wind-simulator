@@ -340,7 +340,7 @@ export function abrirCofre(id: string): string | null {
 
 // ───────── salas ─────────
 /** Cómo se llama la cronista dentro de sus propios relatos (en tercera persona). */
-const CRONISTA = () => L('la Dama del Recuerdo', 'the Lady of Remembrance');
+export const CRONISTA = () => L('la Dama del Recuerdo', 'the Lady of Remembrance');
 /** 📖 Todo lo narrable, con narrador OMNISCIENTE en tercera persona: la cronista escribe, pero nunca dice «yo». */
 export const OMNISCIENTE = () =>
   L(
