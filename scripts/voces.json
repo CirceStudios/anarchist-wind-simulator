@@ -147,12 +147,12 @@
     "papel": "becquer",
     "nombre": "Gustavo Adolfo Bécquer",
     "es": {
-      "descripcion": "A 19th-century Spanish Romantic poet in his early thirties: a warm, soft, melancholic baritone, intimate and slightly hoarse, as if reading his verses aloud by candlelight late at night. Old-fashioned, elegant declamatory diction with gentle pauses and a dreamy, tender cadence; a quiet irony underneath the sadness. Castilian Spanish with a soft Sevillian Andalusian lilt, the measured, cultured speech of an old 1860s Madrid gentleman. Slow pace, studio quality.",
-      "texto": "Volverán las golondrinas, amigo mío, pero no estas. Esta noche he escrito tu gesta a la luz de una vela, y he dejado la ventana abierta, por si la musa se acordaba de nosotros."
+      "descripcion": "A very deep, resonant bass-baritone male voice with powerful chest resonance and a dark, velvety, slightly gravelly timbre: the solemn voice of an epic orator giving a revolutionary speech before a crowd, grave and majestic, every word weighted and sonorous, slow and deliberate with dramatic pauses. Underneath, the melancholy of a 19th-century Romantic poet. Cinematic, intimate microphone, rich low frequencies, studio quality. Castilian Spanish accent with a faint Sevillian lilt.",
+      "texto": "Ningún trono es dueño de los vivos. Lo escribí una noche, amigo mío, con la ventana abierta y la ciudad en llamas. Volverán las golondrinas… pero nosotros ya no seremos esclavos."
     },
     "en": {
-      "descripcion": "A 19th-century Spanish Romantic poet in his early thirties: a warm, soft, melancholic baritone, intimate and slightly hoarse, as if reading his verses aloud by candlelight late at night. Old-fashioned, elegant declamatory diction with gentle pauses and a dreamy, tender cadence; a quiet irony underneath the sadness. English spoken with a soft, cultured Spanish accent, old-world and elegant. Slow pace, studio quality.",
-      "texto": "The swallows will return, my friend, but not these ones. Tonight I wrote your deed by candlelight, and I left the window open, in case the muse remembered us."
+      "descripcion": "A very deep, resonant bass-baritone male voice with powerful chest resonance and a dark, velvety, slightly gravelly timbre: the solemn voice of an epic orator giving a revolutionary speech before a crowd, grave and majestic, every word weighted and sonorous, slow and deliberate with dramatic pauses. Underneath, the melancholy of a 19th-century Romantic poet. Cinematic, intimate microphone, rich low frequencies, studio quality. English with a soft, cultured Spanish accent.",
+      "texto": "No throne owns the living. I wrote it one night, my friend, with the window open and the city in flames. The swallows will return… but we shall no longer be slaves."
     }
   }
 ]

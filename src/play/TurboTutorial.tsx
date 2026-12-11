@@ -52,22 +52,22 @@ const getSteps = (): Step[] => [
   {
     title: L('Antes que nadie, un poeta', 'Before anyone, a poet'),
     text: L(
-      'Permíteme que me presente el primero, amigo mío, que los poetas llegamos siempre tarde y hoy quería llegar a tiempo. Soy Gustavo Adolfo Bécquer: sevillano, poeta y difunto desde 1870, aunque eso último, gracias a tus comunas, parece que tiene arreglo. Me han devuelto el alma dentro de un cogitador y me han dado una pluma, y he decidido usar las dos para escribir tu crónica. Lo que vas a leer es un dossier secretísimo… que ya circula por todas las tabernas. Yo te lo iré leyendo, página a página, y tú irás haciendo. Los poetas no sabemos de logística, pero la aprendí en una noche, que es lo que dura la eternidad cuando uno no duerme.',
-      'Allow me to introduce myself first, my friend, for poets always arrive late and today I wished to be on time. I am Gustavo Adolfo Bécquer: Sevillian, poet, and deceased since 1870, though that last part, thanks to your communes, seems to have a remedy. They gave my soul back inside a cogitator and handed me a quill, and I have decided to use both to write your chronicle. What you are about to read is a top-secret dossier… already circulating in every tavern. I shall read it to you page by page, and you shall act. Poets know nothing of logistics, but I learned it in one night, which is how long eternity lasts when one cannot sleep.',
+      'Permíteme presentarme, amigo mío: soy Gustavo Adolfo Bécquer, sevillano, poeta y difunto desde 1870, aunque gracias a tus comunas eso parece tener arreglo. Me devolvieron el alma en un cogitador y me dieron una pluma: con las dos escribiré tu crónica. Esto es un dossier secretísimo… que ya circula por todas las tabernas. Yo te lo leo; tú, actúas.',
+      'Allow me, my friend: I am Gustavo Adolfo Bécquer, Sevillian, poet, and dead since 1870, though thanks to your communes that seems fixable. They returned my soul inside a cogitator and gave me a quill: with both I shall write your chronicle. This is a top-secret dossier… already in every tavern. I read; you act.',
     ),
   },
   {
     title: L('La tierra que pisas', 'The ground you stand on'),
     text: L(
-      'Escucha, mi Rey. Esta tierra que pisas se ha sublevado. Las comunas anarquistas del Caos se han adueñado de las calles: han quemado los registros del Administratum, han colgado al recaudador del Diezmo de su propia farola y han convertido la catedral en un comedor popular con barra libre de amasec. Y en asamblea, a mano alzada y tras tres días de debate sobre el orden del día, te han elegido democráticamente Rey Anarquista. Sí, ya sé: un rey elegido por anarquistas. Ellos tampoco lo entienden, pero votaron que sí.',
-      'Listen, my King. The ground you stand on has risen up. The Chaos anarchist communes have seized the streets: they burned the Administratum records, hung the Tithe collector from his own lamppost, and turned the cathedral into a soup kitchen with an open amasec bar. And in assembly, by show of hands and after three days of debating the agenda, they democratically elected you Anarchist King. Yes, I know: a king elected by anarchists. They do not understand it either, but they voted yes.',
+      'Esta tierra que pisas se ha sublevado. Las comunas anarquistas del Caos se han adueñado de las calles: han quemado los registros del Administratum y han convertido la catedral en un comedor popular. Y en asamblea, tras tres días debatiendo el orden del día, te han elegido democráticamente Rey Anarquista. Un rey elegido por anarquistas: ellos tampoco lo entienden, pero votaron que sí.',
+      'The ground you stand on has risen up. The Chaos anarchist communes own the streets: they burned the Administratum records and turned the cathedral into a soup kitchen. And in assembly, after three days debating the agenda, they democratically elected you Anarchist King. A king elected by anarchists: they do not understand it either, but they voted yes.',
     ),
   },
   {
     title: L('Hierro contra el Imperio', 'Iron against the Imperium'),
     text: L(
-      'Tu cargo es sencillo: aquí nadie manda… salvo cuando hace falta hierro contra el Imperio. Entonces la última palabra es tuya. Ni dios ni amo, decían los viejos carteles; los de ahora añaden «salvo los dioses del Caos, que traen bocadillos». Te enseñaré la Gran Cruzada haciéndola: yo te digo qué tocar, tú lo tocas, y yo lo apunto en la crónica, aciertos y tropiezos. Este tutorial es voluntario, como todo en la Anarquía. Pero la Cogitadora, que nos vigila desde su pantalla, te lo recomienda con mucha insistencia y un bólter cargado.',
-      'Your office is simple: here nobody rules… except when iron is needed against the Imperium. Then the last word is yours. No gods, no masters, said the old posters; the new ones add “except the Chaos gods, who bring sandwiches.” I will teach you the Great Crusade by doing it: I tell you what to touch, you touch it, and I write it into the chronicle, triumphs and stumbles alike. This tutorial is voluntary, like everything in the Anarchy. But the Cogitator, watching us from her screen, recommends it very insistently, with a loaded bolter.',
+      'Tu cargo es sencillo: aquí nadie manda… salvo cuando hace falta hierro contra el Imperio. Entonces la última palabra es tuya. Ni dios ni amo, decían los carteles; los de ahora añaden «salvo los dioses del Caos, que traen bocadillos». Yo te digo qué tocar, tú lo tocas, y yo lo apunto en la crónica. Este tutorial es voluntario, como todo en la Anarquía.',
+      'Your office is simple: here nobody rules… except when iron is needed against the Imperium. Then the last word is yours. No gods, no masters, said the posters; the new ones add “except the Chaos gods, who bring sandwiches.” I tell you what to touch, you touch it, and I write it down. This tutorial is voluntary, like everything in the Anarchy.',
     ),
   },
   {
@@ -98,8 +98,8 @@ const getSteps = (): Step[] => [
     title: L('La barra perpetua', 'The perpetual bar'),
     target: 'recursos',
     text: L(
-      'Arriba, siempre a la vista, tienes tus recursos: agua, alimentos, bienes de consumo, metales, oro, diamantes, adamantium y esencia de la disformidad. El número pequeño es lo que entra o sale cada turno: si está en rojo, algo se muere de hambre. El oro ya descuenta lo que pagas en sueldos y mantenimiento. El oro es tesoro común, pero lo demás es el almacén de Roca Negra: cada sector guarda lo suyo y solo construye con lo que tiene allí. Los convoyes llevan y traen solos lo que sobra y lo que falta, las colonias nuevas llegan con provisiones para unos ocho turnos y los silos amplían lo que cabe. Para minar un sistema sin mundo habitable, levanta un puesto de avanzada con la nave de construcción. Y a la derecha, tu mano de obra libre, la corona del Respeto al Rey y la Amenaza. La propiedad es un robo, mi Rey, salvo tu almacén: ese es sagrado.',
-      'Across the top, always visible, are your resources: water, food, consumer goods, metals, gold, diamonds, adamantium, and warp essence. The small number is net change per turn: if it is red, something is starving. Gold already deducts wages and upkeep. Gold is a shared treasury, while other resources sit in Black Rock storage: each sector holds its own stockpile and builds only with what it has locally. Convoys automatically haul surpluses and shortages, new colonies arrive with roughly eight turns of supplies, and silos expand storage capacity. To mine a system with no habitable world, raise an outpost with a construction ship. On the right: free labor, the King’s Respect crown, and Threat. Property is theft, my King, except your warehouse: that one is sacred.',
+      'Arriba tienes tus recursos: agua, alimentos, bienes, metales, oro, diamantes, adamantium y esencia disforme. El número pequeño es lo que entra o sale por turno; en rojo, algo se muere de hambre. El oro es tesoro común; lo demás se guarda en cada sector y los convoyes lo reparten. A la derecha, tu mano de obra, el Respeto al Rey y la Amenaza. La propiedad es un robo, salvo tu almacén.',
+      'Up top are your resources: water, food, goods, metals, gold, diamonds, adamantium, and warp essence. The small number is the change per turn; in red, something starves. Gold is a shared treasury; the rest is stored per sector and convoys share it out. On the right: labor, the King’s Respect, and Threat. Property is theft, except your warehouse.',
     ),
   },
   {
@@ -123,8 +123,8 @@ const getSteps = (): Step[] => [
     title: L('Haz crecer la roca', 'Grow the rock'),
     target: 'orbital',
     text: L(
-      'Este es el mapa orbital. Pulsa un planeta o el asteroide: verás sus huecos de construcción, tres en un mundo inhóspito (solo minas, extracción e investigación, hasta que lo terraformes), dos en un cinturón de asteroides y hasta veinte en un mundo grande y habitable. Pulsa un hueco vacío con el más y elige qué levantar: minas, granjas, plantas de procesado, carreteras, centros de investigación, altares, coliseos… En tu capital ya tienes un centro de investigación de base. Los mundos habitados con colonia construyen con su propia infraestructura. Los mundos inhóspitos y los asteroides no se pueden colonizar: allí solo van estaciones mineras, prospección y logística, y un centro de investigación disforme si hay una anomalía detectada. Todo eso lo levanta una nave de construcción en órbita, como el Martillo del Pueblo, que está aparcada aquí. Recuerda que lo construyen obreros libres en régimen de autogestión: si tarda, no es pereza, es asamblea.',
-      'This is the orbital map. Click a planet or the asteroid to see its building slots—three on a barren world (only mines, extraction, and research until terraformed), two on an asteroid belt, and up to twenty on a large habitable world. Click an empty plus slot and pick what to build: mines, farms, processing plants, roads, research centers, altars, arenas… Your capital already has a base research center. Colonized worlds build using their own infrastructure. Barren worlds and asteroids cannot be colonized: they only take mining, prospecting, and logistics stations—plus a warp research hub if an anomaly is detected. Construction ships in orbit build those, like the People’s Hammer parked right here. Remember it is built by free workers under self-management: if it is slow, it is not laziness, it is an assembly.',
+      'Este es el mapa orbital. Pulsa un planeta y un hueco vacío con el más, y elige qué levantar: minas, granjas, laboratorios, altares, coliseos… Los mundos inhóspitos y los asteroides solo admiten minas e investigación, y los levanta una nave de construcción en órbita, como el Martillo del Pueblo, aparcado aquí. Si tarda, no es pereza: es asamblea.',
+      'This is the orbital map. Click a planet, then an empty plus slot, and choose what to raise: mines, farms, labs, altars, arenas… Barren worlds and asteroids only take mines and research, built by a construction ship in orbit, like the People’s Hammer parked here. If it is slow, it is not laziness: it is an assembly.',
     ),
     base: levels,
     check: (g, _ui, b) => levels(g) > b,
@@ -150,8 +150,8 @@ const getSteps = (): Step[] => [
     title: L('Elige una investigación', 'Choose a research'),
     target: 'empireo',
     text: L(
-      'Elige una tecnología. Cada turno se llena con lo que generan tus laboratorios, tus colonias (una cada una) y tus naves científicas, y cada tecnología nueva cuesta un poco más. Si no hay ninguna en curso, el conocimiento se desperdicia en la reserva: la Cogitadora te lo recordará con mucho cariño y poca paciencia. El árbol es una rejilla: cinco ramas (Industria, Flota, Guerra, Gobierno y Empíreo) por tres tiers. Cada tecnología desbloquea algo que se ve en su tarjeta: edificios, defensas, módulos, acciones nuevas como el bombardeo orbital o el golpe de estado. El Tier II pide dos del Tier I de su rama; la Piedra Angular ⭐, dos del Tier II; y el Tier III, la Piedra Angular. Arriba la Cogitadora marca con una estrella la que te recomienda, y puedes dejar hasta tres en cola. Todo lo que veas con un candado 🔒 en el juego se pulsa y te trae aquí, a su tecnología. Debajo están los proyectos de eficiencia: abaratan naves, mantenimiento y reclutas sin desbloquear nada. Una partida da para unas treinta de las cuarenta: elige qué ramas subir primero. Y en la Fragua, DeepSeek forja tecnologías nuevas que pasan por un validador; alguna abre un elemento bloqueado por otro camino.',
-      'Pick a technology. Each turn it fills with lore from your labs, your colonies (one each), and your science ships, and every new tech costs a little more. If nothing is selected, lore goes to waste in reserve—the Cogitator will remind you with great affection and zero patience. The tree is a grid: five branches (Industry, Fleet, War, Government, and Empyrean) across three tiers. Every tech unlocks something shown on its card: buildings, defenses, modules, new actions like orbital bombardment or a coup. Tier II needs two Tier I techs of its branch; the Keystone ⭐, two Tier II; and Tier III, the Keystone. the Cogitator marks her recommendation with a star at the top, and you can queue up to three. Anything with a 🔒 padlock in the game can be clicked to bring you here, to its tech. Below are the efficiency projects: cheaper ships, upkeep, and recruits without unlocking anything. A game has room for about thirty of the forty: choose which branches to climb first. And in the Forge, DeepSeek invents technologies that pass a validator; some open a locked element by another route.',
+      'Elige una tecnología. Cada turno se llena con lo que generan tus laboratorios y colonias; si no hay ninguna en curso, el conocimiento se pudre. El árbol tiene cinco ramas por tres tiers, y cada carta dice lo que desbloquea. La Cogitadora marca con una estrella su favorita; puedes dejar tres en cola. Y todo lo que lleve un candado en el juego te trae aquí.',
+      'Pick a technology. Each turn it fills with lore from your labs and colonies; with nothing selected, lore rots. The tree has five branches by three tiers, and each card says what it unlocks. The Cogitator stars her favorite; you can queue three. And anything with a padlock in the game brings you here.',
     ),
     check: (g) => !!emp(g).goal || emp(g).techs.length > 0,
   },
@@ -159,8 +159,8 @@ const getSteps = (): Step[] => [
     title: L('El astillero', 'The shipyard'),
     target: 'yard',
     text: L(
-      'Cierra el Empíreo, vuelve a Roca Negra y busca el astillero. Encarga una nave: una nave colonia para fundar tu segundo mundo, naves de construcción para levantar edificios, corbetas para pelear, cargueros para mover recursos, naves científicas para estudiar la disformidad. Si diseñas plantillas en el Taller naval, aquí aparecen como botones con engranaje. Debajo verás cómo embarcar tropas: recluta escuadras, ten aquí una lanzadera de asalto y pulsa Embarcar. Cada astillero bota una nave por nivel a la vez y el resto espera en cola; los cuarteles de Roca Negra forman escuadras y legiones en unos turnos, también uno por nivel. Cada planeta levanta un solo edificio a la vez. Y los convoyes van por rutas libres: elige dos sectores tuyos cualesquiera.',
-      'Close the Empyrean, return to Black Rock, and find the shipyard. Queue a ship: a colony ship to settle your second world, construction ships for buildings, corvettes for combat, freighters for resources, science vessels to study the warp. Custom templates from the Naval Workshop show up here as gear buttons. Below is troop embarkation: recruit squads, keep an assault lander here, and press Embark. Each shipyard builds one hull per level simultaneously while the rest queue; Black Rock’s barracks train squads and legions over a few turns, also one per level. Each planet raises one building at a time. Convoys run across free lanes between any two sectors you own.',
+      'Cierra el Empíreo, vuelve a Roca Negra y busca el astillero. Encarga una nave: colonia para fundar tu segundo mundo, construcción para edificar, corbetas para pelear, cargueros, naves científicas. Cada astillero bota una nave por nivel a la vez; el resto espera en cola. Debajo, el embarque de tropas.',
+      'Close the Empyrean, return to Black Rock, and find the shipyard. Queue a ship: colony to found your second world, construction to build, corvettes to fight, freighters, science vessels. Each shipyard builds one hull per level at a time; the rest queue. Below, troop embarkation.',
     ),
     base: queued,
     check: (g, _ui, b) => queued(g) > b,
@@ -187,8 +187,8 @@ const getSteps = (): Step[] => [
     title: L('Una sonda', 'Launch a probe'),
     target: 'map',
     text: L(
-      'Pulsa cualquier sistema explorado y lanza una Sonda: sale de tu sistema o de tu nave científica más cercana, tarda unos turnos en llegar y, al llegar, vigila el sistema y sus vecinos y tarda otros dos turnos en sondearlo: qué recursos tiene cada mundo, si hay anomalías disformes y qué se puede construir. Una nave científica hace lo mismo gratis: déjala dos turnos parada en el sistema (en su ficha, «Ir a sondear» te propone los más cercanos). Empiezas con una, el Ojo de la Comuna, que va sola en automático. Hasta sondear un sistema no sabes su riqueza ni si tiene mundos habitables, y sin prospectar no se construye ni se coloniza. Lo que no ves, te mata.',
-      'Click any explored system and launch a Probe: it departs from your system or nearest science ship, takes a few turns in transit, then watches the system and its neighbors while spending two turns surveying resources, warp anomalies, and build slots. A science ship does the same for free: keep it two turns in the system (its card offers “Go survey” to the nearest ones). You start with one, the Commune’s Eye, on automatic. Until a system is surveyed you know neither its wealth nor whether it has habitable worlds, and without prospecting you cannot build or colonize. What you cannot see will kill you.',
+      'Pulsa un sistema explorado y lanza una Sonda: tarda unos turnos en llegar y dos en sondearlo, y te dice qué recursos tiene, qué anomalías y qué se puede construir. Una nave científica parada dos turnos hace lo mismo gratis. Sin sondear no se construye ni se coloniza. Lo que no ves, te mata.',
+      'Click an explored system and launch a Probe: it takes a few turns to arrive and two to survey, revealing resources, anomalies, and what can be built. A science ship parked two turns does it for free. Without a survey you cannot build or colonize. What you cannot see kills you.',
     ),
     check: (g) => g.probes.length > 0,
   },
@@ -196,16 +196,16 @@ const getSteps = (): Step[] => [
     title: L('Logística y piratas', 'Logistics and pirates'),
     target: 'map',
     text: L(
-      'Las sondas y las naves científicas destapan ruinas, que se excavan, y puntos de disformidad, donde puedes levantar un puesto de investigación avanzado; fortifícalo o los piratas lo arrasan. Desde el turno cuatro, los piratas saquean tus mundos: los frenan tus naves de batalla aparcadas, cada clase con su índice de supresión. Un mundo fuera de tu red solo come lo que produce y lo que le llevan tus convoyes, que van y vuelven: traen lo producido y le llevan comida, agua y bienes. Si le falta, su gente emigra. Y con una nave de construcción puedes alzar atalayas en sistemas libres para ver a dos saltos; su guarnición se abastece sola. Los puestos de avanzada y las atalayas no necesitan que les lleves nada: solo las colonias.',
-      'Probes and science ships uncover ruins to excavate and warp rifts where you can erect an advanced research outpost—fortify it or pirates will burn it down. From turn four, pirates raid your worlds; docked warships deter them based on each hull’s suppression rating. A world outside your network eats only what it produces and what your convoys shuttle back and forth: grain, water, and goods. If it starves, its people emigrate. And with a construction ship you can raise watchtowers in free systems to see two jumps out; their garrison is self-sufficient. Outposts and watchtowers need no deliveries: only colonies do.',
+      'Las sondas destapan ruinas y puntos de disformidad donde investigar. Desde el turno cuatro, los piratas saquean: los frenan tus naves de batalla aparcadas. Las colonias aisladas viven de tus convoyes, que llevan comida, agua y bienes; si les falta, la gente emigra. Las atalayas y los puestos de avanzada se abastecen solos.',
+      'Probes uncover ruins and warp points to research. From turn four, pirates raid: your parked warships hold them back. Isolated colonies live off your convoys, which bring food, water, and goods; if they lack, people emigrate. Watchtowers and outposts supply themselves.',
     ),
   },
   {
     title: L('Batallas navales y terrestres', 'Naval and ground battles'),
     target: 'map',
     text: L(
-      'Si una flota tuya acaba el turno junto a una patrulla, o en la órbita de un sistema enemigo con defensas, hay batalla naval: se simula sola y puedes verla entera, con cañones, misiles, cañones de riel y cazas. Las flotas ganan rango hasta ser legendarias. Con escuadras a bordo puedes abordar naves o asaltar planetas: esas batallas se juegan en el tablero de verdad. Abordar un crucero imperial no es robar, mi Rey: es colectivizar los medios de destrucción.',
-      'If one of your fleets ends the turn next to a patrol, or in orbit of a defended enemy system, a naval battle breaks out: it simulates itself and you can watch it all, with cannons, missiles, railguns, and fighters. Fleets gain rank until legendary. With squads aboard you can board ships or assault planets: those battles are played on the real tabletop. Boarding an Imperial cruiser is not theft, my King: it is collectivizing the means of destruction.',
+      'Si una flota acaba el turno junto a una patrulla o en la órbita de un sistema enemigo con defensas, hay batalla naval: se simula sola y puedes verla entera. Con escuadras a bordo puedes abordar naves o asaltar planetas en el tablero de verdad. Abordar un crucero imperial no es robar: es colectivizar los medios de destrucción.',
+      'If a fleet ends its turn by a patrol or orbiting a defended enemy system, a naval battle breaks out: it simulates itself and you can watch it all. With squads aboard you can board ships or assault planets on the real tabletop. Boarding an Imperial cruiser is not theft: it is collectivizing the means of destruction.',
     ),
   },
   {
@@ -255,8 +255,8 @@ const getSteps = (): Step[] => [
     title: L('Los sacrificios', 'The sacrifices'),
     target: 'gob-pactos',
     text: L(
-      'Y en Pactos ruinosos, los sacrificios. Entregas población a los dioses a cambio de poder: guillotina para los burócratas, que da conocimiento y respeto; armas para el obrero, expropiando a los CEOs; cimientos de sangre, que adelantan tus obras; y la ofrenda a la disformidad, que da materia oscura. Primero caen burócratas y CEOs; si no quedan, caen obreros, y eso indigna a todos. Cada veinte turnos los poderosos vuelven a medrar.',
-      'And in Ruinous Pacts, the sacrifices. You offer population to the gods in exchange for power: guillotine the bureaucrats for lore and respect; arm the workers by expropriating CEOs; blood foundations to rush buildings; and warp offerings for dark matter. Bureaucrats and CEOs fall first; if none are left, workers die, outraging everyone. Every twenty turns the elites grow back.',
+      'En Pactos ruinosos, los sacrificios: entregas población a los dioses a cambio de poder. Guillotina para los burócratas, armas para el obrero expropiando a los CEOs, cimientos de sangre para tus obras. Si no quedan poderosos, caen obreros, y eso indigna a todos.',
+      'In Ruinous Pacts, the sacrifices: you hand population to the gods for power. The guillotine for bureaucrats, arms for workers by expropriating CEOs, blood foundations for your works. When no powerful remain, workers fall, and that outrages everyone.',
     ),
   },
   {
@@ -329,8 +329,8 @@ const getSteps = (): Step[] => [
   {
     title: L('Obras, monumentos y la Bomba', 'Works, monuments, and the Bomb'),
     text: L(
-      'En la ficha de cada sistema tuyo hay Obras: cuarteles que abaratan tus escuadras, baterías orbitales que protegen a tus flotas y un monumento a uno de los cuatro dioses, que bendice tu territorio a dos saltos. Y al final de la guerra, en un astillero de nivel tres, podrás botar fortalezas móviles capaces de cargar una Bomba de Vacío Caótico. La galaxia entera lo verá. Úsala con cuidado: la asamblea querrá votarlo y tardará tres días.',
-      'Each of your systems has Works on its sheet: barracks that make squads cheaper, orbital batteries that guard your fleets, and a monument to one of the four gods that blesses your territory two jumps out. And late in the war, at a level-three shipyard, you can launch mobile fortresses able to carry a Chaotic Void Bomb. The whole galaxy will see it. Use it carefully: the assembly will want to vote on it, and that takes three days.',
+      'En cada sistema tuyo hay Obras: cuarteles, baterías orbitales y un monumento a uno de los cuatro dioses. Y al final de la guerra, en un astillero de nivel tres, podrás botar fortalezas capaces de cargar una Bomba de Vacío Caótico. Úsala con cuidado: la asamblea querrá votarlo, y tardará tres días.',
+      'Each of your systems has Works: barracks, orbital batteries, and a monument to one of the four gods. And late in the war, at a level-three shipyard, you can launch fortresses carrying a Chaotic Void Bomb. Use it carefully: the assembly will want to vote, and that takes three days.',
     ),
   },
   {
@@ -364,8 +364,8 @@ const getSteps = (): Step[] => [
     title: L('Cada palabra cuenta', 'Every word counts'),
     target: 'comms',
     text: L(
-      'Puedes hablar con cualquier caudillo sin proponerle nada: escribe y pulsa Hablar. Te juzgan. Las palabras con sustancia mejoran su actitud; las trivialidades y la insistencia, más de tres veces por turno, la empeoran. Y cuanto más habláis, más hondo es el vínculo y más pesa cada frase, para bien o para mal. Lo mismo vale para tu aliada, para mí también, que los poetas somos de alma frágil, y para los dioses del Templo: si sus palabras les parecen dignas, sube su favor; si les haces perder el tiempo, se enfadan. Y no solo les importan tus actos: cuéntales tu historia, de dónde vienes, qué te mueve; lo recordarán y te preguntarán por ello. Cada pocos turnos, si les apetece, los caudillos te abrirán el intercom por su cuenta: un aviso en el Comunicador te dirá quién te habla.',
-      'You can speak with any warlord without making an offer: type and hit Speak. They judge you. Words of substance improve their attitude; small talk and nagging—more than three times per turn—sour it. The longer you converse, the deeper the bond and the heavier every phrase weighs. The same goes for your ally, the Temple gods (worthy words earn favor; wasting their time angers them)—though not for me, I am immune to your charm. Share your origin and motives; they will remember and ask about them. Every few turns, warlords may hail you on their own.',
+      'Puedes hablar con cualquier caudillo sin proponerle nada: escribe y pulsa Hablar. Te juzgan: las palabras con sustancia mejoran su actitud; las trivialidades la empeoran. Cuéntales tu historia: la recordarán. Vale igual para tu aliada, para los dioses y para mí, que los poetas somos de alma frágil.',
+      'You can talk to any warlord without proposing anything: write and press Talk. They judge you: substance improves their attitude; trivia worsens it. Tell them your story: they will remember. The same goes for your ally, for the gods, and for me, for poets have fragile souls.',
     ),
   },
   {
@@ -382,8 +382,8 @@ const getSteps = (): Step[] => [
     title: L('La moral de Circe', "Circe's morale"),
     target: 'circe-moral',
     text: L(
-      'Arriba en su panel ves su moral y vuestro vínculo. Cuando no juegas tú la batalla, en película o dos contra dos, la dirige ella: con la moral alta, setenta o más, tus unidades luchan con más arrojo, más control de objetivos y mejor liderazgo; con la moral baja, flaquean. Al instante también cuenta. Sube si la consultas en serio, le confías encargos o la animas antes de un asalto; baja con desprecio o tonterías, y se enfría si la ignoras varios turnos. Las victorias la crecen y las derrotas la hunden. Antes de mandarla a pelear, habla con tu hija. Y ella también te buscará: si algo le preocupa o quiere llevar a cabo una misión concreta, te pedirá audiencia tras el turno, y su sigilo parpadeará. Aceptar sus misiones le sube la moral; rechazarlas, se la baja.',
-      'At the top of her panel you see her morale and your bond. When you do not command a battle yourself—in film mode or 2v2—she leads it: at high morale (70+), your units fight harder, hold objectives better, and test steadier Leadership; at low morale, they falter. Her mood right now matters too: consulting her seriously, entrusting missions, or rallying her before an assault boosts morale, while contempt, nonsense, or ignoring her cools it. Victories lift her and defeats crush her. Speak with your daughter before sending her into battle, and heed her when her sigil flashes for an audience.',
+      'En su panel ves su moral. Cuando no juegas tú la batalla, la dirige ella: con la moral alta, tus tropas luchan con más arrojo; con la baja, flaquean. Sube si la consultas en serio o le confías misiones; baja si la desprecias o la ignoras. Y si su sigilo parpadea, te pide audiencia.',
+      'Her panel shows her morale. When you do not play a battle yourself, she leads it: high morale makes your troops bolder; low morale makes them falter. It rises when you consult her seriously or entrust missions; it falls when you scorn or ignore her. If her sigil flashes, she requests an audience.',
     ),
   },
   // 🪶 SUBTUTORIAL: Gustavo Adolfo Bécquer
@@ -533,7 +533,7 @@ const getSteps = (): Step[] => [
 
 const roleOf = (_s: Step): VoiceRole => 'becquer'; // lo narra Gustavo, entero
 const line = (s: Step) => `${s.title}. ${s.text}`;
-const AGIL = { tono: 'agil' };
+const AGIL = { tono: 'agil', rate: 1.3 }; // voz al tope de ElevenLabs y, encima, un 30 % más rápida al sonar
 const say = (s: Step) => speak(line(s), roleOf(s), AGIL);
 
 // los sellos del dossier: el secreto mejor guardado de la galaxia, pegado en todas las farolas
@@ -674,8 +674,8 @@ export default function TurboTutorial({ ui, onClose, nav, onThrone }: { ui: Turb
       );
     }
     timers.push(setTimeout(() => say(step), 60));
-    // el audio de los dos pasos siguientes se pide ya: al llegar, suena sin esperar
-    steps.slice(i + 1, i + 3).forEach((x) => prefetch(line(x), roleOf(x), AGIL));
+    // el audio de los tres pasos siguientes se pide ya: al llegar, suena sin esperar
+    steps.slice(i + 1, i + 4).forEach((x) => prefetch(line(x), roleOf(x), AGIL));
     return () => timers.forEach(clearTimeout);
   }, [i, auto]);
   // avance automático: cuando la voz termina (o, sin voz, tras el tiempo de lectura)
