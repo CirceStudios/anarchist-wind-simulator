@@ -3,7 +3,8 @@
 // · EL COGITADOR, la comisaria, dirige al Imperio (el ejército rival del escenario).
 // Se hablan y se maldicen por el canal de vox, aprenden entre películas y cada batalla queda en el registro
 // (con su grabación: se puede volver a ver sin llamar a DeepSeek).
-import type { Formato, Lista } from '../data/catalogo/listas';
+import { destacamento, type Formato, type Lista } from '../data/catalogo/listas';
+import { CATALOGO } from '../data/catalogo/catalogo';
 import { L } from '../i18n';
 import { formarLista, resumenLista } from './formarEjercito';
 import { battle } from './battle';
@@ -76,7 +77,7 @@ export interface FilmRecord {
   verdict: Record<Voice, string>;
   vox: VoxLine[]; // lo mejor del duelo
   saved?: SavedGame; // grabación para volver a verla
-  armies?: Partial<Record<Voice, { name: string; resumen: string; why?: string }>>; // listas que formaron (creador de ejércitos)
+  armies?: Partial<Record<Voice, { name: string; resumen: string; why?: string; fichas?: string[]; dets?: string[] }>>; // listas que formaron (creador de ejércitos)
   grudges?: Partial<Record<Voice, string>>; // lo que cada una le echará en cara a la otra en la próxima
 }
 export interface FilmDB {
@@ -319,8 +320,9 @@ export async function learnFilm(g: Game, mem: BattleMemory, vox: VoxLine[], save
     saved,
   };
   const armies: FilmRecord['armies'] = {};
-  if (g.cfg.listaP) armies.circe = { name: g.cfg.listaP.name, resumen: resumenLista(g.cfg.listaP), why: g.cfg.listaP.why };
-  if (g.cfg.listaE) armies.cogitador = { name: g.cfg.listaE.name, resumen: resumenLista(g.cfg.listaE), why: g.cfg.listaE.why };
+  const ids = (l: Lista) => ({ fichas: [...new Set(l.units.map((u) => u.ficha))], dets: [...l.detachments] });
+  if (g.cfg.listaP) armies.circe = { name: g.cfg.listaP.name, resumen: resumenLista(g.cfg.listaP), why: g.cfg.listaP.why, ...ids(g.cfg.listaP) };
+  if (g.cfg.listaE) armies.cogitador = { name: g.cfg.listaE.name, resumen: resumenLista(g.cfg.listaE), why: g.cfg.listaE.why, ...ids(g.cfg.listaE) };
   if (armies.circe || armies.cogitador) rec.armies = armies;
   try {
     const learnSys = L(
@@ -430,6 +432,51 @@ export async function formarRival(map: string, persona: string, tuLista?: Lista,
       formato,
     )
   ).lista;
+}
+
+/** 📊 Qué fichas y destacamentos ganan más entre las películas con listas del creador. Las películas antiguas no
+ *  guardaban los ids: se leen del resumen de texto (nombres del catálogo, del más largo al más corto). */
+export function estadisticaListas(films: FilmRecord[]) {
+  const nombres = Object.values(CATALOGO).sort((a, b) => b.name.length - a.name.length);
+  const deResumen = (r: string) => {
+    const [dets, rest = ''] = r.split(' · ');
+    let t = rest;
+    const fichas: string[] = [];
+    for (const f of nombres)
+      if (t.includes(f.name)) {
+        fichas.push(f.id);
+        t = t.split(f.name).join('');
+      }
+    return { fichas, dets: dets.split(' + ').map((x) => x.trim()) };
+  };
+  const fichas: Record<string, { j: number; g: number }> = {};
+  const dets: Record<string, { j: number; g: number }> = {};
+  let n = 0;
+  for (const f of films) {
+    if (!f.armies) continue;
+    n++;
+    for (const v of ['circe', 'cogitador'] as Voice[]) {
+      const a = f.armies[v];
+      if (!a) continue;
+      const won = f.winner === v;
+      const x = a.fichas ? { fichas: a.fichas, dets: (a.dets ?? []).map((d) => destacamento(v === 'circe' ? 'csm' : 'sm', d)?.name ?? d) } : deResumen(a.resumen);
+      for (const id of x.fichas) {
+        const s = (fichas[id] ??= { j: 0, g: 0 });
+        s.j++;
+        if (won) s.g++;
+      }
+      for (const d of x.dets) {
+        const s = (dets[d] ??= { j: 0, g: 0 });
+        s.j++;
+        if (won) s.g++;
+      }
+    }
+  }
+  const rank = (o: Record<string, { j: number; g: number }>, name: (k: string) => string) =>
+    Object.entries(o)
+      .map(([k, v]) => ({ k, name: name(k), ...v, pct: v.g / v.j }))
+      .sort((a, b) => b.pct - a.pct || b.j - a.j);
+  return { peliculas: n, fichas: rank(fichas, (k) => CATALOGO[k]?.name ?? k), destacamentos: rank(dets, (k) => k) };
 }
 
 export { NAME as VOICE_NAME };

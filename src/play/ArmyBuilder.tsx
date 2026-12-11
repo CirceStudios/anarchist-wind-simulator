@@ -2,13 +2,15 @@
 // Marines para el Cogitador). Lee el catálogo de 11ª y valida en vivo con las reglas de la fase B.
 import { fotoFicha } from './fotoAlias';
 import { useFoto } from './Foto';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CATALOGO, costeUnidad, cuantas, equipar, etiquetaES, FACCION_NOMBRE, fichasDe } from '../data/catalogo/catalogo';
 import { DESTACAMENTOS, destacamento, dpLista, FORMATOS, mejoras, puedeLlevar, puntosLista, validarLista, type Formato, type Lista, type UnidadLista } from '../data/catalogo/listas';
 import type { Eleccion, Faccion, Ficha, Rol } from '../data/catalogo/tipos';
-import { L } from '../i18n';
+import { getLang, L } from '../i18n';
 import { MINI_PHOTOS } from '../tutorial/TutorialBoard';
 import { borrarLista, cargarListas, desdeBase, duplicarLista, guardarLista, listaVacia } from './listasGuardadas';
+import { listaATexto, textoALista } from './listaTexto';
+import type { ResultadoSim } from './sim/simular';
 
 const ROL: Record<Rol, string> = {
   get character() { return L('Personajes', 'Characters'); },
@@ -199,6 +201,98 @@ function Equipo({ f, u, set }: { f: Ficha; u: UnidadLista; set: (picks: Eleccion
   );
 }
 
+/** 📋 Exportar la lista como texto (con su código) o importar una compartida. */
+function TextoLista({ l, modo, onImport, onClose }: { l: Lista; modo: 'export' | 'import'; onImport: (n: Lista, avisos: string[]) => void; onClose: () => void }) {
+  const [txt, setTxt] = useState(modo === 'export' ? listaATexto(l) : '');
+  const [msg, setMsg] = useState('');
+  return (
+    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
+      <div className="flex max-h-[85vh] w-full max-w-2xl flex-col gap-2 rounded-xl border border-red-900/60 bg-[#120809] p-4" onClick={(e) => e.stopPropagation()}>
+        <div className="font-display text-lg font-bold uppercase tracking-wider text-red-300">{modo === 'export' ? L('📋 Exportar lista', '📋 Export list') : L('📥 Importar lista', '📥 Import list')}</div>
+        <div className="text-xs text-slate-400">
+          {modo === 'export'
+            ? L('Cópialo y compártelo. La última línea (AW1:…) es el código exacto: con ella se importa la lista tal cual, con su equipo.', 'Copy and share it. The last line (AW1:…) is the exact code: it imports the list as is, wargear included.')
+            : L('Pega una lista exportada (con su línea AW1:…) o escribe una a mano, una unidad por línea: «Legionaries (10)».', 'Paste an exported list (with its AW1:… line) or write one by hand, one unit per line: "Legionaries (10)".')}
+        </div>
+        <textarea value={txt} onChange={(e) => setTxt(e.target.value)} readOnly={modo === 'export'} className="min-h-[18rem] flex-1 rounded border border-white/15 bg-black p-2 font-mono text-xs text-slate-200" />
+        {msg && <div className="text-sm text-amber-300">{msg}</div>}
+        <div className="flex justify-end gap-2">
+          {modo === 'export' ? (
+            <button className={btn} onClick={() => void navigator.clipboard?.writeText(txt).then(() => setMsg(L('✔ Copiada al portapapeles.', '✔ Copied to clipboard.')), () => setMsg(L('No pude copiarla: selecciónala y cópiala a mano.', 'Could not copy: select and copy it by hand.')))}>
+              {L('Copiar', 'Copy')}
+            </button>
+          ) : (
+            <button
+              className="rounded-lg bg-red-600 px-4 py-1 font-bold text-white hover:bg-red-500"
+              onClick={() => {
+                const r = textoALista(txt);
+                if (r.error || !r.lista) return setMsg(r.error ?? '');
+                onImport(r.lista, r.avisos ?? []);
+              }}
+            >
+              {L('Importar', 'Import')}
+            </button>
+          )}
+          <button className={btn} onClick={onClose}>
+            {L('Cerrar', 'Close')}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** ⚔ Prueba rápida: la lista contra la base del rival (Cogitador o Circe), motor contra motor, en un Web Worker. */
+function PruebaLista({ l, onClose }: { l: Lista; onClose: () => void }) {
+  const N = l.format === 3000 ? 2 : l.format === 2000 ? 3 : 5;
+  const [res, setRes] = useState<ResultadoSim[]>([]);
+  const [done, setDone] = useState(false);
+  const [err, setErr] = useState('');
+  useEffect(() => {
+    const w = new Worker(new URL('./sim/simLista.worker.ts', import.meta.url), { type: 'module' });
+    w.onmessage = (ev: MessageEvent<{ r?: ResultadoSim; done?: boolean }>) => {
+      if (ev.data.r) setRes((x) => [...x, ev.data.r!]);
+      if (ev.data.done) setDone(true);
+    };
+    w.onerror = (e) => setErr(String(e.message ?? e));
+    w.postMessage({ lista: l, n: N, lang: getLang() });
+    return () => w.terminate();
+  }, [l, N]);
+  const mio = l.faction === 'csm' ? 'P' : 'E';
+  const gan = res.filter((r) => r.ganador === mio).length;
+  const perd = res.filter((r) => r.ganador && r.ganador !== mio).length;
+  const rival = l.faction === 'csm' ? L('la lista base del Cogitador', "the Cogitator's base list") : L('tu Anarchist Wind (la de Circe)', "your Anarchist Wind (Circe's)");
+  return (
+    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
+      <div className="w-full max-w-xl space-y-2 rounded-xl border border-red-900/60 bg-[#120809] p-4" onClick={(e) => e.stopPropagation()}>
+        <div className="font-display text-lg font-bold uppercase tracking-wider text-red-300">{L('⚔ Comprobar la lista', '⚔ Test the list')}</div>
+        <div className="text-sm text-slate-300">
+          {L(`${N} partidas de ${l.format} puntos contra ${rival}, motor contra motor (sin DeepSeek). Orientativo: el motor juega peor que una persona.`, `${N} games at ${l.format} points against ${rival}, engine vs engine (no DeepSeek). A rough guide: the engine plays worse than a person.`)}
+        </div>
+        <div className="space-y-1 font-mono text-xs">
+          {res.map((r, i) => (
+            <div key={i} className={r.err ? 'text-amber-300' : r.ganador === mio ? 'text-emerald-300' : r.ganador ? 'text-red-300' : 'text-slate-300'}>
+              {i + 1}. {r.err ? `⚠ ${r.err}` : `${r.ganador === mio ? L('Victoria', 'Win') : r.ganador ? L('Derrota', 'Loss') : L('Empate', 'Draw')} ${mio === 'P' ? `${r.vp.P}–${r.vp.E}` : `${r.vp.E}–${r.vp.P}`} · ${L('ronda', 'round')} ${r.ronda} · ${r.motivo}`}
+            </div>
+          ))}
+          {!done && !err && <div className="animate-pulse text-slate-400">{L(`Jugando la partida ${res.length + 1} de ${N}…`, `Playing game ${res.length + 1} of ${N}…`)}</div>}
+          {err && <div className="text-amber-300">⚠ {err}</div>}
+        </div>
+        {done && (
+          <div className="font-display text-base font-bold text-red-200">
+            {L(`Resultado: ${gan} victoria(s), ${perd} derrota(s), ${res.length - gan - perd} empate(s).`, `Result: ${gan} win(s), ${perd} loss(es), ${res.length - gan - perd} draw(s).`)}
+          </div>
+        )}
+        <div className="flex justify-end">
+          <button className={btn} onClick={onClose}>
+            {L('Cerrar', 'Close')}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function ArmyBuilder({ initial, onClose }: { initial?: Lista; onClose: (saved?: Lista) => void }) {
   const [lists, setLists] = useState<Lista[]>(cargarListas);
   const [l, setL] = useState<Lista>(() => initial ?? lists[0] ?? listaVacia('csm'));
@@ -206,6 +300,9 @@ export function ArmyBuilder({ initial, onClose }: { initial?: Lista; onClose: (s
   const [view, setView] = useState<string | null>(null);
   const [viewUid, setViewUid] = useState<string | null>(null);
   const [filtro, setFiltro] = useState('');
+  const [texto, setTexto] = useState<'export' | 'import' | null>(null);
+  const [prueba, setPrueba] = useState(false);
+  const [aviso, setAviso] = useState('');
 
   const upd = (n: Lista) => {
     setL(n);
@@ -249,6 +346,20 @@ export function ArmyBuilder({ initial, onClose }: { initial?: Lista; onClose: (s
 
   return (
     <div className="fixed inset-0 z-[80] flex flex-col bg-[#0d0607] text-slate-100">
+      {texto && (
+        <TextoLista
+          l={l}
+          modo={texto}
+          onClose={() => setTexto(null)}
+          onImport={(n, avisos) => {
+            setTexto(null);
+            open(n);
+            setDirty(true);
+            setAviso(avisos.join(' '));
+          }}
+        />
+      )}
+      {prueba && <PruebaLista l={l} onClose={() => setPrueba(false)} />}
       {/* cabecera */}
       <div className="flex flex-wrap items-center gap-3 border-b border-red-900/50 bg-black/60 px-4 py-2">
         <div className="font-display text-xl font-bold uppercase tracking-wider text-red-400">{L('🛠 Creador de ejércitos', '🛠 Army Builder')}</div>
@@ -260,6 +371,9 @@ export function ArmyBuilder({ initial, onClose }: { initial?: Lista; onClose: (s
             </button>
           ))}
         </div>
+        <button className={btn} onClick={() => setPrueba(true)} disabled={!l.units.length || errores.length > 0} title={errores.length ? L('Arregla antes los problemas de la lista', 'Fix the list issues first') : L('Unas partidas rápidas motor contra motor con esta lista', 'A few quick engine-vs-engine games with this list')}>
+          {l.faction === 'csm' ? L('⚔ Comprobar contra el Cogitador', '⚔ Test vs the Cogitator') : L('⚔ Comprobar contra Circe', '⚔ Test vs Circe')}
+        </button>
         <button onClick={save} disabled={!dirty} className="rounded-lg bg-red-600 px-4 py-1.5 font-bold text-white hover:bg-red-500 disabled:opacity-40">
           {L('💾 Guardar', '💾 Save')}
         </button>
@@ -331,6 +445,15 @@ export function ArmyBuilder({ initial, onClose }: { initial?: Lista; onClose: (s
               <button className={btn} onClick={() => open(desdeBase('cogitador'))} title={L('Copia de la lista base del Cogitador', "Copy of the Cogitator's base list")}>
                 {L('Copiar la del Cogitador', "Copy Cogitator's")}
               </button>
+              <button className={btn} onClick={() => setTexto('export')} disabled={!l.units.length} title={L('La lista como texto para compartirla', 'The list as text to share')}>
+                {L('📋 Exportar', '📋 Export')}
+              </button>
+              <button className={btn} onClick={() => setTexto('import')} title={L('Pegar una lista compartida', 'Paste a shared list')}>
+                {L('📥 Importar', '📥 Import')}
+              </button>
+            </div>
+            {aviso && <div className="mt-1 text-[11px] text-amber-300">{aviso}</div>}
+            <div className="hidden">
             </div>
           </div>
           <div className="p-2 pb-1">

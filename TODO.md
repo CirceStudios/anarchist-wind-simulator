@@ -106,9 +106,11 @@ Pendientes que salieron en la fase C:
 Pendientes que salieron en la fase D:
 - [ ] Las unidades reutilizadas de tu ejército conservan sus reglas fijas del simulador aunque la lista no lleve la
       mejora (p. ej. Mark of the Hound del Master of Executions): atarlas a la mejora elegida en la lista.
-- [ ] Opción «que la forme DeepSeek» para el rival (fase E).
-- [ ] Exportar/importar listas como texto para compartirlas.
-- [ ] Botón de «comprobar contra el Cogitador» (simulación rápida motor contra motor con la lista).
+- [x] Opción «que la forme DeepSeek» para el rival (fase E): ya estaba (`formarRival`, «Que forme su lista» en la partida libre).
+- [x] Exportar/importar listas como texto para compartirlas (2026-12-12, `listaTexto.ts`): texto legible con una línea AW1:…
+      con la lista exacta; también se importa un texto escrito a mano, una unidad por línea.
+- [x] Botón de «comprobar contra el Cogitador» (2026-12-12): 5/3/2 partidas motor contra motor según el formato, en un
+      Web Worker (`sim/`) para no tocar el motor global; con una lista de Marines, contra la de Circe.
 
 ### Fase E · DeepSeek forma su ejército (hecha, 2026-12-08 · `src/play/formarEjercito.ts`)
 - [x] Antes de cada película, Circe (Caos) y el Cogitador (Marines) forman su lista de 1000 pts con el catálogo, sin
@@ -126,7 +128,8 @@ Pendientes que salieron en la fase D:
 - [x] Probado con DeepSeek de verdad: responde en ~3 s por lista; con la segunda pasada se quedan en 990-1000 pts.
 
 Pendientes que salieron en la fase E (la Cruzada sigue con el ejército real, decidido el 2026-12-08):
-- [ ] Estadística de listas: qué fichas y destacamentos ganan más entre películas (panel en el registro).
+- [x] Estadística de listas: qué fichas y destacamentos ganan más entre películas (2026-12-12, «📊 Qué listas ganan» en
+      el registro de batallas; las películas nuevas guardan los ids y las viejas se leen del resumen).
 - [ ] El proxy corta a los 30 s: si alguna vez tarda más, subir el límite solo para la pregunta de formación.
 
 

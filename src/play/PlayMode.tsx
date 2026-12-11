@@ -12,7 +12,7 @@ import { ANARCHIST_WIND_PROFILE, ArmyTutorialProfile, clearTourLessonCache } fro
 import TutorialArmyBriefing from './TutorialArmyBriefing';
 import TutorialSetup from './TutorialSetup';
 import FilmPanel from './FilmPanel';
-import { decideFilm, filmPersona, FilmRecord, forgetFilms, formarEjercitos, formarRival, getCircePersona, getCogitadorFilmPersona, learnFilm, loadFilms, VoxLine } from './film';
+import { decideFilm, estadisticaListas, filmPersona, FilmRecord, forgetFilms, formarEjercitos, formarRival, getCircePersona, getCogitadorFilmPersona, learnFilm, loadFilms, VoxLine } from './film';
 
 /** 'si' = contra el Cogitador con DeepSeek, él forma su propio ejército al empezar. */
 export const RIVAL_FORMA_KEY = 'aw-rival-forma';
@@ -2529,6 +2529,7 @@ function FilmCard({
               <span className="text-red-300">Circe {cw}</span> · <span className="text-fuchsia-200">{kw} {L('Cogitador', 'Cogitator')}</span> · {fs.length - cw - kw} {L('empates', 'draws')}
             </span>
           </div>
+          <EstadisticaListas fs={fs} />
           {[...fs].reverse().map((f, i) => (
             <div key={i} className="border-t border-white/5 py-1.5 text-xs">
               <div className="flex items-center gap-2">
@@ -3006,6 +3007,46 @@ function MarksLegend({ list, g }: { list: Mi.MissionMark[]; g: Game }) {
               </div>
             </div>
           ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** 📊 Qué listas ganan: fichas y destacamentos de las películas con ejércitos del creador (mínimo 2 partidas). */
+function EstadisticaListas({ fs }: { fs: FilmRecord[] }) {
+  const [abierta, setAbierta] = useState(false);
+  const st = useMemo(() => estadisticaListas(fs), [fs]);
+  if (!st.peliculas) return null;
+  const fila = (x: { k: string; name: string; j: number; g: number; pct: number }) => (
+    <div key={x.k} className="flex items-center gap-2">
+      <span className="w-48 truncate text-slate-300" title={x.name}>
+        {x.name}
+      </span>
+      <div className="h-1.5 flex-1 overflow-hidden rounded bg-white/10">
+        <div className="h-full bg-gradient-to-r from-red-800 to-red-400" style={{ width: `${Math.round(x.pct * 100)}%` }} />
+      </div>
+      <span className="w-20 text-right font-mono text-slate-400">
+        {Math.round(x.pct * 100)}% · {x.g}/{x.j}
+      </span>
+    </div>
+  );
+  const fichas = st.fichas.filter((x) => x.j >= 2);
+  return (
+    <div className="mb-1 rounded-lg border border-white/10 bg-black/20 p-1.5 text-xs">
+      <button onClick={() => setAbierta(!abierta)} className="w-full text-left font-bold uppercase tracking-wider text-slate-300 hover:text-white">
+        {abierta ? '▾' : '▸'} {L(`📊 Qué listas ganan (${st.peliculas} películas con listas propias)`, `📊 Which lists win (${st.peliculas} films with custom lists)`)}
+      </button>
+      {abierta && (
+        <div className="mt-1 space-y-2">
+          <div className="space-y-0.5">
+            <div className="text-[10px] uppercase tracking-widest text-slate-500">{L('Destacamentos', 'Detachments')}</div>
+            {st.destacamentos.map(fila)}
+          </div>
+          <div className="space-y-0.5">
+            <div className="text-[10px] uppercase tracking-widest text-slate-500">{L('Fichas (al menos 2 partidas)', 'Datasheets (2+ games)')}</div>
+            {fichas.length ? fichas.map(fila) : <div className="text-slate-500">{L('Aún pocas partidas por ficha.', 'Too few games per datasheet yet.')}</div>}
+          </div>
         </div>
       )}
     </div>
