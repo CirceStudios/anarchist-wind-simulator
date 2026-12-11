@@ -45,7 +45,7 @@ export function iniciarPlan(g: GState, resource: RecursoGobierno, option: Opcion
   const blocked = buildBlock(g, option.sys, body, option.kind, option.slot, true);
   if (blocked || !(INST[option.kind].out(body, 1)[resource] ?? 0)) return blocked ?? L('Esta obra no produce el recurso.', 'This project does not produce the resource.');
   const before = queueOf(g).length;
-  const message = build(option.sys, option.body, option.kind, option.slot);
+  const message = build(option.sys, option.body, option.kind, option.slot, false);
   if (queueOf(g).length === before) return message ?? L('No se pudo encargar la obra.', 'Could not order construction.');
   ext(g).planGobierno = { resource, kind: option.kind, total, completed: 0, job: queueOf(g).at(-1)!.id, status: 'activo', detail: message ?? undefined };
   save();
@@ -62,11 +62,11 @@ export function detenerPlan(g: GState) {
 
 export function completarObrasGobierno(g: GState, done: Job[]) {
   const plan = planGobierno(g);
-  if (!plan || plan.status !== 'activo' || !plan.job || !done.some((j) => j.id === plan.job)) return;
+  if (!plan || !['activo', 'detenido'].includes(plan.status) || !plan.job || !done.some((j) => j.id === plan.job)) return;
   plan.completed++;
   plan.job = undefined;
   plan.detail = undefined;
-  if (plan.completed >= plan.total) plan.status = 'terminado';
+  if (plan.status === 'activo' && plan.completed >= plan.total) plan.status = 'terminado';
 }
 
 export function gobiernoTurn(g: GState): string[] {
@@ -83,7 +83,7 @@ export function gobiernoTurn(g: GState): string[] {
       plan.detail = L('No hay una obra viable con materiales y nave disponibles. Revisa el plan.', 'No project is feasible with available materials and construction ships. Review the plan.');
     } else {
       const before = queueOf(g).length;
-      const message = build(option.sys, option.body, option.kind, option.slot);
+      const message = build(option.sys, option.body, option.kind, option.slot, false);
       if (queueOf(g).length > before) {
         plan.job = queueOf(g).at(-1)!.id;
         plan.detail = message ?? undefined;

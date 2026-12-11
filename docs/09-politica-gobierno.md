@@ -32,9 +32,13 @@ sueldos, mantenimiento y ejércitos.
   decisiones del imperio.
 - **Sala de Circe**: al abrir su panel, el Rey puede escribir un objetivo y consultar a Circe; la Cogitadora muestra
   sus avisos. Para oro, diamantes, agua, alimentos, ceramita y adamantium se ofrecen obras viables en sistemas
-  propios sondeados. Al aceptar una opción se encarga esa única obra, con las reglas habituales de materiales y
-  construcción; modificar la orden permite pedir otras opciones. Los demás objetivos solo se conversan: todavía no
-  existe una automatización general ni delegaciones rivales en esta sala.
+  propios sondeados. Se elige la primera y se autoriza un máximo de una a cinco obras; Circe encarga las siguientes
+  una por una cuando termina la anterior, seleccionando entre las viables en ese momento. Sus costes y ubicaciones
+  pueden variar. El plan se bloquea si no hay obra viable con materiales y nave disponibles o si se cancela la obra
+  en curso. Detenerlo impide nuevas órdenes, pero no cancela ni reembolsa la obra ya encargada. El plan se guarda en
+  la campaña; los demás objetivos solo se conversan, no existe todavía una automatización general.
+- Las delegaciones rivales aparecen tras establecer contacto; «Recibir» abre su canal diplomático existente, con sus
+  conversaciones, propuestas y condiciones habituales. La sala no crea tratados ni contactos automáticamente.
 
 ## 9.6 Posibles actualizaciones
 
