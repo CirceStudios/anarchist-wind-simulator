@@ -150,7 +150,7 @@ const ELEVEN: Record<Role, { id: string; speed?: number; stability?: number; sty
   vhorska: { id: 'z9fAnlkpzviPz146aGWa', speed: 0.88, stability: 0.35, style: 0.65 }, // Glinda: la Señora de la Pira
   morvax: { id: 'CYw3kZ02Hs0563khs1Fj', speed: 0.95, stability: 0.3, style: 0.7 }, // Dave: ronco, burlón
   capitan: { id: 'pNInz6obpgDQGcFmaJgB', speed: 1.08, stability: 0.35, style: 0.6 }, // Adam: capitán de tu flota, grave y urgente
-  becquer: { id: 'EXAVITQu4vr4xnSDxMaL', speed: 1.0, stability: 0.4, style: 0.5 }, // Sarah, solo de respaldo: la Dama habla con la voz original de la Cogitadora (voces-elegidas.json)
+  becquer: { id: 'EXAVITQu4vr4xnSDxMaL', speed: 1.0, stability: 0.4, style: 0.5 }, // Sarah, solo de respaldo: la Dama habla con la muestra 3 de la Cogitadora original (la de Circe; voces-elegidas.json)
 };
 
 const CACHE_DIR = join(process.cwd(), '.voz-cache');

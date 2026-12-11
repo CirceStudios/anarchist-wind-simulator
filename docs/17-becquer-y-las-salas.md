@@ -4,7 +4,7 @@
 > despertó una mujer, **la Dama del Recuerdo**, con todos sus recuerdos y sus versos. Habla de sí misma en femenino,
 > y Circe la ve como a una madre: el hilo `amor`
 > mide ese apego filial; `confeso` es el día en que la llama «madre» y `corresponde`, que la acoge como hija. El código conserva el nombre `becquer` (módulo, panel, alma y papel de voz).
-> Su voz es la diseñada original de la Cogitadora (es 1 / en 3, `scripts/voces-elegidas.json`); si falla, Sarah en
+> Su voz es la muestra 3 de la Cogitadora original, la misma que Circe (`scripts/voces-elegidas.json`); si falla, Sarah en
 > ElevenLabs y Lucia/Amy en Polly. Retrato: `public/retratos/dama-recuerdo.jpg` (mientras no exista, la pluma 🪶).
 > En el Reino del Olvido venera a la Dama (de la Muerte), que la quiere como a una hija poeta y es, por tanto, la abuela de Circe.
 
