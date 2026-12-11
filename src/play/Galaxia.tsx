@@ -35,8 +35,10 @@ import BecquerPanel from './BecquerPanel';
 import { becquerTurno } from './galaxia/becquer';
 import SalaGobierno from './SalaGobierno';
 import VistaRapida from './VistaRapida';
-import Palacio, { type Estancia } from './Palacio';
+import Palacio, { ESTANCIAS, type Estancia } from './Palacio';
 import Prologo from './Prologo';
+import { marcaHablado } from './galaxia/cuento';
+import type { Quien } from './alma/red';
 import { AGENDA, calmCost, calmRebel, crushRebel, pol, REBEL_AT, REBEL_MAX, writeAssembly } from './galaxia/politica';
 import { barr, barrBlock, barrQueueMax, gu, legionArmy, legionById, SQUAD_TURNS, moveBarr, trainSquad } from './galaxia/guerra';
 import GuerraPanel from './GuerraPanel';
@@ -3672,6 +3674,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
   const [prologo, setPrologo] = useState<null | 'nueva' | 'recuerdo'>(null); // 📖 el prólogo del cuento (cruzada nueva) o su recuerdo
   const [cuartel, setCuartel] = useState(false); // 🜏 el Cuartel de la Legión: Circe en su estancia
   const [sala0, setSala0] = useState<'charla' | 'banquete' | 'jardin' | 'aposentos' | 'duelo'>('charla');
+  const [pick0, setPick0] = useState<Quien | undefined>(); // 🛎 el huésped que el Rey lleva a la sala
   const [guerra, setGuerra] = useState(false);
   const [intel, setIntel] = useState(false);
   useEffect(() => {
@@ -4013,7 +4016,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
       {comms && <ComunicadorPanel g={g} initialFac={delegation} onClose={() => (setComms(false), setDelegation(undefined))} onNotes={(n) => setNotes(n)} />}
       {guerra && <GuerraPanel g={g} onClose={() => setGuerra(false)} onSys={(id) => (setFleet(null), setSys(id))} onFleet={(id) => (setGuerra(false), setSys(null), setFleet(id))} />}
       {gobierno && <GobiernoPanel g={g} onClose={() => setGobierno(false)} onSys={(id) => (setFleet(null), setSys(id))} />}
-      {becquer && <BecquerPanel g={g} tab0={sala0} onClose={() => (setBecquer(false), setSala0('charla'))} onNotes={(n) => setNotes((x) => [...x, ...n])} />}
+      {becquer && <BecquerPanel g={g} tab0={sala0} pick0={pick0} onClose={() => (setBecquer(false), setSala0('charla'), setPick0(undefined))} onNotes={(n) => setNotes((x) => [...x, ...n])} />}
       {intel && <InteligenciaPanel g={g} onClose={() => setIntel(false)} onSys={(id) => (setIntel(false), setFleet(null), setSys(id))} />}
       {empireo && <EmpireoPanel g={g} focus={techFocus} onClose={() => (setEmpireo(false), setTechFocus(undefined))} onNotes={(n) => setNotes(n)} />}
       {intro && <IntroCruzada onDone={() => (setIntro(false), sfx.sceneMusic('entropy'))} />}
@@ -4022,9 +4025,18 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
       {palacio && !turbo && (
         <Palacio
           g={g}
+          noche={notes}
           onPrologo={() => setPrologo('recuerdo')}
           onMesa={() => setPalacio(false)}
+          onSala={(k, q) => {
+            marcaHablado(g, L('el palacio, con un huésped', 'the palace, with a guest'));
+            setPick0(q);
+            setSala0(k);
+            setBecquer(true);
+          }}
           onGo={(k: Estancia) => {
+            // 📖 entrar donde hay alguien cuenta como parlamentar (la Sala de Inteligencia, no: son informes)
+            if (k !== 'inteligencia') marcaHablado(g, ESTANCIAS.find((e) => e.k === k)?.name() ?? k);
             if (k === 'trono') setTrono(true);
             else if (k === 'cuartel') setCuartel(true);
             else if (k === 'gabinete') setCogOpen(true);
@@ -4231,6 +4243,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                   } finally {
                     await new Promise((r) => setTimeout(r, Math.max(0, 1500 - (Date.now() - t0))));
                     setDelib(null);
+                    if (!turbo) setPalacio(true); // 📖 amanece otra jornada: se vuelve a palacio
                   }
                 })();
               }}

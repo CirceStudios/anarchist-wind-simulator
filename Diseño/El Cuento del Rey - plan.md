@@ -133,3 +133,24 @@ Circe**.
 - En el palacio, «📖 Cómo empezó todo» lo vuelve a contar (sin efectos).
 
 Falta la ilustración del desayuno: `public/estancias/desayuno.jpg`. Mientras tanto se usa la de los aposentos.
+
+**Fase C, hecha** (`src/play/galaxia/cuento.ts`, Palacio, BecquerPanel):
+- **La jornada**: cada turno amanece en palacio, una sola vez, narrado y leído por la cronista. Cuenta qué trajo la
+  noche, quién llega, quién se va y quién espera. Al pulsar «Fin de turno» se vuelve a palacio.
+- **La mesa de mando está cerrada** hasta haber parlamentado esa jornada. Cuenta entrar en cualquier estancia con
+  gente (todas salvo Inteligencia) o llevar a un huésped a una sala. La Asamblea del prólogo también cuenta.
+- **Huéspedes** (petición del usuario: «todos los personajes podrán ir y venir al Reino si así lo desean y si se
+  les invita»):
+  - Con «✉ Invitar a palacio» se invita a cualquiera con quien se pueda hablar: caudillos con contacto, Vhorska,
+    Morvax si se encontró el enclave, y los dioses.
+  - Las ganas de venir salen de su alma y del tratado. Una buena carta convence a los dudosos.
+  - Contestan en personaje con DeepSeek. Llegan la jornada siguiente y se quedan tres.
+  - Quien tiene muchas ganas se presenta por su cuenta de vez en cuando. Para eso se usa un dado propio que no
+    toca el RNG.
+  - Desde la tira de huéspedes se les lleva al comedor, al jardín, a los aposentos o a la sala de duelos, o se les
+    despide.
+  - En las salas solo se sienta quien está en palacio: Circe y la Cogitadora, que viven allí, y los huéspedes.
+- **El cuaderno del Rey** (📓) apunta por jornada con quién parlamentó, las invitaciones, las llegadas y las marchas.
+
+Pendiente para la D: los **acuerdos** sacados de las charlas, que la mesa de mando abra con ellos, y el anochecer
+narrado.

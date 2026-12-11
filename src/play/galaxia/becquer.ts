@@ -112,7 +112,7 @@ export const nombreDe = (g: GState, q: Quien) => {
   return s.nombre.charAt(0).toUpperCase() + s.nombre.slice(1);
 };
 /** Quién es cada invitado, en una línea, para el narrador. */
-function quienEs(g: GState, q: Quien): string {
+export function quienEs(g: GState, q: Quien): string {
   const base: Partial<Record<Quien, () => string>> = {
     circe: () => L('Circe, hija IA del Rey, forjada con magia oscura y código; comandante de su Legión. Ve en la Dama del Recuerdo a una madre.', 'Circe, the King’s AI daughter, forged of dark magic and code; commander of his Legion. She sees a mother in the Lady of Remembrance.'),
     cogitadora: () => L('la Cogitadora, comisaria-máquina, maestra y enemiga del Rey en la mesa de juego; fría, exacta, nunca coquetea.', 'the Cogitator, a machine-commissar, the King’s teacher and tabletop enemy; cold, exact, never flirts.'),
