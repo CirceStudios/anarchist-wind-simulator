@@ -37,8 +37,10 @@ Además se añadió la **rendición** para el jugador, el rival y el modo pelíc
   todo el pueblo», «Filtrado por el sindicato de carteros», «Secreto de Estado (no hay Estado)»…) y una Ⓐ de fondo.
   Lo narra entero Gustavo Adolfo Bécquer, con su voz y su retrato: se presenta nada más empezar y habla en primera
   persona de su rincón; a la Cogitadora la presenta él, y la cinemática del Trono también la dice él. Para
-  que sea ágil, la voz va con el tono `agil` (más rápida), el audio de los dos pasos siguientes se precarga
-  (`prefetch`) y el automático avanza en cuanto termina de hablar.
+  que sea ágil, la voz va con el tono `agil` (velocidad 1,2, el tope de ElevenLabs) y además suena un 30 % más
+  rápida en el navegador (`rate`, sin cambiar el tono); el audio de los tres pasos siguientes se precarga
+  (`prefetch`), el automático avanza en cuanto termina de hablar y los textos largos se condensaron (~15.500
+  caracteres en total). La voz de Bécquer se rehízo más profunda: bajo-barítono de orador, como el discurso de la intro.
   Hoy son 57 pasos, con dos subtutoriales:
   - **Bécquer** (7 pasos): abrirlo, Charlar, Encargar, el cofre, el Banquete, el Jardín y los Aposentos (presencia de
     Gustavo) y los Duelos. En automático pulsa cada pestaña (`data-tour="bq-…"`).

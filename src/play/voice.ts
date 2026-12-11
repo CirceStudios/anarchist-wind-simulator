@@ -91,7 +91,7 @@ export function prefetch(raw: string, role: VoiceRole, viva?: Viva) {
   if (text.length >= 2) void fetchAudio(text, role, viva);
 }
 
-const queue: { text: string; role: VoiceRole; audio: Promise<string | null> }[] = [];
+const queue: { text: string; role: VoiceRole; audio: Promise<string | null>; rate?: number }[] = [];
 let current: HTMLAudioElement | null = null;
 let playing = false;
 let gen = 0; // cambia al callar: las reproducciones viejas ya no siguen la cola
@@ -111,6 +111,8 @@ async function pump() {
       const a = new Audio(url);
       current = a;
       a.volume = 0.95;
+      // más deprisa al reproducir (sin cambiar el tono): ElevenLabs no pasa de 1,2
+      if (item.rate && item.rate !== 1) (a.preservesPitch = true), (a.playbackRate = item.rate);
       setVoicing(true);
       a.onended = a.onerror = () => done();
       a.play().catch(() => done()); // el navegador puede bloquearlo hasta la primera interacción
@@ -128,6 +130,7 @@ async function pump() {
 export interface Viva {
   tono?: string;
   marcas?: string;
+  rate?: number; // velocidad de reproducción en el navegador (1 = normal)
 }
 /** Habla un mensaje de un personaje con alma (con su tono y sus marcas si las tiene). */
 export const speakMsg = (m: { text: string; tono?: string; voz?: string }, role: VoiceRole) =>
@@ -155,7 +158,7 @@ export function speak(raw: string, role: VoiceRole, viva?: Viva) {
   void voiceAvailable().then((ok) => {
     if (my === gen) pending = Math.max(0, pending - 1);
     if (!ok || !enabled || my !== gen) return;
-    queue.push({ text, role, audio: fetchAudio(text, role, viva) });
+    queue.push({ text, role, audio: fetchAudio(text, role, viva), rate: viva?.rate });
     while (queue.length > 10) queue.shift();
     void pump();
   });
