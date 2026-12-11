@@ -30,7 +30,6 @@ import { createPortal } from 'react-dom';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import * as sfx from './sfx';
 import { setVoiceEnabled, useVoice } from './voice';
-import Tour, { type TourStep } from './Tour';
 import LogisticaPanel from './LogisticaPanel';
 import GobiernoPanel from './GobiernoPanel';
 import BecquerPanel from './BecquerPanel';
@@ -3681,7 +3680,6 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
   const [menuX, setMenuX] = useState(0);
   const [templo, setTemplo] = useState(false);
   const aud = audience(g);
-  const [tour, setTour] = useState(false);
   const [cogLine, setCogLine] = useState<string | null>(null);
   const [cogOpen, setCogOpen] = useState(false);
   const [turbo, setTurbo] = useState(false);
@@ -3725,7 +3723,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       // Ctrl+Z: deshace el último desplazamiento de la flota abierta
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && fleet && !tour && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && fleet && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) {
         const fo_ = fleetById(g, fleet);
         if (fo_ && !undoBlock(g, fo_)) {
           e.preventDefault();
@@ -3735,7 +3733,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
         }
         return;
       }
-      if (e.key !== 'Escape' || tour) return;
+      if (e.key !== 'Escape') return;
       if (aim) setAim(null);
       else if (menu) setMenu(null);
       else if (fleet) setFleet(null);
@@ -3744,7 +3742,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
     };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
-  }, [menu, sys, lane, side, tour, aim, fleet, g, gal]);
+  }, [menu, sys, lane, side, aim, fleet, g, gal]);
   const pick = (id: string) => {
     if (aim?.kind === 'puerta') {
       const err = warpJump(aim.id, id);
@@ -3858,7 +3856,6 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
   };
   /** Clic derecho: deshace por capas (rumbo o convoy a medias → selección múltiple → flota abierta → ruta o cuerpo celeste). */
   const cancelSel = () => {
-    if (tour) return;
     if (aim) setAim(null);
     else if (multi.length) setMulti([]);
     else if (fleet) setFleet(null);
@@ -3871,171 +3868,6 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
   const zoomBy = (k: number) => setView((v) => ({ w: Math.max(260, Math.min(GW * 1.1, v.w * k)), x: v.x + (v.w - v.w * k) / 2, y: v.y + ((v.w - v.w * k) * ASPECT) / 2 }));
   const homeView = () => setView({ w: 760, x: home.x - 380, y: home.y - 380 * ASPECT });
 
-  const steps: TourStep[] = [
-    {
-      target: 'map',
-      title: L('La galaxia', 'The galaxy'),
-      text: L(
-        'Esto ya no es un sector: es una galaxia entera, distinta en cada cruzada. Cada punto es un sistema solar con su estrella, sus planetas, asteroides y anomalías. Rueda del ratón para acercarte, arrastra para moverte.',
-        'This is no longer a single sector: it is an entire galaxy, different in every crusade. Each dot is a star system with its star, planets, asteroids, and anomalies. Scroll to zoom, drag to pan.',
-      ),
-      before: () => (setSys(null), homeView()),
-    },
-    {
-      target: 'map',
-      title: L('Tu sector aislado', 'Your isolated sector'),
-      text: L(
-        'Empiezas en Roca Negra, en el centro, rodeado por la zona muerta: sistemas sin dueño, piratas y tormentas. Al oeste, el Imperio; al nordeste, los Tau; al sudeste, los orkos.',
-        'You start at Black Rock in the center, surrounded by the dead zone: unowned systems, pirates, and storms. To the west, the Imperium; to the northeast, the T’au; to the southeast, the Orks.',
-      ),
-      before: () => setView({ w: GW, x: 0, y: 0 }),
-    },
-    {
-      target: 'map',
-      title: L('Niebla de guerra', 'Fog of war'),
-      text: L(
-        'Solo ves tus sistemas y los vecinos a un salto. Cada facción tiene su territorio sombreado con su color: sus sistemas y su área de influencia. Lo que exploraste antes se recuerda en gris, con el último dato que tuviste. Las estrellas tenues son sistemas que nadie ha visto aún.',
-        'You only see your own systems and neighbors one jump away. Each faction’s territory is shaded in its color: its systems and sphere of influence. Previously explored systems stay in gray with your last recorded intel. Faint stars have never been seen.',
-      ),
-      before: homeView,
-    },
-    {
-      target: ['m-leyenda', 'panel'],
-      title: L('Las rutas y sus alarmas', 'Lanes and their alarms'),
-      text: L(
-        'Cada ruta tiene un nivel de alarma: las vías imperiales y la red tau hacen saltar todas las alarmas y suben la Amenaza; las de contrabando y las rutas muertas pasan desapercibidas, pero tienen más peligro. El salto disforme es un atajo carísimo en riesgo.',
-        'Each lane has an alarm level: Imperial highways and the T’au network trip every alarm and raise Threat; smuggling routes and dead lanes go unnoticed, but carry higher danger. A Warp jump is a treacherous high-risk shortcut.',
-      ),
-      before: () => openMenu('leyenda'),
-    },
-    {
-      target: 'orbital',
-      title: L('El mapa orbital', 'The orbital map'),
-      text: L(
-        'Al pulsar un sistema se abre su mapa táctico: la estrella, las órbitas, cada planeta con su tipo, los cinturones de asteroides, estaciones abandonadas y fenómenos de la disformidad. Pulsa un cuerpo para ver sus minerales, agua, oro y diamantes, y para construir en él: colonias, granjas, extractores de agua, minas, fundiciones o cosechadoras de gas, según lo que sea.',
-        'Clicking a system opens its tactical map: the star, orbits, each planet by type, asteroid belts, derelict stations, and Warp phenomena. Click a body to inspect its minerals, water, gold, and diamonds, and to build colonies, farms, water extractors, mines, foundries, or gas harvesters.',
-      ),
-      before: () => (openMenu(null), pick(gal.home)),
-    },
-    {
-      target: 'side',
-      title: L('Ficha del sistema', 'System sheet'),
-      text: L(
-        'Aquí ves la riqueza, el agua, la estabilidad y la corrupción del sistema, lo que produce y consume, y sus rutas. Lo que producen los sistemas unidos a Roca Negra llega solo a tu reserva; los aislados lo acumulan hasta que llegue un convoy. Desde aquí lanzas sondas y, en los sistemas libres vecinos, mandas expediciones coloniales.',
-        'Here you see the system’s wealth, water, stability, and corruption, its output and upkeep, and its lanes. Output from systems linked to Black Rock flows straight to your stockpile; isolated systems store it until a convoy arrives. From here you launch probes and send colony expeditions to neighboring free systems.',
-      ),
-    },
-    {
-      target: ['m-estado', 'panel'],
-      title: L('Estado', 'Status'),
-      text: L('Turno, sistemas, exploración y Amenaza. Desde aquí puedes reiniciar esta cruzada.', 'Turn, systems, exploration, and Threat. From here you can restart this crusade.'),
-      before: () => (setSys(null), openMenu('estado')),
-    },
-    {
-      target: ['m-recursos', 'panel'],
-      title: L('Recursos', 'Resources'),
-      text: L(
-        'Tus almacenes y lo que entra o falta cada turno. Abajo, la mano de obra: todo lo que construyes necesita trabajadores, que salen de tus colonias y de los voluntarios a la causa. Las colonias comen y beben: si falta, llegan la mitad.',
-        'Your stockpiles and what comes in or falls short each turn. Below is your workforce: everything you build needs workers, who come from colonies and volunteers. Colonies eat and drink: if either runs short, half as many arrive.',
-      ),
-      before: () => openMenu('recursos'),
-    },
-    {
-      target: 'map',
-      title: L('Tus flotas', 'Your fleets'),
-      text: L(
-        'Los triángulos son tus flotas: amarillas las civiles, azules las de transporte, rojas las de combate. Púlsalas para darles órdenes: mover, montar un convoy, unir o separar naves. Los rombos son patrullas enemigas y piratas: solo los ves si están al alcance de tus sistemas, flotas o sondas.',
-        'Triangles are your fleets: yellow for civilian, blue for transport, red for combat. Click them to issue orders: move, run a convoy, merge or split ships. Diamonds are enemy and pirate patrols: you only spot them within range of your systems, fleets, or probes.',
-      ),
-      before: () => (setSys(null), openMenu(null), homeView()),
-    },
-    {
-      target: ['m-flotas', 'panel'],
-      title: L('Flotas y astilleros', 'Fleets and shipyards'),
-      text: L(
-        'Aquí tienes todas tus flotas y astilleros. Las naves se construyen en astilleros sobre mundos forja, volcánicos, mineros o asteroides ricos: primero corbetas, cargueros y lanzaderas; ampliando, destructores y barcazas; y al final fragatas con cazas y cruceros de asalto. Cada nave necesita tripulación de tu mano de obra.',
-        'Here are all your fleets and shipyards. Ships are built in shipyards over forge, volcanic, or mining worlds or rich asteroids: first corvettes, freighters, and shuttles; when upgraded, destroyers and barges; and finally fighter-carrying frigates and assault cruisers. Every ship draws crew from your workforce.',
-      ),
-      before: () => openMenu('flotas'),
-    },
-    {
-      target: 'map',
-      title: L('Convoyes y Amenaza', 'Convoys and Threat'),
-      text: L(
-        'Lo que producen tus sistemas aislados lo traen los convoyes. Pero los cargueros no zarpan por una ruta cuya Amenaza supere su Armada: escóltalo con naves de combate. Y cuidado: cada ruta vigilada que uses sube la Amenaza imperial. Ve en modo discreto si no quieres que te encuentren.',
-        'Convoys haul back what isolated systems produce. Freighters will not sail through a lane whose Danger exceeds their Firepower: escort them with warships. And beware: every patrolled lane you use raises Imperial Threat. Travel in stealth mode to stay hidden.',
-      ),
-      before: () => openMenu(null),
-    },
-    {
-      target: 'map',
-      title: L('Batallas navales y terrestres', 'Naval and ground battles'),
-      text: L(
-        'Si una flota tuya acaba el turno junto a una patrulla, o en la órbita de un sistema enemigo con defensas, hay batalla naval: se simula sola y puedes verla entera, con cañones, misiles, cañones de riel y cazas. Las flotas ganan rango hasta ser legendarias, y en los astilleros les instalas módulos sin pasarte de energía. Con escuadras a bordo puedes abordar naves para capturarlas o asaltar planetas para liberarlos: esas batallas se juegan en el tablero, como tú elijas.',
-        'If your fleet ends a turn alongside a patrol or in orbit over a defended enemy system, a naval battle erupts: it plays out automatically and you can watch the whole clash of cannons, missiles, railguns, and fighters. Fleets earn rank up to legendary, and shipyards fit modules within their power budget. With squads aboard you can board ships to capture them or assault planets to liberate them—played out on the tabletop, as you choose.',
-      ),
-    },
-    {
-      target: 'comms',
-      title: L('El Comunicador', 'The Communicator'),
-      text: L(
-        'Cuando exploras un sistema de otra facción, su líder abre canal: el Lord Gobernador Bombast (peluquín incluido) por el Imperio, el comandante Fuego Austral por los tau y el kaudillo Grakkuz por los orkos. Te llamarán con treguas, tratos, tributos y ultimátums; puedes aceptar, rechazar o contestarles con tus propias palabras para negociar. También puedes llamarles tú. El Imperio jamás será tu aliado, pero tregua sí; con los tau y los orkos se puede llegar a una alianza con visión compartida. Y escucha: entre ellos también conspiran.',
-        'When you explore another faction’s system, its leader hails you: Lord Governor Bombast (wig included) for the Imperium, Commander Southern Fire for the T’au, and Warboss Grakkuz for the Orks. They will call with truces, deals, tributes, and ultimatums; you can accept, refuse, or reply in your own words to negotiate. You can also hail them yourself. The Imperium will never be your ally, though truces are possible; with the T’au and Orks you can forge a full alliance with shared vision. And listen closely: they scheme among themselves too.',
-      ),
-      before: () => openMenu(null),
-    },
-    {
-      target: 'empireo',
-      title: L('El Empíreo', 'The Empyrean'),
-      text: L(
-        'La disformidad también se estudia. Levanta laboratorios sobre las anomalías y manda naves científicas a los fenómenos disformes: ganarás conocimiento para el Árbol de la Anarquía, y cada fenómeno nuevo esconde un hallazgo con un dilema… a veces con un Dios Menor mirando. Con suficiente conocimiento, el Empíreo te revelará tecnologías únicas. Y cuidado: tus enemigos también investigan.',
-        'The Warp can also be studied. Build laboratories over anomalies and send science ships to Warp phenomena: you will gain knowledge for the Tree of Anarchy, and every new phenomenon hides a discovery with a dilemma… sometimes with a Minor God watching. With enough knowledge, the Empyrean reveals unique technologies. Beware: your enemies are researching too.',
-      ),
-      before: () => openMenu(null),
-    },
-    {
-      target: 'map',
-      title: L('Obras, monumentos y la Bomba', 'Works, monuments, and the Bomb'),
-      text: L(
-        'En la ficha de cada sistema tuyo hay Obras: cuarteles que abaratan tus escuadras, baterías orbitales que protegen a tus flotas y un monumento a uno de los cuatro dioses, que bendice todo tu territorio a dos saltos. Las batallas terrestres crecen con el objetivo: escaramuzas, guarniciones, fortalezas y capitales defendidas por dos ejércitos, cada una con su formación y su misión. Y al final de la guerra, en un astillero de nivel tres, podrás botar fortalezas móviles capaces de cargar una Bomba de Vacío Caótico. Úsala con cuidado: la galaxia entera lo verá.',
-        'In each of your system sheets you have Works: barracks that lower squad costs, orbital batteries protecting your fleets, and a monument to one of the four gods blessing your territory within two jumps. Ground battles scale with the target: skirmishes, garrisons, fortresses, and capitals defended by two armies, each with its own formation and mission. Late in the war, a level-three shipyard can launch mobile fortresses capable of carrying a Chaotic Void Bomb. Use it wisely: the entire galaxy will see it.',
-      ),
-      before: () => openMenu(null),
-    },
-    {
-      target: 'pasos',
-      title: L('Primeros pasos', 'First steps'),
-      text: L(
-        'Y si no sabes por dónde empezar, aquí tienes tus primeros pasos: diez metas que te enseñan cada parte de la Cruzada. Cuando completes una, cobra su recompensa. Rise, choose, advance, mi Rey.',
-        'And if you are unsure where to start, here are your first steps: ten milestones teaching every part of the Crusade. When you complete one, claim its reward. Rise, choose, advance, my King.',
-      ),
-    },
-    {
-      target: 'fin',
-      title: L('Fin de turno', 'End turn'),
-      text: L(
-        'Cuando hayas dado tus órdenes, pulsa Fin de turno: se cosecha lo producido, comen las colonias, llegan voluntarios, se botan naves, las flotas avanzan, las patrullas se mueven y las sondas se gastan.',
-        'Once you have given your orders, press End turn: output is harvested, colonies consume upkeep, volunteers arrive, ships launch, fleets advance, patrols move, and probes burn down.',
-      ),
-      before: () => openMenu(null),
-    },
-    {
-      target: 'circe',
-      title: 'Circe',
-      text: L(
-        'Pulsa mi insignia y hablamos de por dónde explorar. Y los dioses lo ven todo: cuando logres una gesta, se manifestarán y el Templo abrirá sus puertas unos turnos.',
-        'Click my sigil and we will discuss where to explore. And the gods see everything: when you achieve a great deed, they will manifest and the Temple will open its doors for a few turns.',
-      ),
-    },
-    {
-      target: ['zoom', 'ayuda'],
-      title: L('Controles', 'Controls'),
-      text: L(
-        'Acerca, aleja y vuelve a casa con estos botones. La interrogación repite este tutorial. A explorar, mi Rey.',
-        'Zoom in, zoom out, and return home with these buttons. The question mark replays this tutorial. Go explore, my King.',
-      ),
-    },
-  ];
 
   const iconBtn = 'rounded-md px-2 py-1 text-[15px] text-slate-300 hover:bg-white/10';
   return (
@@ -4084,7 +3916,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
           }
         />
       )}
-      {!tour && !sys && !fleet && !lane && <PrimerosPasos g={g} onNotes={(n) => setNotes(n)} />}
+      {!turbo && !sys && !fleet && !lane && <PrimerosPasos g={g} onNotes={(n) => setNotes(n)} />}
       {informe && !turbo && <InformeSituacion g={g} onClose={() => setInforme(false)} />}
       {trato && <ComercioAliado fleetId={trato} onClose={() => setTrato(null)} />}
       <DecisionModals g={g} delib={delib} won={won} onWon={() => setWon([])} quiet={turbo || informe || empireo} onEmpireo={() => setEmpireo(true)} />
@@ -4148,17 +3980,6 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
       {intro && <IntroCruzada onDone={() => (setIntro(false), sfx.sceneMusic('entropy'))} />}
       {prep && fleetById(g, prep.fleet) && (
         <BattlePrep g={g} kind={prep.kind} f={fleetById(g, prep.fleet)!} patrol={prep.patrol} onClose={() => setPrep(null)} onLaunch={onLaunch} onNotes={(n) => setNotes(n)} />
-      )}
-      {tour && (
-        <Tour
-          steps={steps}
-          voice="circe"
-          onClose={() => {
-            setTour(false);
-            setMenu(null);
-            setSys(null);
-          }}
-        />
       )}
       <div className="fixed inset-0 z-[120] flex flex-col bg-[#0A0405] text-slate-100">
         <div className="flex h-11 shrink-0 items-center gap-1 border-b border-white/10 bg-[#140A0B] px-2">
@@ -4337,7 +4158,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
             <button onClick={() => setVoiceEnabled(!voiceOn)} disabled={!voiceOk} className={`${iconBtn} ${voiceOn && voiceOk ? '' : 'opacity-40'}`} title={L('Voces', 'Voices')}>
               {voiceOn ? '🔊' : '🔇'}
             </button>
-            <button data-tour="ayuda" onClick={() => (setMenu(null), setTour(true))} className={iconBtn} title={L('Tutorial narrado', 'Narrated tutorial')}>
+            <button data-tour="ayuda" onClick={() => (setMenu(null), setCogOpen(false), setTurbo(true))} className={iconBtn} title={L('Turbotutorial: la Cogitadora te enseña la Cruzada', 'Turbotutorial: the Cogitator teaches you the Crusade')}>
               ❓
             </button>
             <button onClick={onClose} className={iconBtn} title={L('Volver al menú', 'Back to menu')}>
@@ -4590,7 +4411,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
             </div>
           )}
 
-          {fo && !aim && !s && !tour && (
+          {fo && !aim && !s && (
             <div className="pointer-events-none absolute left-1/2 top-2 z-[7] -translate-x-1/2 rounded-lg border border-red-500/50 bg-black/80 px-3 py-1 text-[12px] text-slate-200 shadow-lg">
               ➤ <b className="text-red-200">{fo.name}</b>{' '}
               {L('en la mano · clic izquierdo en un sistema: fijar rumbo · ', 'selected · left-click a system: set course · ')}
