@@ -533,7 +533,7 @@ const getSteps = (): Step[] => [
 
 const roleOf = (_s: Step): VoiceRole => 'becquer'; // lo narra la Dama, entero
 const line = (s: Step) => `${s.title}. ${s.text}`;
-const AGIL = { tono: 'agil', rate: 1.3 }; // voz al tope de ElevenLabs y, encima, un 30 % más rápida al sonar
+const AGIL = { tono: 'agil' }; // algo más rápida en ElevenLabs, sin acelerar al sonar (eso distorsionaba la voz)
 const say = (s: Step) => speak(line(s), roleOf(s), AGIL);
 
 /** Marca de agua: el sello de las comunas, una Ⓐ en un círculo con el lema alrededor. */
