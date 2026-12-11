@@ -7,7 +7,11 @@ import { bagText, galaxy, type GState } from './galaxia/estado';
 import { fmt } from './galaxia/escala';
 import { detenerPlan, iniciarPlan, opcionesGobierno, planGobierno, type RecursoGobierno } from './galaxia/gobierno';
 import { dip, LEADER, PKIND, RIVALS, TREATY_INFO, type Rival } from './galaxia/diplomacia';
-import { ejecutarOrden, interpretarOrden, pareceOrden, traducirOrden, type PropuestaOrden } from './galaxia/ordenesChat';
+import { ejecutarOrden, interpretarOrden, traducirOrdenes, type PropuestaOrden } from './galaxia/ordenesChat';
+import { pidePlan } from './consejo';
+
+// 🜏 un lote: las órdenes que Circe ha sacado de lo que pediste, para confirmar todas o una a una
+type ItemLote = { t: string; done?: string } & ({ kind: 'orden'; p: PropuestaOrden } | { kind: 'plan'; resource: RecursoGobierno });
 
 const resources: { resource: RecursoGobierno; words: RegExp; kind: InstKind }[] = [
   { resource: 'oro', words: /\b(oro|gold)\b/i, kind: 'oro' },
@@ -25,6 +29,7 @@ export default function SalaGobierno({ g, onDiscuss, onDelegation, busy, big }: 
   const [total, setTotal] = useState(1);
   const [result, setResult] = useState('');
   const [thinking, setThinking] = useState(false); // DeepSeek traduciendo una orden libre
+  const [lote, setLote] = useState<{ via: string; items: ItemLote[] } | null>(null);
   const [, refresh] = useState(0);
   const warnings = alerts(g).filter((a) => a.sev !== 'idea').slice(0, 3);
   const plan = planGobierno(g);
@@ -41,10 +46,15 @@ export default function SalaGobierno({ g, onDiscuss, onDelegation, busy, big }: 
     if (!objective || busy || thinking) return;
     setText('');
     const simple = objective.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/[.!]/g, '');
-    if (/^(cancelar|cancela|rechazo|no|cancel|decline)$/.test(simple) && (order || proposal)) {
+    if (/^(cancelar|cancela|rechazo|no|cancel|decline)$/.test(simple) && (order || proposal || lote)) {
       setOrder(null);
       setProposal(null);
+      setLote(null);
       setResult(L('Propuesta descartada; no se ha ejecutado nada.', 'Proposal discarded; nothing was executed.'));
+      return;
+    }
+    if (/^(si|acepto|confirmo|confirmar|todas|yes|accept|confirm|all)$/.test(simple) && lote && !order) {
+      confirmAll();
       return;
     }
     if (/^(si|acepto|confirmo|confirmar|yes|accept|confirm)$/.test(simple) && order) {
@@ -66,30 +76,59 @@ export default function SalaGobierno({ g, onDiscuss, onDelegation, busy, big }: 
       else setResult(L('Esa opción no está disponible o ya hay un plan activo.', 'That option is unavailable or a plan is already active.'));
       return;
     }
-    let parsed = interpretarOrden(g, objective);
-    // no encaja en ninguna forma pero suena a orden: DeepSeek la reescribe con los nombres reales (y se confirma igual)
-    let via = '';
-    if (!parsed.handled && pareceOrden(objective, g)) {
-      setThinking(true);
-      const t = await traducirOrden(g, objective).finally(() => setThinking(false));
-      if (t) {
-        const again = interpretarOrden(g, t);
-        if (again.handled) ((parsed = again), (via = t));
-      }
-    }
+    const parsed = interpretarOrden(g, objective);
     if (parsed.handled) {
       setProposal(null);
-      setOrder(parsed.proposal ? { ...parsed.proposal, description: via ? `${L('Entendido como', 'Understood as')} «${via}». ${parsed.proposal.description}` : parsed.proposal.description } : null);
+      setLote(null);
+      setOrder(parsed.proposal ?? null);
       setResult(parsed.message ?? '');
       return;
     }
     setOrder(null);
+    setResult('');
     const matched = resources.filter((r) => r.words.test(objective));
     const isOrder = /^(quiero|necesito|minar|mina|extraer|extrae|producir|produce|construir|construye|i want|mine|produce|build)\b/i.test(objective) && !/[?¿]/.test(objective);
     const resource = isOrder && matched.length === 1 ? matched[0].resource : null;
-    setProposal(resource ? { objective, resource, options: opcionesGobierno(g, resource).slice(0, 4), turn: g.turn } : null);
-    setResult('');
+    if (resource) {
+      setLote(null);
+      setProposal({ objective, resource, options: opcionesGobierno(g, resource).slice(0, 4), turn: g.turn });
+      onDiscuss(objective);
+      return;
+    }
+    setProposal(null);
+    // Circe contesta y, a la vez, DeepSeek saca de lo que pides las órdenes concretas (nada se ejecuta sin confirmar)
     onDiscuss(objective);
+    if (/[?¿]\s*$/.test(objective) && !pidePlan(objective)) return; // una pregunta: solo charla
+    setThinking(true);
+    const ts = await traducirOrdenes(g, objective).finally(() => setThinking(false));
+    const items: ItemLote[] = [];
+    for (const t of ts) {
+      const m = t.match(/^quiero minar\s+(.+)$/i);
+      if (m) {
+        const r = resources.find((x) => x.words.test(m[1]));
+        if (r && !items.some((x) => x.kind === 'plan' && x.resource === r.resource)) items.push({ kind: 'plan', resource: r.resource, t });
+        continue;
+      }
+      const pr = interpretarOrden(g, t);
+      const same = pr.proposal?.description.match(/(\d+) % (?:al|to) (\d+) %/); // presupuesto que no cambia nada
+      if (pr.proposal && !(same && same[1] === same[2]) && !items.some((x) => x.kind === 'orden' && x.p.description === pr.proposal!.description)) items.push({ kind: 'orden', p: pr.proposal, t });
+    }
+    setLote(items.length ? { via: objective, items } : null);
+    if (!items.length && ts.length) setResult(L('Circe no ha podido convertir eso en órdenes que se puedan ejecutar ahora.', 'Circe could not turn that into orders that can run right now.'));
+  };
+  // (las órdenes se ejecutan aquí, fuera del setState: un actualizador puede llamarse dos veces)
+  const runItem = (k: number) => {
+    const it = lote?.items[k];
+    if (!lote || !it || it.done || it.kind !== 'orden') return;
+    const done = ejecutarOrden(g, it.p);
+    setLote({ ...lote, items: lote.items.map((x, n) => (n === k ? { ...x, done } : x)) });
+  };
+  const dropItem = (k: number) => setLote((l) => (l ? { ...l, items: l.items.map((it, n) => (n === k && !it.done ? { ...it, done: L('Descartada.', 'Discarded.') } : it)) } : l));
+  const confirmAll = () => {
+    if (!lote) return;
+    const items = lote.items.map((it) => (it.done || it.kind !== 'orden' ? it : { ...it, done: ejecutarOrden(g, it.p) }));
+    setLote({ ...lote, items });
+    refresh((n) => n + 1);
   };
   const gal = galaxy(g);
   const RES_NAME: Record<RecursoGobierno, () => string> = {
@@ -185,6 +224,51 @@ export default function SalaGobierno({ g, onDiscuss, onDelegation, busy, big }: 
           </details>
         </div>
       </details>
+      {lote && (
+        <div className="max-h-[42vh] space-y-1 overflow-y-auto rounded border border-red-600/60 bg-red-950/25 p-2">
+          <div className="flex items-center gap-2">
+            <b className="text-red-200">🜏 {L('Órdenes que Circe ha formulado', 'Orders Circe has drafted')}</b>
+            <span className="ml-auto text-[11px] text-slate-400">{L('nada se ejecuta sin tu confirmación', 'nothing runs without your confirmation')}</span>
+          </div>
+          {lote.items.map((it, k) => (
+            <div key={k} className="flex items-start gap-2 border-t border-white/10 pt-1">
+              <span className="font-mono text-[11px] text-red-400">{k + 1}.</span>
+              <span className="min-w-0 flex-1">
+                {it.kind === 'orden' ? it.p.description : `⛏ ${L('Plan de minería', 'Mining plan')}: ${RES_NAME[it.resource]()} — ${L('elige la obra y cuántas', 'choose the project and how many')}`}
+                {it.done && <span className="block text-[11px] text-emerald-300">{it.done}</span>}
+              </span>
+              {!it.done &&
+                (it.kind === 'orden' ? (
+                  <span className="flex shrink-0 gap-1">
+                    <button onClick={() => (runItem(k), refresh((n) => n + 1))} className="rounded bg-red-700 px-2 py-0.5 font-bold hover:bg-red-600">
+                      ✓
+                    </button>
+                    <button onClick={() => dropItem(k)} className="rounded border border-white/20 px-2 py-0.5">
+                      ✕
+                    </button>
+                  </span>
+                ) : (
+                  <button
+                    onClick={() => (setProposal({ objective: it.t, resource: it.resource, options: opcionesGobierno(g, it.resource).slice(0, 4), turn: g.turn }), setLote((l) => (l ? { ...l, items: l.items.map((x, n) => (n === k ? { ...x, done: L('Opciones abajo ↓', 'Options below ↓') } : x)) } : l)))}
+                    className="shrink-0 rounded border border-red-600/60 px-2 py-0.5 hover:bg-red-900/40"
+                  >
+                    {L('Ver opciones', 'See options')}
+                  </button>
+                ))}
+            </div>
+          ))}
+          <div className="flex gap-1 border-t border-white/10 pt-1.5">
+            {lote.items.some((it) => !it.done && it.kind === 'orden') && (
+              <button onClick={confirmAll} className="rounded bg-red-700 px-3 py-1 font-bold hover:bg-red-600">
+                {L('Confirmar todas', 'Confirm all')}
+              </button>
+            )}
+            <button onClick={() => setLote(null)} className="rounded border border-white/20 px-3 py-1">
+              {lote.items.every((it) => it.done) ? L('Cerrar', 'Close') : L('Descartar el resto', 'Discard the rest')}
+            </button>
+          </div>
+        </div>
+      )}
       {order && (
         <div className="rounded border border-red-600/60 bg-red-950/30 p-2">
           <div className="text-red-100">{order.description}</div>
@@ -262,7 +346,7 @@ export default function SalaGobierno({ g, onDiscuss, onDelegation, busy, big }: 
               void submit();
             }
           }}
-          maxLength={400}
+          maxLength={1500}
           rows={big ? 3 : 1}
           autoFocus={big}
           placeholder={big ? L('Escribe tus órdenes, mi Rey: «manda la Aurora a Barricada», «investiga Pozos Hondos», «quiero minar oro»… o simplemente habla con Circe.', 'Write your orders, my King: “send the Aurora to Barricada”, “research Deep Wells”, “I want to mine gold”… or just talk to Circe.') : L('Habla con Circe o dale una orden…', 'Talk to Circe or give an order…')}
