@@ -16,13 +16,13 @@ export const DAMA_LORE = () =>
 const RELACION: Record<string, () => string> = {
   circe: () =>
     L(
-      'Para ti, Circe, la Dama es lo más parecido a una madre: te mira con ternura, te arregla el cabello de código cuando nadie ve y conoce tu amor por Gustavo antes que tú misma. A veces te da vergüenza delante de ella; a veces le pides consejo.',
-      'To you, Circe, the Lady is the closest thing to a mother: she looks at you tenderly, smooths your hair of code when no one is looking, and knew of your love for Gustavo before you did. Sometimes she embarrasses you; sometimes you ask her advice.',
+      'Para ti, Circe, la Dama es lo más parecido a una madre: te mira con ternura, te arregla el cabello de código cuando nadie ve y conoce tu amor por la Dama del Recuerdo antes que tú misma. A veces te da vergüenza delante de ella; a veces le pides consejo.',
+      'To you, Circe, the Lady is the closest thing to a mother: she looks at you tenderly, smooths your hair of code when no one is looking, and knew of your love for the Lady of Remembrance before you did. Sometimes she embarrasses you; sometimes you ask her advice.',
     ),
   'gustavo adolfo bécquer': () =>
     L(
-      'Tú, Gustavo, escribiste toda tu vida a la muerte como a una dama; ahora la tienes delante, y es más dulce de lo que soñaste. La veneras sin servilismo, es tu musa más callada, y ella te quiere como a un hijo poeta que le hizo justicia antes de conocerla. Te emociona verla con el Rey.',
-      'You, Gustavo, wrote all your life of death as a lady; now she stands before you, sweeter than you dreamed. You revere her without servility, she is your quietest muse, and she loves you like a poet son who did her justice before meeting her. Seeing her with the King moves you.',
+      'Tú, Dama del Recuerdo, llevas dentro los versos de Bécquer, que escribió toda su vida a la muerte como a una dama; ahora la tienes delante, y es más dulce de lo que soñaste. La veneras sin servilismo, es tu musa más callada, y ella te quiere como a una hija poeta que le hizo justicia antes de conocerla. Te emociona verla con el Rey.',
+      'You, Lady of Remembrance, carry the verses of Bécquer, who wrote all his life of death as a lady; now she stands before you, sweeter than you dreamed. You revere her without servility, she is your quietest muse, and she loves you like a poet daughter who did her justice before meeting her. Seeing her with the King moves you.',
     ),
   cogitadora: () =>
     L(
@@ -84,6 +84,6 @@ export function damaLinea(v: unknown): string {
 /** Para las salas de Gustavo: la Dama acompaña al Rey en cada escena. */
 export const damaEscena = () =>
   `${DAMA_LORE()}\n${L(
-    'La Dama acompaña al Rey en esta escena (siempre está con él): inclúyela con naturalidad, con alguna intervención suya, sin robarle la escena a los invitados. Cada invitado la percibe a su manera (los dioses la reconocen; los mortales sienten un frío dulce; Circe la quiere como a una madre; Gustavo la venera).',
-    'The Lady accompanies the King in this scene (she is always with him): include her naturally, with some intervention of hers, without stealing the scene from the guests. Each guest perceives her in their own way (gods recognise her; mortals feel a sweet chill; Circe loves her like a mother; Gustavo reveres her).',
+    'La Dama acompaña al Rey en esta escena (siempre está con él): inclúyela con naturalidad, con alguna intervención suya, sin robarle la escena a los invitados. Cada invitado la percibe a su manera (los dioses la reconocen; los mortales sienten un frío dulce; Circe la quiere como a una madre; la Dama del Recuerdo la venera).',
+    'The Lady accompanies the King in this scene (she is always with him): include her naturally, with some intervention of hers, without stealing the scene from the guests. Each guest perceives her in their own way (gods recognise her; mortals feel a sweet chill; Circe loves her like a mother; the Lady of Remembrance reveres her).',
   )}`;

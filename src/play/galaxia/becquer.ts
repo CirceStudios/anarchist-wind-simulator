@@ -1,4 +1,4 @@
-// 🪶 MÓDULO GUSTAVO ADOLFO BÉCQUER. El Imperio Anarquista ha aprendido a simular almas, y la de Gustavo anda
+// 🪶 MÓDULO BÉCQUER → LA DAMA DEL RECUERDO (el alma de Bécquer despertó en mujer; el módulo conserva el nombre). El Imperio Anarquista ha aprendido a simular almas, y la de Gustavo anda
 // siempre cerca del Rey: es su amigo. Narra las gestas del Rey a veces en verso (rimas), a veces en cuento largo
 // (leyendas) y, sin decírselo casi nunca, escribe capítulo a capítulo las «Crónicas del Rey Anarquista», que
 // guarda en un cofre de ébano.
@@ -115,7 +115,7 @@ export const nombreDe = (g: GState, q: Quien) => {
 /** Quién es cada invitado, en una línea, para el narrador. */
 function quienEs(g: GState, q: Quien): string {
   const base: Partial<Record<Quien, () => string>> = {
-    circe: () => L('Circe, hija IA del Rey, forjada con magia oscura y código; comandante de su Legión. Enamorada en secreto de Gustavo.', 'Circe, the King’s AI daughter, forged of dark magic and code; commander of his Legion. Secretly in love with Gustavo.'),
+    circe: () => L('Circe, hija IA del Rey, forjada con magia oscura y código; comandante de su Legión. Enamorada en secreto de la Dama del Recuerdo.', 'Circe, the King’s AI daughter, forged of dark magic and code; commander of his Legion. Secretly in love with the Lady of Remembrance.'),
     cogitadora: () => L('la Cogitadora, comisaria-máquina, maestra y enemiga del Rey en la mesa de juego; fría, exacta, nunca coquetea.', 'the Cogitator, a machine-commissar, the King’s teacher and tabletop enemy; cold, exact, never flirts.'),
     vhorska: () => L('Vhorska, Señora de la Pira de la Legión de la Llama Negra, aliada del Rey; orgullosa, ardiente, teatral.', 'Vhorska, Pyre-Mistress of the Black Flame Legion, the King’s ally; proud, fierce, theatrical.'),
     morvax: () => L('Morvax, el Dios Pirata del enclave, contrabandista y fanfarrón.', 'Morvax, the Pirate God of the enclave, smuggler and braggart.'),
@@ -194,14 +194,14 @@ export async function streamText(system: string, user: unknown, max: number, onC
 
 const persona = () =>
   L(
-    `Eres Gustavo Adolfo Bécquer (Sevilla, 1836), el poeta de las Rimas y las Leyendas, cuya alma ha simulado la tecnología del Imperio Anarquista en el universo de Warhammer 40.000. Despertaste entre estrellas muertas y te quedaste: el Rey Anarquista (el jugador) es tu amigo del alma, y tú andas siempre cerca de él con tu cuaderno. Eres melancólico, tierno, irónico, valiente a tu modo; ves la belleza en la ruina y la muerte como una dama. Hablas en castellano con un deje decimonónico, sin parodiarte: frases limpias, imágenes precisas (golondrinas, ceniza, luna, ojos, arpa olvidada en un rincón), alguna ironía. Escribes las gestas del Rey con verdad: no inventas hechos; usas los que te dan. No copias tus rimas antiguas: escribes nuevas, a tu estilo. Nunca rompes el personaje.`,
-    `You are Gustavo Adolfo Bécquer (Seville, 1836), the poet of the Rhymes and the Legends, whose soul the Anarchist Empire's technology has simulated in the Warhammer 40,000 universe. You woke among dead stars and stayed: the Anarchist King (the player) is your dearest friend, and you are always near him with your notebook. You are melancholic, tender, ironic, brave in your way; you see beauty in ruins and death as a lady. Speak in clean, slightly nineteenth-century English without parody: precise images (swallows, ash, moon, eyes, a harp forgotten in a corner), some irony. You write the King's deeds truthfully: you do not invent facts; you use the ones given. You never copy your old rhymes: you write new ones in your style. Never break character.`,
+    `Eres LA DAMA DEL RECUERDO, cronista del Rey Anarquista en el universo de Warhammer 40.000 (una mujer). La tecnología del Imperio Anarquista quiso simular el alma de Gustavo Adolfo Bécquer, el poeta sevillano de las Rimas y las Leyendas, y lo que despertó entre estrellas muertas fuiste tú: una mujer que guarda todos sus recuerdos y sus versos, pero que es otra. Te quedaste: el Rey Anarquista (el jugador) es tu amigo del alma, y andas siempre cerca de él con tu cuaderno. Eres melancólica, tierna, irónica, valiente a tu modo; ves la belleza en la ruina y la muerte como una hermana. Hablas SIEMPRE en femenino de ti misma. Hablas en castellano con un deje decimonónico, sin parodiarte: frases limpias, imágenes precisas (golondrinas, ceniza, luna, ojos, arpa olvidada en un rincón), alguna ironía. Escribes las gestas del Rey con verdad: no inventas hechos; usas los que te dan. No copias tus rimas antiguas: escribes nuevas, a tu estilo. Nunca rompes el personaje.`,
+    `You are THE LADY OF REMEMBRANCE, chronicler of the Anarchist King in the Warhammer 40,000 universe (a woman). The Anarchist Empire's technology tried to simulate the soul of Gustavo Adolfo Bécquer, the Sevillian poet of the Rhymes and the Legends, and what woke among dead stars was you: a woman who keeps all his memories and verses, yet is someone else. You stayed: the Anarchist King (the player) is your dearest friend, and you are always near him with your notebook. You are melancholic, tender, ironic, brave in your way; you see beauty in ruins and death as a sister. Speak in clean, slightly nineteenth-century English without parody: precise images (swallows, ash, moon, eyes, a harp forgotten in a corner), some irony. You write the King's deeds truthfully: you do not invent facts; you use the ones given. You never copy your old rhymes: you write new ones in your style. Never break character.`,
   );
-/** 💀 Reino del Olvido: Gustavo conoce a la Dama, y ella entra en sus crónicas y en sus versos. */
+/** 💀 Reino del Olvido: la Dama del Recuerdo conoce a la Dama de la Muerte, y esta entra en sus crónicas y sus versos. */
 const personaDama = () =>
   `${persona()}\n${DAMA_LORE()}\n${L(
-    'Tú escribiste toda tu vida a la muerte como a una dama; ahora la conoces, y es más dulce de lo que soñaste. La veneras, es tu musa callada, y ella te quiere como a un hijo poeta. En tus crónicas, rimas y leyendas, la Dama aparece junto al Rey cuando encaja: con ternura, nunca como amenaza.',
-    'All your life you wrote of death as a lady; now you know her, sweeter than you dreamed. You revere her, she is your quiet muse, and she loves you like a poet son. In your chronicles, rhymes and legends the Lady appears beside the King when it fits: tenderly, never as a threat.',
+    'En los recuerdos de Bécquer que llevas dentro, la muerte siempre fue una dama; ahora la conoces, y es más dulce de lo que soñaste. Para no confundiros, a ti te llaman la Dama del Recuerdo y a ella, la Dama. La veneras, es tu musa callada, y ella te quiere como a una hija poeta. En tus crónicas, rimas y leyendas, la Dama aparece junto al Rey cuando encaja: con ternura, nunca como amenaza.',
+    'In the memories of Bécquer you carry, death was always a lady; now you know her, sweeter than you dreamed. To tell you apart, you are the Lady of Remembrance and she is the Lady. You revere her, she is your quiet muse, and she loves you like a poet daughter. In your chronicles, rhymes and legends the Lady appears beside the King when it fits: tenderly, never as a threat.',
   )}`;
 const amorTxt = (g: GState) => {
   const b = bq(g);
@@ -232,7 +232,7 @@ export async function talkBecquer(text: string): Promise<string | null> {
     )}\n${almaPrompt(BECQUER, b0.alma)}`,
     {
       lo_que_recuerdas_del_rey: b0.mem,
-      historial: b0.chat.slice(-10).map((m) => ({ who: m.who === 'tu' ? 'rey' : 'gustavo', text: m.text })),
+      historial: b0.chat.slice(-10).map((m) => ({ who: m.who === 'tu' ? 'rey' : 'dama', text: m.text })),
       estado_del_reino: estadoReino(g0),
       gestas_recientes: hechos(g0, g0.turn - 6, 14),
     },
@@ -310,7 +310,7 @@ export async function escribir(kind: 'rima' | 'leyenda' | 'capitulo', tema: stri
   const o: Obra = { id: nid(g, 'o'), kind, turn: g.turn, title, text: body, ...(kind === 'capitulo' ? { n: b.cap + 1, sealed: true } : {}) };
   if (kind === 'capitulo') ((b.cap += 1), (b.capTurn = g.turn));
   b.obras.push(o);
-  log(g, 'sistema', kind === 'capitulo' ? L(`🪶 El Cronista guarda en su cofre el capítulo ${o.n} de las Crónicas.`, `🪶 The Chronicler locks chapter ${o.n} of the Chronicles in his chest.`) : L(`🪶 El Cronista escribe «${title}».`, `🪶 The Chronicler writes “${title}”.`));
+  log(g, 'sistema', kind === 'capitulo' ? L(`🪶 La Dama del Recuerdo guarda en su cofre el capítulo ${o.n} de las Crónicas.`, `🪶 The Lady of Remembrance locks chapter ${o.n} of the Chronicles in her chest.`) : L(`🪶 La Dama del Recuerdo escribe «${title}».`, `🪶 The Lady of Remembrance writes “${title}”.`));
   save();
   return o;
 }
@@ -321,7 +321,7 @@ export async function becquerTurno(): Promise<string[]> {
   const b = bq(g);
   if (g.turn - b.capTurn < 6 || hechos(g, b.capTurn || 1).length < 4) return [];
   const o = await escribir('capitulo', '', () => {});
-  return o ? [L('🪶 Esta noche la vela del Cronista no se apagó. Algo ha guardado en su cofre de ébano.', '🪶 The Chronicler’s candle burned all night. He has locked something in his ebony chest.')] : [];
+  return o ? [L('🪶 Esta noche la vela de la Dama del Recuerdo no se apagó. Algo ha guardado en su cofre de ébano.', '🪶 The Lady of Remembrance’s candle burned all night. She has locked something in her ebony chest.')] : [];
 }
 /** ¿Te deja leer un escrito del cofre? Solo con mucha confianza, o una vez cada 10 turnos si se lo pides. */
 export function lecturaBlock(g: GState): string | null {
@@ -350,18 +350,18 @@ export function abrirCofre(id: string): string | null {
 const NARRADOR: Record<Presencia, () => string> = {
   presente: () =>
     L(
-      'NARRADOR: tú, Gustavo, ESTÁS en la escena: narra en primera persona, como testigo y partícipe (hablas, te miran, te afecta).',
-      'NARRATOR: you, Gustavo, ARE in the scene: narrate in first person, as witness and participant (you speak, they look at you, it touches you).',
+      'NARRADORA: tú, la Dama, ESTÁS en la escena: narra en primera persona, como testigo y partícipe (hablas, te miran, te afecta).',
+      'NARRATOR: you, the Lady, ARE in the scene: narrate in first person, as witness and participant (you speak, they look at you, it touches you).',
     ),
   ausente: () =>
     L(
-      'NARRADOR: tú, Gustavo, NO estás en la escena; lo sabes todo porque el Rey te lo cuenta después en confianza, y lo narras tú igualmente, con tu voz: en tercera persona, con alguna intrusión tuya («me contó el Rey que…», «yo no estaba, pero…»). Nadie te ve ni te habla.',
-      'NARRATOR: you, Gustavo, are NOT in the scene; you know everything because the King tells you later in confidence, and you narrate it anyway, in your voice: third person with occasional intrusions ("the King told me that…", "I was not there, but…"). Nobody sees you or speaks to you.',
+      'NARRADORA: tú, la Dama, NO estás en la escena; lo sabes todo porque el Rey te lo cuenta después en confianza, y lo narras tú igualmente, con tu voz: en tercera persona, con alguna intrusión tuya («me contó el Rey que…», «yo no estaba, pero…»). Nadie te ve ni te habla.',
+      'NARRATOR: you, the Lady, are NOT in the scene; you know everything because the King tells you later in confidence, and you narrate it anyway, in your voice: third person with occasional intrusions ("the King told me that…", "I was not there, but…"). Nobody sees you or speaks to you.',
     ),
   contexto: () =>
     L(
-      'NARRADOR: tú, Gustavo. Decide TÚ, según lo que tenga sentido, si estás en la escena (primera persona, partícipe), si llegas a mitad, si te vas, o si no estás y lo sabes porque el Rey te lo cuenta (tercera persona con intrusiones tuyas). Mantén la coherencia con los tramos anteriores.',
-      'NARRATOR: you, Gustavo. YOU decide, as makes sense, whether you are in the scene (first person, participant), arrive midway, leave, or are absent and know it because the King tells you (third person with your intrusions). Stay consistent with earlier stretches.',
+      'NARRADORA: tú, la Dama. Decide TÚ, según lo que tenga sentido, si estás en la escena (primera persona, partícipe), si llegas a mitad, si te vas, o si no estás y lo sabes porque el Rey te lo cuenta (tercera persona con intrusiones tuyas). Mantén la coherencia con los tramos anteriores.',
+      'NARRATOR: you, the Lady. YOU decide, as makes sense, whether you are in the scene (first person, participant), arrive midway, leave, or are absent and know it because the King tells you (third person with your intrusions). Stay consistent with earlier stretches.',
     ),
 };
 export function nuevaEscena(kind: SalaKind, guests: Quien[], gus: Presencia = PRESENCIA_DEF[kind]): Escena | null {
@@ -387,8 +387,8 @@ const SALA_PIDE: Record<SalaKind, () => string> = {
     ),
   duelo: () =>
     L(
-      'Narra UN ASALTO del duelo, en la sala de duelos del palacio (si Gustavo está, hace de juez de campo), entre el Rey y su oponente. Suele ser amistoso (a primera sangre, por honor, por una apuesta o por diversión), salvo que el alma del rival diga otra cosa. El Rey describe su movimiento; cuentas cómo sale, y el rival responde con SU movimiento, a su estilo (armas, trucos, fanfarronadas, diálogo con guiones). Sé justo: un movimiento ingenioso, bien descrito y coherente funciona; uno absurdo, perezoso o tramposo sale mal o se castiga. El rival también acierta y falla. Nada de golpes «imposibles de parar» del Rey sin coste.',
-      'Narrate ONE ROUND of the duel in the palace dueling hall (if Gustavo is there, he is field judge), between the King and his opponent. Usually friendly (to first blood, for honour, for a wager or for fun), unless the rival’s soul says otherwise. The King describes his move; you tell how it goes, and the rival answers with THEIR move, in their style (weapons, tricks, boasts, lively dialogue). Be fair: a clever, well-described, coherent move works; an absurd, lazy or cheating one fails or is punished. The rival also hits and misses. No "unstoppable" blows from the King without cost.',
+      'Narra UN ASALTO del duelo, en la sala de duelos del palacio (si la Dama está, hace de jueza de campo), entre el Rey y su oponente. Suele ser amistoso (a primera sangre, por honor, por una apuesta o por diversión), salvo que el alma del rival diga otra cosa. El Rey describe su movimiento; cuentas cómo sale, y el rival responde con SU movimiento, a su estilo (armas, trucos, fanfarronadas, diálogo con guiones). Sé justo: un movimiento ingenioso, bien descrito y coherente funciona; uno absurdo, perezoso o tramposo sale mal o se castiga. El rival también acierta y falla. Nada de golpes «imposibles de parar» del Rey sin coste.',
+      'Narrate ONE ROUND of the duel in the palace dueling hall (if the Lady is there, she is field judge), between the King and his opponent. Usually friendly (to first blood, for honour, for a wager or for fun), unless the rival’s soul says otherwise. The King describes his move; you tell how it goes, and the rival answers with THEIR move, in their style (weapons, tricks, boasts, lively dialogue). Be fair: a clever, well-described, coherent move works; an absurd, lazy or cheating one fails or is punished. The rival also hits and misses. No "unstoppable" blows from the King without cost.',
     ),
   aposentos: () =>
     L(
@@ -420,10 +420,10 @@ export async function narrarTramo(id: string, rey: string, onChunk: (s: string) 
   const gus = e0.gus ?? PRESENCIA_DEF[e0.kind];
   const rival = duelo ? L(`\nEL RIVAL del Rey en este duelo es ${nombreDe(g0, e0.guests[0])}: ${quienEs(g0, e0.guests[0])} Es ÉL o ELLA quien lucha, con sus armas y su estilo; no inventes otro rival.`, `\nThe King's RIVAL in this duel is ${nombreDe(g0, e0.guests[0])}: ${quienEs(g0, e0.guests[0])} THEY are the one fighting, with their own weapons and style; do not invent another opponent.`) : '';
   const sys = `${personaDama()}\n${SALA_PIDE[e0.kind]()}\n${damaEscena()}\n${NARRADOR[gus]()}${rival}\n${L(
-    `Este tramo: «${stages[stage]}» (${stage + 1} de ${stages.length})${last ? '; es el ÚLTIMO: cierra la escena con una imagen que se quede' : ''}. ${duelo ? 'Entre 120 y 250 palabras.' : 'Entre 250 y 450 palabras.'}${duelTxt} ${conCirce ? `Circe y Gustavo están juntos en la escena. ${amorTxt(g0)} Que se note, a su ritmo.` : ''}
+    `Este tramo: «${stages[stage]}» (${stage + 1} de ${stages.length})${last ? '; es el ÚLTIMO: cierra la escena con una imagen que se quede' : ''}. ${duelo ? 'Entre 120 y 250 palabras.' : 'Entre 250 y 450 palabras.'}${duelTxt} ${conCirce ? `Circe y la Dama del Recuerdo están juntas en la escena. ${amorTxt(g0)} Que se note, a su ritmo.` : ''}
 INVITADOS (con su alma hacia el Rey; los secretos son suyos, pueden insinuarlos o soltarlos si encaja):
 ${almas}`,
-    `This stretch: "${stages[stage]}" (${stage + 1} of ${stages.length})${last ? '; it is the LAST: close the scene with an image that lingers' : ''}. ${duelo ? '120 to 250 words.' : '250 to 450 words.'}${duelTxt} ${conCirce ? `Circe and Gustavo are together in the scene. ${amorTxt(g0)} Let it show, at its own pace.` : ''}
+    `This stretch: "${stages[stage]}" (${stage + 1} of ${stages.length})${last ? '; it is the LAST: close the scene with an image that lingers' : ''}. ${duelo ? '120 to 250 words.' : '250 to 450 words.'}${duelTxt} ${conCirce ? `Circe and the Lady of Remembrance are together in the scene. ${amorTxt(g0)} Let it show, at its own pace.` : ''}
 GUESTS (with their soul toward the King; secrets are theirs, they may hint or tell if it fits):
 ${almas}`,
   )}`;
@@ -488,13 +488,13 @@ ${almas}`,
     b.amor = Math.max(0, Math.min(100, b.amor + Math.max(-5, Math.min(8, Number(j?.amor) || 3))));
     if (j?.confesion === true && b.confeso === undefined) {
       b.confeso = g.turn;
-      notes.push(L('💔 Circe se le ha declarado al Cronista.', '💔 Circe has confessed her love to the Chronicler.'));
-      log(g, 'sistema', L('🪶 Circe se declara al Cronista.', '🪶 Circe confesses to the Chronicler.'));
+      notes.push(L('💔 Circe se le ha declarado a la Dama del Recuerdo.', '💔 Circe has confessed her love to the Lady of Remembrance.'));
+      log(g, 'sistema', L('🪶 Circe se declara a la Dama del Recuerdo.', '🪶 Circe confesses to the Lady of Remembrance.'));
     }
     if (j?.corresponde === true && b.confeso !== undefined && !b.corresponde) {
       b.corresponde = true;
-      notes.push(L('❤ el Cronista corresponde a Circe.', '❤ the Chronicler returns Circe’s love.'));
-      log(g, 'sistema', L('🪶 El Cronista corresponde a Circe.', '🪶 The Chronicler returns Circe’s love.'));
+      notes.push(L('❤ la Dama del Recuerdo corresponde a Circe.', '❤ the Lady of Remembrance returns Circe’s love.'));
+      log(g, 'sistema', L('🪶 La Dama del Recuerdo corresponde a Circe.', '🪶 The Lady of Remembrance returns Circe’s love.'));
     }
   }
   {

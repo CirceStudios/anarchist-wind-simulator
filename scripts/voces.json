@@ -145,14 +145,14 @@
   },
   {
     "papel": "becquer",
-    "nombre": "Gustavo Adolfo Bécquer",
+    "nombre": "La Dama del Recuerdo",
     "es": {
-      "descripcion": "A very deep, resonant bass-baritone male voice with powerful chest resonance and a dark, velvety, slightly gravelly timbre: the solemn voice of an epic orator giving a revolutionary speech before a crowd, grave and majestic, every word weighted and sonorous, slow and deliberate with dramatic pauses. Underneath, the melancholy of a 19th-century Romantic poet. Cinematic, intimate microphone, rich low frequencies, studio quality. Castilian Spanish accent with a faint Sevillian lilt.",
-      "texto": "Ningún trono es dueño de los vivos. Lo escribí una noche, amigo mío, con la ventana abierta y la ciudad en llamas. Volverán las golondrinas… pero nosotros ya no seremos esclavos."
+      "descripcion": "A young woman in her mid twenties with a warm, clear, slightly husky voice and a Castilian Spanish accent, close in timbre to a playful young commander but softer and more melancholic: a romantic poetess and chronicler who tells legends by candlelight. Tender, wistful and ironic, with a smile in her voice, gentle breathy pauses and a low, intimate register when she grows serious. Medium pace, expressive, close to the microphone, studio quality.",
+      "texto": "Permíteme presentarme, amigo mío: me llaman la Dama del Recuerdo. Volverán las oscuras golondrinas… pero esta vez, nosotras ya no seremos esclavas."
     },
     "en": {
-      "descripcion": "A very deep, resonant bass-baritone male voice with powerful chest resonance and a dark, velvety, slightly gravelly timbre: the solemn voice of an epic orator giving a revolutionary speech before a crowd, grave and majestic, every word weighted and sonorous, slow and deliberate with dramatic pauses. Underneath, the melancholy of a 19th-century Romantic poet. Cinematic, intimate microphone, rich low frequencies, studio quality. English with a soft, cultured Spanish accent.",
-      "texto": "No throne owns the living. I wrote it one night, my friend, with the window open and the city in flames. The swallows will return… but we shall no longer be slaves."
+      "descripcion": "A young woman in her mid twenties with a warm, clear, slightly husky voice and a light British English accent, close in timbre to a playful young commander but softer and more melancholic: a romantic poetess and chronicler who tells legends by candlelight. Tender, wistful and ironic, with a smile in her voice, gentle breathy pauses and a low, intimate register when she grows serious. Medium pace, expressive, close to the microphone, studio quality.",
+      "texto": "Allow me, my friend: they call me the Lady of Remembrance. The dark swallows will return… but this time, we shall no longer be slaves."
     }
   }
 ]

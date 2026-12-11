@@ -45,7 +45,7 @@ const VOICES: Record<Engine, Record<Role, { id: string; pitch?: string; rate?: s
     vhorska: { id: 'Lucia', pitch: '-18%', rate: '88%' }, // la Señora de la Pira: grave, lenta, ardiente
     morvax: { id: 'Miguel', pitch: '-20%', rate: '94%' }, // el Dios Pirata: ronco, burlón
     capitan: { id: 'Enrique', pitch: '-8%', rate: '104%' }, // capitán de tu flota: órdenes por el vox
-    becquer: { id: 'Enrique', pitch: '-6%', rate: '90%' }, // el poeta: pausado, melancólico
+    becquer: { id: 'Lucia', pitch: '-4%', rate: '96%' }, // la Dama del Recuerdo: melancólica, pausada
   },
   neural: {
     cogitador: { id: 'Lucia', rate: '92%' },
@@ -61,7 +61,7 @@ const VOICES: Record<Engine, Record<Role, { id: string; pitch?: string; rate?: s
     vhorska: { id: 'Lucia', rate: '86%' },
     morvax: { id: 'Andres', rate: '94%' },
     capitan: { id: 'Sergio', rate: '104%' },
-    becquer: { id: 'Sergio', rate: '90%' },
+    becquer: { id: 'Lucia', rate: '96%' },
   },
   // generativas: texto plano (sin SSML de tono ni velocidad)
   generative: {
@@ -78,7 +78,7 @@ const VOICES: Record<Engine, Record<Role, { id: string; pitch?: string; rate?: s
     vhorska: { id: 'Lucia' },
     morvax: { id: 'Andres' },
     capitan: { id: 'Sergio' },
-    becquer: { id: 'Sergio' },
+    becquer: { id: 'Lucia' },
   },
 };
 
@@ -97,7 +97,7 @@ const VOICES_EN: Record<Engine, Record<Role, { id: string; pitch?: string; rate?
     vhorska: { id: 'Kendra', pitch: '-16%', rate: '88%' },
     morvax: { id: 'Geraint', pitch: '-18%', rate: '94%' },
     capitan: { id: 'Brian', pitch: '-8%', rate: '104%' },
-    becquer: { id: 'Brian', pitch: '-6%', rate: '90%' },
+    becquer: { id: 'Amy', pitch: '-4%', rate: '96%' },
   },
   neural: {
     cogitador: { id: 'Amy', rate: '104%' },
@@ -113,7 +113,7 @@ const VOICES_EN: Record<Engine, Record<Role, { id: string; pitch?: string; rate?
     vhorska: { id: 'Ruth', rate: '86%' },
     morvax: { id: 'Kevin', rate: '94%' },
     capitan: { id: 'Matthew', rate: '104%' },
-    becquer: { id: 'Brian', rate: '90%' },
+    becquer: { id: 'Amy', rate: '96%' },
   },
   generative: {
     cogitador: { id: 'Amy' },
@@ -129,7 +129,7 @@ const VOICES_EN: Record<Engine, Record<Role, { id: string; pitch?: string; rate?
     vhorska: { id: 'Ruth' },
     morvax: { id: 'Brian' },
     capitan: { id: 'Matthew' },
-    becquer: { id: 'Brian' },
+    becquer: { id: 'Amy' },
   },
 };
 
@@ -150,7 +150,7 @@ const ELEVEN: Record<Role, { id: string; speed?: number; stability?: number; sty
   vhorska: { id: 'z9fAnlkpzviPz146aGWa', speed: 0.88, stability: 0.35, style: 0.65 }, // Glinda: la Señora de la Pira
   morvax: { id: 'CYw3kZ02Hs0563khs1Fj', speed: 0.95, stability: 0.3, style: 0.7 }, // Dave: ronco, burlón
   capitan: { id: 'pNInz6obpgDQGcFmaJgB', speed: 1.08, stability: 0.35, style: 0.6 }, // Adam: capitán de tu flota, grave y urgente
-  becquer: { id: 'onwK4e9ZLuTAKqWW03F9', speed: 0.92, stability: 0.5, style: 0.45 }, // Daniel (si falta la diseñada): el poeta, pausado
+  becquer: { id: 'EXAVITQu4vr4xnSDxMaL', speed: 1.0, stability: 0.4, style: 0.5 }, // Sarah, solo de respaldo: la Dama habla con la voz original de la Cogitadora (voces-elegidas.json)
 };
 
 const CACHE_DIR = join(process.cwd(), '.voz-cache');
