@@ -1,5 +1,5 @@
 import { L } from '../../i18n';
-import { build, buildBlock, buildersAt, INST, instOf, needsShip, queueOf, type InstKind, type Job } from './economia';
+import { build, buildBlock, buildersAt, INST, instOf, jobWaiting, needsShip, queueOf, worksHere, type InstKind, type Job } from './economia';
 import { galaxy, gstate, log, mineSys, save, type GState } from './estado';
 
 export type RecursoGobierno = 'oro' | 'diamantes' | 'agua' | 'alimentos' | 'ceramita' | 'adamantium';
@@ -29,7 +29,10 @@ export function opcionesGobierno(g: GState, resource: RecursoGobierno, affordabl
     const slots: (number | undefined)[] = [undefined, ...instOf(g, sys.id, body.id).flatMap((inst, i) => inst.k === kind ? [i] : [])];
     for (const slot of slots) {
       if (buildBlock(g, sys.id, body, kind, slot, !affordable)) continue;
-      if (affordable && needsShip(g, { sys: sys.id, body: body.id }) && !buildersAt(g, sys.id)) continue;
+      if (affordable && needsShip(g, { sys: sys.id, body: body.id })) {
+        const busy = queueOf(g).filter((j) => j.sys === sys.id && !jobWaiting(g, j) && needsShip(g, j)).length;
+        if (busy >= buildersAt(g, sys.id)) continue;
+      }
       found.push({ option: { sys: sys.id, body: body.id, kind, slot, level: slot === undefined ? 1 : instOf(g, sys.id, body.id)[slot].lvl + 1 }, output });
     }
   }
@@ -73,9 +76,12 @@ export function gobiernoTurn(g: GState): string[] {
   const plan = planGobierno(g);
   if (!plan || plan.status !== 'activo') return [];
   if (plan.job) {
-    if (queueOf(g).some((j) => j.id === plan.job)) return [];
+    const job = queueOf(g).find((j) => j.id === plan.job);
+    if (job && worksHere(g, job.sys)) return [];
     plan.status = 'bloqueado';
-    plan.detail = L('La obra encargada ya no está en la cola; el plan se ha detenido.', 'The ordered project is no longer in the queue; the plan has stopped.');
+    plan.detail = job
+      ? L('El sector de la obra ya no está bajo nuestro control; el plan se ha detenido.', 'The project sector is no longer under our control; the plan has stopped.')
+      : L('La obra encargada ya no está en la cola; el plan se ha detenido.', 'The ordered project is no longer in the queue; the plan has stopped.');
   } else if (plan.completed < plan.total) {
     const option = opcionesGobierno(g, plan.resource, true)[0];
     if (!option) {
