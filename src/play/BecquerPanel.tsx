@@ -1,5 +1,6 @@
 // 🪶 Gustavo Adolfo Bécquer: charla, encargos (rimas y leyendas), el cofre de ébano y las salas del palacio
 // (banquetes, Jardín del Reino y aposentos), narradas en tiempo real.
+import Ilustracion from './Ilustracion';
 import { useEffect, useRef, useState } from 'react';
 import Foto, { useFoto } from './Foto';
 import { L, useLang } from '../i18n';
@@ -272,6 +273,7 @@ function Cofre({ g, onChange }: { g: GState; onChange: () => void }) {
         ) : (
           <>
             <div className="mb-2 font-display text-[16px] font-bold text-amber-200">{o.title}</div>
+            <Ilustracion id={`obra_${o.id}`} texto={o.text} className="mb-3 max-h-[42vh]" />
             <Pluma text={o.text} />
           </>
         )}
@@ -451,6 +453,17 @@ function Sala({ g, kind, pick0, onNotes, onChange }: { g: GState; kind: SalaKind
         )}
         {live && <Pluma text={live} live={busy} />}
         {busy && !live && <div className="text-[12px] italic text-amber-300/70">{kind === 'aposentos' ? L('La vela chisporrotea…', 'The candle sputters…') : L('La Dama moja la pluma…', 'The Lady dips her pen…')}</div>}
+        {e.done && (
+          <Ilustracion
+            id={`escena_${e.id}`}
+            texto={e.parts
+              .filter((p) => p.who === 'narra')
+              .slice(-2)
+              .map((p) => p.text)
+              .join('\n')}
+            className="max-h-[48vh]"
+          />
+        )}
         {after && (
           <div className="rounded border border-amber-700/40 bg-amber-950/20 p-3">
             <div className="mb-1 font-display font-bold text-amber-200">

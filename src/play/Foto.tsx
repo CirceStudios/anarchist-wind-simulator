@@ -179,6 +179,8 @@ export const FOTO_KEYS: Record<FotoDir, { readonly title: string; keys: string[]
       'centro',
       'biblioteca',
       'carreteras',
+      'escuela',
+      'arcologia',
       'admin',
       'ocio',
       'altar',

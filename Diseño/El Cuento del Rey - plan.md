@@ -221,3 +221,15 @@ el panel entero. Antes oscurecía justo el panel que estaba enseñando.
   - La clave va en `GEMINI_API_KEY`, en `.env.local`. El modelo por defecto es `gemini-3.1-flash-image` y se cambia con `GEMINI_IMAGE_MODEL`.
   - Cada ciudadano se pinta una sola vez, con su aspecto descrito por DeepSeek. Se le pasan Ysolda, Vhorska y Circe como
     referencia de estilo. Tarda unos 8 segundos y se guarda en `data/retratos/`, junto a la partida y fuera del repo.
+- 🎨 **Fotos del juego pintadas por Gemini**: `scripts/pintar_fotos.py` pinta solo las que faltan y usa como referencia
+  las imágenes que ya hay en cada carpeta. El 2026-12-11 pintó 67 de una vez, en 10 minutos y sin fallos:
+  - 30 edificios, con escuela y arcología;
+  - 8 defensas y 6 módulos navales;
+  - 9 planetas y 5 naves;
+  - 10 iconos de recursos;
+  - los retratos de Morvax, Brandt y Austral.
+
+  Quedan fuera, a propósito, las unidades (son las miniaturas) y los cuatro dioses.
+- 🎨 **Ilustraciones vivas** (`Ilustracion.tsx`): la noche narrada del amanecer, cada escena de palacio al acabar y las
+  obras de la Dama al abrirlas. DeepSeek elige el momento y lo describe; Gemini lo pinta con el estilo de las estancias
+  y con los retratos de quienes salen. Se pinta solo lo que se mira, una vez.
