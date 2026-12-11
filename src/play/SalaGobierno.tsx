@@ -6,7 +6,7 @@ import { buildersAt, buildTurns, INST, jobStalled, jobWaiting, levelCost, needsS
 import { bagText, galaxy, type GState } from './galaxia/estado';
 import { fmt } from './galaxia/escala';
 import { detenerPlan, iniciarPlan, opcionesGobierno, planGobierno, type RecursoGobierno } from './galaxia/gobierno';
-import { dip, LEADER, RIVALS, TREATY_INFO, type Rival } from './galaxia/diplomacia';
+import { dip, LEADER, PKIND, RIVALS, TREATY_INFO, type Rival } from './galaxia/diplomacia';
 import { ejecutarOrden, interpretarOrden, type PropuestaOrden } from './galaxia/ordenesChat';
 
 const resources: { resource: RecursoGobierno; words: RegExp; kind: InstKind }[] = [
@@ -99,7 +99,9 @@ export default function SalaGobierno({ g, onDiscuss, onDelegation, busy }: { g: 
           <div className="text-slate-400">{L('Aún no hay delegaciones: establece contacto explorando.', 'No delegations yet: make contact by exploring.')}</div>
         ) : RIVALS.filter((f) => dip(g).rel[f].contact).map((f) => (
           <div key={f} className="mt-1 flex items-center gap-1">
-            <span className="flex-1">{LEADER[f].sign} {LEADER[f].name} · {TREATY_INFO[dip(g).rel[f].treaty].name}</span>
+            <span className="flex-1">{LEADER[f].sign} {LEADER[f].name} · {TREATY_INFO[dip(g).rel[f].treaty].name}
+              {dip(g).calls.filter((c) => c.fac === f && c.state === 'pendiente' && !c.mine).map((c) => <span key={c.id} className="block text-amber-200">{L('Propuesta pendiente', 'Pending offer')}: {PKIND[c.p.kind]}</span>)}
+            </span>
             <button onClick={() => onDelegation(f)} className="rounded border border-amber-700/50 px-1.5 hover:bg-amber-900/40">{L('Recibir', 'Receive')}</button>
           </div>
         ))}
@@ -118,6 +120,7 @@ export default function SalaGobierno({ g, onDiscuss, onDelegation, busy }: { g: 
       <textarea id="objetivo-gobierno" value={text} onChange={(e) => setText(e.target.value)} maxLength={400} rows={2} placeholder={L('Habla con Circe o escribe una orden…', 'Talk to Circe or write an order…')} className="w-full rounded border border-white/15 bg-black/60 p-1.5" />
       <button onClick={submit} disabled={busy || !text.trim()} className="rounded bg-amber-800 px-2 py-1 font-bold disabled:opacity-40">{L('Enviar', 'Send')}</button>
       <div className="text-slate-400">{L('Órdenes disponibles: «quiero minar oro», «lanza una sonda a [sistema]», «mueve flota [nombre] a [sistema]», «pon presupuesto de ciencia al 100», «detén el plan», «investiga [tecnología]», «encola [tecnología]», «desencola [tecnología]», «cancela obra [id]», «sube obra [id]» y «baja obra [id]». Usa nombres exactos.', 'Available orders: “I want to mine gold”, “launch a probe to [system]”, “move fleet [name] to [system]”, “set budget for science to 100”, “stop plan”, “research [technology]”, “queue [technology]”, “unqueue [technology]”, “cancel project [id]”, “raise project [id]” and “lower project [id]”. Use exact names.')}</div>
+      <div className="text-slate-400">{L('También: «para flota [nombre]», «avanza flota [nombre]», «deshaz flota [nombre]», «acepta propuesta de [facción o líder]» y «rechaza propuesta de [facción o líder]».', 'Also: “stop fleet [name]”, “advance fleet [name]”, “undo fleet [name]”, “accept offer from [faction or leader]” and “decline offer from [faction or leader]”.')}</div>
       {queueOf(g).length > 0 && (
         <details className="text-slate-300">
           <summary className="cursor-pointer text-amber-200">{L('Identificadores de obras en curso', 'Current project identifiers')}</summary>

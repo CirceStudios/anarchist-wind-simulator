@@ -1,12 +1,13 @@
 import { L } from '../../i18n';
 import { bagText, galaxy, gstate, launchProbe, probeBlock, probeCost, type GState } from './estado';
-import { fl, moveFleet } from './flotas';
+import { fl, moveFleet, moveLeft, moveNow, speedOf, stopFleet, undoBlock, undoMove } from './flotas';
 import { BUDGET_NAME, pol, setBudget, type BudgetKey } from './politica';
 import { detenerPlan, planGobierno } from './gobierno';
 import { emp, enqueue, queueBlock, queueOf as researchQueue, research, researchBlock, techCost, unqueue } from './empireo';
 import { allTechs, effNext, techDef } from './tecnologia';
 import { cancelJob, INST, levelCost, moveJob, queueOf as buildQueue, type Job } from './economia';
 import { fmt } from './escala';
+import { answer, dip, dipBag, LEADER, PKIND, RIVALS, TREATY_INFO, type Rival } from './diplomacia';
 
 type Orden =
   | { kind: 'sonda'; sys: string; name: string; cost: string }
@@ -14,13 +15,16 @@ type Orden =
   | { kind: 'presupuesto'; budget: BudgetKey; amount: number; old: number }
   | { kind: 'detener'; previous: string }
   | { kind: 'investigar' | 'encolar' | 'desencolar'; id: string; name: string; previous: string }
-  | { kind: 'cancelar_obra' | 'subir_obra' | 'bajar_obra'; id: string; sys: string; previous: string };
+  | { kind: 'cancelar_obra' | 'subir_obra' | 'bajar_obra'; id: string; sys: string; previous: string }
+  | { kind: 'parar_flota' | 'avanzar_flota' | 'deshacer_flota'; fleet: string; name: string; previous: string }
+  | { kind: 'respuesta_diplomatica'; id: string; fac: Rival; yes: boolean; previous: string };
 
 export type PropuestaOrden = { turn: number; order: Orden; description: string };
 export type LecturaOrden = { proposal?: PropuestaOrden; message?: string; handled: boolean };
 
 const normalize = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[.,!?¿¡]/g, '').trim().replace(/\s+/g, ' ');
 const course = (f: ReturnType<typeof fl>['fleets'][number]) => JSON.stringify([f.at, f.path, f.prog, f.convoy, f.wait, f.colon]);
+const fleetState = (g: GState, f: ReturnType<typeof fl>['fleets'][number]) => JSON.stringify([f, fl(g).undo?.[f.id]]);
 const researchState = (g: GState, id: string) => {
   const e = emp(g);
   const t = techDef(id, g);
@@ -41,6 +45,43 @@ const budgets: { key: BudgetKey; names: string[] }[] = [
 
 export function interpretarOrden(g: GState, text: string): LecturaOrden {
   const input = normalize(text);
+  const diplomatic = input.match(/^(acepta|aceptar|rechaza|rechazar|accept|decline)\s+(?:la\s+)?(?:propuesta|oferta|offer|proposal)\s+(?:de\s+|from\s+)?(.+)$/);
+  if (diplomatic) {
+    const candidates = RIVALS.filter((f) => dip(g).rel[f].contact && [f, LEADER[f].name].some((n) => normalize(n) === diplomatic[2]));
+    if (candidates.length !== 1) return { handled: true, message: L('Indica la facción contactada o el nombre exacto de su líder.', 'Specify the contacted faction or its leader’s exact name.') };
+    const fac = candidates[0];
+    const calls = dip(g).calls.filter((c) => c.fac === fac && c.state === 'pendiente' && !c.mine);
+    if (calls.length !== 1) return { handled: true, message: L('Debe existir una sola propuesta pendiente de esa facción.', 'There must be exactly one pending offer from that faction.') };
+    const c = calls[0];
+    const rel = dip(g).rel[fac];
+    const yes = /^(acepta|aceptar|accept)$/.test(diplomatic[1]);
+    const treaty = c.p.kind === 'tregua' || c.p.kind === 'comercio' || c.p.kind === 'alianza' ? TREATY_INFO[c.p.kind].text : '';
+    const alliance = c.p.kind === 'alianza' ? L(' La facción empeora sus relaciones con los demás rivales.', ' The faction’s relations with other rivals worsen.') : '';
+    const intel = c.p.kind === 'informacion' ? L(' Revela hasta 12 sistemas no explorados.', ' Reveals up to 12 unexplored systems.') : '';
+    const description = yes
+      ? L(`Aceptar ${PKIND[c.p.kind]} de ${LEADER[fac].name}. Pagas ${dipBag(c.p.take)}; recibes ${dipBag(c.p.give)}. La actitud mejora. ${treaty}${alliance}${intel}`, `Accept ${PKIND[c.p.kind]} from ${LEADER[fac].name}. You pay ${dipBag(c.p.take)} and receive ${dipBag(c.p.give)}. Attitude improves. ${treaty}${alliance}${intel}`)
+      : L(`Rechazar ${PKIND[c.p.kind]} de ${LEADER[fac].name}. Baja la actitud; rechazar un ultimátum o ciertos tributos puede provocar guerra y aumentar la Amenaza.`, `Decline ${PKIND[c.p.kind]} from ${LEADER[fac].name}. Attitude falls; declining an ultimatum or some tributes can trigger war and increase Threat.`);
+    return { handled: true, proposal: { turn: g.turn, order: { kind: 'respuesta_diplomatica', id: c.id, fac, yes, previous: JSON.stringify([c, rel.att, rel.treaty, rel.contact]) }, description } };
+  }
+  const fleetCommand = input.match(/^(para|parar|deten|detener|stop|avanza|avanzar|advance|deshaz|deshacer|undo)\s+(?:la\s+)?(?:flota|fleet)\s+(.+)$/);
+  if (fleetCommand) {
+    const fleets = fl(g).fleets.filter((f) => normalize(f.name) === fleetCommand[2]);
+    if (fleets.length !== 1) return { handled: true, message: L('Indica el nombre exacto de una flota propia y sin ambigüedad.', 'Specify the exact, unambiguous name of one of your fleets.') };
+    const f = fleets[0];
+    const kind = /^(para|parar|deten|detener|stop)$/.test(fleetCommand[1]) ? 'parar_flota' : /^(avanza|avanzar|advance)$/.test(fleetCommand[1]) ? 'avanzar_flota' : 'deshacer_flota';
+    const why = kind === 'parar_flota'
+      ? (!f.path.length && !f.convoy ? L('La flota no tiene rumbo ni convoy que parar.', 'The fleet has no course or convoy to stop.') : null)
+      : kind === 'avanzar_flota'
+        ? (!f.path.length || f.convoy ? L('Necesita un rumbo activo que no sea un convoy.', 'It needs an active course that is not a convoy.') : speedOf(f) <= 0 || moveLeft(g, f) <= 1e-6 ? L('La flota no puede avanzar ahora.', 'The fleet cannot advance now.') : null)
+        : undoBlock(g, f);
+    if (why) return { handled: true, message: why };
+    const description = kind === 'parar_flota'
+      ? L(`Parar ${f.name}: se cancelan su convoy y misión de colonización. Si viaja entre sistemas, terminará el tramo actual.`, `Stop ${f.name}: its convoy and colonization mission are cancelled. If mid-lane, it finishes the current leg.`)
+      : kind === 'avanzar_flota'
+        ? L(`Avanzar ${f.name} ahora por su rumbo. Puede generar alarmas o sucesos y consume movimiento del turno.`, `Advance ${f.name} along its course now. It may trigger alarms or events and consumes this turn's movement.`)
+        : L(`Deshacer el último desplazamiento de ${f.name} de este turno, si aún está permitido.`, `Undo ${f.name}'s last movement this turn, if still permitted.`);
+    return { handled: true, proposal: { turn: g.turn, order: { kind, fleet: f.id, name: f.name, previous: fleetState(g, f) }, description } };
+  }
   const researchMatch = input.match(/^(investiga|investigar|research|anade a la cola|encola|queue|quita de la cola|desencola|unqueue)\s+(.+)$/);
   if (researchMatch) {
     const action = researchMatch[1];
@@ -122,6 +163,27 @@ export function interpretarOrden(g: GState, text: string): LecturaOrden {
 export function ejecutarOrden(g: GState, proposal: PropuestaOrden): string {
   if (gstate() !== g || proposal.turn !== g.turn) return L('La partida o el turno han cambiado. Solicita de nuevo la orden.', 'The campaign or turn has changed. Request the order again.');
   const o = proposal.order;
+  if (o.kind === 'respuesta_diplomatica') {
+    const c = dip(g).calls.find((x) => x.id === o.id && x.fac === o.fac && x.state === 'pendiente' && !x.mine);
+    const rel = dip(g).rel[o.fac];
+    if (!c || dip(g).calls.find((x) => x.id === o.id) !== c || JSON.stringify([c, rel.att, rel.treaty, rel.contact]) !== o.previous || !rel.contact) return L('La propuesta o la relación han cambiado. Solicita de nuevo la orden.', 'The offer or relationship has changed. Request the order again.');
+    const notes = answer(o.id, o.yes);
+    if (c.state === 'pendiente') return notes.join(' ') || L('La propuesta no se ha resuelto.', 'The offer was not resolved.');
+    return [o.yes ? L('Propuesta aceptada.', 'Offer accepted.') : L('Propuesta rechazada.', 'Offer declined.'), ...notes].join(' ');
+  }
+  if (o.kind === 'parar_flota' || o.kind === 'avanzar_flota' || o.kind === 'deshacer_flota') {
+    const fleet = fl(g).fleets.find((f) => f.id === o.fleet);
+    if (!fleet || fleet.name !== o.name || fleetState(g, fleet) !== o.previous) return L('La flota ha cambiado. Solicita de nuevo la orden.', 'The fleet has changed. Request the order again.');
+    if (o.kind === 'parar_flota') {
+      if (!fleet.path.length && !fleet.convoy) return L('La flota ya no tiene una ruta activa.', 'The fleet no longer has an active course.');
+      stopFleet(fleet.id);
+      return L('Orden de parada emitida.', 'Stop order issued.');
+    }
+    if (o.kind === 'deshacer_flota') return undoMove(fleet.id) ?? L('Movimiento deshecho.', 'Movement undone.');
+    if (fleet.convoy) return L('No se puede avanzar manualmente un convoy desde esta orden.', 'A convoy cannot be advanced manually with this order.');
+    const moved = moveNow(fleet.id);
+    return moved.err ?? [L('Flota desplazada.', 'Fleet moved.'), ...moved.notes].join(' ');
+  }
   if (o.kind === 'investigar' || o.kind === 'encolar' || o.kind === 'desencolar') {
     const tech = techDef(o.id, g);
     if (!tech || tech.name !== o.name || researchState(g, o.id) !== o.previous) return L('La investigación o la cola han cambiado. Solicita de nuevo la orden.', 'Research or the queue has changed. Request the order again.');

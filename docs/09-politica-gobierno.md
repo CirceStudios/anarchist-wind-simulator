@@ -43,12 +43,16 @@ sueldos, mantenimiento y ejércitos.
   lanzar sondas a sistemas explorados, fijar rumbo a flotas propias y detener el plan de Circe. Los nombres de
   sistemas y flotas deben ser exactos. La propuesta describe consecuencias y exige «confirmo» o el botón de
   confirmación; «cancelar» la descarta. También se puede elegir una obra escribiendo «acepto opción 1» y ajustar el
-  límite con «2 obras». Se revalidan los requisitos antes de ejecutar. El resto de acciones aún no se puede ordenar
-  por chat: se sigue usando su interfaz.
+  límite con «2 obras». Se revalidan los requisitos antes de ejecutar.
 - **Segunda etapa**: «investiga», «encola» y «desencola» aceptan el nombre o identificador exacto de una tecnología.
   La propuesta indica el coste y el posible perjuicio de cambiar la investigación activa. «Cancela obra», «sube obra»
   y «baja obra» aceptan el identificador de la cola, mostrado en la sala; se detallan el reembolso y el efecto sobre
   un plan activo. Todas estas acciones requieren confirmación y comprueban de nuevo el estado antes de ejecutarse.
+- **Tercera etapa**: «para flota», «avanza flota» y «deshaz flota» utilizan el nombre exacto de una flota propia.
+  Parar cancela el convoy y la misión colonial, pero termina el tramo actual si está en tránsito. Avanzar gasta
+  movimiento y puede provocar sucesos; deshacer está sujeto a las restricciones habituales. «Acepta propuesta de»
+  y «rechaza propuesta de» responden a la única oferta rival pendiente de la facción o líder indicados; advierten de
+  sus consecuencias y comprueban los recursos y el estado al confirmar. Las demás acciones todavía requieren su interfaz.
 
 ## 9.6 Posibles actualizaciones
 
