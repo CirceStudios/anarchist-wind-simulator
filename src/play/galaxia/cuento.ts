@@ -14,7 +14,7 @@ import { en, enFound } from './enclave';
 import { LEADER } from './diplomacia';
 import { dip, RIVALS, type Rival } from './diplomacia';
 import { gstate as gstateOf, save, type GState } from './estado';
-import { pol } from './politica';
+import { negotiateDemand, pol } from './politica';
 import { cosechaTalento, ilustresEnSala } from './ciudadanos';
 import { escuelaSt } from './escuela';
 import { angulo, NOVELA } from './hilo';
@@ -315,7 +315,7 @@ export function salaHoy(g: GState) {
     respeto_al_rey: p.respect,
     rasgo_del_reinado: cuento(g).rasgo,
     lo_que_dijo_al_ser_aclamado: cuento(g).palabras,
-    exigencias_de_los_sindicatos: p.synd.map((d) => ({ sindicato: d.synd, exige: d.text, plazo_hasta_jornada: d.until })),
+    exigencias_de_los_sindicatos: p.synd.map((d) => ({ id: d.id, sindicato: d.synd, exige: d.text, plazo_hasta_jornada: d.until, ya_prorrogada: !!d.prorrogada, ya_cambiada_por_oro: !!d.negociada })),
     ultima_gran_asamblea: a ? { jornada: a.turn, resumen: a.summary, gobernadores: a.lines.map((l) => `${l.who} (${l.stance}): ${l.text}`).slice(0, 8) } : null,
     encargos_de_los_gremios: p.missions.filter((m) => m.state === 'activa').map((m) => `${m.guild}: ${m.title}`).slice(0, 6),
     acuerdos_de_hoy: cuento(g).acuerdos?.turn === g.turn ? cuento(g).acuerdos!.items.map((x) => x.t) : [],
@@ -329,7 +329,7 @@ export async function hablarAsamblea(g: GState, dice: string, audiencia?: { even
   const turn = g.turn;
   const r = await askJson(
     `${L('Narras «El Cuento del Rey» (Warhammer 40.000): la Sala de Asambleas de Roca Negra, una antigua catedral imperial tomada por las comunas anarquistas del Caos. Allí se sientan los delegados de las comunas, los sindicatos (con sus exigencias), los de las forjas, los cultistas del puerto y la vieja archivera Ysolda, que recordó Roma: el pueblo le dio al Rey la voz para defenderlo, y puede quitársela. Circe y la cronista suelen estar en la sala.', 'You narrate “The King’s Tale” (Warhammer 40,000): the Assembly Hall of Black Rock, an old Imperial cathedral taken by the Chaos anarchist communes. There sit the commune delegates, the unions (with their demands), the forge crews, the harbour cultists and old Ysolda the archivist, who recalled Rome: the people gave the King their voice to defend them, and can take it back. Circe and the chronicler are often in the hall.')} ${OMNISCIENTE()}
-${L('El Rey se dirige a la Asamblea con lo que se indica. Narra en 120 a 240 palabras cómo reacciona la sala, con voces concretas (un sindicato, Ysolda, un delegado, alguno de los ciudadanos ilustres si los hay, alguien que grita desde el fondo) que le contestan, le exigen o le aplauden según lo que tienen sobre la mesa. Si promete algo, la sala lo toma como compromiso; si esquiva sus exigencias, se nota. Sé justo: con un respeto bajo la sala es dura; con uno alto, generosa. Los diálogos, con raya (—Así —dice alguien—.), nunca con comillas ni mezclando ambas. No inventes lo que el Rey dice o piensa. Responde SOLO JSON: {"texto": "…", "respeto": n (de -3 a 4: cómo cambia el respeto de la sala tras oírle)}', 'The King addresses the Assembly with what is given. Narrate in 120 to 240 words how the hall reacts, with concrete voices (a union, Ysolda, a delegate, one of the illustrious citizens if any, someone shouting from the back) answering, demanding or applauding according to what is on the table. If he promises something, the hall takes it as a commitment; if he dodges their demands, it shows. Be fair: with low respect the hall is harsh; with high, generous. Dialogue in plain quotation marks. Do not invent what the King says or thinks. Reply ONLY JSON: {"texto": "…", "respeto": n (-3 to 4: how the hall’s respect changes after hearing him)}')}`,
+${L('El Rey se dirige a la Asamblea con lo que se indica. Narra en 120 a 240 palabras cómo reacciona la sala, con voces concretas (un sindicato, Ysolda, un delegado, alguno de los ciudadanos ilustres si los hay, alguien que grita desde el fondo) que le contestan, le exigen o le aplauden según lo que tienen sobre la mesa. Si promete algo, la sala lo toma como compromiso; si esquiva sus exigencias, se nota. Sé justo: con un respeto bajo la sala es dura; con uno alto, generosa. Los diálogos, con raya (—Así —dice alguien—.), nunca con comillas ni mezclando ambas. No inventes lo que el Rey dice o piensa. NEGOCIAR CON UN SINDICATO: si el Rey negocia una de sus exigencias, decide con justicia si ceden y pon el resultado en "sindicato": "retira" (la retiran: solo si ofrece algo creíble y concreto a cambio o la sala le respeta mucho), "prorroga" (le dan 4 jornadas más; no si ya_prorrogada), "oro" (aceptan oro en vez de lo pedido; pon en "oro" una cifra justa entre 500 y 4000; no si ya_cambiada_por_oro) o null si no ceden (amenazas, vaguedades o desprecio no funcionan). La narración debe contar lo mismo que decidas. Responde SOLO JSON: {"texto": "…", "respeto": n (de -3 a 4: cómo cambia el respeto de la sala tras oírle), "sindicato": {"id": "…", "trato": "retira|prorroga|oro", "oro": n} o null}', 'The King addresses the Assembly with what is given. Narrate in 120 to 240 words how the hall reacts, with concrete voices (a union, Ysolda, a delegate, one of the illustrious citizens if any, someone shouting from the back) answering, demanding or applauding according to what is on the table. If he promises something, the hall takes it as a commitment; if he dodges their demands, it shows. Be fair: with low respect the hall is harsh; with high, generous. Dialogue in plain quotation marks. Do not invent what the King says or thinks. NEGOTIATING WITH A UNION: if the King negotiates one of their demands, decide fairly whether they yield and put the result in "sindicato": "retira" (they withdraw it: only if he offers something credible and concrete in return or the hall respects him greatly), "prorroga" (4 more days; not if ya_prorrogada), "oro" (they take gold instead; put a fair figure between 500 and 4000 in "oro"; not if ya_cambiada_por_oro) or null if they do not yield (threats, vagueness or contempt do not work). The narration must tell what you decide. Reply ONLY JSON: {"texto": "…", "respeto": n (-3 to 4: how the hall’s respect changes after hearing him), "sindicato": {"id": "…", "trato": "retira|prorroga|oro", "oro": n} or null}')}`,
     { sala: salaHoy(g), audiencia_de_ysolda: audiencia, el_rey_dice: dice.slice(0, 1200) },
     900,
   );
@@ -348,7 +348,10 @@ ${L('El Rey se dirige a la Asamblea con lo que se indica. Narra en 120 a 240 pal
   }
   // ✊ un discurso por la causa que convence a la sala se nota en los talleres: +3 % de producción por punto, 3 jornadas
   if (delta > 0) escuelaSt(gg).arenga = { turn: gg.turn, hasta: gg.turn + 2, pct: 0.03 * delta };
-  const x: Intervencion = { turn: gg.turn, dice: dice.slice(0, 1200), texto, delta };
+  // ⛓ lo que el sindicato concede de verdad tras la negociación
+  const sj = r?.sindicato as { id?: unknown; trato?: unknown; oro?: unknown } | null | undefined;
+  const trato = sj && typeof sj.id === 'string' && typeof sj.trato === 'string' ? negotiateDemand(gg, sj.id, sj.trato, Number(sj.oro) || undefined) : null;
+  const x: Intervencion = { turn: gg.turn, dice: dice.slice(0, 1200), texto: trato ? `${texto}\n\n${trato}` : texto, delta };
   const c = cuento(gg);
   c.asambleas = [...(c.asambleas ?? []), x].slice(-60);
   apunta(gg, bi(`Habló a la Asamblea${delta ? ` (Respeto ${delta > 0 ? '+' : ''}${delta})` : ''}${delta > 0 ? `; los talleres trabajan con ganas: +${3 * delta} % de producción tres jornadas` : ''}.`, `Addressed the Assembly${delta ? ` (Respect ${delta > 0 ? '+' : ''}${delta})` : ''}${delta > 0 ? `; the workshops work with a will: +${3 * delta}% production for three days` : ''}.`));

@@ -7,7 +7,7 @@ import { MeetingScene } from './Intercom';
 import type { Meeting } from './galaxia/intercom';
 import Foto, { useFoto } from './Foto';
 import type { GState } from './galaxia/estado';
-import { pol } from './galaxia/politica';
+import { payDemand, pol, rejectDemand } from './galaxia/politica';
 import { cuento, hablarAsamblea, salaHoy, ysolda } from './galaxia/cuento';
 import { escuelaSt, arengaPct } from './galaxia/escuela';
 import { AYUDA, hablarCiudadano, pintaRetrato } from './galaxia/ciudadanos';
@@ -30,6 +30,7 @@ export default function AsambleaViva({ g, onClose, onRegistro, meeting, answer }
   const fondo = useFoto('estancias', 'asamblea-viva', [`${import.meta.env.BASE_URL}estancias/asamblea.jpg`]);
   const [txt, setTxt] = useState('');
   const [busy, setBusy] = useState(false);
+  const [aviso, setAviso] = useState<string | null>(null);
   const [, bump] = useState(0);
   const end = useRef<HTMLDivElement>(null);
   const vivo = useRef(true);
@@ -123,9 +124,25 @@ export default function AsambleaViva({ g, onClose, onRegistro, meeting, answer }
             {p.synd.map((d) => (
               <div key={d.id} className="border-t border-white/5 py-1.5 text-[13px]">
                 <b className="text-red-200">{d.synd}</b> <span className="text-slate-300">{d.text}</span>
-                <div className="text-[11px] text-amber-300/80">{L(`Plazo: jornada ${d.until}`, `Deadline: day ${d.until}`)}</div>
+                <div className="flex items-center gap-2 text-[11px] text-amber-300/80">
+                  {L(`Plazo: jornada ${d.until}`, `Deadline: day ${d.until}`)}
+                  {d.kind === 'pago' && d.pay && (
+                    <button onClick={() => { const e = payDemand(d.id); if (e) setAviso(e); bump((v) => v + 1); }} className="rounded border border-emerald-700/60 px-1.5 text-emerald-200 hover:bg-emerald-900/40">
+                      {L('Pagar', 'Pay')}
+                    </button>
+                  )}
+                  <button
+                    onClick={() => { if (window.confirm(L(`¿Dar por perdida la exigencia de ${d.synd}? Romperán contigo (−2 de Respeto).`, `Give up on ${d.synd}'s demand? They will break with you (−2 Respect).`))) { rejectDemand(d.id); bump((v) => v + 1); } }}
+                    className="ml-auto rounded border border-red-800/60 px-1.5 text-red-300 hover:bg-red-950/60"
+                    title={L('Romper con ellos ya: −2 de Respeto, como si venciera el plazo', 'Break with them now: −2 Respect, as if the deadline passed')}
+                  >
+                    {L('Darla por perdida', 'Give up')}
+                  </button>
+                </div>
               </div>
             ))}
+            {aviso && <div className="text-[12px] text-amber-200">{aviso}</div>}
+            {p.synd.length > 0 && <div className="mt-1 text-[11px] text-slate-500">{L('Puedes negociarlas hablando a la sala: si les ofreces algo creíble, pueden retirarlas, darte más plazo o aceptar oro.', 'You can negotiate them by addressing the hall: offer something credible and they may withdraw, give you more time, or take gold.')}</div>}
             {p.synd.length > 0 && (
               <button onClick={onRegistro} className="mt-1 text-[12px] text-red-300 underline hover:text-red-100">
                 {L('Atenderlas en el registro', 'Handle them in the ledger')}
