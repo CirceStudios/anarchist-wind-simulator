@@ -131,6 +131,8 @@ export interface Demand {
   base?: number; // cuántos había al pedirlo
   until: number;
   reward: number; // mano de obra gratis
+  prorrogada?: boolean; // ya le dieron más plazo una vez
+  negociada?: boolean; // ya se cambió por oro una vez
 }
 export interface Mission {
   id: string;
@@ -452,6 +454,44 @@ function fulfil(g: GState, d: Demand, notes: string[]) {
   );
   notes.push(t);
   log(g, 'sistema', t);
+}
+
+/** Darla por perdida: el sindicato rompe contigo ya, igual que si venciera el plazo (−2 de Respeto). */
+export function rejectDemand(id: string): string | null {
+  const g = gstate();
+  if (!g) return L('No hay cruzada.', 'No active crusade.');
+  const p = pol(g);
+  const d = p.synd.find((x) => x.id === id);
+  if (!d) return L('Esa exigencia ya no está.', 'That demand is gone.');
+  p.synd = p.synd.filter((x) => x !== d);
+  p.respect = Math.max(0, p.respect - 2);
+  log(g, 'sistema', L(`⛓ Das por perdida la exigencia de ${d.synd}: rompen contigo (−2 de Respeto).`, `⛓ You give up on ${d.synd}'s demand: they break with you (−2 Respect).`));
+  save();
+  return null;
+}
+/** Lo que el sindicato concede tras negociar en la Asamblea (lo decide DeepSeek con lo que dijo el Rey). */
+export function negotiateDemand(g: GState, id: string, trato: string, oro?: number): string | null {
+  const p = pol(g);
+  const d = p.synd.find((x) => x.id === id);
+  if (!d) return null;
+  let t: string | null = null;
+  if (trato === 'retira') {
+    p.synd = p.synd.filter((x) => x !== d);
+    t = L(`⛓ ${d.synd} retira su exigencia: te han creído. Sin recompensa, pero sin rencor.`, `⛓ ${d.synd} withdraws its demand: they believed you. No reward, but no grudge.`);
+  } else if (trato === 'prorroga' && !d.prorrogada) {
+    d.until += 4;
+    d.prorrogada = true;
+    t = L(`⛓ ${d.synd} te da 4 jornadas más: nuevo plazo, jornada ${d.until}.`, `⛓ ${d.synd} grants you 4 more days: new deadline, day ${d.until}.`);
+  } else if (trato === 'oro' && !d.negociada && d.kind !== 'pago') {
+    const n = Math.max(5, Math.min(40, Math.round((oro ?? 1500) / ECO))) * ECO;
+    d.kind = 'pago';
+    d.pay = { oro: n };
+    d.negociada = true;
+    d.text = L(`Acepta ${n.toLocaleString('es-ES')} de oro en lugar de lo que pedía.`, `Accepts ${n.toLocaleString('en-US')} gold instead of what it asked.`);
+    t = L(`⛓ ${d.synd} acepta oro en su lugar: ${n.toLocaleString('es-ES')} antes de la jornada ${d.until}.`, `⛓ ${d.synd} will take gold instead: ${n.toLocaleString('en-US')} by day ${d.until}.`);
+  }
+  if (t) log(g, 'sistema', t);
+  return t;
 }
 
 // ───────── generación de exigencias y misiones ─────────
