@@ -509,6 +509,8 @@ function Sala({ g, kind, pick0, est0, onNotes, onChange }: { g: GState; kind: Sa
         {e.done && (
           <Ilustracion
             id={`escena_${e.id}`}
+            rodaje={e.id}
+            estancia={e.kind === 'banquete' ? 'comedor' : e.kind === 'visita' ? (e.est ?? 'trono') : e.kind}
             texto={e.parts
               .filter((p) => p.who === 'narra')
               .slice(-2)

@@ -87,7 +87,7 @@ export async function pintarIlustracion(id: string, texto: string, direccion?: D
 }
 
 /** El cuadro de un texto narrado: se pinta al verse por primera vez. `id` estable (p. ej. «noche_12»). */
-export default function Ilustracion({ id, texto, direccion, className = '' }: { id: string; texto: string; direccion?: Direccion; className?: string }) {
+export default function Ilustracion({ id, texto, direccion, className = '', rodaje, estancia }: { id: string; texto: string; direccion?: Direccion; className?: string; rodaje?: string; estancia?: string }) {
   // un ancho propio (w-[46%]…) manda sobre el w-full por defecto: si no, el w-full gana y la imagen se come el texto
   const ancho = /(^|\s)w-/.test(className) ? '' : 'w-full';
   const g = gstate();
@@ -101,7 +101,13 @@ export default function Ilustracion({ id, texto, direccion, className = '' }: { 
     const cola = enCurso.get(g) ?? new Map<string, Promise<string | null>>();
     enCurso.set(g, cola);
     let p = cola.get(id);
-    if (!p) ((p = pintarIlustracion(id, texto, direccion).finally(() => cola.delete(id))), cola.set(id, p));
+    // 🎬 sin dirección dada, la pone el algoritmo Tarantino (biblia y plano); si falla, se pinta a partir del texto
+    const rodar = async () => {
+      if (direccion) return pintarIlustracion(id, texto, direccion);
+      const enc = await import('./tarantino').then((m) => m.fotoFija(texto, { rodaje, estancia })).catch(() => null);
+      return enc ? pintarIlustracion(id, enc.texto, { estancia: estancia ?? '', caras: enc.caras }, enc.previa ? { presentes: enc.caras, estancia, previa: enc.previa } : undefined) : pintarIlustracion(id, texto);
+    };
+    if (!p) ((p = rodar().finally(() => cola.delete(id))), cola.set(id, p));
     p.then((u) => vivo && setUrl(u));
     return () => {
       vivo = false;
@@ -139,3 +145,5 @@ const aspectos = (caras: string[]) => {
 };
 /** Ficha de un personaje con retrato, para el Módulo Tarantino: quién es y cómo es siempre. */
 export const fichaCara = (k: string) => ({ quien: CARAS[k] ?? k, aspecto: ASPECTO[k] ?? '' });
+/** Todos los personajes con retrato (para que el director sepa a quién puede sacar). */
+export const carasDisponibles = () => Object.fromEntries(Object.keys(CARAS).map((k) => [k, fichaCara(k)]));

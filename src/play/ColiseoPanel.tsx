@@ -367,7 +367,7 @@ export function Pelicula({ g, ex, onEnd }: { g: GState; ex: Exhibicion; onEnd: (
           {fin && (
             <div className="border-t border-red-900/50 pt-2">
               <p className="font-serif text-[15px] italic text-slate-100">{ex.final}</p>
-              <Ilustracion id={`coliseo_${ex.id}`} texto={`${ex.titulo}. ${ex.final}`} className="mt-2" />
+              <Ilustracion id={`coliseo_${ex.id}`} texto={`${ex.titulo}. ${ex.final}`} estancia="coliseo" className="mt-2" />
               <div className="mt-2 whitespace-pre-line text-[11px] text-amber-200">{ex.efectos}</div>
             </div>
           )}

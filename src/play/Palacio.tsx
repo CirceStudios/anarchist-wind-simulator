@@ -341,7 +341,7 @@ export default function Palacio({
                   <div className="mb-1 font-display text-[12px] font-bold uppercase tracking-widest text-indigo-300">🌙 {L(`Anocheció la jornada ${g.turn - 1}`, `Nightfall of day ${g.turn - 1}`)}</div>
                   <div className="flex gap-3">
                     <p className="flex-1 whitespace-pre-line font-serif text-[16px] italic leading-relaxed text-slate-300">{nocheTxt}</p>
-                    <Ilustracion id={`noche_${g.turn - 1}`} texto={nocheTxt} className="w-[46%] shrink-0 self-start" />
+                    <Ilustracion id={`noche_${g.turn - 1}`} texto={nocheTxt} estancia="aposentos" className="w-[46%] shrink-0 self-start" />
                   </div>
                 </div>
               )}
