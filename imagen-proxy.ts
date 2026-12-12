@@ -14,7 +14,7 @@ const REVISOR_DEF = "gemini-flash-latest"; // 👁 el que mira cada cuadro antes
 const REFS = ["ysolda.jpg", "llama.jpg", "circe.jpg"]; // el estilo de la casa
 const REFS_ESCENA = ["palacio.jpg", "comedor.jpg"]; // estancias: el estilo de las escenas
 const STYLE_ESCENA =
-  "A cinematic illustration in EXACTLY the same art style, palette, brushwork and lighting as the style reference images (the first ones): grimdark gothic sci-fi oil painting, candlelight, fire and forge glow, deep reds and blacks, dramatic chiaroscuro, rich detail. If character reference portraits are given after them, those characters must look exactly like their portraits (face, hair, clothing). Original scene, no text, no letters, no logos, no watermark, no frame.";
+  "A cinematic illustration in EXACTLY the same art style, palette, brushwork and lighting as the style reference images (the first ones): grimdark gothic sci-fi oil painting, candlelight, fire and forge glow, deep reds and blacks, dramatic chiaroscuro, rich detail. If character reference portraits are given after them, those characters must look exactly like their portraits (face, hair colour, hair style, skin). The style reference images show other people: use them ONLY for style and never copy their faces, hair or bodies. Original scene, no text, no letters, no logos, no watermark, no frame.";
 const STYLE =
   "Painted portrait in EXACTLY the same art style, palette and lighting as the reference images: grimdark gothic sci-fi oil painting, candlelight and forge glow, deep reds and blacks, dramatic chiaroscuro, head and shoulders, looking at the viewer, rich detail. Original character, no text, no logos, no watermark, no frame.";
 

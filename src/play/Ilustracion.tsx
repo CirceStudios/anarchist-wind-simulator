@@ -6,6 +6,9 @@ import { useEffect, useState } from 'react';
 import { L } from '../i18n';
 import { askJson } from './galaxia/becquer';
 import { gstate, save, type GState } from './galaxia/estado';
+import { fichaEstancia } from './estancias';
+/** Si la sala tiene ficha fija (va en el encargo), no se manda su foto de referencia: lleva gente y una Dama que no es la nuestra, y el pintor la copia. */
+const sinFoto = (e?: string) => (fichaEstancia(e) ? undefined : e);
 
 /** Los personajes con retrato (public/retratos/<clave>.jpg) que pueden salir en una escena. */
 const CARAS: Record<string, string> = {
@@ -56,7 +59,7 @@ export async function pintarIlustracion(id: string, texto: string, direccion?: D
     const r = await fetch('/api/imagen', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: `${id}_${Date.now().toString(36)}`.slice(0, 60), prompt: `${prompt}${aspectos(caras)}`, tipo: 'escena', caras, estancia: direccion?.estancia ?? reparto?.estancia, previa: reparto?.previa }),
+      body: JSON.stringify({ id: `${id}_${Date.now().toString(36)}`.slice(0, 60), prompt: `${prompt}${aspectos(caras)}`, tipo: 'escena', caras, estancia: sinFoto(direccion?.estancia ?? reparto?.estancia), previa: reparto?.previa }),
       signal: AbortSignal.timeout(150_000),
     });
     const j = (await r.json().catch(() => null)) as { url?: string } | null;
