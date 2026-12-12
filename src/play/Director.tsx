@@ -127,7 +127,7 @@ export function Lienzo({ src }: { src: string | null }) {
   }, [src]);
   return (
     <>
-      <style>{`@keyframes lienzoCamara{from{transform:scale(1.04) translate(0,0)}to{transform:scale(1.16) translate(var(--dx),var(--dy))}}`}</style>
+      <style>{`@keyframes lienzoCamara{from{transform:scale(1) translate(0,0)}to{transform:scale(1.3) translate(var(--dx),var(--dy))}}`}</style>
       {(['a', 'b'] as const).map((k) => {
         const u = capas[k];
         if (!u) return null;
@@ -138,7 +138,7 @@ export function Lienzo({ src }: { src: string | null }) {
             src={u}
             alt=""
             className="absolute inset-0 h-full w-full object-cover"
-            style={{ opacity: capas.arriba === k ? 1 : 0, transition: 'opacity 1.4s ease-in-out', animation: 'lienzoCamara 22s ease-out forwards', ['--dx' as string]: dx, ['--dy' as string]: dy }}
+            style={{ opacity: capas.arriba === k ? 1 : 0, transition: 'opacity 1.4s ease-in-out', animation: 'lienzoCamara 18s ease-in-out forwards', ['--dx' as string]: dx, ['--dy' as string]: dy }}
           />
         );
       })}
