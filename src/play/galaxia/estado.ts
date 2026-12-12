@@ -13,6 +13,7 @@ import { politicsSnapshot, politicsTurn, seedStarters } from './politica';
 import { hitosCheck } from './hitos';
 import { logisticsSnapshot, logisticsTurn, watchEyes } from './logistica';
 import { llamaSnapshot, llamaSystems, llamaTurn, seedLlama } from './llama';
+import { mercTurn } from './mercenarios';
 import { asesorTurn } from './asesor';
 import { expTurn } from './expediciones';
 import { cazaPreTurn } from './caza';
@@ -407,6 +408,7 @@ export function endTurn(): string[] {
   notes.push(...insurgenciaTurn(g));
   notes.push(...megaTurn(g));
   notes.push(...espTurn(g));
+  notes.push(...mercTurn(g)); // ⚓ compañías libres que acaban contrato
   notes.push(...enclaveTurn(g));
   notes.push(...logisticsTurn(g));
   notes.push(...expTurn(g));

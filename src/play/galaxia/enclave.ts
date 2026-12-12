@@ -529,7 +529,11 @@ export function enclaveTurn(g: GState): string[] {
   }
   // mercenarios que cumplen contrato (también las partes que separaste de una flotilla)
   for (const f of fl(g).fleets.filter((x) => x.merc !== undefined && x.merc <= g.turn))
-    notes.push(L(`☠ La flota ${f.name} cumple su contrato y vuelve a ${enclaveName()}. Puedes volver a contratarla.`, `☠ Fleet ${f.name} finishes its contract and returns to ${enclaveName()}. You may hire it again.`));
+    notes.push(
+      f.mercDe === 'compania'
+        ? L(`⚓ La ${f.name} cumple su contrato y se marcha. Puedes volver a alquilarla en Flotas.`, `⚓ ${f.name} finishes its contract and leaves. You may hire it again under Fleets.`)
+        : L(`☠ La flota ${f.name} cumple su contrato y vuelve a ${enclaveName()}. Puedes volver a contratarla.`, `☠ Fleet ${f.name} finishes its contract and returns to ${enclaveName()}. You may hire it again.`),
+    );
   fl(g).fleets = fl(g).fleets.filter((x) => x.merc === undefined || x.merc > g.turn);
   e.mercs = e.mercs.filter((m) => m.until > g.turn);
   // la Bahía se declara anarquista
