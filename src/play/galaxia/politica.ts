@@ -549,6 +549,16 @@ export function negotiateDemand(g: GState, id: string, trato: string, oro?: numb
   return t;
 }
 
+/** ⚓ Una batalla naval resuelta (al acabar la jornada o a mitad, en la sala de batalla): la sala y los gobernadores lo saben ya. */
+export function navalResult(g: GState, won: boolean, fac: string) {
+  const p = pol(g);
+  if (won) {
+    p.respect = Math.min(100, p.respect + 2);
+    p.prev.lastWin = g.turn;
+    p.wins[fac] = (p.wins[fac] ?? 0) + 1;
+  } else p.respect = Math.max(0, p.respect - 2);
+}
+
 // ───────── generación de exigencias y misiones ─────────
 function newDemand(g: GState): Demand | null {
   const p = pol(g);
@@ -781,14 +791,11 @@ export function politicsTurn(g: GState, turnNotes: string[]): string[] {
   const loc = getLang() === 'en' ? 'en-US' : 'es-ES';
   // hechos del turno: victorias, derrotas, territorio
   for (const n of turnNotes) {
-    if (n.startsWith('⚓ Victoria naval') || n.startsWith('⚓ Naval victory')) {
-      p.respect = Math.min(100, p.respect + 2);
-      p.prev.lastWin = g.turn;
-      for (const [fac, nm] of Object.entries(PATROL_NAME)) if (nm && n.includes(nm)) p.wins[fac] = (p.wins[fac] ?? 0) + 1;
-    }
-    if (n.startsWith('💀 Derrota naval') || n.startsWith('💀 Naval defeat')) p.respect = Math.max(0, p.respect - 2);
+    // (las victorias y derrotas navales se apuntan al resolverse la batalla: navalResult, también a mitad de jornada)
     if (n.startsWith('✝ La flota') || n.startsWith('✝ Fleet')) p.respect = Math.max(0, p.respect - 3);
   }
+  // red de seguridad: cualquier victoria naval que esté en el registro cuenta para «Guerra al tirano» (también partidas antiguas)
+  for (const l of g.log) if (l.text.startsWith('⚓ Victoria naval') || l.text.startsWith('⚓ Naval victory')) p.prev.lastWin = Math.max(p.prev.lastWin, l.turn);
   const owned = mineSys(g).length;
   if (owned > p.prev.owned)
     ((p.respect = Math.min(100, p.respect + 3 * (owned - p.prev.owned))),
