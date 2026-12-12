@@ -35,6 +35,9 @@ y se tacha (`[x]`) con el commit que lo cierra. Lo más urgente, arriba.
   las compone DeepSeek cada vez con lo que pasó, un lugar y un momento nuevos y las preguntas ya hechas prohibidas; si repite
   alguna, el código la cambia por otra que el Rey no haya oído. Escenas de las salas, anochecer, charlas con la Dama y con Circe
   y peticiones de audiencia ven lo ya dicho (`galaxia/hilo.ts`); el tema «madre» ya no se fuerza en cada escena.
+- [~] **EN CURSO (Claude, 2026-12-12): créditos del pueblo (diezmos voluntarios).** Los sindicatos prestan un recurso al momento;
+  se devuelve con una cuota fija por jornada que sale del superávit de ese recurso, con interés igual al IPC del pueblo.
+  Toco `galaxia/creditos.ts` (nuevo), `politica.ts`, `estado.ts`, `cuento.ts` y `AsambleaViva.tsx`.
 - [x] **Flotas a 2 saltos por turno (Claude, 2026-12-12).** Fuera de territorio amigo 2 saltos (una ruta más larga que la
   velocidad cuenta doble); en territorio amigo 3, 4 y 5 con Hipervías. Los rivales igual (`travel` en influencia.ts), y una
   flota tuya parada les cierra el paso. Los viajes tardan más o menos la mitad.
