@@ -63,13 +63,32 @@ un sello nuevo.
 - Equilibrio del creador de ejércitos: `scripts/equilibrio.ts` (motor contra motor con listas aleatorias, sin red).
   Para que el bando P juegue solo, la batería usa el modo película; sin él, P esperaría a un jugador.
 
+### Batería y CI
+
+- Versión de Node fijada en `.nvmrc`. `scripts/ci/github-actions-ci.yml` (copiar a `.github/workflows/ci.yml`; el token del agente no tiene el permiso `workflow`) ejecuta `lint`, `npm test`, la compilación y el
+  presupuesto de carga (`scripts/presupuesto-carga.mjs`: el JS de arranque no puede pasar de 2.200 kB y Cruzada,
+  Modo avanzado y Tutorial deben seguir siendo trozos aparte); después, `npm run test:browser` en Firefox.
+- Ninguna prueba toca `data/`: la persistencia, las cachés y los proveedores usan directorios temporales y
+  servidores simulados. Los proveedores reales (texto, voz, imagen) no se prueban en CI; su calidad se revisa a
+  mano y con autorización. `scripts/pintar_fotos.py` no tiene prueba.
+- Matriz de cobertura de órdenes: ver `docs/18-cobertura-pruebas.md`.
+
+### Recursos públicos (`public/`, inventario de 2026-12-12)
+
+117 MB en total (música 42 MB, `assets` 25 MB (el PDF, ya movido), intro 9 MB, unidades 9 MB, estancias 7 MB, mapas 4,5 MB, sfx 4 MB).
+Un recurso se considera usado si su ruta o nombre aparece en `src/`, `index.html` o `vite.config.ts`; los mapas
+(`mapas/<slug>.jpg`) y los efectos (`sfx/<nombre>-<n>.mp3`, vía `index.json`) se citan por nombre construido, así que
+no se pueden podar con una búsqueda de texto. El único archivo claramente huérfano era el PDF de 25 MB de
+*Renegade Raiders*, que se publicaba con cada compilación: ahora vive en `Diseño/origen/` (sigue en git, ya no se
+sirve). Pendiente: medios de introducciones reemplazadas y mapas sin escenario, que requieren revisar el catálogo.
+
 ## 14.5 Posibles actualizaciones
 
-- **Batería de pruebas automática** en el repo (`npm test`): simulación de 60 turnos con varias semillas y
-  comprobaciones de invariantes (nadie con tesoro negativo, ninguna capital del Rey conquistada por legión…).
+- **Simulación de 60 turnos** con varias semillas y comprobaciones de invariantes (nadie con tesoro negativo,
+  ninguna capital del Rey conquistada por legión…).
 - **Migraciones de versión** del estado (`v: 2 → 3`) con funciones explícitas.
 - **Copias de seguridad automáticas** de `data/` por fecha.
-- **Integración continua** en GitHub Actions: tipos, build y simulación corta.
+- **Simulación corta** añadida a la integración continua.
 
 ## 14.6 Ideas nuevas
 

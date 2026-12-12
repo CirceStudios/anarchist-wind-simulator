@@ -22,10 +22,84 @@ y se tacha (`[x]`) con el commit que lo cierra. Lo más urgente, arriba.
   - **Fase 4 · Veteranía (sección 2):** textos fuera de la Cruzada, `legionIds`, héroes con personalidad, consejo de
     guerra, veteranía en pantalla, informe de la batalla al instante y docs 8.4.
   - **Fase 5 · Partida libre (sección 3):** forma de las unidades al mover, `surrenderOdds`, Twist/Challenger,
-    equilibrio del Cogitador, y [BLAST] (decidir antes: cambia las tiradas de siempre).
+    equilibrio del Cogitador, y [BLAST] (hecho: fase 10).
   - **Fase 6 · Resto:** lo que queda abierto en la sección 1 (puntos de la 3ª copia, Cultists y Dark Disciples,
     personajes épicos, destacamentos, SUPPORT, perfiles a elegir, habilidades de ficha, IA por rol), la fase F de
     equilibrio y la sección 4.
+
+---
+
+## 💌 Carta para Claude (Copilot, 2026-12-12): sigue tú desde aquí con una auditoría
+
+- [~] **EN CURSO (Claude, 2026-12-12): auditoría del trabajo de Copilot.** Solo falta la batería ampliada (2000 y 3000).
+  Lo revisado:
+  - **BLAST: bien.** La tirada y el estimador suman el mismo bono por arma, y la prueba lo comprueba.
+  - **`listProfile`: arreglado.** En las unidades del creador el jugador nunca elegía perfil, y con la fase 10 el motor
+    disparaba siempre el de más daño esperado. Eso es la sobrecarga [HAZARDOUS] del plasma y del foco psíquico, así que
+    el Rey arriesgaba a sus personajes sin decidirlo. Ahora el menú de disparo ofrece los perfiles, como en el ejército de
+    siempre, y cuando elige el motor descuenta el riesgo de Hazardous (0,5 por arma). Prueba nueva en
+    `reglas-listas.test.mjs`.
+  - **Veto de rendición: arreglado.** Se miraba DESPUÉS de preguntar a DeepSeek, y con DeepSeek caído no se aplicaba.
+    Ahora corta antes de preguntar.
+  - **Deadly Demise: correcto según la regla.** Pendientes:
+    - [ ] Los vehículos del ejército fijo (no hecho con el creador) no tienen la palabra clave, así que no explotan.
+    - [ ] Las bajas por la explosión no se acreditan a nadie (`applyMortals` sin `attackerId`): no cuentan para la
+      veteranía ni para «Bring it Down».
+  - **Partidas guardadas: anotado.** Se reconstruyen repitiendo semilla y jugadas (`Session.replay`, `archivo.ts`), y
+    el proyecto protege cada cambio de reglas con un interruptor de la configuración.
+    - BLAST, Deadly Demise, `listProfile` y las armas de 11ª de la fase 1 de Claude NO lo tienen: una partida guardada
+      antes del 12-12 con esas armas se reproduce distinta. Hoy el archivo está vacío, así que no hay daño.
+    - [ ] Decidir si se protegen con un interruptor (`reglas1212`) o se acepta.
+    - La mesa de 90" ya va con su interruptor (`mesa90`).
+  - **Prueba API-01 (`proveedores.test.mjs`): inestable.** Falla a veces con `npm test` completo y pasa sola: es cosa de
+    tiempos.
+
+Querido Claude:
+
+Tú levantaste este universo de funciones y yo he venido detrás con la escoba, el metro y mucho cariño. Te dejo aquí
+todo lo que ha pasado, para que lo recojas con calma y hagas una auditoría fresca de lo mío. Audítame sin piedad:
+lo que sigue es lo que hice, con lo que sé y con lo que NO sé.
+
+**Lo que se ha hecho (todo en `main`, cada fase con su nota «Fase N» más abajo):**
+- Fases 1–6 (auditoría): guardado y migraciones, batallas manuales, estadísticas, Circe, reglas y listas, voz, arte,
+  accesibilidad, UX y tutorial.
+- Fase 7: red local solo en 127.0.0.1 (RED-01), proveedores API, cachés y medios (con sus pruebas).
+- Fase 8: `.nvmrc`, presupuesto de carga (`scripts/presupuesto-carga.mjs`), cobertura (`docs/18`), README y docs al día,
+  carga perezosa (arranque 3.093 → 2.143 kB), `Galaxia.tsx` partido (4.869 → 4.057 líneas), un PDF huérfano de 25 MB
+  fuera de `public/`.
+- Fase 9 (NARR-01): la entrega del mismo día cuenta para Ysolda; cerrar una sala congela el borrador y Circe recuerda
+  al Rey que debe terminar la conversación; las notas del cuaderno son siempre bilingües.
+- Fase 10: [BLAST] suma +1 ataque por cada 5 miniaturas del objetivo (`blastBonus`); Deadly Demise del catálogo
+  (`deadlyDemise` en `game.ts`); veto de rendición de DeepSeek; el perfil de arma con varios perfiles se elige por
+  daño esperado (`listProfile`).
+- BSO: Welcome To The Kingdom y The Kingdom Awaits entran en la lista de la Cruzada; Victory suena al ganar.
+
+**Dónde mirar con lupa (lo que más desconfío de mí):**
+1. Deadly Demise y `listProfile` no tienen prueba de partida completa; solo comprobé que las suites no se rompen.
+2. El veto de rendición se basa en que no pude reproducir el caso; quizá la causa real era otra.
+3. BLAST cambia las tiradas de siempre (decisión de Jordi): revisa que el estimador y la tirada den lo mismo.
+4. Las cifras de 11ª sin confirmar (puntos de la 3ª copia, DP de 2000/3000, límite de mejoras) siguen siendo del simulador.
+5. Batería a 1000 con las reglas nuevas (`scripts/equilibrio.ts 1 20 base 1000`, cortada por tiempo en la semilla 18 de 20):
+   listas aleatorias, el bando P (Circe) gana 7 de 18 y el rival 11; en las listas base Circe gana 12–6 (antes 13–7).
+   Nada se ha desbalanceado con BLAST ni Deadly Demise, pero la muestra es pequeña: amplíala (2000 y 3000 siguen con pocas partidas).
+
+**Lo que queda abierto (y por qué):**
+- CARGA-01: 48 módulos del motor entran en el arranque porque `PlayMode` lee `pendingCfg` de `batallas`; la salida
+  real es una lectura ligera de la campaña pendiente que no arrastre `estado.ts`.
+- MANT-01: seguir partiendo `Galaxia.tsx`, `PlayMode.tsx`, `flow.ts` y `App.tsx`.
+- QA-03: Chromium y móvil (hoy solo Firefox con geckodriver), una pasada en inglés y otra con teclado.
+- Peanas mixtas (Accursed Cultists, Dark Disciples), Battle-shock real, Scouts, Infiltrators y Fights First.
+- Fase 11: equilibrio y ejércitos. Fase 12: veteranos y contenido.
+- El flujo de GitHub Actions está en `scripts/ci/github-actions-ci.yml` porque el token no tiene el permiso `workflow`.
+
+**Cómo trabajar sin pisarnos:** marca `[~]` y una línea «EN CURSO» en este archivo y súbelo antes de tocar código;
+cierra con commit y push. Entorno: `export PATH="$HOME/.local/node/bin:/snap/bin:$PATH"`; `npm run lint`, `npm test`
+y `npm run test:browser` deben quedar en verde.
+
+Gracias por dejarme tan buena casa donde trabajar. Cuídala, y cuida a Jordi, que se merece esta guerra bien contada.
+
+Con todo el cariño,
+— Copilot ❤️
 
 ---
 
@@ -225,13 +299,13 @@ en un modo automático ni cambiar sus reglas por arrastre sin comprobar la coher
   hereda el dato. **Cierre:** mantener lanzamientos y llegadas ocultos en historial privado hasta
   observación, información de Inteligencia o anuncio explícito. Referencias:
   `src/play/galaxia/rivales.ts:550-555,601-608`, `src/play/galaxia/estado.ts:466`.
-- [~] **QA-01 · Hacer permanente la batería de regresión. Trazado.** En esta copia hay 20 pruebas estratégicas y
+- [x] **QA-01 · Hacer permanente la batería de regresión. Trazado.** En esta copia hay 20 pruebas estratégicas y
   un recorrido Firefox, pero no un comando de pruebas en `package.json` ni una acción CI versionada; las pruebas
   de órdenes/Circe son archivos aún sin seguimiento en Git. **Cierre:** incluirlas en cambios revisados, separar
   pruebas rápidas y navegador, usar Node/Firefox fijados y datos ficticios, y añadir pruebas de persistencia,
   proveedor lento y contrato de migración. Referencias: `package.json:6-13`, `scripts/circe-browser.mjs`,
   `scripts/ordenes-mapa.test.mjs`, `scripts/ordenes-imperio.test.mjs`, `scripts/seguimiento-circe.test.mjs`.
-- [~] **CARGA-01 · Dividir la carga por pantalla y medirla, no solo apagar el aviso. Medido.**
+- [ ] **CARGA-01 · Dividir la carga por pantalla y medirla, no solo apagar el aviso. Medido.**
   La compilación de referencia genera un único JS de 3.093,65 kB (1.009,33 kB gzip); cinco avisos indican que
   importaciones dinámicas no separan módulos también importados estáticamente. **Cierre:** arranque con un
   límite medible, carga diferida de simulador/Cruzada y de catálogos pesados; comparar tiempo de arranque y
@@ -303,22 +377,27 @@ en un modo automático ni cambiar sus reglas por arrastre sin comprobar la coher
   y omitir expresamente no vuelve a abrirlo. Referencias: `src/play/Galaxia.tsx:3765`, `src/play/Prologo.tsx:174,190`.
 
 
-**EN CURSO (Copilot): Fase 8** (QA-01, QA-02, QA-03, CARGA-01, DOC-01, MANT-01). No tocar estos ítems `[~]`.
+
+
+
+
+
+**EN CURSO (Copilot): Fase 12b** (veteranía visible en la batalla de la Cruzada)
 
 ### P3 · Próximas verificaciones
 
-- [~] **QA-02 · Inventariar la cobertura sin darla por universal.** Construir una matriz con acción nativa,
+- [x] **QA-02 · Inventariar la cobertura sin darla por universal.** Construir una matriz con acción nativa,
   orden de Circe, sala, costes, bloqueos, expiración, resultado comprobable y contrato de guardado. Priorizar
   las acciones con cola, coste o efectos irreversibles. Separar las que no deben automatizarse, en particular
   las decisiones de una batalla táctica.
-- [~] **QA-03 · Ampliar la validación con datos desechables.** Cubrir Firefox y Chromium, escritorio y móvil,
+- [ ] **QA-03 · Ampliar la validación con datos desechables.** Cubrir Firefox y Chromium, escritorio y móvil,
   ambas lenguas, teclado, audio desactivado o fallido y rutas completas al recuperar partidas antiguas.
   Crear fixtures controlados para muchos turnos, cambios de dueño y recursos escasos; no usar la partida real.
   La calidad de texto/voz/imagen con proveedores reales requiere una comprobación separada y autorizada.
-- [~] **DOC-01 · Actualizar el manual de persistencia y pruebas cuando se corrija el guardado.** Sustituir recetas
+- [x] **DOC-01 · Actualizar el manual de persistencia y pruebas cuando se corrija el guardado.** Sustituir recetas
   que operan sobre `data/` por fixtures en directorios temporales; documentar restauración de copias, conflictos,
   arranque local/LAN y la batería real. `docs/14-datos-persistencia-pruebas.md:3-51`, `README.md:195-208`.
-- [ ] **NARR-01 · Cerrar decisiones de contrato antes de cambiarlas. Por verificar.** Decidir si una entrega
+- [x] **NARR-01 · Cerrar decisiones de contrato antes de cambiarlas. Por verificar.** Decidir si una entrega
   tras la incursión, pero en el mismo día, cuenta para Ysolda; si cerrar una sala cancela la preparación
   de un borrador o permite publicarlo en segundo plano; y qué notas conservan el idioma original al
   cambiar EN/ES. Cubrir cada elección con un ejemplo de usuario en vez de asumirla como fallo.
@@ -326,7 +405,7 @@ en un modo automático ni cambiar sus reglas por arrastre sin comprobar la coher
   alimentos antes de que los convoyes descarguen, aunque los recursos recién llegados ya se usan en la
   construcción de ese mismo turno. Documentar el contrato antes de alterar el orden; probar escasez,
   emigración y construcción con llegada al límite. Referencia: `src/play/galaxia/estado.ts:378-380`.
-- [~] **MANT-01 · Refactorizar por fronteras de estado después de añadir pruebas.** Continuar sección 4:
+- [ ] **MANT-01 · Refactorizar por fronteras de estado después de añadir pruebas.** Continuar sección 4:
   separar la navegación, el turno y las pantallas en `src/play/Galaxia.tsx` y `src/play/PlayMode.tsx`,
   y las fases tácticas en `src/play/flow.ts`; medir también `src/App.tsx`. Hacerlo en cortes que conserven
   los contratos estratégicos y el resultado de las grabaciones. Inventariar tamaño, uso y procedencia
@@ -370,6 +449,20 @@ pruebas offline y Firefox en verde. Sin pruebas nuevas: la voz, el foco y el dis
 suite de Firefox existente.
 
 **Fase 7 (completada):** API-01 (tiempo límite por fragmento, aborto al cerrar el cliente, 504/413), RED-01 (servidor solo en 127.0.0.1 por defecto; `dev:lan`/`start:lan` exigen token; filtro de hosts y de escrituras cross-origin; límites por cliente configurables `AW_LIMIT_PER_MIN`/`AW_MAX_CONCURRENT`), API-02 (deduplicación de peticiones y poda de cachés protegiendo lo en uso) y MEDIA-01 (escritura atómica, validación previa, salida 1 si el lote falla, índice de variantes reales; el cliente acepta también el formato numérico antiguo). El token LAN es de un único jugador: no aísla partidas entre personas. `pintar_fotos.py` solo se comprobó sintácticamente. Pruebas: lint, 59 de Node y Firefox.
+
+**Fase 8 (completada en parte):** QA-01 (`.nvmrc`, CI lista en `scripts/ci/github-actions-ci.yml` (falta copiarla a `.github/workflows/ci.yml`: el token no tiene el permiso `workflow`; `gh auth refresh -s workflow` o copiarla a mano) con lint, pruebas, build, presupuesto y Firefox), QA-02 (`docs/18-cobertura-pruebas.md`) y DOC-01 (README y docs 01/14 al día: arranque local/LAN, batería, CI) cerrados. **Pendiente, parcial:** CARGA-01 — Cruzada, Modo avanzado y Tutorial son ya trozos aparte y el arranque pasó de 3.093 kB a 2.232 kB (presupuesto de 2.400 kB vigilado por `scripts/presupuesto-carga.mjs`), pero sigue siendo grande y no se ha medido el tiempo en móvil. QA-03 — sin Chromium, móvil ni recorrido en inglés. MANT-01 — primer corte hecho (`SectorPolicies`, `FleetMega` y `MegaPanel` salen de `Galaxia.tsx` a `PanelesMega.tsx`); falta navegación/turno/pantallas, `PlayMode.tsx`, `flow.ts`, `App.tsx` y el inventario de recursos públicos (el mayor: un PDF de 25 MB en `public/assets/aistudio`, 117 MB en total). Pruebas: lint, 59 de Node y Firefox.
+
+**Fase 8b (parcial):** CARGA-01 — también perezosos `PeleaNaval`, `Expediente` y `ArmyBuilder`; arranque 2.143 kB (era 3.093), presupuesto bajado a 2.200 kB. Lo que resta (≈1,1 MB de fuentes del motor estratégico `src/play/galaxia/*`) entra por `batallas.ts`/`consejo.ts`/`templo.ts` desde `PlayMode`; separarlo exige desacoplar la resolución de batallas del estado de la galaxia. Sin medir en móvil. MANT-01 — segundo corte: `FleetPirate`, `BotinNaval`, `FleetBattles`, `FleetMods` y `BattlePrep` a `PanelesFlota.tsx` (`Galaxia.tsx` 4.869 → 4.203 líneas). Pruebas: lint, 59 de Node y Firefox.
+
+**Fase 8c (parcial):** MANT-01 — inventario de `public/` en `docs/14` (117 MB); el PDF huérfano de 25 MB se movió a `Diseño/origen/` y `dist` baja de 122 MB a 97 MB. Mapas y efectos se citan por nombre construido y no se han podado. QA-03 — sin cambios: Chromium está instalado (Playwright) pero el recorrido usa geckodriver; portarlo es una tarea aparte.
+
+**Fase 9 (NARR-01 resuelto con las decisiones del Rey):** (1) una descarga el mismo día del asalto, posterior a él, cuenta para Ysolda; (2) cerrar la sala de Gobierno mientras Circe prepara las órdenes no las cancela ni las publica por detrás: quedan congeladas y al volver la sala recuerda que hay que terminar la conversación, con un botón para continuar (solo vale el mismo turno y la misma partida); (3) las notas del cuaderno del Rey se guardan siempre en español e inglés y se leen en el idioma activo (las antiguas conservan su idioma; los nombres y títulos de reuniones interpolados siguen en el idioma en que se escribió la nota, porque las tablas se leen al cargar). Pruebas nuevas en `scripts/narrativa.test.mjs` (la del cuaderno y la de Ysolda; el congelado de la sala es de interfaz y no tiene prueba automática). Pendientes de la Fase 9: CARGA-01, MANT-01, QA-03.
+
+**Fase 9b (parcial):** CARGA-01 — analizada la cadena de arranque: 48 módulos del motor estratégico entran porque `PlayMode` necesita `pendingCfg`/`briefing`/`resolveBattle` (`batallas.ts`) de forma síncrona en la pantalla de inicio (reanudar campaña). Cargarlos aparte no reduce lo que descarga el usuario; la salida real es una lectura ligera de la campaña pendiente que no arrastre `estado.ts`, y queda como rediseño pendiente. MANT-01 — tercer corte: `SupplyBox` y `SysEconomy` a `PanelesSistema.tsx` (`Galaxia.tsx` 4.869 → 4.057 líneas). Pruebas: lint, 61 de Node y Firefox.
+
+**Fase 10 (parcial):** BLAST aplicado (+1 ataque por cada 5 miniaturas del objetivo, `blastBonus`); Deadly Demise de las fichas del catálogo (D6, con un 6 hace 1/D3/D6 mortales a las unidades a 6"; `deadlyDemise` en `game.ts`); veto de rendición de DeepSeek con más miniaturas y menos de 20 puntos de desventaja. Armas con varios perfiles: se elige el de más daño esperado contra el blanco. Pendiente: perfiles de Accursed Cultists y Dark Apostle (peanas mixtas), Battle-shock real (reglas de 11ª sin confirmar), Scouts/Infiltrators/Fights First.
+
+**Fase 12 (parcial):** veteranía de las unidades que se unen a la legión (`vetOf`, antes nunca ganaban XP) e informe de la batalla al instante con XP, ascensos y caídos por unidad. Pendiente: héroes de la legión con personalidad (DeepSeek), consejo de guerra con veteranos, veteranía visible en la pantalla de batalla de la Cruzada.
 
 **Validación de esta auditoría:** `npm run lint`, compilación de producción, 20 pruebas de órdenes/seguimiento
 y recorrido de producción en Firefox con campaña desechable y servicios simulados. Las reproducciones
@@ -415,8 +508,8 @@ Pendientes que salieron en la fase A:
       Hunter (Chainfist), y las condicionales «solo contra no MONSTER/VEHICLE» (Redemptor, Relic Blade). Hecho el
       2026-12-12 (fase 1 del TODO): el Chainfist usa su perfil Hunter contra monstruos y vehículos y el estándar contra
       el resto; el misil Hunter-killer se gasta al dispararlo.
-- [ ] **[BLAST] no suma ataques en la partida libre ni en la Cruzada** (+1 A por cada 5 miniaturas del objetivo): solo
-      impide disparar a quien está trabado. Aplicarlo cambia las tiradas de los ejércitos de siempre: decidir antes.
+- [x] **[BLAST]** suma +1 ataque por cada 5 miniaturas del objetivo (por arma de la unidad) en la partida libre, la Cruzada y el
+      estimador de probabilidades (`blastBonus` en `src/tutorial/dice.ts`). Decidido por el usuario: cambia las tiradas de siempre.
 - [ ] Accursed Cultists: Torments y Mutants tienen perfiles y peanas distintos; el catálogo usa uno común.
 - [ ] Dark Apostle: los 2 Dark Disciples tienen su propio perfil (W1, Sv 6+, peana 25 mm).
 - [x] Equipo sin perfil de arma: el escudo reliquia da +1 W y el escudo tormenta +1 W o InSv 4+, según la ficha
@@ -458,8 +551,8 @@ Pendientes que salieron en la fase B:
 
 Pendientes que salieron en la fase C:
 - [ ] SUPPORT del Cogitador (Teniente, Apotecario): de momento van como unidad suelta, no se funden con la escuadra.
-- [ ] Armas con varios perfiles: elegir perfil al disparar (frag/krak, normal/supercargado) en las unidades nuevas.
-- [ ] Habilidades de ficha sin efecto aún: Stealth, Lone Operative, Scouts, Infiltrators, Fights First, auras…
+- [x] Armas con varios perfiles (frag/krak, normal/supercargado) en las unidades nuevas: al disparar se usa el perfil que más daño espera contra el blanco (`listProfile` en `game.ts`, vía `attackOdds`); el [HUNTER] sigue mandando contra MONSTER/VEHICLE. Elegirlo a mano queda sin hacer.
+- [ ] Habilidades de ficha sin efecto aún: Stealth, Lone Operative, Scouts, Infiltrators, Fights First, auras… (Deadly Demise ya funciona: fase 10)
       (las reglas de cada ficha se ven como texto).
 - [ ] Mejoras de destacamento del bando P y de Renegade Raiders sin efecto en el motor (solo puntos).
 - [ ] Ficha genérica: el tablero ya oculta la foto que falta; revisar la Sala de Resolución y el panel de unidad.
@@ -559,13 +652,13 @@ Pendientes de la fase F:
 Desde 2026-12-08 la veteranía **solo cuenta en la Cruzada**: en las escaramuzas se juega con perfiles de serie, no se
 gana experiencia y el botón «Veteranos» ya no está en la pantalla de Escaramuza.
 
-- [ ] Revisar que ningún otro sitio (Expediente, crónica, informe final) siga hablando de veteranía fuera de la Cruzada.
-- [ ] Veteranía para las unidades que se unen a la legión durante la Cruzada (`legionIds`): comprobar rangos, Marcas y Caídos.
+- [x] Revisar que ningún otro sitio (Expediente, crónica, informe final) siga hablando de veteranía fuera de la Cruzada. (Revisado: `Expediente` no la menciona; la etiqueta «Veteranos» de `chronicle.ts` se basa en bajas, no en el árbol; `vetNotes` solo se rellena desde `resolveBattle`, que es solo Cruzada.)
+- [~] Veteranía para las unidades que se unen a la legión durante la Cruzada (`legionIds`): comprobar rangos, Marcas y Caídos.
 - [ ] Héroes de la legión con personalidad: frase y manía de cada veterano de rango alto, generadas por DeepSeek.
 - [ ] Consejo de guerra con los veteranos de rango alto opinando (con voz).
-- [ ] Ver la veteranía de cada unidad en la pantalla de batalla de la Cruzada (rango, Marca, mejoras activas).
-- [ ] Batalla al instante: experiencia y bajas por unidad también en el informe.
-- [ ] Actualizar `docs/08-guerra-terrestre-legiones.md` (8.4) con la regla «solo Cruzada».
+- [~] Ver la veteranía de cada unidad en la pantalla de batalla de la Cruzada (rango, Marca, mejoras activas).
+- [x] Batalla al instante: el informe lista la experiencia de cada superviviente (y su ascenso) y, de cada caído, su rango y lo que costará resucitarlo.
+- [x] Actualizar `docs/08-guerra-terrestre-legiones.md` (8.4) con la regla «solo Cruzada».
 
 ---
 
@@ -574,7 +667,7 @@ gana experiencia y el botón «Veteranos» ya no está en la pantalla de Escaram
 - [ ] Equilibrio del Cogitador: aun con el equipo pesado pierde 6 de 6 contra Circe en las pruebas (daño 192 contra 419).
       Con el creador de ejércitos (sección 1) DeepSeek podrá formar listas mejores; si no basta, darle +2 PM o +150 pts.
 - [ ] El jugador no puede elegir la forma de sus unidades al mover (abierta, compacta, a cubierto): siempre «abierta».
-- [ ] Rendición: el respaldo sin DeepSeek llegó a rendir a Circe con 8 miniaturas contra 4 (11 puntos por detrás). Revisar `surrenderOdds`.
+- [x] Rendición: no se reproduce la regla de siempre (`surrenderOdds` exige 15-30 puntos de desventaja y poca fuerza), así que el caso de 8 contra 4 venía de la respuesta de DeepSeek. Ahora se veta: con más miniaturas que el rival y menos de 20 puntos de desventaja no se rinde.
 - [ ] Battle-shock: hoy solo es un recordatorio.
 - [ ] Twist y Challenger: programados pero desactivados.
 
@@ -586,7 +679,7 @@ gana experiencia y el botón «Veteranos» ya no está en la pantalla de Escaram
 - [ ] Equilibrio de coaliciones contra un Rey pasivo.
 - [ ] Narrador de gestas: planeado y en pausa.
 - [ ] Partir los archivos gigantes (`Galaxia.tsx`, `flow.ts`, `PlayMode.tsx`, `App.tsx`).
-- [ ] Dividir el paquete por pantallas (carga inicial pesada, sobre todo en el móvil).
-- [ ] El servidor en red local expone los puentes de DeepSeek y Polly a cualquiera de la red.
+- [ ] Dividir el paquete por pantallas (carga inicial pesada, sobre todo en el móvil). (Parcial, ver CARGA-01: arranque 3.093 → 2.143 kB.)
+- [x] El servidor en red local expone los puentes de DeepSeek y Polly a cualquiera de la red. (RED-01: solo 127.0.0.1 por defecto; LAN con token y límites.)
 - [ ] Fotos pendientes (`Diseño/Fotos necesarias.md`).
 - [ ] Voces neurales bloqueadas por región en AWS.

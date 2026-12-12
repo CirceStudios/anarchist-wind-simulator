@@ -204,6 +204,9 @@ function allocateMortals(mortals: number, t: TargetProfile, prior: { killed: num
   return { killed, damage: dmg, current };
 }
 
+/** [BLAST]: +1 ataque por cada 5 miniaturas del objetivo, por cada arma de la unidad. */
+export const blastBonus = (w: WeaponProfile, t: TargetProfile) => (w.abilities.includes('BLAST') ? Math.floor(t.models / 5) : 0);
+
 function antiThreshold(w: WeaponProfile, t: TargetProfile): number | null {
   if (t.isVehicle && w.abilities.includes('ANTI_VEHICLE_2')) return 2;
   if (t.isVehicle && w.abilities.includes('ANTI_VEHICLE_3')) return 3;
@@ -234,7 +237,7 @@ function resolveAttack(spec: AttackSpec): RollResult {
   for (const [wi, w] of spec.weapons.entries()) {
     let attacks = 0;
     const countRolls = w.countInUnit;
-    for (let i = 0; i < countRolls; i++) attacks += resolveDiceExpr(w.attacks).total;
+    for (let i = 0; i < countRolls; i++) attacks += resolveDiceExpr(w.attacks).total + blastBonus(w, spec.target);
     tally[wi].attacks = attacks;
     if (w.skill === null) {
       for (let i = 0; i < attacks; i++) hitsToWound.push({ w, autoWound: false, i: wi });

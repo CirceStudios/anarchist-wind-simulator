@@ -17,7 +17,7 @@ import { legionGarrison } from './rivleg';
 import { SCENARIOS } from '../battle';
 import { CRUSADE_MAPS, isCrusadeMap } from '../../data/crusadeMaps';
 import { SIEGE_IDS } from '../../data/siegeLegion';
-import { legion, rankOf, recordVeterans, UNIT_IDS, unitName } from '../veteranos';
+import { legion, rankOf, RANKS, recordVeterans, reviveCost, UNIT_IDS, unitName, vetOf } from '../veteranos';
 import { legionById } from './guerra';
 import { unlocked } from './tecnologia';
 import { temple } from '../templo';
@@ -509,6 +509,7 @@ export function resolveInstant(): string[] {
     return [error];
   }
   const L_ = legion();
+  for (const id of pend.army) vetOf(id);
   const ours = pend.army.reduce((a, id) => a + (L_[id]?.fallen ? 100 : 150 + 40 * rankOf(L_[id]?.xp ?? 0)), 0);
   const theirs = foesPoints(pend.faction, pend.foes) + (pend.allies ? foesPoints('Astra Militarum', pend.allies.foes) : 0);
   let h = 0;
@@ -530,9 +531,19 @@ export function resolveInstant(): string[] {
     v.fallen = true;
     v.deaths += 1;
     v.gear = [];
-    notes.push(L(`☠ ${unitName(id)} cae en combate.`, `☠ ${unitName(id)} falls in battle.`));
+    notes.push(L(`☠ ${unitName(id)} cae en combate (${RANKS[rankOf(v.xp)]}). Resucitarla costará ${reviveCost(v)} de disformidad.`, `☠ ${unitName(id)} falls in battle (${RANKS[rankOf(v.xp)]}). Reviving will cost ${reviveCost(v)} Warp.`));
   }
-  for (const id of pend.army) if (L_[id] && !dead.includes(id)) ((L_[id].xp += (won ? 3 : 1) * eliteMult(g, pend)), (L_[id].battles += 1));
+  const mult = eliteMult(g, pend);
+  for (const id of pend.army) {
+    const v = L_[id];
+    if (!v || dead.includes(id)) continue;
+    const before = rankOf(v.xp);
+    const gain = (won ? 3 : 1) * mult;
+    v.xp += gain;
+    v.battles += 1;
+    const after = rankOf(v.xp);
+    notes.push(L(`${unitName(id)}: +${gain} de experiencia${after > before ? ` ⬆ asciende a ${RANKS[after]}` : ''}`, `${unitName(id)}: +${gain} XP${after > before ? ` ⬆ promoted to ${RANKS[after]}` : ''}`));
+  }
   return [...notes, ...apply(g, pend, won, false)];
 }
 

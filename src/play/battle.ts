@@ -58,6 +58,7 @@ export interface BattleConfig {
   modelRange?: boolean; // cada miniatura mide su alcance: las armas de las que no llegan no disparan (partidas antiguas: no)
   eFallback?: boolean; // el Cogitador no pierde disparos ni cargas si su blanco ya ha caído (partidas antiguas: se quedaba quieto)
   engage2?: boolean; // alcance de trabado de 11ª: 2" (partidas antiguas: 1")
+  mesa90?: boolean; // Onslaught (3000) en la mesa reglamentaria de 90"×44" (las partidas guardadas antes siguen en la de 60")
   splitLeader?: boolean; // unidades con líder: cada miniatura pega por separado y sus reglas van con quien lleva el arma; reglas por tipo de ficha también en las listas
   coverLOS?: boolean; // toda cobertura tapa la visión salvo que una de las dos peanas esté en ella (partidas antiguas: solo las ruinas opacas)
   voxAgil?: boolean; // película: en el despliegue solo habla por el vox la última unidad de cada bando (partidas antiguas: todas)
@@ -251,7 +252,7 @@ export function setBattle(raw: BattleConfig): Battle {
 /** 📏 Ancho de la mesa de la batalla en curso: 60" (Incursión y Strike Force) o 90" en Onslaught (3000 pts) con los
  *  mapas reglamentarios; los de la Cruzada (abordajes y asaltos) son siempre de 60". Vivo: game.ts lo reexporta como W. */
 export let MESA_W = 60;
-export const mesaAncho = (cfg: { formato?: Formato; map: DeploymentMapType }) => (cfg.formato === 3000 && !isCrusadeMap(cfg.map) ? 90 : 60);
+export const mesaAncho = (cfg: { formato?: Formato; map: DeploymentMapType; mesa90?: boolean }) => (cfg.mesa90 && cfg.formato === 3000 && !isCrusadeMap(cfg.map) ? 90 : 60);
 
 export function battle(): Battle {
   return current ?? setBattle(DEFAULT_CONFIG);

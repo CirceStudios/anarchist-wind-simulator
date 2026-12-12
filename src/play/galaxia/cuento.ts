@@ -38,7 +38,8 @@ export interface CuentoSt {
   alba?: { turn: number; lineas: string[]; visto?: boolean }; // el amanecer de la jornada (se cuenta una vez)
   huespedes?: Huesped[];
   invitaciones?: Invitacion[];
-  cuaderno?: { turn: number; text: string }[];
+  // NARR-01: las notas se guardan siempre en español e inglés (`en`); las antiguas solo tienen `text`, en el idioma en que se escribieron.
+  cuaderno?: { turn: number; text: string; en?: string }[];
   acuerdos?: Acuerdos;
   noches?: { turn: number; text: string; visto?: boolean }[];
   asambleas?: Intervencion[];
@@ -68,10 +69,16 @@ export const RESIDENTES: Quien[] = ['circe', 'cogitadora'];
 export const CARA: Partial<Record<Quien, string>> = { vhorska: 'llama' };
 export const caraDe = (q: Quien) => CARA[q] ?? q;
 
-export function apunta(g: GState, text: string) {
+/** Una nota en los dos idiomas: el cuaderno se lee en el que esté activo al abrirlo, no en el que había al escribirla. */
+export const bi = (es: string, en: string) => ({ es, en });
+export const notaTexto = (x: { text: string; en?: string }) => L(x.text, x.en ?? x.text);
+
+export function apunta(g: GState, nota: string | { es: string; en: string }) {
   const c = cuento(g);
+  const text = typeof nota === 'string' ? nota : nota.es;
+  const en = typeof nota === 'string' ? undefined : nota.en;
   if (c.cuaderno?.some((x) => x.turn === g.turn && x.text === text)) return;
-  c.cuaderno = [...(c.cuaderno ?? []), { turn: g.turn, text }].slice(-200);
+  c.cuaderno = [...(c.cuaderno ?? []), en === undefined ? { turn: g.turn, text } : { turn: g.turn, text, en }].slice(-200);
 }
 
 // ───────── parlamentar ─────────
@@ -79,7 +86,7 @@ export const parlamentado = (g: GState) => cuento(g).hablado === g.turn;
 export function marcaHablado(g: GState, donde: string) {
   const c = cuento(g);
   c.hablado = g.turn;
-  apunta(g, L(`Parlamentó en ${donde}.`, `Parleyed in ${donde}.`));
+  apunta(g, bi(`Parlamentó en ${donde}.`, `Parleyed in ${donde}.`));
   save();
 }
 
@@ -135,7 +142,7 @@ export async function invitar(g: GState, q: Quien, nota: string): Promise<Invita
   const inv: Invitacion = { q, turn: g.turn, acepta, texto };
   c.invitaciones = [...(c.invitaciones ?? []), inv].slice(-60);
   if (acepta) c.huespedes = [...(c.huespedes ?? []).filter((h) => h.q !== q || h.hasta < g.turn), { q, desde: g.turn + 1, hasta: g.turn + 3, por: 'invitado' }];
-  apunta(g, acepta ? L(`Invitó a ${nombre} a palacio: acepta.`, `Invited ${nombre} to the palace: accepted.`) : L(`Invitó a ${nombre} a palacio: declina.`, `Invited ${nombre} to the palace: declined.`));
+  apunta(g, acepta ? bi(`Invitó a ${nombre} a palacio: acepta.`, `Invited ${nombre} to the palace: accepted.`) : bi(`Invitó a ${nombre} a palacio: declina.`, `Invited ${nombre} to the palace: declined.`));
   save();
   return inv;
 }
@@ -145,7 +152,7 @@ export function despedir(g: GState, q: Quien) {
   const h = presentes(g).find((x) => x.q === q);
   if (!h) return;
   h.hasta = g.turn;
-  apunta(g, L(`Despidió a ${nombreDe(g, q)}.`, `Bade farewell to ${nombreDe(g, q)}.`));
+  apunta(g, bi(`Despidió a ${nombreDe(g, q)}.`, `Bade farewell to ${nombreDe(g, q)}.`));
   save();
 }
 
@@ -192,9 +199,9 @@ export function amanecer(g: GState, quienEspera: string[], noche: string[]): str
   if (quienEspera.length) lineas.push(L(`Esperan: ${quienEspera.join(' · ')}.`, `Waiting: ${quienEspera.join(' · ')}.`));
   lineas.push(L('La mesa de mando espera también, pero antes de mandar se parlamenta.', 'The command table waits too, but before commanding, one parleys.'));
   c.alba = { turn: t, lineas };
-  for (const h of llegan) apunta(g, L(`Llegó ${n(h.q)}.`, `${n(h.q)} arrived.`));
-  for (const q of propios) apunta(g, L(`${n(q)} vino por su cuenta.`, `${n(q)} came of their own accord.`));
-  for (const h of se_van) apunta(g, L(`Se marchó ${n(h.q)}.`, `${n(h.q)} left.`));
+  for (const h of llegan) apunta(g, bi(`Llegó ${n(h.q)}.`, `${n(h.q)} arrived.`));
+  for (const q of propios) apunta(g, bi(`${n(q)} vino por su cuenta.`, `${n(q)} came of their own accord.`));
+  for (const h of se_van) apunta(g, bi(`Se marchó ${n(h.q)}.`, `${n(h.q)} left.`));
   save();
   return lineas;
 }
@@ -269,7 +276,7 @@ export function jornadaQueAcaba(g: GState) {
   const t = g.turn;
   return {
     turn: t,
-    cuaderno: (c.cuaderno ?? []).filter((x) => x.turn === t).map((x) => x.text),
+    cuaderno: (c.cuaderno ?? []).filter((x) => x.turn === t).map(notaTexto),
     acuerdos: c.acuerdos?.turn === t ? c.acuerdos.items.map((a) => `${a.hecho ? '✓' : '·'} ${a.t}`) : [],
     charlas: charlasDe(g, t).slice(-12),
     hechos: hechos(g, t, 12),
@@ -340,7 +347,7 @@ ${L('El Rey se dirige a la Asamblea con lo que se indica. Narra en 120 a 240 pal
   const x: Intervencion = { turn: gg.turn, dice: dice.slice(0, 1200), texto, delta };
   const c = cuento(gg);
   c.asambleas = [...(c.asambleas ?? []), x].slice(-60);
-  apunta(gg, L(`Habló a la Asamblea${delta ? ` (Respeto ${delta > 0 ? '+' : ''}${delta})` : ''}${delta > 0 ? `; los talleres trabajan con ganas: +${3 * delta} % de producción tres jornadas` : ''}.`, `Addressed the Assembly${delta ? ` (Respect ${delta > 0 ? '+' : ''}${delta})` : ''}${delta > 0 ? `; the workshops work with a will: +${3 * delta}% production for three days` : ''}.`));
+  apunta(gg, bi(`Habló a la Asamblea${delta ? ` (Respeto ${delta > 0 ? '+' : ''}${delta})` : ''}${delta > 0 ? `; los talleres trabajan con ganas: +${3 * delta} % de producción tres jornadas` : ''}.`, `Addressed the Assembly${delta ? ` (Respect ${delta > 0 ? '+' : ''}${delta})` : ''}${delta > 0 ? `; the workshops work with a will: +${3 * delta}% production for three days` : ''}.`));
   save();
   return x;
 }

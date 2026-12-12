@@ -198,7 +198,7 @@ npm run build       # compilación de producción en dist/
 npm run lint        # comprobación de tipos (tsc --noEmit)
 ```
 
-Necesita Node (en este equipo está en `~/.local/node`). El servidor escucha en `0.0.0.0:3000`, así que se puede jugar desde otro dispositivo de la red local; eso expone también los puentes de IA y voz a esa red.
+Necesita Node (en este equipo está en `~/.local/node`). Por defecto el servidor escucha solo en `127.0.0.1:3000`. Para jugar desde otro dispositivo de la red local usa `npm run dev:lan` o `npm run start:lan`: exigen un token (`AW_TOKEN`, o uno aleatorio que se imprime al arrancar), pero es de un único jugador y no aísla partidas entre personas; expone además los puentes de IA y voz a esa red. Variables `AW_*` en [`.env.example`](.env.example).
 
 ### Claves (opcionales)
 Van en `.env.local` en la raíz (fuera de git; solo las lee el servidor de Vite, nunca llegan al navegador). Plantilla en [`.env.example`](.env.example).

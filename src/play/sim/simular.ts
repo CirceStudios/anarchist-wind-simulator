@@ -6,7 +6,7 @@ import { Session } from '../session';
 import type { Lista } from '../../data/catalogo/listas';
 
 /** Las mismas reglas que una partida libre nueva (ver loadConfig en PlayMode.tsx). */
-export const FLAGS_PARTIDA = { heavyInRuins: true, aiSecondaries: true, scouts: true, rerolls: true, modelRange: true, codex11: true, altDeploy: true, secFill: true, surrender: true, stickyCultists: true, termBolters: true, stratCheck: true, smStrats: true, missionMarks: true, legionHits: true, aiFull: true, tsfFull: true, bloodAny: true, bigGuns: true, chargeWrap: true, freeForm: true, aiSurrender: true, eFallback: true, engage2: true, smKit: true, deployGap: true, voxAgil: true, coverLOS: true, splitLeader: true };
+export const FLAGS_PARTIDA = { heavyInRuins: true, aiSecondaries: true, scouts: true, rerolls: true, modelRange: true, codex11: true, altDeploy: true, secFill: true, surrender: true, stickyCultists: true, termBolters: true, stratCheck: true, smStrats: true, missionMarks: true, legionHits: true, aiFull: true, tsfFull: true, bloodAny: true, bigGuns: true, chargeWrap: true, freeForm: true, aiSurrender: true, eFallback: true, engage2: true, smKit: true, deployGap: true, voxAgil: true, coverLOS: true, splitLeader: true, mesa90: true };
 
 export interface ResultadoSim {
   seed: number;

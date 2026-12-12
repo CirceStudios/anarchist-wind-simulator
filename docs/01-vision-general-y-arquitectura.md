@@ -37,8 +37,8 @@ npm run build       # compilación de producción en dist/
 npm run lint        # comprobación de tipos (tsc --noEmit)
 ```
 
-Para jugar desde otro dispositivo de la red: `npx vite --port=3000 --host 0.0.0.0` y abrir
-`http://<IP-del-ordenador>:3000`. Ojo: expone los puentes de DeepSeek y Polly a toda la red local.
+Para jugar desde otro dispositivo de la red: `npm run dev:lan` (o `npm run start:lan`) y abrir
+`http://<IP-del-ordenador>:3000/?aw_token=<token>` (el token se imprime al arrancar o se fija con `AW_TOKEN`). Ojo: expone los puentes de DeepSeek y Polly a toda la red local; el token es de un solo jugador.
 
 ## 1.4 Mapa del código
 

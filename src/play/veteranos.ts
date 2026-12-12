@@ -37,6 +37,12 @@ export function legion(): Record<string, VetUnit> {
   for (const id of UNIT_IDS) d.units[id] ??= { xp: 0, ups: [], seq: [], fallen: false, deaths: 0, battles: 0 };
   return d.units;
 }
+/** Su ficha de veteranía; las unidades que se unen a la legión (siege) la estrenan en su primera batalla. */
+export function vetOf(id: string): VetUnit | undefined {
+  const d = legion();
+  if (!d[id] && SIEGE_NAMES[id]) d[id] = { xp: 0, ups: [], seq: [], fallen: false, deaths: 0, battles: 0 };
+  return d[id];
+}
 export const warp = () => temple().warp ?? 0;
 
 /** Lo que la batalla recibe: mejoras y secuelas de cada unidad viva (los caídos luchan como reemplazos sin nombre). */
@@ -110,14 +116,13 @@ export function revive(id: string): string | null {
  */
 export function recordVeterans(g: Game, mvp?: string, multiplier = 1): string[] {
   const notes: string[] = [];
-  const leg = legion();
   const d = temple();
   const gained = 2 + (g.over?.winner === 'P' ? 2 : 0) + Math.min(3, g.stats.pacts.made);
   d.warp = warp() + gained;
   notes.push(L(`+${gained} de disformidad (total ${d.warp})`, `+${gained} Warp (total ${d.warp})`));
   for (const u of Object.values(g.units)) {
     if (u.side !== 'P') continue;
-    const v = leg[u.id];
+    const v = vetOf(u.id);
     if (!v || v.fallen) continue; // los reemplazos no ganan la gloria de los caídos
     const before = rankOf(v.xp);
     const xp = (1 + u.kills + u.vehicles * 3 + (mvp === u.id ? 3 : 0) + (u.alive > 0 ? 1 : 0)) * multiplier;

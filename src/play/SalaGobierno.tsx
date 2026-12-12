@@ -20,6 +20,11 @@ const resources: { resource: RecursoGobierno; words: RegExp; kind: InstKind }[] 
   { resource: 'adamantium', words: /\badamantium\b/i, kind: 'mina' },
 ];
 const nextOrder = /(?:[.;,\n]|\s+(?:y|and|luego|then)\s+)\s*(?:(?:que|tambien|also)\s+)*(?:construy\w*|ampli\w*|levanta|mejora|encarga|lanza|sondea|mueve|manda|envia|investiga|encola|desencola|pon|sube|baja|cancela|para|avanza|deshaz|acepta|rechaza|coloniza|asigna|inicia|terraformar|salta|aplaca|reprime|celebra|paga|ofrece|propone|rompe|negocia|build|upgrade|launch|survey|move|send|research|queue|unqueue|set|raise|lower|cancel|stop|advance|undo|accept|decline|colonize|assign|start|terraform|relay jump|appease|suppress|perform|pay|offer|break|negotiate)\b/;
+// NARR-01: si el Rey cierra la sala mientras Circe prepara las órdenes, el borrador queda congelado (ni se cancela ni se publica
+// por detrás) y la sala le recuerda al volver que debe terminar la conversación.
+type Congelado = { g: GState; turn: number; items: CirceDraftItem[]; enSala: boolean };
+let congelado: Congelado | null = null;
+let avisaRetenido: ((c: Congelado) => void) | null = null; // la sala abierta ahora, si la hay
 const requiresRoom = ({ order }: PropuestaOrden) => soloEnSala(order);
 
 export default function SalaGobierno({ g, onDiscuss, onDelegation, onOperations, busy, big, dialogue }: {
@@ -36,9 +41,16 @@ export default function SalaGobierno({ g, onDiscuss, onDelegation, onOperations,
   const [lote, setLote] = useState<CirceDraftItem[] | null>(null);
   const [, refresh] = useState(0);
   const mounted = useRef(false);
+  const [retenido, setRetenido] = useState<Congelado | null>(null);
   useEffect(() => {
     mounted.current = true;
-    return () => { mounted.current = false; };
+    if (congelado && congelado.g === g && congelado.turn === g.turn) setRetenido(congelado);
+    else congelado = null;
+    avisaRetenido = setRetenido;
+    return () => {
+      mounted.current = false;
+      if (avisaRetenido === setRetenido) avisaRetenido = null;
+    };
   }, []);
   const warnings = alerts(g).filter((a) => a.sev !== 'idea').slice(0, 3);
   const plan = planGobierno(g);
@@ -128,6 +140,8 @@ export default function SalaGobierno({ g, onDiscuss, onDelegation, onOperations,
   };
   const prepareBatch = async (source: string | typeof dialogue, showEmpty: boolean) => {
     const turn = g.turn;
+    congelado = null;
+    setRetenido(null);
     setOrder(null);
     setProposal(null);
     setLote(null);
@@ -158,7 +172,13 @@ export default function SalaGobierno({ g, onDiscuss, onDelegation, onOperations,
       else if (!pr.proposal) items.push({ kind: 'fallo', msg: pr.message ?? L('No sé convertir esto en una orden del juego.', 'I cannot turn this into a game order.'), t });
     }
     for (const msg of draft.blocked) items.push({ kind: 'fallo', t: '', msg });
-    if (items.length && (typeof source !== 'string' || items.some((it) => it.kind === 'orden' && requiresRoom(it.p)))) {
+    const enSala = items.length > 0 && (typeof source !== 'string' || items.some((it) => it.kind === 'orden' && requiresRoom(it.p)));
+    if (items.length && !mounted.current) {
+      congelado = { g, turn, items, enSala };
+      avisaRetenido?.(congelado);
+      return;
+    }
+    if (enSala) {
       sendToRooms(items);
       return;
     }
@@ -397,6 +417,22 @@ export default function SalaGobierno({ g, onDiscuss, onDelegation, onOperations,
               </div>
             );
           })}
+        </div>
+      )}
+      {retenido && !lote && (
+        <div role="status" className="rounded border border-amber-500/40 bg-amber-950/40 p-2 text-amber-100">
+          {L('Circe dejó las órdenes preparadas cuando saliste, pero la conversación no había terminado: debes terminarla antes de que pasen a las salas.', 'Circe left the orders drafted when you walked out, but the conversation was not finished: you must finish it before they go to the rooms.')}
+          <button
+            onClick={() => {
+              congelado = null;
+              setRetenido(null);
+              if (retenido.enSala) sendToRooms(retenido.items);
+              else setLote(retenido.items);
+            }}
+            className="ml-2 rounded border border-amber-400/60 px-2 py-0.5 text-[11px] font-bold hover:bg-amber-900/50"
+          >
+            {L('Terminar la conversación', 'Finish the conversation')}
+          </button>
         </div>
       )}
       {result && (

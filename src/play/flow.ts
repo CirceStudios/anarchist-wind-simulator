@@ -3450,6 +3450,8 @@ function* aiSurrender(g: Game, side: Side): Generator<Step, { give: boolean; why
   if (g.round < 3 || g.round >= ROUNDS) return null;
   // solo se plantea cuando la cosa pinta mal de verdad
   if (o.deficit < 5 || !(o.deficit >= 10 || o.ratio < 0.5 || mine * 2 < theirs)) return null;
+  // veto: nadie se rinde con más miniaturas que el rival y menos de 20 puntos de desventaja (ni se pregunta a DeepSeek)
+  if (mine >= theirs && o.deficit < 20) return null;
   const left = ROUNDS - g.round;
   const plan = yield* askBrain(g, {
     phase: 'MANDO',

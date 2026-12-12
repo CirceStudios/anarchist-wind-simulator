@@ -91,8 +91,8 @@ export async function naceCiudadano(g: GState): Promise<Ciudadano | null> {
   };
   e.ciudadanos = [...e.ciudadanos, c].slice(-40);
   e.pendiente = undefined;
-  const { apunta } = await import('./cuento');
-  apunta(g, L(`🏫 ${c.nombre}, ${c.oficio} criad${c.fem ? 'a' : 'o'} en la escuela de ${cuerpo}, se presentó a la Asamblea.`, `🏫 ${c.nombre}, ${c.oficio} raised at the school of ${cuerpo}, came before the Assembly.`));
+  const { apunta, bi } = await import('./cuento');
+  apunta(g, bi(`🏫 ${c.nombre}, ${c.oficio} criad${c.fem ? 'a' : 'o'} en la escuela de ${cuerpo}, se presentó a la Asamblea.`, `🏫 ${c.nombre}, ${c.oficio} raised at the school of ${cuerpo}, came before the Assembly.`));
   save();
   void pintaRetrato(c);
   return c;

@@ -6,6 +6,7 @@ import { generateCoherentClusterOffsets, resolveDiceExpr } from '../engine/comba
 import { getEnemyUnitWeapons, isPositionInDeploymentZone } from '../engine/opponentAi';
 import { DiceExpr, ObjectiveMarker, TerrainZone, UnitKeyword, UnitStats, WeaponProfile } from '../types/warhammer';
 import { AttackMods, RollResult, TargetProfile, resolveRoll } from '../tutorial/dice';
+import { attackOdds } from '../tutorial/odds';
 import { Pos, initialPlacements } from '../tutorial/scenes';
 import { applyStats, applyWeapon, chargeFx } from './vetFx';
 import { Battle, BattleConfig, battle, boon, FRIENDLY_TEMPLATES as FRIENDLY, MESA_W, setBattle } from './battle';
@@ -228,6 +229,7 @@ export const fleshmetalChoices = () => (codex11() ? FLESHMETAL_11 : FLESHMETAL);
 export interface WeaponOpts {
   fleshmetal?: string;
   all?: boolean; // incluye las alternativas (plasma estándar / sobrecarga, ritos)
+  vs?: TargetProfile; // el blanco: entre los perfiles de un arma del creador se usa el que más daño espera
   vsMV?: boolean; // el blanco es MONSTER o VEHICLE: las armas del creador usan su perfil [HUNTER] si lo tienen
 }
 
@@ -242,10 +244,18 @@ function termBolterKit(ws: WeaponProfile[]): WeaponProfile[] {
 /** Armas con varios perfiles (frag/krak, normal/supercargado) del creador de ejércitos: el principal es el que da nombre al grupo. */
 const mainProfile = (w: WeaponProfile) => !w.optionGroup || w.id.endsWith(w.optionGroup);
 /** Perfil de un arma del creador: el principal, o el [HUNTER] contra MONSTER/VEHICLE si el arma lo tiene. */
-const listProfile = (list: WeaponProfile[], vsMV?: boolean) => (w: WeaponProfile) => {
+const listProfile = (list: WeaponProfile[], vsMV?: boolean, vs?: TargetProfile) => (w: WeaponProfile) => {
   if (!w.optionGroup) return true;
   const hunter = vsMV && list.find((x) => x.optionGroup === w.optionGroup && x.abilities.includes('HUNTER_MV'));
-  return hunter ? w === hunter : mainProfile(w) && !w.abilities.includes('HUNTER_MV');
+  if (hunter) return w === hunter;
+  if (w.abilities.includes('HUNTER_MV')) return false;
+  const group = list.filter((x) => x.optionGroup === w.optionGroup && !x.abilities.includes('HUNTER_MV'));
+  if (!vs || group.length < 2) return mainProfile(w);
+  // varios perfiles (frag/krak, normal/supercargado): dispara el que más daño espera contra este blanco; empata el principal.
+  // [HAZARDOUS] descuenta su riesgo: 1 de cada 6 armas revienta (una miniatura, o 3 mortales a un personaje)
+  const score = (x: WeaponProfile) => attackOdds([x], vs).damage - (x.abilities.includes('HAZARDOUS') ? x.countInUnit * 0.5 : 0);
+  const best = group.reduce((a, b) => (score(b) > score(a) + 1e-9 ? b : a), group.find(mainProfile) ?? group[0]);
+  return w === best;
 };
 
 function withCount(w: WeaponProfile, n: number): WeaponProfile {
@@ -263,11 +273,13 @@ export function weaponsOf(u: Unit, type: 'RANGED' | 'MELEE', o: WeaponOpts = {})
     const base = u.id === 'chaos_terminators' && battle().cfg.termBolters ? termBolterKit(FRIENDLY[u.id].weapons) : FRIENDLY[u.id].weapons;
     const fromList = !!FRIENDLY[u.id].fromList;
     const all0 = base.map((w) => applyWeapon(c11 && CSM11_WEAPONS[w.id] ? { ...w, ...CSM11_WEAPONS[w.id] } : w, vk));
-    const pick0 = listProfile(all0, o.vsMV);
+    const pick0 = listProfile(all0, o.vsMV, o.vs);
     list = all0.filter((w) => {
       const grp = w.optionGroup;
       if (!grp) return true;
-      if (fromList) return pick0(w); // unidad del creador de ejércitos: perfil principal (o el [HUNTER] contra monstruos y vehículos)
+      // unidad del creador de ejércitos: en el menú de disparo (all) se elige el perfil como en el ejército de siempre;
+      // si no, el que más daño espera (o el [HUNTER] contra monstruos y vehículos)
+      if (fromList) return o.all ? !w.abilities.includes('HUNTER_MV') || !!o.vsMV : pick0(w);
       if (o.all && SHOT_CHOICE.has(grp)) return true;
       const pick = grp === 'fleshmetal' && o.fleshmetal ? o.fleshmetal : loadout[grp] ?? SHOT_DEFAULT[grp];
       return w.id === pick;
@@ -276,7 +288,7 @@ export function weaponsOf(u: Unit, type: 'RANGED' | 'MELEE', o: WeaponOpts = {})
     const e = enemyOf(u.id);
     const ws = (smArmy() && !e.fromList && sm11Weapons(e.id, e.modelsCount, !!battle().cfg.smKit)) || getEnemyUnitWeapons(e);
     list = [...ws.ranged, ...ws.melee].filter((w) => !w.id.includes('leader') || u.leaderAlive);
-    if (e.fromList) list = list.filter(listProfile(list, o.vsMV)); // armas con varios perfiles: el principal (o el [HUNTER] contra monstruos y vehículos)
+    if (e.fromList) list = list.filter(listProfile(list, o.vsMV, o.vs)); // armas con varios perfiles: el principal (o el [HUNTER] contra monstruos y vehículos)
     if (e.leaderProfile) {
       body = bodyguards(u);
       maxBody = u.max - 1;
@@ -1532,7 +1544,7 @@ export function weaponsInRange(g: Game, id: string, target: string, type: 'RANGE
   const pointBlank = type === 'RANGED' && g.ms?.twist === 'blank' && isEngaged(g, id); // Point Blank: disparo trabado, sin [BLAST]
   const vsMV = isVehicle(squadOf(g, target));
   for (const m of members(g, id)) {
-    for (const w of weaponsOf(m, type, { ...o, vsMV })) {
+    for (const w of weaponsOf(m, type, { ...o, vsMV, vs: type === 'RANGED' ? targetOf(g, target) : undefined })) {
       if (w.abilities.includes('HUNTER_MV') && !vsMV) continue; // [HUNTER]: solo contra monstruos y vehículos
       if (w.abilities.includes('ONE_SHOT') && m.oneShot?.includes(w.id)) continue; // [ONE SHOT] ya disparado
       if (type === 'MELEE') {
@@ -1810,6 +1822,22 @@ export function hazard(g: Game, id: string, failures: number): Outcome {
   return finishDamage(g, id, before, !!u.leaderAlive, 0);
 }
 
+/** Deadly Demise: al destruirse, con un 6 en D6 hace X heridas mortales a las unidades a 6". */
+function deadlyDemise(g: Game, id: string) {
+  const kw = keywordsOf(id);
+  const x = kw.includes('DEADLY_DEMISE_D6') ? 'D6' : kw.includes('DEADLY_DEMISE_D3') ? 'D3' : kw.includes('DEADLY_DEMISE_1') ? 1 : 0;
+  if (!x) return;
+  const roll = resolveDiceExpr('D6').total;
+  const name = unitName(id);
+  if (roll < 6) {
+    g.log.push(L(`${name}: Deadly Demise (${roll}), no explota`, `${name}: Deadly Demise (${roll}), no blast`));
+    return;
+  }
+  const hit = Object.values(g.units).filter((o) => o.alive > 0 && !o.attachedTo && !o.reserve && o.id !== id && squadOf(g, o.id) === o.id && edge(squadModels(g, id), squadModels(g, o.id)) <= 6);
+  g.log.push(L(`${name}: ¡Deadly Demise (6)! Explota y daña a ${hit.length} unidad(es) a 6"`, `${name}: Deadly Demise (6)! It explodes, hitting ${hit.length} unit(s) within 6"`));
+  for (const o of hit) applyMortals(g, o.id, x === 1 ? 1 : resolveDiceExpr(x).total);
+}
+
 function finishDamage(g: Game, id: string, before: number, leaderBefore: boolean, damage: number, attackerId?: string): Outcome {
   const u = g.units[id];
   const killed = before - u.alive;
@@ -1830,6 +1858,7 @@ function finishDamage(g: Game, id: string, before: number, leaderBefore: boolean
       }
     }
     g.log.push(`${u.name} ${L('destruida', 'destroyed')}`);
+    deadlyDemise(g, id);
   }
   updateControl(g);
   return { destroyed, leaderKilled, warlordKilled, freedLeaders };

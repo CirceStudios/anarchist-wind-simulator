@@ -15,6 +15,7 @@ const KW: ReadonlySet<string> = new Set<UnitKeyword>(['INFANTRY', 'CHARACTER', '
 function keywords(f: Ficha, side: 'P' | 'E'): UnitKeyword[] {
   const out = f.keywords.filter((k) => KW.has(k)) as UnitKeyword[];
   if (f.abilities.includes('DEEP_STRIKE')) out.push('DEEP_STRIKE');
+  for (const dd of ['DEADLY_DEMISE_1', 'DEADLY_DEMISE_D3', 'DEADLY_DEMISE_D6'] as const) if (f.abilities.includes(dd)) out.push(dd);
   if (side === 'P') out.unshift('HERETIC_ASTARTES');
   return [...new Set(out)];
 }
