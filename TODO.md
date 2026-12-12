@@ -56,8 +56,9 @@ lo que sigue es lo que hice, con lo que sé y con lo que NO sé.
 2. El veto de rendición se basa en que no pude reproducir el caso; quizá la causa real era otra.
 3. BLAST cambia las tiradas de siempre (decisión de Jordi): revisa que el estimador y la tirada den lo mismo.
 4. Las cifras de 11ª sin confirmar (puntos de la 3ª copia, DP de 2000/3000, límite de mejoras) siguen siendo del simulador.
-5. La batería de equilibrio a 1000 con las reglas nuevas se estaba ejecutando (`scripts/equilibrio.ts 1 20 base 1000`);
-   no recogí el resumen. Vuelve a lanzarla y compara con `docs/16`.
+5. Batería a 1000 con las reglas nuevas (`scripts/equilibrio.ts 1 20 base 1000`, cortada por tiempo en la semilla 18 de 20):
+   listas aleatorias, el bando P (Circe) gana 7 de 18 y el rival 11; en las listas base Circe gana 12–6 (antes 13–7).
+   Nada se ha desbalanceado con BLAST ni Deadly Demise, pero la muestra es pequeña: amplíala (2000 y 3000 siguen con pocas partidas).
 
 **Lo que queda abierto (y por qué):**
 - CARGA-01: 48 módulos del motor entran en el arranque porque `PlayMode` lee `pendingCfg` de `batallas`; la salida
