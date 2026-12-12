@@ -53,3 +53,9 @@ test('Tarantino: sanea desnudez y la Dama solo sale si el pasaje la nombra', asy
   assert.deepEqual(dentro(b, 'wide shot', ['rey', 'dama-recuerdo'], 'La Dama escribe'), ['rey', 'dama-recuerdo']);
   assert.equal(dentro(b, 'close-up', ['rey', 'llama', 'dama-recuerdo'], 'dama').length, 2);
 });
+
+test('Tarantino: en los aposentos no se filtra la desnudez', async () => {
+  const { sanea } = await server.ssrLoadModule('/src/play/tarantino.ts');
+  assert.ok(sanea('naked by candlelight', true).includes('naked'));
+  assert.ok(!sanea('naked by candlelight').includes('naked'));
+});

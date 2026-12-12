@@ -15,6 +15,7 @@ export interface Biblia {
   luz: string; // luz y paleta
   reparto: { key: string; nombre: string; aspecto: string; vestuario: string }[];
   extras: string; // gente sin nombre (criados, delegados…), siempre igual
+  intimo?: boolean; // 🕯 aposentos: la desnudez y la intimidad de esa sala son suyas; los filtros de decoro no se aplican
   puesta: string; // 📐 plano de planta: dónde está cada uno (asientos, mesa, orientación) al empezar
 }
 export interface Plano {
@@ -49,7 +50,7 @@ const VESTUARIO_BASE: Record<string, string> = {
   dama: 'a long dark high-necked dress with sleeves to the wrists and a grey wool shawl over the shoulders, fully covered',
 };
 const VESTUARIO_GENERICO = 'complete, sober gothic attire (coat, robe or armour) covering the whole body';
-const vestuarioDe = (key: string, v?: string) => (v && v.trim().length > 8 ? v.trim() : (VESTUARIO_BASE[key] ?? VESTUARIO_GENERICO));
+const vestuarioDe = (key: string, v?: string, intimo?: boolean) => (v && v.trim().length > 8 ? v.trim() : intimo ? 'sober nightwear fitting the moment' : (VESTUARIO_BASE[key] ?? VESTUARIO_GENERICO));
 
 /** 🎭 La Dama es la cronista (la narradora): no es una invitada. Solo sale si el tramo la nombra. */
 const ES_DAMA = (k: string) => k === 'dama' || k === 'dama-recuerdo';
@@ -57,7 +58,7 @@ const NOMBRA_DAMA = /\bdama\b|cronista|lady of remembrance|chronicler/i;
 
 /** 🚫 Palabras que el guion no puede colar al pintor (desnudez, ropa a medias): se sustituyen por vestido completo. */
 const INDECENTE = /\b(semi-?)?(nude|naked|undress\w*|unclothed|topless|bare[- ]?(chested|breasted|skinned|shoulders?)|lingerie|negligee|revealing|cleavage|half[- ]dressed|disrobe\w*|strip\w*)\b|\b(semi-?)?desnud\w*|\bsin ropa\b|\bescote\b|\bdesvestid\w*|\bsemidesnud\w*/gi;
-export const sanea = (t: string) => t.replace(INDECENTE, 'fully dressed');
+export const sanea = (t: string, intimo?: boolean) => (intimo ? t : t.replace(INDECENTE, 'fully dressed'));
 
 /** Quién puede salir en este plano: solo el reparto de la biblia, sin la Dama salvo que el pasaje la nombre, y con el tope del plano. */
 export const dentro = (b: Biblia, plano: string, salen: unknown, pasaje: string): string[] => {
@@ -87,7 +88,7 @@ Reply ONLY JSON: {"titulo": "…", "estilo": "…", "lugar": "…", "luz": "…"
     const rep = Array.isArray(j?.reparto) ? (j!.reparto as Biblia['reparto']).filter((x) => x && typeof x.key === 'string' && quienes.some((q) => q.key === x.key)) : [];
     const b: Biblia | null =
       j && typeof j.lugar === 'string' && rep.length
-        ? { titulo: String(j.titulo ?? titulo), estilo: String(j.estilo ?? ''), lugar: String(j.lugar), luz: String(j.luz ?? ''), extras: String(j.extras ?? ''), puesta: String(j.puesta ?? ''), reparto: rep.map((x) => ({ key: x.key, nombre: String(x.nombre ?? x.key), aspecto: fichaCara(x.key).aspecto || String(x.aspecto ?? ''), vestuario: vestuarioDe(x.key, x.vestuario) })) }
+        ? { titulo: String(j.titulo ?? titulo), estilo: String(j.estilo ?? ''), lugar: String(j.lugar), luz: String(j.luz ?? ''), extras: String(j.extras ?? ''), puesta: String(j.puesta ?? ''), reparto: rep.map((x) => ({ key: x.key, nombre: String(x.nombre ?? x.key), aspecto: fichaCara(x.key).aspecto || String(x.aspecto ?? ''), vestuario: vestuarioDe(x.key, x.vestuario, lugar === 'aposentos') })), intimo: lugar === 'aposentos' }
         : null;
     const g2 = gstate();
     if (g2 && b) (rodaje(g2, id).biblia = b), save();
@@ -117,7 +118,7 @@ Reply ONLY JSON: {"planos": [{"plano": "…", "puesta": "…", "camara": "…", 
     const ps = Array.isArray(j?.planos) ? (j!.planos as Plano[]) : [];
     const out =
       ps.length >= tomas.length
-        ? ps.slice(0, tomas.length).map((p, i) => ({ plano: String(p.plano ?? 'medium shot'), puesta: String(p.puesta ?? ''), camara: String(p.camara ?? ''), salen: dentro(b, String(p.plano ?? ''), p.salen, tomas[i] ?? ''), fuera: String(p.fuera ?? ''), accion: sanea(String(p.accion ?? '')) }))
+        ? ps.slice(0, tomas.length).map((p, i) => ({ plano: String(p.plano ?? 'medium shot'), puesta: String(p.puesta ?? ''), camara: String(p.camara ?? ''), salen: dentro(b, String(p.plano ?? ''), p.salen, tomas[i] ?? ''), fuera: String(p.fuera ?? ''), accion: sanea(String(p.accion ?? ''), b.intimo) }))
         : null;
     const g2 = gstate();
     if (g2 && out) (rodaje(g2, id).guion[tramo] = out), save();
@@ -128,6 +129,10 @@ Reply ONLY JSON: {"planos": [{"plano": "…", "puesta": "…", "camara": "…", 
 /** 🚫 Lista de exclusión fija de todo encargo: decoro, época y fallos típicos del pintor. */
 const EXCLUIR =
   'EXCLUDE: every person fully clothed in the outfit given, no nudity, no bare torsos, no lingerie, no cleavage, no sensual poses; no modern objects (phones, glasses, plastic, logos); no text or captions; no duplicated people, extra limbs or fingers; no characters outside the cast. The Lady of Remembrance is the chronicler and never sits at a banquet unless the passage names her.';
+
+/** 🕯 En los aposentos la intimidad es de la sala: desnudez artística y sugerida (sábanas, sombras, luz de vela), nunca explícita. */
+const EXCLUIR_INTIMO =
+  'EXCLUDE: tasteful, painterly intimacy only (candlelight, shadows, sheets, implied rather than shown), nothing sexually explicit; no modern objects; no text or captions; no duplicated people, extra limbs or fingers; no characters outside the cast.';
 
 /** Lo que se le pide al pintor para un plano: la biblia entera (lugar, luz, quién sale con su aspecto y su vestuario) + el plano. */
 export function encargo(b: Biblia, p: Plano): { texto: string; caras: string[] } {
@@ -145,7 +150,7 @@ export function encargo(b: Biblia, p: Plano): { texto: string; caras: string[] }
     salen.length ? `In frame, each EXACTLY as in every other shot: ${salen.map((x) => `${x.nombre} — looks: ${x.aspecto}${x.vestuario ? `; wearing: ${x.vestuario}` : ''}`).join(' | ')}` : '',
     b.extras && /establishing|wide/i.test(p.plano) ? `Background extras (at most one, far back, out of focus): ${b.extras}` : 'No other people in the room besides the cast: no servants, courtiers or crowd in this image.',
     'Each named character appears exactly ONCE in the image (never duplicated); nobody else with a name is present.',
-    EXCLUIR,
+    b.intimo ? EXCLUIR_INTIMO : EXCLUIR,
   ]
     .filter(Boolean)
     .join('\n');
@@ -186,7 +191,8 @@ ${REY_ROPA}`,
     luz: String(j.luz ?? ''),
     extras: String(j.extras ?? ''),
     puesta: String(j.puesta ?? ''),
-    reparto: rep.map((x) => ({ key: x.key!, nombre: String(x.nombre ?? x.key), aspecto: fichaCara(x.key!).aspecto, vestuario: vestuarioDe(x.key!, x.vestuario) })),
+    reparto: rep.map((x) => ({ key: x.key!, nombre: String(x.nombre ?? x.key), aspecto: fichaCara(x.key!).aspecto, vestuario: vestuarioDe(x.key!, x.vestuario, opts.estancia === 'aposentos') })),
+    intimo: opts.estancia === 'aposentos',
   };
   const salen = (Array.isArray(j.salen) ? j.salen : []).filter((k): k is string => typeof k === 'string' && rep.some((x) => x.key === k)).slice(0, tope(String(j.plano ?? '')));
   return encargo(b, { plano: String(j.plano ?? 'medium shot'), camara: String(j.camara ?? ''), puesta: '', salen, accion: j.accion });
