@@ -192,7 +192,7 @@ const EXCLUIR =
 
 /** 🕯 En los aposentos la intimidad es de la sala: desnudez artística y sugerida (sábanas, sombras, luz de vela), nunca explícita. */
 const EXCLUIR_INTIMO =
-  'EXCLUDE: tasteful, painterly intimacy only (candlelight, shadows, sheets, implied rather than shown), nothing sexually explicit; no modern objects; no text or captions; no duplicated people, extra limbs or fingers; no characters outside the cast.';
+  'ROMANTIC INTIMACY IS WELCOME here: passionate kisses, embraces, caresses, bare shoulders and back, hands in hair, bodies close, sensual tension, always painterly and tasteful (candlelight, shadows, sheets). EXCLUDE: exposed breasts or genitals, any sexual act shown, nothing explicit; no modern objects; no text or captions; no duplicated people, extra limbs or fingers; no characters outside the cast.';
 
 /** Lo que se le pide al pintor para un plano: la biblia entera (lugar, luz, quién sale con su aspecto y su vestuario) + el plano. */
 export function encargo(b: Biblia, p: Plano): { texto: string; caras: string[] } {
