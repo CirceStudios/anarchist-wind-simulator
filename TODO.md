@@ -11,7 +11,7 @@ y se tacha (`[x]`) con el commit que lo cierra. Lo más urgente, arriba.
 - **Claude (sesión del 12-12), fases 1–3. NO las toques:**
   - **Fase 1 · Catálogo y armas: HECHA (9826c47).** Habilidades de arma de 11ª y escudos.
   - **Fase 2 · Creador: HECHA (fc3a208).** Exportar/importar texto, comprobar lista, estadística de listas.
-  - **Fase 3 · Tablero: EN MARCHA.**
+  - **Fase 3 · Tablero: HECHA.**
     - Mesa de Onslaught 90"×44" para 3000 pts.
     - Etiquetas compactas con muchas unidades.
     - Capa Visión con las piezas desde las que se asoma.
@@ -518,19 +518,26 @@ Pendientes que salieron en la fase E (la Cruzada sigue con el ejército real, de
 
 Pendientes de los formatos grandes:
 - [ ] DP de 2000 (3) y 3000 (4), límite de mejoras (3) y copias en Onslaught: cifras del simulador, confirmar en 11ª.
-- [ ] Onslaught se juega en una mesa de 90"×44": el simulador usa la de 60"×44" para todo (mapas, terreno, geometría).
+- [x] Onslaught (3000) se juega en la mesa reglamentaria de 90"×44" (2026-12-12). El tamaño es oficial (Core Rules). No
+      hay medidas oficiales publicadas de las zonas para Onslaught, así que los 5 mapas se estiran ×1,5 a lo largo: zonas,
+      objetivos y centros del terreno. Las piezas mantienen su tamaño y se añaden ruinas de relleno simétricas en los
+      huecos. La IA recibe el ancho real. La Cruzada sigue en 60".
 - [ ] Los rivales que no son Space Marines solo tienen su ejército fijo de 1000 (sin catálogo propio).
-- [ ] A 3000 las etiquetas del tablero se pisan: agruparlas o mostrarlas al pasar el ratón.
+- [x] A 3000 las etiquetas del tablero se pisaban. Desde el 2026-12-12, con más de 16 unidades en mesa se ve el nombre
+      corto y pequeño, y el entero al pasar el ratón, al seleccionar o si la escena la señala.
 - [x] Despliegue: ninguna unidad se cuela entre las miniaturas de otra (1" libre entre amigas, cfg.deployGap) y la
       formación que se coloca es la misma que se comprobó.
 - [x] Película ágil en el despliegue (cfg.voxAgil): una línea corta por unidad; solo hablan las reservas y la última
       unidad de cada bando.
 - [x] Rosa de los vientos en el tablero y la misma convención para las IAs (rumbo de cada unidad).
 - [x] Visión de las coberturas (cfg.coverLOS): tapan la visión salvo que una de las dos peanas esté en la pieza.
-- [ ] Tutorial: alguna escena dice que «una barricada no tapa la visión» (regla antigua); revisar textos y capas.
-- [ ] Capa «Visión» del tablero: dibujar en qué piezas tiene la peana cada unidad (quién puede asomarse).
-- [ ] Al mover (no al desplegar) dos unidades amigas aún pueden acabar pegadas; valorar impedir que una entre en el
-      contorno de otra también moviendo.
+- [x] Tutorial: alguna escena decía que «una barricada no tapa la visión» (regla antigua). Corregido el 2026-12-12; la
+      capa Visión dice «el terreno la tapa».
+- [x] Capa «Visión» del tablero: en azul, las piezas en las que la unidad tiene la peana y desde las que se asoma
+      (2026-12-12, `piezasDeAsomo`).
+- [x] Al mover (no al desplegar) dos unidades amigas aún pueden acabar pegadas. Decidido el 2026-12-12: se deja así.
+      En 11ª es legal (solo se prohíbe pisar peanas, y eso ya se comprueba), y exigir 1" al mover cambiaría las
+      decisiones de la IA y la reproducción de las partidas guardadas.
 - [ ] La Cruzada sigue con el ejército real (sus legiones de 1000/2000/3000 no cambian la batalla).
 
 ### Fase F · Equilibrio, pruebas y documentación

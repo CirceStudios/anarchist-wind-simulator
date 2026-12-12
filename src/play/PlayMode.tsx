@@ -33,7 +33,7 @@ import { decide, forgetBrain, getPersona, learn, loadBrain, pickDeploy, pickDeta
 import { attackOdds } from '../tutorial/odds';
 import ResolutionRoom, { BANNER_ART, loadSpeed, saveSpeed, Speed } from './ResolutionRoom';
 import { DiceTray } from '../tutorial/TutorialMode';
-import { BattleConfig, battle, commanderFor, DEFAULT_CONFIG, LOADOUT_OPTIONS, MAPS, SCENARIOS } from './battle';
+import { BattleConfig, battle, commanderFor, DEFAULT_CONFIG, LOADOUT_OPTIONS, MAPS, mesaAncho, MESA_W, SCENARIOS } from './battle';
 import { ArmyBuilder } from './ArmyBuilder';
 import { cargarListas } from './listasGuardadas';
 import { FORMATO_LISTA, FORMATOS, LISTAS_BASE, listaBase, puntosLista, validarLista, type Formato, type Lista } from '../data/catalogo/listas';
@@ -1253,6 +1253,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
             <div data-tour="board-stage" className="relative mx-auto w-full overflow-hidden rounded-xl border border-white/10 shadow-2xl" style={{ maxWidth: boardMax }}>
               {g && (
                 <TutorialBoard
+                  boardW={MESA_W}
                   placements={placements}
                   alive={alive}
                   focus={holdBoard && fx.length ? fx.map((f) => f.unit) : step?.focus}
@@ -1978,7 +1979,7 @@ function Setup({
               </div>
               {fmt > 1000 && (
                 <div className="mb-3 text-xs text-slate-400">
-                  {L(`A ${fmt} puntos los dos bandos juegan listas: la base de ese tamaño o una tuya del creador. Los demás rivales tienen un ejército fijo de 1000, así que solo se juega contra Space Marines (en el mismo tablero de 60"×44").`, `At ${fmt} points both sides field custom/base lists. Other factions have a fixed 1000-pt roster, so this size faces Space Marines (same 60"×44" board).`)}
+                  {L(`A ${fmt} puntos los dos bandos juegan listas: la base de ese tamaño o una tuya del creador. Los demás rivales tienen un ejército fijo de 1000, así que solo se juega contra Space Marines.${fmt === 3000 ? ' Onslaught se juega en la mesa reglamentaria de 90"×44": zonas, objetivos y terreno del mapa estirados a lo largo, con ruinas de más en el hueco.' : ' Mesa de 60"×44".'}`, `At ${fmt} points both sides field custom/base lists. Other factions have a fixed 1000-pt roster, so this size faces Space Marines.${fmt === 3000 ? ' Onslaught is played on the regulation 90"×44" table: zones, objectives and terrain stretched lengthwise, with extra ruins in the gap.' : ' 60"×44" table.'}`)}
                 </div>
               )}
               <div className={section}>{L('Ejército rival', 'Enemy army')}</div>
@@ -2110,8 +2111,9 @@ function Setup({
                 placements={{}}
                 alive={{}}
                 units={[]}
-                terrain={officialTerrain(config.map)}
-                objectives={officialObjectives(config.map)}
+                terrain={officialTerrain(config.map, mesaAncho({ ...config, formato: fmt }))}
+                objectives={officialObjectives(config.map, mesaAncho({ ...config, formato: fmt }))}
+                boardW={mesaAncho({ ...config, formato: fmt })}
                 map={config.map}
                 highlight="zones"
                 guidePos={{ x: 30, y: 22 }}

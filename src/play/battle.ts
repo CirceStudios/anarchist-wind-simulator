@@ -5,6 +5,7 @@ import { SIEGE_BOARD, SIEGE_IDS, SIEGE_UNITS } from '../data/siegeLegion';
 import type { Formato, Lista } from '../data/catalogo/listas';
 import { ejercitoE, ejercitoP } from './listaBattle';
 import { officialObjectives, officialTerrain } from '../data/officialMaps';
+import { isCrusadeMap } from '../data/crusadeMaps';
 import { TRAINING_SCENARIOS } from '../data/scenarios';
 import { DeploymentMapType, EnemyUnitInScenario, FriendlyUnitTemplate, ObjectiveMarker, TerrainZone, TrainingScenario } from '../types/warhammer';
 import { BOARD_UNITS, BoardUnitInfo } from '../tutorial/scenes';
@@ -231,11 +232,12 @@ export function setBattle(raw: BattleConfig): Battle {
     leader: !!e.leaderProfile,
   }));
   const units = [...friendly, ...enemies];
+  MESA_W = mesaAncho(cfg);
   current = {
     cfg,
     scenario,
-    terrain: officialTerrain(cfg.map),
-    objectives: officialObjectives(cfg.map),
+    terrain: officialTerrain(cfg.map, MESA_W),
+    objectives: officialObjectives(cfg.map, MESA_W),
     enemies: Object.fromEntries(scenario.enemies.map((e) => [e.id, e])),
     infos: Object.fromEntries(units.map((u) => [u.id, u])),
     units,
@@ -245,6 +247,11 @@ export function setBattle(raw: BattleConfig): Battle {
   };
   return current;
 }
+
+/** 📏 Ancho de la mesa de la batalla en curso: 60" (Incursión y Strike Force) o 90" en Onslaught (3000 pts) con los
+ *  mapas reglamentarios; los de la Cruzada (abordajes y asaltos) son siempre de 60". Vivo: game.ts lo reexporta como W. */
+export let MESA_W = 60;
+export const mesaAncho = (cfg: { formato?: Formato; map: DeploymentMapType }) => (cfg.formato === 3000 && !isCrusadeMap(cfg.map) ? 90 : 60);
 
 export function battle(): Battle {
   return current ?? setBattle(DEFAULT_CONFIG);

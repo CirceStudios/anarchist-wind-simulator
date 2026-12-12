@@ -333,12 +333,74 @@ const MAPS: Partial<Record<DeploymentMapType, PortraitMap>> = {
   'Crucible of Battle': CRUCIBLE_OF_BATTLE,
 };
 
-export function officialTerrain(map: DeploymentMapType): TerrainZone[] {
+export function officialTerrain(map: DeploymentMapType, w = 60): TerrainZone[] {
   if (isCrusadeMap(map)) return CRUSADE_MAPS[map].terrain.map((t) => ({ ...t }));
-  return toLandscape(MAPS[map] ?? HAMMER_AND_ANVIL).terrain;
+  const base = toLandscape(MAPS[map] ?? HAMMER_AND_ANVIL);
+  return w === 60 ? base.terrain : onslaught(base.terrain, base.objectives, w);
 }
 
-export function officialObjectives(map: DeploymentMapType): ObjectiveMarker[] {
+export function officialObjectives(map: DeploymentMapType, w = 60): ObjectiveMarker[] {
   if (isCrusadeMap(map)) return CRUSADE_MAPS[map].objectives.map((o) => ({ ...o }));
-  return toLandscape(MAPS[map] ?? HAMMER_AND_ANVIL).objectives;
+  const base = toLandscape(MAPS[map] ?? HAMMER_AND_ANVIL).objectives;
+  const r = (v: number) => Number(v.toFixed(2));
+  return w === 60 ? base : base.map((o) => ({ ...o, x: r((o.x * w) / 60) }));
+}
+
+/**
+ * 📏 Onslaught (3000 pts): mesa de 90"×44". El reglamento cambia el tamaño de la mesa; las zonas, los objetivos y
+ * las piezas del mapa de 60" se estiran a lo largo (×1,5: las distancias entre zonas y objetivos crecen en la misma
+ * proporción) y las piezas conservan su tamaño. El hueco que queda se rellena con ruinas por parejas simétricas
+ * respecto al centro (como los mapas oficiales), lejos de objetivos y de otras piezas.
+ */
+function onslaught(terrain: TerrainZone[], objs: ObjectiveMarker[], w: number): TerrainZone[] {
+  const k = w / 60;
+  const r = (v: number) => Number(v.toFixed(2));
+  const out = terrain.map((t) => {
+    const cx = t.x + t.width / 2;
+    const dx = cx * k - cx;
+    return { ...t, x: r(t.x + dx), ...(t.outline ? { outline: t.outline.map((p) => ({ x: r(p.x + dx), y: p.y })) } : {}) };
+  });
+  const box = (t: TerrainZone) => ({ x0: Math.min(t.x, ...(t.outline ?? []).map((p) => p.x)), x1: Math.max(t.x + t.width, ...(t.outline ?? []).map((p) => p.x)), y0: Math.min(t.y, ...(t.outline ?? []).map((p) => p.y)), y1: Math.max(t.y + t.height, ...(t.outline ?? []).map((p) => p.y)) });
+  const libre = (c: TerrainZone) => {
+    const a = box(c);
+    if (objs.some((o) => {
+      const ox = (o.x * w) / 60;
+      return ox > a.x0 - 5 && ox < a.x1 + 5 && o.y > a.y0 - 5 && o.y < a.y1 + 5;
+    })) return false;
+    return out.every((t) => {
+      const b = box(t);
+      return a.x1 + 2.5 < b.x0 || b.x1 + 2.5 < a.x0 || a.y1 + 2.5 < b.y0 || b.y1 + 2.5 < a.y0;
+    });
+  };
+  const C = { x: w / 2, y: 22 };
+  const pieza = (n: number, cx: number, cy: number, horiz: boolean, wall: TerrainZone['wallStyle']): TerrainZone => {
+    const [ww, hh] = horiz ? [10, 5] : [5, 10];
+    return { id: `onslaught_${n}`, name: `Ruina de Onslaught ${n}`, sizeCategory: '10x5', x: r(cx - ww / 2), y: r(cy - hh / 2), width: ww, height: hh, losBlocked: true, providesCover: true, wallStyle: wall } as TerrainZone;
+  };
+  // candidatos en una rejilla de la mitad oeste (cada uno con su gemelo girado 180° alrededor del centro): se
+  // eligen por turnos los que quedan más lejos de todo, hasta 3 parejas
+  const gap = (c: TerrainZone) => {
+    const a = box(c);
+    return Math.min(...out.map((t) => {
+      const b = box(t);
+      return Math.hypot(Math.max(0, b.x0 - a.x1, a.x0 - b.x1), Math.max(0, b.y0 - a.y1, a.y0 - b.y1));
+    }));
+  };
+  let n = 1;
+  for (let k2 = 0; k2 < 3; k2++) {
+    let best: [TerrainZone, TerrainZone, number] | null = null;
+    for (let x = w * 0.14; x <= w * 0.46; x += 3)
+      for (let y = 7; y <= 37; y += 3.5)
+        for (const h of [true, false]) {
+          const a = pieza(n, x, y, h, 'L_TOP_LEFT');
+          const b = pieza(n + 1, 2 * C.x - x, 2 * C.y - y, h, 'L_BOTTOM_RIGHT');
+          if (!libre(a) || !libre(b) || box(a).x1 > C.x - 1) continue;
+          const d = Math.min(gap(a), gap(b));
+          if (!best || d > best[2]) best = [a, b, d];
+        }
+    if (!best || best[2] < 4) break; // ya no queda un hueco de verdad
+    out.push(best[0], best[1]);
+    n += 2;
+  }
+  return out;
 }

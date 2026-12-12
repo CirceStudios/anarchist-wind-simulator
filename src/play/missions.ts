@@ -2,7 +2,7 @@
 // cartas de giro (Twist) y cartas Challenger para quien va perdiendo.
 // Aquí están las cartas y cómo se puntúan; flow.ts decide CUÁNDO se miran.
 import { ObjectiveMarker } from '../types/warhammer';
-import { battle } from './battle';
+import { battle, MESA_W } from './battle';
 import type { Answer, Choice, Step } from './flow';
 import {
   enemyOrFriendStats,
@@ -469,7 +469,8 @@ export function anyIn(g: Game, id: string, area: Area, side: Side): boolean {
   return edgePoints(g, id).some((p) => areaOfPoint(p) === target);
 }
 
-const CENTER = { x: 30, y: 22 }; // centro de la mesa de 60×44 (literal: game.ts aún no está cargado aquí)
+// centro de la mesa (60×44, o 90×44 en Onslaught): se lee en vivo
+const CENTER = { get x() { return MESA_W / 2; }, y: 22 };
 const distToCenter = (g: Game, id: string) => Math.min(...squadModels(g, id).map((m) => Math.hypot(m.x - CENTER.x, m.y - CENTER.y) - m.r));
 
 /** Objetivo (de los que siguen en la mesa) en cuyo alcance está la unidad. */

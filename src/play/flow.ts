@@ -9,7 +9,7 @@ import { WeaponProfile } from '../types/warhammer';
 import { resolveRoll, RollResult } from '../tutorial/dice';
 import { attackOdds } from '../tutorial/odds';
 import { Arrow, Mood, Pos, Ring } from '../tutorial/scenes';
-import { battle, boon, FRIENDLY_TEMPLATES } from './battle';
+import { battle, boon, FRIENDLY_TEMPLATES, MESA_W } from './battle';
 import { L } from '../i18n';
 
 /** Puntos de cada unidad tuya (las plantillas del creador de ejércitos se crean al empezar la batalla). */
@@ -1624,7 +1624,7 @@ export const canDeepStrike = (id: string) => keywordsOf(id).includes('DEEP_STRIK
 /** El hueco legal de Deep Strike (a más de 9" de todo enemigo) más cercano a `target`. */
 function deepSpot(g: Game, id: string, target: Pos): Pos | null {
   const pts: Pos[] = [];
-  for (let x = 1.5; x <= 58.5; x += 1.5) for (let y = 1.5; y <= 42.5; y += 1.5) pts.push({ x, y });
+  for (let x = 1.5; x <= MESA_W - 1.5; x += 1.5) for (let y = 1.5; y <= 42.5; y += 1.5) pts.push({ x, y });
   pts.sort((a, b) => Math.hypot(a.x - target.x, a.y - target.y) - Math.hypot(b.x - target.x, b.y - target.y));
   return pts.find((p) => !checkDestination(g, id, p, 99, 'deep')) ?? null;
 }
@@ -1653,7 +1653,7 @@ export function deploySpots(g: Game, id: string, side: Side): Pos[] {
   const was = g.units[id].reserve;
   setReserve(g, id, false);
   const out: Pos[] = [];
-  for (let x = 1.5; x <= 58.5; x += 1.5) for (let y = 1.5; y <= 42.5; y += 1.5) if (inZone({ x, y }, side) && !checkDestination(g, id, { x, y }, 99, 'deploy')) out.push({ x, y });
+  for (let x = 1.5; x <= MESA_W - 1.5; x += 1.5) for (let y = 1.5; y <= 42.5; y += 1.5) if (inZone({ x, y }, side) && !checkDestination(g, id, { x, y }, 99, 'deploy')) out.push({ x, y });
   setReserve(g, id, was);
   return out;
 }
@@ -1667,7 +1667,7 @@ function bestSpot(g: Game, id: string, side: Side, near?: Pos): Pos | null {
     const ms = squadModels(g, id, p);
     const friends = Object.values(g.units).filter((o) => o.side === side && o.alive > 0 && !o.reserve);
     const spread = friends.reduce((s, o) => s + Math.min(6, edge(ms, unitModels(o))), 0);
-    return -Math.hypot(p.x - 30, p.y - 22) + spread * 0.6;
+    return -Math.hypot(p.x - MESA_W / 2, p.y - 22) + spread * 0.6;
   };
   return spots.reduce((a, b) => (score(b) > score(a) ? b : a));
 }
@@ -1688,7 +1688,9 @@ export function zoneText(side: Side): string {
     'Sweeping Engagement': caos ? L('OESTE (izquierda): x hasta 16 (si y<22) o hasta 20 (si y≥22)', 'WEST (left): x up to 16 (if y<22) or up to 20 (if y≥22)') : L('ESTE (derecha): x desde 40 (si y<22) o desde 44 (si y≥22)', 'EAST (right): x from 40 (if y<22) or from 44 (if y≥22)'),
     'Crucible of Battle': caos ? L('triángulo OESTE (0,0)-(30,0)-(0,44): x ≤ 30 − y·30/44', 'WEST triangle (0,0)-(30,0)-(0,44): x ≤ 30 − y·30/44') : L('triángulo ESTE (60,0)-(60,44)-(30,44): x ≥ 60 − y·30/44', 'EAST triangle (60,0)-(60,44)-(30,44): x ≥ 60 − y·30/44'),
   };
-  return L(
+  // Onslaught: las cifras de arriba son de la mesa de 60"; en la de 90" las x se estiran ×1,5
+  const ancha = MESA_W !== 60 ? L(` OJO, MESA DE ${MESA_W}"×44": multiplica por ${MESA_W / 60} cada x de arriba (las zonas se estiran a lo largo).`, ` NOTE, ${MESA_W}"×44" TABLE: multiply every x above by ${MESA_W / 60} (zones are stretched lengthwise).`) : '';
+  return ancha + L(
     `${map}: ${t[map] ?? (caos ? 'cuadrante NOROESTE (x ≤ 30, y ≤ 22), fuera del círculo de 9" del centro (30,22)' : 'cuadrante SURESTE (x ≥ 30, y ≥ 22), fuera del círculo de 9" del centro (30,22)')}. La unidad entera (todas sus peanas) debe quedar dentro.`,
     `${map}: ${t[map] ?? (caos ? 'NORTHWEST quadrant (x ≤ 30, y ≤ 22), outside 9" circle around center (30,22)' : 'SOUTHEAST quadrant (x ≥ 30, y ≥ 22), outside 9" circle around center (30,22)')}. The entire unit (all bases) must remain inside.`,
   );
@@ -2408,7 +2410,7 @@ function spotNear(g: Game, id: string, max: number, mode: MoveMode, want: Pos): 
   let best: Pos | null = null;
   let bestD = Infinity;
   const tryP = (p: Pos) => {
-    if (p.x < 1 || p.y < 1 || p.x > 59 || p.y > 43) return;
+    if (p.x < 1 || p.y < 1 || p.x > MESA_W - 1 || p.y > 43) return;
     if (checkDestination(g, id, p, max, mode)) return;
     const d = Math.hypot(p.x - want.x, p.y - want.y);
     if (d < bestD) {
@@ -2427,7 +2429,7 @@ function spotNear(g: Game, id: string, max: number, mode: MoveMode, want: Pos): 
 /** A dónde tira una unidad sin orden concreta: el enemigo o el objetivo no suyo más cercano. */
 function goalFor(g: Game, id: string): Pos | null {
   const u = g.units[squadOf(g, id)];
-  const from = u.x < 0 ? { x: 30, y: 22 } : u;
+  const from = u.x < 0 ? { x: MESA_W / 2, y: 22 } : u;
   const pts: Pos[] = [...g.objs.filter((o) => g.control[o.id] !== u.side), ...squads(g, other(u.side)).map((t) => g.units[t])];
   return pts.sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y))[0] ?? null;
 }
@@ -2806,7 +2808,7 @@ function* enemyTurn(g: Game): Flow {
       }
     } else {
       // motor: cae junto al objetivo que no controla más cercano al centro
-      const o = [...g.objs].filter((x) => g.control[x.id] !== 'E').sort((a, b) => Math.hypot(a.x - 30, a.y - 22) - Math.hypot(b.x - 30, b.y - 22))[0] ?? g.objs[0];
+      const o = [...g.objs].filter((x) => g.control[x.id] !== 'E').sort((a, b) => Math.hypot(a.x - MESA_W / 2, a.y - 22) - Math.hypot(b.x - MESA_W / 2, b.y - 22))[0] ?? g.objs[0];
       if (o) target = { x: o.x, y: o.y };
     }
     if (!target) continue;
