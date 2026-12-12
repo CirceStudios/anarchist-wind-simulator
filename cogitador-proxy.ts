@@ -3,7 +3,9 @@
 import type { IncomingMessage, ServerResponse } from 'http';
 import type { Plugin } from 'vite';
 
-const URL = 'https://api.deepseek.com/chat/completions';
+const url = () => process.env.DEEPSEEK_URL?.trim() || 'https://api.deepseek.com/chat/completions';
+// plazo (ms) hasta cabeceras, hasta el cuerpo completo o entre dos fragmentos del flujo
+const timeoutMs = () => Number(process.env.DEEPSEEK_TIMEOUT_MS) || 30_000;
 
 function readBody(req: IncomingMessage, limit = 400_000): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -35,6 +37,8 @@ export function cogitadorProxy(initialKey: string | undefined): Plugin {
     if (req.method === 'GET') return send(res, 200, { ok: !!key });
     if (req.method !== 'POST') return send(res, 405, { error: 'method not allowed' });
     if (!key) return send(res, 503, { error: 'Missing DEEPSEEK_API_KEY in server environment variables' });
+    let stopTimer = () => {};
+    let timedOutNow = () => false;
     try {
       const body = JSON.parse(await readBody(req)) as { system: string; user?: string; messages?: { role: string; content: string }[]; json?: boolean; max?: number; stream?: boolean };
       const { user } = body;
@@ -55,8 +59,21 @@ export function cogitadorProxy(initialKey: string | undefined): Plugin {
       const stream = body.stream === true && !json; // texto libre: se reenvía trozo a trozo según escribe DeepSeek
       const max = Math.min(Math.max(Number(body.max) || 700, 100), 4000); // el informe de situación pide hasta 4000
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 30_000);
-      const r = await fetch(URL, {
+      let timedOut = false;
+      timedOutNow = () => timedOut;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const arm = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => ((timedOut = true), ctrl.abort()), timeoutMs());
+      };
+      arm();
+      // el cliente se va (cierra la pestaña o cancela): no se sigue pagando al proveedor
+      res.on('close', () => {
+        clearTimeout(timer);
+        if (!res.writableEnded) ctrl.abort();
+      });
+      stopTimer = () => clearTimeout(timer);
+      const r = await fetch(url(), {
         method: 'POST',
         signal: ctrl.signal,
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
@@ -69,7 +86,6 @@ export function cogitadorProxy(initialKey: string | undefined): Plugin {
           ...(json ? { response_format: { type: 'json_object' } } : {}),
         }),
       });
-      clearTimeout(timer);
       if (stream && r.ok && r.body) {
         res.statusCode = 200;
         res.setHeader('Content-Type', 'text/plain; charset=utf-8');
@@ -80,6 +96,7 @@ export function cogitadorProxy(initialKey: string | undefined): Plugin {
         for (;;) {
           const { done, value } = await reader.read();
           if (done) break;
+          arm();
           buf += dec.decode(value, { stream: true });
           let i: number;
           while ((i = buf.indexOf('\n')) >= 0) {
@@ -96,14 +113,20 @@ export function cogitadorProxy(initialKey: string | undefined): Plugin {
             }
           }
         }
+        stopTimer();
         res.end();
         return;
       }
       const data = (await r.json()) as { choices?: { message?: { content?: string } }[]; error?: { message?: string }; usage?: unknown };
       if (!r.ok) return send(res, r.status, { error: data.error?.message ?? `DeepSeek returned ${r.status}` });
+      stopTimer();
       send(res, 200, { content: data.choices?.[0]?.message?.content ?? '', usage: data.usage });
     } catch (e) {
-      send(res, 502, { error: e instanceof Error ? e.message : 'error' });
+      stopTimer();
+      // con la respuesta ya empezada no se puede mandar otro encabezado: se corta el flujo y el cliente ve el texto truncado
+      if (res.headersSent) return void (res.writableEnded || res.end());
+      if (e instanceof Error && e.message === 'request too large') return send(res, 413, { error: e.message });
+      send(res, timedOutNow() ? 504 : 502, { error: timedOutNow() ? 'DeepSeek timed out' : e instanceof Error ? e.message : 'error' });
     }
   };
   return {

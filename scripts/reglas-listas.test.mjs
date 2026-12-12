@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict';
+import { after, test } from 'node:test';
+import { createServer } from 'vite';
+
+const server = await createServer({ configFile: false, server: { middlewareMode: true, ws: false }, appType: 'custom' });
+after(() => server.close());
+
+const { CATALOGO, equipar, validarEquipo } = await server.ssrLoadModule('/src/data/catalogo/catalogo.ts');
+const { ejercitoP } = await server.ssrLoadModule('/src/play/listaBattle.ts');
+
+const { resolveRoll } = await server.ssrLoadModule('/src/tutorial/dice.ts');
+const { attackOdds } = await server.ssrLoadModule('/src/tutorial/odds.ts');
+
+const names = (ws) => ws.map((w) => w.name);
+
+test('swapping the Hades autocannons of a Forgefiend for ectoplasma cannons leaves no Hades', () => {
+  const f = CATALOGO.csm_forgefiend;
+  const full = equipar(f, 1, [{ option: 'o1', weapon: 'ectoplasma_cannon', models: 1 }]);
+  assert.ok(!names(full).some((n) => /Hades/.test(n)));
+  assert.ok(names(full).includes('Ectoplasma cannon'));
+  assert.deepEqual(validarEquipo(f, 1, [{ option: 'o1', weapon: 'ectoplasma_cannon', models: 1 }]), []);
+});
+
+test('Havocs accept any legal combination of heavy weapons and keep exactly four', () => {
+  const f = CATALOGO.csm_havocs;
+  const opt = f.options.choices.find((c) => c.alt);
+  assert.ok(opt);
+  const pick = (n, weapon) => [{ option: opt.id, weapon, models: n }];
+  const heavy = (picks) => equipar(f, 5, picks).filter((w) => /Havoc/.test(w.name));
+  for (const n of [1, 2, 3, 4]) {
+    assert.deepEqual(validarEquipo(f, 5, pick(n, opt.gives[1])), [], `${n} swaps are legal`);
+  }
+  const all = equipar(f, 5, pick(4, opt.gives[1]));
+  assert.ok(!all.some((w) => /autocannon|lascannon/i.test(w.name)), 'all four replaced');
+  assert.ok(all.some((w) => /heavy bolter/i.test(w.name)));
+  assert.equal(heavy(pick(1, opt.gives[1])).length >= 2, true, 'one swap keeps the other three heavy weapons');
+  assert.ok(validarEquipo(f, 5, pick(5, opt.gives[1])).length > 0, 'five swaps are not');
+});
+
+test('a list unit whose shown gear differs from the fixed Crusade template is built from the list', () => {
+  const f = CATALOGO.csm_legionaries;
+  const lista = { units: [{ uid: 'u1', ficha: f.id, models: 5, picks: [] }] };
+  const army = ejercitoP(lista);
+  const t = army.templates[0] ?? null;
+  assert.ok(t, 'materialised from the list');
+  assert.ok(names(t.weapons).some((n) => /Boltgun/i.test(n)));
+  assert.deepEqual(army.reused, []);
+});
+
+const gun = { id: 'g', name: 'Gun', type: 'RANGED', rangeInches: 24, countInUnit: 1, attacks: 1, skill: null, strength: 8, ap: 0, damage: 1, abilities: [] };
+const target = (fnp) => ({ toughness: 4, save: 2, woundsPerModel: 3, models: 1, fnp });
+const roll = (dice, fnp) => {
+  const queue = [...dice];
+  const spy = Math.random;
+  Math.random = () => ((queue.shift() ?? 6) - 1) / 6 + 0.01;
+  try {
+    return resolveRoll({ kind: 'attack', weapons: [gun], target: target(fnp), mods: {} });
+  } finally {
+    Math.random = spy;
+  }
+};
+
+test('Feel No Pain 6+ ignores a point of damage on a 6 but not on a 5, and rolls nothing without the rule', () => {
+  assert.equal(roll([6, 1, 6], 6).damage, 0);
+  assert.equal(roll([6, 1, 5], 6).damage, 1);
+  const queue = [6, 1];
+  const spy = Math.random;
+  let calls = 0;
+  Math.random = () => (calls++, ((queue.shift() ?? 6) - 1) / 6 + 0.01);
+  try {
+    resolveRoll({ kind: 'attack', weapons: [gun], target: target(undefined), mods: {} });
+  } finally {
+    Math.random = spy;
+  }
+  assert.equal(calls, 2, 'wound and save only');
+});
+
+test('the odds estimator accounts for Feel No Pain', () => {
+  const plain = attackOdds([gun], target(undefined)).damage ?? attackOdds([gun], target(undefined)).weapons?.[0]?.damage;
+  const fnp = attackOdds([gun], target(5)).damage ?? attackOdds([gun], target(5)).weapons?.[0]?.damage;
+  assert.ok(plain > 0 && fnp < plain);
+});

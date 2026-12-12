@@ -5,6 +5,382 @@ y se tacha (`[x]`) con el commit que lo cierra. Lo más urgente, arriba.
 
 ---
 
+## Reparto del trabajo (2026-12-12)
+
+- **Sección 0 (Auditoría del casco):** la lleva otra sesión (Copilot), con cambios sin subir en la carpeta de trabajo.
+- **Claude (sesión del 12-12), fases 1–3. NO las toques:**
+  - **Fase 1 · Catálogo y armas: HECHA (9826c47).** Habilidades de arma de 11ª y escudos.
+  - **Fase 2 · Creador: HECHA (fc3a208).** Exportar/importar texto, comprobar lista, estadística de listas.
+  - **Fase 3 · Tablero: HECHA.**
+    - Mesa de Onslaught 90"×44" para 3000 pts.
+    - Etiquetas compactas con muchas unidades.
+    - Capa Visión con las piezas desde las que se asoma.
+    - Texto de barricadas del tutorial.
+    - Unidades amigas pegadas al mover.
+  - **Aquí termina lo de Claude.** Lo de abajo de la fase 3 queda libre.
+- **Libre para otro agente, fases 4–6:**
+  - **Fase 4 · Veteranía (sección 2):** textos fuera de la Cruzada, `legionIds`, héroes con personalidad, consejo de
+    guerra, veteranía en pantalla, informe de la batalla al instante y docs 8.4.
+  - **Fase 5 · Partida libre (sección 3):** forma de las unidades al mover, `surrenderOdds`, Twist/Challenger,
+    equilibrio del Cogitador, y [BLAST] (decidir antes: cambia las tiradas de siempre).
+  - **Fase 6 · Resto:** lo que queda abierto en la sección 1 (puntos de la 3ª copia, Cultists y Dark Disciples,
+    personajes épicos, destacamentos, SUPPORT, perfiles a elegir, habilidades de ficha, IA por rol), la fase F de
+    equilibrio y la sección 4.
+
+---
+
+## 0. Auditoría del casco
+
+Este bloque ordena el trabajo nuevo; el backlog histórico sigue debajo. **P0**: pérdida de datos o bloqueo de publicación;
+**P1**: partida, economía, órdenes o resultados incorrectos; **P2**: experiencia, resiliencia o cobertura;
+**P3**: mantenimiento. **Reproducido** = prueba aislada; **Trazado** = verificado leyendo el flujo;
+**Por verificar** = tarea de investigación, no fallo demostrado. Cerrar cada punto con una regresión o una prueba de aceptación.
+En la Cruzada, las batallas tácticas siguen siendo manuales; aquí solo se pide intervenir en ese flujo si hay una
+inconsistencia de estado o narrativa. Las reglas tácticas y las mejoras voluntarias del simulador se evalúan aparte.
+
+### P0 · Guardados e instalación
+
+- [x] **GUAR-01 · Un guardado atrasado puede sustituir la Cruzada activa. Reproducido.** La revisión la incrementa la
+  pestaña; el servidor solo compara números, no que la escritura corresponda a la ranura activa y a su generación.
+  Con dos ranuras ficticias, un guardado pendiente de A llegó después de crear B y volvió a dejar A activa.
+  También hay que invalidar escrituras pendientes cuando se borra una ranura, sin impedir reintentos de la misma
+  partida. **Cierre:** versionado y comparación por identidad de ranura y base aceptada por el servidor; pruebas con
+  dos pestañas, cambios A → B → A, borrado y respuestas retrasadas. Referencias:
+  `archivo-proxy.ts:147-186`, `archivo-proxy.ts:193-229`, `src/play/templo.ts:149-188`.
+- [x] **BAT-01 · Conservar el punto exacto de una batalla manual y no sobrescribirlo con una vista previa. Trazado.**
+  «Volver a la batalla» desde la Cruzada crea otra sesión, y abrir la presentación del tutorial sustituye el
+  autoguardado único antes de desplegar; pulsar Atrás no lo recupera. **Cierre:** restaurar sólo el guardado
+  que coincide con partida y batalla pendientes; separar las vistas previas y pedir confirmación antes de
+  reemplazar una sesión distinta. Tras decidir y salir, volver desde mapa o recargar debe conservar semilla,
+  tablero, historial y siguiente elección; entrar y salir de la presentación no debe tocar ese guardado.
+  Referencias: `src/play/Galaxia.tsx:4740`, `src/play/PlayMode.tsx:311,404-426,478,974-986`, `src/play/session.ts:188`.
+- [x] **BAT-02 · El Archivo Táctico puede cambiar el estado global de otra batalla en curso. Reproducido.** La
+  reconstrucción de una partida para extraer datos crea una `Session` y altera el motor global. En la prueba,
+  tras reconstruir una grabación de Marines con una sesión Orka activa, la siguiente consulta de arma falló.
+  **Cierre:** ejecutar reconstrucción aislada; test con ingestión demorada, sesión distinta y un fallo
+  de reconstrucción, comprobando que facción, perfiles, tablero y siguiente decisión no cambian.
+  Referencias: `src/play/archivo.ts:498`, `src/play/PlayMode.tsx:769-784`.
+- [x] **RED-01 · Proteger guardados, archivo y servicios de pago antes de publicar o abrir la red. Trazado.**
+  El arranque predeterminado escucha en todas las interfaces y acepta cualquier host; los mismos *middlewares*
+  sirven partidas y proveedores sin un control de acceso de usuario. El sello de reinicio sincroniza pestañas,
+  no autentica. Amplía la deuda de la sección 4: no afecta solo a voz e IA. **Cierre:** arranque local por defecto,
+  LAN explícita con hosts y orígenes permitidos, autenticación/aislamiento de datos para LAN, protección de
+  escrituras y límites de coste/concurrencia. Probar sin credenciales reales, incluido que una sesión no pueda
+  leer ni modificar la partida de otra. Referencias: `package.json:6-11`, `vite.config.ts:25-46`,
+  `archivo-proxy.ts:69-84`, `archivo-proxy.ts:205-229`, `cogitador-proxy.ts:30-39`, `voz-proxy.ts:335-345`,
+  `imagen-proxy.ts:96-121`.
+
+### P1 · Integridad y recuperación
+
+- [x] **GUAR-02 · Separar guardado confirmado, servidor caído, conflicto y ranura vacía. Reproducido en carga.**
+  Un GET 503 no usa la copia local; un GET 200 con `null` deja viva en memoria la partida anterior, incluso
+  tras borrar la activa. En escritura los PUT distintos de 409 no se comprueban y `flushTemple` solo espera
+  la última promesa disponible. **Cierre:** estado visible de sincronización, recuperación local por ranura, nunca
+  resucitar un borrado confirmado, ordenar escrituras y proteger cambios posteriores de respuestas tardías.
+  Regresiones de carga y recarga con 503, desconexión, conflicto, cuota llena, `null` y reordenamiento.
+  Referencias: `src/play/templo.ts:123-188`, `src/play/templo.ts:213-241`.
+- [x] **GUAR-03 · El Archivo Táctico puede perder decisiones nuevas al fusionar un guardado viejo. Reproducido.**
+  Para cada partida presente en la petición, `merge` desecha toda su serie previa y conserva la entrante.
+  Una copia vieja sobreescribió dos decisiones nuevas en una prueba con datos ficticios. El mismo esquema usa
+  «el último que llega gana» para entradas con la misma identidad. **Cierre:** identidad y versión por decisión
+  o anexado idempotente; fusión por campo con política explícita para modificaciones y borrados; test con
+  entregas inversas y una misma partida abierta dos veces. Referencias: `archivo-proxy.ts:30-58`,
+  `src/play/archivo.ts:215-244`.
+- [x] **GUAR-04 · Validar y recuperar archivos de guardado corruptos de forma independiente. Reproducido.**
+  El servidor valida poco más que `v` y `rev`; al enumerar ranuras, un JSON ilegible interrumpe toda la lista;
+  el cliente presenta el mismo resultado que si no hubiera partidas. **Cierre:** esquema con migraciones y
+  último guardado válido recuperable; mostrar qué ranura falló sin impedir abrir las demás. Probar una ranura
+  sana junto a otra truncada y un fallo durante escritura sin tocar el original.
+  Referencias: `archivo-proxy.ts:126-133`, `archivo-proxy.ts:154-166`, `archivo-proxy.ts:218-229`,
+  `src/play/templo.ts:123-145`, `src/play/templo.ts:203-210`.
+- [x] **GUAR-05 · Hacer reversible la ocultación y confirmar el borrón del Archivo. Trazado; fusión probada.**
+  `hiddenKeys` solo crece por unión: una copia sin la clave no puede restaurarla. El cliente da por enviado
+  el borrón antes de recibir respuesta y un conflicto puede adoptar una instantánea sobre ediciones más
+  recientes. **Cierre:** operaciones con identidad y confirmación; que ocultar/restaurar sea reversible,
+  que el borrón desconectado se señale hasta su confirmación y un paquete anterior no resucite datos.
+  Referencias: `archivo-proxy.ts:38-58`, `src/play/archivo.ts:221-251,1092-1099`.
+- [x] **API-01 · Aplicar el tiempo límite de DeepSeek hasta que termine el cuerpo. Trazado y reproducido con proveedor simulado.**
+  Se cancela el temporizador al recibir cabeceras, antes de leer JSON o el flujo completo; no se cancela el
+  proveedor al cerrarse el cliente. Si ya salieron fragmentos y la lectura falla, el `catch` intenta mandar
+  otro encabezado HTTP. **Cierre:** plazo para cuerpo y flujo, cancelar al salir, finalizar sin segunda respuesta
+  y mostrar fallo recuperable. Simular cabeceras sin cuerpo, fallo después del primer fragmento y desconexión.
+  Referencia: `cogitador-proxy.ts:55-106`.
+
+### P1 · Órdenes, audiencias y campaña manual
+
+- [x] **CIR-01 · No convertir una condición del Rey en un permiso incondicional. Reproducido con el analizador local.**
+  «Lanza una sonda a Barricada solo si la Asamblea lo aprueba» puede pasar directamente a borrador de lanzamiento
+  porque el nombre aproximado absorbe el sufijo. La traducción tampoco garantiza conservarlo. **Cierre:** no
+  permitir confirmar condiciones sin resolver en ninguna vía; probar entrada directa, orden compuesta y
+  traductor simulado que omite la condición. Referencias: `src/play/galaxia/ordenesChat.ts:58,358-369`,
+  `src/play/SalaGobierno.tsx:98-112`.
+- [x] **CIR-02 · Aplicar la misma autorización por sala a toda orden. Reproducido con el criterio de enrutado.**
+  La entrada directa del Trono/Circe permite ejecutar Inteligencia, sondas y respuestas diplomáticas que el
+  parte remite a otras salas. **Cierre:** política compartida al preparar y ejecutar; ninguna mutación desde
+  el Trono para esos tres tipos, por texto, lote o audiencia; sí desde la sala correcta tras confirmar.
+  Referencias: `src/play/SalaGobierno.tsx:23-24,79-83`, `src/play/galaxia/operacionesCirce.ts:33-61`.
+- [x] **CIR-03 · Impedir que un discurso atrasado cambie otro día o partida. Trazado.** Al volver la Asamblea
+  del proveedor se toma la campaña que esté activa, pero con la elegibilidad de producción que tenía la
+  original al enviar. **Cierre:** verificar identidad y día antes de guardar el discurso o aplicar Respeto
+  o bonificación; comprobar de nuevo que sea el primer discurso. Probar respuesta después de avanzar,
+  cambiar de campaña y enviar dos veces. Referencias: `src/play/galaxia/cuento.ts:317-341`,
+  `src/play/AsambleaViva.tsx:69-76,108-109`.
+- [x] **CIR-04 · Recuperar una negociación que estaba esperando cuando se recargó. Trazado.** El estado de
+  llamada saliente sí se guarda, pero ni la solicitud ni el resultado del parte sobreviven al recargar; la
+  deduplicación puede bloquear un reintento sin cerrar la negociación. **Cierre:** guardar un identificador y
+  un estado que permitan reanudar, reintentar o cancelar expresamente una misma confirmación, sin duplicar
+  ofertas, costes ni recibos. Probar recarga dentro del `await`. Referencias:
+  `src/play/galaxia/diplomacia.ts:731-733,763-785`, `src/play/OperacionesCirce.tsx:78-91`.
+- [x] **CIR-05 · El pronóstico debe descontar el movimiento ya gastado. Reproducido.** Una nueva ruta de una
+  jornada mostró ETA 1 con el presupuesto predeterminado y ETA 2 con el movimiento real agotado de la flota.
+  **Cierre:** compartir cálculo entre parte, mapa y turno para movimiento entero, parcial o agotado, y mostrar
+  el resultado real separado del pronóstico. Referencias: `src/play/galaxia/operacionesCirce.ts:130-139`,
+  `src/play/galaxia/flotas.ts:1343-1348`.
+- [x] **BAT-03 · Ligar bajas, veteranos y premios a la batalla pendiente. Trazado.** Abandonar deja el
+  guardado táctico visible desde Inicio, y las consecuencias para los veteranos se aplican antes de validar
+  la identidad de la batalla. **Cierre:** invalidar sólo el guardado coincidente al abandonar y liquidar una
+  sola vez tras cotejar partida y batalla. Abandonar A, preparar B y terminar una copia de A no puede cambiar
+  veteranos, equipo ni B; finalizar B dos veces sólo puede aplicar una liquidación.
+  Referencias: `src/play/PlayMode.tsx:758-790`, `src/play/galaxia/batallas.ts:346,509`.
+- [x] **BAT-04 · No resolver un abordaje manual que quedó pendiente. Trazado.** Con el autoabordaje desactivado,
+  cerrar la repetición y pasar turno puede resolver el asalto sin decisión. **Cierre:** mantenerlo pendiente
+  o pedir explícitamente que se resuelva antes de avanzar; no perderlo al cerrar, abrir o recargar.
+  Referencias: `src/play/Galaxia.tsx:4043-4058`, `src/play/galaxia/flotas.ts:1259-1260,1508-1526`.
+
+### P1 · Economía, operaciones y cambios entre turnos
+
+- [x] **EST-01 · Invalidar el asalto si ya no existe quien lo inició. Reproducido.** Una flota atacante
+  absorbida por otra puede seguir conquistando mediante el resultado de la batalla pendiente. El identificador
+  de la batalla no prueba que el atacante, el defensor o el permiso de atacar sigan vigentes. Complementa
+  BAT-03. **Cierre:** resolver una batalla sin cambios; mover/fusionar al atacante, perder el objetivo o
+  firmar un tratado invalida el resultado o bloquea expresamente esa modificación.
+  Referencias: `src/play/galaxia/batallas.ts:354-387,509-513`.
+- [x] **EST-02 · Mejorar el edificio correcto aunque se reordene la colonia. Reproducido.** Fundar colonia
+  inserta un edificio al comienzo y desplaza el índice que guarda la cola; la mejora de centro logístico
+  dejó dos centros de nivel 1 aunque anunció nivel 2. La emigración también puede desplazar índices.
+  **Cierre:** identidad estable para cada mejora; la fundación produce un único centro de nivel 2 y
+  perder el objetivo cancela el trabajo explícitamente, con una política de coste visible.
+  Referencias: `src/play/galaxia/economia.ts:877-887,1115-1121`.
+- [x] **EST-03 · No descargar suministros en una parada que ha pasado al enemigo. Reproducido.** La ruta
+  doméstica valida paradas al asignarla, no al usarlas; en la prueba el convoy descargó ceramita en
+  el almacén capturado y registró una entrega. **Cierre:** revalidar antes de cargar, descargar y
+  seguir al próximo destino; pausar o desviar conservando la carga y sin asentar una entrega.
+  Probar rutas de dos y tres paradas y pérdida de puesto avanzado.
+  Referencias: `src/play/galaxia/flotas.ts:827-839,1277-1305`.
+- [x] **EST-04 · No aceptar una oferta que empeora un tratado ya firmado. Reproducido.** Una tregua rival
+  antigua pudo sustituir la alianza posterior y cobrar recursos al Rey. **Cierre:** revalidar la oferta
+  entrante antes de cobrar o dar buena voluntad; ninguna mutación con una oferta obsoleta; una válida
+  sólo se aplica una vez. Referencias: `src/play/galaxia/diplomacia.ts:645-658,728-733`.
+- [x] **EST-05 · La segunda legión no debe conquistar a su propia facción. Reproducido.** Dos fuerzas
+  T’au llegaron desfasadas al mismo objetivo; la segunda sustituyó la guarnición aliada, eliminó una
+  legión amiga y anunció que los T’au habían conquistado a los T’au. **Cierre:** al llegar a un sector
+  ahora aliado, reforzar, detenerse o regresar sin combate ni parte de conquista.
+  Referencias: `src/play/galaxia/rivleg.ts:269-276,302-329`.
+- [x] **EST-06 · Un salto programado debe cobrarse una sola vez. Reproducido.** Dos saltos para una misma
+  flota gastaron cuatro unidades de materia oscura, pero uno sobrescribió al otro. Un repetidor
+  inválido al ejecutar también puede dejar un salto pagado sin resultado visible. **Cierre:** rechazar
+  el duplicado sin cobro o reemplazarlo atómicamente; el salto ejecutado cuesta dos unidades, y un
+  bloqueo se notifica y libera o devuelve lo reservado.
+  Referencias: `src/play/galaxia/megaproyectos.ts:109-125,330-344`.
+
+### P1 · Corrección del simulador y del creador de ejércitos
+
+Corregir reglas con regresiones de determinismo y compatibilidad de grabaciones; no convertir la Cruzada
+en un modo automático ni cambiar sus reglas por arrastre sin comprobar la coherencia de sus resultados.
+
+- [x] **REGL-01 · La primaria de ronda 5 debe consultar quién juega segundo. Reproducido.** La excepción está
+  atada al bando E; si E juega primero, puntúa tarde y P puntúa antes de tiempo. **Cierre:** probar las dos
+  iniciativas y un objetivo que cambie de manos entre Mando y fin del turno; sólo el segundo puntúa tarde.
+  Referencia: `src/play/flow.ts:3045,3082,3322`.
+- [x] **REGL-02 · Contar cada miniatura una vez y con su propio control. Reproducido.** Una peana oval se
+  representa con varios círculos y puede contarse varias veces; en una unidad fusionada se presta al líder
+  el control de la escolta. **Cierre:** probar peana que toca con uno o varios círculos y escuadra mixta antes
+  y después de perder al líder o la última escolta. Referencia: `src/play/game.ts:514,673`.
+- [x] **REGL-03 · Alternar activaciones de combate por prioridad. Reproducido.** Con dos unidades por lado sin
+  cargas ni interrupciones, el orden observado fue E,E,P,P en vez de E,P,E,P. **Cierre:** alternar por nivel de
+  prioridad, preservar elección manual e interrupciones y probar bajas que quitan la próxima unidad elegible.
+  Referencia: `src/play/flow.ts:1290`.
+- [x] **LIST-01 · Materializar el armamento que muestra la lista. Reproducido.** En la lista de Circe de 1.000
+  puntos, cinco legionarios con bólter aparecían en partida con armas de otra plantilla. **Cierre:** cotejar el
+  armamento de cada lista con una partida nueva y una restaurada; la plantilla fija de la Cruzada conserva su
+  equipo propio. No es el pendiente de mejoras heredadas de la sección 1. Referencia: `src/play/listaBattle.ts:59`.
+- [x] **LIST-02 · Retirar exactamente las armas sustituidas. Reproducido.** En un Forgefiend se conserva un
+  Hades al equipar dos ectoplasmas; en Havocs se quitan demasiadas armas y se rechazan combinaciones válidas.
+  **Cierre:** separar alternativas y multiplicidad, compartir operación de validación y materialización; cero
+  Hades en la sustitución completa y cuatro armas pesadas en cada combinación legal de Havocs.
+  Referencias: `src/data/catalogo/catalogo.ts:247,279`.
+- [x] **REGL-04 · Aplicar el No Hay Dolor que figura en la ficha. Reproducido hasta el perfil de ataque.**
+  El resolver táctico recibe al defensor sin el 6+ que figura en los datos de Accursed Cultists. **Cierre:**
+  con dados controlados, un 6 evita un punto y un 5 no; unidades sin la regla no consumen dados adicionales.
+  Referencias: `src/play/game.ts:305,1682`, `src/engine/combatEngine.ts:1414`.
+
+### P2 · Motor estratégico, pruebas y coste de carga
+
+- [x] **EST-07 · Aplicar el último incremento de terraformación antes de comprobar habitabilidad. Reproducido.**
+  El proyecto completó al pasar de habitabilidad 5 a 35, pero omitió el aviso y la colonia voluntaria
+  porque consultó el planeta anterior. **Cierre:** comprobar los valores finales 34 y 35 y que sólo
+  se funde una colonia cuando corresponda. Referencia: `src/play/galaxia/megaproyectos.ts:409-445`.
+- [x] **EST-08 · No revelar expansión rival no observada en el diario. Reproducido.** El sistema queda
+  oculto en el mapa y las notas, pero el diario público nombra facción y destino y la narración
+  hereda el dato. **Cierre:** mantener lanzamientos y llegadas ocultos en historial privado hasta
+  observación, información de Inteligencia o anuncio explícito. Referencias:
+  `src/play/galaxia/rivales.ts:550-555,601-608`, `src/play/galaxia/estado.ts:466`.
+- [~] **QA-01 · Hacer permanente la batería de regresión. Trazado.** En esta copia hay 20 pruebas estratégicas y
+  un recorrido Firefox, pero no un comando de pruebas en `package.json` ni una acción CI versionada; las pruebas
+  de órdenes/Circe son archivos aún sin seguimiento en Git. **Cierre:** incluirlas en cambios revisados, separar
+  pruebas rápidas y navegador, usar Node/Firefox fijados y datos ficticios, y añadir pruebas de persistencia,
+  proveedor lento y contrato de migración. Referencias: `package.json:6-13`, `scripts/circe-browser.mjs`,
+  `scripts/ordenes-mapa.test.mjs`, `scripts/ordenes-imperio.test.mjs`, `scripts/seguimiento-circe.test.mjs`.
+- [~] **CARGA-01 · Dividir la carga por pantalla y medirla, no solo apagar el aviso. Medido.**
+  La compilación de referencia genera un único JS de 3.093,65 kB (1.009,33 kB gzip); cinco avisos indican que
+  importaciones dinámicas no separan módulos también importados estáticamente. **Cierre:** arranque con un
+  límite medible, carga diferida de simulador/Cruzada y de catálogos pesados; comparar tiempo de arranque y
+  navegación en móvil antes y después. Sigue la deuda de la sección 4. Referencias: `vite.config.ts:48-50`,
+  `src/Root.tsx`, `src/play/templo.ts`, `src/play/Galaxia.tsx`.
+- [x] **API-02 · Acotar y dar mantenimiento a las cachés de voz e imágenes. Trazado.** Las escrituras de MP3 e
+  ilustraciones en disco no tienen cuota ni limpieza; dos clientes pueden pedir audio idéntico a la vez, antes
+  de que se escriba el fichero. **Cierre:** deduplicar solicitudes en curso por huella y parametrizar caducidad,
+  tamaño y borrado; proteger ilustraciones aún referenciadas por partidas. Validar con caché temporal, sin
+  llamadas reales. Referencias: `voz-proxy.ts:275-317`, `imagen-proxy.ts:40-45`, `imagen-proxy.ts:80-106`.
+- [x] **MEDIA-01 · Validar los lotes de medios antes de sustituir archivos. Trazado.** El índice de efectos
+  usa el mayor número de variante, no los archivos que existen; si falta el segundo de tres se puede seleccionar
+  un MP3 ausente. Por separado, `guardar` voces recibe `papel-idioma=n` pero falla antes de validar cuando no
+  hay `=`. **Cierre:** manifiesto de variantes reales, prevalidación de toda la selección, tiempo límite y salida
+  distinta de cero ante lotes incompletos; escribir index/muestras de forma atómica. Probar un archivo intermedio
+  ausente, un argumento inválido y un error de proveedor con fixtures sin facturación.
+  Referencias: `scripts/sfx-elevenlabs.mjs:25-64`, `src/play/sfx.ts:204-257`,
+  `scripts/voces-elevenlabs.mjs:78-104`, `scripts/pintar_fotos.py:246-265`.
+
+### P2 · Interfaz, voz y tutorial
+
+- [x] **CIR-06 · Una audiencia debe preparar órdenes del diálogo que el jugador puede ver. Reproducido.** Si se
+  contesta, se sale y se vuelve a iniciar la misma cita, el relato vuelve al principio pero la extracción puede
+  recuperar la respuesta de la visita anterior. **Cierre:** reanudar mostrando ese diálogo o aislar los
+  intentos; completar la segunda visita en silencio no puede incorporar una orden oculta de la primera.
+  Referencias: `src/play/consejo.ts:25-39`, `src/play/Intercom.tsx:116-128`, `src/play/Galaxia.tsx:4203-4214`.
+- [x] **VOZ-01 · Esperar a la voz de la página, no al reproductor global. Trazado; fallo de caché reproducido.**
+  Una respuesta tardía de Asamblea puede cortar el cuento; el fin de esa otra voz desbloquea la página.
+  Una petición de audio fallida queda cacheada y «Escuchar» no reintenta. **Cierre:** resultado por
+  reproducción con completado, interrupción y fallo; recuperación y lectura sin voz elegida expresamente.
+  Probar respuesta ajena a mitad de página y fallo temporal seguido de éxito. Referencias:
+  `src/play/Intercom.tsx:93-113`, `src/play/AsambleaViva.tsx:69-76`, `src/play/voice.ts:178-187`.
+- [x] **ARTE-01 · No guardar una caída temporal como ausencia permanente de ilustración. Reproducido.** Un 502
+  persiste el marcador `0` y bloquea esa escena también al recargar. **Cierre:** persistir éxitos, distinguir
+  ausencia intencional de servicio no disponible y permitir reintentar sin duplicar solicitudes.
+  Referencias: `src/play/Ilustracion.tsx:50-70`, `imagen-proxy.ts:118-123`.
+- [x] **A11Y-01 · Enter y Espacio deben activar el control enfocado. Reproducido en Firefox aislado.**
+  El atajo global cancela el clic nativo de elecciones enfocadas tras una tirada. **Cierre:** elegir con
+  Tab y Enter/Espacio en una repetición de carga y abrir Menú en lugar de avanzar el tablero si ese
+  botón tiene el foco. Referencias: `src/play/ResolutionRoom.tsx:153,232-242`, `src/play/PlayMode.tsx:853`.
+- [x] **A11Y-02 · Aislar el foco en la capa activa. Trazado; foco invisible probado en Firefox aislado.**
+  Palacio deja controles del mapa detrás y la cinemática mantiene botones invisibles pero enfocables.
+  **Cierre:** Tab y Mayús+Tab sólo recorren controles de la capa visible, Escape cierra la capa superior
+  que corresponda y se restaura el foco al cerrar. Referencias: `src/play/Palacio.tsx:264`,
+  `src/play/Galaxia.tsx:3780,4254`, `src/play/TurboTutorial.tsx:671`.
+- [x] **A11Y-03 · Permitir elegir destinos sin puntero. Trazado.** Despliegue, movimiento táctico y selección de
+  destino de flota ofrecen cancelación, pero no una selección equivalente por teclado. **Cierre:** completar
+  esas tres operaciones sólo con teclado, usando las mismas restricciones que con ratón o toque.
+  Referencias: `src/tutorial/TutorialBoard.tsx:233`, `src/play/PlayMode.tsx:939,1388`, `src/play/Galaxia.tsx:407`.
+- [x] **UX-01 · «Cancelar» no debe abrir una Cruzada más tarde. Trazado.** Ocultar el formulario mientras
+  se crea la galaxia, o cerrar el selector en plena carga, no impide la navegación de la respuesta pendiente.
+  **Cierre:** definir qué puede cancelarse tras enviar y reflejarlo en los controles; comprobar que una
+  respuesta tardía no contradiga el mensaje al jugador. Referencias: `src/play/Inicio.tsx:15-27,112,211`.
+- [x] **UX-02 · Mostrar el mapa al seguir un enlace desde Palacio. Trazado.** Cerrar Trono o Inteligencia
+  tras elegir flota/sistema deja Palacio encima del destino. **Cierre:** transición común que revela el
+  objetivo desde ambas salas, independientemente de dónde se abrieron.
+  Referencias: `src/play/Galaxia.tsx:4098-4099,4161,4254`, `src/play/Palacio.tsx:264`.
+- [x] **UX-03 · Mantener visible el panel derecho del Trono en móvil. Reproducido con el grid aislado.**
+  El contenido derecho colapsó a 0 px en un marco de 326 px. **Cierre:** apilar o conmutar paneles;
+  usar ambos sin desplazamiento horizontal a 320, 360 y 390 CSS px en la aplicación.
+  Referencia: `src/play/Galaxia.tsx:4096`.
+- [x] **TUT-01 · Enseñar Primeros Pasos mientras está visible. Trazado.** La escena busca un selector que
+  no se monta con TurboTutorial activo. **Cierre:** mostrar panel o acceso real sin reclamar recompensas
+  automáticamente y verificar el foco del tutorial en ambos idiomas.
+  Referencias: `src/play/TurboTutorial.tsx:510,579-583`, `src/play/Galaxia.tsx:4073`.
+- [x] **TUT-02 · Reanudar el prólogo interrumpido en vez de darlo por visto. Trazado.** El indicador de
+  tutorial se guarda antes de mostrarlo; recargar lleva directamente a Palacio. **Cierre:** diferenciar
+  empezado, completado y omitido; recargar antes de responder en Asamblea conserva la continuación,
+  y omitir expresamente no vuelve a abrirlo. Referencias: `src/play/Galaxia.tsx:3765`, `src/play/Prologo.tsx:174,190`.
+
+
+**EN CURSO (Copilot): Fase 8** (QA-01, QA-02, QA-03, CARGA-01, DOC-01, MANT-01). No tocar estos ítems `[~]`.
+
+### P3 · Próximas verificaciones
+
+- [~] **QA-02 · Inventariar la cobertura sin darla por universal.** Construir una matriz con acción nativa,
+  orden de Circe, sala, costes, bloqueos, expiración, resultado comprobable y contrato de guardado. Priorizar
+  las acciones con cola, coste o efectos irreversibles. Separar las que no deben automatizarse, en particular
+  las decisiones de una batalla táctica.
+- [~] **QA-03 · Ampliar la validación con datos desechables.** Cubrir Firefox y Chromium, escritorio y móvil,
+  ambas lenguas, teclado, audio desactivado o fallido y rutas completas al recuperar partidas antiguas.
+  Crear fixtures controlados para muchos turnos, cambios de dueño y recursos escasos; no usar la partida real.
+  La calidad de texto/voz/imagen con proveedores reales requiere una comprobación separada y autorizada.
+- [~] **DOC-01 · Actualizar el manual de persistencia y pruebas cuando se corrija el guardado.** Sustituir recetas
+  que operan sobre `data/` por fixtures en directorios temporales; documentar restauración de copias, conflictos,
+  arranque local/LAN y la batería real. `docs/14-datos-persistencia-pruebas.md:3-51`, `README.md:195-208`.
+- [ ] **NARR-01 · Cerrar decisiones de contrato antes de cambiarlas. Por verificar.** Decidir si una entrega
+  tras la incursión, pero en el mismo día, cuenta para Ysolda; si cerrar una sala cancela la preparación
+  de un borrador o permite publicarlo en segundo plano; y qué notas conservan el idioma original al
+  cambiar EN/ES. Cubrir cada elección con un ejemplo de usuario en vez de asumirla como fallo.
+- [x] **EST-09 · Definir a qué momento del día vencen los suministros. Por verificar.** Hoy se consumen
+  alimentos antes de que los convoyes descarguen, aunque los recursos recién llegados ya se usan en la
+  construcción de ese mismo turno. Documentar el contrato antes de alterar el orden; probar escasez,
+  emigración y construcción con llegada al límite. Referencia: `src/play/galaxia/estado.ts:378-380`.
+- [~] **MANT-01 · Refactorizar por fronteras de estado después de añadir pruebas.** Continuar sección 4:
+  separar la navegación, el turno y las pantallas en `src/play/Galaxia.tsx` y `src/play/PlayMode.tsx`,
+  y las fases tácticas en `src/play/flow.ts`; medir también `src/App.tsx`. Hacerlo en cortes que conserven
+  los contratos estratégicos y el resultado de las grabaciones. Inventariar tamaño, uso y procedencia
+  de los recursos públicos antes de eliminar duplicados; comprobar en particular los PDF grandes y los
+  medios de introducciones reemplazadas.
+
+**Secuencia de reparación:** GUAR-01 a GUAR-04 y BAT-01/BAT-02 primero; RED-01 antes de exponer la red.
+En paralelo, QA-01 para dar cobertura a las correcciones y ensayos de órdenes, turnos y restauración.
+Después, cerrar correcciones de reglas y experiencia; sólo entonces separar módulos y medir la carga.
+
+**Fase 1:** GUAR-01 a GUAR-05 corregidos y cubiertos en `scripts/persistencia.test.mjs`. `npm test` y
+`npm run test:browser` ya existen; integrar la batería en CI sigue pendiente en QA-01.
+
+**Fase 2:** BAT-01 a BAT-04 y EST-01 corregidos. Sesión independiente por Cruzada y batalla, vista previa
+sin sobrescritura, liquidación ligada al atacante y al objetivo vigentes, y abordaje que espera decisión expresa.
+Regresiones en `scripts/batallas-manuales.test.mjs` y `scripts/circe-browser.mjs`.
+
+**Fase 3 (completada, `[x]`; pruebas en scripts/circe-salas.test.mjs):** CIR-01 a CIR-06. Condiciones del Rey sin resolver, autorización por sala,
+discursos y negociaciones a destiempo, pronóstico de movimiento y aislamiento de intentos de audiencia.
+
+**Fase 4 (completada, `[x]`; pruebas en scripts/motor-estrategico.test.mjs):** EST-02 a EST-09. Las mejoras en cola siguen a su edificio
+(`foundInstall`/`removeInstall`) y se cancelan con reembolso del 50 % si desaparece; los convoyes se detienen con su carga en una
+parada perdida; una oferta de tratado caducada no cobra; una legión que llega a un sector ya tomado por su facción lo refuerza; un
+salto programado no se cobra dos veces y se devuelve si se bloquea; la terraformación relee el mundo con el último incremento; el
+diario público no nombra expansión rival no observada. EST-09: el contrato (consumo antes de la descarga del día) queda documentado
+en `endTurn` y no se altera el orden; falta cubrir escasez/emigración con una prueba dedicada.
+
+**Fase 5 (completada):** REGL-01..04 y LIST-01..02. Pruebas nuevas en `scripts/reglas-listas.test.mjs`
+(armas sustituidas, Havocs, equipo de lista, No Hay Dolor y estimador). Lint, 44 pruebas offline y Firefox en verde.
+REGL-01 y REGL-03 solo cubiertos por lint y Firefox. REGL-02: el caso líder fusionado/escolta no se reprodujo por
+separado. El No Hay Dolor se aplica a ambos bandos (puede afectar al equilibrio).
+
+**Fase 6 (completada):** VOZ-01 (lecturas con resultado propio `Reading`: hecho/interrumpido/fallo; los fallos de audio ya no se
+cachean; Asamblea cerrada no corta otra página), ARTE-01 (solo se guardan éxitos; una caída se reintenta tras 60 s y los
+marcadores `0` antiguos se ignoran), A11Y-01 (`isActivatingControl`), A11Y-02 (`inert` en mapa, Palacio y botones ocultos del
+turbotutorial; Escape cierra Trono/Cuartel; el foco vuelve al control que abrió la capa), A11Y-03 (cursor de teclado en el
+tablero y selector de destino de flota), UX-01 (no se puede cancelar tras enviar), UX-02 (los enlaces desde Trono, Inteligencia,
+Gobierno y Guerra revelan el mapa), UX-03 (paneles del Trono apilados en pantallas estrechas), TUT-01 (Primeros pasos visible
+durante el tutorial, sin cobro automático) y TUT-02 (`prologoIni`/`prologoFin`: se retoma hasta terminar u omitir). Lint, 44
+pruebas offline y Firefox en verde. Sin pruebas nuevas: la voz, el foco y el diseño móvil solo se comprobaron por tipos y la
+suite de Firefox existente.
+
+**Fase 7 (completada):** API-01 (tiempo límite por fragmento, aborto al cerrar el cliente, 504/413), RED-01 (servidor solo en 127.0.0.1 por defecto; `dev:lan`/`start:lan` exigen token; filtro de hosts y de escrituras cross-origin; límites por cliente configurables `AW_LIMIT_PER_MIN`/`AW_MAX_CONCURRENT`), API-02 (deduplicación de peticiones y poda de cachés protegiendo lo en uso) y MEDIA-01 (escritura atómica, validación previa, salida 1 si el lote falla, índice de variantes reales; el cliente acepta también el formato numérico antiguo). El token LAN es de un único jugador: no aísla partidas entre personas. `pintar_fotos.py` solo se comprobó sintácticamente. Pruebas: lint, 59 de Node y Firefox.
+
+**Validación de esta auditoría:** `npm run lint`, compilación de producción, 20 pruebas de órdenes/seguimiento
+y recorrido de producción en Firefox con campaña desechable y servicios simulados. Las reproducciones
+aisladas añadieron escenarios de persistencia, respuestas a destiempo y corrupción de una ranura, así como
+fixtures tácticos y estratégicos; no son todavía todas regresiones versionadas. Se revisaron guardado,
+servidor y recursos, turnos y economía, reglas y grabaciones, audiencias y órdenes, navegación y tutorial.
+No se abrió la partida real ni se usaron proveedores en vivo. Quedan fuera de esta validación una matriz
+completa de semillas, grabaciones antiguas, compatibilidad de idiomas, dispositivos y tecnologías de asistencia.
+
+---
+
 ## 1. Creador de ejércitos (en marcha, 2026-12-08)
 
 Objetivo: dejar de jugar con ejércitos fijos. El jugador, el Cogitador (Space Marines) y Circe (Caos) forman su
@@ -142,19 +518,26 @@ Pendientes que salieron en la fase E (la Cruzada sigue con el ejército real, de
 
 Pendientes de los formatos grandes:
 - [ ] DP de 2000 (3) y 3000 (4), límite de mejoras (3) y copias en Onslaught: cifras del simulador, confirmar en 11ª.
-- [ ] Onslaught se juega en una mesa de 90"×44": el simulador usa la de 60"×44" para todo (mapas, terreno, geometría).
+- [x] Onslaught (3000) se juega en la mesa reglamentaria de 90"×44" (2026-12-12). El tamaño es oficial (Core Rules). No
+      hay medidas oficiales publicadas de las zonas para Onslaught, así que los 5 mapas se estiran ×1,5 a lo largo: zonas,
+      objetivos y centros del terreno. Las piezas mantienen su tamaño y se añaden ruinas de relleno simétricas en los
+      huecos. La IA recibe el ancho real. La Cruzada sigue en 60".
 - [ ] Los rivales que no son Space Marines solo tienen su ejército fijo de 1000 (sin catálogo propio).
-- [ ] A 3000 las etiquetas del tablero se pisan: agruparlas o mostrarlas al pasar el ratón.
+- [x] A 3000 las etiquetas del tablero se pisaban. Desde el 2026-12-12, con más de 16 unidades en mesa se ve el nombre
+      corto y pequeño, y el entero al pasar el ratón, al seleccionar o si la escena la señala.
 - [x] Despliegue: ninguna unidad se cuela entre las miniaturas de otra (1" libre entre amigas, cfg.deployGap) y la
       formación que se coloca es la misma que se comprobó.
 - [x] Película ágil en el despliegue (cfg.voxAgil): una línea corta por unidad; solo hablan las reservas y la última
       unidad de cada bando.
 - [x] Rosa de los vientos en el tablero y la misma convención para las IAs (rumbo de cada unidad).
 - [x] Visión de las coberturas (cfg.coverLOS): tapan la visión salvo que una de las dos peanas esté en la pieza.
-- [ ] Tutorial: alguna escena dice que «una barricada no tapa la visión» (regla antigua); revisar textos y capas.
-- [ ] Capa «Visión» del tablero: dibujar en qué piezas tiene la peana cada unidad (quién puede asomarse).
-- [ ] Al mover (no al desplegar) dos unidades amigas aún pueden acabar pegadas; valorar impedir que una entre en el
-      contorno de otra también moviendo.
+- [x] Tutorial: alguna escena decía que «una barricada no tapa la visión» (regla antigua). Corregido el 2026-12-12; la
+      capa Visión dice «el terreno la tapa».
+- [x] Capa «Visión» del tablero: en azul, las piezas en las que la unidad tiene la peana y desde las que se asoma
+      (2026-12-12, `piezasDeAsomo`).
+- [x] Al mover (no al desplegar) dos unidades amigas aún pueden acabar pegadas. Decidido el 2026-12-12: se deja así.
+      En 11ª es legal (solo se prohíbe pisar peanas, y eso ya se comprueba), y exigir 1" al mover cambiaría las
+      decisiones de la IA y la reproducción de las partidas guardadas.
 - [ ] La Cruzada sigue con el ejército real (sus legiones de 1000/2000/3000 no cambian la batalla).
 
 ### Fase F · Equilibrio, pruebas y documentación

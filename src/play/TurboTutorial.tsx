@@ -16,6 +16,7 @@ import { gu } from './galaxia/guerra';
 import { st as llamaSt } from './galaxia/llama';
 import { consejo } from './consejo';
 import { MISSION, MIS_ORDER } from './galaxia/espionaje';
+import SelloAnarquista from './SelloAnarquista';
 
 // firmas para saber si el jugador ha hecho algo (presupuesto cambiado, charla o regalo a la aliada)
 const budgetSig = (g: GState) => Object.values(pol(g).budget).reduce((a, v, i) => a + v * (i + 1) * 7, 0);
@@ -37,6 +38,7 @@ export interface TurboUI {
 }
 interface Step {
   id?: string;
+  waitForAction?: boolean;
   title: string;
   text: string;
   target?: string;
@@ -516,6 +518,7 @@ const getSteps = (): Step[] => [
   {
     title: L('Fin de turno', 'End turn'),
     target: 'fin',
+    waitForAction: true,
     text: L(
       'Cuando hayas dado tus órdenes, pulsa Fin de turno. Producen tus mundos, navegan tus flotas… y los mandos enemigos mueven sus piezas. Pulsa. No te preocupes, el fin de turno no requiere consenso.',
       'Once you have issued your orders, click End Turn. Your worlds produce, your fleets sail… and enemy high commands move their pieces. Press it. Do not worry, ending the turn does not require consensus.',
@@ -536,27 +539,6 @@ const roleOf = (_s: Step): VoiceRole => 'becquer'; // lo narra la Dama, entero
 const line = (s: Step) => `${s.title}. ${s.text}`;
 const AGIL = { tono: 'agil' }; // algo más rápida en ElevenLabs, sin acelerar al sonar (eso distorsionaba la voz)
 const say = (s: Step) => speak(line(s), roleOf(s), AGIL);
-
-/** Marca de agua: el sello de las comunas, una Ⓐ en un círculo con el lema alrededor. */
-function SelloAnarquista() {
-  const lema = L('NI DIOS NI AMO · COMUNAS ANARQUISTAS DEL CAOS · ', 'NO GODS NO MASTERS · CHAOS ANARCHIST COMMUNES · ');
-  return (
-    <svg viewBox="0 0 200 200" className="pointer-events-none absolute left-1/2 top-1/2 h-[94%] w-auto -translate-x-1/2 -translate-y-1/2 -rotate-12 select-none text-red-600 opacity-[0.16]" aria-hidden>
-      <defs>
-        <path id="sello-aro" d="M100,100 m-78,0 a78,78 0 1,1 156,0 a78,78 0 1,1 -156,0" />
-      </defs>
-      <circle cx="100" cy="100" r="96" fill="none" stroke="currentColor" strokeWidth="5" />
-      <circle cx="100" cy="100" r="64" fill="none" stroke="currentColor" strokeWidth="3" />
-      <text fill="currentColor" fontSize="15" fontWeight="bold" letterSpacing="2.4" fontFamily="monospace">
-        <textPath href="#sello-aro">{lema}</textPath>
-      </text>
-      <text x="100" y="130" textAnchor="middle" fill="currentColor" fontSize="92" fontWeight="bold" fontFamily="serif">
-        A
-      </text>
-      <circle cx="100" cy="101" r="50" fill="none" stroke="currentColor" strokeWidth="7" />
-    </svg>
-  );
-}
 
 // los sellos del dossier: el secreto mejor guardado de la galaxia, pegado en todas las farolas
 const SELLOS: (() => string)[] = [
@@ -686,7 +668,7 @@ function ThroneCinematic({ onThrone, onClose }: { onThrone?: () => void; onClose
           </div>
         ))}
       </div>
-      <div className={`relative mt-10 flex gap-3 transition-opacity duration-1000 ${done ? 'opacity-100' : 'pointer-events-none opacity-0'}`}>
+      <div inert={!done} className={`relative mt-10 flex gap-3 transition-opacity duration-1000 ${done ? 'opacity-100' : 'pointer-events-none opacity-0'}`}>
         {onThrone && (
           <button onClick={(e) => (e.stopPropagation(), hush(), onThrone())} className="rounded-lg border border-red-500 bg-red-800 px-5 py-2 font-display text-lg font-bold uppercase tracking-wider text-white shadow-[0_0_30px_rgba(239,68,68,0.5)] hover:bg-red-700">
             🜏 {L('Sentarme en el trono', 'Take the throne')}
@@ -725,6 +707,7 @@ export default function TurboTutorial({ ui, onClose, nav, onThrone }: { ui: Turb
     ];
   })();
   const step = steps[i];
+  const autoAdvance = auto && !step.waitForAction;
   const box = useBox(step.target);
   const uiRef = useRef(ui);
   uiRef.current = ui;
@@ -757,7 +740,7 @@ export default function TurboTutorial({ ui, onClose, nav, onThrone }: { ui: Turb
   }, [i, auto]);
   // avance automático: cuando la voz termina (o, sin voz, tras el tiempo de lectura)
   useEffect(() => {
-    if (!auto || i === steps.length - 1) return;
+    if (!autoAdvance || i === steps.length - 1) return;
     const t0 = Date.now();
     const read = Math.max(2500, step.text.length * 38);
     let heard = false;
@@ -775,16 +758,16 @@ export default function TurboTutorial({ ui, onClose, nav, onThrone }: { ui: Turb
       } else if (now - t0 > read) setI((n) => Math.min(steps.length - 1, n + 1));
     }, 150);
     return () => clearInterval(id);
-  }, [i, auto]);
+  }, [i, autoAdvance]);
   // avanza solo cuando lo has hecho
   useEffect(() => {
-    if (!step.check || auto) return;
+    if (!step.check || autoAdvance) return;
     const id = setInterval(() => {
       const g = gstate();
       if (g && step.check!(g, uiRef.current, base)) setI((n) => Math.min(steps.length - 1, n + 1));
     }, 500);
     return () => clearInterval(id);
-  }, [i, base, auto]);
+  }, [i, base, autoAdvance]);
   // al acabar (o al salir), la cinemática del Trono Anarquista
   const finish = () => {
     localStorage.setItem(TURBO_KEY, '1');
@@ -795,10 +778,22 @@ export default function TurboTutorial({ ui, onClose, nav, onThrone }: { ui: Turb
   // el dossier busca el sitio donde menos tape lo resaltado (abajo, arriba, a los lados, esquinas); sin nada que
   // resaltar, al centro. Si no cabe sin tapar, se encoge.
   const paper = useRef<HTMLDivElement>(null);
+  const [ph, setPaperHeight] = useState(300);
+  useEffect(() => {
+    const el = paper.current;
+    if (!el) return;
+    const measure = () => setPaperHeight(el.offsetHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [cine]);
+  useEffect(() => {
+    if (paper.current) paper.current.scrollTop = 0;
+  }, [i]);
   const W = typeof window !== 'undefined' ? window.innerWidth : 1500;
   const H = typeof window !== 'undefined' ? window.innerHeight : 900;
   const pw = Math.min(600, W - 24);
-  const ph = paper.current?.offsetHeight ?? 300;
   let pos = { left: (W - pw) / 2, top: Math.max(52, (H - ph) / 2) };
   let compact = false;
   if (box) {
@@ -837,14 +832,14 @@ export default function TurboTutorial({ ui, onClose, nav, onThrone }: { ui: Turb
       )}
       <div
         ref={paper}
-        className={`fixed z-[301] w-[min(600px,calc(100vw-24px))] overflow-hidden rounded-sm border-2 border-red-700 bg-[#0d0405]/97 ${compact ? 'p-3 pt-2' : 'p-4 pt-3'} text-slate-100 shadow-[0_0_0_1px_#000,0_12px_40px_rgba(0,0,0,0.8),0_0_30px_rgba(185,28,28,0.35)]`}
+        className={`fixed z-[301] max-h-[calc(100dvh-64px)] w-[min(600px,calc(100vw-24px))] overflow-y-auto rounded-sm border-2 border-red-700 bg-[#0d0405]/97 ${compact ? 'p-3 pt-2' : 'p-4 pt-3'} text-slate-100 shadow-[0_0_0_1px_#000,0_12px_40px_rgba(0,0,0,0.8),0_0_30px_rgba(185,28,28,0.35)]`}
         style={{ left: pos.left, top: pos.top, transition: 'top .6s cubic-bezier(.2,1.2,.4,1), left .6s cubic-bezier(.2,1.2,.4,1)', backgroundImage: 'repeating-linear-gradient(0deg, rgba(255,255,255,0.018) 0 1px, transparent 1px 22px)' }}
       >
         {/* Ⓐ pintada de fondo y el sello del dossier */}
         <SelloAnarquista />
         <div
           key={i}
-          className="pointer-events-none absolute right-3 top-8 max-w-[170px] -rotate-[8deg] select-none rounded border-[3px] border-red-600/80 px-2 py-1 text-center font-mono text-[11px] font-bold uppercase leading-tight tracking-wider text-red-500/85 mix-blend-screen"
+          className="pointer-events-none absolute right-3 top-8 hidden max-w-[170px] -rotate-[8deg] select-none rounded border-[3px] border-red-600/80 px-2 py-1 text-center font-mono text-[11px] font-bold uppercase leading-tight tracking-wider text-red-500/85 mix-blend-screen sm:block"
           style={{ animation: 'sello .35s cubic-bezier(.2,1.6,.4,1)' }}
         >
           {SELLOS[i % SELLOS.length]()}
@@ -856,7 +851,7 @@ export default function TurboTutorial({ ui, onClose, nav, onThrone }: { ui: Turb
           <span className="text-slate-500 line-through decoration-red-500 decoration-2">Top Secret</span>
           <span className="text-red-300">{L('→ del pueblo', '→ the people’s')}</span>
         </div>
-        <div className="relative flex items-center gap-3 pr-[180px]">
+        <div className="relative flex items-center gap-3 sm:pr-[180px]">
           <Foto
             dir="retratos"
             k="dama"
@@ -873,12 +868,12 @@ export default function TurboTutorial({ ui, onClose, nav, onThrone }: { ui: Turb
         </div>
         <div className={`relative font-serif italic text-amber-50/90 ${compact ? 'mt-1.5 text-[13.5px] leading-snug' : 'mt-2.5 text-[15.5px] leading-relaxed'}`}>{step.text}</div>
         <style>{'@keyframes foco{0%,100%{box-shadow:0 0 0 9999px rgba(0,0,0,0.86),0 0 24px rgba(239,68,68,0.55)}50%{box-shadow:0 0 0 9999px rgba(0,0,0,0.86),0 0 60px 8px rgba(239,68,68,0.9)}}@keyframes sello{from{opacity:0;transform:scale(2.2) rotate(-8deg)}to{opacity:1;transform:scale(1) rotate(-8deg)}}'}</style>
-        {auto ? (
+        {autoAdvance ? (
           <div className="relative mt-3 text-[13px] text-red-300/70">{L('▶ Recorrido automático: avanzo cuando termine de hablar.', '▶ Auto-tour: advancing once I finish speaking.')}</div>
         ) : (
           step.check && <div className="relative mt-3 animate-pulse text-[14px] text-amber-300">{L('⟶ Hazlo y seguimos.', '⟶ Do it to continue.')}</div>
         )}
-        <div className="relative mt-4 flex items-center gap-3">
+        <div className="relative mt-4 flex flex-wrap items-center gap-3">
           <button onClick={() => (hush(), say(step))} className="rounded border border-white/15 px-3 py-1 text-[15px]" title={L('Repetir', 'Repeat')}>
             🔊
           </button>
@@ -903,7 +898,7 @@ export default function TurboTutorial({ ui, onClose, nav, onThrone }: { ui: Turb
             <button onClick={finish} className="ml-auto rounded bg-red-700 px-5 py-1.5 text-[16px] font-bold hover:bg-red-600">
               {L('A la guerra ⛧', 'To war ⛧')}
             </button>
-          ) : step.check && !auto ? (
+          ) : step.check && !autoAdvance ? (
             <button onClick={() => setI(i + 1)} className="ml-auto rounded border border-white/15 px-3 py-1 text-[14px] text-slate-400 hover:text-white">
               {L('Saltar paso', 'Skip step')}
             </button>

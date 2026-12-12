@@ -10,6 +10,7 @@ import { actionsFor, Step } from './flow';
 import { battle, FRIENDLY_TEMPLATES } from './battle';
 import {
   canSee,
+  piezasDeAsomo,
   centerOf,
   Game,
   inCover,
@@ -38,7 +39,7 @@ export const LAYERS: { key: LayerKey; label: string; hint: string }[] = [
   { key: 'deep', get label() { return '☄ Deep Strike'; }, get hint() { return L('en rojo, lo que está a 9" o menos del enemigo: ahí no puede caer nadie desde la Reserva', 'red zones within 9" of enemies: no Reserves can deploy there'); } },
   { key: 'obj', get label() { return L('◎ Objetivos', '◎ Objectives'); }, get hint() { return L('radio de control de cada objetivo y OC de cada bando dentro', 'control radius of each objective and OC per side inside'); } },
   { key: 'amenaza', get label() { return L('☠ Amenaza', '☠ Threat'); }, get hint() { return L('dónde te puede cargar (rojo: su movimiento + 9" de carga) o disparar con visión desde donde está (naranja) el rival en su próximo turno', 'where the enemy can charge (red: M + 9") or shoot with LoS (orange) on their next turn'); } },
-  { key: 'vision', get label() { return L('👁 Visión', '👁 LoS'); }, get hint() { return L('al pasar el ratón por una unidad: verde la ve, amarillo la ve pero en cobertura, rojo una ruina la tapa', 'when hovering a unit: green = clear LoS, yellow = in cover, red = blocked by ruins'); } },
+  { key: 'vision', get label() { return L('👁 Visión', '👁 LoS'); }, get hint() { return L('al pasar el ratón por una unidad: verde la ve, amarillo la ve pero en cobertura, rojo el terreno la tapa; en azul, las piezas desde las que se asoma', 'when hovering a unit: green = clear LoS, yellow = in cover, red = blocked by terrain; blue = pieces it peeks from'); } },
 ];
 
 const W = 60;
@@ -155,8 +156,18 @@ export function SightLines({ g, from }: { g: Game; from: string | null }) {
   const u = g.units[id];
   if (!u || u.reserve || u.alive <= 0) return null;
   const a = centerOf(g, id);
+  const asomo = piezasDeAsomo(g, id);
   return (
     <g className="pointer-events-none">
+      {/* las piezas en las que tiene la peana: desde ahí se asoma por encima */}
+      {asomo.map(({ t, P }) => (
+        <g key={t.id}>
+          <polygon points={P.map((p) => `${p.x},${p.y}`).join(' ')} fill="rgba(56,189,248,0.16)" stroke="#38bdf8" strokeWidth={0.18} strokeDasharray="0.5 0.3" />
+          <text x={P.reduce((s, p) => s + p.x, 0) / P.length} y={P.reduce((s, p) => s + p.y, 0) / P.length} textAnchor="middle" fontSize="0.8" fontWeight="700" fill="#7dd3fc" stroke="#0E0708" strokeWidth="0.18" paintOrder="stroke">
+            {L('se asoma desde aquí', 'peeks from here')}
+          </text>
+        </g>
+      ))}
       {squads(g, enemyOfSide(u.side)).map((t) => {
         const b = centerOf(g, t);
         const sees = canSee(g, id, t);

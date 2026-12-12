@@ -7,7 +7,7 @@ import { destacamento, type Formato, type Lista } from '../data/catalogo/listas'
 import { CATALOGO } from '../data/catalogo/catalogo';
 import { L } from '../i18n';
 import { formarLista, resumenLista } from './formarEjercito';
-import { battle } from './battle';
+import { battle, MESA_W } from './battle';
 import { BattleMemory, ORIENTACION, unitLine, VISION_COBERTURAS } from './cogitatorAI';
 import type { AiAsk } from './flow';
 import { Game, PHASE_NAME, Side, squads, unitName } from './game';
@@ -146,7 +146,7 @@ function filmState(g: Game, side: Side, mem: BattleMemory) {
     mision: {
       tu_ejercito: side === 'P' ? `${g.cfg.listaP?.name ?? 'The Anarchist Wind'} (${L('Caos', 'Chaos')})` : `${g.cfg.listaE?.name ?? sc.faction} (${L('Imperio', 'Imperium')})`,
       ejercito_rival: side === 'P' ? `${g.cfg.listaE?.name ?? sc.faction} (${L('Imperio', 'Imperium')})` : `${g.cfg.listaP?.name ?? 'The Anarchist Wind'} (${L('Caos', 'Chaos')})`,
-      mapa: L(`60"×44"; el Caos despliega a la izquierda (x pequeña), el Imperio a la derecha. ${g.cfg.map}`, `60"×44"; Chaos deploys left (small x), Imperium right. ${g.cfg.map}`),
+      mapa: L(`${MESA_W}"×44"; el Caos despliega a la izquierda (x pequeña), el Imperio a la derecha. ${g.cfg.map}`, `${MESA_W}"×44"; Chaos deploys left (small x), Imperium right. ${g.cfg.map}`),
       orden_de_turno: g.attacker
         ? `${g.attacker === side ? L('Eres la ATACANTE: juegas primero', 'You are ATTACKER: you go first') : L('Eres la DEFENSORA: juegas segunda', 'You are DEFENDER: you go second')} ${L('en cada ronda', 'each round')}`
         : undefined,

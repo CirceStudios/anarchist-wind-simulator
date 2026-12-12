@@ -34,6 +34,8 @@ export interface OpcionEquipo {
   id: string;
   label: string; // resumen en español
   replaces?: string[]; // ids de armas que se quitan (si no hay, el arma se añade)
+  alt?: boolean; // `replaces` son alternativas: cada miniatura cambia UNA de ellas (no todas a la vez)
+  copies?: number; // cuántas copias del arma sustituida cambia cada miniatura (por defecto 1)
   gives: string[]; // ids de armas (definidas en `options`) que recibe
   max: Reparto; // cuántas miniaturas pueden tomarla
   points?: number; // coste extra por cada una

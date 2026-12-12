@@ -10,12 +10,13 @@
 // Azar propio (semilla + turno + sal): no toca el de las batallas.
 import { nearInfluence } from './influencia';
 import { L } from '../../i18n';
+import { completeMilestone } from './hitosCirce';
 import { statMult } from './tecnologia';
 import { militaryMult } from './politica';
 import { bagText, canPay, galaxy, gstate, GRES_INFO, log, ownerOf, pay, probeScanTurns, refreshFog, save, type GRes, type GState, garrisonOf } from './estado';
 import { other } from './gen';
 import { ECO, x100 } from './escala';
-import { buildersAt, eco, isSurveyed, network, roadsOf, survey } from './economia';
+import { buildersAt, eco, removeInstall, isSurveyed, network, roadsOf, survey } from './economia';
 import { fl, piratesAllied, type Fleet, type ShipCls, SHIPS } from './flotas';
 import { emp, has } from './empireo';
 import { obras } from './obras';
@@ -44,9 +45,9 @@ export const OUTPOST_COST: Bag = x100({ ceramita: 20, explosivos: 4, oro: 8 });
 export const OUTPOST_TURNS = 4;
 export const OUTPOST_SEED: Bag = x100({ ceramita: 10, explosivos: 2 });
 export const WATCH_SUPPLY: Bag = {}; // la guarnición de una atalaya se abastece sola: no hay que llevarle nada
-const DIG_TURNS = 4;
-const STUDY_TURNS = 3;
-const WORK_TURNS = 3;
+export const DIG_TURNS = 4;
+export const STUDY_TURNS = 3;
+export const WORK_TURNS = 3;
 /** Turnos que tarda una nave científica parada en sondear un sistema (dos naves, la mitad). */
 export const SCI_SCAN = 2;
 /** Turnos·nave para sondear un sistema (Espíritus Cartógrafos lo deja en 2). */
@@ -66,12 +67,14 @@ interface Work {
   sys: string;
   kind: 'puesto' | 'atalaya' | 'avanzada';
   left: number;
+  operation?: string;
 }
 interface Task {
   sys: string;
   fleet: string;
   kind: 'excavar' | 'estudiar';
   left: number;
+  operation?: string;
 }
 export interface LgState {
   found: string[]; // sistemas con sitio descubierto
@@ -176,7 +179,7 @@ export function suppression(g: GState, sys: string): number {
 export const piracy = (g: GState, sys: string) => (piratesAllied(g) ? 0 : Math.max(0, piracyPressure(g, sys) - suppression(g, sys)));
 
 /** Peaje pirata a un convoy que llega a un sistema: pierde parte de la carga si su Armada no basta. */
-export function pirateToll(g: GState, f: Fleet, sys: string): string | null {
+export function pirateToll(g: GState, f: Fleet, sys: string): { note: string; percent: number } | null {
   const p = piracy(g, sys);
   const load = stockSum(f.cargo) + stockSum(f.sup);
   if (!p || !load) return null;
@@ -185,10 +188,11 @@ export function pirateToll(g: GState, f: Fleet, sys: string): string | null {
   // 🛣 el centro logístico del sistema (muelles vigilados, rutas cortas) protege a los convoyes que llegan: −12 %/nivel
   const k = Math.min(0.6, p * 0.08) * (1 - 0.12 * roadsOf(g, sys));
   for (const bag of [f.cargo, f.sup ?? {}]) for (const r of Object.keys(bag) as GRes[]) bag[r] = Math.floor((bag[r] ?? 0) * (1 - k));
-  return L(
-    `☠ Piratas asaltan al convoy ${f.name} en ${galaxy(g).byId[sys].name}: se llevan el ${Math.round(k * 100)} % de la carga. Dale escolta (Armada ${p * 2}) o limpia la zona.`,
-    `☠ Pirates ambush convoy ${f.name} in ${galaxy(g).byId[sys].name}: they take ${Math.round(k * 100)}% of the cargo. Give it an escort (Armada ${p * 2}) or clear the sector.`,
-  );
+  const percent = Math.round(k * 100);
+  return { percent, note: L(
+    `☠ Piratas asaltan al convoy ${f.name} en ${galaxy(g).byId[sys].name}: se llevan el ${percent} % de la carga. Dale escolta (Armada ${p * 2}) o limpia la zona.`,
+    `☠ Pirates ambush convoy ${f.name} in ${galaxy(g).byId[sys].name}: they take ${percent}% of the cargo. Give it an escort (Armada ${p * 2}) or clear the sector.`,
+  ) };
 }
 
 // ───────── suministro local de los mundos aislados ─────────
@@ -246,7 +250,7 @@ export function civilTurn(g: GState, sys: string, missing: GRes[], notes: string
     const c = list.find((i) => i.k === 'colonia');
     if (!c) continue;
     if (c.lvl > 1) c.lvl -= 1;
-    else if (sys !== galaxy(g).home) e.inst[key] = list.filter((i) => i !== c);
+    else if (sys !== galaxy(g).home) removeInstall(g, sys, key.slice(sys.length + 1), c, notes);
     break;
   }
   const missOr = civil.map((k) => GRES_INFO[k].name.toLowerCase()).join(L(' ni ', ' or '));
@@ -368,17 +372,23 @@ export function logisticsSnapshot(g: GState) {
   };
 }
 
+export function frontierObsolete(g: GState, w: Work): boolean {
+  const owner = ownerOf(g, w.sys);
+  return owner !== 'libre' && (w.kind !== 'puesto' || owner !== 'anarquia');
+}
+
 /** Una obra con nave de construcción terminada: puesto de avanzada, puesto de investigación o atalaya. */
 export function finishWork(g: GState, w0: Work, notes: string[]) {
   const s = lg(g);
   const name = (id: string) => galaxy(g).byId[id].name;
   for (const w of [w0]) {
     s.works = s.works.filter((x) => x !== w);
+    if (frontierObsolete(g, w)) {
+      completeMilestone(g, w.operation, w.sys, 'aborted');
+      notes.push(L(`🏗 Se abandona la obra de ${name(w.sys)}: el sector ha cambiado de dueño.`, `🏗 Construction at ${name(w.sys)} has been abandoned: the sector changed hands.`));
+      continue;
+    }
     if (w.kind === 'avanzada') {
-      if (ownerOf(g, w.sys) !== 'libre') {
-        notes.push(L(`🏗 El puesto de avanzada de ${name(w.sys)} se abandona: el sistema ya tiene dueño.`, `🏗 Outpost at ${name(w.sys)} abandoned: the system is already claimed.`));
-        continue;
-      }
       g.owner[w.sys] = 'anarquia';
       delete s.watch[w.sys];
       // la nave de construcción deja lo que sobró de la obra: lo justo para las primeras estaciones mineras
@@ -399,6 +409,7 @@ export function finishWork(g: GState, w0: Work, notes: string[]) {
       s.watch[w.sys] = { hungry: 0 };
       notes.push(L(`🗼 Atalaya levantada en ${name(w.sys)}: ves a 2 saltos. Su guarnición se abastece sola.`, `🗼 Watchtower built at ${name(w.sys)}: grants 2-jump vision. Its garrison is self-sufficient.`));
     }
+    completeMilestone(g, w.operation, w.sys);
   }
 }
 
@@ -417,6 +428,7 @@ export function logisticsTurn(g: GState): string[] {
     reveal(g, p.sys, L('Una sonda', 'A probe'), notes);
     if (!isSurveyed(g, p.sys)) notes.push(L(`📡 Sondeo terminado en ${name(p.sys)}: ya sabes qué recursos tiene y qué se puede construir.`, `📡 Survey finished in ${name(p.sys)}: you now see its resources and build options.`));
     survey(g, p.sys, L('Una sonda', 'A probe'), notes);
+    completeMilestone(g, p.operation);
   }
   const sciHere: Record<string, { n: number; who: string }> = {};
   for (const f of fl(g).fleets)
@@ -440,6 +452,7 @@ export function logisticsTurn(g: GState): string[] {
     const f = fl(g).fleets.find((x) => x.id === t.fleet);
     if (!f || f.at !== t.sys || f.prog || !(f.ships.cientifica ?? 0)) {
       s.tasks = s.tasks.filter((x) => x !== t);
+      completeMilestone(g, t.operation, t.sys, 'aborted');
       notes.push(L(`🔬 La expedición en ${name(t.sys)} se interrumpe: la nave científica se ha ido.`, `🔬 Expedition in ${name(t.sys)} aborted: the science ship left.`));
       continue;
     }
@@ -459,6 +472,7 @@ export function logisticsTurn(g: GState): string[] {
       giveResearch(g, 25);
       notes.push(L(`🌀 Punto de disformidad de ${name(t.sys)} estudiado: +25 de conocimiento. Ya puedes levantar allí un puesto de investigación avanzado.`, `🌀 Warp point in ${name(t.sys)} studied: +25 lore. You can now build an advanced research post there.`));
     }
+    completeMilestone(g, t.operation, t.sys);
   }
   // obras con nave de construcción: puestos y atalayas
   for (const w of [...s.works]) {

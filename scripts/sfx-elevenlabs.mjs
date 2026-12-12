@@ -6,6 +6,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { escribirAtomico, indiceDeCarpeta } from './medios-util.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'public', 'sfx');
@@ -27,6 +28,7 @@ async function gen(p, d, loop) {
     const r = await fetch('https://api.elevenlabs.io/v1/sound-generation?output_format=mp3_44100_128', {
       method: 'POST',
       headers: { 'xi-api-key': key, 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(90_000),
       body: JSON.stringify({ text: p, duration_seconds: d, prompt_influence: 0.55, ...(loop ? { loop: true } : {}) }),
     });
     if (r.ok) return Buffer.from(await r.arrayBuffer());
@@ -38,6 +40,7 @@ async function gen(p, d, loop) {
   throw new Error('demasiados fallos');
 }
 
+let fallos = 0;
 for (const [k, v] of Object.entries(cat)) {
   if (k === '_' || (only.length && !only.includes(k))) continue;
   for (let i = 1; i <= v.n; i++) {
@@ -46,19 +49,22 @@ for (const [k, v] of Object.entries(cat)) {
     // cada variante pide lo mismo con un matiz distinto, para que no salgan clónicas
     const tweak = ['', ', variation with a different rhythm', ', slightly heavier and more distant', ', sharper and more aggressive', ', with a longer tail'][(i - 1) % 5];
     try {
-      writeFileSync(file, await gen(v.p + tweak, v.d, v.loop));
+      escribirAtomico(file, await gen(v.p + tweak, v.d, v.loop));
       console.log(`✓ ${k}-${i}`);
     } catch (e) {
       console.error(`✗ ${k}-${i}: ${e.message}`);
-      if (/40[12]/.test(e.message)) process.exit(1);
+      fallos++;
+      if (/40[12]/.test(e.message)) (escribirAtomico(join(OUT, 'index.json'), JSON.stringify(indiceDeCarpeta(OUT), null, 1)), process.exit(1));
     }
   }
 }
-// índice: cuántas variantes hay de verdad de cada efecto
-const idx = {};
-for (const f of readdirSync(OUT)) {
-  const m = f.match(/^(.+)-(\d+)\.mp3$/);
-  if (m) idx[m[1]] = Math.max(idx[m[1]] ?? 0, Number(m[2]));
-}
-writeFileSync(join(OUT, 'index.json'), JSON.stringify(idx, null, 1));
+// índice: las variantes que existen de verdad (un hueco intermedio no se elige)
+const idx = indiceDeCarpeta(OUT);
+escribirAtomico(join(OUT, 'index.json'), JSON.stringify(idx, null, 1));
 console.log(`Índice: ${Object.keys(idx).length} efectos.`);
+// lote incompleto: salida distinta de cero (aunque lo generado se haya conservado)
+const faltan = Object.entries(cat).filter(([k, v]) => k !== '_' && (!only.length || only.includes(k)) && Array.from({ length: v.n }, (_, i) => i + 1).some((n) => !idx[k]?.includes(n)));
+if (fallos || faltan.length) {
+  console.error(`Lote incompleto: ${fallos} fallos${faltan.length ? `; faltan variantes de ${faltan.map(([k]) => k).join(', ')}` : ''}.`);
+  process.exit(1);
+}

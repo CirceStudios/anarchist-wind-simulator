@@ -2,18 +2,20 @@
 // las estancias y parlamenta con los personajes; cuando ha decidido, baja a la mesa de mando (el mapa galáctico).
 // Cada estancia busca su ilustración en public/estancias/<clave>.jpg; si aún no hay, se ve su emoji y «📷».
 import Ilustracion from './Ilustracion';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { L, useLang } from '../i18n';
 import Foto, { useFoto } from './Foto';
 import type { GState } from './galaxia/estado';
 import { pol } from './galaxia/politica';
 import { dip } from './galaxia/diplomacia';
 import { audience } from './galaxia/hitos';
-import { circeMood } from './consejo';
+import { meetingName } from './Intercom';
+import { meetingDoor, type Meeting } from './galaxia/intercom';
 import { QUIENES, type Quien } from './alma/red';
 import { nombreDe } from './galaxia/becquer';
 import { alcanzable, amanecer, caraDe, cuento, despedir, enCamino, enPalacio, ganas, invitadoHoy, invitar, parlamentado, presentes, type Invitacion } from './galaxia/cuento';
 import { hush, speak, type VoiceRole } from './voice';
+import { circeDossier, operationRoom, reviewableOperation } from './galaxia/operacionesCirce';
 
 export type Estancia = 'asamblea' | 'trono' | 'cuartel' | 'gabinete' | 'biblioteca' | 'comedor' | 'jardin' | 'aposentos' | 'duelos' | 'embajadas' | 'templo' | 'inteligencia';
 
@@ -43,15 +45,28 @@ export const ESTANCIAS: Info[] = [
 ];
 
 /** Avisos de cada estancia: quién te espera. */
-function avisos(g: GState): Partial<Record<Estancia, string>> {
+function avisos(g: GState, meetings: Meeting[]): Partial<Record<Estancia, string>> {
   const p = pol(g);
   const calls = dip(g).calls.filter((c) => c.state === 'pendiente' && !c.mine).length;
   const aud = audience(g);
   const a: Partial<Record<Estancia, string>> = {};
   if (p.synd.length || p.assembly.last?.pending) a.asamblea = L(`${p.synd.length} exigencia${p.synd.length === 1 ? '' : 's'}`, `${p.synd.length} demand${p.synd.length === 1 ? '' : 's'}`);
-  if (circeMood(g).unread) a.cuartel = L('Circe pide audiencia', 'Circe requests an audience');
   if (calls) a.embajadas = L(`${calls} propuesta${calls === 1 ? '' : 's'}`, `${calls} offer${calls === 1 ? '' : 's'}`);
   if (aud) a.templo = L('Los dioses te llaman', 'The gods summon you');
+  const doors = [...new Set(meetings.map(meetingDoor))];
+  for (const door of doors) {
+    const names = [...new Set(meetings.filter((m) => meetingDoor(m) === door).map(meetingName))].join(', ');
+    const text = L(`Te espera: ${names}`, `Waiting for you: ${names}`);
+    a[door] = a[door] ? `${text} · ${a[door]}` : text;
+  }
+  const dossier = circeDossier(g);
+  if (dossier) for (const { k } of ESTANCIAS) {
+    const count = dossier.items.filter((item) => reviewableOperation(g, dossier, item) && operationRoom(item) === k).length;
+    if (count) {
+      const notice = L(`Órdenes por revisar: ${count}`, `Orders to review: ${count}`);
+      a[k] = a[k] ? `${a[k]} · ${notice}` : notice;
+    }
+  }
   return a;
 }
 
@@ -61,7 +76,7 @@ function Tarjeta({ e, aviso, cerrada, onGo }: { e: Info; aviso?: string; cerrada
     <button
       onClick={onGo}
       disabled={!!cerrada}
-      title={cerrada ?? e.who()}
+      title={cerrada ?? aviso ?? e.who()}
       className={`group relative aspect-video overflow-hidden rounded-lg border text-left transition ${cerrada ? 'cursor-not-allowed border-white/10 opacity-50' : 'border-red-900/60 hover:-translate-y-0.5 hover:border-red-500 hover:shadow-[0_0_24px_rgba(220,38,38,0.35)]'} ${aviso ? 'ring-2 ring-red-500/70' : ''}`}
     >
       {url ? (
@@ -73,7 +88,7 @@ function Tarjeta({ e, aviso, cerrada, onGo }: { e: Info; aviso?: string; cerrada
         </div>
       )}
       <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/10 via-35% to-transparent to-60%" />
-      {aviso && <span className="absolute right-2 top-2 animate-pulse rounded-full bg-red-600 px-2 py-0.5 text-[11px] font-bold text-white">{aviso}</span>}
+      {aviso && <span className="absolute right-2 top-2 max-w-[calc(100%-16px)] rounded-full bg-red-700 px-2 py-0.5 text-[11px] font-bold text-white"><span aria-hidden="true">🔔 </span>{aviso}</span>}
       <div className="absolute inset-x-0 bottom-0 p-2.5 [text-shadow:0_1px_3px_#000,0_0_8px_#000]">
         <div className="font-display text-[15px] font-bold uppercase tracking-wider text-red-200">
           {e.sign} {e.name()}
@@ -189,17 +204,25 @@ export default function Palacio({
   onSala,
   onMesa,
   onPrologo,
+  onTutorial,
+  intercom,
+  meetings,
+  cubierto,
 }: {
   g: GState;
   noche: string[];
   onGo: (k: Estancia) => void;
   onSala: (k: SalaK, q: Quien) => void;
   onMesa: () => void;
+  cubierto?: boolean; // otra capa está encima: sus controles no reciben foco
   onPrologo: () => void;
+  onTutorial?: () => void;
+  intercom?: ReactNode;
+  meetings: Meeting[];
 }) {
   useLang();
   const fondo = useFoto('estancias', 'palacio', [`${import.meta.env.BASE_URL}art/trono_anarquista.jpg`]);
-  const av = avisos(g);
+  const av = avisos(g, meetings);
   const templo = audience(g) ? undefined : L('Cerrado: los dioses solo se manifiestan tras una gran gesta', 'Closed: the gods only manifest after a great deed');
   // 🌅 el amanecer de la jornada (una vez por turno), leído por la cronista
   const [alba] = useState(() => {
@@ -240,10 +263,10 @@ export default function Palacio({
   const libre = parlamentado(g);
   const cuaderno = [...(cuento(g).cuaderno ?? [])].reverse().slice(0, 60);
   return (
-    <div className="fixed inset-0 z-[124] flex flex-col bg-black text-slate-100">
+    <div inert={cubierto} className="fixed inset-0 z-[124] flex flex-col bg-black text-slate-100">
       {fondo && <div className="absolute inset-0 bg-cover bg-center opacity-60" style={{ backgroundImage: `url(${fondo})` }} />}
       <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/40 to-black/85" />
-      <header className="relative flex items-center gap-4 border-b border-red-900/60 px-6 py-3">
+      <header className="relative z-10 flex flex-wrap items-center gap-4 border-b border-red-900/60 px-6 py-3">
         <Foto dir="retratos" k="rey" sign="♛" name={L('El Rey Anarquista', 'The Anarchist King')} className="h-14 w-14 border-2 border-red-700" round label={false} />
         <div className="min-w-0 flex-1">
           <div className="font-display text-2xl font-bold uppercase tracking-[0.25em] text-red-300">{L('Palacio de Roca Negra', 'Black Rock Palace')}</div>
@@ -252,6 +275,12 @@ export default function Palacio({
             {cuento(g).rasgo && <span className="ml-2 italic text-red-300/80">«{cuento(g).rasgo}»</span>}
           </div>
         </div>
+        {intercom}
+        {onTutorial && (
+          <button onClick={onTutorial} className="rounded-lg border border-red-900/70 px-3 py-2 text-[13px] text-red-200 hover:bg-red-950/60">
+            {L('❓ Tutorial', '❓ Tutorial')}
+          </button>
+        )}
         <button onClick={() => setCuad(!cuad)} className={`rounded-lg border px-3 py-2 text-[13px] hover:bg-red-950/60 ${cuad ? 'border-red-500 text-red-100' : 'border-red-900/70 text-red-200'}`}>
           📓 {L('Cuaderno', 'Notebook')}
         </button>

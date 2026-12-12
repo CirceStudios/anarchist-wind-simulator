@@ -8,6 +8,7 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'fs';
 import { join } from 'path';
 import type { IncomingMessage, ServerResponse } from 'http';
 import type { Plugin } from 'vite';
+import { enRaras, limpiarCache } from './cache-util.ts';
 
 export interface PollyEnv {
   keyId?: string;
@@ -154,6 +155,15 @@ const ELEVEN: Record<Role, { id: string; speed?: number; stability?: number; sty
 };
 
 const CACHE_DIR = join(process.cwd(), '.voz-cache');
+const enVuelo = new Map<string, Promise<Buffer>>(); // dos clientes que piden la misma frase a la vez: se paga una vez
+const mantenerCache = enRaras(
+  () =>
+    limpiarCache(CACHE_DIR, {
+      maxBytes: (Number(process.env.AW_VOZ_CACHE_MB) || 300) * 1_048_576,
+      maxAgeMs: (Number(process.env.AW_VOZ_CACHE_DAYS) || 60) * 86_400_000,
+    }),
+  60_000,
+);
 
 const MAX_CHARS = 1500;
 
@@ -291,6 +301,14 @@ async function eleven(env: ElevenEnv, model: string, r: Role, clean: string, lan
   const id = env.voices?.[r]?.trim() || designed(r, lang) || v.id;
   const file = join(CACHE_DIR, `${sha256(`${id}|${model}|${tono ? `${v.speed}|${v.stability}|${v.style}` : `${base.speed}|${base.stability}|${base.style}`}|${clean}`)}.mp3`);
   if (existsSync(file)) return readFileSync(file);
+  const previa = enVuelo.get(file);
+  if (previa) return previa;
+  const p = elevenPide(env, id, model, v, clean, file);
+  enVuelo.set(file, p);
+  return p.finally(() => enVuelo.delete(file));
+}
+
+async function elevenPide(env: ElevenEnv, id: string, model: string, v: { stability: number; style: number; speed: number }, clean: string, file: string): Promise<Buffer> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 30_000);
   try {
@@ -309,6 +327,7 @@ async function eleven(env: ElevenEnv, model: string, r: Role, clean: string, lan
     try {
       mkdirSync(CACHE_DIR, { recursive: true });
       writeFileSync(file, audio);
+      mantenerCache();
     } catch {
       /* sin caché en disco: no pasa nada */
     }

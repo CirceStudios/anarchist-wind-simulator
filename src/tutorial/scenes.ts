@@ -717,8 +717,8 @@ function buildScenes(): Scene[] {
       targetId: 'en_sm_lancer',
     },
     say: L(
-      'Fase de Disparo. Los Havocs ven el tanque por el pasillo norte (una barricada no tapa la visión, solo da cobertura... que ellos ignoran). Cada disparo pasa por 3 tiradas: IMPACTAR, HERIR y la SALVACIÓN del rival. Mira los dados.',
-      'Shooting Phase. Havocs spot the tank down the north lane (barricades do not block sight, they only grant cover). Every shot goes through 3 rolls: HIT, WOUND, and the enemy SAVE. Watch the dice.',
+      'Fase de Disparo. Los Havocs tienen el tanque a la vista por el pasillo norte. Ojo: en 11ª una ruina o una barricada de por medio SÍ corta la línea de visión, así que buscar pasillos despejados es media batalla. Cada disparo pasa por 3 tiradas: IMPACTAR, HERIR y la SALVACIÓN del rival. Mira los dados.',
+      'Shooting Phase. Havocs have the tank in sight down the north lane. Careful: in 11th a ruin or a barricade in between DOES block line of sight, so finding clear lanes is half the battle. Every shot goes through 3 rolls: HIT, WOUND, and the enemy SAVE. Watch the dice.',
     ),
     after: (r) =>
       r.damage > 0

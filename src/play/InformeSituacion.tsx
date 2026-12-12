@@ -15,6 +15,7 @@ import { emp, techById } from './galaxia/empireo';
 import { dip, LEADER, RIVALS } from './galaxia/diplomacia';
 import { gu, legionPts } from './galaxia/guerra';
 import { st as llamaSt, llamaSystems } from './galaxia/llama';
+import SelloAnarquista from './SelloAnarquista';
 
 /** Todos los datos del informe (los mismos que lee DeepSeek para narrarlo). */
 export function situacion(g: GState) {
@@ -137,8 +138,9 @@ export default function InformeSituacion({ g, onClose }: { g: GState; onClose: (
   const list = (xs: string[], none: string) => (xs.length ? xs.map((x) => <div key={x}>· {x}</div>) : <div className="text-slate-500">{none}</div>);
   return (
     <div className="fixed inset-0 z-[170] flex items-center justify-center bg-black/75 p-3" onClick={onClose}>
-      <div className="flex max-h-[92vh] w-[min(980px,100%)] flex-col rounded-xl border border-red-700/60 bg-[#0D0607] text-slate-100 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center gap-3 border-b border-white/10 px-4 py-2">
+      <div className="relative flex max-h-[92vh] w-[min(980px,100%)] flex-col rounded-xl border border-red-700/60 bg-[#0D0607] text-slate-100 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <SelloAnarquista />
+        <div className="relative flex items-center gap-3 border-b border-white/10 px-4 py-2">
           <Foto dir="retratos" k="cogitadora" sign="☩" name={L('La Cogitadora', 'The Cogitator')} className="h-12 w-12" round />
           <div>
             <div className="font-display text-lg font-bold uppercase tracking-widest text-red-300">📋 {L('Informe de situación', 'Situation Report')}</div>
@@ -150,7 +152,7 @@ export default function InformeSituacion({ g, onClose }: { g: GState; onClose: (
             ✕
           </button>
         </div>
-        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3 text-[12px]">
+        <div className="relative min-h-0 flex-1 space-y-2 overflow-y-auto p-3 text-[12px]">
           <div className="rounded-lg border border-red-700/50 bg-red-950/20 p-3 text-[14px] italic leading-snug text-red-50">
             {busy
               ? L('La Cogitadora repasa los partes del sector…', 'The Cogitator reviews sector dispatches…')

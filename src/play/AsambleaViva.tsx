@@ -3,6 +3,8 @@
 // sigue en el registro de gobierno, que se abre desde aquí.
 import { useEffect, useRef, useState } from 'react';
 import { L, useLang } from '../i18n';
+import { MeetingScene } from './Intercom';
+import type { Meeting } from './galaxia/intercom';
 import Foto, { useFoto } from './Foto';
 import type { GState } from './galaxia/estado';
 import { pol } from './galaxia/politica';
@@ -23,16 +25,18 @@ function Retrato({ c, size }: { c: { retrato?: string; nombre: string }; size: s
   );
 }
 
-export default function AsambleaViva({ g, onClose, onRegistro }: { g: GState; onClose: () => void; onRegistro: () => void }) {
+export default function AsambleaViva({ g, onClose, onRegistro, meeting, answer }: { g: GState; onClose: () => void; onRegistro: () => void; meeting?: Meeting; answer?: string }) {
   useLang();
   const fondo = useFoto('estancias', 'asamblea-viva', [`${import.meta.env.BASE_URL}estancias/asamblea.jpg`]);
   const [txt, setTxt] = useState('');
   const [busy, setBusy] = useState(false);
   const [, bump] = useState(0);
   const end = useRef<HTMLDivElement>(null);
+  const vivo = useRef(true);
+  useEffect(() => () => void (vivo.current = false), []);
   const p = pol(g);
   const hoy = (cuento(g).asambleas ?? []).filter((x) => x.turn === g.turn);
-  const entrada = useRef(ysolda(g)).current;
+  const entrada = useRef(meeting ? '' : ysolda(g)).current;
   const a = p.assembly.last;
   const ilustres = escuelaSt(g).ciudadanos;
   const arenga = arengaPct(g);
@@ -45,6 +49,7 @@ export default function AsambleaViva({ g, onClose, onRegistro }: { g: GState; on
     setPensando(true);
     const t = await hablarCiudadano(g, cc.id, dicho.trim(), salaHoy(g)).finally(() => setPensando(false));
     setDicho('');
+    if (!vivo.current) return; // la sala ya se cerró: su voz no corta la de otra página
     hush();
     speak(t, 'becquer');
     bump((v) => v + 1);
@@ -67,8 +72,9 @@ export default function AsambleaViva({ g, onClose, onRegistro }: { g: GState; on
   const hablar = async () => {
     if (!txt.trim() || busy) return;
     setBusy(true);
-    const x = await hablarAsamblea(g, txt.trim()).finally(() => setBusy(false));
+    const x = await hablarAsamblea(g, txt.trim(), meeting ? { event: meeting.text, answer } : undefined).finally(() => setBusy(false));
     setTxt('');
+    if (!vivo.current) return;
     hush();
     speak(x.texto, 'becquer');
     bump((v) => v + 1);
@@ -109,7 +115,8 @@ export default function AsambleaViva({ g, onClose, onRegistro }: { g: GState; on
       </header>
       <div className="relative flex min-h-0 flex-1 gap-4 p-5">
         {/* lo que hay sobre la mesa */}
-        <aside className="w-[340px] shrink-0 space-y-3 overflow-y-auto">
+        <aside className="w-[min(340px,38%)] shrink-0 space-y-3 overflow-y-auto">
+          {meeting && <MeetingScene meeting={meeting} showText={false} />}
           <div className="rounded-xl border border-red-900/60 bg-black/75 p-3">
             <div className="mb-1 font-display text-[13px] font-bold uppercase tracking-widest text-red-300">⛓ {L('Exigencias de los sindicatos', 'Union demands')}</div>
             {p.synd.length === 0 && <div className="text-[13px] text-slate-500">{L('Hoy nadie exige nada. Hoy.', 'Nobody demands anything today. Today.')}</div>}

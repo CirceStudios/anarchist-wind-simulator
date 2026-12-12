@@ -552,7 +552,7 @@ export function rivalsTurn(g: GState, vis: Set<string>): string[] {
       const seen = !secret && ((!!a.target && vis.has(a.target)) || a.kind === 'investigar' || a.kind === 'embajada' || a.kind === 'guerra_ia' || (a.kind === 'paz' && text.startsWith('🕊')));
       s.log = [...s.log, { turn: g.turn, text, vis: seen }].slice(-30);
       if (seen && (a.kind === 'colonizar' || a.kind === 'astillero' || a.kind === 'aplastar' || text.startsWith('⚙'))) notes.push(`🏛 ${text}`);
-      if (a.kind === 'colonizar') log(g, 'imperio', text);
+      if (a.kind === 'colonizar' && seen) log(g, 'imperio', text); // sin observación, el diario no nombra lo que el mapa oculta
     }
   }
   // diplomacia entre imperios: humores, choques fronterizos y coaliciones
@@ -604,7 +604,7 @@ function moveFleets(g: GState, f: Rival, vis: Set<string>): string[] {
         g.garrison[t] = 1;
         if (vis.has(t)) g.known[t] = f as Fac;
         note(Lx(`🚩 La nave colonia de ${L} llega a ${gal.byId[t].name} y lo coloniza.`, `🚩 ${L}'s colony ship reaches ${gal.byId[t].name} and colonises it.`), vis.has(t));
-        log(g, 'imperio', `${L} coloniza ${gal.byId[t].name}.`);
+        if (vis.has(t)) log(g, 'imperio', `${L} coloniza ${gal.byId[t].name}.`);
       } else note(Lx(`La nave colonia de ${L} encuentra ${gal.byId[t].name} ocupado y se pierde en el vacío.`, `${L}'s colony ship finds ${gal.byId[t].name} occupied and is lost in the void.`), false);
       continue;
     }

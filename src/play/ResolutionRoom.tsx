@@ -1,7 +1,7 @@
 // Sala de Resolución: cada tirada (disparo, combate, carga, pactos...) se resuelve a pantalla completa.
 // Izquierda: quién ataca y con qué. Centro: la simulación arma por arma con los resultados en grande.
 // Derecha: quién recibe y cómo se defiende. Los números esperados salen de odds.ts (exactos, sin dados).
-import { isTyping } from '../utils/typing';
+import { isActivatingControl, isTyping } from '../utils/typing';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { WeaponAbility, WeaponProfile } from '../types/warhammer';
 import { Die, RollCtx, RollResult, WeaponTally } from '../tutorial/dice';
@@ -163,7 +163,7 @@ export default function ResolutionRoom({ g, step, nameOf, speed, onSpeed, onCont
     if (leaving) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== ' ' && e.key !== 'Enter' && e.key !== 'ArrowRight') return;
-      if (isTyping(e)) return;
+      if (isTyping(e) || isActivatingControl(e)) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       if (!done) setSi(stages.length - 1);

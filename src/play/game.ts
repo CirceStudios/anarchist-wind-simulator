@@ -8,7 +8,7 @@ import { DiceExpr, ObjectiveMarker, TerrainZone, UnitKeyword, UnitStats, WeaponP
 import { AttackMods, RollResult, TargetProfile, resolveRoll } from '../tutorial/dice';
 import { Pos, initialPlacements } from '../tutorial/scenes';
 import { applyStats, applyWeapon, chargeFx } from './vetFx';
-import { Battle, BattleConfig, battle, boon, FRIENDLY_TEMPLATES as FRIENDLY, setBattle } from './battle';
+import { Battle, BattleConfig, battle, boon, FRIENDLY_TEMPLATES as FRIENDLY, MESA_W, setBattle } from './battle';
 import { DEFAULT_MISSION, MissionState, recordDestroyed, recordHit, setupMissions } from './missions';
 import { emit } from './tap';
 import { ocBonus, smAttack } from './smStrats';
@@ -28,7 +28,9 @@ export const PHASE_NAME: Record<Phase, string> = {
   get COMBATE() { return L('Combate', 'Fight'); },
 };
 export const ROUNDS = 5;
-export const W = 60;
+/** Ancho de la mesa: 60", o 90" en Onslaught (vivo, lo fija setBattle). */
+export { MESA_W as W };
+const W_ = () => MESA_W;
 export const H = 44;
 /** Alcance de trabado (pulgadas): 2" en 11ª; las partidas antiguas siguen con 1". */
 export function engageRange(): number {
@@ -299,6 +301,17 @@ export function weaponsOf(u: Unit, type: 'RANGED' | 'MELEE', o: WeaponOpts = {})
 }
 
 let lordsActive = false;
+export function withGameContext<T>(run: () => T): T {
+  const previous = lordsActive;
+  const layouts = new Map(LAYOUT_CACHE);
+  LAYOUT_CACHE.clear();
+  try { return run(); }
+  finally {
+    lordsActive = previous;
+    LAYOUT_CACHE.clear();
+    for (const [key, layout] of layouts) LAYOUT_CACHE.set(key, layout);
+  }
+}
 /** Lords of War: +3 ataques a las armas del señor de la guerra (no vehículos). */
 export function setLordsOfWar(on: boolean) {
   lordsActive = on;
@@ -321,6 +334,7 @@ export function targetOf(g: Game, id: string, precision = false): TargetProfile 
     toughness: s.toughness,
     save: s.save,
     invuln: s.invuln,
+    fnp: s.fnp,
     woundsPerModel: s.woundsPerModel,
     models: toLeader ? 1 : hasLeader(u) ? bodyguards(u) : u.alive,
     currentWounds: toLeader ? u.leaderWounds : u.wounds,
@@ -639,6 +653,14 @@ const onCover = (c: Circle, P: Pos[]) => inside(P, c) || P.some((a, i) => segDis
 const blockers = () => (battle().cfg.coverLOS ? terrain() : terrain().filter((x) => x.t.losBlocked));
 const lineClear = (m: Circle, n: Circle, P: Pos[]) => (battle().cfg.coverLOS ? onCover(m, P) || onCover(n, P) : inside(P, m) || inside(P, n)) || !segHitsPoly(m, n, P);
 
+/** 👁 Piezas de terreno en las que la unidad tiene alguna peana (encima o tocándola): desde ellas se asoma y la pieza
+ *  no le tapa la visión, ni a ella ni a quien la mire (capa «Visión» del tablero). */
+export function piezasDeAsomo(g: Game, id: string): TerrainPoly[] {
+  const ms = squadModels(g, id);
+  const on = battle().cfg.coverLOS ? onCover : (c: Circle, P: Pos[]) => inside(P, c);
+  return blockers().filter(({ P }) => ms.some((m) => on(m, P)));
+}
+
 /** Línea de visión de un punto a otro (para las capas didácticas del tablero y la IA). */
 export function pointSees(a: Pos, b: Pos): boolean {
   const m = { ...a, r: 0 };
@@ -687,7 +709,9 @@ export function updateControl(g: Game) {
     const oc: Record<Side, number> = { P: 0, E: 0 };
     for (const u of Object.values(g.units)) {
       if (!onTable(u)) continue;
-      const n = unitModels(u).filter((m) => Math.hypot(m.x - o.x, m.y - o.y) - m.r <= o.radiusInches).length;
+      const touching = unitModels(u).filter((m) => Math.hypot(m.x - o.x, m.y - o.y) - m.r <= o.radiusInches).length;
+      // una peana oval se dibuja con varios círculos pero es una sola miniatura: cuenta una vez
+      const n = battle().infos[u.id]?.ovalMm ? Math.min(1, touching) : touching;
       oc[u.side] += n * (enemyOrFriendStats(u).oc + ocBonus(g, u.id));
     }
     if (!g.cfg.stickyCultists) {
@@ -721,7 +745,8 @@ export const isEngaged = (g: Game, id: string) => engagedWith(g, id).length > 0;
 export const bigGuns = (g: Game, id: string) => !!battle().cfg.bigGuns && isVehicle(id);
 
 export function inZone(p: Pos, side: Side): boolean {
-  return isPositionInDeploymentZone(p, side === 'P' ? 'FRIENDLY' : 'ENEMY', battle().cfg.map);
+  // en la mesa de 90" de Onslaught las zonas se estiran a lo largo: se comprueba en la mesa de 60" equivalente
+  return isPositionInDeploymentZone(W_() === 60 ? p : { x: (p.x * 60) / W_(), y: p.y }, side === 'P' ? 'FRIENDLY' : 'ENEMY', battle().cfg.map);
 }
 
 /** Comprueba si una escuadra puede acabar en `dest`. Devuelve el motivo si no puede. */
@@ -735,7 +760,7 @@ export function checkDestination(g: Game, id: string, dest: Pos, max: number, mo
   }
   const lay = battle().cfg.freeForm ? layoutFor(g, id, dest, layoutOptsFor(head, mode)) : null;
   const ms = lay ? layoutCircles(lay) : squadModels(g, id, dest);
-  if (ms.some((m) => m.x - m.r < 0 || m.y - m.r < 0 || m.x + m.r > W || m.y + m.r > H)) return L('Te sales de la mesa.', 'Off the battlefield edge.');
+  if (ms.some((m) => m.x - m.r < 0 || m.y - m.r < 0 || m.x + m.r > MESA_W || m.y + m.r > H)) return L('Te sales de la mesa.', 'Off the battlefield edge.');
   if (battle().cfg.freeForm && ms.some(hitsWall)) return L('Ninguna miniatura puede quedarse encima de un muro (las líneas amarillas de cobertura alta).', 'No model can end on top of a wall (the yellow tall-cover lines).');
   if (mode === 'deploy') {
     const pts = ms.flatMap((m) => [m, { x: m.x - m.r, y: m.y }, { x: m.x + m.r, y: m.y }, { x: m.x, y: m.y - m.r }, { x: m.x, y: m.y + m.r }]);
@@ -743,7 +768,7 @@ export function checkDestination(g: Game, id: string, dest: Pos, max: number, mo
   }
   if (mode === 'edge') {
     const pts = ms.flatMap((m) => [m, { x: m.x - m.r, y: m.y }, { x: m.x + m.r, y: m.y }, { x: m.x, y: m.y - m.r }, { x: m.x, y: m.y + m.r }]);
-    if (!pts.every((p) => Math.min(p.x, p.y, W - p.x, H - p.y) <= 6)) return L('Desde la Reserva Estratégica se entra ENTERA a 6" o menos de un borde de la mesa.', 'From Strategic Reserves you must set up WHOLLY within 6" of a battlefield edge.');
+    if (!pts.every((p) => Math.min(p.x, p.y, MESA_W - p.x, H - p.y) <= 6)) return L('Desde la Reserva Estratégica se entra ENTERA a 6" o menos de un borde de la mesa.', 'From Strategic Reserves you must set up WHOLLY within 6" of a battlefield edge.');
     if (pts.some((p) => inZone(p, other(head.side)))) return L('No puedes entrar dentro de la zona de despliegue rival.', 'Cannot set up inside the enemy deployment zone.');
   }
   const mine = new Set(members(g, id).map((m) => m.id));
@@ -914,7 +939,7 @@ function computeLayout(g: Game, id: string, dest: Pos, o: LayoutOpts): LayoutPar
   const zoneOk = (c: Circle) => !o.zone || [c, { x: c.x - c.r, y: c.y }, { x: c.x + c.r, y: c.y }, { x: c.x, y: c.y - c.r }, { x: c.x, y: c.y + c.r }].every((q) => inZone(q, o.zone!));
   const original = squadModels(g, id);
   const legal = (c: Circle, placed: Circle[]) => {
-    if (c.x - c.r < 0 || c.y - c.r < 0 || c.x + c.r > W || c.y + c.r > H) return false;
+    if (c.x - c.r < 0 || c.y - c.r < 0 || c.x + c.r > MESA_W || c.y + c.r > H) return false;
     if (hitsWall(c) || !zoneOk(c)) return false;
     if (hardP.some(({ P }) => circleHitsPoly(c, P))) return false;
     for (const q of placed) if (Math.hypot(c.x - q.x, c.y - q.y) < c.r + q.r + 0.05) return false;
@@ -936,7 +961,7 @@ function computeLayout(g: Game, id: string, dest: Pos, o: LayoutOpts): LayoutPar
   }
   // 2) colocar una a una
   const foes = others.filter((u) => u.side !== side);
-  const aim = o.target ? centerOf(g, o.target) : foes.length ? foes.map((u) => ({ u, d: Math.hypot(u.x - dest.x, u.y - dest.y) })).sort((a, b) => a.d - b.d)[0].u : { x: W / 2, y: H / 2 };
+  const aim = o.target ? centerOf(g, o.target) : foes.length ? foes.map((u) => ({ u, d: Math.hypot(u.x - dest.x, u.y - dest.y) })).sort((a, b) => a.d - b.d)[0].u : { x: MESA_W / 2, y: H / 2 };
   let fx = aim.x - dest.x;
   let fy = aim.y - dest.y;
   const fl = Math.hypot(fx, fy) || 1;
@@ -1152,7 +1177,7 @@ function stepModels(g: Game, id: string, o: StepOpts): number {
   const all = () => models.flatMap((m) => m.cs);
   const fits = (cs: Circle[], self: number) =>
     cs.every((c) => {
-      if (c.x - c.r < 0 || c.y - c.r < 0 || c.x + c.r > W || c.y + c.r > H) return false;
+      if (c.x - c.r < 0 || c.y - c.r < 0 || c.x + c.r > MESA_W || c.y + c.r > H) return false;
       if (hitsWall(c) || hardP.some(({ P }) => circleHitsPoly(c, P))) return false;
       for (const [j, m] of models.entries()) if (j !== self) for (const q of m.cs) if (Math.hypot(c.x - q.x, c.y - q.y) < c.r + q.r + 0.03) return false;
       for (const f of foreign) {
@@ -1289,8 +1314,8 @@ export function autoDeploy(g: Game, side: Side) {
   // primero lo grande, que es lo que menos cabe
   heads.sort((a, b) => (battle().infos[b.id].ovalMm ? 1 : 0) - (battle().infos[a.id].ovalMm ? 1 : 0) || b.max - a.max);
   const cands: Pos[] = [];
-  for (let x = 2; x <= W - 2; x += 1.5) for (let y = 2; y <= H - 2; y += 1.5) if (inZone({ x, y }, side)) cands.push({ x, y });
-  const front = (p: Pos) => Math.hypot(p.x - 30, p.y - 22);
+  for (let x = 2; x <= MESA_W - 2; x += 1.5) for (let y = 2; y <= H - 2; y += 1.5) if (inZone({ x, y }, side)) cands.push({ x, y });
+  const front = (p: Pos) => Math.hypot(p.x - MESA_W / 2, p.y - 22);
   cands.sort((a, b) => front(a) - front(b));
   const placed = new Set<string>();
   for (const u of heads) {
@@ -1401,7 +1426,7 @@ export function contactSpot(g: Game, id: string, target: string, maxMove = Infin
   if (battle().cfg.chargeWrap && edge(squadModels(g, id, best), T) > engageRange()) {
     const R0 = Math.hypot(start.x - tc.x, start.y - tc.y);
     const a0 = Math.atan2(start.y - tc.y, start.x - tc.x);
-    const inBoard = (p: Pos) => squadModels(g, id, p).every((c) => c.x - c.r >= 0 && c.x + c.r <= W && c.y - c.r >= 0 && c.y + c.r <= H);
+    const inBoard = (p: Pos) => squadModels(g, id, p).every((c) => c.x - c.r >= 0 && c.x + c.r <= MESA_W && c.y - c.r >= 0 && c.y + c.r <= H);
     let pick: Pos | null = null;
     let pickD = Infinity;
     for (let k = 1; k <= 36; k++) {

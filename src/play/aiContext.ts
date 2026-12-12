@@ -3,7 +3,7 @@
 // objetivos asegurados, estratagemas activas, cuándo puntúa cada cosa… Aquí está todo en un solo sitio.
 // Solo lee la partida: no tira dados ni cambia nada (las partidas guardadas se repiten igual).
 import { DOCTRINE_NAME, DOCTRINE_TEXT, detachmentDoc } from '../data/codex11';
-import { battle } from './battle';
+import { battle, MESA_W } from './battle';
 import { Game, other, Side, squads, unitName } from './game';
 import * as Mi from './missions';
 import { L } from '../i18n';
@@ -94,6 +94,7 @@ function scored(g: Game, side: Side) {
 /** El bloque común: se añade al estado de cada decisión de DeepSeek. */
 export function sharedState(g: Game, side: Side) {
   return {
+    ...(MESA_W !== 60 ? { mesa: L(`ONSLAUGHT: mesa de ${MESA_W}"×44" (x de 0 a ${MESA_W}), no de 60"; las coordenadas del estado ya están en esa mesa`, `ONSLAUGHT: ${MESA_W}"×44" table (x 0 to ${MESA_W}), not 60"; state coordinates already use it`) } : {}),
     orientacion: ORIENTACION,
     vision: battle().cfg.coverLOS ? VISION_COBERTURAS : undefined,
     ejercitos: armies(g, side),

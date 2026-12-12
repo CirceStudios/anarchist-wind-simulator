@@ -47,6 +47,7 @@ import {
 import { fl, shipCount, type ShipCls } from './flotas';
 import { network, instOf, warpSpot } from './economia';
 import { getLang, L } from '../../i18n';
+import { completeMilestone, researchMilestone } from './hitosCirce';
 
 type Bag = Partial<Record<GRes, number>>;
 export type Branch = Rama;
@@ -352,7 +353,7 @@ export function researchNow(g: GState) {
   const inc = researchSources(g).total;
   const prog = e.prog ?? 0;
   const minLeft = Math.max(0, (e.since ?? g.turn) + t.coste.turnos - g.turn);
-  return { tech: t, prog, cost, inc, minLeft, eta: inc ? Math.max(1, minLeft, Math.ceil((cost - prog) / inc)) : null };
+  return { tech: t, prog, cost, inc, minLeft, eta: inc > 0 || prog >= cost ? Math.max(1, minLeft, inc > 0 ? Math.ceil((cost - prog) / inc) : 0) : null };
 }
 /** ¿Hay alguna investigación disponible para elegir? */
 export const researchOptions = (g: GState) => [...allTechs(g), ...effNext(g)].filter((t) => !researchBlock(g, t.id));
@@ -375,6 +376,7 @@ export function empireoTurn(g: GState): string[] {
     if (e.prog >= cost && g.turn + 1 >= (e.since ?? 0) + goal.coste.turnos) {
       e.research += e.prog - cost;
       e.techs.push(goal.id);
+      completeMilestone(g, researchMilestone(goal.id));
       e.goal = undefined;
       e.prog = 0;
       const use = goal.usos.filter((u) => u.tipo !== 'regla');

@@ -3,14 +3,16 @@
 import { useEffect, useState } from 'react';
 import { L, setLang, useLang } from '../i18n';
 import { BANNER_ART } from './ResolutionRoom';
-import { activateCrusade, deleteCrusade, listCrusades, newCrusade, type SlotMeta } from './templo';
+import { activateCrusade, deleteCrusade, flushTemple, listCrusades, loadTemple, newCrusade, templeAvailable, type SlotMeta } from './templo';
+import TempleSaveNotice from './TempleSaveNotice';
 
 function Slots({ onOpen, onClose }: { onOpen: () => void; onClose: () => void }) {
   const lang = useLang();
   const [list, setList] = useState<SlotMeta[] | null>(null);
+  const [unavailable, setUnavailable] = useState(false);
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState('');
-  const refresh = () => void listCrusades().then(setList);
+  const refresh = () => void listCrusades().then((data) => { setList(data); setUnavailable(false); }, () => { setList(null); setUnavailable(true); });
   useEffect(refresh, []);
   const act = async (f: () => Promise<boolean>, open = true) => {
     if (busy) return;
@@ -20,15 +22,17 @@ function Slots({ onOpen, onClose }: { onOpen: () => void; onClose: () => void })
     else refresh();
   };
   return (
-    <div className="fixed inset-0 z-[140] flex items-center justify-center bg-black/80 p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-[140] flex items-center justify-center bg-black/80 p-4" onClick={() => !busy && onClose()}>
       <div className="w-full max-w-xl rounded-2xl border border-amber-700/50 bg-[#140A0B] p-5 text-slate-100 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="mb-3 flex items-center">
           <div className="font-display text-xl font-bold uppercase tracking-wider text-amber-300">{L('📂 Cruzadas guardadas', '📂 Saved Crusades')}</div>
-          <button onClick={onClose} className="ml-auto text-slate-400 hover:text-white">
+          <button disabled={busy} onClick={onClose} aria-label={L('Cerrar', 'Close')} title={busy ? L('Espera: se está abriendo la cruzada', 'Wait: the crusade is opening') : undefined} className="ml-auto text-slate-400 hover:text-white disabled:opacity-30">
             ✕
           </button>
         </div>
-        {!list ? (
+        {unavailable ? (
+          <button className="text-sm text-amber-300 underline" onClick={refresh}>{L('No se pudo leer la lista. Reintentar', 'Could not load the list. Retry')}</button>
+        ) : !list ? (
           <div className="text-sm text-slate-400">{L('Leyendo los archivos de la flota…', 'Reading fleet archives…')}</div>
         ) : (
           <div className="max-h-[50vh] space-y-1.5 overflow-y-auto">
@@ -43,13 +47,14 @@ function Slots({ onOpen, onClose }: { onOpen: () => void; onClose: () => void })
                     {s.started ? L(`Turno ${s.turn} · ${s.worlds} mundos`, `Turn ${s.turn} · ${s.worlds} worlds`) : L('Sin empezar', 'Not started')}
                     {s.ended === 'victoria' ? L(' · ⚑ victoria', ' · ⚑ victory') : s.ended === 'derrota' ? L(' · ☠ pereció', ' · ☠ perished') : ''}
                     {s.updated ? ` · ${new Date(s.updated).toLocaleString(lang === 'es' ? 'es-ES' : 'en-US', { dateStyle: 'short', timeStyle: 'short' })}` : ''}
+                    {s.issue === 'corrupt' ? L(' · guardado dañado', ' · damaged save') : s.issue === 'recovered' ? L(' · copia recuperable', ' · recoverable backup') : ''}
                   </div>
                 </div>
-                <button disabled={busy} onClick={() => void act(() => activateCrusade(s.id))} className="rounded-lg bg-red-700 px-3 py-1 text-sm font-bold hover:bg-red-600 disabled:opacity-40">
+                <button disabled={busy || s.issue === 'corrupt'} onClick={() => void act(() => activateCrusade(s.id))} className="rounded-lg bg-red-700 px-3 py-1 text-sm font-bold hover:bg-red-600 disabled:opacity-40">
                   {L('Cargar', 'Load')}
                 </button>
                 <button
-                  disabled={busy}
+                  disabled={busy || (!s.active && list.some((item) => item.active && item.issue === 'corrupt'))}
                   onClick={() => confirm(L(`¿Borrar «${s.name}» para siempre?`, `Delete "${s.name}" permanently?`)) && void act(() => deleteCrusade(s.id), false)}
                   className="rounded-lg border border-red-900/60 px-2 py-1 text-[13px] text-red-300 hover:bg-red-950/60"
                   title={L('Borrar esta cruzada', 'Delete this crusade')}
@@ -101,29 +106,38 @@ export default function Inicio({ onSkirmish, onCrusade, onTutorial, canResume, o
   const lang = useLang();
   const [slots, setSlots] = useState(false);
   const [list, setList] = useState<SlotMeta[] | null>(null);
+  const [listError, setListError] = useState(false);
+  const [local, setLocal] = useState(false);
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [bye, setBye] = useState(false);
-  useEffect(() => void listCrusades().then(setList), []);
+  const refresh = () => void listCrusades().then((data) => { setList(data); setListError(false); }, async () => {
+    setList(null);
+    setLocal(!!(await loadTemple()).crusade && templeAvailable());
+    setListError(true);
+  });
+  useEffect(refresh, []);
   // la cruzada en marcha: la activa si ya empezó; si no, la última guardada sin terminar
   const going = list?.find((x) => x.active && x.started && !x.ended) ?? list?.find((x) => x.started && !x.ended);
-  const blank = list?.find((x) => x.active && !x.started); // una ranura creada pero sin empezar: se reutiliza
+  const blank = list?.find((x) => x.active && !x.started && x.issue !== 'corrupt'); // una ranura creada pero sin empezar: se reutiliza
   const start = async () => {
     if (busy) return;
     setBusy(true);
-    const ok = blank ? true : await newCrusade(name);
+    const ok = blank ? await activateCrusade(blank.id) : await newCrusade(name);
     setBusy(false);
     if (ok) onCrusade();
   };
   const resume = async () => {
-    if (!going || busy) return;
+    if ((!going && !local) || busy) return;
     setBusy(true);
-    const ok = going.active ? true : await activateCrusade(going.id);
+    const ok = going ? (going.active ? ((await loadTemple(true)).slot ?? 'principal') === going.id && templeAvailable() : await activateCrusade(going.id)) : templeAvailable();
     setBusy(false);
     if (ok) onCrusade();
+    else refresh();
   };
-  const quit = () => {
+  const quit = async () => {
+    if (!(await flushTemple())) return;
     window.close(); // solo funciona si el navegador lo permite; si no, despedida
     setTimeout(() => setBye(true), 250);
   };
@@ -167,7 +181,8 @@ export default function Inicio({ onSkirmish, onCrusade, onTutorial, canResume, o
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-black text-center text-slate-300">
         {langTab}
         <div className="font-display text-3xl font-bold uppercase tracking-widest text-red-400">{L('Hasta la próxima, Majestad', 'Until next time, Your Majesty')}</div>
-        <div className="text-sm text-slate-500">{L('Todo queda guardado. Ya puedes cerrar esta pestaña.', 'Everything is saved. You may close this tab now.')}</div>
+        <TempleSaveNotice />
+        <div className="text-sm text-slate-500">{L('Ya puedes cerrar esta pestaña.', 'You may close this tab now.')}</div>
         <button onClick={() => setBye(false)} className="rounded-lg border border-white/15 px-4 py-1.5 text-sm hover:bg-white/10">
           {L('← Volver al menú', '← Back to menu')}
         </button>
@@ -178,6 +193,7 @@ export default function Inicio({ onSkirmish, onCrusade, onTutorial, canResume, o
       <img src={BANNER_ART} alt="" className="absolute inset-0 h-full w-full object-cover object-[50%_35%] opacity-40" />
       <div className="absolute inset-0 bg-gradient-to-t from-[#100607] via-[#100607]/60 to-transparent" />
       {langTab}
+      <TempleSaveNotice />
       <div className="relative w-full max-w-md space-y-3 px-4">
         <div className="mb-6 text-center drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
           <div className="font-display text-sm font-bold uppercase tracking-[0.4em] text-slate-300">Warhammer 40.000</div>
@@ -208,27 +224,30 @@ export default function Inicio({ onSkirmish, onCrusade, onTutorial, canResume, o
               <button disabled={busy} onClick={() => void start()} className="flex-1 rounded-lg bg-red-700 px-4 py-1.5 font-bold hover:bg-red-600 disabled:opacity-40">
                 {busy ? L('Forjando la galaxia…', 'Forging the galaxy…') : L('Empezar', 'Start')}
               </button>
-              <button onClick={() => setNaming(false)} className="rounded-lg border border-white/15 px-3 text-sm text-slate-300 hover:bg-white/10">
+              <button disabled={busy} onClick={() => setNaming(false)} title={busy ? L('Ya no se puede cancelar: la galaxia se está forjando', 'Can’t cancel now: the galaxy is being forged') : undefined} className="rounded-lg border border-white/15 px-3 text-sm text-slate-300 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-30">
                 {L('Cancelar', 'Cancel')}
               </button>
             </div>
           </div>
         )}
         <button
-          disabled={!going || busy}
+          disabled={(!going && !(listError && local)) || busy}
           onClick={() => void resume()}
           className={`${big} border-amber-500/50 bg-amber-950/70 hover:bg-amber-900/80`}
           title={going ? '' : L('No hay ninguna cruzada en marcha', 'No crusade in progress')}
         >
           <div className="text-xl font-bold text-amber-200">{L('🌌 Continuar Cruzada', '🌌 Continue Crusade')}</div>
           <div className={sub}>
-            {!list
+            {listError
+              ? local ? L('Abrir la copia de este navegador', 'Open this browser copy') : L('No se pudo leer la lista de cruzadas', 'Could not load the list of crusades')
+              : !list
               ? L('Leyendo los archivos de la flota…', 'Reading fleet archives…')
               : going
                 ? L(`${going.name} · turno ${going.turn} · ${going.worlds} mundos`, `${going.name} · turn ${going.turn} · ${going.worlds} worlds`)
                 : L('Ninguna cruzada en marcha', 'No crusade in progress')}
           </div>
         </button>
+        {listError && <button className="text-sm text-amber-300 underline" onClick={refresh}>{L('Reintentar lista de cruzadas', 'Retry list of crusades')}</button>}
         <button onClick={onSkirmish} className={`${big} border-white/20 bg-black/60 hover:bg-white/10`}>
           <div className="text-xl font-bold text-slate-100">{L('⚔ Escaramuza', '⚔ Skirmish')}</div>
           <div className={sub}>{L('Una batalla suelta contra el ejército que elijas.', 'A standalone battle against the army of your choice.')}</div>
@@ -239,7 +258,7 @@ export default function Inicio({ onSkirmish, onCrusade, onTutorial, canResume, o
             <div className={sub}>{L('Aprende Warhammer 40.000 y The Anarchist Wind sobre la partida real con DeepSeek y voces.', 'Learn Warhammer 40,000 and The Anarchist Wind on the live board with DeepSeek and voices.')}</div>
           </button>
         )}
-        <button onClick={quit} className={`${big} border-white/10 bg-black/40 py-3 hover:bg-white/5`}>
+        <button onClick={() => void quit()} className={`${big} border-white/10 bg-black/40 py-3 hover:bg-white/5`}>
           <div className="text-base font-bold text-slate-400">{L('⏻ Salir del juego', '⏻ Exit Game')}</div>
         </button>
         {((list?.length ?? 0) > 0 || canResume) && (
@@ -259,7 +278,7 @@ export default function Inicio({ onSkirmish, onCrusade, onTutorial, canResume, o
       </div>
       {slots && (
         <Slots
-          onClose={() => (setSlots(false), void listCrusades().then(setList))}
+          onClose={() => (setSlots(false), refresh())}
           onOpen={() => {
             setSlots(false);
             onCrusade();

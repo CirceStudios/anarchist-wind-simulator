@@ -6,3 +6,10 @@ export function isTyping(e: KeyboardEvent): boolean {
   const tag = t.tagName;
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || t.isContentEditable;
 }
+
+/** Enter o Espacio sobre un botón o enlace enfocado: es su clic nativo y ningún atajo global debe quitárselo. */
+export function isActivatingControl(e: KeyboardEvent): boolean {
+  if (e.key !== 'Enter' && e.key !== ' ') return false;
+  const t = e.target as HTMLElement | null;
+  return !!t?.closest?.('button, a[href], summary, [role="button"]');
+}

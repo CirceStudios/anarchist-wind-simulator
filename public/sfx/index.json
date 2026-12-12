@@ -1,44 +1,199 @@
 {
- "abordaje": 2,
- "alarma": 2,
- "arma_maldita": 3,
- "autocanon": 3,
- "bolter": 4,
- "bolter_pesado": 3,
- "cazas": 2,
- "chaincannon": 2,
- "choque": 2,
- "combi_bolter": 3,
- "escudo_abajo": 2,
- "escudo_arriba": 2,
- "espada_sierra": 4,
- "explosion": 4,
- "explosion_nave": 3,
- "grito_carga": 5,
- "grito_carga_humano": 3,
- "grito_muerte": 4,
- "grito_orko": 3,
- "grito_xenos": 2,
- "impacto_casco": 4,
- "impacto_escudo": 4,
- "lancha": 2,
- "lanza_naval": 3,
- "lanzagranadas": 3,
- "lanzallamas": 3,
- "lascannon": 2,
- "macrocanon": 4,
- "melta": 2,
- "misil": 3,
- "motor_capital": 1,
- "motor_enemigo": 1,
- "pasos_blindados": 2,
- "pistola": 3,
- "plasma": 3,
- "puente": 1,
- "puno": 3,
- "radar": 1,
- "rebote": 3,
- "riel_naval": 2,
- "torpedo": 3,
- "torpedo_derribado": 2
+ "abordaje": [
+  1,
+  2
+ ],
+ "alarma": [
+  1,
+  2
+ ],
+ "arma_maldita": [
+  1,
+  2,
+  3
+ ],
+ "autocanon": [
+  1,
+  2,
+  3
+ ],
+ "bolter": [
+  1,
+  2,
+  3,
+  4
+ ],
+ "bolter_pesado": [
+  1,
+  2,
+  3
+ ],
+ "cazas": [
+  1,
+  2
+ ],
+ "chaincannon": [
+  1,
+  2
+ ],
+ "choque": [
+  1,
+  2
+ ],
+ "combi_bolter": [
+  1,
+  2,
+  3
+ ],
+ "escudo_abajo": [
+  1,
+  2
+ ],
+ "escudo_arriba": [
+  1,
+  2
+ ],
+ "espada_sierra": [
+  1,
+  2,
+  3,
+  4
+ ],
+ "explosion": [
+  1,
+  2,
+  3,
+  4
+ ],
+ "explosion_nave": [
+  1,
+  2,
+  3
+ ],
+ "grito_carga": [
+  1,
+  2,
+  3,
+  4,
+  5
+ ],
+ "grito_carga_humano": [
+  1,
+  2,
+  3
+ ],
+ "grito_muerte": [
+  1,
+  2,
+  3,
+  4
+ ],
+ "grito_orko": [
+  1,
+  2,
+  3
+ ],
+ "grito_xenos": [
+  1,
+  2
+ ],
+ "impacto_casco": [
+  1,
+  2,
+  3,
+  4
+ ],
+ "impacto_escudo": [
+  1,
+  2,
+  3,
+  4
+ ],
+ "lancha": [
+  1,
+  2
+ ],
+ "lanza_naval": [
+  1,
+  2,
+  3
+ ],
+ "lanzagranadas": [
+  1,
+  2,
+  3
+ ],
+ "lanzallamas": [
+  1,
+  2,
+  3
+ ],
+ "lascannon": [
+  1,
+  2
+ ],
+ "macrocanon": [
+  1,
+  2,
+  3,
+  4
+ ],
+ "melta": [
+  1,
+  2
+ ],
+ "misil": [
+  1,
+  2,
+  3
+ ],
+ "motor_capital": [
+  1
+ ],
+ "motor_enemigo": [
+  1
+ ],
+ "pasos_blindados": [
+  1,
+  2
+ ],
+ "pistola": [
+  1,
+  2,
+  3
+ ],
+ "plasma": [
+  1,
+  2,
+  3
+ ],
+ "puente": [
+  1
+ ],
+ "puno": [
+  1,
+  2,
+  3
+ ],
+ "radar": [
+  1
+ ],
+ "rebote": [
+  1,
+  2,
+  3
+ ],
+ "riel_naval": [
+  1,
+  2
+ ],
+ "torpedo": [
+  1,
+  2,
+  3
+ ],
+ "torpedo_derribado": [
+  1,
+  2
+ ]
 }

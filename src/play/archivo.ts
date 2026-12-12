@@ -6,13 +6,16 @@
 //   se comparan (exactas, sinónimos y parecidas) y se devuelve un informe recortado para su autovaloración.
 // Se guarda en el servidor local (data/archivo.json); si no hay servidor, en el navegador.
 import { L } from '../i18n';
-import { battle } from './battle';
+import { battle, withBattleContext } from './battle';
 import { awHeaders, reloadIfStale } from './reset';
 import type { Game, Side } from './game';
-import { isVehicle, PHASE_NAME, squads, terrainPolys, unitName } from './game';
+import { isVehicle, PHASE_NAME, squads, terrainPolys, unitName, withGameContext } from './game';
+import { withFlowContext } from './flow';
 import * as Mi from './missions';
 import { Session, type SavedGame } from './session';
 import { tap, type TapEvent } from './tap';
+import { archiveVisibility, hiddenKeysOf, visibilityKey, type Visibility } from './archivePrefs';
+import { saveDeadline } from './crusadeSave';
 
 export type Player = 'cadete' | 'circe' | 'cogitador';
 export const PLAYER_NAME: Record<Player, string> = {
@@ -167,6 +170,7 @@ export interface Archive {
   thoughts: Thought[];
   interest: Partial<Record<Player, string[]>>;
   hiddenKeys: string[];
+  visibility?: Visibility;
   ingested: string[];
   deleted?: string[]; // entradas borradas (para que otra pestaña no las resucite)
   epoch?: string; // cambia al borrar el archivo entero
@@ -185,70 +189,144 @@ const LOCAL = 'aw-archivo';
 const listeners = new Set<() => void>();
 export const onArchive = (f: () => void) => (listeners.add(f), () => void listeners.delete(f));
 const changed = () => listeners.forEach((f) => f());
+type ArchiveSync = 'pending' | 'offline' | 'conflict' | 'storage' | null;
+let sync: ArchiveSync = null;
+export const archiveSync = () => sync;
+let resetFrom: string | undefined;
+let dirty = false;
+let inflight = Promise.resolve();
+const setSync = (value: ArchiveSync) => { sync = value; changed(); };
+const normalized = (j: Archive): Archive => {
+  const visibility = archiveVisibility(j.hiddenKeys, j.visibility);
+  return { ...empty(), ...j, visibility, hiddenKeys: hiddenKeysOf(visibility) };
+};
 
 export function loadArchive(): Promise<Archive> {
   if (!ready)
-    ready = fetch('/api/archivo')
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('sin servidor'))))
-      .then((j: Archive | null) => j)
-      .catch(() => {
-        try {
-          return JSON.parse(localStorage.getItem(LOCAL) ?? 'null') as Archive | null;
-        } catch {
-          return null;
+    ready = (async () => {
+      try {
+        const local = JSON.parse(localStorage.getItem(LOCAL) ?? 'null');
+        if (local?.pending?.v === 1) {
+          db = normalized(local.pending);
+          dirty = true;
+          resetFrom = local.resetFrom;
+          await flushArchive();
+          return db;
         }
-      })
-      .then((j) => {
-        db = j && j.v === 1 ? { ...empty(), ...j } : empty();
-        if (!db.migrated) migrateOld();
+        if (local?.v === 1) {
+          db = normalized(local);
+          dirty = true;
+          await flushArchive();
+          return db;
+        }
+        if (local?.confirmed?.v === 1) db = normalized(local.confirmed);
+      } catch (error) {
+        console.warn('[archivo] browser storage:', error);
+      }
+      const mine = rev;
+      try {
+        const r = await fetch('/api/archivo', { cache: 'no-store', signal: saveDeadline() });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const j: Archive | null = await r.json();
+        if (j !== null && j?.v !== 1) throw new Error('Invalid archive response');
+        if (rev !== mine) return db;
+        db = j ? normalized(j) : empty();
+        setSync(storePending() ? null : 'storage');
+      } catch (error) {
+        console.warn('[archivo] load:', error);
+        setSync('offline');
+      }
+      if (!db.migrated) {
+        migrateOld();
         changed();
-        return db;
-      });
+      }
+      return db;
+    })();
   return ready;
 }
 export const archive = () => db;
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 let rev = 0;
-let resetNext = false;
-/** El servidor fusiona lo de todas las pestañas y devuelve el resultado: si no hemos cambiado nada mientras, lo adoptamos. */
 function adopt(j: Archive) {
   const before = new Set(db.games.map((g) => g.id));
-  db = { ...empty(), ...j };
+  db = normalized(j);
   if (db.games.some((g) => !before.has(g.id))) for (const p of ['cadete', 'circe', 'cogitador'] as Player[]) if (db.games.some((g) => g.who.P === p || g.who.E === p)) refreshLocal(p);
   changed();
 }
+function storePending() {
+  try {
+    if (dirty) localStorage.setItem(LOCAL, JSON.stringify({ pending: db, resetFrom }));
+    else localStorage.setItem(LOCAL, JSON.stringify({ confirmed: db }));
+    return true;
+  } catch (error) {
+    console.warn('[archivo] browser storage:', error);
+    return false;
+  }
+}
+async function putArchive() {
+  if (!dirty || sync === 'conflict') return;
+  const mine = rev;
+  const epoch = db.epoch;
+  try {
+    const r = await fetch('/api/archivo', { method: 'PUT', headers: awHeaders(), body: JSON.stringify({ ...db, resetFrom }), signal: saveDeadline() });
+    if (r.status === 409) {
+      if (!(await reloadIfStale())) setSync('conflict');
+      return;
+    }
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const j: Archive = await r.json();
+    if (j?.v !== 1 || j.epoch !== epoch) throw new Error('Invalid archive acknowledgement');
+    if (epoch === db.epoch) resetFrom = undefined;
+    if (rev === mine) {
+      dirty = false;
+      adopt(j);
+    }
+    setSync(storePending() ? (dirty ? 'pending' : null) : 'storage');
+  } catch (error) {
+    console.warn('[archivo] save:', error);
+    setSync(storePending() ? 'offline' : 'storage');
+  }
+}
+export async function flushArchive() {
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = null;
+  inflight = inflight.then(putArchive);
+  await inflight;
+}
+export async function retryArchive() {
+  if (dirty) return flushArchive();
+  await loadArchive();
+  ready = null;
+  await loadArchive();
+}
 function save() {
   rev++;
-  changed();
+  dirty = true;
+  const stored = storePending();
+  if (sync !== 'conflict') setSync(stored ? 'pending' : 'storage');
+  else changed();
   if (saveTimer) clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    saveTimer = null;
-    const mine = rev;
-    const body = JSON.stringify(resetNext ? { ...db, reset: true } : db);
-    resetNext = false;
-    fetch('/api/archivo', { method: 'PUT', headers: awHeaders(), body })
-      .then(async (r) => {
-        if (r.status !== 200 && r.status !== 409) throw new Error(`error ${r.status}`);
-        if (r.status === 409 && (await reloadIfStale())) return;
-        const j = (await r.json()) as Archive;
-        if (j?.v === 1 && (rev === mine || r.status === 409)) adopt(j); // 409: otra pestaña borró el archivo
-      })
-      .catch(() => {
-        try {
-          localStorage.setItem(LOCAL, body);
-        } catch {
-          /* sin espacio */
-        }
-      });
-  }, 1200);
+  saveTimer = setTimeout(() => void flushArchive(), 1200);
 }
 
 export async function wipeArchive() {
+  await loadArchive();
+  if (sync === 'conflict' || resetFrom !== undefined) return;
+  resetFrom = db.epoch ?? 'e0';
   db = { ...empty(), migrated: true, epoch: newEpoch() };
-  resetNext = true;
-  localStorage.removeItem(LOCAL);
   save();
+  await flushArchive();
+}
+
+export function discardLocalArchive() {
+  try {
+    localStorage.removeItem(LOCAL);
+    location.reload();
+  } catch (error) {
+    console.warn('[archivo] discard:', error);
+    setSync('storage');
+  }
 }
 
 // ───────── etiquetas ─────────
@@ -445,12 +523,17 @@ interface Extracted {
 
 /** Repite la grabación en silencio con los micrófonos puestos y devuelve sus jugadas. */
 export function extract(saved: SavedGame): Extracted | null {
+  return withBattleContext(() => withGameContext(() => withFlowContext(() => Mi.withMissionContext(() => extractReplay(saved)))));
+}
+
+function extractReplay(saved: SavedGame): Extracted | null {
   const who = whoOf(saved);
   const id = gameId(saved);
   const decs: Dec[] = [];
   const tilt: Record<Side, boolean> = { P: false, E: false };
   const phaseAt: string[] = [];
   let s: Session;
+  const previousTap = tap.on;
   tap.on = (g, e) => {
     const side = e.side;
     const foe: Side = side === 'P' ? 'E' : 'P';
@@ -507,7 +590,7 @@ export function extract(saved: SavedGame): Extracted | null {
   } catch {
     return null;
   } finally {
-    tap.on = null;
+    tap.on = previousTap;
   }
   const g = s.g;
   // tiempo de decisión (solo partidas del cadete con marcas de tiempo)
@@ -996,7 +1079,6 @@ function refreshLocal(p: Player) {
   const keep = db.entries.filter((e) => !(e.about === p && e.src === 'datos'));
   const now = Date.now();
   const fresh = found
-    .filter((x) => !db.hiddenKeys.includes(`${p}:${x.key}`))
     .map((x) => {
       const old = db.entries.find((e) => e.about === p && e.key === x.key);
       return {
@@ -1032,6 +1114,7 @@ export function ingest(saved: SavedGame): GameSum | null {
       const c = db.entries.find((e) => e.id === cid && e.kind === 'contramedida');
       if (!c || (c as Entry & { scored?: string[] }).scored?.includes(id)) continue;
       c.uses = (c.uses ?? 0) + 1;
+      c.at = Math.max(Date.now(), c.at + 1);
       if (ex.sum.winner === t.by) c.wins = (c.wins ?? 0) + 1;
       (c as Entry & { scored?: string[] }).scored = [...((c as Entry & { scored?: string[] }).scored ?? []), id];
       if (c.uses >= 3) c.conf = +Math.max(0.1, Math.min(0.95, (c.wins ?? 0) / c.uses)).toFixed(2);
@@ -1092,9 +1175,17 @@ function addEntry(e: Pick<Entry, 'about' | 'by' | 'kind' | 'text' | 'tags'> & { 
 export function hideEntry(id: string) {
   const e = db.entries.find((x) => x.id === id);
   if (!e) return;
-  if (e.key) db.hiddenKeys = [...db.hiddenKeys, `${e.about}:${e.key}`];
-  db.entries = db.entries.filter((x) => x.id !== id);
-  db.deleted = [...(db.deleted ?? []), id];
+  setVisibility(visibilityKey(e), true);
+}
+export const entryHidden = (e: Entry) => e.hidden || db.hiddenKeys.includes(visibilityKey(e));
+export function setVisibility(key: string, hidden: boolean) {
+  const visibility = archiveVisibility(db.hiddenKeys, db.visibility);
+  visibility[key] = { hidden, at: Math.max(Date.now(), (visibility[key]?.at ?? 0) + 1), id: newEpoch() };
+  db.visibility = visibility;
+  db.hiddenKeys = hiddenKeysOf(visibility);
+  if (!hidden) {
+    for (const player of ['cadete', 'circe', 'cogitador'] as const) if (key.startsWith(`${player}:`)) refreshLocal(player);
+  }
   save();
 }
 
@@ -1229,7 +1320,7 @@ export function dossier(about: Player, by: Player, tags: string[], budget = 1800
   const pr = db.profiles[about];
   const q = [...new Set([...tags, ...(db.interest[by] ?? [])].map(normTag).filter(Boolean))];
   const facts = liveFacts(about);
-  const pool = db.entries.filter((e) => e.about === about && !e.hidden && (e.src === 'datos' || !e.by || e.by === by));
+  const pool = db.entries.filter((e) => e.about === about && !entryHidden(e) && (e.src === 'datos' || !e.by || e.by === by));
   if (!pr && !pool.length && !facts.length) return null;
   const ranked = pool.map((e) => ({ e, s: score(e, q) })).sort((a, b) => b.s - a.s);
   const rel: Dossier['relevante'] = [];
@@ -1336,7 +1427,7 @@ export async function learnAbout(about: Player, by: Player, sum: GameSum, person
   const st = db.stats[about];
   if (!st) return 0;
   const known = db.entries
-    .filter((e) => e.about === about && !e.hidden)
+    .filter((e) => e.about === about && !entryHidden(e))
     .sort((a, b) => b.conf - a.conf)
     .slice(0, 30)
     .map((e) => ({
@@ -1405,6 +1496,7 @@ Keep texts under 180 chars, in natural English, inventing zero numbers. Respond 
     const e = db.entries.find((x) => x.id === id && x.about === about);
     if (!e || e.src === 'datos') continue;
     e.conf = +(e.conf * 0.7).toFixed(2);
+    e.at = Math.max(Date.now(), e.at + 1);
     if (e.conf < 0.15) {
       db.entries = db.entries.filter((x) => x.id !== id);
       db.deleted = [...(db.deleted ?? []), id];

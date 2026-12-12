@@ -75,6 +75,9 @@ function fetchAudio(text: string, role: VoiceRole, viva?: Viva): Promise<string 
       .then((b) => (b ? URL.createObjectURL(b) : null))
       .catch(() => null);
     cache.set(k, p);
+    void p.then((u) => {
+      if (!u && cache.get(k) === p) cache.delete(k); // un fallo temporal no se recuerda: «Escuchar» vuelve a pedirlo
+    });
     if (cache.size > 80) {
       const first = cache.keys().next().value as string;
       cache.get(first)?.then((u) => u && URL.revokeObjectURL(u));
@@ -91,7 +94,20 @@ export function prefetch(raw: string, role: VoiceRole, viva?: Viva) {
   if (text.length >= 2) void fetchAudio(text, role, viva);
 }
 
-const queue: { text: string; role: VoiceRole; audio: Promise<string | null>; rate?: number }[] = [];
+/** Resultado de una lectura concreta: la esperan solo quienes la pidieron, no el reproductor global. */
+export interface Reading {
+  state: 'playing' | 'done' | 'interrupted' | 'failed';
+  left: number;
+  failed: boolean;
+}
+const readings = new Set<Reading>();
+function settle(h: Reading | undefined, ok: boolean) {
+  if (!h || h.state !== 'playing') return;
+  if (!ok) h.failed = true;
+  if (--h.left <= 0) (h.state = h.failed ? 'failed' : 'done'), readings.delete(h);
+}
+
+const queue: { text: string; role: VoiceRole; audio: Promise<string | null>; rate?: number; h?: Reading }[] = [];
 let current: HTMLAudioElement | null = null;
 let playing = false;
 let gen = 0; // cambia al callar: las reproducciones viejas ya no siguen la cola
@@ -105,6 +121,7 @@ async function pump() {
   const my = gen;
   const url = await item.audio; // (la siguiente ya se está pidiendo: se piden al encolar)
   if (my !== gen) return;
+  const played = !!url && enabled;
   if (url && enabled) {
     await new Promise<void>((done) => {
       stop = done;
@@ -119,6 +136,7 @@ async function pump() {
     });
   }
   if (my !== gen) return;
+  settle(item.h, played);
   current = null;
   stop = null;
   playing = false;
@@ -137,28 +155,40 @@ export const speakMsg = (m: { text: string; tono?: string; voz?: string }, role:
   speak(m.text, role, { tono: m.tono, marcas: m.voz ? speakable(m.voz) : undefined });
 
 /** Textos largos (leyendas, narraciones): en trozos que quepan en la voz, cortando por párrafos y frases. */
-export function speakLong(raw: string, role: VoiceRole, max = 1300) {
+export function speakLong(raw: string, role: VoiceRole, max = 1300): Reading {
   const out: string[] = [];
   let cur = '';
-  for (const part of raw.split(/(?<=[.!?…»])\s+|\n+/)) {
-    if (cur && (cur + ' ' + part).length > max) (out.push(cur), (cur = ''));
-    cur = cur ? `${cur} ${part}` : part.slice(0, max);
+  for (let part of raw.trim().split(/(?<=[.!?…»])\s+|\n+/)) {
+    if (cur && cur.length + 1 + part.length > max) (out.push(cur), (cur = ''));
+    while (part.length > max) {
+      const end = part.lastIndexOf(' ', max);
+      const cut = end > 0 ? end : max;
+      out.push(part.slice(0, cut));
+      part = part.slice(cut).trimStart();
+    }
+    cur = cur ? `${cur} ${part}` : part;
   }
   if (cur) out.push(cur);
-  out.slice(0, 10).forEach((t) => speak(t, role));
+  const parts = out.slice(0, 10);
+  const h: Reading = { state: 'playing', left: parts.length, failed: false };
+  if (!enabled || !parts.length) return { ...h, state: 'done', left: 0 };
+  readings.add(h);
+  parts.forEach((t) => speak(t, role, undefined, h));
+  return h;
 }
 
 /** Encola una frase. Si hay mucha cola, las más viejas se saltan para no ir por detrás de la partida. */
-export function speak(raw: string, role: VoiceRole, viva?: Viva) {
-  if (!enabled) return;
+export function speak(raw: string, role: VoiceRole, viva?: Viva, h?: Reading) {
+  if (!enabled) return settle(h, true);
   const text = speakable(raw);
-  if (text.length < 2) return;
+  if (text.length < 2) return settle(h, true);
   pending++; // cuenta ya como «hablando»: nadie escribe en el hueco hasta que la frase entra en la cola
   const my = gen;
   void voiceAvailable().then((ok) => {
     if (my === gen) pending = Math.max(0, pending - 1);
-    if (!ok || !enabled || my !== gen) return;
-    queue.push({ text, role, audio: fetchAudio(text, role, viva), rate: viva?.rate });
+    if (!ok) return settle(h, false);
+    if (!enabled || my !== gen) return;
+    queue.push({ text, role, audio: fetchAudio(text, role, viva), rate: viva?.rate, h });
     while (queue.length > 10) queue.shift();
     void pump();
   });
@@ -171,6 +201,8 @@ export const speaking = () => enabled && (playing || queue.length > 0 || pending
 /** Calla ya (al desactivar o al salir de la partida). */
 export function hush() {
   gen++;
+  readings.forEach((h) => (h.state = 'interrupted'));
+  readings.clear();
   pending = 0;
   queue.length = 0;
   current?.pause();

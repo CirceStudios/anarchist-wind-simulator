@@ -17,11 +17,13 @@ import { legionGarrison } from './rivleg';
 import { SCENARIOS } from '../battle';
 import { CRUSADE_MAPS, isCrusadeMap } from '../../data/crusadeMaps';
 import { SIEGE_IDS } from '../../data/siegeLegion';
-import { legion, rankOf, UNIT_IDS, unitName, XP_MULT } from '../veteranos';
+import { legion, rankOf, recordVeterans, UNIT_IDS, unitName } from '../veteranos';
 import { legionById } from './guerra';
 import { unlocked } from './tecnologia';
-import { saveTemple } from '../templo';
+import { temple } from '../templo';
+import { clearCurrent } from '../session';
 import { galaxy, garrisonOf, gstate, log, ownerOf, refreshFog, save, type GState } from './estado';
+import type { Fac } from './gen';
 import { armada, botinOf, fl, fleetById, resumeNaval, piratesAllied, pirateBoardNeed, orbitHeld, PATROL_NAME, SHIPS, shipCount, troopCap, una, type Fleet, type Patrol, type ShipCls } from './flotas';
 import { L } from '../../i18n';
 
@@ -44,6 +46,8 @@ export interface Pending {
   primary?: PrimKey;
   botin?: string; // abordaje de una nave tomada en una batalla naval (fl.botin)
   naval?: { rec: string; salto: boolean }; // asalto en plena batalla naval (la batalla espera el resultado)
+  defense?: { owner: Fac; garrison: number };
+  target?: { faction: Patrol['fac']; strength: number };
 }
 /** Escala de una batalla terrestre según el objetivo (fase H). */
 export type Tier = 'escaramuza' | 'guarnicion' | 'fortaleza' | 'capital';
@@ -170,7 +174,7 @@ export function boardingForce(p: Patrol): Force {
 /** La nave que te quedas al ganar un abordaje. */
 export const prizeOf = (p: Patrol): ShipCls => (p.str >= 5 ? 'fragata' : p.str >= 3 ? 'destructor' : 'corbeta');
 
-export function assaultBlock(g: GState, f: Fleet): string | null {
+export function assaultBlock(g: GState, f: Fleet, checking?: Pending): string | null {
   if (f.prog) return L('La flota está en ruta.', 'Fleet is in transit.');
   const own = ownerOf(g, f.at);
   if (own === 'anarquia') return L('El sistema ya es tuyo.', 'This system is already yours.');
@@ -181,10 +185,10 @@ export function assaultBlock(g: GState, f: Fleet): string | null {
       'Las defensas orbitales impiden el desembarco: vence primero su batalla naval (quédate en el sistema al acabar el turno).',
       'Orbital defenses block landing: win the naval battle first (stay in the system at turn end).',
     );
-  if (pendingBattle(g)) return L('Ya hay una batalla preparada.', 'A battle is already prepared.');
+  if (pendingBattle(g) && pendingBattle(g) !== checking) return L('Ya hay una batalla preparada.', 'A battle is already prepared.');
   return null;
 }
-export function boardingBlock(g: GState, f: Fleet, p: Patrol): string | null {
+export function boardingBlock(g: GState, f: Fleet, p: Patrol, checking?: Pending): string | null {
   if (f.prog || p.at !== f.at) return L('Tienen que estar en el mismo sistema.', 'They must be in the same system.');
   if (!f.troops) return L('Necesitas escuadras a bordo.', 'You need squads aboard.');
   if ((p.fac === 'piratas' || p.fac === 'libre') && piratesAllied(g)) return L('Estos piratas navegan para ti: no se abordan.', 'These pirates sail for you: cannot board.');
@@ -194,7 +198,7 @@ export function boardingBlock(g: GState, f: Fleet, p: Patrol): string | null {
       `Sin superioridad no hay abordaje: necesitas al menos ${need} de Armada (tienes ${armada(f)}) para que el grueso de la flota contenga al resto mientras tus escuadras asaltan una nave.`,
       `No boarding without superiority: you need at least ${need} Firepower (you have ${armada(f)}) so the main fleet holds off the rest while your squads storm one ship.`,
     );
-  if (pendingBattle(g)) return L('Ya hay una batalla preparada.', 'A battle is already prepared.');
+  if (pendingBattle(g) && pendingBattle(g) !== checking) return L('Ya hay una batalla preparada.', 'A battle is already prepared.');
   return null;
 }
 
@@ -228,13 +232,11 @@ export function circeBoardings(armyOf: (f: Fleet) => string[]): string[] {
     if (!r || pendingBattle(g)) break;
     const f = fleetById(g, r.ours.fid!)!;
     const army = armyOf(f).slice(0, maxArmy(f));
-    if (!army.length) {
-      out.push(...resumeNaval(g, r.id));
-      continue;
-    }
+    if (!army.length) break;
     out.push(L(`🜏 Circe dirige el asalto a ${r.pausa!.name} en plena batalla de ${r.where}:`, `🜏 Circe leads the assault on the ${r.pausa!.name} mid-battle at ${r.where}:`));
     const res = prepareBattle('abordaje', f.id, army, 'instante', NAVAL + r.id + (r.pausa!.hp < 0.2 ? '!' : ''));
     out.push(...(res.notes ?? (res.error ? [res.error] : [])));
+    if (res.error) break;
   }
   for (const c of botinOf(g).filter((x) => x.estado === 'abordada' && x.mobile)) {
     if (pendingBattle(g)) break;
@@ -269,7 +271,9 @@ export function prepareBattle(kind: BKind, fleetId: string, army: string[], mode
         : isBotin
           ? pendingBattle(g)
             ? L('Ya hay una batalla preparada.', 'A battle is already prepared.')
-            : null
+            : f.prog || !f.troops || (nav ? nav.ours.fid !== f.id : !botinOf(g).some((c) => BOTIN + c.id === patrolId && c.fid === f.id))
+              ? L('Esa flota no puede abordar esa nave.', 'This fleet cannot board that ship.')
+              : null
           : boardingBlock(g, f, p);
   if (why) return { error: why };
   const pact = isBotin ? null : treatyBlock(kind === 'asalto' ? ownerOf(g, f.at) : p!.fac, g);
@@ -287,16 +291,18 @@ export function prepareBattle(kind: BKind, fleetId: string, army: string[], mode
     faction: force.faction,
     foes: force.foes,
     map: force.map,
-    army,
+    army: [...army],
     mode,
     tier: force.tier,
     formation: force.formation,
     allies: force.allies,
     primary: force.primary,
+    defense: kind === 'asalto' ? { owner: ownerOf(g, f.at), garrison: garrisonOf(g, f.at) } : undefined,
+    target: p ? { faction: p.fac, strength: p.str } : undefined,
   };
   ext(g).pending = pend;
-  save();
   if (mode === 'instante') return { notes: resolveInstant() };
+  save();
   return { cfg: cfgOf(g, pend) };
 }
 function cfgOf(g: GState, pend: Pending): Partial<BattleConfig> {
@@ -325,7 +331,7 @@ function cfgOf(g: GState, pend: Pending): Partial<BattleConfig> {
           `Abordaje a ${p ? PATROL_NAME[p.fac].toLowerCase() : 'la nave'}: tomad el puente. Si ganamos, la nave es nuestra.`,
           `Boarding ${p ? PATROL_NAME[p.fac].toLowerCase() : 'the ship'}: seize the bridge. If we win, the ship is ours.`,
         );
-  const cfg: Partial<BattleConfig> = { scenario: FAC_SCENARIO[pend.faction], map: pend.map as BattleConfig['map'], army: pend.army, foes: pend.foes, crusade: pend.tag, orders };
+  const cfg: Partial<BattleConfig> = { scenario: FAC_SCENARIO[pend.faction], map: pend.map as BattleConfig['map'], army: pend.army, foes: pend.foes, crusade: pend.tag, crusadeSlot: temple().slot ?? 'principal', orders };
   // armas nuevas del árbol tecnológico equipadas en el Arsenal: cada unidad tuya las lleva al tablero
   // y si la dirige Circe (película o 2 contra 2), su moral también lucha
   const mk = pend.mode === 'pelicula' || pend.mode === 'duo' ? moraleKey(g) : null;
@@ -341,13 +347,44 @@ function cfgOf(g: GState, pend: Pending): Partial<BattleConfig> {
 export function pendingCfg(): Partial<BattleConfig> | null {
   const g = gstate();
   const pend = g && pendingBattle(g);
-  return g && pend ? cfgOf(g, pend) : null;
+  return g && pend && !pendingBattleError(g, pend) ? cfgOf(g, pend) : null;
 }
 export function cancelBattle() {
   const g = gstate();
-  if (!g || !pendingBattle(g)) return;
+  const pend = g && pendingBattle(g);
+  if (!g || !pend) return;
   ext(g).pending = undefined;
   save();
+  clearCurrent({ crusade: pend.tag, crusadeSlot: temple().slot ?? 'principal' });
+}
+
+export function pendingBattleError(g: GState, pend: Pending): string | null {
+  const f = fleetById(g, pend.fleet);
+  if (!f || f.at !== pend.sys || f.prog || !f.troops) return L('La fuerza que inició la batalla ya no puede librarla.', 'The force that started the battle can no longer fight it.');
+  const changed = L('El objetivo ya no coincide con la batalla preparada.', 'The target no longer matches the prepared battle.');
+  if (pend.kind === 'asalto') {
+    const owner = ownerOf(g, pend.sys);
+    if (pend.defense ? pend.defense.owner !== owner || pend.defense.garrison !== garrisonOf(g, pend.sys) : assaultForce(g, pend.sys).faction !== pend.faction) return changed;
+    return assaultBlock(g, f, pend) ?? treatyBlock(owner, g);
+  }
+  if (pend.naval) {
+    const nav = fl(g).naval?.find((r) => r.id === pend.naval?.rec);
+    if (!nav?.pausa || nav.ours.fid !== f.id) return changed;
+    const p = patrolFor(g, NAVAL + nav.id, f.at);
+    return pend.target && (!p || pend.target.faction !== p.fac || pend.target.strength !== p.str) ? changed : null;
+  }
+  if (pend.botin) return botinOf(g).some((c) => c.id === pend.botin && c.fid === f.id && c.estado === 'abordada') ? null : changed;
+  const p = patrolFor(g, pend.patrol, f.at);
+  if (!p || (pend.target ? pend.target.faction !== p.fac || pend.target.strength !== p.str : boardingForce(p).faction !== pend.faction)) return changed;
+  return boardingBlock(g, f, p, pend) ?? treatyBlock(p.fac, g);
+}
+
+export function declineNavalBoarding(id: string): string[] {
+  const g = gstate();
+  if (!g || pendingBattle(g) || !navalOf(g, NAVAL + id)) return [];
+  const notes = resumeNaval(g, id, 'retirada');
+  save();
+  return [L('Has continuado el combate naval sin asaltar ese puente.', 'You continued the naval battle without storming that bridge.'), ...notes];
 }
 
 // ───────── resultado ─────────
@@ -465,7 +502,12 @@ function apply(g: GState, pend: Pending, won: boolean, draw: boolean): string[] 
 export function resolveInstant(): string[] {
   const g = gstate();
   const pend = g && pendingBattle(g);
-  if (!g || !pend) return [];
+  if (!g || !pend || pend.mode !== 'instante') return [];
+  const error = pendingBattleError(g, pend);
+  if (error) {
+    cancelBattle();
+    return [error];
+  }
   const L_ = legion();
   const ours = pend.army.reduce((a, id) => a + (L_[id]?.fallen ? 100 : 150 + 40 * rankOf(L_[id]?.xp ?? 0)), 0);
   const theirs = foesPoints(pend.faction, pend.foes) + (pend.allies ? foesPoints('Astra Militarum', pend.allies.foes) : 0);
@@ -491,7 +533,6 @@ export function resolveInstant(): string[] {
     notes.push(L(`☠ ${unitName(id)} cae en combate.`, `☠ ${unitName(id)} falls in battle.`));
   }
   for (const id of pend.army) if (L_[id] && !dead.includes(id)) ((L_[id].xp += (won ? 3 : 1) * eliteMult(g, pend)), (L_[id].battles += 1));
-  saveTemple(true);
   return [...notes, ...apply(g, pend, won, false)];
 }
 
@@ -501,16 +542,13 @@ function eliteMult(g: GState, pend: Pending): number {
   const f = fleetById(g, pend.fleet);
   return f?.legion && legionById(g, f.legion)?.elite && unlocked(g, 'nuevo:legion_elite') ? 2 : 1;
 }
-XP_MULT.fn = () => {
+export function resolveBattle(gm: Game, mvp?: string): { veterans: string[]; notes: string[] } | null {
   const g = gstate();
   const pend = g && pendingBattle(g);
-  return g && pend ? eliteMult(g, pend) : 1;
-};
-export function resolveBattle(gm: Game): string[] {
-  const g = gstate();
-  const pend = g && pendingBattle(g);
-  if (!g || !pend || gm.cfg.crusade !== pend.tag) return [];
-  return apply(g, pend, gm.over?.winner === 'P', !gm.over?.winner);
+  if (!g || !pend || !gm.over || pend.mode === 'instante' || gm.cfg.crusade !== pend.tag ||
+      (gm.cfg.crusadeSlot !== undefined && gm.cfg.crusadeSlot !== (temple().slot ?? 'principal')) || pendingBattleError(g, pend)) return null;
+  const veterans = recordVeterans(gm, mvp, eliteMult(g, pend));
+  return { veterans, notes: apply(g, pend, gm.over.winner === 'P', !gm.over.winner) };
 }
 
 /** Texto de presentación de la batalla de la Cruzada (null: no es de la Cruzada o no hay misión). */

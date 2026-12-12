@@ -6,7 +6,7 @@ import { DeploymentMapType, ObjectiveMarker, TerrainZone } from '../types/warham
 import Cogitator from './Cogitator';
 import { Arrow, BOARD_UNITS, BoardUnitInfo, Mood, Placement, Pos, Ring, TUTORIAL_OBJECTIVES, TUTORIAL_TERRAIN } from './scenes';
 
-const W = 60;
+const W60 = 60;
 const H = 44;
 
 export const RESERVE_POS: Pos = { x: 5, y: 4 };
@@ -73,6 +73,7 @@ interface Props {
   terrain?: TerrainZone[]; // otros mapas
   objectives?: ObjectiveMarker[];
   map?: DeploymentMapType;
+  boardW?: number; // ancho de la mesa: 60" o 90" (Onslaught)
   layers?: ReactNode; // capas didácticas en pulgadas (alcances, amenaza, Deep Strike…), bajo las unidades
   overlay?: ReactNode; // encima de todo (líneas de visión)
   onUnitHover?: (id: string | null) => void;
@@ -160,6 +161,7 @@ export default function TutorialBoard({
   terrain = TUTORIAL_TERRAIN,
   objectives = TUTORIAL_OBJECTIVES,
   map = 'Hammer and Anvil',
+  boardW = W60,
   layers,
   overlay,
   onUnitHover,
@@ -167,6 +169,8 @@ export default function TutorialBoard({
   forms,
 }: Props) {
   useLang();
+  const W = boardW; // 90" en Onslaught
+  const kx = W / W60; // las zonas se dibujan en la mesa de 60" y se estiran
   FORMS = forms ?? {};
   const fxOn = (id: string, kind: BoardFx['kind']) => fx?.find((f) => f.unit === id && f.kind === kind);
   const UNIT_BY_ID = Object.fromEntries(units.map((u) => [u.id, u]));
@@ -224,15 +228,37 @@ export default function TutorialBoard({
   const waiting = new Set([...(pending?.P ?? []), ...(pending?.E ?? [])]);
   // «Por desplegar» con ejércitos grandes taparía la mesa: plegado por defecto si hay más de 8 unidades pendientes
   const [pendOpen, setPendOpen] = useState<boolean | null>(null);
+  // 🏷 con muchas unidades en mesa (2000-3000 pts) las etiquetas se pisarían: nombre corto y en pequeño, y el entero
+  // al pasar el ratón, al seleccionar o si la escena la señala
+  const [hov, setHov] = useState<string | null>(null);
+  const crowded = units.filter((u) => placements[u.id] && !placements[u.id].hidden && !placements[u.id].reserve && (alive[u.id] ?? u.models) > 0).length > 16;
   const showPend = pendOpen ?? waiting.size <= 8;
   const reserveUnits = units.filter((u) => placements[u.id]?.reserve && !placements[u.id]?.hidden && !waiting.has(u.id));
   const cogSize = Math.max(64, Math.min(140, boardPx * 0.12));
 
+  // sin puntero: el cursor del teclado (flechas, Mayús = 5") y Enter/Espacio para elegir ese punto
+  const [kb, setKb] = useState<Pos | null>(null);
+  const kbKey = (e: React.KeyboardEvent) => {
+    if (!onBoardClick) return;
+    const step = e.shiftKey ? 5 : 1;
+    const d: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+    const cur = kb ?? { x: W / 2, y: H / 2 };
+    if (d[e.key]) {
+      e.preventDefault();
+      e.stopPropagation();
+      setKb({ x: Math.max(0, Math.min(W, cur.x + d[e.key][0])), y: Math.max(0, Math.min(H, cur.y + d[e.key][1])) });
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      e.stopPropagation();
+      onBoardClick(cur);
+    }
+  };
   return (
     <div ref={wrapRef} key={shake ? `s${shake}` : undefined} className={`relative w-full select-none ${shake ? 'tb-shake' : ''}`} style={{ aspectRatio: `${W} / ${H}` }}>
       <svg
         viewBox={`0 0 ${W} ${H}`}
         className={`absolute inset-0 w-full h-full rounded-xl ${onBoardClick ? 'cursor-crosshair' : ''}`}
+        {...(onBoardClick ? { tabIndex: 0, role: 'application', 'aria-label': L('Tablero: flechas para mover el cursor, Mayús para saltos de 5 pulgadas, Intro o Espacio para elegir el punto', 'Board: arrow keys move the cursor, Shift jumps 5 inches, Enter or Space picks the point'), onKeyDown: kbKey, onFocus: () => setKb((k) => k ?? { x: W / 2, y: H / 2 }), onBlur: () => setKb(null) } : {})}
         onClick={(e) => {
           if (!onBoardClick) return;
           const r = (e.currentTarget as SVGSVGElement).getBoundingClientRect();
@@ -279,6 +305,7 @@ export default function TutorialBoard({
         <line x1="0" y1={H / 2} x2={W} y2={H / 2} stroke="rgba(173,139,139,0.16)" strokeWidth="0.08" strokeDasharray="0.45 0.35" />
 
         {/* zonas de despliegue */}
+        <g transform={kx !== 1 ? `scale(${kx} 1)` : undefined}>
         <path
           d={zone.P}
           fill="rgb(220,38,38)"
@@ -298,15 +325,16 @@ export default function TutorialBoard({
           strokeDasharray="0.55 0.35"
           className="transition-all duration-700"
         />
+        </g>
         <text x="1" y="1.7" fill="rgba(248,113,113,0.78)" fontSize="1" fontFamily="JetBrains Mono, monospace" pointerEvents="none">
-          60" × 44" · {map.toUpperCase()}
+          {W}" × 44" · {map.toUpperCase()}
         </text>
         {highlight === 'zones' && (
           <>
-            <text x={zone.lp.x} y={zone.lp.y} textAnchor="middle" fontSize="1.6" fill="#fca5a5" fontWeight="700">
+            <text x={zone.lp.x * kx} y={zone.lp.y} textAnchor="middle" fontSize="1.6" fill="#fca5a5" fontWeight="700">
               {L('TU ZONA', 'YOUR ZONE')}
             </text>
-            <text x={zone.le.x} y={zone.le.y} textAnchor="middle" fontSize="1.6" fill="#93c5fd" fontWeight="700">
+            <text x={zone.le.x * kx} y={zone.le.y} textAnchor="middle" fontSize="1.6" fill="#93c5fd" fontWeight="700">
               {L('ZONA ENEMIGA', 'ENEMY ZONE')}
             </text>
           </>
@@ -402,8 +430,8 @@ export default function TutorialBoard({
                   : undefined
               }
               className={onUnitClick && visible && !destroyed ? 'cursor-pointer' : undefined}
-              onMouseEnter={onUnitHover && visible && !destroyed ? () => onUnitHover(u.id) : undefined}
-              onMouseLeave={onUnitHover ? () => onUnitHover(null) : undefined}
+              onMouseEnter={visible && !destroyed ? () => (setHov(u.id), onUnitHover?.(u.id)) : undefined}
+              onMouseLeave={() => (setHov(null), onUnitHover?.(null))}
               style={{ transform: `translate(${p.x}px, ${p.y}px)`, transition: 'transform 1.8s cubic-bezier(.45,.05,.25,1), opacity .8s', opacity: visible ? (focused ? 1 : 0.35) : 0 }}
             >
               {selected === u.id && visible && <circle r={unitRadius(u) + 1} fill="#fbbf24" fillOpacity={0.12} stroke="#fbbf24" strokeWidth={0.3} />}
@@ -438,7 +466,25 @@ export default function TutorialBoard({
                   ◆ {marks.filter((m) => m.kind === 'unit' && m.id === u.id).map((m) => m.tag).join(' · ')}
                 </text>
               )}
-              {!(u.attachedTo && !placements[u.attachedTo]?.hidden) && (
+              {!(u.attachedTo && !placements[u.attachedTo]?.hidden) && crowded && hov !== u.id && selected !== u.id && !focus?.includes(u.id) && !isTarget ? (
+                <text
+                  y={p.y + unitRadius(u) + 1.2 > H ? -unitRadius(u) - 0.4 : unitRadius(u) + 0.95}
+                  textAnchor="middle"
+                  fontSize="0.75"
+                  fontWeight="700"
+                  fill={friendly ? '#fecaca' : '#bfdbfe'}
+                  fillOpacity={0.85}
+                  stroke="#0E0708"
+                  strokeWidth="0.2"
+                  paintOrder="stroke"
+                  style={{ pointerEvents: 'none' }}
+                >
+                  {(() => {
+                    const w = u.label.split(/[\s(]/)[0];
+                    return `${w.length > 9 ? `${w.slice(0, 8)}…` : w}${destroyed ? ' ✝' : n < u.models ? ` ${n}/${u.models}` : ''}`;
+                  })()}
+                </text>
+              ) : !(u.attachedTo && !placements[u.attachedTo]?.hidden) && (
                 <text
                   y={p.y + unitRadius(u) + 1.6 > H ? -unitRadius(u) - 0.6 : unitRadius(u) + 1.3}
                   textAnchor="middle"
@@ -528,6 +574,12 @@ export default function TutorialBoard({
           <text transform={`translate(1.05 ${H / 2}) rotate(-90)`} textAnchor="middle">{L('OESTE', 'WEST')}</text>
           <text transform={`translate(${W - 1.05} ${H / 2}) rotate(90)`} textAnchor="middle">{L('ESTE', 'EAST')}</text>
         </g>
+        {kb && onBoardClick && (
+          <g style={{ pointerEvents: 'none' }} stroke="#fbbf24" strokeWidth={0.2} fill="none">
+            <circle cx={kb.x} cy={kb.y} r={1.2} />
+            <path d={`M${kb.x - 2} ${kb.y}H${kb.x + 2}M${kb.x} ${kb.y - 2}V${kb.y + 2}`} />
+          </g>
+        )}
       </svg>
 
       {/* reserva */}

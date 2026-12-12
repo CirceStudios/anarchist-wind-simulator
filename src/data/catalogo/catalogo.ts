@@ -53,6 +53,11 @@ const GROUPS: Record<string, string[][]> = {
 /** Opciones que dan varias armas juntas (el resto da una a elegir). */
 const ALL_OF: Record<string, string[]> = { sm_aggressor_squad: ['o1'], sm_lieutenant: ['o1'], csm_forgefiend: ['o2'], csm_chaos_lord_in_terminator_armour: [] };
 
+/** Opciones cuyas armas sustituidas son alternativas («cualquier arma pesada»): cada miniatura cambia una sola. */
+const ALTERNATIVAS: Record<string, string[]> = { csm_havocs: ['o3'] };
+/** Opciones que cambian varias copias de la misma arma por miniatura que las toma («2 Hades → 2 ectoplasma»). */
+const COPIAS: Record<string, Record<string, number>> = { csm_forgefiend: { o1: 2 } };
+
 const PROBLEMS: string[] = [];
 
 const slug = (s: string) =>
@@ -161,6 +166,8 @@ function opcion(r: RawOpcion, i: number, f: { id: string; weapons: ArmaFicha[]; 
     id: `o${i + 1}`,
     label: unknown.length ? `${label} (${unknown.join(', ')}: equipo sin perfil de arma)` : label,
     ...(replaces.length ? { replaces } : {}),
+    ...(ALTERNATIVAS[f.id]?.includes(`o${i + 1}`) ? { alt: true } : {}),
+    ...(COPIAS[f.id]?.[`o${i + 1}`] ? { copies: COPIAS[f.id][`o${i + 1}`] } : {}),
     gives: giveIds,
     max: reparto(max, `${f.id} · opción ${i + 1}`),
     ...(pts ? { points: pts } : {}),
@@ -258,10 +265,39 @@ function conPerfiles(id: string, pool: ArmaFicha[]): ArmaFicha[] {
 }
 
 /** Problemas de unas elecciones de equipo (vacío si son válidas). */
+/** Cuánto queda de cada arma base tras las sustituciones (una sola cuenta para validar y para materializar). */
+function repartirSustituciones(f: Ficha, models: number, picks: Eleccion[]) {
+  const left = new Map<string, number>();
+  for (const w of f.weapons) left.set(w.id, cuantas(w.count, models));
+  const lacking: { c: OpcionEquipo; need: number }[] = [];
+  for (const p of picks) {
+    const c = f.options?.choices.find((x) => x.id === p.option);
+    if (!c) continue;
+    const reps = (c.replaces ?? []).filter((r) => !f.weapons.find((x) => x.id === r)?.profileOf);
+    const per = c.copies ?? 1;
+    let need = p.models * per;
+    if (c.alt) {
+      for (const r of reps) {
+        const take = Math.min(left.get(r) ?? 0, need);
+        left.set(r, (left.get(r) ?? 0) - take);
+        need -= take;
+      }
+      if (need > 0) lacking.push({ c, need });
+    } else
+      for (const r of reps) {
+        const have = left.get(r) ?? 0;
+        left.set(r, Math.max(0, have - need));
+        if (need > have) lacking.push({ c, need: need - have });
+      }
+  }
+  for (const w of f.weapons) if (w.profileOf) left.set(w.id, left.get(w.profileOf) ?? 0); // los perfiles siguen al arma principal
+  return { left, lacking };
+}
+
+/** Problemas de unas elecciones de equipo (vacío si son válidas). */
 export function validarEquipo(f: Ficha, models: number, picks: Eleccion[]): string[] {
   const out: string[] = [];
   const choices = f.options?.choices ?? [];
-  const used = new Map<string, number>(); // arma sustituida → miniaturas que ya la han cambiado
   const groups = new Map<string, { n: number; max: number }>();
   for (const p of picks) {
     const c = choices.find((x) => x.id === p.option);
@@ -278,14 +314,8 @@ export function validarEquipo(f: Ficha, models: number, picks: Eleccion[]): stri
       groups.set(c.group, g);
       if (g.n > g.max) out.push(`${f.name}: «${c.label}» comparte cupo con otras opciones y ya está lleno (${g.max} con ${models} miniaturas)`);
     }
-    for (const r of c.replaces ?? []) {
-      const w = f.weapons.find((x) => x.id === r);
-      if (!w || w.profileOf) continue;
-      const n = (used.get(r) ?? 0) + p.models;
-      used.set(r, n);
-      if (n > cuantas(w.count, models)) out.push(`${f.name}: más cambios de ${w.name} que miniaturas que la llevan`);
-    }
   }
+  for (const { c } of repartirSustituciones(f, models, picks).lacking) out.push(`${f.name}: más cambios de «${c.label}» que armas que la llevan`);
   return out;
 }
 
@@ -312,12 +342,10 @@ export function estadisticas(f: Ficha, models: number, picks: Eleccion[] = []): 
 
 export function equipar(f: Ficha, models: number, picks: Eleccion[] = []): WeaponProfile[] {
   const pool = [...f.weapons, ...(f.options?.weapons ?? [])];
-  const count = new Map<string, number>();
-  for (const w of f.weapons) count.set(w.id, cuantas(w.count, models));
+  const count = new Map<string, number>(repartirSustituciones(f, models, picks).left);
   for (const p of picks) {
     const c = f.options?.choices.find((x) => x.id === p.option);
     if (!c) continue;
-    for (const r of c.replaces ?? []) count.set(r, Math.max(0, (count.get(r) ?? 0) - p.models));
     const gives = (c.pick ?? 'one') === 'all' ? c.gives : p.weapon ? [p.weapon] : [];
     const done = new Set<string>();
     for (const g of gives)

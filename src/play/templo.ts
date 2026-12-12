@@ -8,6 +8,7 @@ import { DIOSES } from './alma/fichas';
 import { L } from '../i18n';
 import { archive, Dec, GameSum, Player } from './archivo';
 import { awHeaders, reloadIfStale } from './reset';
+import { isSlotSnapshot, saveDeadline } from './crusadeSave';
 import { freshBond, remember, settle, trivialPenalty, type Bond } from './galaxia/vinculos';
 
 export type God = 'khorne' | 'tzeentch' | 'nurgle' | 'slaanesh';
@@ -116,78 +117,166 @@ const LS = 'aw-cruzada';
 const fresh = (): CrusadeDoc => ({ v: 1, rev: 0, favor: { khorne: 10, tzeentch: 10, nurgle: 10, slaanesh: 10 }, judged: [], verdicts: [], offenses: [], curses: [], blessings: [], chat: [] });
 let doc: CrusadeDoc = fresh();
 let loaded: Promise<CrusadeDoc> | null = null;
+let base: string | null = null;
+let pending = false;
+let writeId: string | null = null;
+let revision = 0;
+let switching = false;
+let usable = false;
+type SaveStatus = 'offline' | 'conflict' | 'storage' | 'recovered' | 'unavailable' | 'unsaved' | null;
+let status: SaveStatus = null;
 const listeners = new Set<() => void>();
 export const onTemple = (f: () => void) => (listeners.add(f), () => void listeners.delete(f));
 export const temple = () => doc;
 const notify = () => listeners.forEach((f) => f());
 
-function adopt(j: unknown) {
-  if (j && typeof j === 'object' && (j as CrusadeDoc).v === 1) doc = { ...fresh(), ...(j as CrusadeDoc) };
+export const templeSaveStatus = () => status;
+export const templeAvailable = () => usable;
+const setStatus = (next: SaveStatus) => { status = next; notify(); };
+const cache = () => {
+  try {
+    if (pending || doc.slot) localStorage.setItem(LS, JSON.stringify({ doc, base, pending, writeId }));
+    else localStorage.removeItem(LS);
+    return true;
+  } catch (error) {
+    console.warn('[cruzada] browser storage:', error);
+    return false;
+  }
+};
+function cached() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LS) ?? 'null');
+    if (isSlotSnapshot(raw)) return { doc: raw, base: null, pending: false, writeId: null };
+    if (isSlotSnapshot(raw?.doc)) return { doc: raw.doc, base: typeof raw.base === 'string' ? raw.base : null, pending: raw.pending === true, writeId: typeof raw.writeId === 'string' ? raw.writeId : null };
+  } catch (error) {
+    console.warn('[cruzada] invalid browser snapshot:', error);
+  }
+  return null;
+}
+async function readSnapshot(r: Response) {
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const tag = r.headers.get('ETag');
+  const value: unknown = await r.json();
+  if (!tag || (value !== null && !isSlotSnapshot(value))) throw new Error('Invalid save response');
+  return { tag, value, recovered: r.headers.get('X-AW-Recovery') === 'recovered' };
+}
+function adopt(snapshot: Awaited<ReturnType<typeof readSnapshot>>) {
+  doc = { ...fresh(), ...snapshot.value };
+  if (snapshot.value) doc.slot ??= 'principal';
+  base = snapshot.tag;
+  pending = false;
+  writeId = null;
+  usable = true;
+  setStatus(cache() ? (snapshot.recovered ? 'recovered' : null) : 'storage');
 }
 
 export function loadTemple(force = false): Promise<CrusadeDoc> {
   if (loaded && !force) return loaded;
+  const local = !loaded ? cached() : null;
   loaded = (async () => {
+    if (force && pending && !(await flushTemple())) return doc;
+    const checked = revision;
     try {
-      const r = await fetch('/api/cruzada', { cache: 'no-store' });
-      if (r.ok) {
-        const j = await r.json();
-        if (j) adopt(j); // el servidor manda: si no tiene nada, se empieza de cero (no se rescata el navegador)
+      const r = await fetch('/api/cruzada', { cache: 'no-store', signal: saveDeadline() });
+      if (checked !== revision || switching) return doc;
+      if (r.status === 422 && r.headers.get('X-AW-Recovery') === 'corrupt' && !pending && !local?.pending) {
+        base = r.headers.get('ETag');
+        usable = false;
+        doc = fresh();
+        setStatus('unavailable');
+        return doc;
       }
-    } catch {
-      try {
-        adopt(JSON.parse(localStorage.getItem(LS) ?? 'null'));
-      } catch {
-        /* nada */
+      const snap = await readSnapshot(r);
+      if (checked !== revision || switching) return doc;
+      if (local?.pending) {
+        doc = { ...fresh(), ...local.doc };
+        base = local.base;
+        pending = true;
+        writeId = local.writeId;
+        usable = true;
+        if (writeId && snap.value?.writeId === writeId) adopt(snap);
+        else if (base === snap.tag) await flushTemple();
+        else setStatus('conflict');
+      } else {
+        adopt(snap);
       }
+    } catch (error) {
+      console.warn('[cruzada] load:', error);
+      if (local && checked === revision && !switching) {
+        doc = { ...fresh(), ...local.doc };
+        base = local.base;
+        pending = local.pending;
+        writeId = local.writeId;
+        usable = true;
+      }
+      setStatus(usable ? 'offline' : 'unavailable');
     }
-    notify();
     return doc;
   })();
   return loaded;
 }
 
 let timer: ReturnType<typeof setTimeout> | null = null;
-/** Guarda (con una pequeña espera). Cada cambio sube la revisión; si otra pestaña guardó antes, se adopta lo suyo. */
 let inflight: Promise<void> = Promise.resolve();
-export function saveTemple(now = false) {
-  doc.rev += 1;
-  doc.updated = Date.now();
+async function put() {
+  if (!pending || status === 'conflict' || switching) return;
+  if (!base) return setStatus('offline');
+  const sent = revision;
+  const body = JSON.stringify(doc);
   try {
-    localStorage.setItem(LS, JSON.stringify(doc));
-  } catch {
-    /* lleno */
-  }
-  notify();
-  if (timer) clearTimeout(timer);
-  const put = async () => {
-    try {
-      const r = await fetch('/api/cruzada', { method: 'PUT', headers: awHeaders(), body: JSON.stringify(doc) });
-      if (r.status === 409) {
-        if (await reloadIfStale()) return; // pestaña de antes del borrón: no pisar lo nuevo con lo vacío
-        adopt(await r.json());
-        notify();
-      }
-    } catch {
-      /* sin servidor: queda en el navegador */
+    const r = await fetch('/api/cruzada', { method: 'PUT', headers: { ...awHeaders(), 'If-Match': base, ...(writeId ? { 'X-AW-Write': writeId } : {}) }, body, signal: saveDeadline() });
+    if (r.status === 409) {
+      if (!(await reloadIfStale())) setStatus('conflict');
+      return;
     }
-  };
-  if (now) inflight = put();
-  else
-    timer = setTimeout(() => {
-      timer = null;
-      inflight = put();
-    }, 800);
+    const snap = await readSnapshot(r);
+    if (!snap.value) throw new Error('Missing saved snapshot');
+    base = snap.tag;
+    doc.rev = snap.value.rev;
+    doc.slot = snap.value.slot;
+    pending = sent !== revision;
+    if (!pending) writeId = null;
+    setStatus(cache() ? (pending ? 'unsaved' : null) : 'storage');
+  } catch (error) {
+    console.warn('[cruzada] save:', error);
+    setStatus(cache() ? 'offline' : 'storage');
+  }
+}
+function enqueue() {
+  inflight = inflight.then(put);
+}
+export function saveTemple(now = false) {
+  if (typeof window === 'undefined') return;
+  revision++;
+  pending = true;
+  writeId = Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, '0')).join('');
+  doc.updated = Date.now();
+  const durable = cache();
+  if (status !== 'conflict') setStatus(durable ? 'unsaved' : 'storage');
+  else notify();
+  if (timer) clearTimeout(timer);
+  timer = null;
+  if (now) enqueue();
+  else timer = setTimeout(() => { timer = null; enqueue(); }, 800);
 }
 
 /** Antes de cambiar de cruzada: que lo pendiente llegue al servidor. */
-async function flushTemple() {
-  if (timer) {
-    clearTimeout(timer);
-    timer = null;
-    saveTemple(true);
-  }
+export async function flushTemple(): Promise<boolean> {
+  if (timer) clearTimeout(timer);
+  timer = null;
+  if (pending) enqueue();
   await inflight;
+  return !pending;
+}
+
+export function discardLocalTemple() {
+  try {
+    localStorage.removeItem(LS);
+    location.reload();
+  } catch (error) {
+    console.warn('[cruzada] discard:', error);
+    setStatus('storage');
+  }
 }
 
 // ───────── ranuras: varias cruzadas guardadas ─────────
@@ -200,48 +289,50 @@ export interface SlotMeta {
   started: boolean;
   ended: 'victoria' | 'derrota' | null;
   updated: number;
+  issue?: 'recovered' | 'corrupt';
 }
 export async function listCrusades(): Promise<SlotMeta[]> {
-  await flushTemple();
-  try {
-    const r = await fetch('/api/cruzadas', { cache: 'no-store' });
-    const j = r.ok ? ((await r.json()) as unknown) : null;
-    return Array.isArray(j) ? (j as SlotMeta[]) : [];
-  } catch {
-    return [];
-  }
+  const r = await fetch('/api/cruzadas', { cache: 'no-store', signal: saveDeadline() });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const j: unknown = await r.json();
+  if (!Array.isArray(j)) throw new Error('Invalid slots response');
+  return j;
 }
-async function slotAction(body: object): Promise<boolean> {
-  await flushTemple();
+async function slotAction(url: string, method: 'POST' | 'DELETE', body?: object): Promise<boolean> {
+  if (switching) return false;
+  await loadTemple();
+  if (switching || !(await flushTemple())) return false;
+  if (switching || !base || status === 'conflict') return false;
+  switching = true;
+  const checked = revision;
   try {
-    const r = await fetch('/api/cruzadas', { method: 'POST', headers: awHeaders(), body: JSON.stringify(body) });
-    if (r.status === 409 && (await reloadIfStale())) return false;
-    if (!r.ok) return false;
-    await loadTemple(true);
-    notify();
+    const r = await fetch(url, { method, headers: { ...awHeaders(), 'If-Match': base }, body: JSON.stringify(body), signal: saveDeadline() });
+    if (r.status === 409) {
+      if (!(await reloadIfStale())) setStatus('conflict');
+      return false;
+    }
+    const snap = await readSnapshot(r);
+    if (checked !== revision) {
+      setStatus('conflict');
+      return false;
+    }
+    adopt(snap);
+    loaded = Promise.resolve(doc);
     return true;
-  } catch {
+  } catch (error) {
+    console.warn('[cruzada] slot action:', error);
+    setStatus('offline');
     return false;
+  } finally {
+    switching = false;
   }
 }
 /** Nueva cruzada desde cero (legión, Templo y mapa nuevos); la actual queda guardada en su ranura. */
-export const newCrusade = (name?: string) => slotAction({ accion: 'nueva', name });
+export const newCrusade = (name?: string) => slotAction('/api/cruzadas', 'POST', { accion: 'nueva', name });
 /** Cambia a otra cruzada guardada. */
-export const activateCrusade = (id: string) => slotAction({ accion: 'activar', id });
+export const activateCrusade = (id: string) => slotAction('/api/cruzadas', 'POST', { accion: 'activar', id });
 /** Borra una cruzada (o 'todas'). Si era la activa, la pestaña se queda con una cruzada vacía. */
-export async function deleteCrusade(id: string): Promise<boolean> {
-  await flushTemple();
-  try {
-    const r = await fetch(`/api/cruzadas/${encodeURIComponent(id)}`, { method: 'DELETE', headers: awHeaders() });
-    if (r.status === 409 && (await reloadIfStale())) return false;
-    if (!r.ok) return false;
-    await loadTemple(true);
-    notify();
-    return true;
-  } catch {
-    return false;
-  }
-}
+export const deleteCrusade = (id: string) => slotAction(`/api/cruzadas/${encodeURIComponent(id)}`, 'DELETE');
 /** Reinicia la cruzada activa desde cero, en la misma ranura. */
 export function restartCrusade() {
   doc = { ...fresh(), rev: doc.rev, slot: doc.slot, name: doc.name };

@@ -6,7 +6,8 @@ import Galaxia from './Galaxia';
 import IntroCruzada from './IntroCruzada';
 import { startGalaxy } from './galaxia/estado';
 import type { BattleConfig } from './battle';
-import { loadTemple, onTemple, temple } from './templo';
+import { loadTemple, onTemple, temple, templeAvailable } from './templo';
+import TempleSaveNotice from './TempleSaveNotice';
 
 export default function Cruzada({ onClose, onLaunch }: { onClose: () => void; onLaunch: (over: Partial<BattleConfig>) => void }) {
   useLang();
@@ -31,9 +32,16 @@ export default function Cruzada({ onClose, onLaunch }: { onClose: () => void; on
       />
     );
   if (!ready) return <div className="fixed inset-0 z-[120] flex items-center justify-center bg-[#0A0405] text-slate-400">{L('Abriendo los mapas estelares…', 'Opening the star charts…')}</div>;
-  if (raw?.v === 2) return <Galaxia onClose={onClose} onLaunch={onLaunch} />;
+  if (!templeAvailable()) return (
+    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-[#0A0405] text-slate-400">
+      <TempleSaveNotice />
+      <button onClick={onClose} className="rounded border border-white/15 px-3 py-2">{L('Volver al menú', 'Back to menu')}</button>
+    </div>
+  );
+  if (raw?.v === 2) return <><Galaxia onClose={onClose} onLaunch={onLaunch} /><TempleSaveNotice /></>;
   return (
     <div className="fixed inset-0 z-[120] flex items-center justify-center bg-[#0A0405] p-4 text-slate-100">
+      <TempleSaveNotice />
       <button onClick={onClose} className="absolute right-3 top-2 rounded-md px-2 py-1 text-slate-400 hover:bg-white/10" title={L('Volver al menú', 'Back to menu')}>
         ✕
       </button>

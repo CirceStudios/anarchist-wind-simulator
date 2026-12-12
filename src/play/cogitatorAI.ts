@@ -3,7 +3,7 @@
 // No toca la partida: solo lee. Nunca usa Math.random (las repeticiones siguen idénticas).
 import type { Mood } from '../tutorial/scenes';
 import { L } from '../i18n';
-import { battle } from './battle';
+import { battle, MESA_W } from './battle';
 import { actionsFor, analysis } from './flow';
 import { attackOdds } from '../tutorial/odds';
 import { chargeNeeded, engagedWith, Game, keywordsOf, members, objectiveOf, p2d6, PHASE_NAME, planAttack, squadEdge, squadOf, squads, statsOf, targetOf, unitName, woundsLeft } from './game';
@@ -103,7 +103,7 @@ export const VISION_COBERTURAS = () =>
 /** Dónde cae un punto de la mesa: noroeste, norte, noreste, oeste, centro, este, suroeste, sur o sureste (tercios de 60"×44"). */
 export function rumbo(p: { x: number; y: number }): string {
   const ns = p.y < 44 / 3 ? 'n' : p.y > (44 * 2) / 3 ? 's' : '';
-  const eo = p.x < 20 ? 'w' : p.x > 40 ? 'e' : '';
+  const eo = p.x < MESA_W / 3 ? 'w' : p.x > (MESA_W * 2) / 3 ? 'e' : '';
   if (!ns && !eo) return L('centro', 'center');
   if (!eo) return ns === 'n' ? L('norte', 'north') : L('sur', 'south');
   if (!ns) return eo === 'w' ? L('oeste', 'west') : L('este', 'east');

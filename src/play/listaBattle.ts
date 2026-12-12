@@ -47,6 +47,9 @@ function motorIds(l: Lista, side: 'P' | 'E', reuse: (u: UnidadLista, f: Ficha) =
   return ids;
 }
 
+const gearKey = (ws: { name: string }[]) => [...new Set(ws.map((w) => w.name.replace(/\s*\(×\d+\)$/, '')))].sort().join('|');
+const sameGear = (a: { name: string }[], b: { name: string }[]) => gearKey(a) === gearKey(b);
+
 // ───────────── bando P: Circe o el jugador (Caos) ─────────────
 
 export interface EjercitoP {
@@ -60,7 +63,8 @@ export function ejercitoP(l: Lista): EjercitoP {
   // una unidad del simulador se reutiliza solo si la lista la lleva con su tamaño de siempre y su equipo por defecto
   const ids = motorIds(l, 'P', (u, f) => {
     const t = TEMPLATE_BY_ID[f.simId!];
-    return !!t && t.modelsCount === u.models && !u.picks.length;
+    // y solo si el armamento que enseña la lista es el de la plantilla; si no, se materializa el de la lista
+    return !!t && t.modelsCount === u.models && !u.picks.length && sameGear(equipar(f, u.models, u.picks), t.weapons);
   });
   const templates: FriendlyUnitTemplate[] = [];
   const board: BoardUnitInfo[] = [];
