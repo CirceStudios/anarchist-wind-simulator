@@ -566,13 +566,13 @@ Pendientes de la fase F:
 Desde 2026-12-08 la veteranía **solo cuenta en la Cruzada**: en las escaramuzas se juega con perfiles de serie, no se
 gana experiencia y el botón «Veteranos» ya no está en la pantalla de Escaramuza.
 
-- [ ] Revisar que ningún otro sitio (Expediente, crónica, informe final) siga hablando de veteranía fuera de la Cruzada.
+- [x] Revisar que ningún otro sitio (Expediente, crónica, informe final) siga hablando de veteranía fuera de la Cruzada. (Revisado: `Expediente` no la menciona; la etiqueta «Veteranos» de `chronicle.ts` se basa en bajas, no en el árbol; `vetNotes` solo se rellena desde `resolveBattle`, que es solo Cruzada.)
 - [ ] Veteranía para las unidades que se unen a la legión durante la Cruzada (`legionIds`): comprobar rangos, Marcas y Caídos.
 - [ ] Héroes de la legión con personalidad: frase y manía de cada veterano de rango alto, generadas por DeepSeek.
 - [ ] Consejo de guerra con los veteranos de rango alto opinando (con voz).
 - [ ] Ver la veteranía de cada unidad en la pantalla de batalla de la Cruzada (rango, Marca, mejoras activas).
 - [ ] Batalla al instante: experiencia y bajas por unidad también en el informe.
-- [ ] Actualizar `docs/08-guerra-terrestre-legiones.md` (8.4) con la regla «solo Cruzada».
+- [x] Actualizar `docs/08-guerra-terrestre-legiones.md` (8.4) con la regla «solo Cruzada».
 
 ---
 
@@ -593,7 +593,7 @@ gana experiencia y el botón «Veteranos» ya no está en la pantalla de Escaram
 - [ ] Equilibrio de coaliciones contra un Rey pasivo.
 - [ ] Narrador de gestas: planeado y en pausa.
 - [ ] Partir los archivos gigantes (`Galaxia.tsx`, `flow.ts`, `PlayMode.tsx`, `App.tsx`).
-- [ ] Dividir el paquete por pantallas (carga inicial pesada, sobre todo en el móvil).
-- [ ] El servidor en red local expone los puentes de DeepSeek y Polly a cualquiera de la red.
+- [ ] Dividir el paquete por pantallas (carga inicial pesada, sobre todo en el móvil). (Parcial, ver CARGA-01: arranque 3.093 → 2.143 kB.)
+- [x] El servidor en red local expone los puentes de DeepSeek y Polly a cualquiera de la red. (RED-01: solo 127.0.0.1 por defecto; LAN con token y límites.)
 - [ ] Fotos pendientes (`Diseño/Fotos necesarias.md`).
 - [ ] Voces neurales bloqueadas por región en AWS.

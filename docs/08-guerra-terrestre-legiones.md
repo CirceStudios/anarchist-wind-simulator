@@ -38,6 +38,7 @@
 
 ## 8.4 Veteranos (`veteranos.ts`, `vetFx.ts`, `Legion.tsx`, `chronicle.ts`)
 
+- **Solo cuenta en la Cruzada**: en las escaramuzas y películas las unidades usan sus perfiles de serie y no ganan ni pierden veteranía (`resolveBattle` solo actúa sobre la batalla de Cruzada pendiente; la pantalla de resultado de escaramuza no muestra ascensos).
 - Cada unidad gana experiencia, sube de rango y recibe la **Marca** de un dios y mejoras de un árbol de cuatro ramas.
 - Las unidades caen en batalla y se recuerdan en **los Caídos**; a cambio de mucha disformidad pueden volver… con
   una secuela.
