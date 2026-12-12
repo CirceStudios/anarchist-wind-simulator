@@ -17,6 +17,7 @@ import { gstate as gstateOf, save, type GState } from './estado';
 import { pol } from './politica';
 import { cosechaTalento, ilustresEnSala } from './ciudadanos';
 import { escuelaSt } from './escuela';
+import { angulo, NOVELA } from './hilo';
 
 export interface Huesped {
   q: Quien;
@@ -282,12 +283,15 @@ export function jornadaQueAcaba(g: GState) {
     hechos: hechos(g, t, 12),
     huespedes: presentes(g).map((h) => nombreDe(g, h.q)),
     rasgo: c.rasgo,
+    // 🧵 cómo empezaron y acabaron las últimas noches, y desde dónde se mira esta: para que no se repitan
+    noches_anteriores: (c.noches ?? []).filter((x) => x.turn < t).slice(-3).map((x) => ({ jornada: x.turn, empezo: x.text.slice(0, 160), acabo: x.text.slice(-160) })),
+    mirada: angulo(g, 'noche', String(t)),
   };
 }
 /** Narra el anochecer (narrador omnisciente) y lo guarda para que el palacio lo lea al amanecer. */
 export async function anochecer(j: ReturnType<typeof jornadaQueAcaba>): Promise<string | null> {
   const r = await askJson(
-    `${L('Narras «El Cuento del Rey» (Warhammer 40.000: comunas anarquistas del Caos sublevadas contra el Imperio, en la roca de Roca Negra). En el palacio viven el Rey Anarquista, su hija Circe y la cronista.', 'You narrate “The King’s Tale” (Warhammer 40,000: Chaos anarchist communes risen against the Imperium, on Black Rock). The palace is home to the Anarchist King, his daughter Circe and the chronicler.')} ${OMNISCIENTE()}\n${L('Escribe el ANOCHECER de la jornada que te dan: en 90 a 170 palabras, cómo cae la noche sobre Roca Negra y el palacio, qué ha hecho hoy el Rey (con quién habló, qué acordó, qué pasó en la galaxia) y qué queda en el aire para mañana. Sin inventar hechos que no estén en los datos. Responde SOLO JSON: {"texto": "…"}', 'Write the NIGHTFALL of the given day: in 90 to 170 words, how night falls on Black Rock and the palace, what the King did today (who he spoke with, what he agreed, what happened in the galaxy) and what hangs in the air for tomorrow. Do not invent facts not in the data. Reply ONLY JSON: {"texto": "…"}')}`,
+    `${L('Narras «El Cuento del Rey» (Warhammer 40.000: comunas anarquistas del Caos sublevadas contra el Imperio, en la roca de Roca Negra). En el palacio viven el Rey Anarquista, su hija Circe y la cronista.', 'You narrate “The King’s Tale” (Warhammer 40,000: Chaos anarchist communes risen against the Imperium, on Black Rock). The palace is home to the Anarchist King, his daughter Circe and the chronicler.')} ${OMNISCIENTE()}\n${L('Escribe el ANOCHECER de la jornada que te dan: en 90 a 170 palabras, cómo cae la noche sobre Roca Negra y el palacio, qué ha hecho hoy el Rey (con quién habló, qué acordó, qué pasó en la galaxia) y qué queda en el aire para mañana. Mira la noche desde "mirada" y deja que entre desde ahí. NUNCA empieces como las noches_anteriores (nada de abrir otra vez con la noche cayendo sobre Roca Negra): cada anochecer es un capítulo nuevo, con su propia primera frase, que sigue donde acabó el anterior. Sin inventar hechos que no estén en los datos. Responde SOLO JSON: {"texto": "…"}', 'Write the NIGHTFALL of the given day: in 90 to 170 words, how night falls on Black Rock and the palace, what the King did today (who he spoke with, what he agreed, what happened in the galaxy) and what hangs in the air for tomorrow. See the night from "mirada" and let it come in from there. NEVER open like the noches_anteriores (no opening once more with night falling over Black Rock): each nightfall is a new chapter, with its own first sentence, picking up where the last one ended. Do not invent facts not in the data. Reply ONLY JSON: {"texto": "…"}')}\n${NOVELA()}`,
     j,
     700,
   );

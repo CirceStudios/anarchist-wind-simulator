@@ -17,6 +17,7 @@ import { DAMA_LORE } from '../alma/dama';
 import { QUIENES, slot, trasCharla, type Quien } from '../alma/red';
 import { dip, LEADER, RIVALS, TREATY_INFO } from './diplomacia';
 import { FAC_NAME, galaxy, gstate, log, mineSys, save, type GState } from './estado';
+import { anotaHilo, NOVELA, yaDicho } from './hilo';
 
 // ───────── estado ─────────
 export type ObraKind = 'rima' | 'leyenda' | 'capitulo' | 'secreto' | 'crónica';
@@ -220,8 +221,9 @@ export async function talkBecquer(text: string): Promise<string | null> {
     `${personaDama()} ${L(
       `Hablas con el Rey, tu amigo, en confianza. Respuestas de 90 palabras como mucho; si te pide un verso, puedes improvisar hasta 8 versos. Tienes en tu cofre ${sellados} escritos bajo llave (capítulos de las Crónicas y secretos); casi nunca hablas de ellos. Sobre Circe: ${amorTxt(g0)}`,
       `You are speaking with the King, your friend, in confidence. Replies of 90 words at most; if he asks for a verse you may improvise up to 8 lines. Your chest holds ${sellados} locked writings (chapters of the Chronicles and secrets); you almost never speak of them. About Circe: ${amorTxt(g0)}`,
-    )}\n${almaPrompt(BECQUER, b0.alma)}`,
+    )}\n${almaPrompt(BECQUER, b0.alma)}\n${NOVELA()}`,
     {
+      ...yaDicho(g0, 'dama', 12),
       lo_que_recuerdas_del_rey: b0.mem,
       historial: b0.chat.slice(-10).map((m) => ({ who: m.who === 'tu' ? 'rey' : 'dama', text: m.text })),
       estado_del_reino: estadoReino(g0),
@@ -236,6 +238,7 @@ export async function talkBecquer(text: string): Promise<string | null> {
   const rec = typeof j?.recuerdo === 'string' ? j.recuerdo.trim() : '';
   if (rec.length > 6) b.mem = [...b.mem, rec.slice(0, 160)].slice(-12);
   b.chat.push({ who: 'el', text: out, turn: g.turn, ...extraMsg(lect) });
+  anotaHilo(g, 'dama', out, { apertura: false });
   if (b.chat.length > 60) b.chat = b.chat.slice(-60);
   save();
   return out;
@@ -396,6 +399,17 @@ const SALA_PIDE: Record<SalaKind, () => string> = {
       'Narrate what happens in the King’s private chambers with his guests during this part of the night: confidences, truths not spoken in public, laughter, fears, pacts. Be elegant: if there is desire, hint and fade to black; nothing explicit. Circe is the King’s daughter: with him there is only family affection. Each guest acts according to their soul.',
     ),
 };
+/** Las últimas escenas ya terminadas (otras salas, otras noches), en breve: cómo acabaron. */
+const b0escenas = (g: GState, id: string) =>
+  bq(g)
+    .escenas.filter((e) => e.id !== id && e.parts.length)
+    .slice(-4)
+    .map((e) => ({
+      jornada: e.turn,
+      sala: SALA_INFO[e.kind].name(),
+      con: e.guests.map((q) => nombreDe(g, q)).join(', ') || CRONISTA(),
+      como_acabo: (e.parts.filter((p) => p.who === 'narra').at(-1)?.text ?? '').slice(-450),
+    }));
 /** Narra el siguiente tramo (plato, paseo, hora) en tiempo real. `rey`: lo que dice o hace el Rey antes de este tramo. */
 export async function narrarTramo(id: string, rey: string, onChunk: (s: string) => void): Promise<{ text: string; notes: string[] } | null> {
   const g0 = gstate();
@@ -431,11 +445,11 @@ export async function narrarTramo(id: string, rey: string, onChunk: (s: string) 
   );
   const gus = e0.gus ?? PRESENCIA_DEF[e0.kind];
   const rival = duelo ? L(`\nEL RIVAL del Rey en este duelo es ${nombreDe(g0, e0.guests[0])}: ${quienEs(g0, e0.guests[0])} Es ÉL o ELLA quien lucha, con sus armas y su estilo; no inventes otro rival.`, `\nThe King's RIVAL in this duel is ${nombreDe(g0, e0.guests[0])}: ${quienEs(g0, e0.guests[0])} THEY are the one fighting, with their own weapons and style; do not invent another opponent.`) : '';
-  const sys = `${personaDama()}\n${SALA_PIDE[e0.kind]()}\n${NARRADOR[gus]()}${rival}${soloEllos}\n${L(
-    `Este tramo: «${stages[stage]}» (${stage + 1} de ${stages.length})${last ? '; es el ÚLTIMO: cierra la escena con una imagen que se quede' : ''}. ${duelo ? 'Entre 120 y 250 palabras.' : 'Entre 250 y 450 palabras.'}${duelTxt} ${conCirce ? `Circe y tú, su madre, estáis juntas en la escena. ${amorTxt(g0)} Que se note, a su ritmo.` : ''}
+  const sys = `${personaDama()}\n${SALA_PIDE[e0.kind]()}\n${NARRADOR[gus]()}${rival}${soloEllos}\n${NOVELA()}\n${L(
+    `Este tramo: «${stages[stage]}» (${stage + 1} de ${stages.length})${last ? '; es el ÚLTIMO: cierra la escena con una imagen que se quede' : ''}. ${duelo ? 'Entre 120 y 250 palabras.' : 'Entre 250 y 450 palabras.'}${duelTxt} ${conCirce ? `Circe y tú, su madre, estáis juntas en la escena. De fondo: ${amorTxt(g0)} Puede asomar si encaja, con un matiz que no haya salido antes; no es el tema obligado de la escena ni se repiten gestos o frases de escenas anteriores.` : ''}
 INVITADOS (con su alma hacia el Rey; los secretos son suyos, pueden insinuarlos o soltarlos si encaja):
 ${almas || L('(ninguno: el Rey y la Dama, a solas)', '(none)')}`,
-    `This stretch: "${stages[stage]}" (${stage + 1} of ${stages.length})${last ? '; it is the LAST: close the scene with an image that lingers' : ''}. ${duelo ? '120 to 250 words.' : '250 to 450 words.'}${duelTxt} ${conCirce ? `Circe and you, her mother, are together in the scene. ${amorTxt(g0)} Let it show, at its own pace.` : ''}
+    `This stretch: "${stages[stage]}" (${stage + 1} of ${stages.length})${last ? '; it is the LAST: close the scene with an image that lingers' : ''}. ${duelo ? '120 to 250 words.' : '250 to 450 words.'}${duelTxt} ${conCirce ? `Circe and you, her mother, are together in the scene. In the background: ${amorTxt(g0)} It may surface if it fits, with a nuance not seen before; it is not the mandatory topic of the scene, and gestures or lines from earlier scenes are not repeated.` : ''}
 GUESTS (with their soul toward the King; secrets are theirs, they may hint or tell if it fits):
 ${almas || '(none: the King and the Lady, alone)'}`,
   )}`;
@@ -443,6 +457,9 @@ ${almas || '(none: the King and the Lady, alone)'}`,
     sys,
     {
       sala: SALA_INFO[e0.kind].name(),
+      // lo que ya se contó en escenas anteriores: para seguir el hilo y no repetirlo
+      escenas_anteriores: b0escenas(g0, id),
+      ...(e0.stage === 0 ? yaDicho(g0, ['narra', 'circe', 'dama', ...e0.guests], 14) : { preguntas_ya_hechas_al_rey: yaDicho(g0, ['narra', 'circe', 'dama', ...e0.guests], 14).preguntas_ya_hechas_al_rey }),
       escena_hasta_ahora: e0.parts.slice(-6).map((p) => (p.who === 'rey' ? `[${L('EL REY', 'THE KING')}] ${p.text}` : p.text.slice(-1500))),
       estado_del_reino: estadoReino(g0),
       gestas_recientes: hechos(g0, g0.turn - 8, 12),
@@ -466,6 +483,7 @@ ${almas || '(none: the King and the Lady, alone)'}`,
   );
   const notes: string[] = [];
   e.parts.push({ who: 'narra', text: prose });
+  anotaHilo(g, 'narra', prose, { apertura: e.stage === 0 });
   e.stage += 1;
   if (e.stage >= stages.length) e.done = true;
   if (e.kind === 'duelo') {

@@ -7,6 +7,7 @@ import { CIRCE } from './alma/fichas';
 import { FAC_NAME, galaxy, galaxySnapshot, gstate, mineSys, ownerOf, save, visibleSet, type GState } from './galaxia/estado';
 import { freshBond, MEM_PROMPT, remember, settle, trivialPenalty, type Bond } from './galaxia/vinculos';
 import { circeIntel, missionDone, missionMenu, type CMision } from './galaxia/circemision';
+import { anotaHilo, NOVELA, yaDicho } from './galaxia/hilo';
 
 export interface ConsejoMsg {
   who: 'rey' | 'circe';
@@ -130,6 +131,7 @@ export async function circeTalk(text: string, audiencia?: { id: string; event: s
     inteligencia: circeIntel(g),
     estado_de_la_cruzada: galaxySnapshot(),
     conversacion: chat.slice(-10).map((m) => ({ quien: m.who === 'rey' ? 'Rey Anarquista' : 'tú', texto: m.text })),
+    ...yaDicho(g, 'circe', 12),
   });
   let reply = '';
   let raw: Record<string, unknown> | null = null;
@@ -137,7 +139,7 @@ export async function circeTalk(text: string, audiencia?: { id: string; event: s
   let recuerdo: unknown;
   try {
     const r = await fetch('/api/cogitador', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
-        system: `${circeSystem(mood0)}\n${(await import('./alma/red')).contextoRed(g, 'circe')}${
+        system: `${circeSystem(mood0)}\n${(await import('./alma/red')).contextoRed(g, 'circe')}\n${NOVELA()}${
           largo
             ? L(
                 '\nESTA VEZ te pide un plan o un análisis serio: OLVIDA el límite de frases. En "texto" da un plan COMPLETO de 250 a 600 palabras, por fases (este turno · próximos 5 turnos · a largo plazo), con pasos concretos y numerados, usando los nombres reales de sistemas, flotas, recursos y tecnologías de los datos, cifras, turnos estimados, riesgos y qué necesitas que él decida. Separa las fases con saltos de línea. Sigue siendo tú, con tu voz y tu chulería.',
@@ -175,6 +177,7 @@ export async function circeTalk(text: string, audiencia?: { id: string; event: s
     ...consejo(fresh),
     { who: 'circe' as const, text: reply.slice(0, largo ? 6000 : 900), turn: fresh.turn, intercom: audiencia?.id, ...extraMsg(lect) },
   ].slice(-30);
+  if (raw) anotaHilo(fresh, 'circe', reply, { apertura: false });
   save();
   return reply;
 }
@@ -240,10 +243,12 @@ export async function circeAudience(): Promise<string | null> {
     `${getSystem().split('Además, juzga')[0]}
 AHORA: el turno acaba de pasar. Puedes PEDIRLE AUDIENCIA a tu padre por tu cuenta, pero solo si algo te preocupa de verdad (una amenaza, un sector que se hunde, tu moral, algo que te contó) o si quieres proponerle una MISIÓN. Si no hay nada importante, no la pidas.
 MISIONES: solo puedes proponer UNA de "misiones_posibles" (son las realistas ahora mismo: cercanas y al alcance de lo que tenéis), que vienen ORDENADAS POR PRIORIDAD. Propón la primera salvo que tengas una razón de peso (y dila). Colonizar mundos es lo más importante para la Cruzada: si hay una de colonizar, es esa (ya vienen ordenadas por lo que valen para la economía; di qué riqueza tiene y qué nos falta). Si la primera es sondear, es porque no hay nada sondeado que merezca la pena: explícale que sin sondear no se puede colonizar. Pon su id exacto en "mision_id" y cuéntala a tu manera en "texto", sin inventar otra cosa ni cambiar el sistema. Si ya tienes una misión aceptada en curso, no propongas otra. Si ninguna te convence, deja "mision_id" vacío.
+Cada petición suena distinta: no repitas la forma de pedirla ni lo de "comienzos_ya_usados" y "preguntas_ya_hechas_al_rey".
 Responde SOLO con JSON: {"audiencia":true|false,"texto":"lo que le dices al pedirla (máximo 4 frases)","mision_id":"id del menú o vacío"}`,
     `${getSystem().split('Also judge')[0]}
 NOW: the turn has just passed. You may REQUEST AN AUDIENCE with your father on your own, but only if something truly worries you (a threat, a crumbling sector, your morale, something he told you) or you want to propose a MISSION. Otherwise, do not request one.
 MISSIONS: you may propose only ONE from "misiones_posibles" (realistic nearby options within reach), listed BY PRIORITY. Propose the first unless you have a strong reason (and say it). Colonizing worlds matters most to the Crusade: if there is a colonize mission, pick it (they are ranked by economic value; mention its riches and what we lack). If the first is a survey, nothing surveyed is worth it yet: explain that colonizing needs a survey first. Put its exact id in "mision_id" and pitch it in your own words in "texto", without inventing details or changing the target system. If you already have an accepted mission in progress, do not propose another. Leave "mision_id" empty if none appeals.
+Each request sounds different: do not repeat how you ask, nor anything in "comienzos_ya_usados" and "preguntas_ya_hechas_al_rey".
 Respond ONLY with JSON: {"audiencia":true|false,"texto":"what you say when requesting audience (max 4 sentences)","mision_id":"menu id or empty"}`,
   );
   let j: { audiencia?: unknown; texto?: unknown; mision_id?: unknown } = {};
@@ -262,6 +267,8 @@ Respond ONLY with JSON: {"audiencia":true|false,"texto":"what you say when reque
       conversacion: consejo(g0)
         .slice(-6)
         .map((x) => ({ quien: x.who === 'rey' ? 'Rey Anarquista' : 'tú', texto: x.text })),
+      // 🧵 lo que ya le pediste o preguntaste antes: no lo repitas, ni la forma de pedir audiencia
+      ...yaDicho(g0, 'circe', 12),
     });
     const r = await fetch('/api/cogitador', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ system: sys, user, max: 350 }) });
     const data = (await r.json()) as { content?: string };
@@ -274,6 +281,7 @@ Respond ONLY with JSON: {"audiencia":true|false,"texto":"what you say when reque
   const g = gstate() ?? g0;
   const m = circeMood(g);
   ext(g).consejo = [...consejo(g), { who: 'circe' as const, text: t, turn: g.turn, audiencia: true }].slice(-30);
+  anotaHilo(g, 'circe', t);
   m.unread = true;
   const spec = menu.find((x) => x.id === j.mision_id);
   if (spec) m.mision = { text: spec.text, turn: g.turn, state: 'propuesta', spec };

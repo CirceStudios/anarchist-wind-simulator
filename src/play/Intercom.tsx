@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { L, useLang } from '../i18n';
 import Ilustracion from './Ilustracion';
-import { audiencePages, audienceReply, type Page } from './galaxia/audiencia';
+import { audienceOpening, audiencePages, audienceReply, audienceSeen, type Page } from './galaxia/audiencia';
+import { gstate } from './galaxia/estado';
 import { DAWN_MEETING, type Meeting } from './galaxia/intercom';
 import { hush, speak, speakLong, type Reading } from './voice';
 
@@ -76,7 +77,9 @@ export function AudienceStory({ meeting, target, onPromise, onReply, onReaction,
   onFinish: (answer?: string) => void; onClose: () => void;
 }) {
   useLang();
-  const [pages, setPages] = useState(() => audiencePages(meeting, target));
+  const [pages, setPages] = useState(() => audiencePages(meeting, target, gstate() ?? undefined));
+  // las audiencias (salvo el primer alba, que está escrito) se componen como un capítulo nuevo cada vez
+  const [composing, setComposing] = useState(() => meeting.id !== DAWN_MEETING && !!gstate());
   const [index, setIndex] = useState(0);
   const [answer, setAnswer] = useState('');
   const [ready, setReady] = useState(false);
@@ -102,11 +105,29 @@ export function AudienceStory({ meeting, target, onPromise, onReply, onReaction,
     return () => { alive.current = false; };
   }, []);
   useEffect(() => {
+    if (!composing) return;
+    const g = gstate();
+    let done = false;
+    const finish = (p: Page[] | null) => {
+      if (done || !alive.current) return;
+      done = true;
+      if (p?.length) setPages(p);
+      setComposing(false);
+    };
+    const timer = setTimeout(() => finish(null), 30000);
+    if (g) void audienceOpening(g, meeting, target).then(finish, () => finish(null));
+    else finish(null);
+    return () => clearTimeout(timer);
+  }, []);
+  useEffect(() => {
+    if (composing) return;
+    const g = gstate();
+    if (g && page) audienceSeen(g, meeting, page);
     if (story.current) story.current.scrollTop = 0;
     if (silent) setReady(true);
     else narrate();
     return hush;
-  }, [page]);
+  }, [page, composing]);
   useEffect(() => {
     if (ready) return;
     const timer = setInterval(() => {
@@ -126,7 +147,7 @@ export function AudienceStory({ meeting, target, onPromise, onReply, onReaction,
     setNotice('');
     setBusy(true);
     if (text) onReply?.(page.question, text);
-    const response = text ? await audienceReply(meeting, page, text, another ? 'extra' : last ? 'farewell' : 'reaction') : null;
+    const response = text ? await audienceReply(meeting, page, text, another ? 'extra' : last ? 'farewell' : 'reaction', gstate() ?? undefined) : null;
     if (!alive.current) return;
     setBusy(false);
     const fallback = L('La respuesta quedó un momento en el aire. Nadie se apresuró a llenarlo.', 'The answer hung in the air a moment. Nobody hurried to fill the silence.');
@@ -157,6 +178,9 @@ export function AudienceStory({ meeting, target, onPromise, onReply, onReaction,
           <button className="rounded border border-white/20 px-2 py-1 text-xs" onClick={onClose}>{L('Salir sin terminar', 'Leave without finishing')}</button>
         </header>
         <MeetingScene meeting={meeting} showText={false} />
+        {composing ? (
+          <p role="status" className="animate-pulse font-serif text-[17px] italic text-amber-200">{L('La escena se va componiendo…', 'The scene is taking shape…')}</p>
+        ) : <>
         <div className="space-y-3 text-amber-50/90">
           <div className="font-mono text-xs uppercase tracking-widest text-amber-400">{L(`Página ${index + 1}`, `Page ${index + 1}`)}</div>
           <p className="whitespace-pre-line font-serif text-[17px] leading-relaxed">{page.body}</p>
@@ -188,6 +212,7 @@ export function AudienceStory({ meeting, target, onPromise, onReply, onReaction,
             {notice && <p role="status" className="text-amber-200">{notice}</p>}
           </div>
         )}
+        </>}
       </section>
     </div>
   );
