@@ -30,3 +30,17 @@ test('NARR-01: las notas del cuaderno se guardan en los dos idiomas y se leen en
   assert.equal(cuento.notaTexto(nueva), 'Bade farewell to Ana.'); // el idioma por defecto de la prueba es inglés
   assert.equal(cuento.notaTexto(vieja), 'nota antigua');
 });
+
+test('Fase 12: una unidad que se une a la legión estrena su veteranía y puede ascender', async () => {
+  const store = {};
+  globalThis.localStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) => void (store[k] = v), removeItem: (k) => void delete store[k] };
+  globalThis.window = globalThis;
+  const vet = await server.ssrLoadModule('/src/play/veteranos.ts');
+  const { SIEGE_IDS } = await server.ssrLoadModule('/src/data/siegeLegion.ts');
+  const id = SIEGE_IDS[0];
+  assert.equal(vet.legion()[id], undefined);
+  const v = vet.vetOf(id);
+  assert.ok(v && v.xp === 0 && !v.fallen);
+  assert.ok(vet.legionIds().includes(id));
+  assert.equal(vet.vetOf('no_existe'), undefined);
+});

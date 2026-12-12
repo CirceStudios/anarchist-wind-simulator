@@ -363,8 +363,6 @@ en un modo automático ni cambiar sus reglas por arrastre sin comprobar la coher
 
 
 
-**EN CURSO (Copilot): Fase 12** (veteranía: `legionIds` y batalla al instante)
-
 ### P3 · Próximas verificaciones
 
 - [x] **QA-02 · Inventariar la cobertura sin darla por universal.** Construir una matriz con acción nativa,
@@ -442,6 +440,8 @@ suite de Firefox existente.
 **Fase 9b (parcial):** CARGA-01 — analizada la cadena de arranque: 48 módulos del motor estratégico entran porque `PlayMode` necesita `pendingCfg`/`briefing`/`resolveBattle` (`batallas.ts`) de forma síncrona en la pantalla de inicio (reanudar campaña). Cargarlos aparte no reduce lo que descarga el usuario; la salida real es una lectura ligera de la campaña pendiente que no arrastre `estado.ts`, y queda como rediseño pendiente. MANT-01 — tercer corte: `SupplyBox` y `SysEconomy` a `PanelesSistema.tsx` (`Galaxia.tsx` 4.869 → 4.057 líneas). Pruebas: lint, 61 de Node y Firefox.
 
 **Fase 10 (parcial):** BLAST aplicado (+1 ataque por cada 5 miniaturas del objetivo, `blastBonus`); Deadly Demise de las fichas del catálogo (D6, con un 6 hace 1/D3/D6 mortales a las unidades a 6"; `deadlyDemise` en `game.ts`); veto de rendición de DeepSeek con más miniaturas y menos de 20 puntos de desventaja. Armas con varios perfiles: se elige el de más daño esperado contra el blanco. Pendiente: perfiles de Accursed Cultists y Dark Apostle (peanas mixtas), Battle-shock real (reglas de 11ª sin confirmar), Scouts/Infiltrators/Fights First.
+
+**Fase 12 (parcial):** veteranía de las unidades que se unen a la legión (`vetOf`, antes nunca ganaban XP) e informe de la batalla al instante con XP, ascensos y caídos por unidad. Pendiente: héroes de la legión con personalidad (DeepSeek), consejo de guerra con veteranos, veteranía visible en la pantalla de batalla de la Cruzada.
 
 **Validación de esta auditoría:** `npm run lint`, compilación de producción, 20 pruebas de órdenes/seguimiento
 y recorrido de producción en Firefox con campaña desechable y servicios simulados. Las reproducciones
@@ -636,7 +636,7 @@ gana experiencia y el botón «Veteranos» ya no está en la pantalla de Escaram
 - [ ] Héroes de la legión con personalidad: frase y manía de cada veterano de rango alto, generadas por DeepSeek.
 - [ ] Consejo de guerra con los veteranos de rango alto opinando (con voz).
 - [ ] Ver la veteranía de cada unidad en la pantalla de batalla de la Cruzada (rango, Marca, mejoras activas).
-- [~] Batalla al instante: experiencia y bajas por unidad también en el informe.
+- [x] Batalla al instante: el informe lista la experiencia de cada superviviente (y su ascenso) y, de cada caído, su rango y lo que costará resucitarlo.
 - [x] Actualizar `docs/08-guerra-terrestre-legiones.md` (8.4) con la regla «solo Cruzada».
 
 ---
