@@ -7,7 +7,7 @@ import { friendlyHop } from './influencia';
 import { navalEdge } from './rivtec';
 import { getLang, L } from '../../i18n';
 import { afterNaval, fleetTpl, podsOf, sumBags, tplById, tplCost, xenoEdge } from './taller';
-import { civilMult } from './politica';
+import { civilMult, navalResult } from './politica';
 import { isSite, lg, pirateToll, supplyWant } from './logistica';
 import { reportConvoyDelivery, reportConvoyRaid } from './intercom';
 import { completeMilestone } from './hitosCirce';
@@ -1675,6 +1675,7 @@ function finishNaval(g: GState, f: Fleet, rec: NavalRecord, sim: ReturnType<type
   f.xp = (f.xp ?? 0) + 1 + result.killedE + (result.winner === 'P' ? 2 : 0) + (result.captured ?? 0);
   const after = navalRank(f.xp);
   applyCtx(g, rec.ctx, result);
+  navalResult(g, result.winner === 'P', fac);
   const out = [
     L(
       `${result.winner === 'P' ? '⚓ Victoria naval' : '💀 Derrota naval'} en ${rec.where}: ${f.name} contra ${name}${lostText.length ? ` · pierdes ${lostText.join(', ')}` : ' · sin bajas'}.`,

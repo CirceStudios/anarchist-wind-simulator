@@ -1,6 +1,7 @@
 // ⚖ GOBIERNO DEL REY ANARQUISTA: asambleas y gobernadores, presupuestos, sindicatos del Caos, misiones de gremio,
 // pactos ruinosos y la Gran Asamblea (con las voces de DeepSeek y Polly).
 import Foto from './Foto';
+import CreditosPueblo from './CreditosPueblo';
 import { useState } from 'react';
 import { L, useLang } from '../i18n';
 import * as sfx from './sfx';
@@ -181,6 +182,7 @@ export default function GobiernoPanel({ g, onClose, onSys }: { g: GState; onClos
                   )}
                 </div>
               ))}
+              <CreditosPueblo g={g} onChange={refresh} />
             </>
           )}
           {tab === 'misiones' && (

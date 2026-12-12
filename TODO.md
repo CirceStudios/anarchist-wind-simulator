@@ -35,6 +35,9 @@ y se tacha (`[x]`) con el commit que lo cierra. Lo más urgente, arriba.
   las compone DeepSeek cada vez con lo que pasó, un lugar y un momento nuevos y las preguntas ya hechas prohibidas; si repite
   alguna, el código la cambia por otra que el Rey no haya oído. Escenas de las salas, anochecer, charlas con la Dama y con Circe
   y peticiones de audiencia ven lo ya dicho (`galaxia/hilo.ts`); el tema «madre» ya no se fuerza en cada escena.
+- [x] **Victorias navales a mitad de jornada cuentan (Claude, 2026-12-12).** Solo contaban las resueltas al acabar la jornada;
+  ahora `navalResult` (politica.ts) las apunta al resolverse, y el registro sirve de red para «Guerra al tirano». El crédito del
+  pueblo también sale en el registro del palacio (pestaña de sindicatos).
 - [x] **Créditos del pueblo (Claude, 2026-12-12).** En la Asamblea, «Diezmos voluntarios»: un sindicato presta un recurso al
   momento (tope 2×Respeto×100, máx. 3 créditos, uno por recurso); se devuelve con una cuota fija por jornada que no puede pasar
   del superávit, en ≤ 20 jornadas, con interés = IPC del pueblo (2 % + 1 por recurso escaso + 2 con huelga, máx. 8).
