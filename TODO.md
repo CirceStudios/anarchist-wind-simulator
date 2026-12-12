@@ -38,6 +38,10 @@ y se tacha (`[x]`) con el commit que lo cierra. Lo más urgente, arriba.
 - [x] **Celebrar los éxitos (Claude, 2026-12-12).** «El pueblo celebra» al amanecer (DeepSeek, cronista): botaduras, obras,
   colonias, victorias, refugiados en cola y naves colonia llenándose. Diario de la jornada (`g.diario`) con todos los avisos:
   lo leen los dioses y la Asamblea (que recuerda y celebra los logros). Juez de retos corregido; cumplir tarde honra.
+- [x] **Partida de prueba de 25 jornadas con DeepSeek de Rey (Claude, 2026-12-12).** Arreglado: flotas con nombre repetido,
+  órdenes «recluta N escuadras» y «embarca/desembarca escuadras», aviso de flota sin transportes, investigaciones en las
+  celebraciones, el juez de retos ya no cuenta lo de Vhorska y ve las charlas con ella y la Asamblea; 🪙 Tesoro de las comunas
+  (oro de base: 300 + 50 por sistema). Pendiente de mirar: expandirse cuesta mucho al principio (pocos mundos habitables sondeados).
 - [x] **Auditoría del Templo (Claude, 2026-12-12).** El juicio de retos ya no se pisa con la recarga del Templo; cada dios
   anuncia en la mesa (y en los avisos de fin de jornada) lo que juzga, con el favor; retos en juego / resueltos, botón
   «Revisar ahora»; los dioses reciben los sucesos recientes del diario; el juez exige un hecho terminado.

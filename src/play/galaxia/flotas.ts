@@ -692,9 +692,14 @@ export function grantShip(g: GState, at: string, cls: ShipCls) {
 }
 export function newFleet(g: GState, at: string, ships: Fleet['ships'], name?: string): Fleet {
   const s = fl(g);
+  // un nombre que no lleve ya otra flota (las del arranque tienen nombres de la misma lista)
+  const usados = new Set(s.fleets.map((x) => x.name));
+  const auto = (n: number) => `${NAMES[(n - 1) % NAMES.length]}${n > NAMES.length ? ` ${Math.ceil(n / NAMES.length)}` : ''}`;
+  let k = s.next;
+  if (!name) while (usados.has(auto(k)) && k < s.next + NAMES.length * 4) k++;
   const f: Fleet = {
     id: `f${s.next++}`,
-    name: name ?? `${NAMES[(s.next - 2) % NAMES.length]}${s.next > NAMES.length + 1 ? ` ${Math.ceil((s.next - 1) / NAMES.length)}` : ''}`,
+    name: name ?? auto(k),
     ships,
     at,
     path: [],
@@ -1060,6 +1065,7 @@ export function embark(id: string, on: boolean): string | null {
   if (f.at !== galaxy(g).home || f.prog) return L('Solo en Roca Negra.', 'Only at Black Rock.');
   const s = fl(g);
   if (on) {
+    if (!troopCap(f)) return L(`${f.name} no lleva naves de transporte (lanzadera o barcaza): no puede embarcar escuadras.`, `${f.name} has no troop transports (shuttle or barge): it cannot embark squads.`);
     const n = Math.min(s.troops, troopCap(f) - f.troops);
     if (!n) return s.troops ? L('Las bodegas van llenas.', 'Troop bays are full.') : L('No hay escuadras en Roca Negra: recluta.', 'No squads at Black Rock: recruit some.');
     f.troops += n;
