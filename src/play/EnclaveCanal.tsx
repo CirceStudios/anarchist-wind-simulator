@@ -1,6 +1,7 @@
 // ☠ Canal de la Bahía Sin Estrellas en el Comunicador: Morvax Corona-de-Óxido, el Dios Pirata (DeepSeek + voz Polly).
 // Chat con tratos propuestos, mercado negro, encargos de ataque, astillero pirata y mercenarios.
 import ConDama from './ConDama';
+import { buyColonyShip, COLONIA_PIRATA, colonyShipBlock } from './galaxia/mercenarios';
 import { useEffect, useRef, useState } from 'react';
 import { L, useLang } from '../i18n';
 import Foto from './Foto';
@@ -336,6 +337,15 @@ export default function EnclaveCanal({ g, onNotes }: { g: GState; onNotes: (n: s
                   })}
                 </div>
               ))}
+              <div className="flex flex-wrap items-center gap-2 rounded border border-white/10 bg-black/40 px-2 py-1">
+                <span className="flex-1">
+                  <b className="text-purple-100">🌱 {L('Nave colonia', 'Colony ship')}</b>{' '}
+                  <span className="text-slate-400">· {L('Una nave colonia robada y repintada. Llega a tu mundo natal.', 'A stolen, repainted colony ship. It arrives at your home world.')}</span>
+                </span>
+                <button disabled={!!colonyShipBlock(g)} title={colonyShipBlock(g) ?? ''} onClick={() => act(buyColonyShip(), L('🌱 Nave colonia comprada.', '🌱 Colony ship bought.'))} className={`${btn} border-purple-500/50 text-purple-100 hover:bg-purple-900/40`}>
+                  {bagText({ oro: COLONIA_PIRATA })}
+                </button>
+              </div>
             </>
           )}
         </div>
