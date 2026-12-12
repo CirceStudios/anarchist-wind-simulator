@@ -363,6 +363,8 @@ en un modo automático ni cambiar sus reglas por arrastre sin comprobar la coher
 
 
 
+**EN CURSO (Copilot): Fase 12** (veteranía: `legionIds` y batalla al instante)
+
 ### P3 · Próximas verificaciones
 
 - [x] **QA-02 · Inventariar la cobertura sin darla por universal.** Construir una matriz con acción nativa,
@@ -630,11 +632,11 @@ Desde 2026-12-08 la veteranía **solo cuenta en la Cruzada**: en las escaramuzas
 gana experiencia y el botón «Veteranos» ya no está en la pantalla de Escaramuza.
 
 - [x] Revisar que ningún otro sitio (Expediente, crónica, informe final) siga hablando de veteranía fuera de la Cruzada. (Revisado: `Expediente` no la menciona; la etiqueta «Veteranos» de `chronicle.ts` se basa en bajas, no en el árbol; `vetNotes` solo se rellena desde `resolveBattle`, que es solo Cruzada.)
-- [ ] Veteranía para las unidades que se unen a la legión durante la Cruzada (`legionIds`): comprobar rangos, Marcas y Caídos.
+- [~] Veteranía para las unidades que se unen a la legión durante la Cruzada (`legionIds`): comprobar rangos, Marcas y Caídos.
 - [ ] Héroes de la legión con personalidad: frase y manía de cada veterano de rango alto, generadas por DeepSeek.
 - [ ] Consejo de guerra con los veteranos de rango alto opinando (con voz).
 - [ ] Ver la veteranía de cada unidad en la pantalla de batalla de la Cruzada (rango, Marca, mejoras activas).
-- [ ] Batalla al instante: experiencia y bajas por unidad también en el informe.
+- [~] Batalla al instante: experiencia y bajas por unidad también en el informe.
 - [x] Actualizar `docs/08-guerra-terrestre-legiones.md` (8.4) con la regla «solo Cruzada».
 
 ---
