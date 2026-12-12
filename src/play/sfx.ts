@@ -203,18 +203,20 @@ export function duck(ms: number) {
 // ───────────── efectos de ElevenLabs (muestras) ─────────────
 // public/sfx/index.json dice cuántas variantes hay de cada efecto; se elige una distinta cada vez (con su propio
 // generador: nunca toca Math.random, que en la partida va con semilla).
-let index: Record<string, number> | null = null;
-let indexP: Promise<Record<string, number>> | null = null;
+// Formato: { efecto: [1, 3] } con las variantes que existen (el antiguo { efecto: n } significa 1..n).
+let index: Record<string, number[]> | null = null;
+let indexP: Promise<Record<string, number[]>> | null = null;
 const buffers = new Map<string, Promise<AudioBuffer | null>>();
 const lastPick = new Map<string, number>();
 let seed = 0x9e3779b9;
 const rnd = () => ((seed = (Math.imul(seed ^ (seed >>> 15), 2246822519) + 0x632be59b) >>> 0) / 4294967296);
-function loadIndex(): Promise<Record<string, number>> {
+const variantes = (v: unknown): number[] => (Array.isArray(v) ? v.filter((n): n is number => Number.isInteger(n) && n > 0) : typeof v === 'number' ? Array.from({ length: v }, (_, i) => i + 1) : []);
+function loadIndex(): Promise<Record<string, number[]>> {
   if (index) return Promise.resolve(index);
   indexP ??= fetch(`${import.meta.env.BASE_URL}sfx/index.json`)
     .then((r) => (r.ok ? r.json() : {}))
     .catch(() => ({}))
-    .then((j: Record<string, number>) => (index = j));
+    .then((j: Record<string, unknown>) => (index = Object.fromEntries(Object.entries(j).map(([k, v]) => [k, variantes(v)]))));
   return indexP;
 }
 function buffer(file: string): Promise<AudioBuffer | null> {
@@ -232,10 +234,10 @@ function buffer(file: string): Promise<AudioBuffer | null> {
   return p;
 }
 /** ¿Hay muestras de este efecto? (para caer en el sintetizado si aún no se han generado). */
-export const hasSample = (name: string) => !!index?.[name];
+export const hasSample = (name: string) => !!index?.[name]?.length;
 /** Precarga unos efectos (para que el primer disparo no llegue tarde). */
 export function preload(...names: string[]) {
-  void loadIndex().then((ix) => names.forEach((n) => Array.from({ length: ix[n] ?? 0 }, (_, i) => buffer(`${n}-${i + 1}`))));
+  void loadIndex().then((ix) => names.forEach((n) => (ix[n] ?? []).forEach((v) => buffer(`${n}-${v}`))));
 }
 export interface SampleOpts {
   vol?: number;
@@ -247,11 +249,11 @@ export interface SampleOpts {
 export async function sample(name: string, o: SampleOpts = {}): Promise<boolean> {
   if (!sfxOn) return true;
   const ix = await loadIndex();
-  const n = ix[name] ?? 0;
+  const vs = ix[name] ?? [];
   const c = ac();
-  if (!n || !c || !master) return false;
-  let i = 1 + Math.floor(rnd() * n);
-  if (n > 1 && i === lastPick.get(name)) i = (i % n) + 1;
+  if (!vs.length || !c || !master) return false;
+  let i = vs[Math.floor(rnd() * vs.length)];
+  if (vs.length > 1 && i === lastPick.get(name)) i = vs[(vs.indexOf(i) + 1) % vs.length];
   lastPick.set(name, i);
   const b = await buffer(`${name}-${i}`);
   if (!b) return false;

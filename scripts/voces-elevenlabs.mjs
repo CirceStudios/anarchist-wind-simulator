@@ -10,6 +10,7 @@
 // La clave se lee de ELEVENLABS_API_KEY (entorno o .env.local) y nunca se imprime.
 import fs from 'node:fs';
 import path from 'node:path';
+import { escribirAtomico, parseSeleccion } from './medios-util.mjs';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -30,7 +31,7 @@ function clave() {
 }
 const KEY = clave();
 const leer = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
-const escribir = (f, v) => fs.writeFileSync(f, JSON.stringify(v, null, 2) + '\n');
+const escribir = (f, v) => escribirAtomico(f, JSON.stringify(v, null, 2) + '\n');
 
 async function post(ruta, body) {
   for (let intento = 0; intento < 4; intento++) {
@@ -78,16 +79,28 @@ if (orden === 'muestras') {
 } else if (orden === 'guardar') {
   const reg = leer(MUESTRAS, {});
   const eleg = leer(ELEGIDAS, {});
+  // primero se comprueba toda la selección: nada se crea en ElevenLabs si algún argumento o muestra no existe
+  const plan = [];
+  const errores = [];
   for (const par of resto) {
-    // «papel-idioma=n» o «papel-idioma=otro-idioma-n» (usar la muestra de otro personaje)
-    const [k, sel] = par.split('=');
-    const ms = sel.match(/^(?:(\w+-\w+)-)?(\d+)$/) ?? [];
-    const src = ms[1] ?? k;
-    const n = ms[2];
-    const [papel, lang] = k.split('-');
-    const v = voces.find((x) => x.papel === papel);
-    const m = reg[src]?.find((x) => x.n === Number(n));
-    if (!v || !m || !['es', 'en'].includes(lang)) { console.error(`✗ ${par}: no existe esa muestra`); continue; }
+    try {
+      const s = parseSeleccion(par);
+      const v = voces.find((x) => x.papel === s.papel);
+      if (!v) throw new Error(`«${par}»: no hay un papel «${s.papel}»`);
+      const m = reg[s.src]?.find((x) => x.n === s.n);
+      if (!m) throw new Error(`«${par}»: no existe la muestra ${s.src}-${s.n}`);
+      plan.push({ par, ...s, v, m });
+    } catch (e) {
+      errores.push(e.message);
+    }
+  }
+  if (errores.length || !plan.length) {
+    for (const e of errores) console.error(`✗ ${e}`);
+    if (!plan.length && !errores.length) console.error('✗ no se indicó ninguna selección');
+    process.exit(1);
+  }
+  let fallos = 0;
+  for (const { k, papel, lang, src, n, v, m } of plan) {
     try {
       const res = await post('/text-to-voice', {
         voice_name: `Anarchist Wind · ${v.nombre} (${lang.toUpperCase()})`,
@@ -99,9 +112,11 @@ if (orden === 'muestras') {
       escribir(ELEGIDAS, eleg);
       console.log(`✓ ${k} guardada (muestra ${src}-${n})`);
     } catch (e) {
+      fallos++;
       console.error(`✗ ${k}: ${e.message}`);
     }
   }
+  if (fallos) process.exit(1);
 } else {
   console.log('Uso: node scripts/voces-elevenlabs.mjs muestras [papel ...] [--lang es|en] [--otra-vez]\n     node scripts/voces-elevenlabs.mjs guardar papel-idioma=n ...');
 }

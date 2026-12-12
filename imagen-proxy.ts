@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import type { IncomingMessage, ServerResponse } from 'http';
 import type { Plugin } from 'vite';
+import { enRaras, imagenesEnUso, limpiarCache } from './cache-util.ts';
 
 const MODEL_DEF = 'gemini-3.1-flash-image'; // GEMINI_IMAGE_MODEL lo cambia (p. ej. gemini-3-pro-image, más fino y más caro)
 const REFS = ['ysolda.jpg', 'llama.jpg', 'circe.jpg']; // el estilo de la casa
@@ -42,6 +43,18 @@ export function imagenProxy(root: string, initialKey?: string, initialModel?: st
   const getKey = () => process.env.GEMINI_API_KEY?.trim() || initialKey?.trim() || undefined;
   const model = () => process.env.GEMINI_IMAGE_MODEL?.trim() || initialModel?.trim() || MODEL_DEF;
   const enCurso = new Map<string, Promise<string | null>>(); // dos peticiones del mismo retrato: se pinta una vez
+  // tope de tamaño (por defecto 2 GB, sin caducidad) y nunca se borra lo que un guardado todavía enseña
+  const mantener = enRaras(
+    () => {
+      const usadas = imagenesEnUso(join(root, 'data'));
+      limpiarCache(dir, {
+        maxBytes: (Number(process.env.AW_IMG_CACHE_MB) || 2048) * 1_048_576,
+        maxAgeMs: (Number(process.env.AW_IMG_CACHE_DAYS) || 0) * 86_400_000,
+        protegido: (n) => usadas.has(n),
+      });
+    },
+    60_000,
+  );
   const file = (id: string) => ['png', 'jpg', 'webp'].map((e) => join(dir, `${id}.${e}`)).find((f) => existsSync(f));
 
   const pintar = async (id: string, prompt: string, escena: boolean, caras: string[], estancia?: string): Promise<string | null> => {
@@ -84,6 +97,7 @@ export function imagenProxy(root: string, initialKey?: string, initialModel?: st
       const ext = mime.includes('jpeg') ? 'jpg' : mime.includes('webp') ? 'webp' : 'png';
       mkdirSync(dir, { recursive: true });
       writeFileSync(join(dir, `${id}.${ext}`), Buffer.from(data, 'base64'));
+      mantener();
       return `/api/imagen/${id}.${ext}`;
     } catch (e) {
       console.warn('[imagen]', (e as Error).message);

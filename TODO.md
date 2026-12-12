@@ -60,7 +60,7 @@ inconsistencia de estado o narrativa. Las reglas tácticas y las mejoras volunta
   **Cierre:** ejecutar reconstrucción aislada; test con ingestión demorada, sesión distinta y un fallo
   de reconstrucción, comprobando que facción, perfiles, tablero y siguiente decisión no cambian.
   Referencias: `src/play/archivo.ts:498`, `src/play/PlayMode.tsx:769-784`.
-- [~] **RED-01 · Proteger guardados, archivo y servicios de pago antes de publicar o abrir la red. Trazado.**
+- [x] **RED-01 · Proteger guardados, archivo y servicios de pago antes de publicar o abrir la red. Trazado.**
   El arranque predeterminado escucha en todas las interfaces y acepta cualquier host; los mismos *middlewares*
   sirven partidas y proveedores sin un control de acceso de usuario. El sello de reinicio sincroniza pestañas,
   no autentica. Amplía la deuda de la sección 4: no afecta solo a voz e IA. **Cierre:** arranque local por defecto,
@@ -99,7 +99,7 @@ inconsistencia de estado o narrativa. Las reglas tácticas y las mejoras volunta
   recientes. **Cierre:** operaciones con identidad y confirmación; que ocultar/restaurar sea reversible,
   que el borrón desconectado se señale hasta su confirmación y un paquete anterior no resucite datos.
   Referencias: `archivo-proxy.ts:38-58`, `src/play/archivo.ts:221-251,1092-1099`.
-- [~] **API-01 · Aplicar el tiempo límite de DeepSeek hasta que termine el cuerpo. Trazado y reproducido con proveedor simulado.**
+- [x] **API-01 · Aplicar el tiempo límite de DeepSeek hasta que termine el cuerpo. Trazado y reproducido con proveedor simulado.**
   Se cancela el temporizador al recibir cabeceras, antes de leer JSON o el flujo completo; no se cancela el
   proveedor al cerrarse el cliente. Si ya salieron fragmentos y la lectura falla, el `catch` intenta mandar
   otro encabezado HTTP. **Cierre:** plazo para cuerpo y flujo, cancelar al salir, finalizar sin segunda respuesta
@@ -237,12 +237,12 @@ en un modo automático ni cambiar sus reglas por arrastre sin comprobar la coher
   límite medible, carga diferida de simulador/Cruzada y de catálogos pesados; comparar tiempo de arranque y
   navegación en móvil antes y después. Sigue la deuda de la sección 4. Referencias: `vite.config.ts:48-50`,
   `src/Root.tsx`, `src/play/templo.ts`, `src/play/Galaxia.tsx`.
-- [~] **API-02 · Acotar y dar mantenimiento a las cachés de voz e imágenes. Trazado.** Las escrituras de MP3 e
+- [x] **API-02 · Acotar y dar mantenimiento a las cachés de voz e imágenes. Trazado.** Las escrituras de MP3 e
   ilustraciones en disco no tienen cuota ni limpieza; dos clientes pueden pedir audio idéntico a la vez, antes
   de que se escriba el fichero. **Cierre:** deduplicar solicitudes en curso por huella y parametrizar caducidad,
   tamaño y borrado; proteger ilustraciones aún referenciadas por partidas. Validar con caché temporal, sin
   llamadas reales. Referencias: `voz-proxy.ts:275-317`, `imagen-proxy.ts:40-45`, `imagen-proxy.ts:80-106`.
-- [~] **MEDIA-01 · Validar los lotes de medios antes de sustituir archivos. Trazado.** El índice de efectos
+- [x] **MEDIA-01 · Validar los lotes de medios antes de sustituir archivos. Trazado.** El índice de efectos
   usa el mayor número de variante, no los archivos que existen; si falta el segundo de tres se puede seleccionar
   un MP3 ausente. Por separado, `guardar` voces recibe `papel-idioma=n` pero falla antes de validar cuando no
   hay `=`. **Cierre:** manifiesto de variantes reales, prevalidación de toda la selección, tiempo límite y salida
@@ -302,7 +302,6 @@ en un modo automático ni cambiar sus reglas por arrastre sin comprobar la coher
   empezado, completado y omitido; recargar antes de responder en Asamblea conserva la continuación,
   y omitir expresamente no vuelve a abrirlo. Referencias: `src/play/Galaxia.tsx:3765`, `src/play/Prologo.tsx:174,190`.
 
-**EN CURSO (Copilot): Fase 7** (RED-01, API-01, API-02, MEDIA-01). No tocar estos ítems `[~]`.
 
 ### P3 · Próximas verificaciones
 
@@ -367,6 +366,8 @@ Gobierno y Guerra revelan el mapa), UX-03 (paneles del Trono apilados en pantall
 durante el tutorial, sin cobro automático) y TUT-02 (`prologoIni`/`prologoFin`: se retoma hasta terminar u omitir). Lint, 44
 pruebas offline y Firefox en verde. Sin pruebas nuevas: la voz, el foco y el diseño móvil solo se comprobaron por tipos y la
 suite de Firefox existente.
+
+**Fase 7 (completada):** API-01 (tiempo límite por fragmento, aborto al cerrar el cliente, 504/413), RED-01 (servidor solo en 127.0.0.1 por defecto; `dev:lan`/`start:lan` exigen token; filtro de hosts y de escrituras cross-origin; límites por cliente configurables `AW_LIMIT_PER_MIN`/`AW_MAX_CONCURRENT`), API-02 (deduplicación de peticiones y poda de cachés protegiendo lo en uso) y MEDIA-01 (escritura atómica, validación previa, salida 1 si el lote falla, índice de variantes reales; el cliente acepta también el formato numérico antiguo). El token LAN es de un único jugador: no aísla partidas entre personas. `pintar_fotos.py` solo se comprobó sintácticamente. Pruebas: lint, 59 de Node y Firefox.
 
 **Validación de esta auditoría:** `npm run lint`, compilación de producción, 20 pruebas de órdenes/seguimiento
 y recorrido de producción en Firefox con campaña desechable y servicios simulados. Las reproducciones

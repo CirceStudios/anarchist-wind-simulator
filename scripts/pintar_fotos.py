@@ -239,7 +239,9 @@ def pinta(carpeta, k, desc, ratio, ancho, encuadre, refs, key, mod):
             data = next(p.get('inlineData', p.get('inline_data'))['data'] for p in parts if p.get('inlineData') or p.get('inline_data'))
             im = Image.open(io.BytesIO(base64.b64decode(data))).convert('RGB')
             im = im.resize((ancho, round(im.height * ancho / im.width)), Image.LANCZOS)
-            im.save(dest, 'JPEG', quality=86, optimize=True)
+            tmp = f'{dest}.tmp'
+            im.save(tmp, 'JPEG', quality=86, optimize=True)
+            os.replace(tmp, dest)  # atómico: nunca queda una imagen a medias
             return f'✓ {carpeta}/{k}'
         except Exception as e:
             err = str(e)[:120]
@@ -260,7 +262,14 @@ def main():
             tareas.append((carpeta, k, desc, ratio, ancho, encuadre, refs, key, mod))
     print(f'{len(tareas)} imágenes por pintar con {mod}', flush=True)
     with ThreadPoolExecutor(3) as ex:
-        for r in ex.map(lambda t: pinta(*t), tareas): print(r, flush=True)
+        resultados = list(ex.map(lambda t: pinta(*t), tareas))
+    fallos = 0
+    for r in resultados:
+        print(r, flush=True)
+        fallos += r.startswith('✗')
+    if fallos:
+        print(f'{fallos} imágenes sin pintar', file=sys.stderr)
+        sys.exit(1)
 
 if __name__ == '__main__':
     main()

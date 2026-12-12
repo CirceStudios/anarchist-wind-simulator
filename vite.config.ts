@@ -6,12 +6,14 @@ import {cogitadorProxy} from './cogitador-proxy.ts';
 import {vozProxy} from './voz-proxy.ts';
 import {archivoProxy, cruzadaProxy} from './archivo-proxy.ts';
 import {imagenProxy} from './imagen-proxy.ts';
+import {accesoProxy} from './acceso-proxy.ts';
 
 export default defineConfig(({mode}) => {
   // DEEPSEEK_API_KEY se lee aquí (servidor) y no se expone al navegador: no lleva prefijo VITE_
   const env = loadEnv(mode, process.cwd(), '');
+  const lan = (process.env.AW_LAN ?? env.AW_LAN) === '1';
   return {
-    plugins: [react(), tailwindcss(), cogitadorProxy(env.DEEPSEEK_API_KEY?.trim()),
+    plugins: [accesoProxy({...env, ...process.env}), react(), tailwindcss(), cogitadorProxy(env.DEEPSEEK_API_KEY?.trim()),
       // Voces: ElevenLabs (si hay clave) con Amazon Polly de respaldo; claves solo en el servidor
       vozProxy(
         {keyId: env.AWS_ACCESS_KEY_ID?.trim(), secret: env.AWS_SECRET_ACCESS_KEY?.trim(), region: env.AWS_REGION?.trim(), engine: env.POLLY_ENGINE?.trim()},
@@ -34,14 +36,15 @@ export default defineConfig(({mode}) => {
         '@': path.resolve(import.meta.dirname, '.'),
       },
     },
+    // solo local por defecto; la red exige `npm run dev:lan` (AW_LAN=1) y un token (ver acceso-proxy.ts)
     server: {
-      host: '0.0.0.0',
+      host: lan ? '0.0.0.0' : '127.0.0.1',
       port: 3000,
       allowedHosts: true,
       watch: {ignored: ['**/.voz-cache/**', '**/data/**']},
     },
     preview: {
-      host: '0.0.0.0',
+      host: lan ? '0.0.0.0' : '127.0.0.1',
       port: 3000,
       allowedHosts: true,
     },
