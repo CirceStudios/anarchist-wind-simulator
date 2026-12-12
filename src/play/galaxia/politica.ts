@@ -470,7 +470,7 @@ export function rejectDemand(id: string): string | null {
   return null;
 }
 /** Lo que el sindicato concede tras negociar en la Asamblea (lo decide DeepSeek con lo que dijo el Rey). */
-export function negotiateDemand(g: GState, id: string, trato: string, oro?: number): string | null {
+export function negotiateDemand(g: GState, id: string, trato: string, oro?: number, jornadas?: number): string | null {
   const p = pol(g);
   const d = p.synd.find((x) => x.id === id);
   if (!d) return null;
@@ -479,9 +479,10 @@ export function negotiateDemand(g: GState, id: string, trato: string, oro?: numb
     p.synd = p.synd.filter((x) => x !== d);
     t = L(`⛓ ${d.synd} retira su exigencia: te han creído. Sin recompensa, pero sin rencor.`, `⛓ ${d.synd} withdraws its demand: they believed you. No reward, but no grudge.`);
   } else if (trato === 'prorroga' && !d.prorrogada) {
-    d.until += 4;
+    const n = Math.max(2, Math.min(8, Math.round(jornadas ?? 4)));
+    d.until += n;
     d.prorrogada = true;
-    t = L(`⛓ ${d.synd} te da 4 jornadas más: nuevo plazo, jornada ${d.until}.`, `⛓ ${d.synd} grants you 4 more days: new deadline, day ${d.until}.`);
+    t = L(`⛓ ${d.synd} te da ${n} jornadas más: nuevo plazo, jornada ${d.until}. La exigencia sigue en pie.`, `⛓ ${d.synd} grants you ${n} more days: new deadline, day ${d.until}. The demand still stands.`);
   } else if (trato === 'oro' && !d.negociada && d.kind !== 'pago') {
     const n = Math.max(5, Math.min(40, Math.round((oro ?? 1500) / ECO))) * ECO;
     d.kind = 'pago';
