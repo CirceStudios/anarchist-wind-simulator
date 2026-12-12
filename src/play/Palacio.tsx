@@ -13,7 +13,7 @@ import { meetingName } from './Intercom';
 import { meetingDoor, type Meeting } from './galaxia/intercom';
 import { QUIENES, type Quien } from './alma/red';
 import { nombreDe } from './galaxia/becquer';
-import { alcanzable, amanecer, caraDe, cuento, despedir, enCamino, enPalacio, ganas, invitadoHoy, invitar, parlamentado, presentes, type Invitacion } from './galaxia/cuento';
+import { alcanzable, amanecer, caraDe, cuento, despedir, enCamino, enPalacio, ganas, invitadoHoy, invitar, notaTexto, parlamentado, presentes, type Invitacion } from './galaxia/cuento';
 import { hush, speak, type VoiceRole } from './voice';
 import { circeDossier, operationRoom, reviewableOperation } from './galaxia/operacionesCirce';
 
@@ -386,7 +386,7 @@ export default function Palacio({
             {cuaderno.map((x, i) => (
               <div key={i} className="border-b border-white/5 py-1 text-[13px] text-slate-300">
                 <span className="mr-1 font-mono text-[11px] text-red-400">J{x.turn}</span>
-                {x.text}
+                {notaTexto(x)}
               </div>
             ))}
           </aside>

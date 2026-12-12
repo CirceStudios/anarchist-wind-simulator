@@ -88,7 +88,7 @@ export function reportConvoyRaid(g: GState, fleet: string, name: string, site: s
 
 export function reportConvoyDelivery(g: GState, fleet: string, destination: string) {
   const raid = ext(g).intercom?.raid;
-  if (raid && raid.fleet === fleet && raid.destination === destination && g.turn > raid.day && g.turn < windowOf(raid)) raid.delivery ??= g.turn;
+  if (raid && raid.fleet === fleet && raid.destination === destination && g.turn >= raid.day && g.turn < windowOf(raid)) raid.delivery ??= g.turn; // NARR-01: una descarga el mismo día, tras el asalto, también cuenta
 }
 
 export function convoyMeetings(g: GState, nameOf: (id: string) => string): Meeting[] {

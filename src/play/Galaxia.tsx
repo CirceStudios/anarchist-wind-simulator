@@ -17,7 +17,7 @@ import { briefEntries, circeDossier, operationRoom, operationSystems, reviewable
 import VistaRapida from './VistaRapida';
 import Palacio, { ESTANCIAS, type Estancia } from './Palacio';
 import Prologo from './Prologo';
-import { anochecer, cuento, apunta, jornadaQueAcaba, marcaHablado } from './galaxia/cuento';
+import { anochecer, apunta, bi, cuento, jornadaQueAcaba, marcaHablado } from './galaxia/cuento';
 import Intercom, { AudienceStory, MeetingScene, meetingName, meetingPlace } from './Intercom';
 import { convoyMeetings, DAWN_MEETING, meetingDoor, openingMeetings, pendingMeetings, promisedProbe, promiseProbe, updateMeeting, type Meeting } from './galaxia/intercom';
 import MesaAcuerdos from './MesaAcuerdos';
@@ -3329,7 +3329,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
   const finishAudience = (m: Meeting, answer?: string) => {
     updateMeeting(g, m.id, 'seen');
     if (m.regular) circeMood(g).unread = false;
-    apunta(g, L(`Audiencia con ${meetingName(m)}: ${m.title}.`, `Audience with ${meetingName(m)}: ${m.title}.`));
+    apunta(g, bi(`Audiencia con ${meetingName(m)}: ${m.title}.`, `Audience with ${meetingName(m)}: ${m.title}.`));
     marcaHablado(g, meetingPlace(m));
     setAudienceAnswer(answer);
     setStoryOpen(false);
@@ -3341,7 +3341,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
     initialOpen={g.turn === 1 && meetings.some((m) => m.id === DAWN_MEETING)}
     onMeet={attend} onLater={(m) => {
       updateMeeting(g, m.id, 'later');
-      if (m.id === DAWN_MEETING) apunta(g, L('La Dama deja una hoja doblada para mañana: «La otra versión de la aclamación».', 'The Lady leaves a folded page for tomorrow: “The other account of the acclamation.”'));
+      if (m.id === DAWN_MEETING) apunta(g, bi('La Dama deja una hoja doblada para mañana: «La otra versión de la aclamación».', 'The Lady leaves a folded page for tomorrow: “The other account of the acclamation.”'));
       saveG();
     }} />;
   const meetingDestination = meeting?.destination ? gal.byId[meeting.destination] : undefined;
@@ -3607,7 +3607,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
           if (!meetingDestination || meeting.id !== DAWN_MEETING || lead !== meetingDestination.id) return false;
           const p = promiseProbe(g, meetingDestination.id);
           if (!p) return false;
-          apunta(g, L(
+          apunta(g, bi(
             `Prometió a la Dama lanzar una sonda a ${meetingDestination.name} antes de acabar la jornada ${p.until}.`,
             `Promised the Lady to launch a probe toward ${meetingDestination.name} by the end of day ${p.until}.`,
           ));

@@ -306,7 +306,6 @@ en un modo automático ni cambiar sus reglas por arrastre sin comprobar la coher
 
 
 
-**EN CURSO (Copilot): Fase 9** (NARR-01 con las decisiones del Rey; después CARGA-01, MANT-01, QA-03). No tocar estos ítems `[~]`.
 
 ### P3 · Próximas verificaciones
 
@@ -321,7 +320,7 @@ en un modo automático ni cambiar sus reglas por arrastre sin comprobar la coher
 - [x] **DOC-01 · Actualizar el manual de persistencia y pruebas cuando se corrija el guardado.** Sustituir recetas
   que operan sobre `data/` por fixtures en directorios temporales; documentar restauración de copias, conflictos,
   arranque local/LAN y la batería real. `docs/14-datos-persistencia-pruebas.md:3-51`, `README.md:195-208`.
-- [~] **NARR-01 · Cerrar decisiones de contrato antes de cambiarlas. Por verificar.** Decidir si una entrega
+- [x] **NARR-01 · Cerrar decisiones de contrato antes de cambiarlas. Por verificar.** Decidir si una entrega
   tras la incursión, pero en el mismo día, cuenta para Ysolda; si cerrar una sala cancela la preparación
   de un borrador o permite publicarlo en segundo plano; y qué notas conservan el idioma original al
   cambiar EN/ES. Cubrir cada elección con un ejemplo de usuario en vez de asumirla como fallo.
@@ -379,6 +378,8 @@ suite de Firefox existente.
 **Fase 8b (parcial):** CARGA-01 — también perezosos `PeleaNaval`, `Expediente` y `ArmyBuilder`; arranque 2.143 kB (era 3.093), presupuesto bajado a 2.200 kB. Lo que resta (≈1,1 MB de fuentes del motor estratégico `src/play/galaxia/*`) entra por `batallas.ts`/`consejo.ts`/`templo.ts` desde `PlayMode`; separarlo exige desacoplar la resolución de batallas del estado de la galaxia. Sin medir en móvil. MANT-01 — segundo corte: `FleetPirate`, `BotinNaval`, `FleetBattles`, `FleetMods` y `BattlePrep` a `PanelesFlota.tsx` (`Galaxia.tsx` 4.869 → 4.203 líneas). Pruebas: lint, 59 de Node y Firefox.
 
 **Fase 8c (parcial):** MANT-01 — inventario de `public/` en `docs/14` (117 MB); el PDF huérfano de 25 MB se movió a `Diseño/origen/` y `dist` baja de 122 MB a 97 MB. Mapas y efectos se citan por nombre construido y no se han podado. QA-03 — sin cambios: Chromium está instalado (Playwright) pero el recorrido usa geckodriver; portarlo es una tarea aparte.
+
+**Fase 9 (NARR-01 resuelto con las decisiones del Rey):** (1) una descarga el mismo día del asalto, posterior a él, cuenta para Ysolda; (2) cerrar la sala de Gobierno mientras Circe prepara las órdenes no las cancela ni las publica por detrás: quedan congeladas y al volver la sala recuerda que hay que terminar la conversación, con un botón para continuar (solo vale el mismo turno y la misma partida); (3) las notas del cuaderno del Rey se guardan siempre en español e inglés y se leen en el idioma activo (las antiguas conservan su idioma; los nombres y títulos de reuniones interpolados siguen en el idioma en que se escribió la nota, porque las tablas se leen al cargar). Pruebas nuevas en `scripts/narrativa.test.mjs` (la del cuaderno y la de Ysolda; el congelado de la sala es de interfaz y no tiene prueba automática). Pendientes de la Fase 9: CARGA-01, MANT-01, QA-03.
 
 **Validación de esta auditoría:** `npm run lint`, compilación de producción, 20 pruebas de órdenes/seguimiento
 y recorrido de producción en Firefox con campaña desechable y servicios simulados. Las reproducciones
