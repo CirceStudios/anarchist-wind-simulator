@@ -311,7 +311,7 @@ function Sala({ g, kind, pick0, est0, onNotes, onChange }: { g: GState; kind: Sa
   const enMesa = kind === 'banquete' && !!e && !e.done;
   useEffect(() => {
     if (!enMesa) return;
-    sfx.preload('banquete_brindis', 'banquete_risas', 'banquete_vino', 'banquete_vajilla');
+    sfx.preload('banquete_brindis', 'banquete_vino', 'banquete_vajilla');
     return sfx.loop('banquete_ambiente', 0.18);
   }, [enMesa]);
   const start = () => {

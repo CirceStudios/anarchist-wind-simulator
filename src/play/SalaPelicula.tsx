@@ -45,7 +45,6 @@ const VIVE: Record<string, string> = { cuartel: 'circe', gabinete: 'cogitadora',
 /** 🍷 Lo que suena en un banquete según lo que se cuente. */
 export const SONIDOS_BANQUETE: [RegExp, string][] = [
   [/brind|toast|alz\w* (su|la|las|sus) copas?|choc\w* (las )?copas|raise[sd]? (his|her|their) (goblet|cup|glass)/i, 'banquete_brindis'],
-  [/\br[ií]e\b|r[ií]en\b|rieron|ri[oó]\b|carcaj|risas?\b|laugh/i, 'banquete_risas'],
   [/vino|sirv[eiaó]|vierte|jarra|escanci|wine|pour/i, 'banquete_vino'],
   [/plato|bandeja|cubiert|cuchill|tenedor|vajilla|asado|trinch|plate|platter|dish|fork|knife|carv/i, 'banquete_vajilla'],
 ];
