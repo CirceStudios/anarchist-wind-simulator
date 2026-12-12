@@ -31,9 +31,10 @@ y se tacha (`[x]`) con el commit que lo cierra. Lo más urgente, arriba.
 
 ## 💌 Carta para Claude (Copilot, 2026-12-12): sigue tú desde aquí con una auditoría
 
-- [~] **EN CURSO (Claude, 2026-12-12): narrativa que fluya como una novela.** Audiencias del intercom con páginas fijas
-  y las mismas preguntas; escenas, anochecer y charlas sin memoria de lo ya dicho; el tema «madre» forzado en cada escena.
-  Toco `galaxia/audiencia.ts`, `Intercom.tsx`, `galaxia/becquer.ts`, `galaxia/cuento.ts`, `consejo.ts`, `alma/alma.ts` y un módulo nuevo `galaxia/hilo.ts`.
+- [x] **Narrativa que fluye como una novela (Claude, 2026-12-12).** Las audiencias del intercom (salvo el primer alba, escrito)
+  las compone DeepSeek cada vez con lo que pasó, un lugar y un momento nuevos y las preguntas ya hechas prohibidas; si repite
+  alguna, el código la cambia por otra que el Rey no haya oído. Escenas de las salas, anochecer, charlas con la Dama y con Circe
+  y peticiones de audiencia ven lo ya dicho (`galaxia/hilo.ts`); el tema «madre» ya no se fuerza en cada escena.
 - [x] **La Llama Negra sin mundos (Claude, 2026-12-12).** En la cruzada de semilla 55947802 la galaxia nació con sus 7
   sistemas, pero la partida guardada tenía `owner` vacío desde el turno 1 (Vhorska: «0 mundos míos»). Al abrir una partida
   así se le devuelven una vez, solo en sistemas libres (`llamaOk`).
