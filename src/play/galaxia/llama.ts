@@ -6,6 +6,7 @@ import { getLang, L } from '../../i18n';
 import { CLOSE_PROMPT, freshBond, MEM_PROMPT, remember, settle, trivialPenalty, type Bond } from './vinculos';
 import { galaxy, GRES_INFO, gstate, log, ownerOf, save, type GState, type GRes } from './estado';
 import { other } from './gen';
+import { fl } from './flotas';
 import { ECO } from './escala';
 import { almaPrompt, aplicar, extraMsg, freshAlma, type Alma, type Tono } from '../alma/alma';
 import { VHORSKA } from '../alma/fichas';
@@ -35,6 +36,9 @@ interface LlamaState {
   fleets?: AllyFleet[]; // sus flotas en el mapa (comparte visión contigo)
   orders?: { turn: number; ids: string[]; dia?: string; ia: boolean }; // 🔥 Consejo de la Pira (DeepSeek)
   lastGrow?: number; // turno en que reclamó su último sistema
+  lastGift?: number; // turno de su último convoy de regalo al Rey
+  lastBotar?: number; // turno en que botó su última flota
+  banquete?: { turn: number; acepta: boolean; texto: string; hecho?: number }; // 🍷 invitación formal del Rey
 }
 export const st = (g: GState) => {
   const s = ((g as GState & { llama?: LlamaState }).llama ??= { gifts: 0, grown: 0 });
@@ -111,81 +115,158 @@ export function llamaTurn(g: GState): string[] {
   return notes;
 }
 
-// ───────── 🔥 Consejo de la Pira: Vhorska decide con DeepSeek de una lista cerrada ─────────
+// ───────── 🔥 Consejo de la Pira: Vhorska decide con DeepSeek de una lista cerrada (como los consejos rivales) ─────────
 export const GROW_EVERY = 6; // como mucho reclama un sistema cada 6 turnos (~40 en una partida de 250)
-export const LLAMA_ACTS = 2;
+export const LLAMA_ACTS = 3;
+export const GIFT_EVERY = 6; // jornadas entre convoyes de regalo al Rey
 export interface LlamaAct {
   id: string;
   text: string;
 }
 const nbrs = (g: GState, id: string) => galaxy(g).adj[id].filter((l) => l.kind !== 'salto').map((l) => other(l, id));
-/** Lo que puede hacer este turno (todo legal): reclamar, purgar nidos, proteger al Rey, reforzar, tributo extra. */
+/** Saltos (sin disformes) desde un sistema a todos los demás. */
+function hops(g: GState, from: string): Map<string, number> {
+  const d = new Map<string, number>([[from, 0]]);
+  const q = [from];
+  while (q.length) {
+    const a = q.shift()!;
+    for (const b of nbrs(g, a)) if (!d.has(b)) (d.set(b, d.get(a)! + 1), q.push(b));
+  }
+  return d;
+}
+/** La flota libre (sin misión) de una clase más cercana a un sistema. */
+function nearestFree(g: GState, kind: AllyKind, to: string): AllyFleet | undefined {
+  const d = hops(g, to);
+  return allyFleets(g)
+    .filter((f) => f.kind === kind && !f.mision)
+    .sort((a, b) => (d.get(a.at) ?? 99) - (d.get(b.at) ?? 99) || a.id.localeCompare(b.id))[0];
+}
+const targeted = (g: GState, k: AllyMision['k'], t: string) => allyFleets(g).some((f) => f.mision?.k === k && f.mision.t === t);
+const HOSTIL = new Set(['imperio', 'tau', 'orkos', 'piratas']);
+/** Patrullas hostiles a 2 saltos o menos de un sistema. */
+const amenaza = (g: GState, id: string) => {
+  const d = hops(g, id);
+  return fl(g).patrols.filter((p) => HOSTIL.has(p.fac) && !p.civil && (d.get(p.at) ?? 9) <= 2).reduce((a, p) => a + p.str, 0);
+};
+const GIFT_RES: GRes[] = ['armas', 'explosivos', 'ceramita', 'alimentos', 'materia'];
+export const giftAmount = (g: GState, k: GRes) => Math.round((2 + llamaSystems(g).length / 2) * ECO * ((st(g).favor ?? 50) / 50) * (k === 'materia' ? 0.3 : 1));
+/** Lo que puede hacer este turno (todo legal). */
 export function llamaMenu(g: GState): LlamaAct[] {
   const s = st(g);
   const gal = galaxy(g);
   const mine = llamaSystems(g).map((x) => x.id);
+  if (!mine.length) return [];
+  const fleets = allyFleets(g);
+  const nm = (id: string) => gal.byId[id].name;
   const edge = [...new Set(mine.flatMap((id) => nbrs(g, id)))].filter((id) => ownerOf(g, id) === 'libre' && gal.byId[id].region !== 'anarquia').sort();
   const out: LlamaAct[] = [];
-  const canGrow = g.turn - (s.lastGrow ?? -99) >= GROW_EVERY;
+  const canGrow = g.turn - (s.lastGrow ?? -99) >= GROW_EVERY && !fleets.some((f) => f.mision?.k === 'reclamar');
   for (const id of edge) {
     const gar = g.garrison[id] ?? gal.byId[id].garrison ?? 0;
-    if (gar > 0) out.push({ id: `purgar:${id}`, text: L(`lanzar la armada contra el nido pirata de ${gal.byId[id].name} (guarnición ${gar})`, `send the armada against the pirate nest at ${gal.byId[id].name} (garrison ${gar})`) });
-    else if (canGrow) out.push({ id: `reclamar:${id}`, text: L(`reclamar ${gal.byId[id].name} para la Llama`, `claim ${gal.byId[id].name} for the Flame`) });
+    if (gar > 0) {
+      if (!targeted(g, 'purgar', id) && fleets.some((f) => f.kind === 'armada' && !f.mision))
+        out.push({ id: `purgar:${id}`, text: L(`mandar una armada a arrasar el nido pirata de ${nm(id)} (guarnición ${gar})`, `send an armada to raze the pirate nest at ${nm(id)} (garrison ${gar})`) });
+    } else if (canGrow) out.push({ id: `reclamar:${id}`, text: L(`mandar la flota de construcción a reclamar ${nm(id)} para la Llama`, `send the construction fleet to claim ${nm(id)} for the Flame`) });
   }
-  // proteger los sistemas del Rey que lindan con los suyos y tienen enemigos cerca
-  const kingNear = [...new Set(mine.flatMap((id) => nbrs(g, id)))].filter((id) => ownerOf(g, id) === 'anarquia');
-  for (const id of kingNear.slice(0, 3)) out.push({ id: `proteger:${id}`, text: L(`mandar una armada a guardar ${gal.byId[id].name}, del Rey`, `send an armada to guard the King's ${gal.byId[id].name}`) });
-  const weak = allyFleets(g).filter((f) => f.kind === 'armada' && f.n < 6);
+  // proteger los sistemas del Rey amenazados o que lindan con los suyos
+  const kingNear = [...new Set([...mine.flatMap((id) => nbrs(g, id)), ...gal.systems.filter((x) => ownerOf(g, x.id) === 'anarquia').map((x) => x.id)])]
+    .filter((id) => ownerOf(g, id) === 'anarquia' && !targeted(g, 'proteger', id))
+    .map((id) => [id, amenaza(g, id)] as const)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3);
+  for (const [id, a] of kingNear)
+    if (fleets.some((f) => f.kind === 'armada' && !f.mision))
+      out.push({ id: `proteger:${id}`, text: L(`mandar una armada a guardar ${nm(id)}, del Rey${a ? ` (enemigos cerca: fuerza ${a})` : ''}`, `send an armada to guard the King's ${nm(id)}${a ? ` (enemies near: strength ${a})` : ''}`) });
+  // patrullar su frontera más amenazada
+  const front = mine.map((id) => [id, amenaza(g, id)] as const).filter(([id, a]) => a > 0 && !targeted(g, 'patrullar', id)).sort((a, b) => b[1] - a[1]).slice(0, 2);
+  for (const [id, a] of front)
+    if (fleets.some((f) => f.kind === 'armada' && !f.mision)) out.push({ id: `patrullar:${id}`, text: L(`patrullar ${nm(id)}, su frontera (enemigos cerca: fuerza ${a})`, `patrol ${nm(id)}, her border (enemies near: strength ${a})`) });
+  // explorar lo que nadie ha visto aún
+  if (fleets.some((f) => f.kind === 'cientifica' && !f.mision))
+    for (const id of edge.concat(mine.flatMap((x) => nbrs(g, x))).filter((x, i, a) => a.indexOf(x) === i && !g.explored.includes(x) && !targeted(g, 'explorar', x)).slice(0, 2))
+      out.push({ id: `explorar:${id}`, text: L(`mandar la nave científica a explorar ${nm(id)} (lo verá también el Rey)`, `send the science ship to explore ${nm(id)} (the King will see it too)`) });
+  // botar flotas nuevas (una por jornada, como un astillero de verdad, y sin pasarse del doble de lo que su imperio sostiene)
+  const tope = (Object.keys(WANT) as AllyKind[]).reduce((a, k) => a + WANT[k](mine.length), 0) + 3;
+  if (s.lastBotar !== g.turn && fleets.length < tope)
+  for (const k of Object.keys(WANT) as AllyKind[])
+    if (fleets.filter((f) => f.kind === k).length < WANT[k](mine.length) + 2) out.push({ id: `botar:${k}`, text: L(`botar ${ALLY_KIND[k].name.toLowerCase()} nueva`, `launch a new ${ALLY_KIND[k].name.toLowerCase()}`) });
+  const weak = fleets.filter((f) => f.kind === 'armada' && f.n < 6);
   if (weak.length) out.push({ id: 'reforzar', text: L('botar una nave más para su armada más débil', 'launch one more ship for her weakest armada') });
-  if ((s.favor ?? 50) >= 60 && g.turn % 5 !== 0) out.push({ id: 'tributo', text: L('mandar al Rey un tributo extra (le aprecia)', 'send the King an extra tribute (she favors him)') });
+  // 📦 un convoy de regalo al Rey (si le aprecia y hace tiempo del último)
+  if ((s.favor ?? 50) >= 45 && g.turn - (s.lastGift ?? -99) >= GIFT_EVERY && !fleets.some((f) => f.mision?.k === 'regalo'))
+    for (const k of GIFT_RES)
+      out.push({ id: `regalo:${k}`, text: L(`mandar al Rey un convoy con ${giftAmount(g, k)} de ${GRES_INFO[k].name.toLowerCase()}, de regalo`, `send the King a convoy with ${giftAmount(g, k)} ${GRES_INFO[k].name.toLowerCase()} as a gift`) });
   return out;
 }
-/** Sin DeepSeek: reclama si puede, si no purga un nido, si no refuerza. */
+/** Sin DeepSeek: reclama si puede, si no purga un nido, protege al Rey si está amenazado, bota lo que falte. */
 export function llamaFallback(g: GState, menu: LlamaAct[]): string[] {
   const pick = (p: string) => menu.filter((a) => a.id.startsWith(p));
-  const grow = pick('reclamar:');
   const out: string[] = [];
+  const grow = pick('reclamar:');
   if (grow.length) out.push(grow[Math.floor(rnd(g, 17) * grow.length)].id);
-  else if (pick('purgar:').length && rnd(g, 19) < 0.5) out.push(pick('purgar:')[0].id);
+  else if (pick('purgar:').length) out.push(pick('purgar:')[0].id);
+  if (pick('proteger:').length && rnd(g, 21) < 0.4) out.push(pick('proteger:')[0].id);
+  if (pick('explorar:').length && rnd(g, 25) < 0.5) out.push(pick('explorar:')[0].id);
+  if (pick('regalo:').length && (st(g).favor ?? 50) >= 60 && rnd(g, 27) < 0.35) out.push(pick('regalo:')[Math.floor(rnd(g, 28) * 5) % pick('regalo:').length].id);
   if (pick('reforzar').length && rnd(g, 23) < 0.3) out.push('reforzar');
   return out.slice(0, LLAMA_ACTS);
+}
+function newAlly(g: GState, kind: AllyKind, at: string): AllyFleet {
+  const fleets = allyFleets(g);
+  const f: AllyFleet = { id: `ll${fleets.length}_${g.turn}`, kind, at, n: kind === 'armada' ? 3 : kind === 'tropas' ? 2 : 1 };
+  fleets.push(f);
+  st(g).fleets = fleets;
+  return f;
 }
 function applyLlama(g: GState, id: string): string | null {
   const s = st(g);
   const gal = galaxy(g);
   const [k, t] = id.split(':');
   if (!llamaMenu(g).some((a) => a.id === id)) return null; // ya no es legal (cambió algo en el turno)
+  const mine = llamaSystems(g).map((x) => x.id);
+  const send = (kind: AllyKind, m: AllyMision): AllyFleet => {
+    const f = nearestFree(g, kind, m.t) ?? newAlly(g, kind, [...mine].sort((a, b) => (hops(g, m.t).get(a) ?? 99) - (hops(g, m.t).get(b) ?? 99))[0]);
+    f.mision = m;
+    f.to = m.t;
+    f.wait = 0;
+    return f;
+  };
   if (k === 'reclamar') {
-    g.owner[t] = 'llama';
-    s.grown++;
-    s.lastGrow = g.turn;
-    log(g, 'sistema', L(`🔥 La Llama Negra reclama ${gal.byId[t].name}.`, `🔥 The Black Flame claims ${gal.byId[t].name}.`));
-    return L(`🔥 La Llama Negra prende en ${gal.byId[t].name}: un sistema más para el Caos.`, `🔥 The Black Flame ignites on ${gal.byId[t].name}: another system for Chaos.`);
+    send('construccion', { k: 'reclamar', t });
+    return L(`🔥 La flota de construcción de la Llama zarpa a reclamar ${gal.byId[t].name}.`, `🔥 The Flame's construction fleet sails to claim ${gal.byId[t].name}.`);
   }
   if (k === 'purgar') {
-    const gar = g.garrison[t] ?? gal.byId[t].garrison ?? 0;
-    const hit = 1 + (rnd(g, 29) < 0.5 ? 1 : 0);
-    g.garrison[t] = Math.max(0, gar - hit);
-    const arm = allyFleets(g).find((f) => f.kind === 'armada');
-    if (arm) arm.to = t;
-    return g.garrison[t]
-      ? L(`🔥 La armada de la Pira castiga el nido pirata de ${gal.byId[t].name}: guarnición ${gar} → ${g.garrison[t]}.`, `🔥 The Pyre armada punishes the pirate nest at ${gal.byId[t].name}: garrison ${gar} → ${g.garrison[t]}.`)
-      : L(`🔥 La armada de la Pira arrasa el nido pirata de ${gal.byId[t].name}: queda libre.`, `🔥 The Pyre armada razes the pirate nest at ${gal.byId[t].name}: it is now free.`);
+    send('armada', { k: 'purgar', t });
+    return L(`🔥 Una armada de la Pira zarpa contra el nido pirata de ${gal.byId[t].name}.`, `🔥 A Pyre armada sails against the pirate nest at ${gal.byId[t].name}.`);
   }
-  if (k === 'proteger') {
-    const arm = allyFleets(g).filter((f) => f.kind === 'armada').sort((a, b) => a.id.localeCompare(b.id))[0];
-    if (arm) ((arm.to = t), (arm.wait = 0));
-    return L(`🔥 Una armada de la Pira zarpa a guardar ${gal.byId[t].name}.`, `🔥 A Pyre armada sails to guard ${gal.byId[t].name}.`);
+  if (k === 'proteger' || k === 'patrullar') {
+    send('armada', { k, t });
+    return k === 'proteger'
+      ? L(`🔥 Una armada de la Pira zarpa a guardar ${gal.byId[t].name}.`, `🔥 A Pyre armada sails to guard ${gal.byId[t].name}.`)
+      : L(`🔥 Una armada de la Pira sale a patrullar ${gal.byId[t].name}.`, `🔥 A Pyre armada goes out to patrol ${gal.byId[t].name}.`);
+  }
+  if (k === 'explorar') {
+    send('cientifica', { k: 'explorar', t });
+    return L(`🔥 La nave científica de la Llama pone rumbo a ${gal.byId[t].name}.`, `🔥 The Flame's science ship heads for ${gal.byId[t].name}.`);
+  }
+  if (k === 'botar') {
+    const kind = t as AllyKind;
+    const at = mine[Math.floor(rnd(g, 160) * mine.length) % mine.length];
+    newAlly(g, kind, at);
+    s.lastBotar = g.turn;
+    return L(`🔥 La Llama Negra bota ${ALLY_KIND[kind].name.toLowerCase()} en ${gal.byId[at].name}.`, `🔥 The Black Flame launches a ${ALLY_KIND[kind].name.toLowerCase()} at ${gal.byId[at].name}.`);
   }
   if (k === 'reforzar') {
     const w = allyFleets(g).filter((f) => f.kind === 'armada').sort((a, b) => a.n - b.n)[0];
     if (w) w.n += 1;
     return null;
   }
-  if (k === 'tributo') {
-    const n = Math.round(3 * ECO);
-    g.res.ceramita = (g.res.ceramita ?? 0) + n;
-    return L(`🔥 Vhorska te manda un tributo extra: +${n} de ceramita.`, `🔥 Vhorska sends an extra tribute: +${n} ceramite.`);
+  if (k === 'regalo') {
+    const res = t as GRes;
+    const n = giftAmount(g, res);
+    send('convoy', { k: 'regalo', t: gal.home, carga: { [res]: n } });
+    s.lastGift = g.turn;
+    return L(`🔥 Vhorska te manda un convoy de regalo con ${n} de ${GRES_INFO[res].name.toLowerCase()}: ya navega hacia Roca Negra.`, `🔥 Vhorska sends you a gift convoy with ${n} ${GRES_INFO[res].name.toLowerCase()}: it is sailing for Black Rock.`);
   }
   return null;
 }
@@ -198,10 +279,10 @@ export async function llamaCouncil(): Promise<void> {
   const menu = llamaMenu(g0);
   const r = await ask(
     `${persona()} ${L(
-      `Ahora no hablas con el Rey: presides el CONSEJO DE LA PIRA y gobiernas tu Legión. Elige de 0 a ${LLAMA_ACTS} acciones de la lista (por su id) como lo haría Vhorska: ambiciosa, crecer a costa de los sistemas libres, quemar nidos piratas y cuidar a su aliado según el favor que le tenga. Da tu orden del día: una frase, en tu estilo, en español, sin nombres de personas reales. Responde SOLO con JSON: {"acciones":["id", ...],"orden_del_dia":"..."}`,
-      `You are not speaking with the King now: you preside over the PYRE COUNCIL and rule your Legion. Choose 0 to ${LLAMA_ACTS} actions from the list (by id) as Vhorska would: ambitious, growing at the expense of free systems, burning pirate nests, and caring for her ally according to her favor. Give your order of the day: one sentence, in your style, in English, no real people's names. Respond ONLY with JSON: {"acciones":["id", ...],"orden_del_dia":"..."}`,
+      `Ahora no hablas con el Rey: presides el CONSEJO DE LA PIRA y gobiernas tu Legión entera, como los consejos de mando de los imperios rivales: botas flotas (armadas, tropas, naves científicas, convoyes, construcción) y les das misiones que de verdad viajan por el mapa (reclamar sistemas libres con la flota de construcción, arrasar nidos piratas, guardar los mundos del Rey, patrullar tu frontera amenazada, explorar), y si quieres y el favor que le tienes lo merece, le mandas al Rey un convoy de regalo con lo que más le pueda servir. Elige de 0 a ${LLAMA_ACTS} acciones de la lista (por su id) como lo haría Vhorska: ambiciosa, orgullosa, crecer a costa de los sistemas libres, quemar nidos piratas y cuidar a su aliado según el favor que le tenga. Mira tus flotas ocupadas y tus amenazas antes de decidir. Da tu orden del día: una frase, en tu estilo, en español, sin nombres de personas reales. Responde SOLO con JSON: {"acciones":["id", ...],"orden_del_dia":"..."}`,
+      `You are not speaking with the King now: you preside over the PYRE COUNCIL and rule your entire Legion, like the rival empires' command councils: you launch fleets (armadas, troops, science ships, convoys, construction) and give them missions that truly travel the map (claim free systems with the construction fleet, raze pirate nests, guard the King's worlds, patrol your threatened border, explore), and if you wish and your favor toward the King merits it, you send him a gift convoy with whatever would serve him best. Choose 0 to ${LLAMA_ACTS} actions from the list (by id) as Vhorska would: ambitious, proud, growing at the expense of free systems, burning pirate nests and caring for her ally according to her favor. Look at your busy fleets and your threats before deciding. Give your order of the day: one sentence, in your style, in English, no real people's names. Respond ONLY with JSON: {"acciones":["id", ...],"orden_del_dia":"..."}`,
     )}`,
-    { tu_legion: llamaSnapshot(g0), turno: g0.turn, acciones_legales: menu },
+    { tu_legion: llamaSnapshot(g0), turno: g0.turn, recursos_del_rey: Object.fromEntries(GIFT_RES.map((k) => [GRES_INFO[k].name, Math.round(g0.res[k] ?? 0)])), acciones_legales: menu },
   );
   const g = gstate();
   if (!g) return;
@@ -267,6 +348,13 @@ export interface AllyFleet {
   to?: string; // destino actual
   n: number; // naves
   wait?: number;
+  mision?: AllyMision; // 🔥 lo que le mandó el Consejo de la Pira
+}
+export interface AllyMision {
+  k: 'reclamar' | 'purgar' | 'proteger' | 'patrullar' | 'explorar' | 'regalo';
+  t: string;
+  carga?: Partial<Record<GRes, number>>; // convoy de regalo al Rey
+  desde?: number; // turno en que llegó (guardias y patrullas se quedan unas jornadas)
 }
 const SEED_KINDS: AllyKind[] = ['armada', 'armada', 'tropas', 'cientifica', 'convoy', 'construccion'];
 /** Un paso por la ruta más corta (sin saltos disformes). */
@@ -311,10 +399,11 @@ function growAllyFleets(g: GState, notes: string[]) {
   if (!mine.length) return;
   for (const k of Object.keys(WANT) as AllyKind[]) {
     const have = fleets.filter((f) => f.kind === k).length;
-    if (have >= WANT[k](mine.length)) continue;
+    if (have >= WANT[k](mine.length) || s.lastBotar === g.turn) continue;
     const at = mine[Math.floor(rnd(g, 150 + have) * mine.length) % mine.length].id;
     fleets.push({ id: `ll${fleets.length}`, kind: k, at, n: k === 'armada' ? 3 : k === 'tropas' ? 2 : 1 });
     notes.push(L(`🔥 La Llama Negra bota ${ALLY_KIND[k].name.toLowerCase()} en ${galaxy(g).byId[at].name}.`, `🔥 The Black Flame launches a ${ALLY_KIND[k].name.toLowerCase()} at ${galaxy(g).byId[at].name}.`));
+    s.lastBotar = g.turn;
     break; // una por turno, como un astillero de verdad
   }
   s.fleets = fleets;
@@ -330,6 +419,7 @@ function moveAllyFleets(g: GState, notes: string[] = []) {
   const pick = <T>(arr: T[], salt: number) => arr[Math.floor(rnd(g, salt) * arr.length) % arr.length];
   const near = (id: string) => gal.adj[id].filter((l) => l.kind !== 'salto').map((l) => other(l, id));
   fleets.forEach((f, i) => {
+    if (f.mision) return void misionStep(g, f, notes);
     if (f.wait && f.wait > 0) return void f.wait--;
     // si su mundo cayó, vuelve a casa
     if (!f.to || f.at === f.to) {
@@ -357,9 +447,67 @@ function moveAllyFleets(g: GState, notes: string[] = []) {
     }
     const was = f.at;
     if (f.to) f.at = travel(g, 'llama', f.at, (x) => stepTo(g, x, f.to!));
-    if (f.kind === 'convoy' && f.at === gal.home && was !== gal.home)
-      notes.push(L('🔥 Un convoy de la Llama Negra atraca en Roca Negra.', '🔥 A Black Flame convoy docks at Black Rock.'));
+    void was;
   });
+}
+/** 🔥 Una flota con misión: viaja hasta su destino y la cumple al llegar. */
+function misionStep(g: GState, f: AllyFleet, notes: string[]) {
+  const gal = galaxy(g);
+  const s = st(g);
+  const m = f.mision!;
+  const nm = gal.byId[m.t]?.name ?? '?';
+  if (f.at !== m.t) {
+    f.to = m.t;
+    f.at = travel(g, 'llama', f.at, (x) => stepTo(g, x, m.t));
+    if (f.at !== m.t) return;
+  }
+  const fin = () => ((f.mision = undefined), (f.to = undefined), (f.wait = 1));
+  if (m.k === 'reclamar') {
+    const gar = g.garrison[m.t] ?? gal.byId[m.t].garrison ?? 0;
+    if (ownerOf(g, m.t) === 'libre' && gar <= 0) {
+      g.owner[m.t] = 'llama';
+      s.grown++;
+      s.lastGrow = g.turn;
+      log(g, 'sistema', L(`🔥 La Llama Negra reclama ${nm}.`, `🔥 The Black Flame claims ${nm}.`));
+      notes.push(L(`🔥 La flota de construcción de la Llama llega a ${nm} y lo reclama: un sistema más para el Caos.`, `🔥 The Flame's construction fleet reaches ${nm} and claims it: another system for Chaos.`));
+    } else notes.push(L(`🔥 La flota de construcción de la Llama encuentra ${nm} ocupado y vuelve a casa.`, `🔥 The Flame's construction fleet finds ${nm} occupied and turns home.`));
+    return fin();
+  }
+  if (m.k === 'purgar') {
+    const gar = g.garrison[m.t] ?? gal.byId[m.t].garrison ?? 0;
+    if (gar <= 0) return fin();
+    const hit = 1 + (f.n >= 5 && rnd(g, 29 + f.n) < 0.5 ? 1 : 0);
+    g.garrison[m.t] = Math.max(0, gar - hit);
+    notes.push(
+      g.garrison[m.t]
+        ? L(`🔥 La armada de la Pira castiga el nido pirata de ${nm}: guarnición ${gar} → ${g.garrison[m.t]}.`, `🔥 The Pyre armada punishes the pirate nest at ${nm}: garrison ${gar} → ${g.garrison[m.t]}.`)
+        : L(`🔥 La armada de la Pira arrasa el nido pirata de ${nm}: queda libre.`, `🔥 The Pyre armada razes the pirate nest at ${nm}: it is now free.`),
+    );
+    if (!g.garrison[m.t]) fin();
+    return;
+  }
+  if (m.k === 'proteger' || m.k === 'patrullar') {
+    m.desde ??= g.turn;
+    if (m.desde === g.turn) notes.push(m.k === 'proteger' ? L(`🔥 Una armada de la Pira monta guardia en ${nm}.`, `🔥 A Pyre armada stands guard at ${nm}.`) : L(`🔥 Una armada de la Pira patrulla ${nm}.`, `🔥 A Pyre armada patrols ${nm}.`));
+    if (g.turn - m.desde >= (m.k === 'proteger' ? 4 : 3)) fin();
+    return;
+  }
+  if (m.k === 'explorar') {
+    if (!g.explored.includes(m.t)) g.explored.push(m.t);
+    notes.push(L(`🔥 La nave científica de la Llama explora ${nm} y comparte contigo lo que ve.`, `🔥 The Flame's science ship explores ${nm} and shares what it sees with you.`));
+    return fin();
+  }
+  if (m.k === 'regalo') {
+    const loc = getLang() === 'en' ? 'en-US' : 'es-ES';
+    const txt = Object.entries(m.carga ?? {})
+      .map(([k, v]) => `${Math.round(v ?? 0).toLocaleString(loc)} ${L('de', '')} ${GRES_INFO[k as GRes].name.toLowerCase()}`.replace('  ', ' '))
+      .join(', ');
+    for (const [k, v] of Object.entries(m.carga ?? {})) g.res[k as GRes] = (g.res[k as GRes] ?? 0) + (v ?? 0);
+    s.gifts++;
+    log(g, 'sistema', L(`🔥 Convoy de regalo de la Llama Negra en Roca Negra: ${txt}.`, `🔥 Black Flame gift convoy at Black Rock: ${txt}.`));
+    notes.push(L(`🔥 Atraca en Roca Negra el convoy de regalo de Vhorska y descarga ${txt}.`, `🔥 Vhorska's gift convoy docks at Black Rock and unloads ${txt}.`));
+    return fin();
+  }
 }
 export const allyFleetsAt = (g: GState, sys: string) => allyFleets(g).filter((f) => f.at === sys);
 export const llamaSnapshot = (g: GState) => {
@@ -380,7 +528,8 @@ export const llamaSnapshot = (g: GState) => {
           ultimos: chat.slice(-4).map((m) => `${m.who === 'tu' ? L('Rey', 'King') : 'Vhorska'}: ${m.text.slice(0, 140)}`),
         }
       : L('aún no han hablado', 'have not spoken yet'),
-    flotas: allyFleets(g).map((f) => `${ALLY_KIND[f.kind].name} ${L('en', 'in')} ${galaxy(g).byId[f.at].name}`),
+    flotas: allyFleets(g).map((f) => `${ALLY_KIND[f.kind].name} ×${f.n} ${L('en', 'in')} ${galaxy(g).byId[f.at].name}${f.mision ? ` — ${L('misión', 'mission')}: ${f.mision.k} ${galaxy(g).byId[f.mision.t]?.name ?? ''}` : ` — ${L('libre', 'free')}`}`),
+    ultimo_regalo_al_rey: st(g).lastGift ?? L('nunca', 'never'),
   };
 };
 
@@ -463,6 +612,52 @@ async function ask(system: string, user: unknown): Promise<Record<string, unknow
     return null;
   }
 }
+// ───────── 🍷 invitación formal a un banquete ─────────
+export const BANQUETE_ESPERA = 3; // jornadas antes de volver a invitarla si dijo que no
+/** ¿Hay un banquete aceptado y aún no celebrado? */
+export const banquetePendiente = (g: GState) => {
+  const b = st(g).banquete;
+  return !!b && b.acepta && b.hecho === undefined;
+};
+export function invitacionBlock(g: GState): string | null {
+  const b = st(g).banquete;
+  if (b && b.acepta && b.hecho === undefined) return L('Ya ha aceptado: el banquete te espera en el Comedor del palacio.', 'She has already accepted: the banquet awaits in the palace Banquet Hall.');
+  if (b && !b.acepta && g.turn - b.turn < BANQUETE_ESPERA) return L(`Te dio calabazas hace poco: vuelve a invitarla en ${BANQUETE_ESPERA - (g.turn - b.turn)} jornadas.`, `She turned you down recently: invite her again in ${BANQUETE_ESPERA - (g.turn - b.turn)} days.`);
+  if (st(g).closed === g.turn) return L('Ha cerrado el canal por hoy.', 'She has closed the channel for today.');
+  return null;
+}
+/** El Rey la invita formalmente a un banquete en su palacio: ella (DeepSeek, según su alma y su favor) acepta o no. */
+export async function invitarBanquete(motivo: string): Promise<{ acepta: boolean; texto: string } | { err: string }> {
+  const g0 = gstate();
+  if (!g0) return { err: L('No hay cruzada.', 'No active crusade.') };
+  const why = invitacionBlock(g0);
+  if (why) return { err: why };
+  const s0 = st(g0);
+  const inv = L(`🍷 Invitación formal a un banquete en el palacio del Rey${motivo.trim() ? `: «${motivo.trim().slice(0, 200)}»` : '.'}`, `🍷 Formal invitation to a banquet at the King's palace${motivo.trim() ? `: "${motivo.trim().slice(0, 200)}"` : '.'}`);
+  s0.chat!.push({ who: 'tu', text: inv, turn: g0.turn });
+  save();
+  const j = await ask(
+    `${persona()} ${L(
+      'El Rey te envía una INVITACIÓN FORMAL a un banquete en su palacio. Decide si aceptas según lo que sientes por él (tu alma y tu favor) y lo que te dice: con favor o afecto altos sueles aceptar con orgullo; si te ha ofendido o te desprecia, puedes rechazarla con desdén o poner una condición. Responde en tu estilo, 50 palabras como mucho. Responde SOLO JSON: {"acepta": true|false, "texto": "tu respuesta"}',
+      'The King sends you a FORMAL INVITATION to a banquet at his palace. Decide whether you accept based on how you feel about him (your soul and your favor) and what he says: with high favor or affection you usually accept proudly; if he has offended or scorned you, you may decline with disdain or set a condition. Reply in your style, 50 words at most. Reply ONLY JSON: {"acepta": true|false, "texto": "your reply"}',
+    )}\n${almaPrompt(VHORSKA, s0.alma!)}`,
+    { tu_favor_hacia_el_rey: s0.favor, lo_que_sabes_del_rey: s0.mem ?? [], ultimos_mensajes: s0.chat!.slice(-6).map((m) => `${m.who === 'tu' ? 'Rey' : 'Vhorska'}: ${m.text.slice(0, 160)}`), invitacion: inv },
+  );
+  const g = gstate();
+  if (!g) return { err: L('No hay cruzada.', 'No active crusade.') };
+  const s = st(g);
+  const acepta = typeof j?.acepta === 'boolean' ? j.acepta : (s.favor ?? 50) >= 40;
+  const texto = (typeof j?.texto === 'string' && j.texto.replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim()) || (acepta ? L('«Iré. Que el vino sea tan fuerte como tus promesas, Rey.»', '"I will come. May the wine be as strong as your promises, King."') : L('«Hoy no, Rey. La Pira no se sienta a la mesa de cualquiera.»', '"Not today, King. The Pyre does not sit at just anyone\'s table."'));
+  s.banquete = { turn: g.turn, acepta, texto };
+  s.chat!.push({ who: 'ella', text: texto.slice(0, 500), turn: g.turn });
+  if (acepta) {
+    s.favor = Math.min(100, (s.favor ?? 50) + 2);
+    log(g, 'sistema', L('🍷 Vhorska acepta tu invitación a un banquete: te espera en el Comedor del palacio.', '🍷 Vhorska accepts your banquet invitation: she awaits you in the palace Banquet Hall.'));
+  }
+  save();
+  return { acepta, texto };
+}
+
 /** Hablas con ella: DeepSeek responde en su papel (y su favor sube o baja según la conversación). */
 export async function talkLlama(text: string, context: unknown): Promise<string | null> {
   const g0 = gstate();

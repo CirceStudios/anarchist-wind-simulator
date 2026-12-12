@@ -8,7 +8,7 @@ import { speakMsg } from './voice';
 import { gstate, mineSys, type GState } from './galaxia/estado';
 import { AlmaBar, SecretoNota, TonoTag } from './alma/AlmaUI';
 import { VHORSKA } from './alma/fichas';
-import { AID_COOLDOWN, aidBlock, askAid, GIFT_GOLD, giftBlock, giftLlama, llamaLeader, llamaName, llamaSystems, st, talkLlama } from './galaxia/llama';
+import { AID_COOLDOWN, aidBlock, askAid, GIFT_GOLD, giftBlock, giftLlama, invitacionBlock, invitarBanquete, llamaLeader, llamaName, llamaSystems, st, talkLlama } from './galaxia/llama';
 
 export default function AliadoCanal({ g, onNotes }: { g: GState; onNotes: (n: string[]) => void }) {
   useLang();
@@ -110,6 +110,27 @@ export default function AliadoCanal({ g, onNotes }: { g: GState; onNotes: (n: st
             className="rounded border border-orange-500/50 px-2 py-0.5 text-orange-100 hover:bg-orange-900/40 disabled:opacity-35"
           >
             ⚔ {L('Pedir suministros de guerra (−15 favor)', 'Request war supplies (−15 favor)')}
+          </button>
+          <button
+            disabled={!!invitacionBlock(g) || busy}
+            title={invitacionBlock(g) ?? L('Invitación formal: lo que escribas en la caja va como motivo. Ella decide si acepta.', 'Formal invitation: whatever you type in the box goes as the reason. She decides whether to accept.')}
+            onClick={async () => {
+              setBusy(true);
+              const motivo = text;
+              setText('');
+              const r = await invitarBanquete(motivo);
+              setBusy(false);
+              if ('err' in r) setMsg(r.err);
+              else {
+                setMsg(r.acepta ? L('🍷 ¡Acepta! El banquete te espera en el Comedor del palacio (con ella ya sentada).', '🍷 She accepts! The banquet awaits in the palace Banquet Hall (with her already seated).') : L('🍷 Rechaza la invitación… por ahora.', '🍷 She declines the invitation… for now.'));
+                speakMsg({ text: r.texto }, 'vhorska');
+                if (r.acepta) onNotes([L('🍷 Vhorska acepta tu invitación a un banquete: ve al Comedor del palacio.', '🍷 Vhorska accepts your banquet invitation: go to the palace Banquet Hall.')]);
+              }
+              bump((x) => x + 1);
+            }}
+            className="rounded border border-rose-500/50 px-2 py-0.5 text-rose-100 hover:bg-rose-900/40 disabled:opacity-35"
+          >
+            🍷 {L('Invitarla formalmente a un banquete', 'Formally invite her to a banquet')}
           </button>
         </div>
         {msg && <div className="text-[11px] text-orange-200">{msg}</div>}
