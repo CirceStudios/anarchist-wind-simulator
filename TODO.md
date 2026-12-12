@@ -35,6 +35,7 @@ y se tacha (`[x]`) con el commit que lo cierra. Lo más urgente, arriba.
   las compone DeepSeek cada vez con lo que pasó, un lugar y un momento nuevos y las preguntas ya hechas prohibidas; si repite
   alguna, el código la cambia por otra que el Rey no haya oído. Escenas de las salas, anochecer, charlas con la Dama y con Circe
   y peticiones de audiencia ven lo ya dicho (`galaxia/hilo.ts`); el tema «madre» ya no se fuerza en cada escena.
+- [~] **EN CURSO (Claude, 2026-12-12): celebrar los éxitos narrativamente** (obras, botaduras, colonias, refugiados haciendo cola, naves colonia llenándose).
 - [x] **La Llama Negra decide como los rivales (Claude, 2026-12-12).** Consejo de la Pira (DeepSeek, 3 acciones por jornada)
   con menú rico: botar flotas (una por jornada), misiones que viajan (reclamar con la flota de construcción, arrasar nidos,
   guardar mundos del Rey, patrullar frontera amenazada, explorar y compartir visión) y convoy de regalo al Rey (favor ≥ 45,
