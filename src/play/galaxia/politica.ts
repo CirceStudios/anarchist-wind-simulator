@@ -465,15 +465,18 @@ function fulfil(g: GState, d: Demand, notes: string[]) {
   p.arsenal = Math.min(5, p.arsenal + 1);
   g.res.armas = (g.res.armas ?? 0) + 1000;
   const tarde = d.vencida !== undefined;
-  p.respect = Math.min(100, p.respect + 2 + (d.promesa !== undefined && !tarde ? PROMISE_KEPT : 0));
+  // cumplir, aunque sea tarde, te hace honorable: también da Respeto y lealtad
+  const honor = d.promesa !== undefined && (tarde || d.revuelta !== undefined);
+  p.respect = Math.min(100, p.respect + 2 + (d.promesa !== undefined && !tarde ? PROMISE_KEPT : 0) + (honor ? PROMISE_HONOR : 0));
+  if (honor) for (const gv of Object.values(p.gov)) gv.loyalty = Math.min(100, gv.loyalty + 2);
   if (d.promesa !== undefined) {
     const como = d.revuelta !== undefined ? 'tarde' : tarde ? 'tarde' : 'cumplida';
     recuerda(p, g, `${d.synd}: ${d.text}`, como);
     notes.push(
       d.revuelta !== undefined
-        ? L(`🤝 Por fin cumples lo prometido a ${d.synd}: las revueltas se apagan y la huelga termina. Te perdonan, aunque no del todo.`, `🤝 You finally keep your promise to ${d.synd}: the riots die down and the strike ends. They forgive you, though not entirely.`)
+        ? L(`🤝 Por fin cumples lo prometido a ${d.synd}: las revueltas se apagan y la huelga termina. Tarde, pero cumpliste: eso es honor (+${2 + PROMISE_HONOR} de Respeto, +2 de lealtad de los gobernadores).`, `🤝 You finally keep your promise to ${d.synd}: the riots die down and the strike ends. Late, but you kept it: that is honour (+${2 + PROMISE_HONOR} Respect, +2 governor loyalty).`)
         : tarde
-          ? L(`🤝 Cumples a destiempo lo prometido a ${d.synd}: refunfuñan, pero te perdonan (+2 de Respeto).`, `🤝 You keep your promise to ${d.synd} late: they grumble, but forgive you (+2 Respect).`)
+          ? L(`🤝 Cumples a destiempo lo prometido a ${d.synd}: refunfuñan, pero cumpliste tu palabra y eso te hace honorable (+${2 + PROMISE_HONOR} de Respeto, +2 de lealtad de los gobernadores).`, `🤝 You keep your promise to ${d.synd} late: they grumble, but you kept your word and that makes you honourable (+${2 + PROMISE_HONOR} Respect, +2 governor loyalty).`)
           : L(`🤝 Cumpliste tu promesa al pueblo a tiempo: lo recordarán (+${2 + PROMISE_KEPT} de Respeto en total).`, `🤝 You kept your promise to the people on time: they will remember (+${2 + PROMISE_KEPT} Respect in all).`),
     );
   }
@@ -487,6 +490,7 @@ function fulfil(g: GState, d: Demand, notes: string[]) {
 }
 
 export const PROMISE_KEPT = 3;
+export const PROMISE_HONOR = 2; // cumplir tarde: honor (Respeto y lealtad)
 export const PROMISE_GRACE = 6; // jornadas para cumplir a destiempo y que te perdonen
 export const REVUELTA_MAX = 10; // jornadas de revueltas antes de que se cansen (no lo olvidan)
 const recuerda = (p: PolState, g: GState, t: string, como: 'cumplida' | 'tarde' | 'rota') => (p.memoria = [...(p.memoria ?? []), { turn: g.turn, t: t.slice(0, 160), como }].slice(-12));

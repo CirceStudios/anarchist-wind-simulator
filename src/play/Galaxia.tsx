@@ -19,7 +19,7 @@ import { briefEntries, circeDossier, operationRoom, operationSystems, reviewable
 import VistaRapida from './VistaRapida';
 import Palacio, { ESTANCIAS, type Estancia } from './Palacio';
 import Prologo from './Prologo';
-import { anochecer, apunta, bi, cuento, jornadaQueAcaba, marcaHablado } from './galaxia/cuento';
+import { anochecer, apunta, bi, celebrar, cuento, exitosDe, jornadaQueAcaba, marcaHablado } from './galaxia/cuento';
 import Intercom, { AudienceStory, MeetingScene, meetingName, meetingPlace } from './Intercom';
 import { convoyMeetings, DAWN_MEETING, meetingDoor, openingMeetings, pendingMeetings, promisedProbe, promiseProbe, updateMeeting, type Meeting } from './galaxia/intercom';
 import MesaAcuerdos from './MesaAcuerdos';
@@ -51,7 +51,7 @@ import { FleetWar, GuarnicionBox, SquadCards, TroopTray, YardTemplates } from '.
 import { ROLE_SIGN, UnitCard, UnitTray } from './UnitCards';
 import { fleetSupp, isSite, knownSite, lg, piracy, sciScan, SUPP } from './galaxia/logistica';
 import Templo from './Templo';
-import { onTemple, restartCrusade, temple } from './templo';
+import { onTemple, restartCrusade, revisaRetos, temple } from './templo';
 import { audience, hitos, hitosCheckNow, markGreeted } from './galaxia/hitos';
 import { GH, GW, other, PHENOMENA, PLANET_TYPES, starLook, type Body, type Lane, type Sys } from './galaxia/gen';
 import {
@@ -80,6 +80,7 @@ import {
   probeScanTurns,
   probeTravel,
   save as saveG,
+  apuntaDiario,
   type GState,
   visibleSet,
 } from './galaxia/estado';
@@ -2990,6 +2991,13 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
   const [cogOpen, setCogOpen] = useState(false);
   const [turbo, setTurbo] = useState(false);
   const [notes, setNotes] = useState<string[]>([]);
+  // 📜 todo aviso que recibe el Rey (obras, botaduras, reclutas, batallas…) queda en el diario: los dioses lo leen
+  useEffect(() => {
+    if (!notes.length) return;
+    const n0 = g.diario?.length ?? 0;
+    apuntaDiario(g, notes);
+    if ((g.diario?.length ?? 0) !== n0) saveG();
+  }, [notes, g]);
   const pending = pendingBattle(g);
   const battleBlock = pending && pendingBattleError(g, pending);
   const navalPause = fl(g).naval?.find((rec) => rec.pausa);
@@ -3683,6 +3691,8 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                   setNavQ(fresh.slice(1));
                 }
                 setNotes(n);
+                void celebrar(exitosDe(g, n)); // 🎉 el pueblo celebra los éxitos de la jornada; el palacio lo lee al amanecer
+                void revisaRetos(); // ⚖ los dioses miran lo que ha pasado y juzgan sus retos sin esperar a que entres al Templo
                 const won = pol(g).missions.filter((m) => m.state === 'cumplida' && activeBefore.has(m.id));
                 if (won.length) setWon(won);
                 const pend = pendingAgents(g);

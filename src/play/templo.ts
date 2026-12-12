@@ -94,6 +94,7 @@ export interface CrusadeDoc {
   warp?: number; // disformidad acumulada (resucitar caídos; más adelante, la Cruzada)
   retos?: Reto[]; // retos que te han lanzado los dioses
   retosRevisados?: number; // turno de la Cruzada en que se revisaron por última vez
+  retosClave?: string; // qué hechos se vieron en esa revisión (si hay nuevos, se vuelve a juzgar)
   trato?: Partial<Record<God | 'templo', Bond>>; // vínculo con cada dios (y la paciencia del templo en este turno)
   juicio?: { deltas: Partial<Record<God, number>>; why?: string; at: number }; // lo que pensaron de tus últimas palabras
   recuerdos?: string[]; // lo que el Rey les ha contado de sí mismo (lo saben los cuatro)
@@ -529,9 +530,12 @@ export interface Reto {
   estado?: 'cumplido' | 'fallido' | 'anulado';
   por?: string; // por qué se resolvió así
   resuelto?: number; // turno de la Cruzada
+  tarde?: boolean; // fallido primero y cumplido después: honra igual
 }
 export const RETO_PREMIO = 4;
 export const RETO_CASTIGO = 2;
+export const RETO_HONOR = 2; // cumplir un reto ya fallido: se devuelve el castigo y se suma esto
+const REDIMIBLE = 15; // jornadas en que un reto fallido aún puede cumplirse tarde
 export const retosPendientes = () => (doc.retos ?? []).filter((r) => !r.estado);
 /** Lo que ha pasado en la Cruzada desde el reto más antiguo pendiente (el registro, sin la paja). */
 async function hechosRecientes(desde: number): Promise<{ hechos: string[]; sistemas: string[]; alias: Record<string, string> }> {
@@ -550,7 +554,15 @@ async function hechosRecientes(desde: number): Promise<{ hechos: string[]; siste
     }
     return {
       // todas las conquistas y colonias (aunque sean antiguas) + lo reciente
-      hechos: g.log.filter((l) => l.text.startsWith('⚑') || l.turn >= desde - 6).slice(-90).map((l) => `J${l.turn}: ${l.text.slice(0, 180)}`),
+      hechos: [
+        ...g.log.filter((l) => l.text.startsWith('⚑') || l.turn >= desde - 6).map((l) => ({ turn: l.turn, text: l.text })),
+        // 📜 y todos los avisos de cada jornada: obras terminadas, botaduras, reclutas, batallas, flotas destruidas…
+        ...((g as { diario?: { turn: number; text: string }[] }).diario ?? []).filter((x) => x.turn >= desde - 1),
+      ]
+        .filter((x, i, a) => a.findIndex((y) => y.text === x.text) === i)
+        .sort((a, b) => a.turn - b.turn)
+        .slice(-220)
+        .map((l) => `J${l.turn}: ${l.text.slice(0, 200)}`),
       alias,
       sistemas: es.galaxy(g).systems.filter((x) => es.ownerOf(g, x.id) === 'anarquia').map((x) => `${x.name}${(g as { pol?: { gov?: Record<string, { since: number }> } }).pol?.gov?.[x.id] ? ` (colonia con gobernador desde el turno ${(g as { pol?: { gov?: Record<string, { since: number }> } }).pol!.gov![x.id].since})` : ''}`),
     };
@@ -572,31 +584,49 @@ let revisando: Promise<boolean> | null = null;
 export function revisaRetos(force = false): Promise<boolean> {
   revisando ??= (async () => {
     unoPorDios();
-    const pend = retosPendientes();
     const t = crusadeTurn();
-    if (!pend.length || !doc.crusade || (!force && doc.retosRevisados === t)) return false;
+    // los pendientes, y los fallidos recientes: cumplir tarde también honra
+    const pend = [...retosPendientes(), ...(doc.retos ?? []).filter((r) => r.estado === 'fallido' && t - (r.resuelto ?? t) <= REDIMIBLE)];
+    if (!pend.length || !doc.crusade) return false;
     const { hechos, sistemas, alias } = await hechosRecientes(Math.min(...pend.map((r) => r.turno || t)));
+    // se vuelve a juzgar en cuanto hay hechos nuevos (aunque sea en la misma jornada)
+    const clave = `${pend.length}|${hechos.length}|${hechos.at(-1) ?? ''}`;
+    if (!force && doc.retosRevisados === t && doc.retosClave === clave) return false;
     const ctx = {
       turno_actual: t,
-      retos: pend.map((r, i) => ({ id: String(i), dios: r.dios, reto: r.reto, lanzado_en_turno: r.turno })),
+      // los nombres antiguos se aclaran dentro del propio reto (Barricada → «Barricada (hoy Utopía, del Rey)»)
+      retos: pend.map((r, i) => ({ id: String(i), dios: r.dios, reto: Object.entries(alias).reduce((txt, [a, b]) => txt.split(a).join(`${a} (${L('hoy', 'now')} ${b}, ${L('ya del Rey', 'already the King’s')})`), r.reto), lanzado_en_turno: r.turno, ...(r.estado === 'fallido' ? { ya_fallado: true } : {}) })),
       hechos_de_la_cruzada: hechos,
       sistemas_del_rey: sistemas,
       sistemas_renombrados_al_liberarlos: alias, // nombre antiguo → nombre actual (todos son del Rey)
       estado_de_la_cruzada: await crusadeSnapshot(),
     };
     const sys = L(
-      'Eres el juez imparcial de los retos que los dioses del Caos lanzan al Rey en un juego de Warhammer 40.000. Para cada reto decide con los DATOS (hechos_de_la_cruzada y estado_de_la_cruzada): "cumplido" si los hechos o el estado actual muestran que se logró. Reglas: los adornos poéticos (cráneos, cabezas, trofeos, "que sea digno") NO se exigen: basta el hecho medible; destruir flotas o fuerzas piratas cuenta como victoria naval; tomar o colonizar un sistema implica haber limpiado su guarnición pirata; si el sistema ya es del Rey (dueño "anarquia") el reto de tomarlo está cumplido aunque ocurriera antes; una ORDEN dada o un viaje en curso NO es cumplir: solo cuenta lo terminado; los sistemas pueden haber cambiado de nombre al ser liberados: si el reto nombra un sistema que no está en sistemas_del_rey pero el registro muestra que el Rey lo colonizó o tomó, y hay un sistema suyo con gobernador desde ese mismo turno, es el mismo sistema, "fallido" si su plazo ya pasó sin lograrlo, "anulado" SOLO si el plazo ya había pasado cuando se lanzó o es imposible de medir (nunca porque parezca difícil o lento), o "pendiente" si su plazo no ha vencido y aún no se ha logrado. Responde SOLO JSON: {"retos":[{"id":"0","estado":"cumplido|fallido|anulado|pendiente","por":"(breve, con el dato que lo prueba)"}]}',
-      'You are the impartial judge of the challenges the Chaos gods set the King in a Warhammer 40,000 game. For each challenge decide from the DATA (hechos_de_la_cruzada and estado_de_la_cruzada): "cumplido" if the facts or the current state show it was achieved. Rules: poetic flourishes (skulls, heads, trophies, "make it worthy") are NOT required: the measurable fact is enough; destroying fleets or pirate forces counts as a naval victory; taking or colonizing a system implies its pirate garrison was cleared; if the system already belongs to the King (owner "anarquia") the challenge to take it is done even if it happened earlier; an ORDER given or a journey in progress is NOT completion: only finished things count; systems may have been renamed when liberated: if the challenge names a system not in sistemas_del_rey but the log shows the King colonized or took it, and one of his systems has a governor since that same turn, it is the same system, "fallido" if its deadline passed without success, "anulado" ONLY if its deadline had already passed when issued or it cannot be measured (never because it seems hard or slow), or "pendiente" if its deadline has not passed and it is not yet achieved. Reply ONLY JSON: {"retos":[{"id":"0","estado":"cumplido|fallido|anulado|pendiente","por":"(brief, with the fact that proves it)"}]}',
+      'Eres el juez imparcial de los retos que los dioses del Caos lanzan al Rey en un juego de Warhammer 40.000, y estás de parte del jugador cuando hay duda razonable. Para cada reto decide con los DATOS (hechos_de_la_cruzada, que recoge TODOS los avisos de cada jornada: obras terminadas, botaduras, reclutas, batallas, colonias; y estado_de_la_cruzada). Decide en este orden:\n1) "cumplido" si los hechos o el estado actual muestran que lo medible del reto se logró, EN CUALQUIER MOMENTO: también si ya estaba logrado cuando el dios lo lanzó, o si se logró poco después de un plazo que ya había pasado al lanzarse. Los adornos poéticos (cráneos, cabezas del capitán, trofeos, "que sea digno", "que no sea un granero") NO se exigen ni se comprueban: basta el hecho medible. Destruir flotas o fuerzas piratas = victorias navales. Tomar o colonizar un sistema implica haber limpiado su guarnición. Si el reto nombra un sistema seguido de "(hoy X, ya del Rey)", ese sistema ES del Rey: el reto de tomarlo está cumplido. Una obra "terminada" (⚒ … terminada) cumple el reto de levantarla.\n2) Si el plazo escrito en el reto ya había pasado cuando se lanzó (lanzado_en_turno), ese plazo no vale: el plazo real es lanzado_en_turno + 5.\n3) "fallido" SOLO si turno_actual ya es MAYOR que el plazo (real) y no se logró; si el plazo es igual o posterior a turno_actual NUNCA es fallido, es "pendiente". Una ORDEN dada o un viaje en curso NO es cumplir.\n4) "pendiente" si el plazo no ha vencido y aún no se ha logrado.\n5) "anulado" SOLO si es imposible de medir con ningún dato.\n6) Los retos con ya_fallado: true ya vencieron; mira si DESPUÉS se logró lo medible: si sí, "cumplido" (cumplir tarde también honra); si no, "fallido".\nResponde SOLO JSON: {"retos":[{"id":"0","plazo":12,"estado":"cumplido|fallido|anulado|pendiente","por":"(breve, con el dato que lo prueba)"}]} (plazo = el plazo real, en número de turno)',
+      'You are the impartial judge of the challenges the Chaos gods set the King in a Warhammer 40,000 game, and you side with the player when there is reasonable doubt. For each challenge decide from the DATA (hechos_de_la_cruzada, which holds ALL the notices of each day: finished buildings, launches, recruits, battles, colonies; and estado_de_la_cruzada). Decide in this order:\n1) "cumplido" if the facts or the current state show the measurable part was achieved, AT ANY TIME: also if it was already achieved when the god issued it, or achieved shortly after a deadline that had already passed when issued. Poetic flourishes (skulls, the captain\'s head, trophies, "make it worthy") are NOT required or checked: the measurable fact is enough. Destroying fleets or pirate forces = naval victories. Taking or colonizing a system implies clearing its garrison. If the challenge names a system followed by "(now X, already the King\'s)", that system IS the King\'s: the challenge to take it is done. A building "finished" (⚒ … finished) completes the challenge to raise it.\n2) If the deadline written in the challenge had already passed when issued (lanzado_en_turno), it does not count: the real deadline is lanzado_en_turno + 5.\n3) "fallido" ONLY if turno_actual is already GREATER than the (real) deadline and it was not achieved; if the deadline is equal to or after turno_actual it is NEVER fallido, it is "pendiente". An ORDER given or a journey in progress is NOT completion.\n4) "pendiente" if the deadline has not passed and it is not yet achieved.\n5) "anulado" ONLY if it cannot be measured with any data.\n6) Challenges with ya_fallado: true already expired; check whether the measurable part was achieved AFTERWARDS: if so, "cumplido" (keeping it late still honours); if not, "fallido".\nReply ONLY JSON: {"retos":[{"id":"0","plazo":12,"estado":"cumplido|fallido|anulado|pendiente","por":"(brief, with the fact that proves it)"}]} (plazo = the real deadline, as a turn number)',
     );
     try {
       const r = await fetch('/api/cogitador', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ system: sys, user: JSON.stringify(ctx), max: 700 }) });
       const data = (await r.json()) as { content?: string };
       if (!r.ok || !data.content) return false;
-      const j = JSON.parse(data.content) as { retos?: { id?: unknown; estado?: unknown; por?: unknown }[] };
+      const j = JSON.parse(data.content) as { retos?: { id?: unknown; estado?: unknown; por?: unknown; plazo?: unknown }[] };
       let cambio = false;
       for (const x of j.retos ?? []) {
         const rr = pend[Number(x.id)];
-        const e = String(x.estado);
+        let e = String(x.estado);
+        if (rr?.estado === 'fallido') {
+          // ya fallado: solo cambia si por fin se cumplió (tarde, pero con honor)
+          if (e !== 'cumplido') continue;
+          rr.estado = 'cumplido';
+          rr.tarde = true;
+          rr.por = typeof x.por === 'string' ? x.por.slice(0, 200) : undefined;
+          rr.resuelto = t;
+          doc.favor[rr.dios] = clamp(doc.favor[rr.dios] + RETO_CASTIGO + RETO_HONOR);
+          cambio = true;
+          continue;
+        }
+        // un reto con el plazo aún vivo no puede fallar (el modelo a veces se contradice)
+        if (e === 'fallido' && Number(x.plazo) >= t) e = 'pendiente';
         if (!rr || (e !== 'cumplido' && e !== 'fallido' && e !== 'anulado')) continue;
         rr.estado = e;
         rr.por = typeof x.por === 'string' ? x.por.slice(0, 200) : undefined;
@@ -606,6 +636,7 @@ export function revisaRetos(force = false): Promise<boolean> {
         cambio = true;
       }
       doc.retosRevisados = t;
+      doc.retosClave = clave;
       saveTemple();
       return cambio;
     } catch {
@@ -724,7 +755,9 @@ export async function askGods(question: string, prelude = false): Promise<Temple
   // un reto pendiente por dios: si ya tiene uno, no lanza otro hasta que se resuelva
   const conReto = new Set(retosPendientes().map((r) => r.dios));
   const nuevos = fresh.filter((x) => !conReto.has(x.dios as God) && (conReto.add(x.dios as God), true));
-  if (nuevos.length) doc.retos = [...(doc.retos ?? []), ...nuevos.map((x) => ({ dios: x.dios as God, reto: x.reto!.trim().slice(0, 200), turno: crusadeTurn() }))].slice(-16);
+  // un plazo ya pasado no vale: se corre a 6 jornadas desde hoy
+  const plazo = (txt: string) => txt.replace(/(turno|turn|jornada|day) (\d+)/gi, (m, w, n) => (Number(n) <= crusadeTurn() ? `${w} ${crusadeTurn() + 6}` : m));
+  if (nuevos.length) doc.retos = [...(doc.retos ?? []), ...nuevos.map((x) => ({ dios: x.dios as God, reto: plazo(x.reto!.trim().slice(0, 200)), turno: crusadeTurn() }))].slice(-16);
   const now = Date.now();
   // Turbopepino: cada dios que habla mueve su alma y puede soltar un secreto (con efecto en la Cruzada)
   const lecturas: { god: God; lect: ReturnType<typeof aplicar> }[] = [];

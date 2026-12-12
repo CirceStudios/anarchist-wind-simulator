@@ -364,7 +364,7 @@ export default function Templo({ onClose, hito, onGreeted }: { onClose: () => vo
                         <li key={i}>
                           <span style={{ color: GOD_INFO[r.dios].color }}>{GOD_INFO[r.dios].sign}</span> <span className={r.estado === 'cumplido' ? 'text-emerald-300' : r.estado === 'fallido' ? 'text-red-400 line-through' : ''}>{r.reto}</span>
                           {r.turno ? <span className="text-[10px] text-slate-500"> · {L('turno', 'turn')} {r.turno}</span> : null}
-                          {r.estado === 'cumplido' && <div className="text-[11px] font-bold text-emerald-300">✔ {L('Cumplido', 'Done')}{r.por ? ` · ${r.por}` : ''}</div>}
+                          {r.estado === 'cumplido' && <div className="text-[11px] font-bold text-emerald-300">✔ {r.tarde ? L('Cumplido tarde, con honor', 'Done late, with honour') : L('Cumplido', 'Done')}{r.por ? ` · ${r.por}` : ''}</div>}
                           {r.estado === 'fallido' && <div className="text-[11px] font-bold text-red-400">✘ {L('Fallido', 'Failed')}{r.por ? ` · ${r.por}` : ''}</div>}
                         </li>
                       ))}

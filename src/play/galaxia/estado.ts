@@ -65,6 +65,7 @@ export interface GState {
   res: Record<GRes, number>;
   threat: number;
   log: GLog[];
+  diario?: { turn: number; text: string }[]; // 📜 todos los avisos de cada jornada (obras, botaduras, reclutas…): lo que leen los dioses y sus jueces
 }
 
 export const FAC_COLOR: Record<Fac, string> = { anarquia: '#ef4444', imperio: '#E2B865', tau: '#38bdf8', orkos: '#65a30d', libre: '#64748b', llama: '#f97316' };
@@ -272,6 +273,16 @@ export const ownerOf = (g: GState, id: string): Fac => g.owner[id] ?? galaxy(g).
 export const garrisonOf = (g: GState, id: string): number => g.garrison[id] ?? galaxy(g).byId[id].garrison;
 export const mineSys = (g: GState): Sys[] => galaxy(g).systems.filter((s) => ownerOf(g, s.id) === 'anarquia');
 
+/** 📜 Apunta en el diario de la jornada los avisos que recibe el Rey (sin repetir), para que los dioses vean todo lo que pasó. */
+export function apuntaDiario(g: GState, notes: string[], turn = g.turn) {
+  const d = g.diario ?? [];
+  const seen = new Set(d.filter((x) => x.turn >= turn - 1).map((x) => x.text));
+  for (const n of notes) {
+    const t = n.replace(/\s+/g, ' ').trim().slice(0, 260);
+    if (t && !seen.has(t)) (d.push({ turn, text: t }), seen.add(t));
+  }
+  g.diario = d.slice(-900);
+}
 export function log(g: GState, kind: GLog['kind'], text: string) {
   g.log = [...g.log, { turn: g.turn, kind, text }].slice(-300);
 }
@@ -426,6 +437,7 @@ export function endTurn(): string[] {
   notes.push(...gobiernoTurn(g));
   notes.push(...hitosCheck(g, 1)); // gestas: los dioses se manifiestan
   asesorTurn(g);
+  apuntaDiario(g, notes);
   g.turn += 1;
   const gone = g.probes.filter((p) => p.until <= g.turn);
   g.probes = g.probes.filter((p) => p.until > g.turn);

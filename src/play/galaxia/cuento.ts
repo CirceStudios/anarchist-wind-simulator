@@ -13,7 +13,8 @@ import { st as llamaSt } from './llama';
 import { en, enFound } from './enclave';
 import { LEADER } from './diplomacia';
 import { dip, RIVALS, type Rival } from './diplomacia';
-import { gstate as gstateOf, save, type GState } from './estado';
+import { galaxy, gstate as gstateOf, save, type GState } from './estado';
+import { etaTurns, fl } from './flotas';
 import { negotiateDemand, pol } from './politica';
 import { cosechaTalento, ilustresEnSala } from './ciudadanos';
 import { escuelaSt } from './escuela';
@@ -43,6 +44,7 @@ export interface CuentoSt {
   cuaderno?: { turn: number; text: string; en?: string }[];
   acuerdos?: Acuerdos;
   noches?: { turn: number; text: string; visto?: boolean }[];
+  fiestas?: { turn: number; text: string; visto?: boolean }[]; // 🎉 lo que el pueblo celebró esa jornada
   asambleas?: Intervencion[];
 }
 /** El Rey habla a la Asamblea (fase E). */
@@ -308,6 +310,62 @@ export async function anochecer(j: ReturnType<typeof jornadaQueAcaba>): Promise<
   return texto;
 }
 
+// ───────── 🎉 las celebraciones: el pueblo festeja los éxitos de la jornada ─────────
+const EXITO = /^(⚒ (Terminad|Finished|Forjad|Forged|.* (terminad|finished))|⚓ (Botad|Launched|Astillero|Shipyard|Victoria naval|Naval victory)|🌱 (Botada|Colony ship launched|.*(completad|completed))|⚑ |🪝 |🔮 (Investigad|Researched)|⛓ .*(cumple su palabra|keeps its word)|📜 (Misión cumplida|Contract completed)|🔥 (La flota de construcción de la Llama llega|Atraca en Roca Negra|The Flame's construction fleet reaches|Vhorska's gift convoy docks))/;
+/** 🏆 Los logros del reinado de las últimas jornadas (diario + registro), sin repetir: lo que el pueblo recuerda y celebra. */
+export function logrosRecientes(g: GState, jornadas = 8, max = 24): string[] {
+  const desde = g.turn - jornadas;
+  const all = [...g.log.filter((l) => l.turn >= desde), ...(g.diario ?? []).filter((x) => x.turn >= desde)].filter((x) => EXITO.test(x.text));
+  const seen = new Set<string>();
+  return all
+    .sort((a, b) => a.turn - b.turn)
+    .filter((x) => {
+      const k = x.text.replace(/[\d.,]+/g, '#').slice(0, 60);
+      return !seen.has(k) && (seen.add(k), true);
+    })
+    .slice(-max)
+    .map((x) => `J${x.turn}: ${x.text.slice(0, 160)}`);
+}
+/** Los éxitos de la jornada que acaba (de las notas del fin de turno) y las naves colonia en grada y en viaje. */
+export function exitosDe(g: GState, notes: string[], turn = g.turn - 1) {
+  const gal = galaxy(g);
+  const grada = Object.entries(fl(g).yards).flatMap(([sys, y]) =>
+    y.queue
+      .filter((b) => b.dest)
+      .map((b) => {
+        const body = gal.byId[b.dest!.sys]?.bodies.find((x) => x.id === b.dest!.body);
+        const lleno = b.tot ? Math.round((100 * Math.max(0, b.tot - b.left)) / b.tot) : null;
+        return { astillero: gal.byId[sys].name, rumbo_a: body?.name ?? gal.byId[b.dest!.sys]?.name, jornadas_para_zarpar: Math.max(0, b.left), plazas_ocupadas_pct: lleno };
+      }),
+  );
+  const viaje = fl(g)
+    .fleets.filter((f) => f.colon)
+    .map((f) => ({ nave: f.name, rumbo_a: gal.byId[f.colon!.sys]?.bodies.find((x) => x.id === f.colon!.body)?.name ?? gal.byId[f.colon!.sys]?.name, jornadas_de_viaje: etaTurns(g, f) }));
+  return { turn, exitos: notes.filter((n) => EXITO.test(n)).slice(0, 14), naves_colonia_en_grada: grada, colonos_en_viaje: viaje, mirada: angulo(g, 'fiesta', String(turn)) };
+}
+/** Narra cómo celebra el pueblo los éxitos de la jornada; se guarda para que el palacio lo lea al amanecer. */
+export async function celebrar(j: ReturnType<typeof exitosDe>): Promise<string | null> {
+  if (!j.exitos.length && !j.naves_colonia_en_grada.length) return null;
+  const prev = (cuento(gstateOf()!).fiestas ?? []).slice(-2).map((x) => x.text.slice(0, 140));
+  const r = await askJson(
+    `${L('Narras «El Cuento del Rey» (Warhammer 40.000: comunas anarquistas del Caos sublevadas contra el Imperio; capital en Roca Negra).', 'You narrate “The King’s Tale” (Warhammer 40,000: Chaos anarchist communes risen against the Imperium; capital at Black Rock).')} ${OMNISCIENTE()}\n${L(
+      'Escribe LAS CELEBRACIONES de la jornada: 90 a 170 palabras sobre cómo festeja el pueblo anarquista los éxitos que te dan, en escenas vivas y concretas: la botadura de cada nave nueva (bengalas, himnos de las comunas, banderas negras, alguien que rompe una botella de amasec contra el casco), la inauguración de cada obra terminada, las colonias fundadas. Si hay naves_colonia_en_grada, cuenta cómo los refugiados y los voluntarios ya hacen cola con sus hatillos para apuntarse a la nueva colonia y cómo se llena la nave (usa plazas_ocupadas_pct si lo hay); si hay colonos_en_viaje, cómo los despidieron. Alegría de verdad, con algún detalle humano (un niño, una vieja, un estibador). Mira desde "mirada". No empieces como las fiestas_anteriores. Sin inventar éxitos que no estén en los datos. Responde SOLO JSON: {"texto": "…"}',
+      'Write THE CELEBRATIONS of the day: 90 to 170 words about how the anarchist people celebrate the given successes, in vivid, concrete scenes: the launch of each new ship (flares, commune anthems, black banners, someone smashing a bottle of amasec against the hull), the opening of each finished building, the colonies founded. If there are naves_colonia_en_grada, tell how refugees and volunteers already queue with their bundles to sign up for the new colony and how the ship fills (use plazas_ocupadas_pct if given); if there are colonos_en_viaje, how they were sent off. Real joy, with some human detail (a child, an old woman, a docker). See it from "mirada". Do not open like the fiestas_anteriores. Do not invent successes not in the data. Reply ONLY JSON: {"texto": "…"}',
+    )}\n${NOVELA()}`,
+    { ...j, fiestas_anteriores: prev },
+    700,
+  );
+  const texto = typeof r?.texto === 'string' ? r.texto.trim() : '';
+  if (!texto) return null;
+  const g = gstateOf();
+  if (g) {
+    const c = cuento(g);
+    c.fiestas = [...(c.fiestas ?? []).filter((x) => x.turn !== j.turn), { turn: j.turn, text: texto }].slice(-40);
+    save();
+  }
+  return texto;
+}
+
 // ───────── la Asamblea viva ─────────
 /** Lo que la sala tiene sobre la mesa, para el narrador y para la escena. */
 export function salaHoy(g: GState) {
@@ -319,8 +377,10 @@ export function salaHoy(g: GState) {
     lo_que_dijo_al_ser_aclamado: cuento(g).palabras,
     exigencias_de_los_sindicatos: p.synd.map((d) => ({ id: d.id, sindicato: d.synd, exige: d.text, plazo_hasta_jornada: d.until, ya_prorrogada: !!d.prorrogada, ya_cambiada_por_oro: !!d.negociada, prometida_al_pueblo_por_el_rey: d.promesa !== undefined, vencida: d.vencida !== undefined, revueltas: d.revuelta !== undefined })),
     ultima_gran_asamblea: a ? { jornada: a.turn, resumen: a.summary, gobernadores: a.lines.map((l) => `${l.who} (${l.stance}): ${l.text}`).slice(0, 8) } : null,
+    logros_recientes_que_el_pueblo_celebra: logrosRecientes(g),
+    celebraciones_del_pueblo: (cuento(g).fiestas ?? []).slice(-2).map((x) => `J${x.turn}: ${x.text.slice(0, 300)}`),
     creditos_del_pueblo_al_rey: (p.creditos ?? []).map((c) => `${c.synd} le prestó ${c.prestado} de ${c.k}; aún debe ${c.debe}, a ${c.cuota} por jornada (IPC ${c.ipc} %)${c.impagos ? `, ${c.impagos} cuotas sin pagar` : ''}`),
-    promesas_del_rey_que_el_pueblo_recuerda: (p.memoria ?? []).map((m) => `${m.como === 'cumplida' ? 'cumplida a tiempo' : m.como === 'tarde' ? 'cumplida tarde (perdonada)' : 'ROTA'} (jornada ${m.turn}): ${m.t}`),
+    promesas_del_rey_que_el_pueblo_recuerda: (p.memoria ?? []).map((m) => `${m.como === 'cumplida' ? 'cumplida a tiempo' : m.como === 'tarde' ? 'cumplida tarde (perdonada, y le honra: cumplió su palabra)' : 'ROTA'} (jornada ${m.turn}): ${m.t}`),
     encargos_de_los_gremios: p.missions.filter((m) => m.state === 'activa').map((m) => `${m.guild}: ${m.title}`).slice(0, 6),
     acuerdos_de_hoy: cuento(g).acuerdos?.turn === g.turn ? cuento(g).acuerdos!.items.map((x) => x.t) : [],
     ciudadanos_ilustres_en_la_sala: ilustresEnSala(g),
@@ -333,7 +393,7 @@ export async function hablarAsamblea(g: GState, dice: string, audiencia?: { even
   const turn = g.turn;
   const r = await askJson(
     `${L('Narras «El Cuento del Rey» (Warhammer 40.000): la Sala de Asambleas de Roca Negra, una antigua catedral imperial tomada por las comunas anarquistas del Caos. Allí se sientan los delegados de las comunas, los sindicatos (con sus exigencias), los de las forjas, los cultistas del puerto y la vieja archivera Ysolda, que recordó Roma: el pueblo le dio al Rey la voz para defenderlo, y puede quitársela. Circe y la cronista suelen estar en la sala.', 'You narrate “The King’s Tale” (Warhammer 40,000): the Assembly Hall of Black Rock, an old Imperial cathedral taken by the Chaos anarchist communes. There sit the commune delegates, the unions (with their demands), the forge crews, the harbour cultists and old Ysolda the archivist, who recalled Rome: the people gave the King their voice to defend them, and can take it back. Circe and the chronicler are often in the hall.')} ${OMNISCIENTE()}
-${L('El Rey se dirige a la Asamblea con lo que se indica. Narra en 120 a 240 palabras cómo reacciona la sala, con voces concretas (un sindicato, Ysolda, un delegado, alguno de los ciudadanos ilustres si los hay, alguien que grita desde el fondo) que le contestan, le exigen o le aplauden según lo que tienen sobre la mesa. Si promete algo, la sala lo toma como compromiso; si esquiva sus exigencias, se nota. Sé justo: con un respeto bajo la sala es dura; con uno alto, generosa. Los diálogos, con raya (—Así —dice alguien—.), nunca con comillas ni mezclando ambas. No inventes lo que el Rey dice o piensa. PROMESAS: si una exigencia está prometida_al_pueblo_por_el_rey, la sala confía en su palabra hasta que venza el plazo: nadie vuelve a reclamarla ni a quejarse de ella; como mucho se menciona con respeto, y se pasa a otros temas. Si ya venció, la reclaman con impaciencia; si hay revueltas, con rabia. La sala RECUERDA promesas_del_rey_que_el_pueblo_recuerda: las cumplidas se le agradecen, las perdonadas se le recuerdan con sorna, las rotas pesan. NEGOCIAR CON UN SINDICATO: si el Rey negocia una de sus exigencias, decide con justicia si ceden y pon el resultado en "sindicato": "retira" (la retiran: solo si ofrece algo creíble y concreto a cambio o la sala le respeta mucho), "prorroga" (le dan más plazo: pon en "jornadas" cuántas, de 2 a 8; si el Rey pide una jornada concreta y es razonable, concédesela; no si ya_prorrogada; la exigencia sigue en pie), "oro" (aceptan oro en vez de lo pedido; pon en "oro" una cifra justa entre 500 y 4000; no si ya_cambiada_por_oro) o null si no ceden (amenazas, vaguedades o desprecio no funcionan). La narración debe contar lo mismo que decidas. Responde SOLO JSON: {"texto": "…", "reaccion": "ovacion|aplauso|murmullo|abucheo" (cómo SUENA la sala al acabar el Rey: ovación si la enardece, aplauso si le da la razón, murmullo si duda o se divide, abucheo si no le gusta lo que oye; que cuadre con la narración), "respeto": n (de -3 a 4: cómo cambia el respeto de la sala tras oírle), "sindicato": {"id": "…", "trato": "retira|prorroga|oro", "oro": n, "jornadas": n} o null}', 'The King addresses the Assembly with what is given. Narrate in 120 to 240 words how the hall reacts, with concrete voices (a union, Ysolda, a delegate, one of the illustrious citizens if any, someone shouting from the back) answering, demanding or applauding according to what is on the table. If he promises something, the hall takes it as a commitment; if he dodges their demands, it shows. Be fair: with low respect the hall is harsh; with high, generous. Dialogue in plain quotation marks. Do not invent what the King says or thinks. PROMISES: if a demand is prometida_al_pueblo_por_el_rey, the hall trusts his word until the deadline: no one reclaims it or complains about it again; at most it is mentioned respectfully, and they move on to other matters. If it is overdue, they press impatiently; if there are riots, angrily. The hall REMEMBERS promesas_del_rey_que_el_pueblo_recuerda: kept ones earn gratitude, forgiven ones are recalled with irony, broken ones weigh. NEGOTIATING WITH A UNION: if the King negotiates one of their demands, decide fairly whether they yield and put the result in "sindicato": "retira" (they withdraw it: only if he offers something credible and concrete in return or the hall respects him greatly), "prorroga" (more time: put how many in "jornadas", 2 to 8; if the King asks for a specific day and it is reasonable, grant it; not if ya_prorrogada; the demand still stands), "oro" (they take gold instead; put a fair figure between 500 and 4000 in "oro"; not if ya_cambiada_por_oro) or null if they do not yield (threats, vagueness or contempt do not work). The narration must tell what you decide. Reply ONLY JSON: {"texto": "…", "reaccion": "ovacion|aplauso|murmullo|abucheo" (how the hall SOUNDS when the King finishes: ovation if it fires them up, applause if they agree, murmur if they doubt or split, booing if they dislike what they hear; it must match the narration), "respeto": n (-3 to 4: how the hall’s respect changes after hearing him), "sindicato": {"id": "…", "trato": "retira|prorroga|oro", "oro": n, "jornadas": n} or null}')}`,
+${L('El Rey se dirige a la Asamblea con lo que se indica. Narra en 120 a 240 palabras cómo reacciona la sala, con voces concretas (un sindicato, Ysolda, un delegado, alguno de los ciudadanos ilustres si los hay, alguien que grita desde el fondo) que le contestan, le exigen o le aplauden según lo que tienen sobre la mesa. Si promete algo, la sala lo toma como compromiso; si esquiva sus exigencias, se nota. Sé justo: con un respeto bajo la sala es dura; con uno alto, generosa. Los diálogos, con raya (—Así —dice alguien—.), nunca con comillas ni mezclando ambas. No inventes lo que el Rey dice o piensa. LOGROS: la sala RECUERDA y CELEBRA los logros_recientes_que_el_pueblo_celebra (obras terminadas como el coliseo, naves botadas, colonias fundadas, victorias, capturas, investigaciones, palabras cumplidas) y las celebraciones_del_pueblo: algún delegado los nombra con orgullo concreto, se brinda o se corea por ellos, y pesan a favor del Rey al juzgar su gestión (si los menciona él, ovación o aplauso salvo que haya revueltas). No inventes logros que no estén ahí. PROMESAS: si una exigencia está prometida_al_pueblo_por_el_rey, la sala confía en su palabra hasta que venza el plazo: nadie vuelve a reclamarla ni a quejarse de ella; como mucho se menciona con respeto, y se pasa a otros temas. Si ya venció, la reclaman con impaciencia; si hay revueltas, con rabia. La sala RECUERDA promesas_del_rey_que_el_pueblo_recuerda: las cumplidas se le agradecen, las perdonadas se le recuerdan con sorna, las rotas pesan. NEGOCIAR CON UN SINDICATO: si el Rey negocia una de sus exigencias, decide con justicia si ceden y pon el resultado en "sindicato": "retira" (la retiran: solo si ofrece algo creíble y concreto a cambio o la sala le respeta mucho), "prorroga" (le dan más plazo: pon en "jornadas" cuántas, de 2 a 8; si el Rey pide una jornada concreta y es razonable, concédesela; no si ya_prorrogada; la exigencia sigue en pie), "oro" (aceptan oro en vez de lo pedido; pon en "oro" una cifra justa entre 500 y 4000; no si ya_cambiada_por_oro) o null si no ceden (amenazas, vaguedades o desprecio no funcionan). La narración debe contar lo mismo que decidas. Responde SOLO JSON: {"texto": "…", "reaccion": "ovacion|aplauso|murmullo|abucheo" (cómo SUENA la sala al acabar el Rey: ovación si la enardece, aplauso si le da la razón, murmullo si duda o se divide, abucheo si no le gusta lo que oye; que cuadre con la narración), "respeto": n (de -3 a 4: cómo cambia el respeto de la sala tras oírle), "sindicato": {"id": "…", "trato": "retira|prorroga|oro", "oro": n, "jornadas": n} o null}', 'The King addresses the Assembly with what is given. Narrate in 120 to 240 words how the hall reacts, with concrete voices (a union, Ysolda, a delegate, one of the illustrious citizens if any, someone shouting from the back) answering, demanding or applauding according to what is on the table. If he promises something, the hall takes it as a commitment; if he dodges their demands, it shows. Be fair: with low respect the hall is harsh; with high, generous. Dialogue in plain quotation marks. Do not invent what the King says or thinks. ACHIEVEMENTS: the hall REMEMBERS and CELEBRATES the logros_recientes_que_el_pueblo_celebra (finished buildings like the colosseum, ships launched, colonies founded, victories, captures, research, kept words) and the celebraciones_del_pueblo: some delegate names them with concrete pride, there are toasts or chants for them, and they weigh in the King’s favour when judging his rule (if he mentions them, ovation or applause unless there are riots). Do not invent achievements not listed. PROMISES: if a demand is prometida_al_pueblo_por_el_rey, the hall trusts his word until the deadline: no one reclaims it or complains about it again; at most it is mentioned respectfully, and they move on to other matters. If it is overdue, they press impatiently; if there are riots, angrily. The hall REMEMBERS promesas_del_rey_que_el_pueblo_recuerda: kept ones earn gratitude, forgiven ones are recalled with irony, broken ones weigh. NEGOTIATING WITH A UNION: if the King negotiates one of their demands, decide fairly whether they yield and put the result in "sindicato": "retira" (they withdraw it: only if he offers something credible and concrete in return or the hall respects him greatly), "prorroga" (more time: put how many in "jornadas", 2 to 8; if the King asks for a specific day and it is reasonable, grant it; not if ya_prorrogada; the demand still stands), "oro" (they take gold instead; put a fair figure between 500 and 4000 in "oro"; not if ya_cambiada_por_oro) or null if they do not yield (threats, vagueness or contempt do not work). The narration must tell what you decide. Reply ONLY JSON: {"texto": "…", "reaccion": "ovacion|aplauso|murmullo|abucheo" (how the hall SOUNDS when the King finishes: ovation if it fires them up, applause if they agree, murmur if they doubt or split, booing if they dislike what they hear; it must match the narration), "respeto": n (-3 to 4: how the hall’s respect changes after hearing him), "sindicato": {"id": "…", "trato": "retira|prorroga|oro", "oro": n, "jornadas": n} or null}')}`,
     { sala: salaHoy(g), audiencia_de_ysolda: audiencia, el_rey_dice: dice.slice(0, 1200) },
     900,
   );
