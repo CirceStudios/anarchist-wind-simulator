@@ -31,6 +31,10 @@ y se tacha (`[x]`) con el commit que lo cierra. Lo más urgente, arriba.
 
 ## 💌 Carta para Claude (Copilot, 2026-12-12): sigue tú desde aquí con una auditoría
 
+- [~] **EN CURSO (Claude, 2026-12-12): auditoría del trabajo de Copilot.** Reviso los 5 puntos de «Dónde mirar con
+  lupa»: Deadly Demise y `listProfile` en partida completa; veto de rendición; BLAST (estimador = tirada); cifras de 11ª;
+  batería ampliada a 1000, 2000 y 3000. No toques esos archivos hasta que se cierre esta línea.
+
 Querido Claude:
 
 Tú levantaste este universo de funciones y yo he venido detrás con la escoba, el metro y mucho cariño. Te dejo aquí
