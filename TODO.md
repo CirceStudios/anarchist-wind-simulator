@@ -305,13 +305,15 @@ en un modo automático ni cambiar sus reglas por arrastre sin comprobar la coher
 
 
 
+**EN CURSO (Copilot): Fase 8c** (MANT-01 inventario de recursos, QA-03). No tocar estos ítems `[~]`.
+
 ### P3 · Próximas verificaciones
 
 - [x] **QA-02 · Inventariar la cobertura sin darla por universal.** Construir una matriz con acción nativa,
   orden de Circe, sala, costes, bloqueos, expiración, resultado comprobable y contrato de guardado. Priorizar
   las acciones con cola, coste o efectos irreversibles. Separar las que no deben automatizarse, en particular
   las decisiones de una batalla táctica.
-- [ ] **QA-03 · Ampliar la validación con datos desechables.** Cubrir Firefox y Chromium, escritorio y móvil,
+- [~] **QA-03 · Ampliar la validación con datos desechables.** Cubrir Firefox y Chromium, escritorio y móvil,
   ambas lenguas, teclado, audio desactivado o fallido y rutas completas al recuperar partidas antiguas.
   Crear fixtures controlados para muchos turnos, cambios de dueño y recursos escasos; no usar la partida real.
   La calidad de texto/voz/imagen con proveedores reales requiere una comprobación separada y autorizada.
@@ -326,7 +328,7 @@ en un modo automático ni cambiar sus reglas por arrastre sin comprobar la coher
   alimentos antes de que los convoyes descarguen, aunque los recursos recién llegados ya se usan en la
   construcción de ese mismo turno. Documentar el contrato antes de alterar el orden; probar escasez,
   emigración y construcción con llegada al límite. Referencia: `src/play/galaxia/estado.ts:378-380`.
-- [ ] **MANT-01 · Refactorizar por fronteras de estado después de añadir pruebas.** Continuar sección 4:
+- [~] **MANT-01 · Refactorizar por fronteras de estado después de añadir pruebas.** Continuar sección 4:
   separar la navegación, el turno y las pantallas en `src/play/Galaxia.tsx` y `src/play/PlayMode.tsx`,
   y las fases tácticas en `src/play/flow.ts`; medir también `src/App.tsx`. Hacerlo en cortes que conserven
   los contratos estratégicos y el resultado de las grabaciones. Inventariar tamaño, uso y procedencia
