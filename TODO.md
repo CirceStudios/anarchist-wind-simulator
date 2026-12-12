@@ -35,6 +35,8 @@ y se tacha (`[x]`) con el commit que lo cierra. Lo más urgente, arriba.
   las compone DeepSeek cada vez con lo que pasó, un lugar y un momento nuevos y las preguntas ya hechas prohibidas; si repite
   alguna, el código la cambia por otra que el Rey no haya oído. Escenas de las salas, anochecer, charlas con la Dama y con Circe
   y peticiones de audiencia ven lo ya dicho (`galaxia/hilo.ts`); el tema «madre» ya no se fuerza en cada escena.
+- [~] **EN CURSO (Claude, 2026-12-12): sonido de gentío en la Asamblea.** Murmullo de fondo, aplausos, ovación y abucheos
+  según cómo reciba la sala lo que dice el Rey. Toco `scripts/sfx.json`, `public/sfx/`, `galaxia/cuento.ts` y `AsambleaViva.tsx`.
 - [x] **Promesas al pueblo (Claude, 2026-12-12).** Botón «Prometerlo al pueblo» en cada exigencia (+1 de Respeto): la sala deja
   de reclamarla hasta el plazo. A tiempo: +3 más y lo recuerdan; tarde (6 jornadas de gracia): perdonan; rota: revueltas con
   huelga (−15 % de producción), −3 de lealtad por jornada a los gobernadores y −1 de Respeto, hasta cumplir o 10 jornadas.
