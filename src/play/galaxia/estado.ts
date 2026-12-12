@@ -190,6 +190,16 @@ export function gstate(): GState | null {
       if (e) e.labor *= ECO;
     }
   }
+  // 🔥 partidas en las que la Llama Negra se quedó sin sus mundos de salida (0 desde el turno 1): se le devuelven una vez,
+  // solo en sistemas que sigan libres. Las cruzadas nuevas nacen con la marca puesta.
+  const cl = c as GState & { llamaOk?: boolean };
+  if (!cl.llamaOk) {
+    cl.llamaOk = true;
+    if (!llamaSystems(c).length) {
+      seedLlama(c);
+      refreshFog(c);
+    }
+  }
   return c;
 }
 /** La galaxia de la semilla, con los cambios de la terraformación aplicados (la generada se comparte en caché: se restaura cada vez). */
@@ -220,8 +230,9 @@ export const save = () => {
 
 export function startGalaxy(seed = Math.floor(Math.random() * 2 ** 31)): GState {
   const gal = generateGalaxy(seed);
-  const g: GState & { eco100?: boolean } = {
+  const g: GState & { eco100?: boolean; llamaOk?: boolean } = {
     eco100: true,
+    llamaOk: true,
     v: 2,
     seed,
     turn: 1,
