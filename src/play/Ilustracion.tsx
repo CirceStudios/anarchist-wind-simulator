@@ -132,6 +132,7 @@ const ASPECTO: Record<string, string> = {
   llama: 'Vhorska: a hard-faced woman around forty, dark-brown hair in long braids with small skull beads, pale skin with fine cracks, grey eyes, spiked black Chaos armour with molten-orange seams; her hair is never on fire',
   circe: 'Circe: a slender woman of dark metallic skin with glowing violet eyes, long black braids, an ornate bronze circlet on her brow, violet runes glowing on her skin and armour',
   cogitadora: 'the Cogitator: a spiked rusty cogitator machine with a green screen showing a grinning skull face and fleshy tentacles and cables, not a human woman',
+  dama: 'the Lady (match her reference portrait’s face): an ageless woman with deathly pale, almost white porcelain skin, large dark almost-black irises with a thin rim of white and a soft catchlight, thin dark tear-lines on her cheeks, dark lips and long flowing BLACK hair (never red, brown or blonde); she is always dark: only black, deep crimson and dark bronze',
   'dama-recuerdo': 'the Lady of Remembrance: a young woman with long wavy brown hair, warm brown eyes and a grey shawl over a dark dress',
   ysolda: 'Ysolda: a very old woman with long white braids and a fur-trimmed dark coat, leaning on a cane',
   morvax: 'Morvax: an old grinning pirate with a crown of rusted iron spikes, a hook for a hand and a long coat covered in stolen medals',
