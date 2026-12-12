@@ -45,12 +45,15 @@ const TRACKS = {
   ceremony: `${import.meta.env.BASE_URL}music/dark-ceremony.mp3`,
   octopus: `${import.meta.env.BASE_URL}music/octopus-rage.mp3`,
   change: `${import.meta.env.BASE_URL}music/winds-of-anarchic-change.mp3`,
+  welcome: `${import.meta.env.BASE_URL}music/welcome-to-the-kingdom.mp3`,
+  awaits: `${import.meta.env.BASE_URL}music/the-kingdom-awaits.mp3`,
+  victory: `${import.meta.env.BASE_URL}music/victory.mp3`,
 };
 export type Track = keyof typeof TRACKS;
 // En batalla se alternan los temas; en el menú suena el himno de la banda.
 const BATTLE_LIST: Track[] = ['veterans', 'chaos', 'anarchy', 'entropy'];
 // En la Cruzada suena toda la BSO, empezando por Enthropy Will Win.
-const CAMPAIGN_LIST: Track[] = ['entropy', 'details', 'ceremony', 'veterans', 'octopus', 'change', 'chaos', 'anarchy'];
+const CAMPAIGN_LIST: Track[] = ['entropy', 'details', 'ceremony', 'veterans', 'octopus', 'change', 'chaos', 'anarchy', 'welcome', 'awaits'];
 /** Pantallas con lista de reproducción propia en vez de un tema en bucle. */
 const SCENE_LISTS: Partial<Record<Track, Track[]>> = { entropy: CAMPAIGN_LIST };
 let current: Track | null = null;
@@ -452,7 +455,13 @@ function fanfare(notes: number[], type: OscillatorType) {
   });
 }
 
-export const victory = () => fanfare([196, 247, 294, 392], 'sawtooth');
+/** Victoria: suena el tema Victory una vez (sin lista); con la música apagada, la fanfarria de siempre. */
+export const victory = () => {
+  if (!musicOn) return fanfare([196, 247, 294, 392], 'sawtooth');
+  playlist = null;
+  play('victory');
+  if (music) music.loop = false;
+};
 export const defeat = () => fanfare([220, 207.7, 196, 146.8], 'triangle');
 
 // ───────────── clics: cada elemento interactivo suena distinto ─────────────
