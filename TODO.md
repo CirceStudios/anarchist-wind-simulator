@@ -231,7 +231,7 @@ en un modo automático ni cambiar sus reglas por arrastre sin comprobar la coher
   pruebas rápidas y navegador, usar Node/Firefox fijados y datos ficticios, y añadir pruebas de persistencia,
   proveedor lento y contrato de migración. Referencias: `package.json:6-13`, `scripts/circe-browser.mjs`,
   `scripts/ordenes-mapa.test.mjs`, `scripts/ordenes-imperio.test.mjs`, `scripts/seguimiento-circe.test.mjs`.
-- [ ] **CARGA-01 · Dividir la carga por pantalla y medirla, no solo apagar el aviso. Medido.**
+- [~] **CARGA-01 · Dividir la carga por pantalla y medirla, no solo apagar el aviso. Medido.**
   La compilación de referencia genera un único JS de 3.093,65 kB (1.009,33 kB gzip); cinco avisos indican que
   importaciones dinámicas no separan módulos también importados estáticamente. **Cierre:** arranque con un
   límite medible, carga diferida de simulador/Cruzada y de catálogos pesados; comparar tiempo de arranque y
@@ -304,6 +304,8 @@ en un modo automático ni cambiar sus reglas por arrastre sin comprobar la coher
 
 
 
+**EN CURSO (Copilot): Fase 8b** (CARGA-01, MANT-01). No tocar estos ítems `[~]`.
+
 ### P3 · Próximas verificaciones
 
 - [x] **QA-02 · Inventariar la cobertura sin darla por universal.** Construir una matriz con acción nativa,
@@ -325,7 +327,7 @@ en un modo automático ni cambiar sus reglas por arrastre sin comprobar la coher
   alimentos antes de que los convoyes descarguen, aunque los recursos recién llegados ya se usan en la
   construcción de ese mismo turno. Documentar el contrato antes de alterar el orden; probar escasez,
   emigración y construcción con llegada al límite. Referencia: `src/play/galaxia/estado.ts:378-380`.
-- [ ] **MANT-01 · Refactorizar por fronteras de estado después de añadir pruebas.** Continuar sección 4:
+- [~] **MANT-01 · Refactorizar por fronteras de estado después de añadir pruebas.** Continuar sección 4:
   separar la navegación, el turno y las pantallas en `src/play/Galaxia.tsx` y `src/play/PlayMode.tsx`,
   y las fases tácticas en `src/play/flow.ts`; medir también `src/App.tsx`. Hacerlo en cortes que conserven
   los contratos estratégicos y el resultado de las grabaciones. Inventariar tamaño, uso y procedencia
