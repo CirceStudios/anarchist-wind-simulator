@@ -8,7 +8,7 @@ import { nearInfluence } from './influencia';
 import { completarObrasGobierno } from './gobierno';
 import { L } from '../../i18n';
 import { completeMilestone } from './hitosCirce';
-import { budgetMult, govMult, isRebel, upkeepOf } from './politica';
+import { budgetMult, govMult, huelgaPct, isRebel, upkeepOf } from './politica';
 import { civilTurn, lg, WATCH_SUPPLY } from './logistica';
 import { lockReason, statMult, unlocked } from './tecnologia';
 import { other, PLANET_TYPES, type Body, type Sys } from './gen';
@@ -1007,7 +1007,7 @@ export function sysOutput(g: GState, s: Sys): { out: Bag; eats: Bag; workers: nu
   }
   // carreteras (+5 %/nivel) y moral (+3 %/punto, hasta +30 %)
   // ✊ y lo que nadie posee y todos trabajan: los ciudadanos ilustres del mundo y la arenga del Rey a la Asamblea
-  const k_ = (1 + 0.05 * roadsOf(g, s.id) + Math.min(0.3, 0.03 * moralOf(g, s.id)) + prodCiudadanos(g, s.id) + arengaPct(g)) * govMult(g, s.id);
+  const k_ = (1 + 0.05 * roadsOf(g, s.id) + Math.min(0.3, 0.03 * moralOf(g, s.id)) + prodCiudadanos(g, s.id) + arengaPct(g) - huelgaPct(g)) * govMult(g, s.id);
   for (const k of Object.keys(out) as GRes[]) out[k] = Math.round((out[k] ?? 0) * prodMult(k, g, s.id) * sysProdMult(g, s.id, k) * k_);
   return { out, eats, workers };
 }

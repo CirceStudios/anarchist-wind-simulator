@@ -7,8 +7,8 @@ import { MeetingScene } from './Intercom';
 import type { Meeting } from './galaxia/intercom';
 import Foto, { useFoto } from './Foto';
 import type { GState } from './galaxia/estado';
-import { payDemand, pol, rejectDemand } from './galaxia/politica';
-import { cuento, hablarAsamblea, salaHoy, ysolda } from './galaxia/cuento';
+import { payDemand, pol, promiseDemand, PROMISE_BROKEN, PROMISE_GRACE, PROMISE_KEPT, rejectDemand } from './galaxia/politica';
+import { apunta, bi, cuento, hablarAsamblea, salaHoy, ysolda } from './galaxia/cuento';
 import { escuelaSt, arengaPct } from './galaxia/escuela';
 import { AYUDA, hablarCiudadano, pintaRetrato } from './galaxia/ciudadanos';
 import { hush, speak } from './voice';
@@ -124,11 +124,27 @@ export default function AsambleaViva({ g, onClose, onRegistro, meeting, answer }
             {p.synd.map((d) => (
               <div key={d.id} className="border-t border-white/5 py-1.5 text-[13px]">
                 <b className="text-red-200">{d.synd}</b> <span className="text-slate-300">{d.text}</span>
+                {d.promesa !== undefined && d.vencida === undefined && <div className="text-[11px] font-bold text-emerald-300">🤝 {L(`Prometido al pueblo (jornada ${d.promesa})`, `Promised to the people (day ${d.promesa})`)}</div>}
+                {d.vencida !== undefined && d.revuelta === undefined && <div className="text-[11px] font-bold text-amber-300">⏳ {L(`Plazo vencido: cumple antes de la jornada ${d.vencida + PROMISE_GRACE} y te perdonan`, `Overdue: deliver by day ${d.vencida + PROMISE_GRACE} to be forgiven`)}</div>}
+                {d.revuelta !== undefined && <div className="animate-pulse text-[11px] font-bold text-red-400">🔥 {L('Promesa rota: revueltas y huelga (−15 % de producción) hasta que cumplas', 'Broken promise: riots and strike (−15% production) until you deliver')}</div>}
                 <div className="flex items-center gap-2 text-[11px] text-amber-300/80">
                   {L(`Plazo: jornada ${d.until}`, `Deadline: day ${d.until}`)}
                   {d.kind === 'pago' && d.pay && (
                     <button onClick={() => { const e = payDemand(d.id); if (e) setAviso(e); bump((v) => v + 1); }} className="rounded border border-emerald-700/60 px-1.5 text-emerald-200 hover:bg-emerald-900/40">
                       {L('Pagar', 'Pay')}
+                    </button>
+                  )}
+                  {d.promesa === undefined && (
+                    <button
+                      onClick={() => {
+                        if (promiseDemand(d.id)) return;
+                        apunta(g, bi(`🤝 Prometí al pueblo: ${d.text} Antes de la jornada ${d.until}.`, `🤝 I promised the people: ${d.text} By day ${d.until}.`));
+                        bump((v) => v + 1);
+                      }}
+                      className="rounded border border-emerald-700/60 px-1.5 text-emerald-200 hover:bg-emerald-900/40"
+                      title={L(`Comprometerte ante el pueblo: +1 de Respeto ahora; si la cumples, +${PROMISE_KEPT} más; si fallas, −${PROMISE_BROKEN} más`, `Commit before the people: +1 Respect now; keep it for +${PROMISE_KEPT} more; fail for −${PROMISE_BROKEN} more`)}
+                    >
+                      🤝 {L('Prometerlo al pueblo', 'Promise the people')}
                     </button>
                   )}
                   <button

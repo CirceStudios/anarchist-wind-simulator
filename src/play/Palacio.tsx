@@ -50,7 +50,8 @@ function avisos(g: GState, meetings: Meeting[]): Partial<Record<Estancia, string
   const calls = dip(g).calls.filter((c) => c.state === 'pendiente' && !c.mine).length;
   const aud = audience(g);
   const a: Partial<Record<Estancia, string>> = {};
-  if (p.synd.length || p.assembly.last?.pending) a.asamblea = L(`${p.synd.length} exigencia${p.synd.length === 1 ? '' : 's'}`, `${p.synd.length} demand${p.synd.length === 1 ? '' : 's'}`);
+  const abiertas = p.synd.filter((d) => d.promesa === undefined).length; // las prometidas al pueblo ya no reclaman
+  if (abiertas || p.assembly.last?.pending) a.asamblea = L(`${abiertas} exigencia${abiertas === 1 ? '' : 's'}`, `${abiertas} demand${abiertas === 1 ? '' : 's'}`);
   if (calls) a.embajadas = L(`${calls} propuesta${calls === 1 ? '' : 's'}`, `${calls} offer${calls === 1 ? '' : 's'}`);
   if (aud) a.templo = L('Los dioses te llaman', 'The gods summon you');
   const doors = [...new Set(meetings.map(meetingDoor))];

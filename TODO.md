@@ -35,6 +35,10 @@ y se tacha (`[x]`) con el commit que lo cierra. Lo más urgente, arriba.
   las compone DeepSeek cada vez con lo que pasó, un lugar y un momento nuevos y las preguntas ya hechas prohibidas; si repite
   alguna, el código la cambia por otra que el Rey no haya oído. Escenas de las salas, anochecer, charlas con la Dama y con Circe
   y peticiones de audiencia ven lo ya dicho (`galaxia/hilo.ts`); el tema «madre» ya no se fuerza en cada escena.
+- [x] **Promesas al pueblo (Claude, 2026-12-12).** Botón «Prometerlo al pueblo» en cada exigencia (+1 de Respeto): la sala deja
+  de reclamarla hasta el plazo. A tiempo: +3 más y lo recuerdan; tarde (6 jornadas de gracia): perdonan; rota: revueltas con
+  huelga (−15 % de producción), −3 de lealtad por jornada a los gobernadores y −1 de Respeto, hasta cumplir o 10 jornadas.
+  La Asamblea recuerda las promesas (`pol.memoria`).
 - [x] **Negociar de verdad con los sindicatos (Claude, 2026-12-12).** Hablando a la Asamblea, DeepSeek decide si ceden:
   retirar (oferta creíble o mucho respeto), 4 jornadas más (una vez) u oro en su lugar (500–4.000, una vez); vaguedades y
   amenazas no funcionan. Botones «Pagar» y «Darla por perdida» (−2 de Respeto) en cada exigencia.
