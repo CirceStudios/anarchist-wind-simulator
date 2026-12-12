@@ -137,3 +137,5 @@ const aspectos = (caras: string[]) => {
   const t = caras.filter((c) => ASPECTO[c]).map((c) => ASPECTO[c]);
   return t.length ? `\nFixed looks (they always look like this and like their portraits, whatever the text says): ${t.join('; ')}.` : '';
 };
+/** Ficha de un personaje con retrato, para el Módulo Tarantino: quién es y cómo es siempre. */
+export const fichaCara = (k: string) => ({ quien: CARAS[k] ?? k, aspecto: ASPECTO[k] ?? '' });
