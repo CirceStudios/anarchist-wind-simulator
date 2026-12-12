@@ -224,7 +224,14 @@ export function Pelicula({
     const t = setTimeout(() => setRotulo(null), 3200);
     return () => clearTimeout(t);
   }, [k, fase, narra.length > k]);
-  const img = cuadro || fondo || null;
+  // la foto fija de la estancia (con otra gente y otra Dama) ya no abre la película: se empieza en negro con el rótulo hasta que
+  // llega el primer cuadro del director; solo si tarda mucho (o no hay servicio de imágenes) se enseña la estancia
+  const [tarde, setTarde] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setTarde(true), 45_000);
+    return () => clearTimeout(t);
+  }, []);
+  const img = cuadro || (tarde ? fondo : null) || null;
   return (
     <div className="fixed inset-0 z-[150] overflow-hidden bg-black text-slate-100">
       <Lienzo src={img} />
