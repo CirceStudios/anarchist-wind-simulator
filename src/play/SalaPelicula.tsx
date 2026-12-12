@@ -8,6 +8,8 @@ import { pintarIlustracion } from './Ilustracion';
 import { hush, speakScene, speaking } from './voice';
 import { SALA_INFO, type Escena } from './galaxia/becquer';
 
+type Parte = { who: 'narra' | 'rey'; text: string };
+
 const ESPERA = 25; // segundos que tiene el Rey para hablar antes de que se tome como silencio
 export const SILENCIO = () => L('(El Rey guarda silencio.)', '(The King stays silent.)');
 
@@ -22,10 +24,53 @@ const planos = (t: string) =>
 // encuadres de cámara: cada plano empuja la imagen hacia un rincón distinto
 const CAMARA = ['50% 40%', '30% 35%', '70% 45%', '45% 65%', '60% 30%', '35% 55%'];
 
+/** Una escena de las salas de la Dama (banquete, jardín, aposentos, visita) como película. */
 export default function SalaPelicula({ e, busy, onSay, onClose }: { e: Escena; busy: boolean; onSay: (texto: string) => void; onClose: () => void }) {
+  const info = SALA_INFO[e.kind];
+  return (
+    <Pelicula
+      id={e.id}
+      titulo={`${info.sign} ${info.name()}`}
+      etapas={info.stages()}
+      parts={e.parts}
+      done={!!e.done}
+      fondo={e.kind === 'banquete' ? 'comedor' : e.kind === 'visita' ? (e.est ?? 'palacio') : e.kind}
+      busy={busy}
+      onSay={onSay}
+      onClose={onClose}
+    />
+  );
+}
+
+/** 🎬 La película de cualquier escena narrada por tramos: `parts` (narración y lo que dice el Rey), `onSay` pide el siguiente tramo. */
+export function Pelicula({
+  id,
+  titulo,
+  etapas = [],
+  parts,
+  done,
+  fondo: fondoKey,
+  busy,
+  onSay,
+  onClose,
+  silencio = SILENCIO,
+  pregunta,
+}: {
+  id: string;
+  titulo: string;
+  etapas?: string[];
+  parts: Parte[];
+  done: boolean;
+  fondo: string;
+  busy: boolean;
+  onSay: (texto: string) => void;
+  onClose: () => void;
+  silencio?: () => string;
+  pregunta?: string;
+}) {
   useLang();
-  const narra = e.parts.filter((p) => p.who === 'narra');
-  const fondo = useFoto('estancias', e.kind === 'banquete' ? 'comedor' : e.kind === 'visita' ? (e.est ?? 'palacio') : e.kind);
+  const narra = parts.filter((p) => p.who === 'narra');
+  const fondo = useFoto('estancias', fondoKey);
   const [k, setK] = useState(0); // tramo que se está viendo
   const [p, setP] = useState(0); // plano dentro del tramo
   const [fase, setFase] = useState<'ver' | 'espera' | 'pensando'>('ver');
@@ -37,11 +82,11 @@ export default function SalaPelicula({ e, busy, onSay, onClose }: { e: Escena; b
   const tramo = narra[k]?.text ?? '';
   const ps = planos(tramo);
   const plano = ps[p] ?? '';
-  const ultimo = e.done && k >= narra.length - 1;
+  const ultimo = done && k >= narra.length - 1;
   // el Rey: lo que dijo antes de este tramo
   const reyAntes = (() => {
-    const i = e.parts.indexOf(narra[k]);
-    return i > 0 && e.parts[i - 1].who === 'rey' ? e.parts[i - 1].text : '';
+    const i = parts.indexOf(narra[k]);
+    return i > 0 && parts[i - 1].who === 'rey' ? parts[i - 1].text : '';
   })();
 
   // los cuadros de cada tramo, uno por tramo, en cuanto existe el texto
@@ -49,11 +94,15 @@ export default function SalaPelicula({ e, busy, onSay, onClose }: { e: Escena; b
     narra.forEach((x, i) => {
       if (cuadros[i] !== undefined) return;
       setCuadros((c) => ({ ...c, [i]: '' }));
-      void pintarIlustracion(`peli_${e.id}_${i}`, x.text).then((url) => url && setCuadros((c) => ({ ...c, [i]: url })));
+      void pintarIlustracion(`peli_${id}_${i}`, x.text).then((url) => url && setCuadros((c) => ({ ...c, [i]: url })));
     });
   }, [narra.length]);
   useEffect(() => () => hush(), []);
 
+  // aún no hay nada narrado y nadie lo está narrando (la Asamblea espera a que hable el Rey): le toca
+  useEffect(() => {
+    if (fase === 'ver' && !narra.length && !busy) (setFase('espera'), setCuenta(ESPERA));
+  }, [fase, narra.length, busy]);
   // llega un tramo nuevo mientras se espera: a verlo
   useEffect(() => {
     if (fase === 'pensando' && narra.length > k + 1) {
@@ -61,9 +110,9 @@ export default function SalaPelicula({ e, busy, onSay, onClose }: { e: Escena; b
       setP(0);
       setFase('ver');
     }
-    if (fase === 'pensando' && !busy && narra.length <= k + 1 && e.done) setFase('ver');
+    if (fase === 'pensando' && !busy && narra.length <= k + 1 && done) setFase('ver');
     // DeepSeek no respondió: se vuelve a dar la palabra al Rey en vez de quedarse colgada
-    if (fase === 'pensando' && !busy && narra.length <= k + 1 && !e.done) {
+    if (fase === 'pensando' && !busy && narra.length <= k + 1 && !done) {
       const t = setTimeout(() => (setFase('espera'), setCuenta(ESPERA)), 2500);
       return () => clearTimeout(t);
     }
@@ -90,7 +139,7 @@ export default function SalaPelicula({ e, busy, onSay, onClose }: { e: Escena; b
   // la cuenta atrás: si el Rey no dice nada, es silencio
   useEffect(() => {
     if (fase !== 'espera') return;
-    if (cuenta <= 0) return void decir(SILENCIO());
+    if (cuenta <= 0) return void decir(silencio());
     const t = setTimeout(() => setCuenta((c) => c - 1), 1000);
     return () => clearTimeout(t);
   }, [fase, cuenta]);
@@ -109,7 +158,6 @@ export default function SalaPelicula({ e, busy, onSay, onClose }: { e: Escena; b
     }
   };
   const img = cuadros[k] || [...Array(k).keys()].reverse().map((i) => cuadros[i]).find(Boolean) || fondo || '';
-  const stages = SALA_INFO[e.kind].stages();
   return (
     <div className="fixed inset-0 z-[150] overflow-hidden bg-black text-slate-100">
       {img && (
@@ -128,9 +176,9 @@ export default function SalaPelicula({ e, busy, onSay, onClose }: { e: Escena; b
       <div className="absolute inset-x-0 bottom-0 h-[7vh] bg-black" />
       <div className="absolute inset-x-0 top-[1.5vh] flex items-center gap-3 px-5 text-[12px]">
         <span className="font-display font-bold uppercase tracking-[0.3em] text-red-300">
-          🎬 {SALA_INFO[e.kind].sign} {SALA_INFO[e.kind].name()}
+          🎬 {titulo}
         </span>
-        <span className="text-slate-500">{stages[Math.min(k, stages.length - 1)]}</span>
+        {etapas.length > 0 && <span className="text-slate-500">{etapas[Math.min(k, etapas.length - 1)]}</span>}
         <span className="ml-auto" />
         {fase === 'ver' && (
           <button onClick={saltar} className="rounded border border-white/20 px-2 py-0.5 hover:bg-white/10">
@@ -148,21 +196,21 @@ export default function SalaPelicula({ e, busy, onSay, onClose }: { e: Escena; b
             {plano}
           </p>
         )}
-        {fase === 'ver' && !plano && <p className="font-serif text-[17px] italic text-amber-200/80">{L('La vela chisporrotea…', 'The candle sputters…')}</p>}
+        {fase === 'ver' && !plano && <p className="font-serif text-[17px] italic text-amber-200/80">{L('La escena se prepara…', 'The scene is being set…')}</p>}
         {fase === 'pensando' && <p className="font-serif text-[17px] italic text-amber-200/80">{L('La noche sigue…', 'The night goes on…')}</p>}
         {fase === 'espera' && (
           <div className="mx-auto max-w-2xl space-y-2">
-            <div className="text-[13px] text-slate-300">{L('¿Qué dices o haces? Si callas, la escena sigue con tu silencio.', 'What do you say or do? If you keep quiet, the scene goes on with your silence.')}</div>
+            <div className="text-[13px] text-slate-300">{pregunta ?? L('¿Qué dices o haces? Si callas, la escena sigue con tu silencio.', 'What do you say or do? If you keep quiet, the scene goes on with your silence.')}</div>
             <div className="flex gap-2">
               <input
                 autoFocus
                 value={dice}
                 onChange={(ev) => (setDice(ev.target.value), setCuenta(ESPERA))}
-                onKeyDown={(ev) => ev.key === 'Enter' && decir(dice.trim() || SILENCIO())}
+                onKeyDown={(ev) => ev.key === 'Enter' && decir(dice.trim() || silencio())}
                 placeholder={L('Una palabra, un gesto, una caricia, una pregunta…', 'A word, a gesture, a caress, a question…')}
                 className="flex-1 rounded-lg border border-white/20 bg-black/70 px-3 py-2 text-[15px] outline-none focus:border-red-500/60"
               />
-              <button onClick={() => decir(dice.trim() || SILENCIO())} className="rounded-lg bg-red-800 px-4 font-bold hover:bg-red-700">
+              <button onClick={() => decir(dice.trim() || silencio())} className="rounded-lg bg-red-800 px-4 font-bold hover:bg-red-700">
                 ▸
               </button>
             </div>

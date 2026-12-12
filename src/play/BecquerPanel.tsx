@@ -302,7 +302,7 @@ function Sala({ g, kind, pick0, est0, onNotes, onChange }: { g: GState; kind: Sa
   const [busy, setBusy] = useState(false);
   const [extra, setExtra] = useState('');
   const [after, setAfter] = useState<Obra | null>(null);
-  const [cine, setCine] = useState(kind === 'aposentos'); // 🎬 modo película (por defecto en los aposentos)
+  const [cine, setCine] = useState(kind !== 'duelo'); // 🎬 modo película (por defecto en todas las salas menos el duelo)
   const end = useRef<HTMLDivElement>(null);
   const e: Escena | undefined = bq(gg).escenas.find((x) => x.id === id);
   useEffect(() => {
