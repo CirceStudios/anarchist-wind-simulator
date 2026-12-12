@@ -1491,7 +1491,7 @@ function ResourceBar({ g, onSys }: { g: GState; onSys: (id: string) => void }) {
             ))}
             {govs.length > 0 && (
               <div className="mb-1 mt-2 font-display text-[12px] font-bold uppercase tracking-wider text-sky-300">
-                🏛 {L('Agendas de los gobernadores', 'Governor agendas')}{' '}
+                ⚖ {L('Gobierno · agendas de los gobernadores', 'Government · governor agendas')}{' '}
                 <span className="normal-case text-slate-500">
                   ({govs.filter(([, v]) => v.ok).length}/{govs.length} {L('cumplidas', 'met')})
                 </span>
@@ -1514,7 +1514,7 @@ function ResourceBar({ g, onSys }: { g: GState; onSys: (id: string) => void }) {
                 </div>
               </div>
             ))}
-            {dem.length + creds.length > 0 && <div className="mb-1 mt-2 font-display text-[12px] font-bold uppercase tracking-wider text-red-300">🏛 {L('Asamblea · exigencias de los sindicatos', 'Assembly · syndicate demands')}</div>}
+            {dem.length + creds.length > 0 && <div className="mb-1 mt-2 font-display text-[12px] font-bold uppercase tracking-wider text-red-300">🏛 {L('Asamblea · exigencias y créditos', 'Assembly · demands and credits')}</div>}
             {dem.map((d) => (
               <div key={d.id} className="mb-1 flex items-center gap-2 rounded border border-red-900/40 bg-red-950/20 px-2 py-1 text-[12px]">
                 <span className="flex-1">

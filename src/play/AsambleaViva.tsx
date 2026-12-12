@@ -12,6 +12,7 @@ import { apunta, bi, cuento, hablarAsamblea, salaHoy, ysolda } from './galaxia/c
 import { escuelaSt, arengaPct } from './galaxia/escuela';
 import { AYUDA, hablarCiudadano, pintaRetrato } from './galaxia/ciudadanos';
 import { hush, speakScene } from './voice';
+import { Pelicula } from './SalaPelicula';
 import * as sfx from './sfx';
 import CreditosPueblo from './CreditosPueblo';
 
@@ -34,6 +35,7 @@ export default function AsambleaViva({ g, onClose, onRegistro, meeting, answer }
   const [busy, setBusy] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [credito, setCredito] = useState(false); // 🤝 el formulario del crédito, arriba del todo
+  const [cine, setCine] = useState(true); // 🎬 modo película: la sesión se ve sola; si el Rey calla, la sala debate sin él
   const [, bump] = useState(0);
   const end = useRef<HTMLDivElement>(null);
   const vivo = useRef(true);
@@ -76,7 +78,7 @@ export default function AsambleaViva({ g, onClose, onRegistro, meeting, answer }
   // aquí se dan los buenos días a todo el que pasa
   const saludos = useRef(ilustres.slice(-3).map((c) => `${c.nombre}: ${c.saludo}`)).current;
   useEffect(() => {
-    speakScene(entrada, 'becquer');
+    if (!cine) speakScene(entrada, 'becquer'); // en la película la lee ella, plano a plano
     return () => hush();
   }, [entrada]);
   useEffect(() => {
@@ -95,9 +97,33 @@ export default function AsambleaViva({ g, onClose, onRegistro, meeting, answer }
     setTimeout(() => vivo.current && speakScene(x.texto, 'becquer'), tras);
     bump((v) => v + 1);
   };
+  // 🎬 la película: lo que dice el Rey y lo que responde la sala, en orden; callar también es hablar
+  const partes = [...(entrada ? [{ who: 'narra' as const, text: entrada }] : []), ...hoy.flatMap((x) => [{ who: 'rey' as const, text: x.dice }, { who: 'narra' as const, text: x.texto }])];
+  const decirSala = async (t: string) => {
+    if (busy) return;
+    setBusy(true);
+    const x = await hablarAsamblea(g, t, meeting ? { event: meeting.text, answer } : undefined).finally(() => setBusy(false));
+    if (!vivo.current) return;
+    if (x.reaccion && x.reaccion !== 'murmullo') void sfx.sample(`asamblea_${x.reaccion}`, { vol: x.reaccion === 'ovacion' ? 0.75 : 0.65 });
+    bump((v) => v + 1);
+  };
   const voz = p.respect < 15 ? L('la sala podría quitártela', 'the hall could take it back') : p.respect < 30 ? L('vacila', 'wavers') : p.respect >= 70 ? L('te aclama', 'acclaims you') : L('te escucha', 'listens to you');
   return (
     <div className="fixed inset-0 z-[140] flex flex-col bg-black text-slate-100">
+      {cine && (
+        <Pelicula
+          id={`asamblea_${g.turn}`}
+          titulo={`🏛 ${L('Sala de Asambleas', 'Assembly Hall')} · ${L('jornada', 'day')} ${g.turn}`}
+          parts={partes}
+          done={false}
+          fondo="asamblea-viva"
+          busy={busy}
+          onSay={(t) => void decirSala(t)}
+          onClose={() => setCine(false)}
+          silencio={() => L('(El Rey escucha en silencio y deja que la sala debata entre sí.)', '(The King listens in silence and lets the hall debate among themselves.)')}
+          pregunta={L('¿Qué le dices a la Asamblea? Si callas, la sala sigue debatiendo sin ti.', 'What do you tell the Assembly? If you keep quiet, the hall keeps debating without you.')}
+        />
+      )}
       {fondo && <img src={fondo} alt="" className="absolute inset-0 h-full w-full object-cover opacity-90" />}
       <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/15 to-black/60" />
       <header className="relative flex items-center gap-4 border-b border-red-900/60 px-6 py-3">
@@ -124,6 +150,9 @@ export default function AsambleaViva({ g, onClose, onRegistro, meeting, answer }
         </div>
         <button onClick={() => setCredito((v) => !v)} className={`rounded-lg border px-3 py-2 text-[13px] font-bold ${credito ? 'border-amber-500 bg-amber-900/40 text-amber-100' : 'border-amber-700 text-amber-200 hover:bg-amber-950/60'}`} title={L('Diezmos voluntarios: los sindicatos te prestan un recurso y lo devuelves poco a poco de tu superávit', 'Voluntary tithes: the unions lend you a resource and you repay it bit by bit from your surplus')}>
           🤝 {L('Pedir crédito al pueblo', 'Ask the people for credit')}
+        </button>
+        <button onClick={() => (hush(), setCine(true))} className="rounded-lg border border-red-500/60 px-3 py-2 text-[13px] font-bold text-red-100 hover:bg-red-900/40">
+          🎬 {L('Modo película', 'Film mode')}
         </button>
         <button onClick={onRegistro} className="rounded-lg border border-red-800 px-3 py-2 text-[13px] text-red-200 hover:bg-red-950/60" title={L('Presupuesto, gobernadores, pactos, exigencias y órdenes escritas', 'Budget, governors, pacts, demands and written orders')}>
           📜 {L('Registro de gobierno', 'Government ledger')}
