@@ -32,6 +32,8 @@ export default function AsambleaViva({ g, onClose, onRegistro, meeting, answer }
   const [busy, setBusy] = useState(false);
   const [, bump] = useState(0);
   const end = useRef<HTMLDivElement>(null);
+  const vivo = useRef(true);
+  useEffect(() => () => void (vivo.current = false), []);
   const p = pol(g);
   const hoy = (cuento(g).asambleas ?? []).filter((x) => x.turn === g.turn);
   const entrada = useRef(meeting ? '' : ysolda(g)).current;
@@ -47,6 +49,7 @@ export default function AsambleaViva({ g, onClose, onRegistro, meeting, answer }
     setPensando(true);
     const t = await hablarCiudadano(g, cc.id, dicho.trim(), salaHoy(g)).finally(() => setPensando(false));
     setDicho('');
+    if (!vivo.current) return; // la sala ya se cerró: su voz no corta la de otra página
     hush();
     speak(t, 'becquer');
     bump((v) => v + 1);
@@ -71,6 +74,7 @@ export default function AsambleaViva({ g, onClose, onRegistro, meeting, answer }
     setBusy(true);
     const x = await hablarAsamblea(g, txt.trim(), meeting ? { event: meeting.text, answer } : undefined).finally(() => setBusy(false));
     setTxt('');
+    if (!vivo.current) return;
     hush();
     speak(x.texto, 'becquer');
     bump((v) => v + 1);

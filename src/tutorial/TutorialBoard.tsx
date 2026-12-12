@@ -228,11 +228,29 @@ export default function TutorialBoard({
   const reserveUnits = units.filter((u) => placements[u.id]?.reserve && !placements[u.id]?.hidden && !waiting.has(u.id));
   const cogSize = Math.max(64, Math.min(140, boardPx * 0.12));
 
+  // sin puntero: el cursor del teclado (flechas, Mayús = 5") y Enter/Espacio para elegir ese punto
+  const [kb, setKb] = useState<Pos | null>(null);
+  const kbKey = (e: React.KeyboardEvent) => {
+    if (!onBoardClick) return;
+    const step = e.shiftKey ? 5 : 1;
+    const d: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+    const cur = kb ?? { x: W / 2, y: H / 2 };
+    if (d[e.key]) {
+      e.preventDefault();
+      e.stopPropagation();
+      setKb({ x: Math.max(0, Math.min(W, cur.x + d[e.key][0])), y: Math.max(0, Math.min(H, cur.y + d[e.key][1])) });
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      e.stopPropagation();
+      onBoardClick(cur);
+    }
+  };
   return (
     <div ref={wrapRef} key={shake ? `s${shake}` : undefined} className={`relative w-full select-none ${shake ? 'tb-shake' : ''}`} style={{ aspectRatio: `${W} / ${H}` }}>
       <svg
         viewBox={`0 0 ${W} ${H}`}
         className={`absolute inset-0 w-full h-full rounded-xl ${onBoardClick ? 'cursor-crosshair' : ''}`}
+        {...(onBoardClick ? { tabIndex: 0, role: 'application', 'aria-label': L('Tablero: flechas para mover el cursor, Mayús para saltos de 5 pulgadas, Intro o Espacio para elegir el punto', 'Board: arrow keys move the cursor, Shift jumps 5 inches, Enter or Space picks the point'), onKeyDown: kbKey, onFocus: () => setKb((k) => k ?? { x: W / 2, y: H / 2 }), onBlur: () => setKb(null) } : {})}
         onClick={(e) => {
           if (!onBoardClick) return;
           const r = (e.currentTarget as SVGSVGElement).getBoundingClientRect();
@@ -528,6 +546,12 @@ export default function TutorialBoard({
           <text transform={`translate(1.05 ${H / 2}) rotate(-90)`} textAnchor="middle">{L('OESTE', 'WEST')}</text>
           <text transform={`translate(${W - 1.05} ${H / 2}) rotate(90)`} textAnchor="middle">{L('ESTE', 'EAST')}</text>
         </g>
+        {kb && onBoardClick && (
+          <g style={{ pointerEvents: 'none' }} stroke="#fbbf24" strokeWidth={0.2} fill="none">
+            <circle cx={kb.x} cy={kb.y} r={1.2} />
+            <path d={`M${kb.x - 2} ${kb.y}H${kb.x + 2}M${kb.x} ${kb.y - 2}V${kb.y + 2}`} />
+          </g>
+        )}
       </svg>
 
       {/* reserva */}

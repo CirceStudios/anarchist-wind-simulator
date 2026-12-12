@@ -668,7 +668,7 @@ function ThroneCinematic({ onThrone, onClose }: { onThrone?: () => void; onClose
           </div>
         ))}
       </div>
-      <div className={`relative mt-10 flex gap-3 transition-opacity duration-1000 ${done ? 'opacity-100' : 'pointer-events-none opacity-0'}`}>
+      <div inert={!done} className={`relative mt-10 flex gap-3 transition-opacity duration-1000 ${done ? 'opacity-100' : 'pointer-events-none opacity-0'}`}>
         {onThrone && (
           <button onClick={(e) => (e.stopPropagation(), hush(), onThrone())} className="rounded-lg border border-red-500 bg-red-800 px-5 py-2 font-display text-lg font-bold uppercase tracking-wider text-white shadow-[0_0_30px_rgba(239,68,68,0.5)] hover:bg-red-700">
             🜏 {L('Sentarme en el trono', 'Take the throne')}

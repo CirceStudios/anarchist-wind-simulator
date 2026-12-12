@@ -207,12 +207,14 @@ export default function Palacio({
   onTutorial,
   intercom,
   meetings,
+  cubierto,
 }: {
   g: GState;
   noche: string[];
   onGo: (k: Estancia) => void;
   onSala: (k: SalaK, q: Quien) => void;
   onMesa: () => void;
+  cubierto?: boolean; // otra capa está encima: sus controles no reciben foco
   onPrologo: () => void;
   onTutorial?: () => void;
   intercom?: ReactNode;
@@ -261,7 +263,7 @@ export default function Palacio({
   const libre = parlamentado(g);
   const cuaderno = [...(cuento(g).cuaderno ?? [])].reverse().slice(0, 60);
   return (
-    <div className="fixed inset-0 z-[124] flex flex-col bg-black text-slate-100">
+    <div inert={cubierto} className="fixed inset-0 z-[124] flex flex-col bg-black text-slate-100">
       {fondo && <div className="absolute inset-0 bg-cover bg-center opacity-60" style={{ backgroundImage: `url(${fondo})` }} />}
       <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/40 to-black/85" />
       <header className="relative z-10 flex flex-wrap items-center gap-4 border-b border-red-900/60 px-6 py-3">

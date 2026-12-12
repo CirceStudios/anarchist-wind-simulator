@@ -20,6 +20,8 @@ const CARAS: Record<string, string> = {
   orkos: 'the Ork Warboss',
 };
 const ilus = (g: GState) => ((g as GState & { ilus?: Record<string, string | 0> }).ilus ??= {});
+const caidas = new Map<string, number>(); // id → cuándo falló el servicio (solo en esta pestaña)
+const ESPERA_CAIDA = 60_000;
 const enCurso = new WeakMap<GState, Map<string, Promise<string | null>>>();
 type Direccion = { estancia: string; caras: string[] };
 
@@ -28,7 +30,7 @@ export async function pintarIlustracion(id: string, texto: string, direccion?: D
   if (!g) return null;
   const ya = ilus(g)[id];
   if (ya) return ya;
-  if (ya === 0) return null; // ya falló una vez en esta partida: no insistir
+  if (Date.now() - (caidas.get(id) ?? -Infinity) < ESPERA_CAIDA) return null; // cayó hace nada: no insistir todavía
   const d = direccion ? null : await askJson(
     'You turn a passage of a dark sci-fi tale (Spanish) into ONE painting. Choose its single most striking, visual moment and describe it for a painter in English, 60-110 words: place, light, who is there and what they do, mood. Characters who have a reference portrait are listed in "con_retrato": if any of them appear in that moment, return their keys (max 3, most important first) and describe them by role, not by looks. Never mention text, letters or real people. Reply ONLY JSON: {"escena": "…", "caras": ["key", …]}',
     { pasaje: texto.slice(0, 3500), con_retrato: CARAS },
@@ -50,10 +52,16 @@ export async function pintarIlustracion(id: string, texto: string, direccion?: D
     const j = (await r.json().catch(() => null)) as { url?: string } | null;
     if (gstate() !== g) return null;
     if (r.status === 503) return null; // sin clave: nada que recordar
-    ilus(g)[id] = j?.url ?? 0;
+    if (!j?.url) {
+      caidas.set(id, Date.now()); // caída temporal: ni se guarda ni bloquea la escena al recargar
+      return null;
+    }
+    caidas.delete(id);
+    ilus(g)[id] = j.url;
     save();
-    return j?.url ?? null;
+    return j.url;
   } catch {
+    caidas.set(id, Date.now());
     return null;
   }
 }
@@ -67,7 +75,6 @@ export default function Ilustracion({ id, texto, direccion, className = '' }: { 
     let vivo = true;
     const ya = g ? ilus(g)[id] : undefined;
     if (ya) return setUrl(ya);
-    if (ya === 0) return setUrl(null);
     setUrl(undefined);
     const cola = enCurso.get(g) ?? new Map<string, Promise<string | null>>();
     enCurso.set(g, cola);

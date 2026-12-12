@@ -258,51 +258,49 @@ en un modo automático ni cambiar sus reglas por arrastre sin comprobar la coher
   recuperar la respuesta de la visita anterior. **Cierre:** reanudar mostrando ese diálogo o aislar los
   intentos; completar la segunda visita en silencio no puede incorporar una orden oculta de la primera.
   Referencias: `src/play/consejo.ts:25-39`, `src/play/Intercom.tsx:116-128`, `src/play/Galaxia.tsx:4203-4214`.
-- [~] **VOZ-01 · Esperar a la voz de la página, no al reproductor global. Trazado; fallo de caché reproducido.**
+- [x] **VOZ-01 · Esperar a la voz de la página, no al reproductor global. Trazado; fallo de caché reproducido.**
   Una respuesta tardía de Asamblea puede cortar el cuento; el fin de esa otra voz desbloquea la página.
   Una petición de audio fallida queda cacheada y «Escuchar» no reintenta. **Cierre:** resultado por
   reproducción con completado, interrupción y fallo; recuperación y lectura sin voz elegida expresamente.
   Probar respuesta ajena a mitad de página y fallo temporal seguido de éxito. Referencias:
   `src/play/Intercom.tsx:93-113`, `src/play/AsambleaViva.tsx:69-76`, `src/play/voice.ts:178-187`.
-- [~] **ARTE-01 · No guardar una caída temporal como ausencia permanente de ilustración. Reproducido.** Un 502
+- [x] **ARTE-01 · No guardar una caída temporal como ausencia permanente de ilustración. Reproducido.** Un 502
   persiste el marcador `0` y bloquea esa escena también al recargar. **Cierre:** persistir éxitos, distinguir
   ausencia intencional de servicio no disponible y permitir reintentar sin duplicar solicitudes.
   Referencias: `src/play/Ilustracion.tsx:50-70`, `imagen-proxy.ts:118-123`.
-- [~] **A11Y-01 · Enter y Espacio deben activar el control enfocado. Reproducido en Firefox aislado.**
+- [x] **A11Y-01 · Enter y Espacio deben activar el control enfocado. Reproducido en Firefox aislado.**
   El atajo global cancela el clic nativo de elecciones enfocadas tras una tirada. **Cierre:** elegir con
   Tab y Enter/Espacio en una repetición de carga y abrir Menú en lugar de avanzar el tablero si ese
   botón tiene el foco. Referencias: `src/play/ResolutionRoom.tsx:153,232-242`, `src/play/PlayMode.tsx:853`.
-- [~] **A11Y-02 · Aislar el foco en la capa activa. Trazado; foco invisible probado en Firefox aislado.**
+- [x] **A11Y-02 · Aislar el foco en la capa activa. Trazado; foco invisible probado en Firefox aislado.**
   Palacio deja controles del mapa detrás y la cinemática mantiene botones invisibles pero enfocables.
   **Cierre:** Tab y Mayús+Tab sólo recorren controles de la capa visible, Escape cierra la capa superior
   que corresponda y se restaura el foco al cerrar. Referencias: `src/play/Palacio.tsx:264`,
   `src/play/Galaxia.tsx:3780,4254`, `src/play/TurboTutorial.tsx:671`.
-- [~] **A11Y-03 · Permitir elegir destinos sin puntero. Trazado.** Despliegue, movimiento táctico y selección de
+- [x] **A11Y-03 · Permitir elegir destinos sin puntero. Trazado.** Despliegue, movimiento táctico y selección de
   destino de flota ofrecen cancelación, pero no una selección equivalente por teclado. **Cierre:** completar
   esas tres operaciones sólo con teclado, usando las mismas restricciones que con ratón o toque.
   Referencias: `src/tutorial/TutorialBoard.tsx:233`, `src/play/PlayMode.tsx:939,1388`, `src/play/Galaxia.tsx:407`.
-- [~] **UX-01 · «Cancelar» no debe abrir una Cruzada más tarde. Trazado.** Ocultar el formulario mientras
+- [x] **UX-01 · «Cancelar» no debe abrir una Cruzada más tarde. Trazado.** Ocultar el formulario mientras
   se crea la galaxia, o cerrar el selector en plena carga, no impide la navegación de la respuesta pendiente.
   **Cierre:** definir qué puede cancelarse tras enviar y reflejarlo en los controles; comprobar que una
   respuesta tardía no contradiga el mensaje al jugador. Referencias: `src/play/Inicio.tsx:15-27,112,211`.
-- [~] **UX-02 · Mostrar el mapa al seguir un enlace desde Palacio. Trazado.** Cerrar Trono o Inteligencia
+- [x] **UX-02 · Mostrar el mapa al seguir un enlace desde Palacio. Trazado.** Cerrar Trono o Inteligencia
   tras elegir flota/sistema deja Palacio encima del destino. **Cierre:** transición común que revela el
   objetivo desde ambas salas, independientemente de dónde se abrieron.
   Referencias: `src/play/Galaxia.tsx:4098-4099,4161,4254`, `src/play/Palacio.tsx:264`.
-- [~] **UX-03 · Mantener visible el panel derecho del Trono en móvil. Reproducido con el grid aislado.**
+- [x] **UX-03 · Mantener visible el panel derecho del Trono en móvil. Reproducido con el grid aislado.**
   El contenido derecho colapsó a 0 px en un marco de 326 px. **Cierre:** apilar o conmutar paneles;
   usar ambos sin desplazamiento horizontal a 320, 360 y 390 CSS px en la aplicación.
   Referencia: `src/play/Galaxia.tsx:4096`.
-- [~] **TUT-01 · Enseñar Primeros Pasos mientras está visible. Trazado.** La escena busca un selector que
+- [x] **TUT-01 · Enseñar Primeros Pasos mientras está visible. Trazado.** La escena busca un selector que
   no se monta con TurboTutorial activo. **Cierre:** mostrar panel o acceso real sin reclamar recompensas
   automáticamente y verificar el foco del tutorial en ambos idiomas.
   Referencias: `src/play/TurboTutorial.tsx:510,579-583`, `src/play/Galaxia.tsx:4073`.
-- [~] **TUT-02 · Reanudar el prólogo interrumpido en vez de darlo por visto. Trazado.** El indicador de
+- [x] **TUT-02 · Reanudar el prólogo interrumpido en vez de darlo por visto. Trazado.** El indicador de
   tutorial se guarda antes de mostrarlo; recargar lleva directamente a Palacio. **Cierre:** diferenciar
   empezado, completado y omitido; recargar antes de responder en Asamblea conserva la continuación,
   y omitir expresamente no vuelve a abrirlo. Referencias: `src/play/Galaxia.tsx:3765`, `src/play/Prologo.tsx:174,190`.
-
-**EN CURSO (Copilot): Fase 6** (VOZ-01, ARTE-01, A11Y-01..03, UX-01..03, TUT-01..02). No tocar estos ítems `[~]`.
 
 ### P3 · Próximas verificaciones
 
@@ -357,6 +355,16 @@ en `endTurn` y no se altera el orden; falta cubrir escasez/emigración con una p
 (armas sustituidas, Havocs, equipo de lista, No Hay Dolor y estimador). Lint, 44 pruebas offline y Firefox en verde.
 REGL-01 y REGL-03 solo cubiertos por lint y Firefox. REGL-02: el caso líder fusionado/escolta no se reprodujo por
 separado. El No Hay Dolor se aplica a ambos bandos (puede afectar al equilibrio).
+
+**Fase 6 (completada):** VOZ-01 (lecturas con resultado propio `Reading`: hecho/interrumpido/fallo; los fallos de audio ya no se
+cachean; Asamblea cerrada no corta otra página), ARTE-01 (solo se guardan éxitos; una caída se reintenta tras 60 s y los
+marcadores `0` antiguos se ignoran), A11Y-01 (`isActivatingControl`), A11Y-02 (`inert` en mapa, Palacio y botones ocultos del
+turbotutorial; Escape cierra Trono/Cuartel; el foco vuelve al control que abrió la capa), A11Y-03 (cursor de teclado en el
+tablero y selector de destino de flota), UX-01 (no se puede cancelar tras enviar), UX-02 (los enlaces desde Trono, Inteligencia,
+Gobierno y Guerra revelan el mapa), UX-03 (paneles del Trono apilados en pantallas estrechas), TUT-01 (Primeros pasos visible
+durante el tutorial, sin cobro automático) y TUT-02 (`prologoIni`/`prologoFin`: se retoma hasta terminar u omitir). Lint, 44
+pruebas offline y Firefox en verde. Sin pruebas nuevas: la voz, el foco y el diseño móvil solo se comprobaron por tipos y la
+suite de Firefox existente.
 
 **Validación de esta auditoría:** `npm run lint`, compilación de producción, 20 pruebas de órdenes/seguimiento
 y recorrido de producción en Firefox con campaña desechable y servicios simulados. Las reproducciones

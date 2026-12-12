@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { isTyping } from '../utils/typing';
+import { isActivatingControl, isTyping } from '../utils/typing';
 import { officialObjectives, officialTerrain } from '../data/officialMaps';
 import { DeploymentMapType } from '../types/warhammer';
 import { BOARD_UNITS, Placement, Pos, Ring } from '../tutorial/scenes';
@@ -880,7 +880,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
   useEffect(() => {
     if (screen !== 'play') return;
     const onKey = (e: KeyboardEvent) => {
-      if (tourOpen || isTyping(e)) return; // el Tour del Cogitador gestiona su propio teclado; y en un chat, se escribe
+      if (tourOpen || isTyping(e) || isActivatingControl(e)) return; // el Tour del Cogitador gestiona su propio teclado; y en un chat, se escribe
       if (inRoom && !((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z')) return; // la Sala tiene su teclado
       if (replayRef.current) {
         if (e.key === 'ArrowRight' || e.key === ' ') {

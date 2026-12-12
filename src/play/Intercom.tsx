@@ -3,7 +3,7 @@ import { L, useLang } from '../i18n';
 import Ilustracion from './Ilustracion';
 import { audiencePages, audienceReply, type Page } from './galaxia/audiencia';
 import { DAWN_MEETING, type Meeting } from './galaxia/intercom';
-import { hush, speak, speaking, speakLong } from './voice';
+import { hush, speak, speakLong, type Reading } from './voice';
 
 const places: Record<Meeting['room'], () => string> = {
   cuartel: () => L('Cuartel de la Legión', 'Legion Quarters'),
@@ -87,13 +87,15 @@ export function AudienceStory({ meeting, target, onPromise, onReply, onReaction,
   const [silent, setSilent] = useState(false);
   const story = useRef<HTMLElement>(null);
   const alive = useRef(false);
+  const reading = useRef<Reading | undefined>(undefined);
   const dawn = meeting.id === DAWN_MEETING;
   const page = pages[index];
   const last = index === pages.length - 1;
   const narrate = () => {
     hush();
-    speakLong(`${page.body}\n${page.question}`, 'becquer');
-    setReady(!speaking());
+    const h = speakLong(`${page.body}\n${page.question}`, 'becquer');
+    reading.current = h;
+    setReady(h.state !== 'playing');
   };
   useEffect(() => {
     alive.current = true;
@@ -108,7 +110,7 @@ export function AudienceStory({ meeting, target, onPromise, onReply, onReaction,
   useEffect(() => {
     if (ready) return;
     const timer = setInterval(() => {
-      if (!speaking()) setReady(true);
+      if (!reading.current || reading.current.state !== 'playing') setReady(true);
     }, 120);
     return () => clearInterval(timer);
   }, [ready]);

@@ -22,11 +22,11 @@ function Slots({ onOpen, onClose }: { onOpen: () => void; onClose: () => void })
     else refresh();
   };
   return (
-    <div className="fixed inset-0 z-[140] flex items-center justify-center bg-black/80 p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-[140] flex items-center justify-center bg-black/80 p-4" onClick={() => !busy && onClose()}>
       <div className="w-full max-w-xl rounded-2xl border border-amber-700/50 bg-[#140A0B] p-5 text-slate-100 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="mb-3 flex items-center">
           <div className="font-display text-xl font-bold uppercase tracking-wider text-amber-300">{L('📂 Cruzadas guardadas', '📂 Saved Crusades')}</div>
-          <button onClick={onClose} className="ml-auto text-slate-400 hover:text-white">
+          <button disabled={busy} onClick={onClose} aria-label={L('Cerrar', 'Close')} title={busy ? L('Espera: se está abriendo la cruzada', 'Wait: the crusade is opening') : undefined} className="ml-auto text-slate-400 hover:text-white disabled:opacity-30">
             ✕
           </button>
         </div>
@@ -224,7 +224,7 @@ export default function Inicio({ onSkirmish, onCrusade, onTutorial, canResume, o
               <button disabled={busy} onClick={() => void start()} className="flex-1 rounded-lg bg-red-700 px-4 py-1.5 font-bold hover:bg-red-600 disabled:opacity-40">
                 {busy ? L('Forjando la galaxia…', 'Forging the galaxy…') : L('Empezar', 'Start')}
               </button>
-              <button onClick={() => setNaming(false)} className="rounded-lg border border-white/15 px-3 text-sm text-slate-300 hover:bg-white/10">
+              <button disabled={busy} onClick={() => setNaming(false)} title={busy ? L('Ya no se puede cancelar: la galaxia se está forjando', 'Can’t cancel now: the galaxy is being forged') : undefined} className="rounded-lg border border-white/15 px-3 text-sm text-slate-300 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-30">
                 {L('Cancelar', 'Cancel')}
               </button>
             </div>

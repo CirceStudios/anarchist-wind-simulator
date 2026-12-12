@@ -39,7 +39,7 @@ import { briefEntries, circeDossier, operationRoom, operationSystems, reviewable
 import VistaRapida from './VistaRapida';
 import Palacio, { ESTANCIAS, type Estancia } from './Palacio';
 import Prologo from './Prologo';
-import { anochecer, apunta, jornadaQueAcaba, marcaHablado } from './galaxia/cuento';
+import { anochecer, cuento, apunta, jornadaQueAcaba, marcaHablado } from './galaxia/cuento';
 import Intercom, { AudienceStory, MeetingScene, meetingName, meetingPlace } from './Intercom';
 import { convoyMeetings, DAWN_MEETING, meetingDoor, openingMeetings, pendingMeetings, promisedProbe, promiseProbe, updateMeeting, type Meeting } from './galaxia/intercom';
 import MesaAcuerdos from './MesaAcuerdos';
@@ -2589,6 +2589,30 @@ function FleetBomb({ g, f }: { g: GState; f: Fleet }) {
 }
 
 /** 📜 Primeros pasos: el tutorial jugable (fase H). */
+/** Elegir el destino sin puntero: la misma lista de sectores, con las mismas comprobaciones que el clic en el mapa. */
+function DestinoTeclado({ systems, onPick, onCancel }: { systems: { id: string; name: string }[]; onPick: (id: string) => void; onCancel: () => void }) {
+  const [id, setId] = useState('');
+  const sorted = [...systems].sort((a, b) => a.name.localeCompare(b.name));
+  return (
+    <form
+      role="group"
+      aria-label={L('Elegir destino con el teclado', 'Choose a destination with the keyboard')}
+      className="fixed bottom-3 left-1/2 z-[126] flex -translate-x-1/2 items-center gap-2 rounded-lg border border-amber-500/60 bg-black/90 px-3 py-2 text-[12px] shadow-xl"
+      onSubmit={(e) => (e.preventDefault(), id && onPick(id))}
+    >
+      <label className="text-amber-200" htmlFor="destino-teclado">{L('Destino', 'Destination')}</label>
+      <select id="destino-teclado" value={id} onChange={(e) => setId(e.target.value)} className="max-w-[40vw] rounded border border-white/20 bg-black px-2 py-1">
+        <option value="">{L('— elige un sector —', '— pick a sector —')}</option>
+        {sorted.map((s) => (
+          <option key={s.id} value={s.id}>{s.name}</option>
+        ))}
+      </select>
+      <button type="submit" disabled={!id} className="rounded bg-amber-700 px-2 py-1 font-bold disabled:opacity-40">{L('Ir', 'Go')}</button>
+      <button type="button" onClick={onCancel} className="rounded border border-white/20 px-2 py-1">{L('Cancelar', 'Cancel')}</button>
+    </form>
+  );
+}
+
 function PrimerosPasos({ g, onNotes }: { g: GState; onNotes: (n: string[]) => void }) {
   const [open, setOpen] = useState(true);
   const [, bump] = useState(0);
@@ -3773,10 +3797,14 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
   const [delib, setDelib] = useState<Delib | null>(null);
   const [won, setWon] = useState<ReturnType<typeof pol>['missions']>([]);
   useEffect(() => {
-    const g0 = gstate() as (GState & { tuto?: boolean }) | null;
+    const g0 = gstate() as (GState & { tuto?: boolean; prologoIni?: boolean; prologoFin?: boolean }) | null;
     if (!g0) return;
-    if (!g0.tuto && g0.turn <= 1) {
+    if (g0.tuto && g0.prologoIni && !g0.prologoFin && g0.turn <= 1 && !cuento(g0).prologo) {
+      setPrologo('nueva'); // el prólogo se interrumpió (recarga o cierre): se retoma; solo omitirlo o terminarlo lo da por visto
+      setPalacio(true);
+    } else if (!g0.tuto && g0.turn <= 1) {
       g0.tuto = true;
+      g0.prologoIni = true;
       saveG();
       localStorage.setItem(TOUR_KEY, '1');
       setPrologo('nueva'); // 📖 el cuento empieza con el desayuno y la Asamblea; después, el tutorial
@@ -3801,7 +3829,10 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
         return;
       }
       if (e.key !== 'Escape') return;
-      if (aim) setAim(null);
+      const encima = becquer || intel || empireo || gobierno || cogOpen || prologo;
+      if (trono && !encima) setTrono(false);
+      else if (cuartel && !encima) (setCuartel(false), setMeeting(null));
+      else if (aim) setAim(null);
       else if (menu) setMenu(null);
       else if (fleet) setFleet(null);
       else if (sys) setSys(null);
@@ -3809,7 +3840,14 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
     };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
-  }, [menu, sys, lane, side, aim, fleet, g, gal]);
+  }, [menu, sys, lane, side, aim, fleet, g, gal, trono, cuartel, becquer, intel, empireo, gobierno, cogOpen, prologo]);
+  // al cerrar la capa de arriba el foco vuelve al control que la abrió
+  const capaAbierta = trono || cuartel || becquer || intel || empireo || gobierno || cogOpen || !!prologo;
+  const foco = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (capaAbierta) foco.current = document.activeElement as HTMLElement | null;
+    else if (foco.current?.isConnected) foco.current.focus?.();
+  }, [capaAbierta]);
   const pick = (id: string) => {
     if (aim?.kind === 'puerta') {
       const err = warpJump(aim.id, id);
@@ -4087,7 +4125,8 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
           }
         />
       )}
-      {!operations && !turbo && !palacio && !sys && !fleet && !lane && <PrimerosPasos g={g} onNotes={(n) => setNotes(n)} />}
+      {aim && !palacio && !turbo && <DestinoTeclado systems={gal.systems} onPick={pick} onCancel={cancelSel} />}
+      {!operations && !palacio && !sys && !fleet && !lane && <PrimerosPasos g={g} onNotes={(n) => setNotes(n)} />}
       {informe && !turbo && !trono && !palacio && !prologo && <InformeSituacion g={g} onClose={() => setInforme(false)} />}
       {trato && <ComercioAliado fleetId={trato} onClose={() => setTrato(null)} />}
       <DecisionModals g={g} delib={delib} won={won} onWon={() => setWon([])} quiet={operations || turbo || informe || empireo || trono || palacio || !!prologo} onEmpireo={() => setEmpireo(true)} />
@@ -4110,12 +4149,12 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                 {L('Levantarse ✕', 'Rise ✕')}
               </button>
             </div>
-            <div className="relative grid min-h-0 flex-1 grid-cols-[minmax(300px,380px)_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] gap-5 p-5">
+            <div className="relative grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-y-auto p-3 sm:grid-cols-[minmax(300px,380px)_minmax(0,1fr)] sm:grid-rows-[minmax(0,1fr)] sm:gap-5 sm:overflow-visible sm:p-5">
               {/* 📊 la vista rápida: todo de un vistazo */}
-              <div className="min-h-0 overflow-y-auto pr-1">
-                <VistaRapida g={g} onSys={(id) => (setTrono(false), setFleet(null), setSys(id))} onFleet={(id) => (setTrono(false), setSys(null), setFleet(id))} />
+              <div className="min-h-0 max-h-[45vh] overflow-y-auto pr-1 sm:max-h-none">
+                <VistaRapida g={g} onSys={(id) => (setTrono(false), setPalacio(false), setFleet(null), setSys(id))} onFleet={(id) => (setTrono(false), setPalacio(false), setSys(null), setFleet(id))} />
               </div>
-              <div className="min-h-0 overflow-hidden">
+              <div className="min-h-[26rem] overflow-hidden sm:min-h-0">
                 <CirceChat big onOperations={openOperations} onDelegation={(fac) => (setTrono(false), setDelegation(fac), setComms(true))} />
               </div>
             </div>
@@ -4172,13 +4211,13 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
         }}
       />
       {comms && <ComunicadorPanel g={g} initialFac={delegation} onClose={() => (setComms(false), setDelegation(undefined))} onNotes={(n) => setNotes(n)} />}
-      {guerra && <GuerraPanel g={g} onClose={() => setGuerra(false)} onSys={(id) => (setFleet(null), setSys(id))} onFleet={(id) => (setGuerra(false), setSys(null), setFleet(id))} />}
-      {gobierno && <GobiernoPanel g={g} onClose={() => setGobierno(false)} onSys={(id) => (setFleet(null), setSys(id))} />}
+      {guerra && <GuerraPanel g={g} onClose={() => setGuerra(false)} onSys={(id) => (setPalacio(false), setFleet(null), setSys(id))} onFleet={(id) => (setGuerra(false), setPalacio(false), setSys(null), setFleet(id))} />}
+      {gobierno && <GobiernoPanel g={g} onClose={() => setGobierno(false)} onSys={(id) => (setPalacio(false), setFleet(null), setSys(id))} />}
       {becquer && <BecquerPanel g={g} tab0={sala0} pick0={pick0} onClose={() => (setBecquer(false), setSala0('charla'), setPick0(undefined))} onNotes={(n) => setNotes((x) => [...x, ...n])} />}
-      {intel && <InteligenciaPanel g={g} onClose={() => setIntel(false)} onSys={(id) => (setIntel(false), setFleet(null), setSys(id))} />}
+      {intel && <InteligenciaPanel g={g} onClose={() => setIntel(false)} onSys={(id) => (setIntel(false), setPalacio(false), setFleet(null), setSys(id))} />}
       {empireo && <EmpireoPanel g={g} focus={techFocus} onClose={() => (setEmpireo(false), setTechFocus(undefined))} onNotes={(n) => setNotes(n)} />}
       {intro && <IntroCruzada onDone={() => (setIntro(false), sfx.sceneMusic('entropy'))} />}
-      {prologo && !intro && <Prologo onDone={() => (setPalacio(true), setPrologo(null))} />}
+      {prologo && !intro && <Prologo onDone={() => ((g as GState & { prologoFin?: boolean }).prologoFin = true, saveG(), setPalacio(true), setPrologo(null))} />}
       {/* 🏰 el palacio: se empieza aquí; el mapa es la mesa de mando */}
       {palacio && !turbo && (
         <Palacio
@@ -4186,6 +4225,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
           noche={notes}
           intercom={!prologo && !intro && intercom}
           meetings={!prologo && !intro ? meetings : []}
+          cubierto={trono || cuartel || becquer || intel || empireo || gobierno || cogOpen || !!prologo || intro}
           onTutorial={!prologo && g.turn === 1 ? () => (setPalacio(false), setTurbo(true)) : undefined}
           onPrologo={() => setPrologo('recuerdo')}
           onMesa={() => setPalacio(false)}
@@ -4268,7 +4308,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
       {prep && fleetById(g, prep.fleet) && (
         <BattlePrep g={g} kind={prep.kind} f={fleetById(g, prep.fleet)!} patrol={prep.patrol} onClose={() => setPrep(null)} onLaunch={onLaunch} onNotes={(n) => setNotes(n)} />
       )}
-      <div className="fixed inset-0 z-[120] flex flex-col bg-[#0A0405] text-slate-100">
+      <div inert={palacio || !!prologo || intro} className="fixed inset-0 z-[120] flex flex-col bg-[#0A0405] text-slate-100">
         <div className="relative z-20 flex min-h-11 shrink-0 flex-wrap items-center gap-x-1 gap-y-0.5 border-b border-white/10 bg-[#140A0B] px-2 py-1">
           <div className="mr-2 max-w-[220px] truncate font-display text-sm font-bold uppercase tracking-widest text-red-400" title={temple().name ?? ''}>
             🌌 {temple().name ?? L('Cruzada', 'Crusade')} <span className="ml-1 text-slate-400">T{g.turn}</span>
