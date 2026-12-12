@@ -26,6 +26,7 @@ import {
   onTemple,
   pendingBoons,
   pushChat,
+  revisaRetos,
   RIVAL,
   temple,
   TempleMsg,
@@ -165,6 +166,8 @@ export default function Templo({ onClose, hito, onGreeted }: { onClose: () => vo
     spoken.current.add(i);
     speakMsg(m, m.who);
   }, [ink.cursor, chat, first]);
+  // ⚔ al entrar, los retos pendientes se juzgan con lo que ha pasado en la Cruzada (una vez por turno)
+  useEffect(() => void revisaRetos(), []);
   useEffect(() => void bottom.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }), [ink.cursor, chat.length]);
 
   const pending = first !== null && ink.cursor < chat.length;
@@ -352,12 +355,15 @@ export default function Templo({ onClose, hito, onGreeted }: { onClose: () => vo
                   <div className="mb-1 font-display text-xs font-bold uppercase tracking-wider text-red-300">{L('Retos de los dioses', 'Challenges of the gods')}</div>
                   <ul className="space-y-1 text-[12px]">
                     {[...(temple().retos ?? [])]
+                      .filter((r) => r.estado !== 'anulado')
                       .reverse()
                       .slice(0, 6)
                       .map((r, i) => (
                         <li key={i}>
-                          <span style={{ color: GOD_INFO[r.dios].color }}>{GOD_INFO[r.dios].sign}</span> {r.reto}
+                          <span style={{ color: GOD_INFO[r.dios].color }}>{GOD_INFO[r.dios].sign}</span> <span className={r.estado === 'cumplido' ? 'text-emerald-300' : r.estado === 'fallido' ? 'text-red-400 line-through' : ''}>{r.reto}</span>
                           {r.turno ? <span className="text-[10px] text-slate-500"> · {L('turno', 'turn')} {r.turno}</span> : null}
+                          {r.estado === 'cumplido' && <div className="text-[11px] font-bold text-emerald-300">✔ {L('Cumplido', 'Done')}{r.por ? ` · ${r.por}` : ''}</div>}
+                          {r.estado === 'fallido' && <div className="text-[11px] font-bold text-red-400">✘ {L('Fallido', 'Failed')}{r.por ? ` · ${r.por}` : ''}</div>}
                         </li>
                       ))}
                   </ul>

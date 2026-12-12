@@ -35,6 +35,10 @@ y se tacha (`[x]`) con el commit que lo cierra. Lo más urgente, arriba.
   las compone DeepSeek cada vez con lo que pasó, un lugar y un momento nuevos y las preguntas ya hechas prohibidas; si repite
   alguna, el código la cambia por otra que el Rey no haya oído. Escenas de las salas, anochecer, charlas con la Dama y con Circe
   y peticiones de audiencia ven lo ya dicho (`galaxia/hilo.ts`); el tema «madre» ya no se fuerza en cada escena.
+- [x] **Retos de los dioses que se cumplen de verdad (Claude, 2026-12-12).** Al entrar en el Templo (una vez por turno)
+  DeepSeek juzga los retos pendientes con el registro, los sistemas del Rey y los renombrados al liberarlos: cumplido +4 de
+  favor, fallido −2, anulado si nació caducado. Un reto pendiente por dios (los repetidos se funden). Botón «🤝 Pedir crédito
+  al pueblo» en la cabecera de la Asamblea.
 - [x] **Victorias navales a mitad de jornada cuentan (Claude, 2026-12-12).** Solo contaban las resueltas al acabar la jornada;
   ahora `navalResult` (politica.ts) las apunta al resolverse, y el registro sirve de red para «Guerra al tirano». El crédito del
   pueblo también sale en el registro del palacio (pestaña de sindicatos).

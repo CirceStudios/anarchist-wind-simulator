@@ -33,6 +33,7 @@ export default function AsambleaViva({ g, onClose, onRegistro, meeting, answer }
   const [txt, setTxt] = useState('');
   const [busy, setBusy] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [credito, setCredito] = useState(false); // 🤝 el formulario del crédito, arriba del todo
   const [, bump] = useState(0);
   const end = useRef<HTMLDivElement>(null);
   const vivo = useRef(true);
@@ -121,6 +122,9 @@ export default function AsambleaViva({ g, onClose, onRegistro, meeting, answer }
           </div>
           <div className="mt-0.5 text-right text-[11px] italic text-slate-400">{voz}</div>
         </div>
+        <button onClick={() => setCredito((v) => !v)} className={`rounded-lg border px-3 py-2 text-[13px] font-bold ${credito ? 'border-amber-500 bg-amber-900/40 text-amber-100' : 'border-amber-700 text-amber-200 hover:bg-amber-950/60'}`} title={L('Diezmos voluntarios: los sindicatos te prestan un recurso y lo devuelves poco a poco de tu superávit', 'Voluntary tithes: the unions lend you a resource and you repay it bit by bit from your surplus')}>
+          🤝 {L('Pedir crédito al pueblo', 'Ask the people for credit')}
+        </button>
         <button onClick={onRegistro} className="rounded-lg border border-red-800 px-3 py-2 text-[13px] text-red-200 hover:bg-red-950/60" title={L('Presupuesto, gobernadores, pactos, exigencias y órdenes escritas', 'Budget, governors, pacts, demands and written orders')}>
           📜 {L('Registro de gobierno', 'Government ledger')}
         </button>
@@ -132,6 +136,7 @@ export default function AsambleaViva({ g, onClose, onRegistro, meeting, answer }
         {/* lo que hay sobre la mesa */}
         <aside className="w-[min(340px,38%)] shrink-0 space-y-3 overflow-y-auto">
           {meeting && <MeetingScene meeting={meeting} showText={false} />}
+          {credito && <CreditosPueblo g={g} onChange={() => bump((v) => v + 1)} />}
           <div className="rounded-xl border border-red-900/60 bg-black/75 p-3">
             <div className="mb-1 font-display text-[13px] font-bold uppercase tracking-widest text-red-300">⛓ {L('Exigencias de los sindicatos', 'Union demands')}</div>
             {p.synd.length === 0 && <div className="text-[13px] text-slate-500">{L('Hoy nadie exige nada. Hoy.', 'Nobody demands anything today. Today.')}</div>}
@@ -179,7 +184,7 @@ export default function AsambleaViva({ g, onClose, onRegistro, meeting, answer }
               </button>
             )}
           </div>
-          <CreditosPueblo g={g} onChange={() => bump((v) => v + 1)} />
+          {!credito && <CreditosPueblo g={g} onChange={() => bump((v) => v + 1)} />}
           <div className="rounded-xl border border-red-900/60 bg-black/75 p-3">
             <div className="mb-1 font-display text-[13px] font-bold uppercase tracking-widest text-red-300">🏫 {L('Ciudadanos ilustres', 'Illustrious citizens')}</div>
             {ilustres.length === 0 && (
