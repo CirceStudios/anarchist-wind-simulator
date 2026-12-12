@@ -26,7 +26,7 @@ const Cruzada = lazy(() => import('./Cruzada'));
 import Inicio from './Inicio';
 import { briefing, pendingCfg, resolveBattle } from './galaxia/batallas';
 import { boonLabel, consumeBoons, flushTemple, GOD_INFO, GODS, judge, loadTemple, onTemple, temple, Verdict } from './templo';
-import { vetsForBattle } from './veteranos';
+import { fxName, legion, markLabel, rankOf, RANKS, vetsForBattle } from './veteranos';
 import type { BattleMemory } from './cogitatorAI';
 import { hush, setVoiceEnabled, speak, speaking, useVoice } from './voice';
 import { decide, forgetBrain, getPersona, learn, loadBrain, pickDeploy, pickDetachments, pickReserves, STYLES, AiStyle } from './enemyBrain';
@@ -1702,6 +1702,8 @@ function UnitPanel({ g, id, actions, onAction }: { g: Game; id: string; actions:
     g.marked === id && L('marcada por Spirit Thief', 'marked by Spirit Thief'),
   ].filter(Boolean);
   const attached = Object.values(g.units).filter((m) => m.attachedTo === id && m.alive > 0);
+  const vet = mine && g.cfg.crusade ? legion()[id] : undefined; // veteranía: solo en la Cruzada
+  const vetKeys = vet ? (g.cfg.vets?.[id] ?? []) : [];
   return (
     <div data-tour="unit-panel" className={`tb-card rounded-xl border p-3 ${mine ? 'border-red-500/40 bg-red-950/30' : 'border-blue-500/40 bg-blue-950/30'}`}>
       <div className="flex gap-3">
@@ -1721,6 +1723,12 @@ function UnitPanel({ g, id, actions, onAction }: { g: Game; id: string; actions:
             </div>
           )}
           {flags.length > 0 && <div className="mt-1 text-[11px] text-amber-300">{flags.join(' · ')}</div>}
+          {vet && (
+            <div data-vet-line className="mt-1 text-[11px] text-fuchsia-200">
+              🎖 {RANKS[rankOf(vet.xp)]} · {markLabel(vet.mark)} · {vet.xp} XP
+              {vetKeys.length > 0 ? ` · ${vetKeys.map(fxName).join(', ')}` : ''}
+            </div>
+          )}
         </div>
       </div>
       <Datasheet g={g} id={id} />
