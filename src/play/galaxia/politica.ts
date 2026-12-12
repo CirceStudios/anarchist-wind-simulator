@@ -133,6 +133,9 @@ export interface Demand {
   reward: number; // mano de obra gratis
   prorrogada?: boolean; // ya le dieron más plazo una vez
   negociada?: boolean; // ya se cambió por oro una vez
+  promesa?: number; // jornada en que el Rey se lo prometió al pueblo: cumplir da más Respeto y fallar quita más
+  vencida?: number; // promesa cuyo plazo pasó: jornada en que venció (hay gracia para cumplir a destiempo)
+  revuelta?: number; // promesa rota: jornada en que empezaron las revueltas
 }
 export interface Mission {
   id: string;
@@ -155,6 +158,7 @@ export interface AssemblyLine {
 export interface PolState {
   respect: number;
   gov: Record<string, Gov>;
+  memoria?: { turn: number; t: string; como: 'cumplida' | 'tarde' | 'rota' }[]; // 🤝 lo que el pueblo recuerda de las promesas del Rey
   budget: Record<BudgetKey, number>;
   synd: Demand[];
   missions: Mission[];
@@ -446,7 +450,19 @@ function fulfil(g: GState, d: Demand, notes: string[]) {
   eco(g).labor += d.reward;
   p.arsenal = Math.min(5, p.arsenal + 1);
   g.res.armas = (g.res.armas ?? 0) + 1000;
-  p.respect = Math.min(100, p.respect + 2);
+  const tarde = d.vencida !== undefined;
+  p.respect = Math.min(100, p.respect + 2 + (d.promesa !== undefined && !tarde ? PROMISE_KEPT : 0));
+  if (d.promesa !== undefined) {
+    const como = d.revuelta !== undefined ? 'tarde' : tarde ? 'tarde' : 'cumplida';
+    recuerda(p, g, `${d.synd}: ${d.text}`, como);
+    notes.push(
+      d.revuelta !== undefined
+        ? L(`🤝 Por fin cumples lo prometido a ${d.synd}: las revueltas se apagan y la huelga termina. Te perdonan, aunque no del todo.`, `🤝 You finally keep your promise to ${d.synd}: the riots die down and the strike ends. They forgive you, though not entirely.`)
+        : tarde
+          ? L(`🤝 Cumples a destiempo lo prometido a ${d.synd}: refunfuñan, pero te perdonan (+2 de Respeto).`, `🤝 You keep your promise to ${d.synd} late: they grumble, but forgive you (+2 Respect).`)
+          : L(`🤝 Cumpliste tu promesa al pueblo a tiempo: lo recordarán (+${2 + PROMISE_KEPT} de Respeto en total).`, `🤝 You kept your promise to the people on time: they will remember (+${2 + PROMISE_KEPT} Respect in all).`),
+    );
+  }
   const loc = getLang() === 'en' ? 'en-US' : 'es-ES';
   const t = L(
     `⛓ ${d.synd} cumple su palabra: +${d.reward.toLocaleString(loc)} de mano de obra libre y armas mejores (arsenal ${p.arsenal}).`,
@@ -456,6 +472,27 @@ function fulfil(g: GState, d: Demand, notes: string[]) {
   log(g, 'sistema', t);
 }
 
+export const PROMISE_KEPT = 3;
+export const PROMISE_GRACE = 6; // jornadas para cumplir a destiempo y que te perdonen
+export const REVUELTA_MAX = 10; // jornadas de revueltas antes de que se cansen (no lo olvidan)
+const recuerda = (p: PolState, g: GState, t: string, como: 'cumplida' | 'tarde' | 'rota') => (p.memoria = [...(p.memoria ?? []), { turn: g.turn, t: t.slice(0, 160), como }].slice(-12));
+/** ✊ Huelga por promesas rotas: −15 % de producción mientras dure alguna revuelta. */
+export const huelgaPct = (g: GState) => (pol(g).synd.some((d) => d.revuelta !== undefined) ? 0.15 : 0);
+export const PROMISE_BROKEN = 4;
+/** El Rey se compromete ante el pueblo a cumplir una exigencia: +1 de Respeto ya; cumplirla da +3 más y fallarla, −4 más. */
+export function promiseDemand(id: string): string | null {
+  const g = gstate();
+  if (!g) return L('No hay cruzada.', 'No active crusade.');
+  const p = pol(g);
+  const d = p.synd.find((x) => x.id === id);
+  if (!d) return L('Esa exigencia ya no está.', 'That demand is gone.');
+  if (d.promesa !== undefined) return L('Ya se lo prometiste.', 'You already promised it.');
+  d.promesa = g.turn;
+  p.respect = Math.min(100, p.respect + 1);
+  log(g, 'sistema', L(`🤝 El Rey promete al pueblo: «${d.text.replace(/^Exige que /, '').replace(/\.$/, '')}» antes de la jornada ${d.until}.`, `🤝 The King promises the people: "${d.text.replace(/\.$/, '')}" by day ${d.until}.`));
+  save();
+  return null;
+}
 /** Darla por perdida: el sindicato rompe contigo ya, igual que si venciera el plazo (−2 de Respeto). */
 export function rejectDemand(id: string): string | null {
   const g = gstate();
@@ -464,8 +501,11 @@ export function rejectDemand(id: string): string | null {
   const d = p.synd.find((x) => x.id === id);
   if (!d) return L('Esa exigencia ya no está.', 'That demand is gone.');
   p.synd = p.synd.filter((x) => x !== d);
-  p.respect = Math.max(0, p.respect - 2);
-  log(g, 'sistema', L(`⛓ Das por perdida la exigencia de ${d.synd}: rompen contigo (−2 de Respeto).`, `⛓ You give up on ${d.synd}'s demand: they break with you (−2 Respect).`));
+  const extra = d.promesa !== undefined ? PROMISE_BROKEN : 0;
+  p.respect = Math.max(0, p.respect - 2 - extra);
+  log(g, 'sistema', extra
+    ? L(`⛓ Das por perdida la exigencia de ${d.synd} que habías prometido al pueblo: −${2 + extra} de Respeto.`, `⛓ You give up on ${d.synd}'s demand you had promised the people: −${2 + extra} Respect.`)
+    : L(`⛓ Das por perdida la exigencia de ${d.synd}: rompen contigo (−2 de Respeto).`, `⛓ You give up on ${d.synd}'s demand: they break with you (−2 Respect).`));
   save();
   return null;
 }
@@ -856,10 +896,34 @@ export function politicsTurn(g: GState, turnNotes: string[]): string[] {
             ? p.prev.lastWin > (d.base ?? -99)
             : false;
     if (done) fulfil(g, d, notes);
-    else if (g.turn > d.until) {
+    else if (d.promesa !== undefined && g.turn > d.until) {
+      // 🤝 promesas al pueblo: vencer no es el final. Hay gracia para cumplir tarde; después, revueltas.
+      if (d.vencida === undefined) {
+        d.vencida = g.turn;
+        p.respect = Math.max(0, p.respect - 2);
+        notes.push(L(`🤝 Venció el plazo de lo que prometiste a ${d.synd} (−2 de Respeto). El pueblo aún espera: tienes ${PROMISE_GRACE} jornadas para cumplir y que te perdonen.`, `🤝 The deadline you promised ${d.synd} has passed (−2 Respect). The people still wait: you have ${PROMISE_GRACE} days to deliver and be forgiven.`));
+      } else if (d.revuelta === undefined && g.turn - d.vencida >= PROMISE_GRACE) {
+        d.revuelta = g.turn;
+        p.respect = Math.max(0, p.respect - PROMISE_BROKEN);
+        recuerda(p, g, `${d.synd}: ${d.text}`, 'rota');
+        notes.push(L(`🔥 Promesa rota: ${d.synd} se echa a la calle. Revueltas y huelga en los talleres (−15 % de producción) y tus gobernadores pierden lealtad cada jornada hasta que cumplas (−${PROMISE_BROKEN} de Respeto).`, `🔥 Promise broken: ${d.synd} takes to the streets. Riots and a workshop strike (−15% production), and your governors lose loyalty every day until you deliver (−${PROMISE_BROKEN} Respect).`));
+      } else if (d.revuelta !== undefined) {
+        for (const gv of Object.values(p.gov)) gv.loyalty = Math.max(0, gv.loyalty - 3);
+        p.respect = Math.max(0, p.respect - 1);
+        if (g.turn - d.revuelta >= REVUELTA_MAX) {
+          p.synd = p.synd.filter((x) => x !== d);
+          notes.push(L(`🔥 Las revueltas de ${d.synd} se apagan de puro cansancio. Nadie olvida la promesa rota.`, `🔥 ${d.synd}'s riots burn out from sheer exhaustion. No one forgets the broken promise.`));
+        } else notes.push(L(`🔥 Siguen las revueltas de ${d.synd}: −3 de lealtad en tus sectores y −1 de Respeto. Cumple y se acaban.`, `🔥 ${d.synd}'s riots go on: −3 loyalty in your sectors and −1 Respect. Deliver and they end.`));
+      }
+    } else if (g.turn > d.until) {
       p.synd = p.synd.filter((x) => x !== d);
-      p.respect = Math.max(0, p.respect - 2);
-      notes.push(L(`⛓ ${d.synd} rompe contigo: no cumpliste su exigencia (−2 de Respeto).`, `⛓ ${d.synd} breaks with you: you failed their demand (−2 Respect).`));
+      const extra = d.promesa !== undefined ? PROMISE_BROKEN : 0;
+      p.respect = Math.max(0, p.respect - 2 - extra);
+      notes.push(
+        extra
+          ? L(`⛓ ${d.synd} rompe contigo, y el pueblo no olvida: prometiste cumplir y no lo hiciste (−${2 + extra} de Respeto).`, `⛓ ${d.synd} breaks with you, and the people do not forget: you promised and failed (−${2 + extra} Respect).`)
+          : L(`⛓ ${d.synd} rompe contigo: no cumpliste su exigencia (−2 de Respeto).`, `⛓ ${d.synd} breaks with you: you failed their demand (−2 Respect).`),
+      );
     }
   }
   if (g.turn >= 6 && g.turn % 8 === 6 && p.synd.length < 2) {
