@@ -19,6 +19,7 @@ import { allyConvoyStep } from './comercio';
 import { atPeace, docsOf, fortBonus, laneEase, swarmMult } from './diplomacia';
 import { emp, alarmCut, alarmMult, cargoMult, foeLevel, navalBonus, shipCostMult, speedMult, threatDecay } from './empireo';
 import { lessMult, lockReason, unlocked } from './tecnologia';
+import { capturaTrasVictoria } from './coliseo';
 import { bagText, canPay, canPayAt, FAC_NAME, galaxy, GRES, lackAt, payAt, stockOf, log, ownerOf, pay, refreshFog, save, type GRes, type GState, gstate, GRES_INFO } from './estado';
 import { eatsOf, eco, hasColony, network, ordersAt, putAt, roadsFor, spareOf, wantOf } from './economia';
 /** Amenaza máxima de una ruta por la que un convoy zarpa sin escolta. */
@@ -1698,6 +1699,9 @@ function finishNaval(g: GState, f: Fleet, rec: NavalRecord, sim: ReturnType<type
       ),
     );
   else if (result.troopsLost) out.push(L(`⚔ Caen ${result.troopsLost} escuadras.`, `⚔ ${result.troopsLost} squads fall.`));
+  // ⛓ de los pecios imperiales a veces sale un alto cargo: para el Coliseo
+  const cap = result.winner === 'P' ? capturaTrasVictoria(g, fac, rec.where) : null;
+  if (cap) out.push(cap);
   if (result.jumpedP) out.push(L(`🌀 ${result.jumpedP} nave${result.jumpedP > 1 ? 's' : ''} dañada${result.jumpedP > 1 ? 's' : ''} se salva${result.jumpedP > 1 ? 'n' : ''} saltando al hiperespacio.`, `🌀 ${result.jumpedP} damaged ship${result.jumpedP > 1 ? 's' : ''} escape${result.jumpedP > 1 ? '' : 's'} by jumping to warp.`));
   if (after > before)
     out.push(

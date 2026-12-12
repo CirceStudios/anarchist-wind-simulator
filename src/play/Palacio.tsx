@@ -2,6 +2,7 @@
 // las estancias y parlamenta con los personajes; cuando ha decidido, baja a la mesa de mando (el mapa galáctico).
 // Cada estancia busca su ilustración en public/estancias/<clave>.jpg; si aún no hay, se ve su emoji y «📷».
 import { banquetePendiente } from './galaxia/llama';
+import { col } from './galaxia/coliseo';
 import Ilustracion from './Ilustracion';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { L, useLang } from '../i18n';
@@ -13,12 +14,12 @@ import { audience } from './galaxia/hitos';
 import { meetingName } from './Intercom';
 import { meetingDoor, type Meeting } from './galaxia/intercom';
 import { QUIENES, type Quien } from './alma/red';
-import { nombreDe } from './galaxia/becquer';
+import { nombreDe, VISITA_EST } from './galaxia/becquer';
 import { alcanzable, amanecer, caraDe, cuento, despedir, enCamino, enPalacio, ganas, invitadoHoy, invitar, notaTexto, parlamentado, presentes, type Invitacion } from './galaxia/cuento';
 import { hush, speak, speakScene, type VoiceRole } from './voice';
 import { circeDossier, operationRoom, reviewableOperation } from './galaxia/operacionesCirce';
 
-export type Estancia = 'asamblea' | 'trono' | 'cuartel' | 'gabinete' | 'biblioteca' | 'comedor' | 'jardin' | 'aposentos' | 'duelos' | 'embajadas' | 'templo' | 'inteligencia';
+export type Estancia = 'asamblea' | 'trono' | 'cuartel' | 'gabinete' | 'biblioteca' | 'comedor' | 'jardin' | 'aposentos' | 'duelos' | 'embajadas' | 'templo' | 'inteligencia' | 'coliseo';
 
 interface Info {
   k: Estancia;
@@ -43,6 +44,7 @@ export const ESTANCIAS: Info[] = [
   { k: 'jardin', sign: '🌿', name: () => L('Jardín del Reino', 'Garden of the Realm'), who: () => L('Un paseo con quien quieras', 'A walk with whoever you like'), caras: [], alt: `${import.meta.env.BASE_URL}estancias/jardin-vacio.jpg` },
   { k: 'aposentos', sign: '🕯', name: () => L('Aposentos', 'Chambers'), who: () => L('De noche, con quien quieras', 'At night, with whoever you like'), caras: [] },
   { k: 'duelos', sign: '⚔', name: () => L('Sala de duelos', 'Dueling Hall'), who: () => L('Bátete con quien quieras', 'Fight whoever you like'), caras: [] },
+  { k: 'coliseo', sign: '🏟', name: () => L('Coliseo', 'Colosseum'), who: () => L('Gladiadores y el Día de la Piña, con quien quieras en el palco', 'Gladiators and Pineapple Day, with whoever you like in the box'), caras: [] },
 ];
 
 /** Avisos de cada estancia: quién te espera. */
@@ -55,6 +57,7 @@ function avisos(g: GState, meetings: Meeting[]): Partial<Record<Estancia, string
   if (abiertas || p.assembly.last?.pending) a.asamblea = L(`${abiertas} exigencia${abiertas === 1 ? '' : 's'}`, `${abiertas} demand${abiertas === 1 ? '' : 's'}`);
   if (calls) a.embajadas = L(`${calls} propuesta${calls === 1 ? '' : 's'}`, `${calls} offer${calls === 1 ? '' : 's'}`);
   if (aud) a.templo = L('Los dioses te llaman', 'The gods summon you');
+  if (col(g).cautivos.length) a.coliseo = L(`⛓ ${col(g).cautivos.length} cautivo${col(g).cautivos.length > 1 ? 's' : ''} esperan`, `⛓ ${col(g).cautivos.length} captive${col(g).cautivos.length > 1 ? 's' : ''} waiting`);
   if (banquetePendiente(g)) a.comedor = L('🍷 Vhorska aceptó tu invitación', '🍷 Vhorska accepted your invitation');
   const doors = [...new Set(meetings.map(meetingDoor))];
   for (const door of doors) {
@@ -206,6 +209,7 @@ export default function Palacio({
   onGo,
   onSala,
   onMesa,
+  onVisita,
   onPrologo,
   onTutorial,
   intercom,
@@ -217,6 +221,7 @@ export default function Palacio({
   onGo: (k: Estancia) => void;
   onSala: (k: SalaK, q: Quien) => void;
   onMesa: () => void;
+  onVisita?: (k: Estancia) => void; // 🚶 enseñar una estancia a los invitados
   cubierto?: boolean; // otra capa está encima: sus controles no reciben foco
   onPrologo: () => void;
   onTutorial?: () => void;
@@ -402,7 +407,19 @@ export default function Palacio({
           )}
           <div className="mx-auto grid max-w-[1500px] grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
             {ESTANCIAS.map((e) => (
-              <Tarjeta key={e.k} e={e} aviso={av[e.k]} cerrada={e.k === 'templo' ? templo : undefined} onGo={() => onGo(e.k)} />
+              <div key={e.k} className="relative">
+                <Tarjeta e={e} aviso={av[e.k]} cerrada={e.k === 'templo' ? templo : undefined} onGo={() => onGo(e.k)} />
+                {/* 🚶 enseñar la estancia a los huéspedes de la corte */}
+                {onVisita && VISITA_EST[e.k] && presentes(g).length > 0 && (
+                  <button
+                    onClick={() => onVisita(e.k)}
+                    title={L(`Enseñar ${e.name()} a tus invitados (${presentes(g).map((h) => nombreDe(g, h.q)).join(', ')})`, `Show ${e.name()} to your guests (${presentes(g).map((h) => nombreDe(g, h.q)).join(', ')})`)}
+                    className="absolute left-2 top-2 rounded-full border border-red-500/60 bg-black/75 px-2 py-0.5 text-[11px] text-red-100 hover:bg-red-900/70"
+                  >
+                    🚶 {L('Enseñar', 'Show')}
+                  </button>
+                )}
+              </div>
             ))}
           </div>
         </div>

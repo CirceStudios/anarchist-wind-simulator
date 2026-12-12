@@ -1,6 +1,7 @@
 // 🌌 La Gran Cruzada: el mapa galáctico (zoom y desplazamiento, niebla de guerra, rutas con su nivel de alarma) y,
 // al pulsar un sistema, su mapa táctico orbital con la estrella, planetas, cinturones, estaciones y anomalías.
 import ConDama from './ConDama';
+import ColiseoPanel from './ColiseoPanel';
 import { buyColonyShip, COLONIA_PIRATA, colonyShipBlock, buyOutCompania, buyOutCost, COMPANIA, companiaBlock, companiaCost, hireCompania, MAX_RENTED, renewCompania, rentedNow, type CompaniaKind } from './galaxia/mercenarios';
 import { ALLY_KIND, allyFleets, allyFleetsAt, allyNext, banquetePendiente, llamaCouncil, llamaName } from './galaxia/llama';
 import { L, useLang } from '../i18n';
@@ -2968,8 +2969,10 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
   const [meeting, setMeeting] = useState<Meeting | null>(null);
   const [storyOpen, setStoryOpen] = useState(false);
   const [audienceAnswer, setAudienceAnswer] = useState<string>();
-  const [sala0, setSala0] = useState<'charla' | 'banquete' | 'jardin' | 'aposentos' | 'duelo'>('charla');
-  const [pick0, setPick0] = useState<Quien | undefined>(); // 🛎 el huésped que el Rey lleva a la sala
+  const [sala0, setSala0] = useState<'charla' | 'banquete' | 'jardin' | 'aposentos' | 'duelo' | 'visita'>('charla');
+  const [pick0, setPick0] = useState<Quien | undefined>();
+  const [coliseo, setColiseo] = useState(false); // 🏟 el Coliseo de las Comunas
+  const [est0, setEst0] = useState<string | undefined>(); // 🚶 la estancia que se enseña a los invitados // 🛎 el huésped que el Rey lleva a la sala
   const [guerra, setGuerra] = useState(false);
   const [intel, setIntel] = useState(false);
   useEffect(() => {
@@ -3451,7 +3454,8 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
       {comms && <ComunicadorPanel g={g} initialFac={delegation} onClose={() => (setComms(false), setDelegation(undefined))} onNotes={(n) => setNotes(n)} />}
       {guerra && <GuerraPanel g={g} onClose={() => setGuerra(false)} onSys={(id) => (setPalacio(false), setFleet(null), setSys(id))} onFleet={(id) => (setGuerra(false), setPalacio(false), setSys(null), setFleet(id))} />}
       {gobierno && <GobiernoPanel g={g} onClose={() => setGobierno(false)} onSys={(id) => (setPalacio(false), setFleet(null), setSys(id))} />}
-      {becquer && <BecquerPanel g={g} tab0={sala0} pick0={pick0} onClose={() => (setBecquer(false), setSala0('charla'), setPick0(undefined))} onNotes={(n) => setNotes((x) => [...x, ...n])} />}
+      {coliseo && <ColiseoPanel g={g} onClose={() => setColiseo(false)} onNotes={(n) => setNotes((x) => [...x, ...n])} />}
+      {becquer && <BecquerPanel g={g} tab0={sala0} pick0={pick0} est0={est0} onClose={() => (setBecquer(false), setSala0('charla'), setPick0(undefined), setEst0(undefined))} onNotes={(n) => setNotes((x) => [...x, ...n])} />}
       {intel && <InteligenciaPanel g={g} onClose={() => setIntel(false)} onSys={(id) => (setIntel(false), setPalacio(false), setFleet(null), setSys(id))} />}
       {empireo && <EmpireoPanel g={g} focus={techFocus} onClose={() => (setEmpireo(false), setTechFocus(undefined))} onNotes={(n) => setNotes(n)} />}
       {intro && <IntroCruzada onDone={() => (setIntro(false), sfx.sceneMusic('entropy'))} />}
@@ -3467,6 +3471,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
           onTutorial={!prologo && g.turn === 1 ? () => (setPalacio(false), setTurbo(true)) : undefined}
           onPrologo={() => setPrologo('recuerdo')}
           onMesa={() => setPalacio(false)}
+          onVisita={(k) => (setSala0('visita'), setEst0(k), setPick0(undefined), setBecquer(true))}
           onSala={(k, q) => {
             marcaHablado(g, L('el palacio, con un huésped', 'the palace, with a guest'));
             setPick0(q);
@@ -3487,6 +3492,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
             else if (k === 'jardin') (setSala0('jardin'), setBecquer(true));
             else if (k === 'aposentos') (setSala0('aposentos'), setBecquer(true));
             else if (k === 'duelos') (setSala0('duelo'), setBecquer(true));
+            else if (k === 'coliseo') setColiseo(true);
             else if (k === 'embajadas') setComms(true);
             else if (k === 'inteligencia') setIntel(true);
             else if (k === 'templo') setTemplo(true);

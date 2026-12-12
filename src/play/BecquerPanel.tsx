@@ -22,6 +22,7 @@ import {
   type Presencia,
   rimaDeEscena,
   SALA_INFO,
+  VISITA_EST,
   talkBecquer,
   type Escena,
   type Obra,
@@ -60,7 +61,7 @@ const Pluma = ({ text, live }: { text: string; live?: boolean }) => (
   </div>
 );
 
-export default function BecquerPanel({ g, onClose, onNotes, tab0 = 'charla', pick0 }: { g: GState; onClose: () => void; onNotes: (n: string[]) => void; tab0?: Tab; pick0?: Quien }) {
+export default function BecquerPanel({ g, onClose, onNotes, tab0 = 'charla', pick0, est0 }: { g: GState; onClose: () => void; onNotes: (n: string[]) => void; tab0?: Tab; pick0?: Quien; est0?: string }) {
   useLang();
   const [tab, setTab] = useState<Tab>(tab0);
   const [, bump] = useState(0);
@@ -75,6 +76,7 @@ export default function BecquerPanel({ g, onClose, onNotes, tab0 = 'charla', pic
     ['jardin', `${SALA_INFO.jardin.sign} ${L('Jardín', 'Garden')}`],
     ['aposentos', `${SALA_INFO.aposentos.sign} ${L('Aposentos', 'Chambers')}`],
     ['duelo', `${SALA_INFO.duelo.sign} ${L('Duelos', 'Duels')}`],
+    ['visita', `${SALA_INFO.visita.sign} ${L('Visita', 'Visit')}`],
   ];
   return (
     <div className="fixed inset-0 z-[160] flex items-center justify-center bg-black/75 p-3" onClick={() => (hush(), onClose())}>
@@ -105,7 +107,7 @@ export default function BecquerPanel({ g, onClose, onNotes, tab0 = 'charla', pic
           {tab === 'charla' && <Charla g={g} onChange={refresh} />}
           {tab === 'obras' && <Encargos g={g} onChange={refresh} />}
           {tab === 'cofre' && <Cofre g={g} onChange={refresh} />}
-          {(tab === 'banquete' || tab === 'jardin' || tab === 'aposentos' || tab === 'duelo') && <Sala key={tab} g={g} kind={tab} pick0={tab === tab0 ? pick0 : undefined} onNotes={onNotes} onChange={refresh} />}
+          {(tab === 'banquete' || tab === 'jardin' || tab === 'aposentos' || tab === 'duelo' || tab === 'visita') && <Sala key={tab} g={g} kind={tab} pick0={tab === tab0 ? pick0 : undefined} est0={tab === tab0 ? est0 : undefined} onNotes={onNotes} onChange={refresh} />}
         </div>
       </div>
     </div>
@@ -284,9 +286,10 @@ function Cofre({ g, onChange }: { g: GState; onChange: () => void }) {
   );
 }
 
-function Sala({ g, kind, pick0, onNotes, onChange }: { g: GState; kind: SalaKind; pick0?: Quien; onNotes: (n: string[]) => void; onChange: () => void }) {
+function Sala({ g, kind, pick0, est0, onNotes, onChange }: { g: GState; kind: SalaKind; pick0?: Quien; est0?: string; onNotes: (n: string[]) => void; onChange: () => void }) {
   const info = SALA_INFO[kind];
-  const img = useFoto('estancias', kind === 'banquete' ? 'comedor' : kind === 'duelo' ? 'duelos' : kind);
+  const [est, setEst] = useState<string>(est0 && VISITA_EST[est0] ? est0 : 'cuartel'); // 🚶 la estancia que se enseña
+  const img = useFoto('estancias', kind === 'banquete' ? 'comedor' : kind === 'duelo' ? 'duelos' : kind === 'visita' ? est : kind);
   const gg = gstate() ?? g;
   const open = [...bq(gg).escenas].reverse().find((e) => e.kind === kind && !e.done);
   const [id, setId] = useState<string | null>(open?.id ?? null);
@@ -304,7 +307,7 @@ function Sala({ g, kind, pick0, onNotes, onChange }: { g: GState; kind: SalaKind
   }, [live, e?.parts.length]);
   const pasadas = bq(gg).escenas.filter((x) => x.kind === kind && x.done).reverse();
   const start = () => {
-    const n = nuevaEscena(kind, pick, gus);
+    const n = nuevaEscena(kind, pick, gus, kind === 'visita' ? est : undefined);
     if (!n) return;
     setId(n.id);
     setAfter(null);
@@ -352,6 +355,7 @@ function Sala({ g, kind, pick0, onNotes, onChange }: { g: GState; kind: SalaKind
       L('Reta a quien quieras (uno cada vez): Grakkuz, el Comandante, Vhorska, Circe… Suele ser amistoso. Describe tu movimiento en cada asalto; la Dama hace de jueza y lo cuenta. Lo ingenioso funciona; lo absurdo, no. Escribe «me rindo» para rendirte.',
         'Challenge whoever you like (one at a time): Grakkuz, the Commander, Vhorska, Circe… Usually friendly. Describe your move each round; the Lady judges and tells it. Cleverness works; nonsense does not. Type “I yield” to surrender.',
       ),
+    visita: () => L('Enseña a tus invitados la estancia del palacio que quieras. Quien vive allí os recibe (Circe en el cuartel, la Cogitadora en su gabinete, la Dama en la biblioteca…), y cada invitado reacciona a su manera.', 'Show your guests whichever palace room you like. Whoever lives there receives you (Circe in the quarters, the Cogitator in her cabinet, the Lady in the library…), and each guest reacts in their own way.'),
     aposentos: () => L('Tus aposentos, de noche, con quien quieras. La Dama no suele estar: lo cuenta la vela, y después, si quieres, se lo cuentas en secreto. O elígela a ella y pasad la noche hablando a solas.', 'Your chambers, at night, with whoever you like. The Lady is usually not there: the candle tells it, and afterwards, if you wish, you tell her in secret. Or pick her and spend the night talking alone.'),
   };
   if (!e)
@@ -363,6 +367,15 @@ function Sala({ g, kind, pick0, onNotes, onChange }: { g: GState; kind: SalaKind
           {info.sign} {info.name()}
         </div>
         <div className="text-[13px] text-slate-300">{intro[kind]()}</div>
+        {kind === 'visita' && (
+          <div className="flex flex-wrap gap-1">
+            {Object.entries(VISITA_EST).map(([k, v]) => (
+              <button key={k} onClick={() => setEst(k)} className={`rounded border px-2 py-1 text-[12px] ${est === k ? 'border-red-500 bg-red-900/50 text-red-100' : 'border-white/15 text-slate-300 hover:bg-white/5'}`}>
+                {v.sign} {v.name()}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="flex flex-wrap gap-1">
           {/* 🪶 la Dama vive en palacio: se la puede elegir, incluso para estar a solas con ella (no en los duelos) */}
           {kind !== 'duelo' && (
@@ -410,7 +423,7 @@ function Sala({ g, kind, pick0, onNotes, onChange }: { g: GState; kind: SalaKind
           <div className="text-[12px] italic text-amber-200/80">{L('🕯 A solas con la Dama.', '🕯 Alone with the Lady.')}</div>
         )}
         <button disabled={(!pick.length && (gus !== 'presente' || kind === 'duelo')) || busy} onClick={start} className="rounded bg-red-800 px-4 py-1.5 font-display text-[13px] font-bold uppercase tracking-wider hover:bg-red-700 disabled:opacity-40">
-          {kind === 'duelo' ? L('⚔ Lanzar el guante', '⚔ Throw down the gauntlet') : kind === 'banquete' ? L('🍷 Que empiece el banquete', '🍷 Let the banquet begin') : kind === 'jardin' ? L('🌹 Salir al jardín', '🌹 Step into the garden') : L('🕯 Cerrar la puerta', '🕯 Close the door')}
+          {kind === 'visita' ? L(`🚶 Enseñarles ${VISITA_EST[est]?.name() ?? ''}`, `🚶 Show them ${VISITA_EST[est]?.name() ?? ''}`) : kind === 'duelo' ? L('⚔ Lanzar el guante', '⚔ Throw down the gauntlet') : kind === 'banquete' ? L('🍷 Que empiece el banquete', '🍷 Let the banquet begin') : kind === 'jardin' ? L('🌹 Salir al jardín', '🌹 Step into the garden') : L('🕯 Cerrar la puerta', '🕯 Close the door')}
         </button>
         {pasadas.length > 0 && (
           <div className="space-y-1">
