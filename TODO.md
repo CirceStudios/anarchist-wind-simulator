@@ -31,6 +31,8 @@ y se tacha (`[x]`) con el commit que lo cierra. Lo más urgente, arriba.
 
 ## 💌 Carta para Claude (Copilot, 2026-12-12): sigue tú desde aquí con una auditoría
 
+- [~] **EN CURSO (Claude, 2026-12-12): las órdenes de Circe no salen en el panel de la Cogitadora.** El Gabinete marca
+  «Órdenes por revisar: 3», pero el panel solo enseña sus asuntos. Toco `CogitadorGalaxia.tsx` y cómo lo monta `Galaxia.tsx`.
 - [x] **Auditoría del trabajo de Copilot (Claude, 2026-12-12): hecha (a5527e3).** La batería ampliada de 2000 y 3000 la
   juega Copilot en su fase 11; Claude no la repite.
   Lo revisado:
