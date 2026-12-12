@@ -37,6 +37,8 @@ const una = <T>(k: string, f: () => Promise<T>): Promise<T> => {
 };
 
 const PLANOS = 'establishing wide shot, medium shot, two-shot, over-the-shoulder shot, close-up, extreme close-up on the eyes, detail insert shot (hands, a goblet, a weapon), low-angle hero shot, overhead (god’s-eye) shot, trunk shot from below';
+/** Cuánta gente cabe en cada plano: cuanto más cerrado, menos (con más gente Gemini se lía: caras repetidas, manos de más). */
+const tope = (plano: string) => (/extreme|insert|detail/i.test(plano) ? 1 : /close|two-shot|over-the-shoulder/i.test(plano) ? 2 : 3);
 const REY_ROPA =
   'The Anarchist King: in private rooms or at breakfast a loose cream linen shirt, charcoal trousers and slippers, no cape or weapons; at formal affairs he may add a long dark coat or cape; arms only in martial scenes.';
 
@@ -80,7 +82,7 @@ export function guion(id: string, tramo: number, tomas: string[], b: Biblia, cam
 - "plano": shot type, from: ${PLANOS}. The FIRST shot MUST be an "establishing wide shot" showing the whole staging (everyone at their places): it is the master shot of this chapter. After it vary the types, never the same twice in a row.
 - "puesta": where everyone is at this moment. The SEATS in "fixed_seats" NEVER change during the whole film: everyone is always at their own seat; if the passage has someone stand up, lean over or walk, they do it right beside their own seat and go back to it. Only describe the momentary posture (seated, leaning toward X, standing by their chair).
 - "camara": where the camera stands and what it aims at, referring to the staging (e.g. "from the foot of the table, aimed at the King's seat at the head, Vhorska at frame left"); respect the 180-degree rule between shots; close shots aim at the seat of whoever acts or speaks.
-- "salen": keys from the cast visible in frame (max 3).
+- "salen": keys from the cast visible in frame: max 1 in close-ups, extreme close-ups and detail inserts; max 2 in two-shots and over-the-shoulder shots; max 3 in wide shots.
 - "accion": 40-70 words in English: exactly what we see, poses, gestures, expressions, objects, following the passage literally and consistent with "puesta"; describe people by name, NEVER their faces or clothes (fixed in the bible).
 Reply ONLY JSON: {"planos": [{"plano": "…", "puesta": "…", "camara": "…", "salen": ["key"], "accion": "…"}]}`,
       { cast: b.reparto.map((x) => ({ key: x.key, name: x.nombre })), place: b.lugar, fixed_seats: b.puesta, ...(cambio ? { last_postures: cambio } : {}), shots: tomas.map((t, i) => ({ n: i + 1, passage_spanish: t })) },
@@ -90,7 +92,7 @@ Reply ONLY JSON: {"planos": [{"plano": "…", "puesta": "…", "camara": "…", 
     const keys = new Set(b.reparto.map((x) => x.key));
     const out =
       ps.length >= tomas.length
-        ? ps.slice(0, tomas.length).map((p) => ({ plano: String(p.plano ?? 'medium shot'), puesta: String(p.puesta ?? ''), camara: String(p.camara ?? ''), salen: (Array.isArray(p.salen) ? p.salen : []).filter((k): k is string => typeof k === 'string' && keys.has(k)).slice(0, 3), accion: String(p.accion ?? '') }))
+        ? ps.slice(0, tomas.length).map((p) => ({ plano: String(p.plano ?? 'medium shot'), puesta: String(p.puesta ?? ''), camara: String(p.camara ?? ''), salen: (Array.isArray(p.salen) ? p.salen : []).filter((k): k is string => typeof k === 'string' && keys.has(k)).slice(0, tope(String(p.plano ?? ''))), accion: String(p.accion ?? '') }))
         : null;
     const g2 = gstate();
     if (g2 && out) (rodaje(g2, id).guion[tramo] = out), save();
@@ -136,7 +138,7 @@ export async function fotoFija(texto: string, opts: { rodaje?: string; estancia?
   }
   const j = await askJson(
     `You are a film director in the style of Quentin Tarantino framing ONE still of a grimdark gothic Warhammer 40,000 tale (Spanish passage). Choose its single most striking visual moment and stage it with care. In English. Characters with a reference portrait are in "con_retrato" (key → who and fixed looks): use their keys if they appear. Reply ONLY JSON:
-{"lugar": "the place in concrete detail", "luz": "light and palette", "estilo": "one line of art direction", "puesta": "exact staging: where each person is (seat, side, standing/seated) and the layout", "extras": "nameless people, if any", "reparto": [{"key": "…", "nombre": "…", "vestuario": "one precise outfit fitting the moment (leave empty for key dama)"}], "plano": "shot type (wide, medium, two-shot, over-the-shoulder, close-up, low angle…)", "camara": "where the camera stands and what it aims at", "salen": ["keys in frame, max 3"], "accion": "40-70 words: exactly what we see, by name, never describing faces"}
+{"lugar": "the place in concrete detail", "luz": "light and palette", "estilo": "one line of art direction", "puesta": "exact staging: where each person is (seat, side, standing/seated) and the layout", "extras": "nameless people, if any", "reparto": [{"key": "…", "nombre": "…", "vestuario": "one precise outfit fitting the moment (leave empty for key dama)"}], "plano": "shot type (wide, medium, two-shot, over-the-shoulder, close-up, low angle…)", "camara": "where the camera stands and what it aims at", "salen": ["keys in frame, max 3"], "accion": "40-70 words: exactly what we see, by name, never describing faces"} (salen: max 1 in close-ups and inserts, max 2 in two-shots)
 ${REY_ROPA}`,
     { pasaje: texto.slice(0, 3000), con_retrato: carasDisponibles(), ...(opts.estancia ? { lugar_del_palacio: opts.estancia } : {}) },
     900,
@@ -153,7 +155,7 @@ ${REY_ROPA}`,
     puesta: String(j.puesta ?? ''),
     reparto: rep.map((x) => ({ key: x.key!, nombre: String(x.nombre ?? x.key), aspecto: fichaCara(x.key!).aspecto, vestuario: String(x.vestuario ?? '') })),
   };
-  const salen = (Array.isArray(j.salen) ? j.salen : []).filter((k): k is string => typeof k === 'string' && rep.some((x) => x.key === k)).slice(0, 3);
+  const salen = (Array.isArray(j.salen) ? j.salen : []).filter((k): k is string => typeof k === 'string' && rep.some((x) => x.key === k)).slice(0, tope(String(j.plano ?? '')));
   return encargo(b, { plano: String(j.plano ?? 'medium shot'), camara: String(j.camara ?? ''), puesta: '', salen, accion: j.accion });
 }
 /** Los rótulos de capítulo, a lo Tarantino. */

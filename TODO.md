@@ -176,7 +176,7 @@ Con todo el cariño,
 
 - [x] **Módulo Tarantino y director de fotografía** (2026-12-12): las películas se ruedan con biblia de la escena (reparto con vestuario fijo, lugar, luz y paleta; DeepSeek) y guion de planos por tramo (tipo de plano, quién sale, qué hace); un cuadro cada dos subtítulos con la biblia entera + su plano y el primer cuadro como referencia; el director pinta en cola (dos a la vez, lo más cercano primero, reintentos), precarga y funde; rótulos de capítulo. Todo se guarda en la partida (`g.cine`). **Continuidad** (2026-12-12): plano de planta fijo (cada uno siempre en su asiento), cámara con regla de 180°, un plano maestro general por tramo que sirve de referencia a sus planos; **algoritmo Tarantino en todos los cuadros sueltos** (final de velada, noche, fiesta, Coliseo…) con mini biblia y plano, y el final de cada película reutiliza su biblia y su maestro.
 
-- [ ] **EN MARCHA (Claude) · Revisor de cuadros** (2026-12-12): cada cuadro de escena lo revisa un modelo con vista (personajes que tocan, ninguno repetido, sin manos/armas de más, caras como sus retratos, sin texto) y se repinta una vez si falla; menos personajes en los planos cortos.
+- [x] **Revisor de cuadros** (2026-12-12): cada cuadro de escena lo mira `gemini-flash-latest` (GEMINI_REVIEW_MODEL) con el encargo y los retratos: gente repetida o que falta, miembros u objetos de más, caras que no son, letras, escena que contradice el encargo. Si falla se repinta una vez señalando los fallos; el repintado también se revisa y se queda el menos grave. `AW_IMG_REVIEW=0` lo apaga. Planos cortos con menos gente (insertos 1, primeros planos y planos a dos 2).
 
 ## 🔮 Para el futuro (idea del usuario, 2026-12-12)
 
