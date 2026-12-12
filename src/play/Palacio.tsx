@@ -83,7 +83,7 @@ function Tarjeta({ e, aviso, cerrada, onGo }: { e: Info; aviso?: string; cerrada
       onClick={onGo}
       disabled={!!cerrada}
       title={cerrada ?? aviso ?? e.who()}
-      className={`group relative aspect-video overflow-hidden rounded-lg border text-left transition ${cerrada ? 'cursor-not-allowed border-white/10 opacity-50' : 'border-red-900/60 hover:-translate-y-0.5 hover:border-red-500 hover:shadow-[0_0_24px_rgba(220,38,38,0.35)]'} ${aviso ? 'ring-2 ring-red-500/70' : ''}`}
+      className={`group relative block aspect-video w-full overflow-hidden rounded-lg border text-left transition ${cerrada ? 'cursor-not-allowed border-white/10 opacity-50' : 'border-red-900/60 hover:-translate-y-0.5 hover:border-red-500 hover:shadow-[0_0_24px_rgba(220,38,38,0.35)]'} ${aviso ? 'ring-2 ring-red-500/70' : ''}`}
     >
       {url ? (
         <img src={url} alt="" className="absolute inset-0 h-full w-full object-cover brightness-110 saturate-[1.1] transition duration-700 group-hover:scale-105 group-hover:brightness-125" />
