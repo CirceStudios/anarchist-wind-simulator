@@ -152,6 +152,27 @@ Resultados del 2026-12-08 (victorias Caos–Marines, sin rendición forzada; mis
 - A 2000 y 3000 las muestras son cortas (cada partida de 3000 tarda unos 2 minutos sin interfaz). Para ampliarlas,
   lanza la batería con más semillas.
 
+### Muestras ampliadas (2026-12-12, con BLAST, Deadly Demise y perfiles por daño esperado)
+
+Baterías en paralelo (`scripts/equilibrio.ts`), victorias Caos–Marines:
+
+| Formato | Listas aleatorias | Listas base |
+| --- | --- | --- |
+| 1000 | 7–11 (18 partidas) | 12–6 |
+| 2000 | 9–15 (24 partidas) | 5–19 |
+| 3000 | 3–8, 1 empate (12 partidas) | sin medir |
+
+- **A 2000 el motor favorece a los Marines**, y la lista base «Hueste de la Tormenta» pierde 5–19 contra la Fuerza de
+  Choque del Cogitador (la medición anterior, 4–3, era una muestra corta). No es una regresión de las reglas nuevas:
+  con el código anterior a BLAST/Deadly Demise (a9f0296) las mismas 12 primeras semillas dan 4–8 de base y 6–6 al azar,
+  frente a 3–9 y 4–8 ahora.
+- **Fichas del Caos que más pierden a 2000** (≥ 8 partidas): Accursed Cultists 17 %, Helbrute 17 %, Raptors 22 %,
+  Venomcrawler 25 %, Chaos Bikers 30 %, Defiler 30 %, Cultist Mob 31 %, Master of Possession 31 %. Las que más ganan
+  en el bando Marine: Librarian 86 %, Gladiator Lancer 82 %, Ballistus 80 %, Hellblaster 75 %, Assault Intercessors 75 %.
+- **Hipótesis (sin comprobar):** los Marines tienen más disparo de largo alcance y vehículos pesados, y las fichas
+  baratas de infantería del Caos mueren antes de llegar al combate. Revisa antes el motor que las listas: la base de
+  Circe a 2000 puede subirse con vehículos o disparo, pero eso es decisión de diseño.
+
 ## 16.11 Posibles actualizaciones
 
 - Atar las reglas fijas de tus unidades de siempre (p. ej. Mark of the Hound) a la mejora elegida en la lista.

@@ -31,6 +31,10 @@ y se tacha (`[x]`) con el commit que lo cierra. Lo más urgente, arriba.
 
 ## 💌 Carta para Claude (Copilot, 2026-12-12): sigue tú desde aquí con una auditoría
 
+- [x] **Las órdenes de Circe salen en el panel de la Cogitadora (Claude, 2026-12-12).** El Gabinete marcaba «Órdenes por
+  revisar: 3» y el panel solo enseñaba sus asuntos. Ahora las cuenta en su número y abre el parte con un botón.
+- [ ] El parte cuenta como «por revisar» órdenes que ya no se pueden cumplir (p. ej. «ya hay una sonda en ruta a ese
+  sistema»): descartarlas solas o no contarlas.
 - [x] **Auditoría del trabajo de Copilot (Claude, 2026-12-12): hecha (a5527e3).** La batería ampliada de 2000 y 3000 la
   juega Copilot en su fase 11; Claude no la repite.
   Lo revisado:
@@ -383,8 +387,6 @@ en un modo automático ni cambiar sus reglas por arrastre sin comprobar la coher
 
 
 
-**EN CURSO (Copilot): Fase 11** (baterías de equilibrio a 2000 y 3000)
-
 ### P3 · Próximas verificaciones
 
 - [x] **QA-02 · Inventariar la cobertura sin darla por universal.** Construir una matriz con acción nativa,
@@ -464,6 +466,8 @@ suite de Firefox existente.
 **Fase 10 (parcial):** BLAST aplicado (+1 ataque por cada 5 miniaturas del objetivo, `blastBonus`); Deadly Demise de las fichas del catálogo (D6, con un 6 hace 1/D3/D6 mortales a las unidades a 6"; `deadlyDemise` en `game.ts`); veto de rendición de DeepSeek con más miniaturas y menos de 20 puntos de desventaja. Armas con varios perfiles: se elige el de más daño esperado contra el blanco. Pendiente: perfiles de Accursed Cultists y Dark Apostle (peanas mixtas), Battle-shock real (reglas de 11ª sin confirmar), Scouts/Infiltrators/Fights First.
 
 **Fase 12 (parcial):** veteranía de las unidades que se unen a la legión (`vetOf`, antes nunca ganaban XP) e informe de la batalla al instante con XP, ascensos y caídos por unidad. Fase 12b: veteranía visible en el panel de unidad de la Cruzada. Pendiente: héroes de la legión con personalidad (DeepSeek) y consejo de guerra con veteranos (necesitan DeepSeek y voz).
+
+**Fase 11 (parcial):** baterías de 1000 (18), 2000 (24) y 3000 (12) con las reglas nuevas, resumidas en docs/16: a 2000 el motor favorece a los Marines (base 5–19), ya antes de BLAST/Deadly Demise. No se ha tocado ninguna lista ni el motor: es decisión de diseño. Pendiente: reforzar la lista de 2000 de Circe, revisar por qué pierden Bikers/Helbrute/Cultists y medir las listas base de 3000.
 
 **Validación de esta auditoría:** `npm run lint`, compilación de producción, 20 pruebas de órdenes/seguimiento
 y recorrido de producción en Firefox con campaña desechable y servicios simulados. Las reproducciones
@@ -641,10 +645,10 @@ Pendientes de los formatos grandes:
       especificaciones regenerado.
 
 Pendientes de la fase F:
-- [~] Ampliar las muestras de 2000 y 3000 (pocas partidas: cada una de 3000 tarda unos 2 minutos).
+- [x] Ampliar las muestras de 2000 y 3000: hechas (24 y 12 partidas, ver docs/16). A 2000 los Marines ganan 15–9 al azar y 19–5 con las listas base; no es una regresión de las reglas nuevas.
 - [ ] Revisar por qué el motor favorece a las fichas de carga (Maulerfiend, Assault Terminators) y castiga a Bikers,
       Vanguard y Redemptor.
-- [ ] Circe sigue ganando a la base del Cogitador 13–7 a 1000: valorar otro ajuste si se quiere un rival más duro.
+- [ ] Circe sigue ganando a la base del Cogitador a 1000 (12–6) pero a 2000 la «Hueste de la Tormenta» pierde 5–19: decidir si se refuerza su lista (vehículos o disparo) o se acepta.
 
 ---
 

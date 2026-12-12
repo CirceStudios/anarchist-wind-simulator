@@ -28,6 +28,7 @@ export default function CogitadorGalaxia({
   setOpen,
   onTutorial,
   hideLauncher,
+  ordenes,
 }: {
   onGo: (go: Go) => void;
   line: string | null;
@@ -35,6 +36,8 @@ export default function CogitadorGalaxia({
   setOpen: (v: boolean) => void;
   onTutorial: () => void;
   hideLauncher?: boolean;
+  /** Órdenes de Circe que esperan tu visto bueno: las de este gabinete y las de otras salas. */
+  ordenes?: { aqui: number; resto: number; onAqui: () => void; onTodas: () => void };
 }) {
   useLang();
   const g = gstate()!;
@@ -46,7 +49,8 @@ export default function CogitadorGalaxia({
   const [talk, setTalk] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   const list = alerts(g);
-  const hot = list.filter((x) => x.sev !== 'idea').length;
+  const pendientes = (ordenes?.aqui ?? 0) + (ordenes?.resto ?? 0);
+  const hot = list.filter((x) => x.sev !== 'idea').length + pendientes;
   const chat = ase(g).chat;
   useEffect(() => void end.current?.scrollIntoView({ block: 'end' }), [chat.length, busy, tab]);
   // un consejo nuevo aparece como bocadillo junto a ella
@@ -128,6 +132,29 @@ export default function CogitadorGalaxia({
           </div>
           {msg && <div className="border-b border-white/10 bg-red-950/40 px-3 py-1 text-[12px]">{msg}</div>}
           <div className="min-h-0 flex-1 overflow-y-auto p-3 text-[12px]">
+            {tab === 'asuntos' && ordenes && pendientes > 0 && (
+              <div className="mb-2 rounded border border-amber-600/70 bg-amber-950/30 p-2" style={{ borderLeft: '3px solid #f59e0b' }}>
+                <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300">🜏 {L('Órdenes de Circe por revisar', 'Circe’s orders to review')}</div>
+                <div className="mt-0.5 text-slate-200">
+                  {L(
+                    `Circe te ha preparado ${pendientes} orden${pendientes === 1 ? '' : 'es'} que esperan tu visto bueno. Nada cambia en el mapa hasta que las confirmes.`,
+                    `Circe has prepared ${pendientes} order${pendientes === 1 ? '' : 's'} awaiting your approval. Nothing changes on the map until you confirm.`,
+                  )}
+                </div>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {ordenes.aqui > 0 && (
+                    <button onClick={ordenes.onAqui} className="rounded border border-amber-600 bg-amber-900/40 px-2 py-0.5 text-[11px] font-bold text-amber-100 hover:bg-amber-800/50">
+                      {L(`Revisar las de este gabinete (${ordenes.aqui}) ▸`, `Review this cabinet's (${ordenes.aqui}) ▸`)}
+                    </button>
+                  )}
+                  {ordenes.resto > 0 && (
+                    <button onClick={ordenes.onTodas} className="rounded border border-amber-700/60 px-2 py-0.5 text-[11px] text-amber-200 hover:bg-amber-900/40">
+                      {ordenes.aqui > 0 ? L(`Ver también las de otras salas (${ordenes.resto}) ▸`, `See the other rooms' too (${ordenes.resto}) ▸`) : L(`Ver el parte de operaciones (${ordenes.resto}) ▸`, `See the operations brief (${ordenes.resto}) ▸`)}
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
             {tab === 'asuntos' &&
               (list.length ? (
                 <div className="space-y-1.5">
