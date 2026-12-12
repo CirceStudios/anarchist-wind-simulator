@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { L, setLang, useLang } from '../i18n';
 import { BANNER_ART } from './ResolutionRoom';
+const PORTADA_REINO = `${import.meta.env.BASE_URL}portada/reino-del-olvido.jpg`;
 import { activateCrusade, deleteCrusade, flushTemple, listCrusades, loadTemple, newCrusade, templeAvailable, type SlotMeta } from './templo';
 import TempleSaveNotice from './TempleSaveNotice';
 
@@ -189,15 +190,36 @@ export default function Inicio({ onSkirmish, onCrusade, onTutorial, canResume, o
       </div>
     );
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#100607] text-slate-100">
-      <img src={BANNER_ART} alt="" className="absolute inset-0 h-full w-full object-cover object-[50%_35%] opacity-40" />
-      <div className="absolute inset-0 bg-gradient-to-t from-[#100607] via-[#100607]/60 to-transparent" />
+    // 💀 Reino del Olvido: portada propia (el Rey, la Dama y Circe en el balcón, sobre la galaxia y el campo de velas)
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#080405] text-slate-100 lg:justify-end lg:pr-[6vw]">
+      <style>{`@keyframes ceniza{0%{transform:translate(0,-10vh) rotate(0);opacity:0}10%{opacity:.8}100%{transform:translate(-14vw,110vh) rotate(540deg);opacity:0}}@keyframes alienta{0%,100%{opacity:.82}50%{opacity:1}}`}</style>
+      <img src={PORTADA_REINO} onError={(e) => (e.currentTarget.src = BANNER_ART)} alt="" className="absolute inset-0 h-full w-full object-cover object-[28%_40%]" style={{ animation: 'alienta 9s ease-in-out infinite' }} />
+      <div className="absolute inset-0 bg-gradient-to-t from-[#080405] via-[#080405]/40 to-transparent lg:bg-gradient-to-l lg:from-[#080405]/95 lg:via-[#080405]/45 lg:via-45% lg:to-transparent" />
+      <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-black/70 to-transparent" />
+      <div className="absolute inset-0 bg-black/45 lg:hidden" />
+      {/* ceniza y pétalos negros que caen */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+        {Array.from({ length: 34 }, (_, i) => (
+          <span
+            key={i}
+            className={i % 3 ? 'absolute block h-1 w-1 rounded-full bg-slate-300/60' : 'absolute block h-2 w-1.5 rounded-[50%_0] bg-black/80 ring-1 ring-red-900/40'}
+            style={{ left: `${(i * 37) % 110}%`, top: 0, animation: `ceniza ${11 + ((i * 7) % 9)}s linear ${-((i * 13) % 17)}s infinite` }}
+          />
+        ))}
+      </div>
       {langTab}
       <TempleSaveNotice />
       <div className="relative w-full max-w-md space-y-3 px-4">
-        <div className="mb-6 text-center drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
-          <div className="font-display text-sm font-bold uppercase tracking-[0.4em] text-slate-300">Warhammer 40.000</div>
-          <div className="font-display text-4xl font-bold uppercase tracking-wider text-red-400">The Anarchist Wind</div>
+        <div className="mb-6 text-center drop-shadow-[0_2px_10px_rgba(0,0,0,1)]">
+          <div className="font-display text-[11px] font-bold uppercase tracking-[0.45em] text-slate-400">Warhammer 40.000 · The Anarchist Wind</div>
+          <div className="mt-1 font-display text-5xl font-bold uppercase leading-[0.95] tracking-wider text-slate-100 [text-shadow:0_0_24px_rgba(220,38,38,0.55),0_0_2px_#000]">
+            {L('El Reino', 'The Realm')}
+            <span className="block text-[0.55em] tracking-[0.35em] text-red-400">{L('del Olvido', 'of Oblivion')}</span>
+          </div>
+          <div className="mx-auto mt-3 max-w-sm font-serif text-[14px] italic leading-snug text-slate-300/90">
+            {L('«Extiende la Anarquía por la galaxia sin volverte tirano, amor mío, y te lavaré la ropa toda la eternidad.»', '“Spread Anarchy across the galaxy without becoming a tyrant, my love, and I will wash your clothes for all eternity.”')}
+            <span className="mt-1 block text-[11px] not-italic tracking-[0.3em] text-red-300/80">— {L('LA DAMA', 'THE LADY')}</span>
+          </div>
         </div>
         {!naming ? (
           <button disabled={!list || busy} onClick={() => (blank ? void start() : setNaming(true))} className={`${big} border-red-500/50 bg-red-950/70 hover:bg-red-900/80`}>
