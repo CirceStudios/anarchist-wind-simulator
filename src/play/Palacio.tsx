@@ -2,7 +2,7 @@
 // las estancias y parlamenta con los personajes; cuando ha decidido, baja a la mesa de mando (el mapa galáctico).
 // Cada estancia busca su ilustración en public/estancias/<clave>.jpg; si aún no hay, se ve su emoji y «📷».
 import { banquetePendiente } from './galaxia/llama';
-import { col } from './galaxia/coliseo';
+import { col, coliseos } from './galaxia/coliseo';
 import Ilustracion from './Ilustracion';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { L, useLang } from '../i18n';
@@ -229,6 +229,8 @@ export default function Palacio({
   meetings: Meeting[];
 }) {
   useLang();
+  // 🏟 el Coliseo se abre cuando hay al menos uno construido (lo desbloquea Ley Marcial)
+  const sinColiseo = coliseos(g) ? undefined : L('Cerrado: construye un Coliseo en alguno de tus mundos (se desbloquea investigando Ley Marcial).', 'Closed: build a Coliseum on one of your worlds (unlocked by researching Martial Law).');
   const fondo = useFoto('estancias', 'palacio', [`${import.meta.env.BASE_URL}art/trono_anarquista.jpg`]);
   const av = avisos(g, meetings);
   const templo = audience(g) ? undefined : L('Cerrado: los dioses solo se manifiestan tras una gran gesta', 'Closed: the gods only manifest after a great deed');
@@ -408,9 +410,9 @@ export default function Palacio({
           <div className="mx-auto grid max-w-[1500px] grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
             {ESTANCIAS.map((e) => (
               <div key={e.k} className="relative">
-                <Tarjeta e={e} aviso={av[e.k]} cerrada={e.k === 'templo' ? templo : undefined} onGo={() => onGo(e.k)} />
+                <Tarjeta e={e} aviso={av[e.k]} cerrada={e.k === 'templo' ? templo : e.k === 'coliseo' ? sinColiseo : undefined} onGo={() => onGo(e.k)} />
                 {/* 🚶 enseñar la estancia a los huéspedes de la corte */}
-                {onVisita && VISITA_EST[e.k] && presentes(g).length > 0 && (
+                {onVisita && VISITA_EST[e.k] && presentes(g).length > 0 && !(e.k === 'coliseo' && sinColiseo) && (
                   <button
                     onClick={() => onVisita(e.k)}
                     title={L(`Enseñar ${e.name()} a tus invitados (${presentes(g).map((h) => nombreDe(g, h.q)).join(', ')})`, `Show ${e.name()} to your guests (${presentes(g).map((h) => nombreDe(g, h.q)).join(', ')})`)}

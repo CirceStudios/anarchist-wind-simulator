@@ -2,6 +2,7 @@
 // (banquetes, Jardín del Reino y aposentos), narradas en tiempo real.
 import Ilustracion from './Ilustracion';
 import SalaPelicula from './SalaPelicula';
+import { coliseos } from './galaxia/coliseo';
 import { useEffect, useRef, useState } from 'react';
 import Foto, { useFoto } from './Foto';
 import { L, useLang } from '../i18n';
@@ -369,7 +370,7 @@ function Sala({ g, kind, pick0, est0, onNotes, onChange }: { g: GState; kind: Sa
         <div className="text-[13px] text-slate-300">{intro[kind]()}</div>
         {kind === 'visita' && (
           <div className="flex flex-wrap gap-1">
-            {Object.entries(VISITA_EST).map(([k, v]) => (
+            {Object.entries(VISITA_EST).filter(([k]) => k !== 'coliseo' || coliseos(gg) > 0).map(([k, v]) => (
               <button key={k} onClick={() => setEst(k)} className={`rounded border px-2 py-1 text-[12px] ${est === k ? 'border-red-500 bg-red-900/50 text-red-100' : 'border-white/15 text-slate-300 hover:bg-white/5'}`}>
                 {v.sign} {v.name()}
               </button>
