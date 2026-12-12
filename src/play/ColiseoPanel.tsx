@@ -44,11 +44,11 @@ export default function ColiseoPanel({ g, onClose, onNotes }: { g: GState; onClo
       <div className="mx-auto max-w-4xl rounded-2xl border border-red-900/60 bg-[#120708] p-5 text-slate-100 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="mb-3 flex items-start gap-3">
           <div className="flex-1">
-            <div className="font-display text-2xl font-bold uppercase tracking-wider text-red-400">🏟 {L('Coliseo de las Comunas', 'Colosseum of the Communes')}</div>
+            <div className="font-display text-2xl font-bold uppercase tracking-wider text-red-400">🏟 {L('Coliseo de las Comunas', 'Coliseum of the Communes')}</div>
             <div className="text-[12px] text-slate-400">
               {coliseos(g)
-                ? L(`${coliseos(g)} coliseo${coliseos(g) > 1 ? 's' : ''} (${mundoColiseo(g)}). Una exhibición cada ${COL_ESPERA} jornadas: el pueblo la recuerda y los dioses miran.`, `${coliseos(g)} colosseum${coliseos(g) > 1 ? 's' : ''} (${mundoColiseo(g)}). One exhibition every ${COL_ESPERA} days: the people remember and the gods watch.`)
-                : L('Aún no tienes ningún Coliseo: levántalo en un mundo tuyo (lo desbloquea Ley Marcial).', 'You have no Colosseum yet: build one on one of your worlds (unlocked by Martial Law).')}
+                ? L(`${coliseos(g)} coliseo${coliseos(g) > 1 ? 's' : ''} (${mundoColiseo(g)}). Una exhibición cada ${COL_ESPERA} jornadas: el pueblo la recuerda y los dioses miran.`, `${coliseos(g)} coliseum${coliseos(g) > 1 ? 's' : ''} (${mundoColiseo(g)}). One exhibition every ${COL_ESPERA} days: the people remember and the gods watch.`)
+                : L('Aún no tienes ningún Coliseo: levántalo en un mundo tuyo (lo desbloquea Ley Marcial).', 'You have no Coliseum yet: build one on one of your worlds (unlocked by Martial Law).')}
             </div>
           </div>
           <button onClick={onClose} className="rounded-lg border border-white/20 px-3 py-1 text-sm hover:bg-white/10">

@@ -1490,7 +1490,7 @@ export const ELEMENTS: Record<string, { sign: string; name: string; nuevo?: bool
   'inst:pesada': { sign: '🏭', get name() { return L('Industria pesada', 'Heavy industry'); } },
   'inst:ocio': { sign: '🎭', get name() { return L('Ocio', 'Leisure'); } },
   'inst:admin': { sign: '🏛', get name() { return L('Administración', 'Administration'); } },
-  'inst:coliseo': { sign: '🏟', get name() { return L('Coliseo', 'Colosseum'); } },
+  'inst:coliseo': { sign: '🏟', get name() { return L('Coliseo', 'Coliseum'); } },
   'inst:biblioteca': { sign: '📚', get name() { return L('Biblioteca', 'Library'); } },
   'inst:altar': { sign: '🕯', get name() { return L('Altar', 'Altar'); } },
   'def:antiaerea': { sign: '🚀', get name() { return L('Misiles antiaéreos', 'Anti-air missiles'); } },
