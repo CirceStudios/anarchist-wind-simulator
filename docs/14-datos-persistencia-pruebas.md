@@ -65,7 +65,7 @@ un sello nuevo.
 
 ### Batería y CI
 
-- Versión de Node fijada en `.nvmrc`. `.github/workflows/ci.yml` ejecuta `lint`, `npm test`, la compilación y el
+- Versión de Node fijada en `.nvmrc`. `scripts/ci/github-actions-ci.yml` (copiar a `.github/workflows/ci.yml`; el token del agente no tiene el permiso `workflow`) ejecuta `lint`, `npm test`, la compilación y el
   presupuesto de carga (`scripts/presupuesto-carga.mjs`: el JS de arranque no puede pasar de 2.400 kB y Cruzada,
   Modo avanzado y Tutorial deben seguir siendo trozos aparte); después, `npm run test:browser` en Firefox.
 - Ninguna prueba toca `data/`: la persistencia, las cachés y los proveedores usan directorios temporales y
