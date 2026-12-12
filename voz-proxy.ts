@@ -24,8 +24,8 @@ export interface ElevenEnv {
   modelVivo?: string; // ELEVENLABS_MODEL_VIVO: modelo para las frases con marcas de voz (por defecto eleven_v3; «no» = sin marcas)
 }
 
-type Role = 'cogitador' | 'circe' | 'khorne' | 'tzeentch' | 'nurgle' | 'slaanesh' | 'brandt' | 'bombast' | 'austral' | 'grakkuz' | 'vhorska' | 'morvax' | 'capitan' | 'becquer';
-const ROLES: Role[] = ['cogitador', 'circe', 'khorne', 'tzeentch', 'nurgle', 'slaanesh', 'brandt', 'bombast', 'austral', 'grakkuz', 'vhorska', 'morvax', 'capitan', 'becquer'];
+type Role = 'cogitador' | 'circe' | 'khorne' | 'tzeentch' | 'nurgle' | 'slaanesh' | 'brandt' | 'bombast' | 'austral' | 'grakkuz' | 'vhorska' | 'morvax' | 'capitan' | 'becquer' | 'ysolda' | 'hombre' | 'hombre2' | 'mujer' | 'mujer2';
+const ROLES: Role[] = ['cogitador', 'circe', 'khorne', 'tzeentch', 'nurgle', 'slaanesh', 'brandt', 'bombast', 'austral', 'grakkuz', 'vhorska', 'morvax', 'capitan', 'becquer', 'ysolda', 'hombre', 'hombre2', 'mujer', 'mujer2'];
 
 // Voces: el Cogitador habla con Enrique (es-ES), Circe con Lucía (aguda, de chica) y los dioses con voces deformadas
 type Engine = 'standard' | 'neural' | 'generative';
@@ -47,6 +47,11 @@ const VOICES: Record<Engine, Record<Role, { id: string; pitch?: string; rate?: s
     morvax: { id: 'Miguel', pitch: '-20%', rate: '94%' }, // el Dios Pirata: ronco, burlón
     capitan: { id: 'Enrique', pitch: '-8%', rate: '104%' }, // capitán de tu flota: órdenes por el vox
     becquer: { id: 'Lucia', pitch: '-4%', rate: '96%' }, // la Dama del Recuerdo: melancólica, pausada
+    ysolda: { id: 'Conchita', pitch: '-16%', rate: '86%' }, // la vieja Ysolda
+    hombre: { id: 'Enrique', rate: '102%' }, // gente del pueblo
+    hombre2: { id: 'Miguel', pitch: '-6%' },
+    mujer: { id: 'Conchita', pitch: '+6%', rate: '104%' },
+    mujer2: { id: 'Lucia', pitch: '+4%', rate: '102%' },
   },
   neural: {
     cogitador: { id: 'Lucia', rate: '92%' },
@@ -63,6 +68,11 @@ const VOICES: Record<Engine, Record<Role, { id: string; pitch?: string; rate?: s
     morvax: { id: 'Andres', rate: '94%' },
     capitan: { id: 'Sergio', rate: '104%' },
     becquer: { id: 'Lucia', rate: '96%' },
+    ysolda: { id: 'Lucia', rate: '86%' },
+    hombre: { id: 'Sergio', rate: '102%' },
+    hombre2: { id: 'Andres' },
+    mujer: { id: 'Lupe', rate: '104%' },
+    mujer2: { id: 'Lucia', rate: '104%' },
   },
   // generativas: texto plano (sin SSML de tono ni velocidad)
   generative: {
@@ -80,6 +90,11 @@ const VOICES: Record<Engine, Record<Role, { id: string; pitch?: string; rate?: s
     morvax: { id: 'Andres' },
     capitan: { id: 'Sergio' },
     becquer: { id: 'Lucia' },
+    ysolda: { id: 'Lucia' },
+    hombre: { id: 'Sergio' },
+    hombre2: { id: 'Sergio' },
+    mujer: { id: 'Lucia' },
+    mujer2: { id: 'Lucia' },
   },
 };
 
@@ -99,6 +114,11 @@ const VOICES_EN: Record<Engine, Record<Role, { id: string; pitch?: string; rate?
     morvax: { id: 'Geraint', pitch: '-18%', rate: '94%' },
     capitan: { id: 'Brian', pitch: '-8%', rate: '104%' },
     becquer: { id: 'Amy', pitch: '-4%', rate: '96%' },
+    ysolda: { id: 'Kendra', pitch: '-14%', rate: '86%' },
+    hombre: { id: 'Joey', rate: '102%' },
+    hombre2: { id: 'Matthew', pitch: '-6%' },
+    mujer: { id: 'Joanna', rate: '104%' },
+    mujer2: { id: 'Salli', rate: '102%' },
   },
   neural: {
     cogitador: { id: 'Amy', rate: '104%' },
@@ -115,6 +135,11 @@ const VOICES_EN: Record<Engine, Record<Role, { id: string; pitch?: string; rate?
     morvax: { id: 'Kevin', rate: '94%' },
     capitan: { id: 'Matthew', rate: '104%' },
     becquer: { id: 'Amy', rate: '96%' },
+    ysolda: { id: 'Kendra', rate: '86%' },
+    hombre: { id: 'Joey', rate: '102%' },
+    hombre2: { id: 'Matthew' },
+    mujer: { id: 'Joanna', rate: '104%' },
+    mujer2: { id: 'Salli', rate: '102%' },
   },
   generative: {
     cogitador: { id: 'Amy' },
@@ -131,6 +156,11 @@ const VOICES_EN: Record<Engine, Record<Role, { id: string; pitch?: string; rate?
     morvax: { id: 'Brian' },
     capitan: { id: 'Matthew' },
     becquer: { id: 'Amy' },
+    ysolda: { id: 'Ruth' },
+    hombre: { id: 'Matthew' },
+    hombre2: { id: 'Stephen' },
+    mujer: { id: 'Danielle' },
+    mujer2: { id: 'Joanna' },
   },
 };
 
@@ -152,6 +182,12 @@ const ELEVEN: Record<Role, { id: string; speed?: number; stability?: number; sty
   morvax: { id: 'CYw3kZ02Hs0563khs1Fj', speed: 0.95, stability: 0.3, style: 0.7 }, // Dave: ronco, burlón
   capitan: { id: 'pNInz6obpgDQGcFmaJgB', speed: 1.08, stability: 0.35, style: 0.6 }, // Adam: capitán de tu flota, grave y urgente
   becquer: { id: 'EXAVITQu4vr4xnSDxMaL', speed: 1.0, stability: 0.4, style: 0.5 }, // Sarah, solo de respaldo: la Dama habla con la muestra 3 de la Cogitadora original (la de Circe; voces-elegidas.json)
+  // 🎭 voces del pueblo para los diálogos de las narraciones (voces de serie que hablan español con el modelo multilingüe)
+  ysolda: { id: 'Xb7hH8MSUJpSbSDYk0k2', speed: 0.86, stability: 0.45, style: 0.55 }, // Alice: la vieja Ysolda, pausada y seca
+  hombre: { id: 'CwhRBWXzGAHq8TQ4Fs17', speed: 1.02, stability: 0.4, style: 0.5 }, // Roger: delegado, obrero
+  hombre2: { id: 'onwK4e9ZLuTAKqWW03F9', speed: 0.98, stability: 0.4, style: 0.45 }, // Daniel: otro hombre del pueblo, más grave
+  mujer: { id: 'FGY2WhTYpPnrIDTdsKH5', speed: 1.04, stability: 0.4, style: 0.5 }, // Laura: mujer de las forjas
+  mujer2: { id: 'cgSgspJ2msm6clMCkdW9', speed: 1.0, stability: 0.4, style: 0.5 }, // Jessica: otra mujer del pueblo
 };
 
 const CACHE_DIR = join(process.cwd(), '.voz-cache');

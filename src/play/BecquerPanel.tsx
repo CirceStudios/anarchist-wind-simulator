@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import Foto, { useFoto } from './Foto';
 import { L, useLang } from '../i18n';
 import * as sfx from './sfx';
-import { hush, speakLong } from './voice';
+import { hush, speakScene } from './voice';
 import { actitud, TONO_INFO } from './alma/alma';
 import {
   abrirCofre,
@@ -47,7 +47,7 @@ const md = (t: string) =>
     .map((x, i) => (x.startsWith('**') && x.endsWith('**') && x.length > 4 ? <b key={i}>{x.slice(2, -2)}</b> : x.startsWith('*') && x.endsWith('*') && x.length > 2 ? <i key={i}>{x.slice(1, -1)}</i> : x));
 // 🔊 Gustavo lo lee con su voz (las leyendas largas, en trozos)
 // (la frase de la Dama no la lee Gustavo: es de ella)
-const leer = (text: string) => (hush(), speakLong(splitDama(text)[0].replace(/\*\*|\*|_/g, ''), 'becquer'));
+const leer = (text: string) => (hush(), speakScene(splitDama(text)[0], 'becquer'));
 const Pluma = ({ text, live }: { text: string; live?: boolean }) => (
   <div className="group relative whitespace-pre-wrap font-serif text-[14px] leading-relaxed text-amber-50/90">
     {md(text)}

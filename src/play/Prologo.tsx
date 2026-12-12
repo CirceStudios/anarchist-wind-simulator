@@ -9,7 +9,7 @@ import { gstate, save, type GState } from './galaxia/estado';
 import { pol } from './galaxia/politica';
 import { CRONISTA, OMNISCIENTE } from './galaxia/becquer';
 import { cuento } from './galaxia/cuento';
-import { hush, prefetch, speak, speaking } from './voice';
+import { hush, prefetch, speak, speakScene, speaking } from './voice';
 
 const Cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** Quiénes son, para el narrador. */
@@ -156,7 +156,7 @@ export default function Prologo({ onDone }: { onDone: () => void }) {
     if (!ahora || leido.current === i * 2 + (extra ? 1 : 0)) return;
     leido.current = i * 2 + (extra ? 1 : 0);
     hush();
-    speak(ahora, 'becquer');
+    speakScene(ahora, 'becquer');
     const n = pasos[i + 1];
     if (n && 'texto' in n) prefetch(n.texto, 'becquer');
   }, [i, ahora, extra, pasos]);

@@ -35,6 +35,10 @@ y se tacha (`[x]`) con el commit que lo cierra. Lo más urgente, arriba.
   las compone DeepSeek cada vez con lo que pasó, un lugar y un momento nuevos y las preguntas ya hechas prohibidas; si repite
   alguna, el código la cambia por otra que el Rey no haya oído. Escenas de las salas, anochecer, charlas con la Dama y con Circe
   y peticiones de audiencia ven lo ya dicho (`galaxia/hilo.ts`); el tema «madre» ya no se fuerza en cada escena.
+- [x] **Narraciones con reparto de voces (Claude, 2026-12-12).** `reparto.ts` separa narración y diálogos (raya, «», “”)
+  y adivina quién habla; `speakScene` (voice.ts) lee cada diálogo con su voz: personajes con voz propia (Circe, Dama,
+  Cogitadora, dioses, líderes, Ysolda) y gente del pueblo con dos voces de hombre y dos de mujer (voces de serie de
+  ElevenLabs Alice, Roger, Daniel, Laura, Jessica; Polly de respaldo). En Asamblea, audiencias, palacio, prólogo y crónicas.
 - [x] **Retos de los dioses que se cumplen de verdad (Claude, 2026-12-12).** Al entrar en el Templo (una vez por turno)
   DeepSeek juzga los retos pendientes con el registro, los sistemas del Rey y los renombrados al liberarlos: cumplido +4 de
   favor, fallido −2, anulado si nació caducado. Un reto pendiente por dios (los repetidos se funden). Botón «🤝 Pedir crédito

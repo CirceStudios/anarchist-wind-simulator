@@ -11,7 +11,7 @@ import { payDemand, pol, promiseDemand, PROMISE_BROKEN, PROMISE_GRACE, PROMISE_K
 import { apunta, bi, cuento, hablarAsamblea, salaHoy, ysolda } from './galaxia/cuento';
 import { escuelaSt, arengaPct } from './galaxia/escuela';
 import { AYUDA, hablarCiudadano, pintaRetrato } from './galaxia/ciudadanos';
-import { hush, speak } from './voice';
+import { hush, speakScene } from './voice';
 import * as sfx from './sfx';
 import CreditosPueblo from './CreditosPueblo';
 
@@ -64,7 +64,7 @@ export default function AsambleaViva({ g, onClose, onRegistro, meeting, answer }
     setDicho('');
     if (!vivo.current) return; // la sala ya se cerró: su voz no corta la de otra página
     hush();
-    speak(t, 'becquer');
+    speakScene(t, 'becquer');
     bump((v) => v + 1);
   };
   // 🎨 quien aún no tiene retrato se pinta al entrar en la sala (una vez por sesión y personaje)
@@ -76,7 +76,7 @@ export default function AsambleaViva({ g, onClose, onRegistro, meeting, answer }
   // aquí se dan los buenos días a todo el que pasa
   const saludos = useRef(ilustres.slice(-3).map((c) => `${c.nombre}: ${c.saludo}`)).current;
   useEffect(() => {
-    speak(entrada, 'becquer');
+    speakScene(entrada, 'becquer');
     return () => hush();
   }, [entrada]);
   useEffect(() => {
@@ -92,7 +92,7 @@ export default function AsambleaViva({ g, onClose, onRegistro, meeting, answer }
     // la sala reacciona antes de que se narre: ovación, aplausos, murmullo o abucheos
     const tras = x.reaccion === 'murmullo' || !x.reaccion ? 0 : 2600;
     if (x.reaccion && x.reaccion !== 'murmullo') void sfx.sample(`asamblea_${x.reaccion}`, { vol: x.reaccion === 'ovacion' ? 0.75 : 0.65 });
-    setTimeout(() => vivo.current && speak(x.texto, 'becquer'), tras);
+    setTimeout(() => vivo.current && speakScene(x.texto, 'becquer'), tras);
     bump((v) => v + 1);
   };
   const voz = p.respect < 15 ? L('la sala podría quitártela', 'the hall could take it back') : p.respect < 30 ? L('vacila', 'wavers') : p.respect >= 70 ? L('te aclama', 'acclaims you') : L('te escucha', 'listens to you');
