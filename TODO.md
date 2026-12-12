@@ -172,6 +172,11 @@ Con todo el cariño,
 
 ---
 
+## 🔮 Para el futuro (idea del usuario, 2026-12-12)
+
+- [ ] **El palacio como point and click.** Las salas se recorren pinchando en la escena: puertas, pasillos y objetos. En cada sala están sus personajes (Circe en el cuartel, la Cogitadora en su gabinete, la Dama en la biblioteca, los huéspedes donde estén…), y se habla con ellos pinchándoles. Las estancias, el Coliseo, las visitas y las salas de la Dama se integran ahí.
+- [ ] **Sala de mando.** Una estancia más del palacio, donde aparece el panel de la galaxia de siempre (mapa, flotas, economía, fin de jornada).
+
 ## 0. Auditoría del casco
 
 Este bloque ordena el trabajo nuevo; el backlog histórico sigue debajo. **P0**: pérdida de datos o bloqueo de publicación;
