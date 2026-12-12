@@ -92,7 +92,8 @@ export interface CrusadeDoc {
   chat: TempleMsg[];
   units?: Record<string, VetUnit>; // tu legión: experiencia, marca, mejoras, secuelas, caídos
   warp?: number; // disformidad acumulada (resucitar caídos; más adelante, la Cruzada)
-  retos?: { dios: God; reto: string; turno: number }[]; // retos que te han lanzado los dioses
+  retos?: Reto[]; // retos que te han lanzado los dioses
+  retosRevisados?: number; // turno de la Cruzada en que se revisaron por última vez
   trato?: Partial<Record<God | 'templo', Bond>>; // vínculo con cada dios (y la paciencia del templo en este turno)
   juicio?: { deltas: Partial<Record<God, number>>; why?: string; at: number }; // lo que pensaron de tus últimas palabras
   recuerdos?: string[]; // lo que el Rey les ha contado de sí mismo (lo saben los cuatro)
@@ -519,6 +520,100 @@ export function boonLabel(key: string): string {
 
 // ───────── hablar con los dioses ─────────
 const crusadeTurn = () => (doc.crusade as { turn?: number } | undefined)?.turn ?? 0;
+
+// ───────── retos de los dioses: se revisan contra lo que pasa de verdad en la Cruzada ─────────
+export interface Reto {
+  dios: God;
+  reto: string;
+  turno: number;
+  estado?: 'cumplido' | 'fallido' | 'anulado';
+  por?: string; // por qué se resolvió así
+  resuelto?: number; // turno de la Cruzada
+}
+export const RETO_PREMIO = 4;
+export const RETO_CASTIGO = 2;
+export const retosPendientes = () => (doc.retos ?? []).filter((r) => !r.estado);
+/** Lo que ha pasado en la Cruzada desde el reto más antiguo pendiente (el registro, sin la paja). */
+async function hechosRecientes(desde: number): Promise<{ hechos: string[]; sistemas: string[]; alias: Record<string, string> }> {
+  try {
+    const es = await import('./galaxia/estado');
+    const g = es.gstate();
+    if (!g) return { hechos: [], sistemas: [], alias: {} };
+    // 🏷 sistemas que cambiaron de nombre al colonizarlos: el nombre del registro → el de hoy (por el turno del gobernador)
+    const gov = (g as { pol?: { gov?: Record<string, { since: number }> } }).pol?.gov ?? {};
+    const alias: Record<string, string> = {};
+    for (const l of g.log) {
+      const m = /colonia fundada en .*?; (.+?) es ahora un sistema libre/.exec(l.text) ?? /colony founded on .*?; (.+?) is now a free system/i.exec(l.text);
+      if (!m) continue;
+      const hoy = es.galaxy(g).systems.find((x) => es.ownerOf(g, x.id) === 'anarquia' && gov[x.id]?.since === l.turn);
+      if (hoy && hoy.name !== m[1]) alias[m[1]] = hoy.name;
+    }
+    return {
+      // todas las conquistas y colonias (aunque sean antiguas) + lo reciente
+      hechos: g.log.filter((l) => l.text.startsWith('⚑') || l.turn >= desde - 6).slice(-90).map((l) => `J${l.turn}: ${l.text.slice(0, 180)}`),
+      alias,
+      sistemas: es.galaxy(g).systems.filter((x) => es.ownerOf(g, x.id) === 'anarquia').map((x) => `${x.name}${(g as { pol?: { gov?: Record<string, { since: number }> } }).pol?.gov?.[x.id] ? ` (colonia con gobernador desde el turno ${(g as { pol?: { gov?: Record<string, { since: number }> } }).pol!.gov![x.id].since})` : ''}`),
+    };
+  } catch {
+    return { hechos: [], sistemas: [], alias: {} };
+  }
+}
+/** Un reto pendiente por dios: los repetidos se funden en el último. */
+function unoPorDios() {
+  const vistos = new Set<God>();
+  for (const r of [...(doc.retos ?? [])].reverse()) {
+    if (r.estado) continue;
+    if (vistos.has(r.dios)) (r.estado = 'anulado'), (r.por = L('repetido', 'repeated'));
+    vistos.add(r.dios);
+  }
+}
+let revisando: Promise<boolean> | null = null;
+/** DeepSeek juzga los retos pendientes con los hechos de la Cruzada: cumplidos dan favor, fallidos lo quitan. Una vez por turno. */
+export function revisaRetos(force = false): Promise<boolean> {
+  revisando ??= (async () => {
+    unoPorDios();
+    const pend = retosPendientes();
+    const t = crusadeTurn();
+    if (!pend.length || !doc.crusade || (!force && doc.retosRevisados === t)) return false;
+    const { hechos, sistemas, alias } = await hechosRecientes(Math.min(...pend.map((r) => r.turno || t)));
+    const ctx = {
+      turno_actual: t,
+      retos: pend.map((r, i) => ({ id: String(i), dios: r.dios, reto: r.reto, lanzado_en_turno: r.turno })),
+      hechos_de_la_cruzada: hechos,
+      sistemas_del_rey: sistemas,
+      sistemas_renombrados_al_liberarlos: alias, // nombre antiguo → nombre actual (todos son del Rey)
+      estado_de_la_cruzada: await crusadeSnapshot(),
+    };
+    const sys = L(
+      'Eres el juez imparcial de los retos que los dioses del Caos lanzan al Rey en un juego de Warhammer 40.000. Para cada reto decide con los DATOS (hechos_de_la_cruzada y estado_de_la_cruzada): "cumplido" si los hechos o el estado actual muestran que se logró. Reglas: los adornos poéticos (cráneos, cabezas, trofeos, "que sea digno") NO se exigen: basta el hecho medible; destruir flotas o fuerzas piratas cuenta como victoria naval; tomar o colonizar un sistema implica haber limpiado su guarnición pirata; si el sistema ya es del Rey (dueño "anarquia") el reto de tomarlo está cumplido aunque ocurriera antes; una ORDEN dada o un viaje en curso NO es cumplir: solo cuenta lo terminado; los sistemas pueden haber cambiado de nombre al ser liberados: si el reto nombra un sistema que no está en sistemas_del_rey pero el registro muestra que el Rey lo colonizó o tomó, y hay un sistema suyo con gobernador desde ese mismo turno, es el mismo sistema, "fallido" si su plazo ya pasó sin lograrlo, "anulado" SOLO si el plazo ya había pasado cuando se lanzó o es imposible de medir (nunca porque parezca difícil o lento), o "pendiente" si su plazo no ha vencido y aún no se ha logrado. Responde SOLO JSON: {"retos":[{"id":"0","estado":"cumplido|fallido|anulado|pendiente","por":"(breve, con el dato que lo prueba)"}]}',
+      'You are the impartial judge of the challenges the Chaos gods set the King in a Warhammer 40,000 game. For each challenge decide from the DATA (hechos_de_la_cruzada and estado_de_la_cruzada): "cumplido" if the facts or the current state show it was achieved. Rules: poetic flourishes (skulls, heads, trophies, "make it worthy") are NOT required: the measurable fact is enough; destroying fleets or pirate forces counts as a naval victory; taking or colonizing a system implies its pirate garrison was cleared; if the system already belongs to the King (owner "anarquia") the challenge to take it is done even if it happened earlier; an ORDER given or a journey in progress is NOT completion: only finished things count; systems may have been renamed when liberated: if the challenge names a system not in sistemas_del_rey but the log shows the King colonized or took it, and one of his systems has a governor since that same turn, it is the same system, "fallido" if its deadline passed without success, "anulado" ONLY if its deadline had already passed when issued or it cannot be measured (never because it seems hard or slow), or "pendiente" if its deadline has not passed and it is not yet achieved. Reply ONLY JSON: {"retos":[{"id":"0","estado":"cumplido|fallido|anulado|pendiente","por":"(brief, with the fact that proves it)"}]}',
+    );
+    try {
+      const r = await fetch('/api/cogitador', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ system: sys, user: JSON.stringify(ctx), max: 700 }) });
+      const data = (await r.json()) as { content?: string };
+      if (!r.ok || !data.content) return false;
+      const j = JSON.parse(data.content) as { retos?: { id?: unknown; estado?: unknown; por?: unknown }[] };
+      let cambio = false;
+      for (const x of j.retos ?? []) {
+        const rr = pend[Number(x.id)];
+        const e = String(x.estado);
+        if (!rr || (e !== 'cumplido' && e !== 'fallido' && e !== 'anulado')) continue;
+        rr.estado = e;
+        rr.por = typeof x.por === 'string' ? x.por.slice(0, 200) : undefined;
+        rr.resuelto = t;
+        if (e === 'cumplido') doc.favor[rr.dios] = clamp(doc.favor[rr.dios] + RETO_PREMIO);
+        if (e === 'fallido') doc.favor[rr.dios] = clamp(doc.favor[rr.dios] - RETO_CASTIGO);
+        cambio = true;
+      }
+      doc.retosRevisados = t;
+      saveTemple();
+      return cambio;
+    } catch {
+      return false;
+    }
+  })().finally(() => (revisando = null));
+  return revisando;
+}
 /** Todo lo que los dioses ven de la Cruzada (import dinámico: la Cruzada importa el Templo). */
 async function crusadeSnapshot(): Promise<unknown> {
   if (!doc.crusade) return L('aún no ha empezado ninguna Cruzada', 'no Crusade has started yet');
@@ -538,7 +633,7 @@ const getSystem = () =>
 - SLAANESH, el Príncipe del Exceso: seductor/a, caprichoso/a, nunca explícito. Quiere excelencia, exceso, belleza en la victoria, riqueza. Odia a Khorne.
 CÓMO HABLÁIS:
 1. Habláis LIBREMENTE de cualquier cosa: la estrategia de la Cruzada, sus aspiraciones como comandante, su devoción (o su falta de ella), lo que cada uno quiere para SU templo, los rivales, el futuro del sector, filosofía, el propio anarquismo del Rey. Sus defectos y virtudes solo si vienen a cuento: NO repitáis temas de "conversacion_reciente".
-2. Sois ENIGMÁTICOS: lanzad preguntas que le hagan pensar y RETOS concretos y medibles con los datos de la Cruzada (p. ej. "toma dos mundos colmena antes del turno 40", "no pierdas una sola unidad en tres batallas", "estudia una grieta de la disformidad"). Si un reto suyo de "retos_pendientes" ya se cumplió o falló según los datos, decidlo.
+2. Sois ENIGMÁTICOS: lanzad preguntas que le hagan pensar y RETOS concretos y medibles con los datos de la Cruzada (p. ej. "toma dos mundos colmena antes del turno 40", "no pierdas una sola unidad en tres batallas", "estudia una grieta de la disformidad"). Un dios con un reto en "retos_pendientes" NO lanza otro: lo recuerda o aprieta. Los plazos de un reto nuevo siempre posteriores a "turno_actual". Celebrad o reprochad los "retos_resueltos" si viene a cuento.
 3. NO contestan todos: solo los dioses a los que las palabras del Rey ATRAEN o los que quieren PONERLE A PRUEBA. Los demás no aparecen en la respuesta (omítelos). Un dios ofendido o con favor bajo rara vez habla, y si lo hace es seco. Al menos uno habla siempre. A veces uno puede contestar a otro.
 4. Usad datos REALES y cifras de los datos que os pasan. Nada inventado sobre partidas o mundos.
 5. Breves: 1 a 3 frases cada uno (máx. ~60 palabras), para decir en voz alta (sin emojis, sin markdown).
@@ -552,7 +647,7 @@ Devuelve SOLO JSON: {"recuerdo":"","respuestas":[{"dios":"khorne|tzeentch|nurgle
 - SLAANESH, the Prince of Excess: seductive, capricious, never explicit. Wants excellence, excess, beauty in victory, wealth. Hates Khorne.
 HOW YOU SPEAK:
 1. Speak FREELY about anything: Crusade strategy, his ambitions as commander, devotion (or lack of it), what each wants for THEIR temple, rivals, the sector's future, philosophy, the King's anarchism. Mention flaws/virtues only if relevant; DO NOT repeat topics from "conversacion_reciente".
-2. Be ENIGMATIC: ask thought-provoking questions and issue concrete, measurable CHALLENGES using Crusade data (e.g., "take two hive worlds before turn 40", "lose not a single unit in three battles", "study a warp rift"). If a challenge in "retos_pendientes" has already succeeded or failed per the data, say so.
+2. Be ENIGMATIC: ask thought-provoking questions and issue concrete, measurable CHALLENGES using Crusade data (e.g., "take two hive worlds before turn 40", "lose not a single unit in three battles", "study a warp rift"). A god with a challenge in "retos_pendientes" does NOT issue another: he recalls or presses it. Deadlines of a new challenge always after "turno_actual". Celebrate or reproach "retos_resueltos" when fitting.
 3. NOT everyone answers: only the gods drawn to the King's words or wanting to TEST him. Omit the rest. An offended or low-favor god rarely speaks, and if so, tersely. At least one always speaks. Sometimes one replies to another.
 4. Use REAL numbers and facts from the data provided. Never invent battles or worlds.
 5. Brief: 1–3 sentences each (max ~60 words), meant to be spoken aloud (no emojis, no markdown).
@@ -594,7 +689,9 @@ export async function askGods(question: string, prelude = false): Promise<Temple
         : L('aún sin datos', 'no data yet'),
     conversacion_reciente: doc.chat.slice(-12).map((m) => ({ quien: m.who, texto: m.text })),
     lo_que_sabeis_del_rey: doc.recuerdos ?? [],
-    retos_pendientes: (doc.retos ?? []).slice(-8),
+    turno_actual: crusadeTurn(),
+    retos_pendientes: retosPendientes().slice(-4).map((r) => ({ dios: r.dios, reto: r.reto, lanzado_en_turno: r.turno })),
+    retos_resueltos: (doc.retos ?? []).filter((r) => r.estado && r.estado !== 'anulado').slice(-4).map((r) => ({ dios: r.dios, reto: r.reto, estado: r.estado })),
     estado_de_la_cruzada: await crusadeSnapshot(),
   };
   // la red de almas (rumores, secretos ajenos): import dinámico, la Cruzada importa el Templo
@@ -624,7 +721,10 @@ export async function askGods(question: string, prelude = false): Promise<Temple
   if (!prelude) doc.juicio = { deltas, why: pen.why ?? (typeof j.motivo === 'string' ? j.motivo.slice(0, 160) : undefined), at: Date.now() };
   // los retos que lanzan quedan apuntados: los recordarán (y os juzgarán por ellos)
   const fresh = (j.respuestas ?? []).filter((x) => GODS.includes(x.dios as God) && typeof x.reto === 'string' && x.reto.trim().length > 5);
-  if (fresh.length) doc.retos = [...(doc.retos ?? []), ...fresh.map((x) => ({ dios: x.dios as God, reto: x.reto!.trim().slice(0, 200), turno: crusadeTurn() }))].slice(-12);
+  // un reto pendiente por dios: si ya tiene uno, no lanza otro hasta que se resuelva
+  const conReto = new Set(retosPendientes().map((r) => r.dios));
+  const nuevos = fresh.filter((x) => !conReto.has(x.dios as God) && (conReto.add(x.dios as God), true));
+  if (nuevos.length) doc.retos = [...(doc.retos ?? []), ...nuevos.map((x) => ({ dios: x.dios as God, reto: x.reto!.trim().slice(0, 200), turno: crusadeTurn() }))].slice(-16);
   const now = Date.now();
   // Turbopepino: cada dios que habla mueve su alma y puede soltar un secreto (con efecto en la Cruzada)
   const lecturas: { god: God; lect: ReturnType<typeof aplicar> }[] = [];
