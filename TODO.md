@@ -172,6 +172,8 @@ Con todo el cariño,
 
 ---
 
+- [x] **Modo película en las salas** (2026-12-12; por defecto en los aposentos, botón 🎬 en banquete, jardín y visita, y para volver a ver veladas pasadas): cada tramo se parte en planos que la voz lee con subtítulos sobre el cuadro del tramo (Gemini) con movimiento de cámara; al acabar un tramo, 25 s para decir o hacer algo; si el Rey calla, el narrador lo recibe como «(El Rey guarda silencio.)» y sigue.
+
 ## 🔮 Para el futuro (idea del usuario, 2026-12-12)
 
 - [ ] **El palacio como point and click.** Las salas se recorren pinchando en la escena: puertas, pasillos y objetos. En cada sala están sus personajes (Circe en el cuartel, la Cogitadora en su gabinete, la Dama en la biblioteca, los huéspedes donde estén…), y se habla con ellos pinchándoles. Las estancias, el Coliseo, las visitas y las salas de la Dama se integran ahí.
