@@ -44,3 +44,12 @@ test('Fase 12: una unidad que se une a la legión estrena su veteranía y puede 
   assert.ok(vet.legionIds().includes(id));
   assert.equal(vet.vetOf('no_existe'), undefined);
 });
+
+test('Tarantino: sanea desnudez y la Dama solo sale si el pasaje la nombra', async () => {
+  const { sanea, dentro } = await server.ssrLoadModule('/src/play/tarantino.ts');
+  assert.equal(sanea('the Lady, half-dressed and naked').includes('naked'), false);
+  const b = { reparto: [{ key: 'rey' }, { key: 'dama-recuerdo' }, { key: 'llama' }] };
+  assert.deepEqual(dentro(b, 'wide shot', ['rey', 'dama-recuerdo', 'x'], 'El Rey brinda'), ['rey']);
+  assert.deepEqual(dentro(b, 'wide shot', ['rey', 'dama-recuerdo'], 'La Dama escribe'), ['rey', 'dama-recuerdo']);
+  assert.equal(dentro(b, 'close-up', ['rey', 'llama', 'dama-recuerdo'], 'dama').length, 2);
+});
