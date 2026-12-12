@@ -1,6 +1,7 @@
 // 🪶 Gustavo Adolfo Bécquer: charla, encargos (rimas y leyendas), el cofre de ébano y las salas del palacio
 // (banquetes, Jardín del Reino y aposentos), narradas en tiempo real.
 import Ilustracion from './Ilustracion';
+import SalaPelicula from './SalaPelicula';
 import { useEffect, useRef, useState } from 'react';
 import Foto, { useFoto } from './Foto';
 import { L, useLang } from '../i18n';
@@ -298,6 +299,7 @@ function Sala({ g, kind, pick0, est0, onNotes, onChange }: { g: GState; kind: Sa
   const [busy, setBusy] = useState(false);
   const [extra, setExtra] = useState('');
   const [after, setAfter] = useState<Obra | null>(null);
+  const [cine, setCine] = useState(kind === 'aposentos'); // 🎬 modo película (por defecto en los aposentos)
   const end = useRef<HTMLDivElement>(null);
   const e: Escena | undefined = bq(gg).escenas.find((x) => x.id === id);
   useEffect(() => {
@@ -320,7 +322,7 @@ function Sala({ g, kind, pick0, est0, onNotes, onChange }: { g: GState; kind: Sa
     setLive('');
     if (!r) setLive(L('(La vela parpadea: DeepSeek no responde. Prueba otra vez.)', '(The candle flickers: DeepSeek is not responding. Try again.)'));
     else {
-      leer(r.text);
+      if (!cine) leer(r.text); // en la película, la voz va plano a plano
       if (r.notes.length) onNotes(r.notes);
     }
     onChange();
@@ -417,6 +419,12 @@ function Sala({ g, kind, pick0, est0, onNotes, onChange }: { g: GState; kind: Sa
             </button>
           ))}
         </div>
+        {kind !== 'duelo' && (
+          <label className="flex items-center gap-1.5 text-[12px] text-slate-300">
+            <input type="checkbox" checked={cine} onChange={(ev) => setCine(ev.target.checked)} />
+            🎬 {L('En modo película: se ve sola, con cuadros y voz; si no dices nada, es silencio', 'Film mode: it plays by itself, with paintings and voice; if you say nothing, it is silence')}
+          </label>
+        )}
         {!pick.length && gus === 'presente' && kind !== 'duelo' && (
           <div className="text-[12px] italic text-amber-200/80">{L('🕯 A solas con la Dama del Recuerdo.', '🕯 Alone with the Lady of Remembrance.')}</div>
         )}
@@ -438,6 +446,7 @@ function Sala({ g, kind, pick0, est0, onNotes, onChange }: { g: GState; kind: Sa
     );
   return (
     <div className="flex h-full flex-col p-3">
+      {cine && kind !== 'duelo' && <SalaPelicula key={e.id} e={e} busy={busy} onSay={(t) => void step(e.id, t)} onClose={() => setCine(false)} />}
       <div className="mb-1 flex items-center gap-2 text-[12px]">
         <span className="font-display font-bold uppercase tracking-wider text-red-300">
           {info.sign} {info.name()}
@@ -462,6 +471,11 @@ function Sala({ g, kind, pick0, est0, onNotes, onChange }: { g: GState; kind: Sa
             </span>
           ))}
         </span>
+        )}
+        {kind !== 'duelo' && (
+          <button onClick={() => (hush(), setCine(true))} className="rounded border border-red-500/50 px-2 text-red-100 hover:bg-red-900/40">
+            🎬 {e.done ? L('Ver como película', 'Watch as a film') : L('Modo película', 'Film mode')}
+          </button>
         )}
         <button onClick={() => (setId(null), setPick([]), setAfter(null))} className="rounded border border-white/15 px-2 text-slate-300 hover:bg-white/5">
           {e.done ? L('Volver', 'Back') : L('Salir (sigue luego)', 'Leave (resume later)')}
