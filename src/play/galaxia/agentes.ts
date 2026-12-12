@@ -453,7 +453,7 @@ function moveRaids(g: GState, notes: string[]) {
         continue;
       }
       // una horda que vuelve a casa deja de tener objetivo al llegar a territorio propio
-      // por territorio propio o aliado, dos saltos por turno
+      // dos saltos por turno (tres por territorio propio o aliado)
       p.at = travel(g, p.fac as Fac, p.at, (x) => (x === p.at ? nx : (stepToward(g, x, p.goal!) ?? x)));
       p.stay = 0;
       continue;

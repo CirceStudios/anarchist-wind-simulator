@@ -25,10 +25,19 @@ export function friendlyFor(g: GState, fac: Fac, sys: string): boolean {
 export const friendlyHop = (g: GState, fac: Fac, a: string, b: string) => friendlyFor(g, fac, a) && friendlyFor(g, fac, b);
 /** Un turno de viaje de una flota de IA: el primer salto siempre; un segundo si los dos van por territorio amigo. */
 export function travel(g: GState, fac: Fac, from: string, stepper: (at: string) => string): string {
-  const a = stepper(from);
-  if (a === from || !friendlyHop(g, fac, from, a)) return a;
-  const b = stepper(a);
-  return b !== a && friendlyHop(g, fac, a, b) ? b : a;
+  // 2 saltos por turno; 3 si todo el trayecto va por territorio propio o aliado. Una flota tuya parada en medio les cierra el paso.
+  let at = from;
+  let friendly = true;
+  const blocked = (id: string) => fac !== 'anarquia' && !!(g as GState & { fl?: { fleets: { at: string; prog: number }[] } }).fl?.fleets.some((x) => x.at === id && !x.prog);
+  for (let i = 0; i < 3; i++) {
+    const nx = stepper(at);
+    if (nx === at) break;
+    friendly &&= friendlyHop(g, fac, at, nx);
+    if (i === 2 && !friendly) break;
+    at = nx;
+    if (blocked(at)) break;
+  }
+  return at;
 }
 
 /** 🗺 Tu área de influencia: tus sistemas (colonias y puestos de avanzada), tus atalayas y tus puestos de investigación. */

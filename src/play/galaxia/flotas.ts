@@ -541,7 +541,7 @@ export function findPath(g: GState, from: string, to: string, mode: Fleet['mode'
       // las capitales enemigas no se cruzan: sus defensas orbitales lo impiden
       if (v !== to && gal.byId[v].capital && HOSTILE.includes(ownerOf(g, v))) continue;
       // por territorio propio o aliado se va más rápido: la ruta lo aprovecha
-      const w = (l.len * (mode === 'discreto' ? 1 + l.alarm * 1.6 : 1)) / (friendlyLane(g, l) ? friendlyHops(g) : 1) + (l.kind === 'salto' ? 40 : 0);
+      const w = (l.len * (mode === 'discreto' ? 1 + l.alarm * 1.6 : 1)) / (friendlyLane(g, l) ? friendlyHops(g) : OPEN_HOPS) + (l.kind === 'salto' ? 40 : 0);
       const nd = dist[u] + w;
       if (nd < (dist[v] ?? Infinity)) {
         dist[v] = nd;
@@ -788,14 +788,16 @@ export function hyperLvl(g: GState): number {
   const t = emp(g).techs;
   return t.includes('hipervias_mayores') ? 3 : t.includes('hipervias') ? 2 : 1;
 }
-/** Territorio propio o aliado (tus sectores, la Llama Negra y los rivales con alianza): 2 saltos por turno (+1 con cada Hipervía). */
+/** Territorio propio o aliado (tus sectores, la Llama Negra y los rivales con alianza): 3 saltos por turno (+1 con cada Hipervía). */
 export const friendlyLane = (g: GState, l: { a: string; b: string }) => friendlyHop(g, 'anarquia', l.a, l.b);
-/** Saltos por turno en territorio amigo: 2, 3 con Hipervías, 4 con Hipervías mayores. */
-export const friendlyHops = (g: GState) => hyperLvl(g) + 1;
-/** Turnos que cuesta cruzar una ruta: 1 salto por turno (2 turnos si la ruta es más larga que la velocidad de la flota); por territorio propio o aliado, 2 saltos por turno (más con hipervías). */
+/** Saltos por turno en territorio amigo: 3, 4 con Hipervías, 5 con Hipervías mayores. */
+export const friendlyHops = (g: GState) => hyperLvl(g) + 2;
+/** Saltos por turno fuera de territorio amigo (enemigo, neutral o inexplorado). */
+export const OPEN_HOPS = 2;
+/** Turnos que cuesta cruzar una ruta: 2 saltos por turno (1 si la ruta es más larga que la velocidad de la flota); por territorio propio o aliado, 3 saltos por turno (más con hipervías). */
 export function laneCost(g: GState, f: Fleet, l: Lane): number {
   const base = l.len > speedOf(f) ? 2 : 1;
-  return friendlyLane(g, l) ? base / friendlyHops(g) : base;
+  return base / (friendlyLane(g, l) ? friendlyHops(g) : OPEN_HOPS);
 }
 const EPS = 1e-6;
 /** Pronóstico de llegada de una flota ya existente: descuenta el movimiento gastado hoy, igual que el mapa y endTurn. */
