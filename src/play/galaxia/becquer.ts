@@ -373,6 +373,9 @@ export function nuevaEscena(kind: SalaKind, guests: Quien[], gus: Presencia = PR
   // 🪶 a solas con la Dama: sin invitados vale si ella está (no en los duelos, que necesitan rival)
   if (!g || (!guests.length && (gus !== 'presente' || kind === 'duelo'))) return null;
   const b = bq(g);
+  // 🍷 si Vhorska había aceptado una invitación formal, este banquete es el suyo
+  const ll = (g as GState & { llama?: { banquete?: { acepta: boolean; hecho?: number } } }).llama?.banquete;
+  if (kind === 'banquete' && guests.includes('vhorska') && ll?.acepta && ll.hecho === undefined) ll.hecho = g.turn;
   const e: Escena = { id: nid(g, 'e'), kind, turn: g.turn, guests: [...new Set(guests)].slice(0, SALA_INFO[kind].max), parts: [], stage: 0, gus, ...(kind === 'duelo' ? { hp: { rey: DUEL_HP, rival: DUEL_HP } } : {}) };
   b.escenas = [...b.escenas.filter((x) => x.done || x.parts.length), e].slice(-20);
   save();

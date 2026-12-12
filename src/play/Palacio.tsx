@@ -1,6 +1,7 @@
 // 🏰 EL PALACIO DE ROCA NEGRA: la partida se juega como un cuento. Se empieza aquí, no en el mapa. El Rey recorre
 // las estancias y parlamenta con los personajes; cuando ha decidido, baja a la mesa de mando (el mapa galáctico).
 // Cada estancia busca su ilustración en public/estancias/<clave>.jpg; si aún no hay, se ve su emoji y «📷».
+import { banquetePendiente } from './galaxia/llama';
 import Ilustracion from './Ilustracion';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { L, useLang } from '../i18n';
@@ -54,6 +55,7 @@ function avisos(g: GState, meetings: Meeting[]): Partial<Record<Estancia, string
   if (abiertas || p.assembly.last?.pending) a.asamblea = L(`${abiertas} exigencia${abiertas === 1 ? '' : 's'}`, `${abiertas} demand${abiertas === 1 ? '' : 's'}`);
   if (calls) a.embajadas = L(`${calls} propuesta${calls === 1 ? '' : 's'}`, `${calls} offer${calls === 1 ? '' : 's'}`);
   if (aud) a.templo = L('Los dioses te llaman', 'The gods summon you');
+  if (banquetePendiente(g)) a.comedor = L('🍷 Vhorska aceptó tu invitación', '🍷 Vhorska accepted your invitation');
   const doors = [...new Set(meetings.map(meetingDoor))];
   for (const door of doors) {
     const names = [...new Set(meetings.filter((m) => meetingDoor(m) === door).map(meetingName))].join(', ');

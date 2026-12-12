@@ -1,7 +1,7 @@
 // 🌌 La Gran Cruzada: el mapa galáctico (zoom y desplazamiento, niebla de guerra, rutas con su nivel de alarma) y,
 // al pulsar un sistema, su mapa táctico orbital con la estrella, planetas, cinturones, estaciones y anomalías.
 import { buyColonyShip, COLONIA_PIRATA, colonyShipBlock, buyOutCompania, buyOutCost, COMPANIA, companiaBlock, companiaCost, hireCompania, MAX_RENTED, renewCompania, rentedNow, type CompaniaKind } from './galaxia/mercenarios';
-import { ALLY_KIND, allyFleets, allyFleetsAt, allyNext, llamaCouncil, llamaName } from './galaxia/llama';
+import { ALLY_KIND, allyFleets, allyFleetsAt, allyNext, banquetePendiente, llamaCouncil, llamaName } from './galaxia/llama';
 import { L, useLang } from '../i18n';
 import { mega, toggleAuto } from './galaxia/megaproyectos';
 import { createPortal } from 'react-dom';
@@ -704,36 +704,62 @@ function GalaxyMap({
           </g>
         );
       })}
-      {/* flotas de tu aliada, la Llama Negra (comparte visión contigo) */}
+      {/* flotas de tu aliada, la Llama Negra (comparte visión contigo): fichas como las tuyas, en naranja */}
       {allyFleets(g).map((f) => {
         const sy = gal.byId[f.at];
         const m = Math.max(0.6, k);
         const here = allyFleets(g).filter((o) => o.at === f.at);
         const idx = here.indexOf(f);
-        const x = sy.x + (14 + idx * 13) * m;
-        const y = sy.y + 16 * m;
-        const r = 5.5 * m;
+        const z = 7 * m;
+        const R = z * 2.1;
+        // en fila, bajo el sistema (tus flotas van encima): no se tapan
+        const x = sy.x + (idx - (here.length - 1) / 2) * (R * 2 + 3 * m);
+        const y = sy.y + R + 12 * m;
         const info = ALLY_KIND[f.kind];
         const nx = allyNext(g, f);
         const to = nx ? gal.byId[nx] : null;
         const dest = f.to ? gal.byId[f.to] : null;
+        const ang = to ? (Math.atan2(to.y - y, to.x - x) * 180) / Math.PI : -90;
+        const cls = ({ armada: 'fragata', tropas: 'barcaza', cientifica: 'cientifica', convoy: 'granCarguero', construccion: 'constructora' } as const)[f.kind];
+        const mil = f.kind === 'armada' || f.kind === 'tropas';
+        const mis = f.mision ? { reclamar: L('reclamar', 'claim'), purgar: L('arrasar el nido de', 'raze the nest at'), proteger: L('guardar', 'guard'), patrullar: L('patrullar', 'patrol'), explorar: L('explorar', 'explore'), regalo: L('llevarte un regalo a', 'bring you a gift at') }[f.mision.k] : null;
         return (
           <g key={f.id} style={{ pointerEvents: 'none' }}>
-            <title>{`${info.name} (×${f.n}) · ${info.text}${dest && f.to !== f.at ? L(` · rumbo a ${dest.name}`, ` · bound for ${dest.name}`) : ''}`}</title>
+            <title>{`${info.sign} ${info.name} ${L('de la Llama Negra', 'of the Black Flame')} (×${f.n}) · ${info.text}${mis ? L(` · misión: ${mis} ${gal.byId[f.mision!.t]?.name ?? ''}`, ` · mission: ${mis} ${gal.byId[f.mision!.t]?.name ?? ''}`) : ''}${dest && f.to !== f.at ? L(` · rumbo a ${dest.name}`, ` · bound for ${dest.name}`) : ''}`}</title>
             {to && (
-              <line x1={x} y1={y} x2={to.x} y2={to.y + 16 * m} stroke="#f97316" strokeOpacity={0.55} strokeWidth={1.3 * k} strokeDasharray={`${5 * k} ${4 * k}`}>
+              <line x1={x} y1={y} x2={to.x} y2={to.y + R + 12 * m} stroke="#f97316" strokeOpacity={0.55} strokeWidth={1.3 * k} strokeDasharray={`${5 * k} ${4 * k}`}>
                 <animate attributeName="stroke-dashoffset" from={`${18 * k}`} to="0" dur="1.6s" repeatCount="indefinite" />
               </line>
             )}
-            <circle cx={x} cy={y} r={r} fill="#7c2d12" stroke="#f97316" strokeWidth={1.2 * k} />
-            <text x={x} y={y + r * 0.4} fontSize={r * 1.15} textAnchor="middle">
-              {info.sign}
-            </text>
-            {labels && idx === 0 && (
-              <text x={x} y={y + r + 8 * Math.max(0.55, k)} fontSize={7 * Math.max(0.55, k)} textAnchor="start" fill="#fdba74">
-                {here.map((o) => ALLY_KIND[o.kind].sign).join('')} {llamaName()}
+            <g transform={`translate(${x} ${y})`}>
+              <ShipBadge
+                cls={cls}
+                id={`a${f.id}`}
+                r={R}
+                color="#f97316"
+                stroke={k}
+                fallback={
+                  <g transform={`rotate(${ang + 90})`}>
+                    <path d={`M0 ${-z} L${z * 0.75} ${z * 0.8} L0 ${z * 0.35} L${-z * 0.75} ${z * 0.8} Z`} fill="#f97316" stroke="#070304" strokeWidth={k} />
+                  </g>
+                }
+              />
+              {to && (
+                <g transform={`rotate(${ang + 90})`}>
+                  <path d={`M0 ${-R - 6 * m} L${3.5 * m} ${-R - 1 * m} L${-3.5 * m} ${-R - 1 * m} Z`} fill="#f97316" />
+                </g>
+              )}
+              <circle cx={-R * 0.78} cy={-R * 0.78} r={4.6 * m} fill={mil ? '#7c2d12' : '#422006'} stroke="#f97316" strokeWidth={0.8 * k} />
+              <text x={-R * 0.78} y={-R * 0.78 + 4.6 * m * 0.42} fontSize={4.6 * m * 1.25} textAnchor="middle">
+                {mil ? '⚔' : f.kind === 'construccion' ? '🔧' : f.kind === 'cientifica' ? '🔬' : '📦'}
               </text>
-            )}
+              {labels && (
+                <text y={R + 9 * Math.max(0.55, k)} fontSize={7.5 * Math.max(0.55, k)} textAnchor="middle" fill="#fdba74">
+                  {info.sign} ×{f.n}
+                  {mis ? ` · ${mis}` : ''}
+                </text>
+              )}
+            </g>
           </g>
         );
       })}
@@ -3448,7 +3474,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
             else if (k === 'cuartel') setCuartel(true);
             else if (k === 'gabinete') setCogOpen(true);
             else if (k === 'biblioteca') (setSala0('charla'), setBecquer(true));
-            else if (k === 'comedor') (setSala0('banquete'), setBecquer(true));
+            else if (k === 'comedor') (setSala0('banquete'), setPick0(banquetePendiente(g) ? 'vhorska' : undefined), setBecquer(true)); // 🍷 si aceptó la invitación, ya está sentada
             else if (k === 'jardin') (setSala0('jardin'), setBecquer(true));
             else if (k === 'aposentos') (setSala0('aposentos'), setBecquer(true));
             else if (k === 'duelos') (setSala0('duelo'), setBecquer(true));
