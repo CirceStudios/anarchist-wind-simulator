@@ -4,7 +4,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { L, useLang } from '../i18n';
 import { useFoto } from './Foto';
-import { pintarIlustracion } from './Ilustracion';
+import { Lienzo, useDirector, type Toma } from './Director';
+import { biblia, capitulo, encargo, guion } from './tarantino';
 import { hush, speakScene, speaking } from './voice';
 import * as sfx from './sfx';
 import { nombreDe, PRESENCIA_DEF, SALA_INFO, type Escena } from './galaxia/becquer';
@@ -37,8 +38,6 @@ const tomas = (ps: string[]) => Array.from({ length: Math.ceil(ps.length / POR_C
 /** Quién sale en una escena: su clave de retrato y cómo se le nombra en el texto. */
 export type Quienes = { key: string; nombres: string[] }[];
 
-// encuadres de cámara: cada plano empuja la imagen hacia un rincón distinto
-const CAMARA = ['50% 40%', '30% 35%', '70% 45%', '45% 65%', '60% 30%', '35% 55%'];
 
 /** Quien vive en cada estancia (para las visitas): sale en los cuadros aunque no sea invitado. */
 const VIVE: Record<string, string> = { cuartel: 'circe', gabinete: 'cogitadora', asamblea: 'ysolda' };
@@ -119,9 +118,6 @@ export function Pelicula({
   const [cuenta, setCuenta] = useState(ESPERA);
   const [dice, setDice] = useState('');
   const [fin, setFin] = useState(false);
-  const [cuadros, setCuadros] = useState<Record<string, string>>({});
-  const pedidos = useRef(new Set<string>());
-  const ancla = useRef<Promise<string | null> | null>(null); // el primer cuadro: todos los demás lo toman de referencia
   const t0 = useRef(Date.now());
   const tramo = narra[k]?.text ?? '';
   const ps = planos(tramo);
@@ -133,23 +129,14 @@ export function Pelicula({
     return i > 0 && parts[i - 1].who === 'rey' ? parts[i - 1].text : '';
   })();
 
-  // 🎨 los cuadros: uno cada dos planos, pintados con ESE trozo de lo que se cuenta, con los retratos de quien se nombra y
-  // con el primer cuadro de la película como referencia (las mismas caras, la misma ropa, el mismo sitio)
-  useEffect(() => {
-    narra.forEach((x, i) =>
-      tomas(planos(x.text)).forEach((texto, j) => {
-        const key = `${i}_${j}`;
-        if (pedidos.current.has(key)) return;
-        pedidos.current.add(key);
-        const low = texto.toLowerCase();
-        const nombrados = quienes.filter((q) => q.nombres.some((n) => n && low.includes(n.toLowerCase()))).map((q) => q.key);
-        const pinta = (previa?: string) =>
-          pintarIlustracion(`peli_${id}_${key}`, texto, undefined, { presentes: quienes.map((q) => q.key), forzar: nombrados, estancia, previa }).then((url) => (url && setCuadros((c) => ({ ...c, [key]: url })), url));
-        if (!ancla.current) ancla.current = pinta();
-        else void ancla.current.then((a) => pinta(a ?? undefined));
-      }),
-    );
-  }, [narra.length]);
+  // 🎨 las tomas de toda la película: una cada dos planos, con quien se nombra en ese trozo (lo pinta el director, en orden)
+  let n = 0;
+  const todas: Toma[] = narra.flatMap((x, i) =>
+    tomas(planos(x.text)).map((texto, j) => {
+      const low = texto.toLowerCase();
+      return { key: `${i}_${j}`, orden: n++, texto, forzar: quienes.filter((q) => q.nombres.some((nm) => nm && low.includes(nm.toLowerCase()))).map((q) => q.key) };
+    }),
+  );
   useEffect(() => () => hush(), []);
 
   // aún no hay nada narrado y nadie lo está narrando (la Asamblea espera a que hable el Rey): le toca
@@ -213,28 +200,38 @@ export function Pelicula({
       else setFin(true);
     }
   };
-  // el cuadro de este momento; si aún se está pintando, el último que ya esté listo (o la estancia)
+  // el cuadro de este momento (el director lo tiene pintado o enseña el último bueno; si no hay ninguno, la estancia)
   const toma = Math.floor(p / POR_CUADRO);
-  const orden = (x: string) => x.split('_').map(Number);
-  const img =
-    cuadros[`${k}_${toma}`] ||
-    Object.keys(cuadros)
-      .filter((x) => cuadros[x] && (orden(x)[0] < k || (orden(x)[0] === k && orden(x)[1] < toma)))
-      .sort((a, b) => orden(a)[0] - orden(b)[0] || orden(a)[1] - orden(b)[1])
-      .map((x) => cuadros[x])
-      .pop() ||
-    fondo ||
-    '';
+  const pos = todas.find((t) => t.key === `${k}_${toma}`)?.orden ?? 0;
+  // 🎬 Módulo Tarantino: biblia de la escena (reparto con vestuario fijo, lugar, luz) y guion de planos por tramo
+  const narraRef = useRef(narra);
+  narraRef.current = narra;
+  const rodar = async (t: Toma) => {
+    const [i, j] = t.key.split('_').map(Number);
+    const ns = narraRef.current;
+    if (!ns[i]) return null;
+    const b = await biblia(id, ns.slice(0, 2).map((x) => x.text).join('\n\n'), quienes.map((q) => ({ key: q.key, nombre: q.nombres[0] ?? q.key })), estancia ?? fondoKey, titulo);
+    if (!b) return null;
+    const gu = await guion(id, i, tomas(planos(ns[i].text)), b);
+    return gu?.[j] ? encargo(b, gu[j]) : null;
+  };
+  const cuadro = useDirector(id, todas, pos, { presentes: quienes.map((q) => q.key), estancia }, rodar);
+  // los rótulos de capítulo: al empezar cada tramo, letras amarillas sobre negro
+  const [rotulo, setRotulo] = useState<string | null>(null);
+  useEffect(() => {
+    if (fase !== 'ver' || p !== 0 || !narra[k]) return;
+    setRotulo(capitulo(k, etapas[k] ?? titulo));
+    const t = setTimeout(() => setRotulo(null), 3200);
+    return () => clearTimeout(t);
+  }, [k, fase, narra.length > k]);
+  const img = cuadro || fondo || null;
   return (
     <div className="fixed inset-0 z-[150] overflow-hidden bg-black text-slate-100">
-      {img && (
-        <img
-          key={img}
-          src={img}
-          alt=""
-          className="absolute inset-0 h-full w-full object-cover"
-          style={{ transformOrigin: CAMARA[(k * 3 + p) % CAMARA.length], transform: `scale(${1.08 + (p % 3) * 0.06})`, transition: 'transform 14s ease-out, transform-origin 14s ease-in-out', animation: 'peliFundido 1.6s ease-out' }}
-        />
+      <Lienzo src={img} />
+      {rotulo && (
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-black/85" style={{ animation: 'peliFundido 0.6s ease-out' }}>
+          <div className="px-8 text-center font-display text-[clamp(28px,5vw,64px)] font-black uppercase tracking-[0.12em] text-[#f5c518] [text-shadow:0_0_30px_rgba(245,197,24,0.25)]">{rotulo}</div>
+        </div>
       )}
       <style>{`@keyframes peliFundido{from{opacity:0;filter:brightness(.2)}to{opacity:1}}`}</style>
       <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-black/50" />

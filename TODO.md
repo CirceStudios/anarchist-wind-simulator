@@ -174,6 +174,8 @@ Con todo el cariño,
 
 - [x] **Modo película en las salas** (2026-12-12; por defecto en los aposentos, botón 🎬 en banquete, jardín y visita, y para volver a ver veladas pasadas): cada tramo se parte en planos que la voz lee con subtítulos sobre el cuadro del tramo (Gemini) con movimiento de cámara; al acabar un tramo, 25 s para decir o hacer algo; si el Rey calla, el narrador lo recibe como «(El Rey guarda silencio.)» y sigue.
 
+- [x] **Módulo Tarantino y director de fotografía** (2026-12-12): las películas se ruedan con biblia de la escena (reparto con vestuario fijo, lugar, luz y paleta; DeepSeek) y guion de planos por tramo (tipo de plano, quién sale, qué hace); un cuadro cada dos subtítulos con la biblia entera + su plano y el primer cuadro como referencia; el director pinta en cola (dos a la vez, lo más cercano primero, reintentos), precarga y funde; rótulos de capítulo. Todo se guarda en la partida (`g.cine`).
+
 ## 🔮 Para el futuro (idea del usuario, 2026-12-12)
 
 - [ ] **El palacio como point and click.** Las salas se recorren pinchando en la escena: puertas, pasillos y objetos. En cada sala están sus personajes (Circe en el cuartel, la Cogitadora en su gabinete, la Dama en la biblioteca, los huéspedes donde estén…), y se habla con ellos pinchándoles. Las estancias, el Coliseo, las visitas y las salas de la Dama se integran ahí.
