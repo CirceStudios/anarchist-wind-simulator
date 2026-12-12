@@ -155,9 +155,23 @@ export interface AssemblyLine {
   stance: 'leal' | 'díscolo' | 'traidor';
   text: string;
 }
+/** 🤝 Un crédito del pueblo: lo prestado se devuelve con una cuota fija por jornada, que sale del superávit de ese recurso. */
+export interface Credito {
+  id: string;
+  synd: string; // quién presta
+  k: GRes;
+  prestado: number;
+  debe: number; // lo que queda por devolver (con el interés del IPC ya sumado)
+  cuota: number; // por jornada
+  ipc: number; // % de interés pactado
+  turn: number;
+  impagos: number; // jornadas en que no llegó para la cuota
+}
 export interface PolState {
   respect: number;
   gov: Record<string, Gov>;
+  creditos?: Credito[]; // 🤝 créditos del pueblo (galaxia/creditos.ts)
+  nCred?: number;
   memoria?: { turn: number; t: string; como: 'cumplida' | 'tarde' | 'rota' }[]; // 🤝 lo que el pueblo recuerda de las promesas del Rey
   budget: Record<BudgetKey, number>;
   synd: Demand[];
@@ -238,7 +252,7 @@ const NOMBRES = [
   'Fermín',
 ];
 const APELLIDOS = ['Kessel', 'Vhane', 'Óxido', 'Brasa', 'Durruti-9', 'Morrow', 'Ceniza', 'Ferro', 'Sal', 'Grieta', 'Hollín', 'Vex', 'Aldaba', 'Quemada', 'Rastro', 'Turba', 'Yunque', 'Escoria'];
-const sindicatos = () =>
+export const sindicatos = () =>
   L(
     ['Sindicato de la Llama Hambrienta', 'Hermandad del Engranaje Roto', 'Gremio de los Ocho Dolores', 'Colectivo Sangre y Pan', 'Comuna de los Ojos Cosidos'],
     ['Hungry Flame Syndicate', 'Brotherhood of the Broken Gear', 'Guild of Eight Sorrows', 'Blood & Bread Collective', 'Commune of Stitched Eyes'],
