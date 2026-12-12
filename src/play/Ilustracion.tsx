@@ -27,7 +27,7 @@ const enCurso = new WeakMap<GState, Map<string, Promise<string | null>>>();
 type Direccion = { estancia: string; caras: string[] };
 /** 💀 Cómo se pinta a la Dama (Reino del Olvido): su cara, la del retrato; su ropa, según dónde esté. */
 export const damaAspecto = (intimo: boolean) =>
-  `The Lady (match her reference portrait's face, not its clothes): an ageless woman with deathly pale, almost white porcelain skin, eyes COMPLETELY BLACK from lid to lid (no white, no iris), thin dark tear-lines on her cheeks, dark lips, long flowing black hair. She is always dark: only black, deep crimson and dark bronze, never bright colours. ${
+  `The Lady (match her reference portrait's face, not its clothes): an ageless woman with deathly pale, almost white porcelain skin, very large dark, almost black irises with a thin visible rim of white around them and a soft catchlight (deep and tender, not demonic; never fully black eyes), thin dark tear-lines on her cheeks, dark lips, long flowing black hair. She is always dark: only black, deep crimson and dark bronze, never bright colours. ${
     intimo
       ? 'In the private chambers she is very sensual and seductive: a sheer black silk and lace gown with a plunging neckline and a high slit, bare pale shoulders, hair loose, a languid confident pose; alluring and elegant, suggestive but tasteful, no nudity.'
       : 'In public she is a noble dark lady: a high-collared black gown with dark bronze filigree, or her ornate black-and-bronze armour, the halo of black iron spikes behind her head; regal, serene, dignified.'
