@@ -382,6 +382,8 @@ en un modo automático ni cambiar sus reglas por arrastre sin comprobar la coher
 
 
 
+**EN CURSO (Copilot): Fase 11** (baterías de equilibrio a 2000 y 3000)
+
 ### P3 · Próximas verificaciones
 
 - [x] **QA-02 · Inventariar la cobertura sin darla por universal.** Construir una matriz con acción nativa,
@@ -638,7 +640,7 @@ Pendientes de los formatos grandes:
       especificaciones regenerado.
 
 Pendientes de la fase F:
-- [ ] Ampliar las muestras de 2000 y 3000 (pocas partidas: cada una de 3000 tarda unos 2 minutos).
+- [~] Ampliar las muestras de 2000 y 3000 (pocas partidas: cada una de 3000 tarda unos 2 minutos).
 - [ ] Revisar por qué el motor favorece a las fichas de carga (Maulerfiend, Assault Terminators) y castiga a Bikers,
       Vanguard y Redemptor.
 - [ ] Circe sigue ganando a la base del Cogitador 13–7 a 1000: valorar otro ajuste si se quiere un rival más duro.
