@@ -387,6 +387,7 @@ interface Build {
   operation?: string;
   dest?: ColonyDestination; // 🌱 nave colonia pedida desde un planeta (colonos.ts): zarpa sola hacia él
   tpl?: string; // plantilla del taller naval
+  tot?: number; // jornadas totales de grada (para contar cuánto le falta: «la nave colonia se llena»)
 }
 /** Una nave enemiga tomada al abordaje en una batalla naval. «abordada»: tus escuadras luchan dentro (se puede
  *  desguazar ya o librar el abordaje en el tablero para quedársela); «tomada»: abordaje ganado, decide tú. */
@@ -660,7 +661,8 @@ export function orderShip(sys: string, cls: ShipCls, tplId?: string): string | n
   if (!canPayAt(g, sys, cost)) return lackAt(g, sys, cost);
   payAt(g, sys, cost);
   eco(g).labor -= SHIPS[cls].labor;
-  fl(g).yards[sys].queue.push({ cls, left: shipTurns(cls, g, sys), ...(t ? { tpl: t.id } : {}) });
+  const tt = shipTurns(cls, g, sys);
+  fl(g).yards[sys].queue.push({ cls, left: tt, tot: tt, ...(t ? { tpl: t.id } : {}) });
   save();
   return null;
 }

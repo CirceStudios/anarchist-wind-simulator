@@ -238,6 +238,21 @@ export default function Palacio({
   // 🌙 el anochecer de la jornada anterior (se narra mientras deliberan los imperios; puede llegar un poco tarde)
   const nocheDe = () => (cuento(g).noches ?? []).find((x) => x.turn === g.turn - 1 && !x.visto);
   const [nocheTxt, setNocheTxt] = useState(() => (alba ? nocheDe()?.text ?? null : null));
+  // 🎉 lo que el pueblo celebró la jornada anterior (botaduras, obras, colonias…)
+  const fiestaDe = () => (cuento(g).fiestas ?? []).find((x) => x.turn === g.turn - 1 && !x.visto);
+  const [fiestaTxt, setFiestaTxt] = useState<string | null>(null);
+  useEffect(() => {
+    if (!alba || fiestaTxt) return;
+    let k = 0;
+    const tick = () => {
+      const f = fiestaDe();
+      if (f) return (f.visto = true), setFiestaTxt(f.text), speakScene(f.text, 'becquer'), true;
+      return ++k > 45;
+    };
+    if (tick()) return;
+    const iv = setInterval(() => tick() && clearInterval(iv), 2000);
+    return () => clearInterval(iv);
+  }, [alba, g, fiestaTxt]);
   const leida = useRef(false);
   useEffect(() => {
     const c = cuento(g);
@@ -320,6 +335,15 @@ export default function Palacio({
                   <div className="flex gap-3">
                     <p className="flex-1 whitespace-pre-line font-serif text-[16px] italic leading-relaxed text-slate-300">{nocheTxt}</p>
                     <Ilustracion id={`noche_${g.turn - 1}`} texto={nocheTxt} className="w-[46%] shrink-0 self-start" />
+                  </div>
+                </div>
+              )}
+              {fiestaTxt && (
+                <div className="mb-3 border-b border-amber-900/40 pb-3">
+                  <div className="mb-1 font-display text-[12px] font-bold uppercase tracking-widest text-red-300">🎉 {L(`El pueblo celebra · jornada ${g.turn - 1}`, `The people celebrate · day ${g.turn - 1}`)}</div>
+                  <div className="flex gap-3">
+                    <p className="flex-1 whitespace-pre-line font-serif text-[16px] italic leading-relaxed text-slate-200">{fiestaTxt}</p>
+                    <Ilustracion id={`fiesta_${g.turn - 1}`} texto={fiestaTxt} className="w-[40%] shrink-0 self-start" />
                   </div>
                 </div>
               )}

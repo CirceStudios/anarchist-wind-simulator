@@ -89,12 +89,12 @@ function cierra(g: GState, c: Credito): string[] {
   const p = pol(g);
   pol(g).creditos = creditos(g).filter((x) => x !== c);
   const limpio = c.impagos === 0;
-  if (limpio) p.respect = Math.min(100, p.respect + 1);
+  p.respect = Math.min(100, p.respect + 1); // pagar, aunque sea con retrasos, te honra
   p.memoria = [...(p.memoria ?? []), { turn: g.turn, t: `${c.synd}: crédito de ${fmt(c.prestado)} de ${rname(c.k)} devuelto`, como: limpio ? ('cumplida' as const) : ('tarde' as const) }].slice(-12);
   return [
     limpio
       ? L(`🤝 Crédito saldado con ${c.synd}: ${fmt(c.prestado)} de ${rname(c.k)} devueltos sin faltar una cuota (+1 de Respeto).`, `🤝 Credit settled with ${c.synd}: ${fmt(c.prestado)} ${rname(c.k)} repaid without missing an installment (+1 Respect).`)
-      : L(`🤝 Crédito saldado con ${c.synd}, aunque con retrasos: te lo perdonan.`, `🤝 Credit settled with ${c.synd}, with some delays: they forgive you.`),
+      : L(`🤝 Crédito saldado con ${c.synd}, aunque con retrasos: pagaste lo que debías y eso te honra (+1 de Respeto).`, `🤝 Credit settled with ${c.synd}, with some delays: you paid what you owed and that honours you (+1 Respect).`),
   ];
 }
 

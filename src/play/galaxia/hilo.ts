@@ -86,6 +86,11 @@ const ANGULOS: Record<string, () => string[]> = {
       'desde los muelles, donde cambian los turnos|desde los ojos de un centinela en la muralla|desde una taberna de obreros|desde la biblioteca, donde alguien escribe|desde el cuartel, donde no duerme nadie|desde las forjas que nunca se apagan|desde el cielo, bajando hasta el palacio|desde una comuna lejana que oye las noticias tarde|desde un niño que no puede dormir|desde el silencio del salón del trono vacío',
       'from the docks, where shifts change|through the eyes of a sentry on the wall|from a workers’ tavern|from the library, where someone writes|from the barracks, where no one sleeps|from the forges that never go out|from the sky, descending to the palace|from a distant commune that hears the news late|from a child who cannot sleep|from the silence of the empty throne room',
     ).split('|'),
+  fiesta: () =>
+    L(
+      'desde la grada del astillero, entre chispas|desde la cola de los refugiados, con un hatillo al hombro|desde una azotea llena de bengalas|desde la taberna de los estibadores|desde el muelle de las naves colonia|desde los ojos de un niño subido a unos hombros|desde la banda de las comunas, que desafina feliz|desde la puerta de la obra recién terminada',
+      'from the shipyard slipway, among sparks|from the refugees’ queue, a bundle on the shoulder|from a rooftop full of flares|from the dockers’ tavern|from the colony-ship pier|through the eyes of a child on someone’s shoulders|from the commune band, happily out of tune|from the door of the newly finished building',
+    ).split('|'),
 };
 /** Un ángulo nuevo (lugar, hora, actividad) para esta voz, distinto de los últimos que usó. Determinista por jornada. */
 export function angulo(g: GState, who: keyof typeof ANGULOS, salt = ''): string {
