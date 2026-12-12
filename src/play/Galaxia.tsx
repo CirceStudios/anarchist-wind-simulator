@@ -1,5 +1,6 @@
 // 🌌 La Gran Cruzada: el mapa galáctico (zoom y desplazamiento, niebla de guerra, rutas con su nivel de alarma) y,
 // al pulsar un sistema, su mapa táctico orbital con la estrella, planetas, cinturones, estaciones y anomalías.
+import { buyOutCompania, buyOutCost, COMPANIA, companiaBlock, companiaCost, hireCompania, MAX_RENTED, renewCompania, rentedNow, type CompaniaKind } from './galaxia/mercenarios';
 import { ALLY_KIND, allyFleets, allyFleetsAt, allyNext, llamaCouncil, llamaName } from './galaxia/llama';
 import { L, useLang } from '../i18n';
 import { mega, toggleAuto } from './galaxia/megaproyectos';
@@ -3862,11 +3863,50 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                             {f.path.length ? ` ➤ ${gal.byId[f.path[f.path.length - 1]].name}` : ''}
                             {f.convoy ? ` · ${L('convoy', 'convoy')}` : ''}
                             {f.wait ? ` · ⏸ ${L('parada', 'halted')}` : ''}
+                            {f.merc !== undefined ? ` · ⚓ ${L(`contrato hasta J${f.merc}`, `contract to D${f.merc}`)}` : ''}
                           </div>
                         </span>
                         <span className="text-[11px] text-slate-400">⚔ {armada(f)}</span>
                       </button>
                     ))}
+                    {/* ⚓ compañías libres: flotas mercenarias por oro */}
+                    <div className="border-t border-white/10 pt-1">
+                      <div className="text-[11px] uppercase tracking-wider text-amber-300">⚓ {L('Compañías libres', 'Free companies')} <span className="normal-case tracking-normal text-slate-500">· {L(`alquiladas ${rentedNow(g)}/${MAX_RENTED} · oro ${Math.floor(g.res.oro ?? 0)}`, `hired ${rentedNow(g)}/${MAX_RENTED} · gold ${Math.floor(g.res.oro ?? 0)}`)}</span></div>
+                      {fl(g).fleets.filter((f) => f.mercDe === 'compania' && f.merc !== undefined).map((f) => (
+                        <div key={f.id} className="mt-1 flex flex-wrap items-center gap-1 rounded border border-amber-900/50 bg-amber-950/20 px-1.5 py-1 text-[11px]">
+                          <span className="flex-1">
+                            <b>{f.name}</b> · {L(`le quedan ${f.merc! - g.turn} jornadas`, `${f.merc! - g.turn} days left`)}
+                          </span>
+                          <button onClick={() => { const e = renewCompania(f.id); setNotes([e ?? L('⚓ Trato cerrado: lo tienes en el parte y en tus flotas.', '⚓ Deal done: see the log and your fleets.')]); }} className="rounded border border-amber-700/60 px-1.5 hover:bg-amber-900/40">
+                            {L('Prorrogar', 'Extend')} ({companiaCost(g, f.mercK as CompaniaKind, false)})
+                          </button>
+                          <button onClick={() => { const e = buyOutCompania(f.id); setNotes([e ?? L('⚓ Trato cerrado: lo tienes en el parte y en tus flotas.', '⚓ Deal done: see the log and your fleets.')]); }} className="rounded border border-amber-700/60 px-1.5 hover:bg-amber-900/40">
+                            {L('Quedártela', 'Buy out')} ({buyOutCost(g, f.mercK as CompaniaKind)})
+                          </button>
+                        </div>
+                      ))}
+                      {(Object.keys(COMPANIA) as CompaniaKind[]).map((k) => {
+                        const c = COMPANIA[k];
+                        const rent = companiaBlock(g, k, false);
+                        const buy = companiaBlock(g, k, true);
+                        return (
+                          <div key={k} className="mt-1 rounded border border-white/10 bg-white/[0.03] px-1.5 py-1 text-[11px]">
+                            <div>
+                              <b className="text-amber-200">{c.sign} {c.name}</b> <span className="text-slate-400">· {c.text}</span>
+                            </div>
+                            <div className="mt-0.5 flex flex-wrap gap-1">
+                              <button disabled={!!rent} title={rent ?? ''} onClick={() => { const e = hireCompania(k, false); setNotes([e ?? L('⚓ Trato cerrado: lo tienes en el parte y en tus flotas.', '⚓ Deal done: see the log and your fleets.')]); }} className="rounded border border-amber-700/60 px-1.5 py-0.5 hover:bg-amber-900/40 disabled:opacity-40">
+                                {L(`Alquilar ${c.turns} jornadas · ${companiaCost(g, k, false)} oro`, `Hire ${c.turns} days · ${companiaCost(g, k, false)} gold`)}
+                              </button>
+                              <button disabled={!!buy} title={buy ?? ''} onClick={() => { const e = hireCompania(k, true); setNotes([e ?? L('⚓ Trato cerrado: lo tienes en el parte y en tus flotas.', '⚓ Deal done: see the log and your fleets.')]); }} className="rounded border border-red-700/60 px-1.5 py-0.5 hover:bg-red-900/40 disabled:opacity-40">
+                                {L(`Comprar · ${companiaCost(g, k, true)} oro`, `Buy · ${companiaCost(g, k, true)} gold`)}
+                              </button>
+                              {rent && buy && <span className="self-center text-slate-500">{rent}</span>}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
                     {!fl(g).fleets.length && <div className="text-slate-400">{L('No te queda ninguna flota. Construye naves en un astillero.', 'You have no fleets left. Build ships at a shipyard.')}</div>}
                     {(fl(g).naval ?? []).length > 0 && (
                       <div className="border-t border-white/10 pt-1">

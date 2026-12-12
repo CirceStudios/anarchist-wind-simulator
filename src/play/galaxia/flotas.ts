@@ -335,6 +335,8 @@ export interface Fleet {
   mods?: Partial<Record<ModKind, number>>; // módulos instalados (para toda la flota)
   pir?: PirMod[]; // mejoras compradas en el enclave pirata (enclave.ts)
   merc?: number; // flota mercenaria: turno en que acaba su contrato
+  mercDe?: 'compania'; // alquilada a una compañía libre (mercenarios.ts), no a Morvax
+  mercK?: string; // qué compañía (para prorrogar el contrato)
   orden?: Orden; // orden de combate de toda la flota (combate naval)
   velo?: boolean; // 👻 flota invisible: no levanta alarma (El Velo del Rey; una sola a la vez)
   masivo?: boolean; // 🪝 abordaje masivo en su próxima batalla (Cubiertas de Lanchas)
@@ -896,7 +898,7 @@ export function mergeBlock(a: Fleet, b: Fleet): string | null {
   if (a.at !== b.at || a.prog || b.prog) return L('Tienen que estar en el mismo sistema.', 'They must be stationed in the same system.');
   if (a === b) return L('Es la misma flota.', 'That is the same fleet.');
   if (a.legion && b.legion) return L('Las dos llevan una legión: desembarca una antes de unirlas.', 'Both carry a legion: disembark one before merging.');
-  if ((a.merc ?? 0) !== (b.merc ?? 0)) return L('Los mercenarios piratas navegan aparte: no se mezclan con tus tripulaciones.', 'Pirate mercenaries sail apart: they do not mix with your crews.');
+  if ((a.merc ?? 0) !== (b.merc ?? 0) || a.mercDe !== b.mercDe) return L('Los mercenarios navegan aparte: no se mezclan con tus tripulaciones.', 'Pirate mercenaries sail apart: they do not mix with your crews.');
   for (const [c] of each(b))
     if ((a.ships[c] ?? 0) > 0 && (a.tpl?.[c] ?? '') !== (b.tpl?.[c] ?? ''))
       return L(
@@ -995,6 +997,7 @@ export function splitShips(id: string, pick: Partial<Record<ShipCls, number>>): 
   nf.xp = f.xp;
   if (f.pir) nf.pir = [...f.pir];
   if (f.merc) nf.merc = f.merc;
+  if (f.mercDe) (nf.mercDe = f.mercDe), (nf.mercK = f.mercK);
   if (troopCap(nf) > 0) {
     const keep = f.legion ? legionReserve(g, f) : 0; // la legión se queda en la flota original
     nf.troops = Math.max(0, Math.min(f.troops - keep, troopCap(nf)));

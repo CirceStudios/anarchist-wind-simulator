@@ -35,9 +35,10 @@ y se tacha (`[x]`) con el commit que lo cierra. Lo más urgente, arriba.
   las compone DeepSeek cada vez con lo que pasó, un lugar y un momento nuevos y las preguntas ya hechas prohibidas; si repite
   alguna, el código la cambia por otra que el Rey no haya oído. Escenas de las salas, anochecer, charlas con la Dama y con Circe
   y peticiones de audiencia ven lo ya dicho (`galaxia/hilo.ts`); el tema «madre» ya no se fuerza en cada escena.
-- [~] **EN CURSO (Claude, 2026-12-12): compañías mercenarias por oro.** Mercado en el menú Flotas: alquilar por turnos o
-  comprar en propiedad flotas de tres tamaños, desde el turno 1 (aparte de la flotilla de Morvax). Módulo nuevo
-  `galaxia/mercenarios.ts`, `Galaxia.tsx` y `enclave.ts` (aviso de fin de contrato).
+- [x] **Compañías mercenarias por oro (Claude, 2026-12-12).** En el menú Flotas: Corsarios de la Ceniza (3 corbetas, 3.000 oro),
+  Escuadra Renegada (2 destructores + corbeta, 6.000) y Armada de la Compañía Libre (2 fragatas + 2 destructores, 13.000, desde
+  la jornada 10); alquiler por 10–15 jornadas o compra ×2,8; hasta 3 alquiladas; cada contrato encarece el siguiente un 8 %
+  (tope ×2); prorrogar, quedársela y aviso 2 jornadas antes de que se vayan (`galaxia/mercenarios.ts`). Sin ver aún en pantalla.
 - [x] **La Llama Negra con vida en el mapa (Claude, 2026-12-12).** Sus flotas crecen con su imperio (botan una por turno
   hasta su cupo), los convoyes van entre sus mundos y a Roca Negra con aviso al atracar, y en el mapa cada flota pinta una
   línea animada hacia su siguiente salto con su destino en el rótulo.
