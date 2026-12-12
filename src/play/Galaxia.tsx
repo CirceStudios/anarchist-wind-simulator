@@ -1,7 +1,7 @@
 // 🌌 La Gran Cruzada: el mapa galáctico (zoom y desplazamiento, niebla de guerra, rutas con su nivel de alarma) y,
 // al pulsar un sistema, su mapa táctico orbital con la estrella, planetas, cinturones, estaciones y anomalías.
 import ConDama from './ConDama';
-import { ALLY_KIND, allyFleets, allyFleetsAt, llamaCouncil, llamaName } from './galaxia/llama';
+import { ALLY_KIND, allyFleets, allyFleetsAt, allyNext, llamaCouncil, llamaName } from './galaxia/llama';
 import { L, useLang } from '../i18n';
 import { mega, toggleAuto } from './galaxia/megaproyectos';
 import { createPortal } from 'react-dom';
@@ -714,9 +714,17 @@ function GalaxyMap({
         const y = sy.y + 16 * m;
         const r = 5.5 * m;
         const info = ALLY_KIND[f.kind];
+        const nx = allyNext(g, f);
+        const to = nx ? gal.byId[nx] : null;
+        const dest = f.to ? gal.byId[f.to] : null;
         return (
           <g key={f.id} style={{ pointerEvents: 'none' }}>
-            <title>{`${info.name} (×${f.n}) · ${info.text}`}</title>
+            <title>{`${info.name} (×${f.n}) · ${info.text}${dest && f.to !== f.at ? L(` · rumbo a ${dest.name}`, ` · bound for ${dest.name}`) : ''}`}</title>
+            {to && (
+              <line x1={x} y1={y} x2={to.x} y2={to.y + 16 * m} stroke="#f97316" strokeOpacity={0.55} strokeWidth={1.3 * k} strokeDasharray={`${5 * k} ${4 * k}`}>
+                <animate attributeName="stroke-dashoffset" from={`${18 * k}`} to="0" dur="1.6s" repeatCount="indefinite" />
+              </line>
+            )}
             <circle cx={x} cy={y} r={r} fill="#7c2d12" stroke="#f97316" strokeWidth={1.2 * k} />
             <text x={x} y={y + r * 0.4} fontSize={r * 1.15} textAnchor="middle">
               {info.sign}

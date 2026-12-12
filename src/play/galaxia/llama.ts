@@ -107,7 +107,7 @@ export function llamaTurn(g: GState): string[] {
     const n = applyLlama(g, id);
     if (n) notes.push(n);
   }
-  moveAllyFleets(g);
+  moveAllyFleets(g, notes);
   return notes;
 }
 
@@ -295,10 +295,37 @@ export function allyFleets(g: GState): AllyFleet[] {
   if (!s.fleets && mine.length) s.fleets = SEED_KINDS.map((k, i) => ({ id: `ll${i}`, kind: k, at: mine[(i * 3) % mine.length].id, n: k === 'armada' ? 3 + (i % 2) : k === 'tropas' ? 2 : 1 }));
   return s.fleets ?? [];
 }
-function moveAllyFleets(g: GState) {
+/** Cuántas flotas de cada clase quiere tener según el tamaño de su imperio (nunca se quitan: si pierde mundos, siguen). */
+const WANT: Record<AllyKind, (n: number) => number> = {
+  armada: (n) => 2 + Math.floor(n / 5),
+  tropas: (n) => 1 + Math.floor(n / 8),
+  cientifica: (n) => 1 + Math.floor(n / 12),
+  convoy: (n) => 1 + Math.floor(n / 3),
+  construccion: (n) => 1 + Math.floor(n / 10),
+};
+/** Su flota crece con su imperio: botan naves nuevas en sus mundos. */
+function growAllyFleets(g: GState, notes: string[]) {
+  const s = st(g);
+  const mine = llamaSystems(g);
+  const fleets = allyFleets(g);
+  if (!mine.length) return;
+  for (const k of Object.keys(WANT) as AllyKind[]) {
+    const have = fleets.filter((f) => f.kind === k).length;
+    if (have >= WANT[k](mine.length)) continue;
+    const at = mine[Math.floor(rnd(g, 150 + have) * mine.length) % mine.length].id;
+    fleets.push({ id: `ll${fleets.length}`, kind: k, at, n: k === 'armada' ? 3 : k === 'tropas' ? 2 : 1 });
+    notes.push(L(`🔥 La Llama Negra bota ${ALLY_KIND[k].name.toLowerCase()} en ${galaxy(g).byId[at].name}.`, `🔥 The Black Flame launches a ${ALLY_KIND[k].name.toLowerCase()} at ${galaxy(g).byId[at].name}.`));
+    break; // una por turno, como un astillero de verdad
+  }
+  s.fleets = fleets;
+}
+/** El siguiente salto de una flota aliada (para dibujar hacia dónde va). */
+export const allyNext = (g: GState, f: AllyFleet) => (f.to && f.to !== f.at ? stepTo(g, f.at, f.to) : null);
+function moveAllyFleets(g: GState, notes: string[] = []) {
   const gal = galaxy(g);
   const mine = llamaSystems(g).map((x) => x.id);
   if (!mine.length) return;
+  growAllyFleets(g, notes);
   const fleets = allyFleets(g);
   const pick = <T>(arr: T[], salt: number) => arr[Math.floor(rnd(g, salt) * arr.length) % arr.length];
   const near = (id: string) => gal.adj[id].filter((l) => l.kind !== 'salto').map((l) => other(l, id));
@@ -315,11 +342,23 @@ function moveAllyFleets(g: GState) {
               120 + i,
             ) ?? pick(mine, 121))
           : pick(mine, 122 + i);
-      else if (f.kind === 'convoy') f.to = f.at === gal.home ? pick(mine, 130 + i) : gal.home;
+      else if (f.kind === 'convoy') {
+        // ruta de comercio: unas veces a Roca Negra (con el Rey), otras entre sus propios mundos
+        if (f.at === gal.home) f.to = pick(mine, 130 + i);
+        else {
+          if (f.at === f.to && f.at !== gal.home && mine.includes(f.at) && f.to !== undefined && rnd(g, 133 + i) < 0.15)
+            notes.push(L(`🔥 Un convoy de la Llama Negra descarga en ${gal.byId[f.at].name}.`, `🔥 A Black Flame convoy unloads at ${gal.byId[f.at].name}.`));
+          const others = mine.filter((x) => x !== f.at);
+          f.to = rnd(g, 131 + i) < 0.45 || !others.length ? gal.home : pick(others, 132 + i);
+        }
+      }
       else f.to = pick(mine, 140 + i);
       if (f.kind === 'construccion' || f.kind === 'convoy') f.wait = f.kind === 'construccion' ? 3 : 1;
     }
+    const was = f.at;
     if (f.to) f.at = travel(g, 'llama', f.at, (x) => stepTo(g, x, f.to!));
+    if (f.kind === 'convoy' && f.at === gal.home && was !== gal.home)
+      notes.push(L('🔥 Un convoy de la Llama Negra atraca en Roca Negra.', '🔥 A Black Flame convoy docks at Black Rock.'));
   });
 }
 export const allyFleetsAt = (g: GState, sys: string) => allyFleets(g).filter((f) => f.at === sys);
