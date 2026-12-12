@@ -35,6 +35,10 @@ y se tacha (`[x]`) con el commit que lo cierra. Lo más urgente, arriba.
   las compone DeepSeek cada vez con lo que pasó, un lugar y un momento nuevos y las preguntas ya hechas prohibidas; si repite
   alguna, el código la cambia por otra que el Rey no haya oído. Escenas de las salas, anochecer, charlas con la Dama y con Circe
   y peticiones de audiencia ven lo ya dicho (`galaxia/hilo.ts`); el tema «madre» ya no se fuerza en cada escena.
+- [~] **EN CURSO (Claude, 2026-12-12): la Llama Negra decide como los rivales.** Consejo de la Pira con menú rico (botar
+  flotas, misiones que viajan de verdad: reclamar, purgar, proteger, explorar, patrullar; convoy de regalo al Rey si DeepSeek
+  quiere), fichas de sus flotas como las del Rey en el mapa, e invitación formal de Vhorska a un banquete desde su canal.
+  Toco `galaxia/llama.ts`, `Galaxia.tsx`, `AliadoCanal.tsx`, `Palacio.tsx`/`BecquerPanel.tsx`.
 - [x] **(Retirado a petición del Rey: todo lo lee la cronista.)** ~~Narraciones con reparto de voces (Claude, 2026-12-12).~~ `reparto.ts` separa narración y diálogos (raya, «», “”)
   y adivina quién habla; `speakScene` (voice.ts) lee cada diálogo con su voz: personajes con voz propia (Circe, Dama,
   Cogitadora, dioses, líderes, Ysolda) y gente del pueblo con dos voces de hombre y dos de mujer (voces de serie de
