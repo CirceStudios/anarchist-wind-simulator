@@ -5,6 +5,28 @@ y se tacha (`[x]`) con el commit que lo cierra. Lo más urgente, arriba.
 
 ---
 
+## Reparto del trabajo (2026-12-12)
+
+- **Sección 0 (Auditoría del casco):** la lleva otra sesión (Copilot), con cambios sin subir en la carpeta de trabajo.
+- **Claude (sesión del 12-12), fases 1–3. NO las toques:**
+  - **Fase 1 · Catálogo y armas: HECHA (9826c47).** Habilidades de arma de 11ª y escudos.
+  - **Fase 2 · Creador: HECHA (fc3a208).** Exportar/importar texto, comprobar lista, estadística de listas.
+  - **Fase 3 · Tablero: EN MARCHA.**
+    - Mesa de Onslaught 90"×44" para 3000 pts.
+    - Etiquetas compactas con muchas unidades.
+    - Capa Visión con las piezas desde las que se asoma.
+    - Texto de barricadas del tutorial.
+    - Unidades amigas pegadas al mover.
+  - **Aquí termina lo de Claude.** Lo de abajo de la fase 3 queda libre.
+- **Libre para otro agente, fases 4–6:**
+  - **Fase 4 · Veteranía (sección 2):** textos fuera de la Cruzada, `legionIds`, héroes con personalidad, consejo de
+    guerra, veteranía en pantalla, informe de la batalla al instante y docs 8.4.
+  - **Fase 5 · Partida libre (sección 3):** forma de las unidades al mover, `surrenderOdds`, Twist/Challenger,
+    equilibrio del Cogitador, y [BLAST] (decidir antes: cambia las tiradas de siempre).
+  - **Fase 6 · Resto:** lo que queda abierto en la sección 1 (puntos de la 3ª copia, Cultists y Dark Disciples,
+    personajes épicos, destacamentos, SUPPORT, perfiles a elegir, habilidades de ficha, IA por rol), la fase F de
+    equilibrio y la sección 4.
+
 ## 1. Creador de ejércitos (en marcha, 2026-12-08)
 
 Objetivo: dejar de jugar con ejércitos fijos. El jugador, el Cogitador (Space Marines) y Circe (Caos) forman su
