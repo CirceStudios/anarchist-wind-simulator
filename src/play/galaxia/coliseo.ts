@@ -97,7 +97,7 @@ export function capturar(g: GState, origen: string, rango?: string): Cautivo {
     turn: g.turn,
   };
   c.cautivos = [...c.cautivos, cv].slice(-12);
-  log(g, 'sistema', L(`⛓ Cautivo: ${cv.rango} ${cv.nombre} (${origen}). Espera en las mazmorras del Coliseo.`, `⛓ Captive: ${cv.rango} ${cv.nombre} (${origen}). Waiting in the Colosseum dungeons.`));
+  log(g, 'sistema', L(`⛓ Cautivo: ${cv.rango} ${cv.nombre} (${origen}). Espera en las mazmorras del Coliseo.`, `⛓ Captive: ${cv.rango} ${cv.nombre} (${origen}). Waiting in the Coliseum dungeons.`));
   return cv;
 }
 /** Tras vencer al Imperio, a veces cae un oficial (una de cada dos victorias navales; siempre al tomar un mundo). */
@@ -105,7 +105,7 @@ export function capturaTrasVictoria(g: GState, fac: string, donde: string, asalt
   if (fac !== 'imperio') return null;
   if (!asalto && h(`${g.seed}:${g.turn}:${donde}:${col(g).n}`) % 2) return null;
   const cv = capturar(g, asalto ? L(`capturado al tomar ${donde}`, `captured taking ${donde}`) : L(`sacado de un pecio imperial en ${donde}`, `pulled from an Imperial wreck at ${donde}`), asalto ? RANGOS()[0] : undefined);
-  return L(`⛓ Entre los restos sacan a ${cv.rango} ${cv.nombre}: va encadenado a las mazmorras del Coliseo.`, `⛓ From the wreckage they drag ${cv.rango} ${cv.nombre}: chained and sent to the Colosseum dungeons.`);
+  return L(`⛓ Entre los restos sacan a ${cv.rango} ${cv.nombre}: va encadenado a las mazmorras del Coliseo.`, `⛓ From the wreckage they drag ${cv.rango} ${cv.nombre}: chained and sent to the Coliseum dungeons.`);
 }
 export function cautivoBlock(g: GState): string | null {
   return canPay(g, { oro: CAUTIVO_PRECIO }) ? null : L(`Te faltan ${Math.ceil(CAUTIVO_PRECIO - (g.res.oro ?? 0))} de oro.`, `You are ${Math.ceil(CAUTIVO_PRECIO - (g.res.oro ?? 0))} gold short.`);
@@ -124,7 +124,7 @@ export function comprarCautivo(): string | null {
 
 // ───────── exhibiciones ─────────
 export function showBlock(g: GState, kind: ShowKind, cautivo?: string): string | null {
-  if (!coliseos(g)) return L('Primero levanta un Coliseo en alguno de tus mundos.', 'First build a Colosseum on one of your worlds.');
+  if (!coliseos(g)) return L('Primero levanta un Coliseo en alguno de tus mundos.', 'First build a Coliseum on one of your worlds.');
   const c = col(g);
   if (c.last !== undefined && g.turn - c.last < COL_ESPERA) return L(`La arena aún se limpia de la última: faltan ${COL_ESPERA - (g.turn - c.last)} jornadas.`, `The arena is still being cleaned from the last one: ${COL_ESPERA - (g.turn - c.last)} days left.`);
   if (kind === 'pina' && !c.cautivos.some((x) => x.id === cautivo)) return L('Hace falta un alto cargo imperial cautivo (captúralo en batalla o cómpralo a los piratas).', 'You need a captive Imperial dignitary (capture one in battle or buy one from the pirates).');
@@ -187,7 +187,7 @@ export async function montarExhibicion(kind: ShowKind, opts: { cautivo?: string;
   const j = await askJson(
     `${L(
       'Escribes el GUION de una exhibición en el Coliseo de las Comunas de Roca Negra (Warhammer 40.000: comunas anarquistas del Caos sublevadas contra el Imperio). Es una película: cada golpe es un plano que se pinta en tiempo real en la arena. Tono grimdark, MUY sangriento y visceral (tajos, vísceras, sangre que salpica la grada, miembros cercenados), con humor negro de taberna; la multitud vive cada golpe. Narrador omnisciente en tercera persona, español de España, frases cortas y potentes.',
-      'You write the SCRIPT of an exhibition in the Communes’ Colosseum on Black Rock (Warhammer 40,000: Chaos anarchist communes risen against the Imperium). It is a film: each beat is a shot painted live in the arena. Grimdark tone, VERY bloody and visceral (slashes, guts, blood splashing the stands, severed limbs), with tavern-style black humour; the crowd lives every blow. Omniscient third-person narrator, English, short punchy sentences.',
+      'You write the SCRIPT of an exhibition in the Communes’ Coliseum on Black Rock (Warhammer 40,000: Chaos anarchist communes risen against the Imperium). It is a film: each beat is a shot painted live in the arena. Grimdark tone, VERY bloody and visceral (slashes, guts, blood splashing the stands, severed limbs), with tavern-style black humour; the crowd lives every blow. Omniscient third-person narrator, English, short punchy sentences.',
     )}\n${
       kind === 'pina'
         ? L(
@@ -268,7 +268,7 @@ export async function montarExhibicion(kind: ShowKind, opts: { cautivo?: string;
   );
   log(g, 'sistema', n);
   g.diario = [...(g.diario ?? []), { turn: g.turn, text: n }].slice(-900);
-  apunta(g, { es: `En el Coliseo: ${titulo}${invs.length ? ` (con ${invs.map((q) => nombreDe(g, q)).join(', ')})` : ''}.`, en: `At the Colosseum: ${titulo}${invs.length ? ` (with ${invs.map((q) => nombreDe(g, q)).join(', ')})` : ''}.` });
+  apunta(g, { es: `En el Coliseo: ${titulo}${invs.length ? ` (con ${invs.map((q) => nombreDe(g, q)).join(', ')})` : ''}.`, en: `At the Coliseum: ${titulo}${invs.length ? ` (with ${invs.map((q) => nombreDe(g, q)).join(', ')})` : ''}.` });
   save();
   return ex;
 }

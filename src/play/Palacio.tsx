@@ -44,7 +44,7 @@ export const ESTANCIAS: Info[] = [
   { k: 'jardin', sign: '🌿', name: () => L('Jardín del Reino', 'Garden of the Realm'), who: () => L('Un paseo con quien quieras', 'A walk with whoever you like'), caras: [], alt: `${import.meta.env.BASE_URL}estancias/jardin-vacio.jpg` },
   { k: 'aposentos', sign: '🕯', name: () => L('Aposentos', 'Chambers'), who: () => L('De noche, con quien quieras', 'At night, with whoever you like'), caras: [] },
   { k: 'duelos', sign: '⚔', name: () => L('Sala de duelos', 'Dueling Hall'), who: () => L('Bátete con quien quieras', 'Fight whoever you like'), caras: [] },
-  { k: 'coliseo', sign: '🏟', name: () => L('Coliseo', 'Colosseum'), who: () => L('Gladiadores y el Día de la Piña, con quien quieras en el palco', 'Gladiators and Pineapple Day, with whoever you like in the box'), caras: [] },
+  { k: 'coliseo', sign: '🏟', name: () => L('Coliseo', 'Coliseum'), who: () => L('Gladiadores y el Día de la Piña, con quien quieras en el palco', 'Gladiators and Pineapple Day, with whoever you like in the box'), caras: [] },
 ];
 
 /** Avisos de cada estancia: quién te espera. */

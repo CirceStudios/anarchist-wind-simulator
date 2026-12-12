@@ -350,9 +350,9 @@ export default function EnclaveCanal({ g, onNotes }: { g: GState; onNotes: (n: s
               <div className="flex flex-wrap items-center gap-2 rounded border border-white/10 bg-black/40 px-2 py-1">
                 <span className="flex-1">
                   <b className="text-purple-100">⛓ {L('Mercado de esclavos: un alto cargo imperial', 'Slave market: an Imperial dignitary')}</b>{' '}
-                  <span className="text-slate-400">· {L('Encadenado y con las medallas puestas. Va a las mazmorras de tu Coliseo, para el Día de la Piña.', 'Chained, medals still on. Goes to your Colosseum dungeons, for Pineapple Day.')}</span>
+                  <span className="text-slate-400">· {L('Encadenado y con las medallas puestas. Va a las mazmorras de tu Coliseo, para el Día de la Piña.', 'Chained, medals still on. Goes to your Coliseum dungeons, for Pineapple Day.')}</span>
                 </span>
-                <button disabled={!!cautivoBlock(g)} title={cautivoBlock(g) ?? ''} onClick={() => act(comprarCautivo(), L('⛓ Cautivo comprado: ya está en las mazmorras del Coliseo.', '⛓ Captive bought: already in the Colosseum dungeons.'))} className={`${btn} border-purple-500/50 text-purple-100 hover:bg-purple-900/40`}>
+                <button disabled={!!cautivoBlock(g)} title={cautivoBlock(g) ?? ''} onClick={() => act(comprarCautivo(), L('⛓ Cautivo comprado: ya está en las mazmorras del Coliseo.', '⛓ Captive bought: already in the Coliseum dungeons.'))} className={`${btn} border-purple-500/50 text-purple-100 hover:bg-purple-900/40`}>
                   {bagText({ oro: CAUTIVO_PRECIO })}
                 </button>
               </div>
