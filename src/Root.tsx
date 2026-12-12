@@ -1,12 +1,22 @@
-import { useState } from 'react';
-import App from './App.tsx';
+import { lazy, Suspense, useState } from 'react';
 import { L, useLang } from './i18n';
 import PlayMode from './play/PlayMode.tsx';
 import { stopMusic } from './play/sfx';
-import TutorialMode from './tutorial/TutorialMode.tsx';
+const App = lazy(() => import('./App.tsx'));
+const TutorialMode = lazy(() => import('./tutorial/TutorialMode.tsx'));
+
+const Cargando = () => <div className="flex min-h-screen items-center justify-center bg-black text-slate-400">{L('Cargando…', 'Loading…')}</div>;
 
 // Pantalla de inicio: la configuración de la partida libre. Desde ahí, el tutorial guiado o el simulador completo.
 export default function Root() {
+  return (
+    <Suspense fallback={<Cargando />}>
+      <Pantallas />
+    </Suspense>
+  );
+}
+
+function Pantallas() {
   const lang = useLang();
   const [mode, setMode] = useState<'TUTORIAL' | 'PLAY' | 'ADVANCED'>(() =>
     new URLSearchParams(window.location.search).has('tutorial') ? 'TUTORIAL' : 'PLAY'

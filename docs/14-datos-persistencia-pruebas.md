@@ -63,13 +63,23 @@ un sello nuevo.
 - Equilibrio del creador de ejércitos: `scripts/equilibrio.ts` (motor contra motor con listas aleatorias, sin red).
   Para que el bando P juegue solo, la batería usa el modo película; sin él, P esperaría a un jugador.
 
+### Batería y CI
+
+- Versión de Node fijada en `.nvmrc`. `.github/workflows/ci.yml` ejecuta `lint`, `npm test`, la compilación y el
+  presupuesto de carga (`scripts/presupuesto-carga.mjs`: el JS de arranque no puede pasar de 2.400 kB y Cruzada,
+  Modo avanzado y Tutorial deben seguir siendo trozos aparte); después, `npm run test:browser` en Firefox.
+- Ninguna prueba toca `data/`: la persistencia, las cachés y los proveedores usan directorios temporales y
+  servidores simulados. Los proveedores reales (texto, voz, imagen) no se prueban en CI; su calidad se revisa a
+  mano y con autorización. `scripts/pintar_fotos.py` no tiene prueba.
+- Matriz de cobertura de órdenes: ver `docs/18-cobertura-pruebas.md`.
+
 ## 14.5 Posibles actualizaciones
 
-- **Batería de pruebas automática** en el repo (`npm test`): simulación de 60 turnos con varias semillas y
-  comprobaciones de invariantes (nadie con tesoro negativo, ninguna capital del Rey conquistada por legión…).
+- **Simulación de 60 turnos** con varias semillas y comprobaciones de invariantes (nadie con tesoro negativo,
+  ninguna capital del Rey conquistada por legión…).
 - **Migraciones de versión** del estado (`v: 2 → 3`) con funciones explícitas.
 - **Copias de seguridad automáticas** de `data/` por fecha.
-- **Integración continua** en GitHub Actions: tipos, build y simulación corta.
+- **Simulación corta** añadida a la integración continua.
 
 ## 14.6 Ideas nuevas
 

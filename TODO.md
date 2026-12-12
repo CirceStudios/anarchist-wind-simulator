@@ -225,13 +225,13 @@ en un modo automático ni cambiar sus reglas por arrastre sin comprobar la coher
   hereda el dato. **Cierre:** mantener lanzamientos y llegadas ocultos en historial privado hasta
   observación, información de Inteligencia o anuncio explícito. Referencias:
   `src/play/galaxia/rivales.ts:550-555,601-608`, `src/play/galaxia/estado.ts:466`.
-- [~] **QA-01 · Hacer permanente la batería de regresión. Trazado.** En esta copia hay 20 pruebas estratégicas y
+- [x] **QA-01 · Hacer permanente la batería de regresión. Trazado.** En esta copia hay 20 pruebas estratégicas y
   un recorrido Firefox, pero no un comando de pruebas en `package.json` ni una acción CI versionada; las pruebas
   de órdenes/Circe son archivos aún sin seguimiento en Git. **Cierre:** incluirlas en cambios revisados, separar
   pruebas rápidas y navegador, usar Node/Firefox fijados y datos ficticios, y añadir pruebas de persistencia,
   proveedor lento y contrato de migración. Referencias: `package.json:6-13`, `scripts/circe-browser.mjs`,
   `scripts/ordenes-mapa.test.mjs`, `scripts/ordenes-imperio.test.mjs`, `scripts/seguimiento-circe.test.mjs`.
-- [~] **CARGA-01 · Dividir la carga por pantalla y medirla, no solo apagar el aviso. Medido.**
+- [ ] **CARGA-01 · Dividir la carga por pantalla y medirla, no solo apagar el aviso. Medido.**
   La compilación de referencia genera un único JS de 3.093,65 kB (1.009,33 kB gzip); cinco avisos indican que
   importaciones dinámicas no separan módulos también importados estáticamente. **Cierre:** arranque con un
   límite medible, carga diferida de simulador/Cruzada y de catálogos pesados; comparar tiempo de arranque y
@@ -303,19 +303,18 @@ en un modo automático ni cambiar sus reglas por arrastre sin comprobar la coher
   y omitir expresamente no vuelve a abrirlo. Referencias: `src/play/Galaxia.tsx:3765`, `src/play/Prologo.tsx:174,190`.
 
 
-**EN CURSO (Copilot): Fase 8** (QA-01, QA-02, QA-03, CARGA-01, DOC-01, MANT-01). No tocar estos ítems `[~]`.
 
 ### P3 · Próximas verificaciones
 
-- [~] **QA-02 · Inventariar la cobertura sin darla por universal.** Construir una matriz con acción nativa,
+- [x] **QA-02 · Inventariar la cobertura sin darla por universal.** Construir una matriz con acción nativa,
   orden de Circe, sala, costes, bloqueos, expiración, resultado comprobable y contrato de guardado. Priorizar
   las acciones con cola, coste o efectos irreversibles. Separar las que no deben automatizarse, en particular
   las decisiones de una batalla táctica.
-- [~] **QA-03 · Ampliar la validación con datos desechables.** Cubrir Firefox y Chromium, escritorio y móvil,
+- [ ] **QA-03 · Ampliar la validación con datos desechables.** Cubrir Firefox y Chromium, escritorio y móvil,
   ambas lenguas, teclado, audio desactivado o fallido y rutas completas al recuperar partidas antiguas.
   Crear fixtures controlados para muchos turnos, cambios de dueño y recursos escasos; no usar la partida real.
   La calidad de texto/voz/imagen con proveedores reales requiere una comprobación separada y autorizada.
-- [~] **DOC-01 · Actualizar el manual de persistencia y pruebas cuando se corrija el guardado.** Sustituir recetas
+- [x] **DOC-01 · Actualizar el manual de persistencia y pruebas cuando se corrija el guardado.** Sustituir recetas
   que operan sobre `data/` por fixtures en directorios temporales; documentar restauración de copias, conflictos,
   arranque local/LAN y la batería real. `docs/14-datos-persistencia-pruebas.md:3-51`, `README.md:195-208`.
 - [ ] **NARR-01 · Cerrar decisiones de contrato antes de cambiarlas. Por verificar.** Decidir si una entrega
@@ -326,7 +325,7 @@ en un modo automático ni cambiar sus reglas por arrastre sin comprobar la coher
   alimentos antes de que los convoyes descarguen, aunque los recursos recién llegados ya se usan en la
   construcción de ese mismo turno. Documentar el contrato antes de alterar el orden; probar escasez,
   emigración y construcción con llegada al límite. Referencia: `src/play/galaxia/estado.ts:378-380`.
-- [~] **MANT-01 · Refactorizar por fronteras de estado después de añadir pruebas.** Continuar sección 4:
+- [ ] **MANT-01 · Refactorizar por fronteras de estado después de añadir pruebas.** Continuar sección 4:
   separar la navegación, el turno y las pantallas en `src/play/Galaxia.tsx` y `src/play/PlayMode.tsx`,
   y las fases tácticas en `src/play/flow.ts`; medir también `src/App.tsx`. Hacerlo en cortes que conserven
   los contratos estratégicos y el resultado de las grabaciones. Inventariar tamaño, uso y procedencia
@@ -370,6 +369,8 @@ pruebas offline y Firefox en verde. Sin pruebas nuevas: la voz, el foco y el dis
 suite de Firefox existente.
 
 **Fase 7 (completada):** API-01 (tiempo límite por fragmento, aborto al cerrar el cliente, 504/413), RED-01 (servidor solo en 127.0.0.1 por defecto; `dev:lan`/`start:lan` exigen token; filtro de hosts y de escrituras cross-origin; límites por cliente configurables `AW_LIMIT_PER_MIN`/`AW_MAX_CONCURRENT`), API-02 (deduplicación de peticiones y poda de cachés protegiendo lo en uso) y MEDIA-01 (escritura atómica, validación previa, salida 1 si el lote falla, índice de variantes reales; el cliente acepta también el formato numérico antiguo). El token LAN es de un único jugador: no aísla partidas entre personas. `pintar_fotos.py` solo se comprobó sintácticamente. Pruebas: lint, 59 de Node y Firefox.
+
+**Fase 8 (completada en parte):** QA-01 (`.nvmrc`, CI en `.github/workflows/ci.yml` con lint, pruebas, build, presupuesto y Firefox), QA-02 (`docs/18-cobertura-pruebas.md`) y DOC-01 (README y docs 01/14 al día: arranque local/LAN, batería, CI) cerrados. **Pendiente, parcial:** CARGA-01 — Cruzada, Modo avanzado y Tutorial son ya trozos aparte y el arranque pasó de 3.093 kB a 2.232 kB (presupuesto de 2.400 kB vigilado por `scripts/presupuesto-carga.mjs`), pero sigue siendo grande y no se ha medido el tiempo en móvil. QA-03 — sin Chromium, móvil ni recorrido en inglés. MANT-01 — primer corte hecho (`SectorPolicies`, `FleetMega` y `MegaPanel` salen de `Galaxia.tsx` a `PanelesMega.tsx`); falta navegación/turno/pantallas, `PlayMode.tsx`, `flow.ts`, `App.tsx` y el inventario de recursos públicos (el mayor: un PDF de 25 MB en `public/assets/aistudio`, 117 MB en total). Pruebas: lint, 59 de Node y Firefox.
 
 **Validación de esta auditoría:** `npm run lint`, compilación de producción, 20 pruebas de órdenes/seguimiento
 y recorrido de producción en Firefox con campaña desechable y servicios simulados. Las reproducciones
