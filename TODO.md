@@ -37,7 +37,7 @@ y se tacha (`[x]`) con el commit que lo cierra. Lo más urgente, arriba.
   y peticiones de audiencia ven lo ya dicho (`galaxia/hilo.ts`); el tema «madre» ya no se fuerza en cada escena.
 - [x] **La Llama Negra sin mundos (Claude, 2026-12-12).** En la cruzada de semilla 55947802 la galaxia nació con sus 7
   sistemas, pero la partida guardada tenía `owner` vacío desde el turno 1 (Vhorska: «0 mundos míos»). Al abrir una partida
-  así se le devuelven una vez, solo en sistemas libres (`llamaFix`; la primera marca, `llamaOk`, se guardó sin los mundos en una pestaña abierta durante la recarga en caliente).
+  así se le devuelven una vez, solo en sistemas libres (comprobación en cada carga, sin marca: con marca se guardaba hecha y sin mundos; guarda en el acto y avisa en la consola «[llama]»).
 - [ ] Averiguar qué dejó `g.owner` vacío en esa cruzada (¿guardado o prólogo nuevos del 12-12?): borraría también conquistas
   del Rey.
 - [x] **Las órdenes de Circe salen en el panel de la Cogitadora (Claude, 2026-12-12).** El Gabinete marcaba «Órdenes por

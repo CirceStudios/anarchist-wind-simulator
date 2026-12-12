@@ -177,6 +177,7 @@ export function probeOrigin(g: GState, target: string): { from: string; jumps: n
 export const probeTravel = (jumps: number) => Math.ceil(jumps / probeSpeed());
 
 const ext = () => temple() as ReturnType<typeof temple> & { crusade?: unknown };
+const revisadas = new WeakSet<object>();
 /** La Gran Cruzada activa (null si no hay). */
 export function gstate(): GState | null {
   const c = ext().crusade as (GState & { eco100?: boolean }) | undefined;
@@ -190,14 +191,16 @@ export function gstate(): GState | null {
       if (e) e.labor *= ECO;
     }
   }
-  // 🔥 partidas en las que la Llama Negra se quedó sin sus mundos de salida (0 desde el turno 1): se le devuelven una vez,
-  // solo en sistemas que sigan libres. Las cruzadas nuevas nacen con la marca puesta.
-  const cl = c as GState & { llamaFix?: boolean };
-  if (!cl.llamaFix) {
-    cl.llamaFix = true;
-    if (!llamaSystems(c).length) {
+  // 🔥 partidas en las que la Llama Negra se quedó sin mundos: en cada carga se comprueba (una vez por objeto) y, si no le
+  // queda ninguno, se le devuelven sus sistemas de salida que sigan libres y se guarda en el acto.
+  if (!revisadas.has(c)) {
+    revisadas.add(c);
+    if (!Object.values(c.owner).includes('llama') && !llamaSystems(c).length) {
       seedLlama(c);
       refreshFog(c);
+      const n = llamaSystems(c).length;
+      console.info(`[llama] la Llama Negra recupera ${n} sistemas`);
+      if (n) setTimeout(() => save(), 0);
     }
   }
   return c;
@@ -230,9 +233,8 @@ export const save = () => {
 
 export function startGalaxy(seed = Math.floor(Math.random() * 2 ** 31)): GState {
   const gal = generateGalaxy(seed);
-  const g: GState & { eco100?: boolean; llamaFix?: boolean } = {
+  const g: GState & { eco100?: boolean } = {
     eco100: true,
-    llamaFix: true,
     v: 2,
     seed,
     turn: 1,
