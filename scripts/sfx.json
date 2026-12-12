@@ -233,5 +233,31 @@
   "n": 3,
   "d": 4,
   "p": "angry crowd booing and jeering inside a large stone hall, hundreds of people whistling and shouting disapproval, echoing reverb, no music, no clear words"
+ },
+ "banquete_ambiente": {
+  "n": 1,
+  "d": 15,
+  "loop": true,
+  "p": "medieval gothic feast hall ambience: many guests eating at a long table, cutlery scraping plates, goblets clinking, low chatter and occasional laughter, crackling fireplace, stone hall reverb, no music, no clear words"
+ },
+ "banquete_brindis": {
+  "n": 2,
+  "d": 3,
+  "p": "a toast at a feast: several metal goblets clinking together and a hearty cheer from the table, stone hall reverb, no music, no clear words"
+ },
+ "banquete_risas": {
+  "n": 2,
+  "d": 3,
+  "p": "guests at a banquet table bursting into laughter, mixed men and women, hearty and a bit drunk, stone hall reverb, no music, no clear words"
+ },
+ "banquete_vajilla": {
+  "n": 3,
+  "d": 2,
+  "p": "clatter of plates and cutlery being set down and served at a feast table, ceramic and metal, close, stone hall, no music"
+ },
+ "banquete_vino": {
+  "n": 2,
+  "d": 2,
+  "p": "wine being poured from a jug into a metal goblet, liquid splash, close up, quiet hall, no music"
  }
 }

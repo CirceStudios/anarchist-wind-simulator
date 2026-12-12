@@ -6,27 +6,61 @@ import { L, useLang } from '../i18n';
 import { useFoto } from './Foto';
 import { pintarIlustracion } from './Ilustracion';
 import { hush, speakScene, speaking } from './voice';
-import { SALA_INFO, type Escena } from './galaxia/becquer';
+import * as sfx from './sfx';
+import { nombreDe, PRESENCIA_DEF, SALA_INFO, type Escena } from './galaxia/becquer';
+import { caraDe } from './galaxia/cuento';
+import { gstate } from './galaxia/estado';
+import { caraCronista } from './Ilustracion';
 
 type Parte = { who: 'narra' | 'rey'; text: string };
 
 const ESPERA = 25; // segundos que tiene el Rey para hablar antes de que se tome como silencio
 export const SILENCIO = () => L('(El Rey guarda silencio.)', '(The King stays silent.)');
 
-/** Párrafos de un tramo: los muy cortos se juntan con el siguiente (un plano por idea). */
+/** Los planos de un tramo: frases agrupadas hasta ~240 letras (un subtítulo que se lee de un vistazo), sin cruzar párrafos. */
+const PLANO_MAX = 240;
 const planos = (t: string) =>
   t
     .split(/\n+/)
     .map((x) => x.trim())
     .filter(Boolean)
-    .reduce<string[]>((acc, x) => (acc.length && acc[acc.length - 1].length < 140 ? [...acc.slice(0, -1), `${acc[acc.length - 1]} ${x}`] : [...acc, x]), []);
+    .flatMap((par) =>
+      (par.match(/[^.!?…]+[.!?…]+[»”"')]*\s*|[^.!?…]+$/g) ?? [par]).reduce<string[]>((acc, f) => {
+        const x = f.trim();
+        if (!x) return acc;
+        return acc.length && acc[acc.length - 1].length + x.length < PLANO_MAX ? [...acc.slice(0, -1), `${acc[acc.length - 1]} ${x}`] : [...acc, x];
+      }, []),
+    );
+/** Un cuadro cada dos planos: la imagen cambia con lo que se está contando. */
+const POR_CUADRO = 2;
+const tomas = (ps: string[]) => Array.from({ length: Math.ceil(ps.length / POR_CUADRO) }, (_, j) => ps.slice(j * POR_CUADRO, j * POR_CUADRO + POR_CUADRO).join(' '));
+/** Quién sale en una escena: su clave de retrato y cómo se le nombra en el texto. */
+export type Quienes = { key: string; nombres: string[] }[];
 
 // encuadres de cámara: cada plano empuja la imagen hacia un rincón distinto
 const CAMARA = ['50% 40%', '30% 35%', '70% 45%', '45% 65%', '60% 30%', '35% 55%'];
 
+/** Quien vive en cada estancia (para las visitas): sale en los cuadros aunque no sea invitado. */
+const VIVE: Record<string, string> = { cuartel: 'circe', gabinete: 'cogitadora', asamblea: 'ysolda' };
+/** 🍷 Lo que suena en un banquete según lo que se cuente. */
+export const SONIDOS_BANQUETE: [RegExp, string][] = [
+  [/brind|toast|alz\w* (su|la|las|sus) copas?|choc\w* (las )?copas|raise[sd]? (his|her|their) (goblet|cup|glass)/i, 'banquete_brindis'],
+  [/\br[ií]e\b|r[ií]en\b|rieron|ri[oó]\b|carcaj|risas?\b|laugh/i, 'banquete_risas'],
+  [/vino|sirv[eiaó]|vierte|jarra|escanci|wine|pour/i, 'banquete_vino'],
+  [/plato|bandeja|cubiert|cuchill|tenedor|vajilla|asado|trinch|plate|platter|dish|fork|knife|carv/i, 'banquete_vajilla'],
+];
 /** Una escena de las salas de la Dama (banquete, jardín, aposentos, visita) como película. */
 export default function SalaPelicula({ e, busy, onSay, onClose }: { e: Escena; busy: boolean; onSay: (texto: string) => void; onClose: () => void }) {
   const info = SALA_INFO[e.kind];
+  const g = gstate();
+  const lugar = e.kind === 'banquete' ? 'comedor' : e.kind === 'visita' ? (e.est ?? 'trono') : e.kind;
+  // el reparto: el Rey, sus invitados, la cronista si está, y quien vive en la estancia visitada
+  const quienes: Quienes = [
+    { key: 'rey', nombres: [L('el Rey', 'the King'), L('Majestad', 'Majesty'), L('padre', 'father')] },
+    ...e.guests.map((q) => ({ key: caraDe(q), nombres: g ? [nombreDe(g, q), nombreDe(g, q).split(/[ ,]/)[0]] : [] })),
+    ...((e.gus ?? PRESENCIA_DEF[e.kind]) !== 'ausente' || (e.kind === 'visita' && e.est === 'biblioteca') ? [{ key: caraCronista(), nombres: [L('la Dama', 'the Lady'), 'Dama', 'Lady'] }] : []),
+    ...(e.kind === 'visita' && e.est && VIVE[e.est] && !e.guests.some((q) => caraDe(q) === VIVE[e.est!]) ? [{ key: VIVE[e.est], nombres: [VIVE[e.est] === 'circe' ? 'Circe' : VIVE[e.est] === 'ysolda' ? 'Ysolda' : L('la Cogitadora', 'the Cogitator')] }] : []),
+  ];
   return (
     <Pelicula
       id={e.id}
@@ -34,7 +68,10 @@ export default function SalaPelicula({ e, busy, onSay, onClose }: { e: Escena; b
       etapas={info.stages()}
       parts={e.parts}
       done={!!e.done}
-      fondo={e.kind === 'banquete' ? 'comedor' : e.kind === 'visita' ? (e.est ?? 'palacio') : e.kind}
+      fondo={lugar}
+      estancia={lugar}
+      quienes={quienes}
+      sonidos={e.kind === 'banquete' ? SONIDOS_BANQUETE : []}
       busy={busy}
       onSay={onSay}
       onClose={onClose}
@@ -55,6 +92,9 @@ export function Pelicula({
   onClose,
   silencio = SILENCIO,
   pregunta,
+  quienes = [],
+  estancia,
+  sonidos = [],
 }: {
   id: string;
   titulo: string;
@@ -67,6 +107,9 @@ export function Pelicula({
   onClose: () => void;
   silencio?: () => string;
   pregunta?: string;
+  quienes?: Quienes; // quién está en la escena (con retrato): salen en los cuadros, y siempre que se les nombre
+  estancia?: string; // la estancia (public/estancias) como referencia del lugar
+  sonidos?: [RegExp, string][]; // efectos según lo que cuente el plano (p. ej. un brindis)
 }) {
   useLang();
   const narra = parts.filter((p) => p.who === 'narra');
@@ -77,7 +120,9 @@ export function Pelicula({
   const [cuenta, setCuenta] = useState(ESPERA);
   const [dice, setDice] = useState('');
   const [fin, setFin] = useState(false);
-  const [cuadros, setCuadros] = useState<Record<number, string>>({});
+  const [cuadros, setCuadros] = useState<Record<string, string>>({});
+  const pedidos = useRef(new Set<string>());
+  const ancla = useRef<Promise<string | null> | null>(null); // el primer cuadro: todos los demás lo toman de referencia
   const t0 = useRef(Date.now());
   const tramo = narra[k]?.text ?? '';
   const ps = planos(tramo);
@@ -89,13 +134,22 @@ export function Pelicula({
     return i > 0 && parts[i - 1].who === 'rey' ? parts[i - 1].text : '';
   })();
 
-  // los cuadros de cada tramo, uno por tramo, en cuanto existe el texto
+  // 🎨 los cuadros: uno cada dos planos, pintados con ESE trozo de lo que se cuenta, con los retratos de quien se nombra y
+  // con el primer cuadro de la película como referencia (las mismas caras, la misma ropa, el mismo sitio)
   useEffect(() => {
-    narra.forEach((x, i) => {
-      if (cuadros[i] !== undefined) return;
-      setCuadros((c) => ({ ...c, [i]: '' }));
-      void pintarIlustracion(`peli_${id}_${i}`, x.text).then((url) => url && setCuadros((c) => ({ ...c, [i]: url })));
-    });
+    narra.forEach((x, i) =>
+      tomas(planos(x.text)).forEach((texto, j) => {
+        const key = `${i}_${j}`;
+        if (pedidos.current.has(key)) return;
+        pedidos.current.add(key);
+        const low = texto.toLowerCase();
+        const nombrados = quienes.filter((q) => q.nombres.some((n) => n && low.includes(n.toLowerCase()))).map((q) => q.key);
+        const pinta = (previa?: string) =>
+          pintarIlustracion(`peli_${id}_${key}`, texto, undefined, { presentes: quienes.map((q) => q.key), forzar: nombrados, estancia, previa }).then((url) => (url && setCuadros((c) => ({ ...c, [key]: url })), url));
+        if (!ancla.current) ancla.current = pinta();
+        else void ancla.current.then((a) => pinta(a ?? undefined));
+      }),
+    );
   }, [narra.length]);
   useEffect(() => () => hush(), []);
 
@@ -123,6 +177,9 @@ export function Pelicula({
     if (fase !== 'ver' || !plano) return;
     hush();
     speakScene(plano, 'becquer');
+    // 🔊 lo que suena en este plano (un brindis, risas, la vajilla…)
+    const son = sonidos.find(([re]) => re.test(plano));
+    if (son) void sfx.sample(son[1], { vol: 0.5, delay: 0.4 });
     t0.current = Date.now();
     const min = Math.max(3500, plano.length * 55);
     const iv = setInterval(() => {
@@ -157,12 +214,23 @@ export function Pelicula({
       else setFin(true);
     }
   };
-  const img = cuadros[k] || [...Array(k).keys()].reverse().map((i) => cuadros[i]).find(Boolean) || fondo || '';
+  // el cuadro de este momento; si aún se está pintando, el último que ya esté listo (o la estancia)
+  const toma = Math.floor(p / POR_CUADRO);
+  const orden = (x: string) => x.split('_').map(Number);
+  const img =
+    cuadros[`${k}_${toma}`] ||
+    Object.keys(cuadros)
+      .filter((x) => cuadros[x] && (orden(x)[0] < k || (orden(x)[0] === k && orden(x)[1] < toma)))
+      .sort((a, b) => orden(a)[0] - orden(b)[0] || orden(a)[1] - orden(b)[1])
+      .map((x) => cuadros[x])
+      .pop() ||
+    fondo ||
+    '';
   return (
     <div className="fixed inset-0 z-[150] overflow-hidden bg-black text-slate-100">
       {img && (
         <img
-          key={`${img}-${k}`}
+          key={img}
           src={img}
           alt=""
           className="absolute inset-0 h-full w-full object-cover"

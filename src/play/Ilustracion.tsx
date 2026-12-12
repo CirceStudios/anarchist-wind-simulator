@@ -18,6 +18,7 @@ const CARAS: Record<string, string> = {
   imperio: 'Lord Governor Augustus Bombast of the Imperium',
   tau: 'the T’au Commander',
   orkos: 'the Ork Warboss',
+  morvax: 'Morvax Rust-Crown, the Pirate God',
 };
 const ilus = (g: GState) => ((g as GState & { ilus?: Record<string, string | 0> }).ilus ??= {});
 const caidas = new Map<string, number>(); // id → cuándo falló el servicio (solo en esta pestaña)
@@ -32,7 +33,9 @@ export const damaAspecto = (intimo: boolean) =>
       : 'In public she is a noble dark lady: a high-collared black gown with dark bronze filigree, or her ornate black-and-bronze armour, the halo of black iron spikes behind her head; regal, serene, dignified.'
   }`;
 
-export async function pintarIlustracion(id: string, texto: string, direccion?: Direccion): Promise<string | null> {
+/** 🎬 Para las películas: quién está en la escena (claves de retrato), en qué estancia y el cuadro anterior (misma gente, mismo sitio). */
+export type Reparto = { presentes: string[]; forzar?: string[]; estancia?: string; previa?: string };
+export async function pintarIlustracion(id: string, texto: string, direccion?: Direccion, reparto?: Reparto): Promise<string | null> {
   const g = gstate();
   if (!g) return null;
   const ya = ilus(g)[id];
@@ -40,14 +43,21 @@ export async function pintarIlustracion(id: string, texto: string, direccion?: D
   if (Date.now() - (caidas.get(id) ?? -Infinity) < ESPERA_CAIDA) return null; // cayó hace nada: no insistir todavía
   const d = direccion ? null : await askJson(
     'You turn a passage of a dark sci-fi tale (Spanish) into ONE painting. Choose its single most striking, visual moment and describe it for a painter in English, 60-110 words: place, light, who is there and what they do, mood. Characters who have a reference portrait are listed in "con_retrato": if any of them appear in that moment, return their keys (max 3, most important first) and describe them by role, not by looks (and do not describe the Lady’s clothes). "intimo": true only if the moment happens in private chambers or a bedroom, at night, intimate; false if it is in public, at court, a banquet, a ceremony, the assembly, a battle or any shared space. Never mention text, letters or real people. Reply ONLY JSON: {"escena": "…", "caras": ["key", …], "intimo": false}',
-    { pasaje: texto.slice(0, 3500), con_retrato: CARAS },
+    reparto
+      ? {
+          pasaje: texto.slice(0, 3500),
+          con_retrato: Object.fromEntries(Object.entries(CARAS).filter(([k]) => reparto.presentes.includes(k))),
+          regla: 'ONLY the characters in con_retrato (and nameless extras) are in this scene: return their keys if they appear; never add other named characters. Keep everyone looking the same as in the previous shots.',
+          salen_seguro: reparto.forzar?.length ? `These characters are named in this passage and MUST be in the painting, doing what the passage says: ${reparto.forzar.join(', ')}` : undefined,
+        }
+      : { pasaje: texto.slice(0, 3500), con_retrato: CARAS },
     400,
   );
   const escena = direccion ? texto : typeof d?.escena === 'string' ? d.escena.trim() : '';
   if (escena.length < 20) return null;
-  const caras = direccion?.caras ?? (Array.isArray(d?.caras) ? d.caras : []).filter((c): c is string => typeof c === 'string' && c in CARAS).slice(0, 3);
+  const caras = direccion?.caras ?? [...new Set([...(reparto?.forzar ?? []), ...(Array.isArray(d?.caras) ? d.caras : [])])].filter((c): c is string => typeof c === 'string' && c in CARAS && (!reparto || reparto.presentes.includes(c))).slice(0, 3);
   // 💀 Reino del Olvido: la Dama siempre oscura, pálida y con los ojos del todo negros; muy sensual en los aposentos, una dama en público
-  const intimo = direccion ? direccion.estancia === 'aposentos' : d?.intimo === true;
+  const intimo = direccion ? direccion.estancia === 'aposentos' : reparto?.estancia === 'aposentos' || d?.intimo === true;
   const dama = caras.includes('dama') ? `${damaAspecto(intimo)} ` : '';
   const prompt = caras.includes('rey')
     ? `${dama}${CARAS.rey}. Match his portrait, not its clothes. For chambers or breakfast he wears a loose cream linen shirt, charcoal trousers and slippers, without a cape or arms. For formal affairs he may wear a cape; his energy bow and chainsword are reserved for campaigns, duels or explicitly martial ceremony. ${escena}`
@@ -56,7 +66,7 @@ export async function pintarIlustracion(id: string, texto: string, direccion?: D
     const r = await fetch('/api/imagen', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: `${id}_${Date.now().toString(36)}`.slice(0, 60), prompt, tipo: 'escena', caras, estancia: direccion?.estancia }),
+      body: JSON.stringify({ id: `${id}_${Date.now().toString(36)}`.slice(0, 60), prompt, tipo: 'escena', caras, estancia: direccion?.estancia ?? reparto?.estancia, previa: reparto?.previa }),
       signal: AbortSignal.timeout(150_000),
     });
     const j = (await r.json().catch(() => null)) as { url?: string } | null;
@@ -107,3 +117,6 @@ export default function Ilustracion({ id, texto, direccion, className = '' }: { 
     );
   return <img src={url} alt="" className={`${ancho} rounded-lg border border-red-900/60 object-cover shadow-xl ${className}`} />;
 }
+
+/** La cara de la cronista en los cuadros (la Dama del Recuerdo; en el Reino del Olvido, la Dama). */
+export const caraCronista = () => ('dama' in CARAS ? 'dama' : 'dama-recuerdo');

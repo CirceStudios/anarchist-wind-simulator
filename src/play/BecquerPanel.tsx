@@ -309,6 +309,13 @@ function Sala({ g, kind, pick0, est0, onNotes, onChange }: { g: GState; kind: Sa
     end.current?.scrollIntoView({ block: 'end' });
   }, [live, e?.parts.length]);
   const pasadas = bq(gg).escenas.filter((x) => x.kind === kind && x.done).reverse();
+  // 🍷 el banquete suena: vajilla, copas, charla y la chimenea, mientras dura
+  const enMesa = kind === 'banquete' && !!e && !e.done;
+  useEffect(() => {
+    if (!enMesa) return;
+    sfx.preload('banquete_brindis', 'banquete_risas', 'banquete_vino', 'banquete_vajilla');
+    return sfx.loop('banquete_ambiente', 0.18);
+  }, [enMesa]);
   const start = () => {
     const n = nuevaEscena(kind, pick, gus, kind === 'visita' ? est : undefined);
     if (!n) return;
