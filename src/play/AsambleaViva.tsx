@@ -117,6 +117,11 @@ export default function AsambleaViva({ g, onClose, onRegistro, meeting, answer }
           parts={partes}
           done={false}
           fondo="asamblea-viva"
+          estancia="asamblea-viva"
+          quienes={[
+            { key: 'rey', nombres: [L('el Rey', 'the King'), L('Majestad', 'Majesty')] },
+            { key: 'ysolda', nombres: ['Ysolda'] },
+          ]}
           busy={busy}
           onSay={(t) => void decirSala(t)}
           onClose={() => setCine(false)}

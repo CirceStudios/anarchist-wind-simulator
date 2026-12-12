@@ -57,17 +57,22 @@ export function imagenProxy(root: string, initialKey?: string, initialModel?: st
   );
   const file = (id: string) => ['png', 'jpg', 'webp'].map((e) => join(dir, `${id}.${e}`)).find((f) => existsSync(f));
 
-  const pintar = async (id: string, prompt: string, escena: boolean, caras: string[], estancia?: string): Promise<string | null> => {
+  // previa: el cuadro anterior de la misma escena (ya en data/retratos), para que personajes, ropa y lugar sigan siendo los mismos
+  const pintar = async (id: string, prompt: string, escena: boolean, caras: string[], estancia?: string, previa?: string): Promise<string | null> => {
     const key = getKey();
     if (!key) return null;
     const inline = (f: string) => ({ inline_data: { mime_type: 'image/jpeg', data: readFileSync(f).toString('base64') } });
     const room = estancia && join(root, 'public', 'estancias', `${estancia}.jpg`);
     const hasRoom = !!room && existsSync(room);
     const faces = caras.filter((c) => existsSync(join(root, 'public', 'retratos', `${c}.jpg`)));
+    const prev = escena && previa ? join(dir, previa) : undefined;
+    const hasPrev = !!prev && existsSync(prev);
+    const prevRef = hasPrev ? [prev!] : [];
     const refs = hasRoom
-      ? [inline(room), ...faces.map((c) => inline(join(root, 'public', 'retratos', `${c}.jpg`)))]
+      ? [inline(room), ...prevRef.map(inline), ...faces.map((c) => inline(join(root, 'public', 'retratos', `${c}.jpg`)))]
       : (escena ? [
           ...REFS_ESCENA.map((f) => join(root, 'public', 'estancias', f)),
+          ...prevRef,
           ...faces.map((c) => join(root, 'public', 'retratos', `${c}.jpg`)),
         ] : REFS.map((f) => join(root, 'public', 'retratos', f))).filter((f) => existsSync(f)).map(inline);
     const ctrl = new AbortController();
@@ -77,7 +82,7 @@ export function imagenProxy(root: string, initialKey?: string, initialModel?: st
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
         body: JSON.stringify({
-          contents: [{ parts: [{ text: escena ? `${STYLE_ESCENA}\n\nScene: ${prompt}${hasRoom ? '\nThe first image is the actual room: preserve its architecture, furnishings and atmosphere.' : ''}${faces.length ? `\nCharacters with reference portraits, in order: ${faces.join(', ')}.` : ''}` : `${STYLE}\n\nCharacter: ${prompt}` }, ...refs] }],
+          contents: [{ parts: [{ text: escena ? `${STYLE_ESCENA}\n\nScene: ${prompt}${hasRoom ? '\nThe first image is the actual room: preserve its architecture, furnishings and atmosphere.' : ''}${hasPrev ? `\nThe ${hasRoom ? 'second' : 'next'} image (after the ${hasRoom ? 'room' : 'style references'}) is the PREVIOUS SHOT of this same scene: keep exactly the same characters (faces, hair, skin, clothes, bodies), the same place and the same lighting; only the moment and the framing change.` : ''}${faces.length ? `\nCharacters with reference portraits, in order: ${faces.join(', ')}.` : ''}` : `${STYLE}\n\nCharacter: ${prompt}` }, ...refs] }],
           generationConfig: { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: escena ? '16:9' : '1:1' } },
         }),
         signal: ctrl.signal,
@@ -122,17 +127,18 @@ export function imagenProxy(root: string, initialKey?: string, initialModel?: st
     if (req.method === 'GET') return send(res, 200, { ok: !!getKey(), model: model() });
     if (req.method !== 'POST') return send(res, 405, { error: 'method not allowed' });
     try {
-      const body = JSON.parse(await readBody(req)) as { id?: string; prompt?: string; tipo?: string; caras?: unknown; estancia?: unknown };
+      const body = JSON.parse(await readBody(req)) as { id?: string; prompt?: string; tipo?: string; caras?: unknown; estancia?: unknown; previa?: unknown };
       const escena = body.tipo === 'escena';
       const caras = (Array.isArray(body.caras) ? body.caras : []).filter((c): c is string => typeof c === 'string' && /^[a-z_-]{2,30}$/.test(c)).slice(0, 3);
       const estancia = escena && typeof body.estancia === 'string' && /^[a-z-]{2,30}$/.test(body.estancia) ? body.estancia : undefined;
+      const previa = typeof body.previa === 'string' ? body.previa.split('/').pop()?.match(/^[a-z0-9_-]{1,70}\.(png|jpg|webp)$/i)?.[0] : undefined;
       const id = String(body.id ?? '');
       const prompt = String(body.prompt ?? '').slice(0, 1500);
       if (!/^[a-z0-9_-]{1,60}$/i.test(id) || prompt.length < 10) return send(res, 400, { error: 'invalid request' });
       const ya = file(id);
       if (ya) return send(res, 200, { url: `/api/imagen/${ya.split('/').pop()}` });
       if (!getKey()) return send(res, 503, { error: 'Missing GEMINI_API_KEY in .env.local' });
-      if (!enCurso.has(id)) enCurso.set(id, pintar(id, prompt, escena, caras, estancia).finally(() => setTimeout(() => enCurso.delete(id), 1000)));
+      if (!enCurso.has(id)) enCurso.set(id, pintar(id, prompt, escena, caras, estancia, previa).finally(() => setTimeout(() => enCurso.delete(id), 1000)));
       const url = await enCurso.get(id)!;
       return url ? send(res, 200, { url }) : send(res, 502, { error: 'no image' });
     } catch {
