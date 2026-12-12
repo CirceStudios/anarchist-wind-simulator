@@ -6,6 +6,7 @@
 import { L } from '../i18n';
 import { askJson } from './galaxia/becquer';
 import { gstate, save, type GState } from './galaxia/estado';
+import { fichaEstancia } from './estancias';
 import { carasDisponibles, fichaCara } from './Ilustracion';
 
 export interface Biblia {
@@ -78,17 +79,17 @@ export function biblia(id: string, escena: string, quienes: { key: string; nombr
     const j = await askJson(
       `You are a film director in the style of Quentin Tarantino (bold framing, strong colours, chapter structure, grimdark gothic Warhammer 40,000 world). Before shooting, write the PRODUCTION BIBLE for this scene so that every shot is consistent. In English. Rules:
 - "reparto": one entry per character given in "cast" (same keys). "aspecto": keep EXACTLY the given fixed looks (do not invent other hair, skin or faces). "vestuario": ONE precise outfit for the whole scene (colours, fabric, pieces, jewellery), fitting the place and moment; for the key "dama" leave vestuario empty (set elsewhere). ${REY_ROPA}
-- "lugar": the location in concrete visual detail (architecture, furniture, props), the same in every shot. "luz": light sources and colour palette. "estilo": the common art direction (one sentence). "extras": nameless people present. This is a PRIVATE scene (an intimate dinner among the cast): leave "extras" EMPTY unless the passage explicitly needs a servant, and then at most ONE discreet servant standing far in the background. No crowds, no courtiers, no guards.
+- "lugar": when "room_sheet" is given, return exactly that sheet (it is FIXED: never change its furniture or layout) and put the cast at its seats; otherwise the location in concrete visual detail (architecture, furniture, props), the same in every shot. "luz": light sources and colour palette. "estilo": the common art direction (one sentence). "extras": nameless people present. This is a PRIVATE scene (an intimate dinner among the cast): leave "extras" EMPTY unless the passage explicitly needs a servant, and then at most ONE discreet servant standing far in the background. No crowds, no courtiers, no guards.
 - "puesta": the FIXED FLOOR PLAN for the whole film, like a director's staging diagram: the layout of the place (e.g. where the table is and which way it runs, where the hearth and the door are) and exactly where each cast member is (which seat, left/right of whom, standing or seated), as the text implies (at a banquet everyone is seated at the table). Everyone stays there unless the story moves them.
 - "titulo": a short punchy film title in Spanish.
 Reply ONLY JSON: {"titulo": "…", "estilo": "…", "lugar": "…", "luz": "…", "extras": "…", "puesta": "…", "reparto": [{"key": "…", "nombre": "…", "aspecto": "…", "vestuario": "…"}]}`,
-      { scene_text_spanish: escena.slice(0, 3000), place_key: lugar, scene_title: titulo, cast: quienes.map((q) => ({ key: q.key, name: q.nombre, who: fichaCara(q.key).quien, fixed_looks: fichaCara(q.key).aspecto })) },
+      { scene_text_spanish: escena.slice(0, 3000), place_key: lugar, ...(fichaEstancia(lugar) ? { room_sheet: fichaEstancia(lugar)!.lugar, room_layout: fichaEstancia(lugar)!.planta } : {}), scene_title: titulo, cast: quienes.map((q) => ({ key: q.key, name: q.nombre, who: fichaCara(q.key).quien, fixed_looks: fichaCara(q.key).aspecto })) },
       1100,
     );
     const rep = Array.isArray(j?.reparto) ? (j!.reparto as Biblia['reparto']).filter((x) => x && typeof x.key === 'string' && quienes.some((q) => q.key === x.key)) : [];
     const b: Biblia | null =
       j && typeof j.lugar === 'string' && rep.length
-        ? { titulo: String(j.titulo ?? titulo), estilo: String(j.estilo ?? ''), lugar: String(j.lugar), luz: String(j.luz ?? ''), extras: String(j.extras ?? ''), puesta: String(j.puesta ?? ''), reparto: rep.map((x) => ({ key: x.key, nombre: String(x.nombre ?? x.key), aspecto: fichaCara(x.key).aspecto || String(x.aspecto ?? ''), vestuario: vestuarioDe(x.key, x.vestuario, lugar === 'aposentos') })), intimo: lugar === 'aposentos' }
+        ? { titulo: String(j.titulo ?? titulo), estilo: String(j.estilo ?? ''), lugar: fichaEstancia(lugar)?.lugar ?? String(j.lugar), luz: String(j.luz ?? ''), extras: String(j.extras ?? ''), puesta: fichaEstancia(lugar) ? `${fichaEstancia(lugar)!.planta} ${String(j.puesta ?? '')}`.trim() : String(j.puesta ?? ''), reparto: rep.map((x) => ({ key: x.key, nombre: String(x.nombre ?? x.key), aspecto: fichaCara(x.key).aspecto || String(x.aspecto ?? ''), vestuario: vestuarioDe(x.key, x.vestuario, lugar === 'aposentos') })), intimo: lugar === 'aposentos' }
         : null;
     const g2 = gstate();
     if (g2 && b) (rodaje(g2, id).biblia = b), save();
@@ -234,7 +235,7 @@ export async function fotoFija(texto: string, opts: { rodaje?: string; estancia?
     `You are a film director in the style of Quentin Tarantino framing ONE still of a grimdark gothic Warhammer 40,000 tale (Spanish passage). Choose its single most striking visual moment and stage it with care. In English. Characters with a reference portrait are in "con_retrato" (key → who and fixed looks): use their keys if they appear. Reply ONLY JSON:
 {"lugar": "the place in concrete detail", "luz": "light and palette", "estilo": "one line of art direction", "puesta": "exact staging: where each person is (seat, side, standing/seated) and the layout", "extras": "nameless people: none by default, at most one discreet one in a private scene", "reparto": [{"key": "…", "nombre": "…", "vestuario": "one precise outfit fitting the moment (leave empty for key dama)"}], "plano": "shot type (wide, medium, two-shot, over-the-shoulder, close-up, low angle…)", "camara": "where the camera stands and what it aims at", "salen": ["keys in frame, max 3"], "accion": "40-70 words: exactly what we see, by name, never describing faces"} (salen: max 1 in close-ups and inserts, max 2 in two-shots)
 ${REY_ROPA}`,
-    { pasaje: texto.slice(0, 3000), con_retrato: carasDisponibles(), ...(opts.estancia ? { lugar_del_palacio: opts.estancia } : {}) },
+    { pasaje: texto.slice(0, 3000), con_retrato: carasDisponibles(), ...(opts.estancia ? { lugar_del_palacio: opts.estancia } : {}), ...(fichaEstancia(opts.estancia) ? { room_sheet_fixed: fichaEstancia(opts.estancia)!.lugar, room_layout_fixed: fichaEstancia(opts.estancia)!.planta } : {}) },
     900,
   );
   if (!j || typeof j.accion !== 'string') return null;
@@ -243,10 +244,10 @@ ${REY_ROPA}`,
   const b: Biblia = {
     titulo: '',
     estilo: String(j.estilo ?? ''),
-    lugar: String(j.lugar ?? ''),
+    lugar: fichaEstancia(opts.estancia)?.lugar ?? String(j.lugar ?? ''),
     luz: String(j.luz ?? ''),
     extras: String(j.extras ?? ''),
-    puesta: String(j.puesta ?? ''),
+    puesta: fichaEstancia(opts.estancia) ? `${fichaEstancia(opts.estancia)!.planta} ${String(j.puesta ?? '')}`.trim() : String(j.puesta ?? ''),
     reparto: rep.map((x) => ({ key: x.key!, nombre: String(x.nombre ?? x.key), aspecto: fichaCara(x.key!).aspecto, vestuario: vestuarioDe(x.key!, x.vestuario, opts.estancia === 'aposentos') })),
     intimo: opts.estancia === 'aposentos',
   };

@@ -69,3 +69,10 @@ test('Tarantino: la auditoría de planos detecta lo que no cuadra', async () => 
   assert.ok(fallosDePlano(b, { ...bien, salen: ['dama-recuerdo'] }, 'El Rey brinda', false).length);
   assert.ok(fallosDePlano(b, { ...bien, accion: 'The King sits, a half-naked woman beside him at the banquet table.' }, 'El Rey', false).length);
 });
+
+test('Estancias: fichas fijas de sala', async () => {
+  const { fichaEstancia } = await server.ssrLoadModule('/src/play/estancias.ts');
+  for (const k of ['comedor', 'aposentos', 'jardin', 'biblioteca', 'trono']) assert.ok(fichaEstancia(k).lugar.length > 100 && fichaEstancia(k).planta.length > 40);
+  assert.match(fichaEstancia('comedor').lugar, /EMPTY of people/);
+  assert.equal(fichaEstancia('desconocida'), undefined);
+});

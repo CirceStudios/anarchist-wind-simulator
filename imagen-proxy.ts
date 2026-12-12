@@ -124,7 +124,7 @@ export function imagenProxy(
                 parts: [
                   {
                     text: escena
-                      ? `${STYLE_ESCENA}\n\nScene: ${prompt}${hasRoom ? "\nThe first image is the actual room: preserve its architecture, furnishings and atmosphere." : ""}${hasPrev ? `\nThe ${hasRoom ? "second" : "next"} image (after the ${hasRoom ? "room" : "style references"}) is the MASTER SHOT of this same scene: keep exactly the same characters (faces, hair, skin, clothes, bodies), the same place, furniture layout and lighting, and everyone at the SAME seats and positions as in it (unless the text says someone moved); this new image is another camera angle or a closer framing inside that same staging.` : ""}${faces.length ? `\nCharacters with reference portraits, in order: ${faces.join(", ")}.` : ""}`
+                      ? `${STYLE_ESCENA}\n\nScene: ${prompt}${hasRoom ? "\nThe first image is the actual room: preserve its architecture, furnishings and atmosphere, but IGNORE any people in it: paint only the people named in the brief." : ""}${hasPrev ? `\nThe ${hasRoom ? "second" : "next"} image (after the ${hasRoom ? "room" : "style references"}) is the MASTER SHOT of this same scene: keep exactly the same characters (faces, hair, skin, clothes, bodies), the same place, furniture layout and lighting, and everyone at the SAME seats and positions as in it (unless the text says someone moved); this new image is another camera angle or a closer framing inside that same staging.` : ""}${faces.length ? `\nCharacters with reference portraits, in order: ${faces.join(", ")}.` : ""}`
                       : `${STYLE}\n\nCharacter: ${prompt}`,
                   },
                   ...refs,
