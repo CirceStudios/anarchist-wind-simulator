@@ -48,10 +48,13 @@ const REY_ROPA =
 /** 🧵 Vestuario de seguridad: nadie se queda sin ropa fija (con el campo vacío el pintor improvisa). */
 const VESTUARIO_BASE: Record<string, string> = {
   'dama-recuerdo': 'a long dark high-necked dress with sleeves to the wrists and a grey wool shawl over the shoulders, fully covered',
-  dama: 'a long dark high-necked dress with sleeves to the wrists and a grey wool shawl over the shoulders, fully covered',
+  dama: 'a high-collared black gown with dark bronze filigree, only black, deep crimson and dark bronze, never bright colours',
+};
+const VESTUARIO_INTIMO: Record<string, string> = {
+  dama: 'a sheer black silk and lace gown with a plunging neckline and a high slit, hair loose; alluring but tasteful',
 };
 const VESTUARIO_GENERICO = 'complete, sober gothic attire (coat, robe or armour) covering the whole body';
-const vestuarioDe = (key: string, v?: string, intimo?: boolean) => (v && v.trim().length > 8 ? v.trim() : intimo ? 'sober nightwear fitting the moment' : (VESTUARIO_BASE[key] ?? VESTUARIO_GENERICO));
+const vestuarioDe = (key: string, v?: string, intimo?: boolean) => (v && v.trim().length > 8 ? v.trim() : intimo ? (VESTUARIO_INTIMO[key] ?? 'sober nightwear fitting the moment') : (VESTUARIO_BASE[key] ?? VESTUARIO_GENERICO));
 
 /** 🎭 La Dama es la cronista (la narradora): no es una invitada. Solo sale si el tramo la nombra. */
 const ES_DAMA = (k: string) => k === 'dama' || k === 'dama-recuerdo';
