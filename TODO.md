@@ -306,6 +306,8 @@ en un modo automático ni cambiar sus reglas por arrastre sin comprobar la coher
 
 
 
+**EN CURSO (Copilot): Fase 9** (NARR-01 con las decisiones del Rey; después CARGA-01, MANT-01, QA-03). No tocar estos ítems `[~]`.
+
 ### P3 · Próximas verificaciones
 
 - [x] **QA-02 · Inventariar la cobertura sin darla por universal.** Construir una matriz con acción nativa,
@@ -319,7 +321,7 @@ en un modo automático ni cambiar sus reglas por arrastre sin comprobar la coher
 - [x] **DOC-01 · Actualizar el manual de persistencia y pruebas cuando se corrija el guardado.** Sustituir recetas
   que operan sobre `data/` por fixtures en directorios temporales; documentar restauración de copias, conflictos,
   arranque local/LAN y la batería real. `docs/14-datos-persistencia-pruebas.md:3-51`, `README.md:195-208`.
-- [ ] **NARR-01 · Cerrar decisiones de contrato antes de cambiarlas. Por verificar.** Decidir si una entrega
+- [~] **NARR-01 · Cerrar decisiones de contrato antes de cambiarlas. Por verificar.** Decidir si una entrega
   tras la incursión, pero en el mismo día, cuenta para Ysolda; si cerrar una sala cancela la preparación
   de un borrador o permite publicarlo en segundo plano; y qué notas conservan el idioma original al
   cambiar EN/ES. Cubrir cada elección con un ejemplo de usuario en vez de asumirla como fallo.
