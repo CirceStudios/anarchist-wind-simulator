@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { test } from 'node:test';
 
-const LIMITE_ARRANQUE_KB = 2400;
+const LIMITE_ARRANQUE_KB = 2200;
 const dir = 'dist/assets';
 
 test('CARGA-01: el JS de arranque tiene presupuesto y las pantallas pesadas se cargan aparte', { skip: !existsSync(dir) && 'sin compilar' }, () => {

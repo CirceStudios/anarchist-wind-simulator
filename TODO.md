@@ -231,7 +231,7 @@ en un modo automático ni cambiar sus reglas por arrastre sin comprobar la coher
   pruebas rápidas y navegador, usar Node/Firefox fijados y datos ficticios, y añadir pruebas de persistencia,
   proveedor lento y contrato de migración. Referencias: `package.json:6-13`, `scripts/circe-browser.mjs`,
   `scripts/ordenes-mapa.test.mjs`, `scripts/ordenes-imperio.test.mjs`, `scripts/seguimiento-circe.test.mjs`.
-- [~] **CARGA-01 · Dividir la carga por pantalla y medirla, no solo apagar el aviso. Medido.**
+- [ ] **CARGA-01 · Dividir la carga por pantalla y medirla, no solo apagar el aviso. Medido.**
   La compilación de referencia genera un único JS de 3.093,65 kB (1.009,33 kB gzip); cinco avisos indican que
   importaciones dinámicas no separan módulos también importados estáticamente. **Cierre:** arranque con un
   límite medible, carga diferida de simulador/Cruzada y de catálogos pesados; comparar tiempo de arranque y
@@ -304,7 +304,6 @@ en un modo automático ni cambiar sus reglas por arrastre sin comprobar la coher
 
 
 
-**EN CURSO (Copilot): Fase 8b** (CARGA-01, MANT-01). No tocar estos ítems `[~]`.
 
 ### P3 · Próximas verificaciones
 
@@ -327,7 +326,7 @@ en un modo automático ni cambiar sus reglas por arrastre sin comprobar la coher
   alimentos antes de que los convoyes descarguen, aunque los recursos recién llegados ya se usan en la
   construcción de ese mismo turno. Documentar el contrato antes de alterar el orden; probar escasez,
   emigración y construcción con llegada al límite. Referencia: `src/play/galaxia/estado.ts:378-380`.
-- [~] **MANT-01 · Refactorizar por fronteras de estado después de añadir pruebas.** Continuar sección 4:
+- [ ] **MANT-01 · Refactorizar por fronteras de estado después de añadir pruebas.** Continuar sección 4:
   separar la navegación, el turno y las pantallas en `src/play/Galaxia.tsx` y `src/play/PlayMode.tsx`,
   y las fases tácticas en `src/play/flow.ts`; medir también `src/App.tsx`. Hacerlo en cortes que conserven
   los contratos estratégicos y el resultado de las grabaciones. Inventariar tamaño, uso y procedencia
@@ -373,6 +372,8 @@ suite de Firefox existente.
 **Fase 7 (completada):** API-01 (tiempo límite por fragmento, aborto al cerrar el cliente, 504/413), RED-01 (servidor solo en 127.0.0.1 por defecto; `dev:lan`/`start:lan` exigen token; filtro de hosts y de escrituras cross-origin; límites por cliente configurables `AW_LIMIT_PER_MIN`/`AW_MAX_CONCURRENT`), API-02 (deduplicación de peticiones y poda de cachés protegiendo lo en uso) y MEDIA-01 (escritura atómica, validación previa, salida 1 si el lote falla, índice de variantes reales; el cliente acepta también el formato numérico antiguo). El token LAN es de un único jugador: no aísla partidas entre personas. `pintar_fotos.py` solo se comprobó sintácticamente. Pruebas: lint, 59 de Node y Firefox.
 
 **Fase 8 (completada en parte):** QA-01 (`.nvmrc`, CI lista en `scripts/ci/github-actions-ci.yml` (falta copiarla a `.github/workflows/ci.yml`: el token no tiene el permiso `workflow`; `gh auth refresh -s workflow` o copiarla a mano) con lint, pruebas, build, presupuesto y Firefox), QA-02 (`docs/18-cobertura-pruebas.md`) y DOC-01 (README y docs 01/14 al día: arranque local/LAN, batería, CI) cerrados. **Pendiente, parcial:** CARGA-01 — Cruzada, Modo avanzado y Tutorial son ya trozos aparte y el arranque pasó de 3.093 kB a 2.232 kB (presupuesto de 2.400 kB vigilado por `scripts/presupuesto-carga.mjs`), pero sigue siendo grande y no se ha medido el tiempo en móvil. QA-03 — sin Chromium, móvil ni recorrido en inglés. MANT-01 — primer corte hecho (`SectorPolicies`, `FleetMega` y `MegaPanel` salen de `Galaxia.tsx` a `PanelesMega.tsx`); falta navegación/turno/pantallas, `PlayMode.tsx`, `flow.ts`, `App.tsx` y el inventario de recursos públicos (el mayor: un PDF de 25 MB en `public/assets/aistudio`, 117 MB en total). Pruebas: lint, 59 de Node y Firefox.
+
+**Fase 8b (parcial):** CARGA-01 — también perezosos `PeleaNaval`, `Expediente` y `ArmyBuilder`; arranque 2.143 kB (era 3.093), presupuesto bajado a 2.200 kB. Lo que resta (≈1,1 MB de fuentes del motor estratégico `src/play/galaxia/*`) entra por `batallas.ts`/`consejo.ts`/`templo.ts` desde `PlayMode`; separarlo exige desacoplar la resolución de batallas del estado de la galaxia. Sin medir en móvil. MANT-01 — segundo corte: `FleetPirate`, `BotinNaval`, `FleetBattles`, `FleetMods` y `BattlePrep` a `PanelesFlota.tsx` (`Galaxia.tsx` 4.869 → 4.203 líneas). Pruebas: lint, 59 de Node y Firefox.
 
 **Validación de esta auditoría:** `npm run lint`, compilación de producción, 20 pruebas de órdenes/seguimiento
 y recorrido de producción en Firefox con campaña desechable y servicios simulados. Las reproducciones

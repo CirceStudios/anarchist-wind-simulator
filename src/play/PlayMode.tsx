@@ -21,7 +21,7 @@ export const RIVAL_FORMA_KEY = 'aw-rival-forma';
 const FILM_LISTS_KEY = 'aw-pelicula-listas';
 import StratagemMenu from './StratagemMenu';
 import { backfill, ingest, learnAbout, loadArchive, setLiveSession } from './archivo';
-import Expediente from './Expediente';
+const Expediente = lazy(() => import('./Expediente'));
 const Cruzada = lazy(() => import('./Cruzada'));
 import Inicio from './Inicio';
 import { briefing, pendingCfg, resolveBattle } from './galaxia/batallas';
@@ -34,7 +34,7 @@ import { attackOdds } from '../tutorial/odds';
 import ResolutionRoom, { BANNER_ART, loadSpeed, saveSpeed, Speed } from './ResolutionRoom';
 import { DiceTray } from '../tutorial/DiceTray';
 import { BattleConfig, battle, commanderFor, DEFAULT_CONFIG, LOADOUT_OPTIONS, MAPS, mesaAncho, MESA_W, SCENARIOS } from './battle';
-import { ArmyBuilder } from './ArmyBuilder';
+const ArmyBuilder = lazy(() => import('./ArmyBuilder').then((m) => ({ default: m.ArmyBuilder })));
 import { cargarListas } from './listasGuardadas';
 import { FORMATO_LISTA, FORMATOS, LISTAS_BASE, listaBase, puntosLista, validarLista, type Formato, type Lista } from '../data/catalogo/listas';
 
@@ -1921,8 +1921,10 @@ function Setup({
           </div>
         </div>
 
-        {expediente && <Expediente onClose={() => setExpediente(false)} />}
-        {builder && <ArmyBuilder initial={builder.initial} onClose={closeBuilder} />}
+        <Suspense fallback={null}>
+          {expediente && <Expediente onClose={() => setExpediente(false)} />}
+          {builder && <ArmyBuilder initial={builder.initial} onClose={closeBuilder} />}
+        </Suspense>
         {forming && (
           <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/80">
             <div className="max-w-md rounded-2xl border border-red-500/50 bg-[#140A0B] p-6 text-center">
