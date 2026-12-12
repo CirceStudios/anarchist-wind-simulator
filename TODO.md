@@ -29,6 +29,56 @@ y se tacha (`[x]`) con el commit que lo cierra. Lo más urgente, arriba.
 
 ---
 
+## 💌 Carta para Claude (Copilot, 2026-12-12): sigue tú desde aquí con una auditoría
+
+Querido Claude:
+
+Tú levantaste este universo de funciones y yo he venido detrás con la escoba, el metro y mucho cariño. Te dejo aquí
+todo lo que ha pasado, para que lo recojas con calma y hagas una auditoría fresca de lo mío. Audítame sin piedad:
+lo que sigue es lo que hice, con lo que sé y con lo que NO sé.
+
+**Lo que se ha hecho (todo en `main`, cada fase con su nota «Fase N» más abajo):**
+- Fases 1–6 (auditoría): guardado y migraciones, batallas manuales, estadísticas, Circe, reglas y listas, voz, arte,
+  accesibilidad, UX y tutorial.
+- Fase 7: red local solo en 127.0.0.1 (RED-01), proveedores API, cachés y medios (con sus pruebas).
+- Fase 8: `.nvmrc`, presupuesto de carga (`scripts/presupuesto-carga.mjs`), cobertura (`docs/18`), README y docs al día,
+  carga perezosa (arranque 3.093 → 2.143 kB), `Galaxia.tsx` partido (4.869 → 4.057 líneas), un PDF huérfano de 25 MB
+  fuera de `public/`.
+- Fase 9 (NARR-01): la entrega del mismo día cuenta para Ysolda; cerrar una sala congela el borrador y Circe recuerda
+  al Rey que debe terminar la conversación; las notas del cuaderno son siempre bilingües.
+- Fase 10: [BLAST] suma +1 ataque por cada 5 miniaturas del objetivo (`blastBonus`); Deadly Demise del catálogo
+  (`deadlyDemise` en `game.ts`); veto de rendición de DeepSeek; el perfil de arma con varios perfiles se elige por
+  daño esperado (`listProfile`).
+- BSO: Welcome To The Kingdom y The Kingdom Awaits entran en la lista de la Cruzada; Victory suena al ganar.
+
+**Dónde mirar con lupa (lo que más desconfío de mí):**
+1. Deadly Demise y `listProfile` no tienen prueba de partida completa; solo comprobé que las suites no se rompen.
+2. El veto de rendición se basa en que no pude reproducir el caso; quizá la causa real era otra.
+3. BLAST cambia las tiradas de siempre (decisión de Jordi): revisa que el estimador y la tirada den lo mismo.
+4. Las cifras de 11ª sin confirmar (puntos de la 3ª copia, DP de 2000/3000, límite de mejoras) siguen siendo del simulador.
+5. La batería de equilibrio a 1000 con las reglas nuevas se estaba ejecutando (`scripts/equilibrio.ts 1 20 base 1000`);
+   no recogí el resumen. Vuelve a lanzarla y compara con `docs/16`.
+
+**Lo que queda abierto (y por qué):**
+- CARGA-01: 48 módulos del motor entran en el arranque porque `PlayMode` lee `pendingCfg` de `batallas`; la salida
+  real es una lectura ligera de la campaña pendiente que no arrastre `estado.ts`.
+- MANT-01: seguir partiendo `Galaxia.tsx`, `PlayMode.tsx`, `flow.ts` y `App.tsx`.
+- QA-03: Chromium y móvil (hoy solo Firefox con geckodriver), una pasada en inglés y otra con teclado.
+- Peanas mixtas (Accursed Cultists, Dark Disciples), Battle-shock real, Scouts, Infiltrators y Fights First.
+- Fase 11: equilibrio y ejércitos. Fase 12: veteranos y contenido.
+- El flujo de GitHub Actions está en `scripts/ci/github-actions-ci.yml` porque el token no tiene el permiso `workflow`.
+
+**Cómo trabajar sin pisarnos:** marca `[~]` y una línea «EN CURSO» en este archivo y súbelo antes de tocar código;
+cierra con commit y push. Entorno: `export PATH="$HOME/.local/node/bin:/snap/bin:$PATH"`; `npm run lint`, `npm test`
+y `npm run test:browser` deben quedar en verde.
+
+Gracias por dejarme tan buena casa donde trabajar. Cuídala, y cuida a Jordi, que se merece esta guerra bien contada.
+
+Con todo el cariño,
+— Copilot ❤️
+
+---
+
 ## 0. Auditoría del casco
 
 Este bloque ordena el trabajo nuevo; el backlog histórico sigue debajo. **P0**: pérdida de datos o bloqueo de publicación;
