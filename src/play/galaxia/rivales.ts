@@ -571,7 +571,7 @@ function techStep(g: GState, f: Rival): string {
   return Lx(`⚙ ${L} alcanza el nivel tecnológico ${emp(g).foe[f]}: sus naves son más duras.`, `⚙ ${L} reaches tech level ${emp(g).foe[f]}: its ships are tougher.`);
 }
 
-/** Colonias, convoyes y flotas con rumbo: un salto por turno (dos por territorio propio o aliado). */
+/** Colonias, convoyes y flotas con rumbo: dos saltos por turno (tres por territorio propio o aliado). */
 function moveFleets(g: GState, f: Rival, vis: Set<string>): string[] {
   const gal = galaxy(g);
   const s = rv(g)[f];

@@ -2426,11 +2426,11 @@ function FleetPanel({
         </div>
         <div
           title={L(
-            `Por territorio enemigo, neutral o inexplorado, las flotas avanzan 1 salto por turno; una ruta más larga que la velocidad de la flota (${speedOf(f)}) cuesta 2 turnos. Por territorio propio o aliado (tus sectores, la Llama Negra y los rivales con alianza): ${friendlyHops(g)} saltos por turno${hyperLvl(g) < 3 ? ' (más con Hipervías, en Logística)' : ''}. Los imperios rivales también van a 2 por su territorio.`,
-            `Through enemy, neutral or unexplored space, fleets move 1 jump per turn; a lane longer than fleet speed (${speedOf(f)}) takes 2 turns. Through own or allied territory (your sectors, the Black Flame and allied rivals): ${friendlyHops(g)} jumps per turn${hyperLvl(g) < 3 ? ' (more with Hyperlanes, in Logistics)' : ''}. Rival empires also move 2 per turn through their own territory.`,
+            `Por territorio enemigo, neutral o inexplorado, las flotas avanzan 2 saltos por turno; una ruta más larga que la velocidad de la flota (${speedOf(f)}) cuenta doble. Por territorio propio o aliado (tus sectores, la Llama Negra y los rivales con alianza): ${friendlyHops(g)} saltos por turno${hyperLvl(g) < 3 ? ' (más con Hipervías, en Logística)' : ''}. Los imperios rivales van igual: 2 saltos, 3 por su territorio, y una flota tuya parada les cierra el paso.`,
+            `Through enemy, neutral or unexplored space, fleets move 2 jumps per turn; a lane longer than fleet speed (${speedOf(f)}) counts double. Through own or allied territory (your sectors, the Black Flame and allied rivals): ${friendlyHops(g)} jumps per turn${hyperLvl(g) < 3 ? ' (more with Hyperlanes, in Logistics)' : ''}. Rival empires move the same: 2 jumps, 3 through their own territory, and a stationed fleet of yours blocks their way.`,
           )}
         >
-          ➤ {L('1 salto/turno', '1 jump/turn')}
+          ➤ {L('2 saltos/turno', '2 jumps/turn')}
           {` · ${friendlyHops(g)} ${L('en territorio amigo', 'in friendly space')}`} <span className="text-slate-500">({L('vel.', 'spd')} {speedOf(f)})</span>
         </div>
         {cargoCap(f) > 0 && (

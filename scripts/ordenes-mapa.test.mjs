@@ -86,8 +86,14 @@ test('a circular convoy rechecks research, escort, and the reviewed stops withou
   assert.deepEqual(f.path, course);
   f.at = b.id;
   f.path = [];
+  const seen = [];
+  const at0 = Object.getOwnPropertyDescriptor(f, 'at');
+  let here = f.at;
+  Object.defineProperty(f, 'at', { configurable: true, enumerable: true, get: () => here, set: (v) => { here = v; seen.push(v); } });
   flotas.fleetsTurn(g);
-  assert.ok(f.at === c.id || f.path.at(-1) === c.id);
+  Object.defineProperty(f, 'at', { ...at0, value: here });
+  // a 2 saltos por turno el convoy puede pasar por c y seguir su vuelta en el mismo turno: lo que importa es que va a c tras b
+  assert.ok(seen.includes(c.id) || f.path.at(-1) === c.id, `recorrido ${seen.join(' → ')}`);
 });
 
 test('fleet composition preserves exact quantities, detects stale reviews and runs native merge and split', (t) => {
