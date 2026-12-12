@@ -38,7 +38,7 @@ y se tacha (`[x]`) con el commit que lo cierra. Lo más urgente, arriba.
 - [x] **Celebrar los éxitos (Claude, 2026-12-12).** «El pueblo celebra» al amanecer (DeepSeek, cronista): botaduras, obras,
   colonias, victorias, refugiados en cola y naves colonia llenándose. Diario de la jornada (`g.diario`) con todos los avisos:
   lo leen los dioses y la Asamblea (que recuerda y celebra los logros). Juez de retos corregido; cumplir tarde honra.
-- [~] **EN CURSO (Claude, 2026-12-12): exhibiciones en el Coliseo** (batallas narradas y pintadas como película, Día de la Piña con cautivos imperiales capturados o comprados a los piratas).
+- [x] **Exhibiciones en el Coliseo** (2026-12-12): panel 🏟 en el palacio; gladiadores y 🍍 Día de la Piña narrados por la Dama y pintados en la arena golpe a golpe (sangre, muertes, grada, sonido); cautivos imperiales capturados al vencer al Imperio (cada 2.ª victoria naval, siempre en asalto) o comprados en el mercado de esclavos de Morvax (2000 oro); invitados de la corte en el palco, con sus reacciones en el alma; Respeto, favor de Khorne/Slaanesh y Amenaza. Visitas 🚶: enseñar cualquier estancia del palacio a los huéspedes (pestaña Visita de la Dama, botón «Enseñar» en cada estancia); quien la habita os recibe.
 - [x] **Partida de prueba de 25 jornadas con DeepSeek de Rey (Claude, 2026-12-12).** Arreglado: flotas con nombre repetido,
   órdenes «recluta N escuadras» y «embarca/desembarca escuadras», aviso de flota sin transportes, investigaciones en las
   celebraciones, el juez de retos ya no cuenta lo de Vhorska y ve las charlas con ella y la Asamblea; 🪙 Tesoro de las comunas

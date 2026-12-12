@@ -4,6 +4,7 @@
 //  · Abordaje: una flota con escuadras en el mismo sistema que una patrulla la aborda. Si ganas, capturas una nave.
 // La batalla se juega en el tablero con el modo que elijas (tú, 2 contra 2 con Circe, película o al instante) y su
 // resultado vuelve a la galaxia (BattleConfig.crusade lleva la etiqueta de la batalla pendiente).
+import { capturaTrasVictoria } from './coliseo';
 import { circeMood, moraleBonus, moraleKey, moraleLabel } from '../consejo';
 import { tacticalKeys } from './tecnologia';
 import type { Game } from '../game';
@@ -421,6 +422,8 @@ function apply(g: GState, pend: Pending, won: boolean, draw: boolean): string[] 
         notes.push(L(`⚑ ¡${where} es libre! La bandera negra ondea sobre la guarnición caída.`, `⚑ ${where} is free! The black banner flies over the fallen garrison.`));
         if (wasCapital) notes.push(L('👑 Has tomado una capital: toda la galaxia lo sabe. La Amenaza se dispara.', '👑 You have taken a capital: the entire galaxy knows. Threat spikes.'));
         log(g, 'sistema', L(`⚑ Asalto victorioso: ${where} pasa a The Anarchist Wind.`, `⚑ Victorious assault: ${where} falls to The Anarchist Wind.`));
+        const cap = capturaTrasVictoria(g, before, where, true); // ⛓ el gobernador imperial, encadenado para el Coliseo
+        if (cap) notes.push(cap);
       }
     } else {
       if (f) f.troops = Math.floor(f.troops / 2);

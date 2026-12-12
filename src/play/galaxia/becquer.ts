@@ -29,10 +29,10 @@ export interface Obra {
   n?: number; // número de capítulo
   sealed?: boolean; // capítulos y secretos: en el cofre, bajo llave
 }
-export type SalaKind = 'banquete' | 'jardin' | 'aposentos' | 'duelo';
+export type SalaKind = 'banquete' | 'jardin' | 'aposentos' | 'duelo' | 'visita';
 /** Gustavo en la escena: sentado a la mesa, ausente (el Rey se lo cuenta y él lo narra igual) o según el contexto. */
 export type Presencia = 'presente' | 'ausente' | 'contexto';
-export const PRESENCIA_DEF: Record<SalaKind, Presencia> = { banquete: 'presente', duelo: 'presente', jardin: 'contexto', aposentos: 'ausente' };
+export const PRESENCIA_DEF: Record<SalaKind, Presencia> = { banquete: 'presente', duelo: 'presente', jardin: 'contexto', aposentos: 'ausente', visita: 'contexto' };
 export interface Escena {
   id: string;
   kind: SalaKind;
@@ -45,6 +45,7 @@ export interface Escena {
   gus?: Presencia; // ¿está Gustavo en la escena?
   hp?: { rey: number; rival: number }; // duelo: aguante que le queda a cada uno
   winner?: 'rey' | 'rival' | 'tablas';
+  est?: string; // 🚶 visita: la estancia del palacio que el Rey enseña
 }
 export const DUEL_HP = 6;
 export const DUEL_MAX = 10; // asaltos como mucho
@@ -98,12 +99,38 @@ export const SALA_INFO: Record<SalaKind, { sign: string; name: () => string; sta
     stages: () => Array.from({ length: DUEL_MAX }, (_, i) => `${L('Asalto', 'Round')} ${i + 1}`),
     max: 1,
   },
+  visita: {
+    sign: '🚶',
+    name: () => L('Visita por el palacio', 'Palace visit'),
+    stages: () => L(['La entrada', 'Lo que hay que ver', 'La salida'], ['The entrance', 'What there is to see', 'The way out']),
+    max: 6,
+  },
   aposentos: {
     sign: '🕯',
     name: () => L('Aposentos del Rey', 'The King’s chambers'),
     stages: () => L(['La llegada', 'La confidencia', 'La madrugada'], ['The arrival', 'The confidence', 'The small hours']),
     max: 8,
   },
+};
+/** 🚶 Las estancias del palacio que el Rey puede enseñar a sus invitados: cómo son y quién las habita. */
+export const VISITA_EST: Record<string, { sign: string; name: () => string; como: () => string; vive?: () => string }> = {
+  asamblea: { sign: '🏛', name: () => L('Sala de Asambleas', 'Assembly Hall'), como: () => L('una catedral imperial reconvertida: gradas de los delegados de las comunas, pancartas sindicales sobre los santos raspados, olor a aceite y a incienso rancio', 'a converted Imperial cathedral: tiers for commune delegates, union banners over scraped saints, smell of oil and stale incense'), vive: () => L('Ysolda, la portavoz, y los delegados que discuten', 'Ysolda the speaker and arguing delegates') },
+  trono: { sign: '♛', name: () => L('Salón del Trono', 'Throne Hall'), como: () => L('un trono de chatarra y cráneos imperiales que el Rey casi nunca usa, mapas estelares en las paredes, la mesa de mando', 'a throne of scrap and Imperial skulls the King hardly uses, star maps on the walls, the command table') },
+  cuartel: { sign: '🜏', name: () => L('Cuartel de la Legión', 'Legion Quarters'), como: () => L('armerías, el campo de tiro, servoarmaduras a medio reparar, estandartes de batallas ganadas', 'armouries, the firing range, half-repaired power armour, banners of won battles'), vive: () => L('Circe, la hija del Rey y su lugarteniente, entrenando o revisando planes', 'Circe, the King’s daughter and lieutenant, training or reviewing plans') },
+  gabinete: { sign: '⚙', name: () => L('Gabinete de la Cogitadora', 'Cogitator’s Cabinet'), como: () => L('bancos de cogitadores zumbando, pergaminos de datos, una pizarra con lecciones de táctica', 'humming cogitator banks, data scrolls, a slate with tactics lessons'), vive: () => L('la Cogitadora, comisaria y maestra del Rey', 'the Cogitator, the King’s commissar and teacher') },
+  biblioteca: { sign: '🪶', name: () => L('Biblioteca', 'Library'), como: () => L('estantes caídos, libros prohibidos, velas, el cofre de la cronista', 'fallen shelves, forbidden books, candles, the chronicler’s chest'), vive: () => L('la Dama del Recuerdo, la cronista', 'the Lady of Remembrance, the chronicler') },
+  embajadas: { sign: '📡', name: () => L('Sala de Embajadas', 'Embassy Hall'), como: () => L('el gran comunicador, pantallas de vox con los rostros de caudillos lejanos, sellos de tratados', 'the great communicator, vox screens with distant warlords’ faces, treaty seals') },
+  inteligencia: { sign: '🕵', name: () => L('Sala de Inteligencia', 'Intelligence Room'), como: () => L('mapas con chinchetas, informes de espías, el Mando Central entre humo de lho', 'pinned maps, spy reports, Central Command amid lho smoke') },
+  templo: { sign: '🕯', name: () => L('Templo', 'Temple'), como: () => L('cuatro altares de los Dioses del Caos, velas negras que tiemblan solas, una mesa de negociación de piedra', 'four Chaos God altars, black candles that flicker on their own, a stone bargaining table') },
+  comedor: { sign: '🍷', name: () => L('Comedor', 'Banquet Hall'), como: () => L('la larga mesa de los banquetes, vajilla saqueada a un gobernador, tapices', 'the long banquet table, crockery looted from a governor, tapestries') },
+  jardin: { sign: '🌿', name: () => L('Jardín del Reino', 'Garden of the Realm'), como: () => L('flores que crecen en ceniza, fuentes de luz de estrellas muertas, estatuas de mártires anarquistas', 'flowers growing in ash, fountains of dead-starlight, statues of anarchist martyrs') },
+  duelos: { sign: '⚔', name: () => L('Sala de duelos', 'Dueling Hall'), como: () => L('un círculo de arena con marcas de sangre vieja y armas colgadas en las paredes', 'a sand circle marked with old blood and weapons hanging on the walls') },
+  coliseo: { sign: '🏟', name: () => L('Coliseo', 'Colosseum'), como: () => L('la arena de las comunas, manchada de sangre de las batallas de gladiadores; las gradas vacías entre exhibiciones; el palco del Rey; las mazmorras donde esperan los cautivos imperiales. Aquí se celebra el DÍA DE LA PIÑA, la tradición más grotesca de las comunas: un alto cargo imperial cautivo es humillado ante la multitud y el Verdugo de las Comunas le mete una piña por el recto, con hojas y todo (humor negro y escarnio, nada sexual)', 'the communes’ arena, stained with gladiators’ blood; the stands empty between shows; the King’s box; the dungeons where Imperial captives wait. Here PINEAPPLE DAY is held, the communes’ most grotesque tradition: a captive Imperial dignitary is humiliated before the crowd and the Communes’ Executioner shoves a pineapple up his rectum, leaves and all (black humour and scorn, nothing sexual)') },
+};
+/** Lo que ha pasado en el Coliseo (para la visita): exhibiciones y cautivos. */
+const coliseoHoy = (g: GState) => {
+  const c = (g as GState & { col?: { shows: { turn: number; titulo: string; cautivo?: string }[]; cautivos: { nombre: string; rango: string }[] } }).col;
+  return { exhibiciones_celebradas: (c?.shows ?? []).slice(-5).map((x) => `J${x.turn}: ${x.titulo}${x.cautivo ? ` (${x.cautivo})` : ''}`), cautivos_en_las_mazmorras: (c?.cautivos ?? []).map((x) => `${x.rango} ${x.nombre}`) };
 };
 /** Todos los personajes con alma que se pueden invitar (a cualquiera, en cualquier sala). */
 export const invitables = (): Quien[] => [...QUIENES];
@@ -368,7 +395,7 @@ const NARRADOR: Record<Presencia, () => string> = {
       `Decide as makes sense whether ${CRONISTA()} is in the scene, arrives midway, leaves or does not appear; if present, she is one more character, in third person. Stay consistent with earlier stretches.`,
     )}`,
 };
-export function nuevaEscena(kind: SalaKind, guests: Quien[], gus: Presencia = PRESENCIA_DEF[kind]): Escena | null {
+export function nuevaEscena(kind: SalaKind, guests: Quien[], gus: Presencia = PRESENCIA_DEF[kind], est?: string): Escena | null {
   const g = gstate();
   // 🪶 a solas con la Dama: sin invitados vale si ella está (no en los duelos, que necesitan rival)
   if (!g || (!guests.length && (gus !== 'presente' || kind === 'duelo'))) return null;
@@ -376,7 +403,7 @@ export function nuevaEscena(kind: SalaKind, guests: Quien[], gus: Presencia = PR
   // 🍷 si Vhorska había aceptado una invitación formal, este banquete es el suyo
   const ll = (g as GState & { llama?: { banquete?: { acepta: boolean; hecho?: number } } }).llama?.banquete;
   if (kind === 'banquete' && guests.includes('vhorska') && ll?.acepta && ll.hecho === undefined) ll.hecho = g.turn;
-  const e: Escena = { id: nid(g, 'e'), kind, turn: g.turn, guests: [...new Set(guests)].slice(0, SALA_INFO[kind].max), parts: [], stage: 0, gus, ...(kind === 'duelo' ? { hp: { rey: DUEL_HP, rival: DUEL_HP } } : {}) };
+  const e: Escena = { id: nid(g, 'e'), kind, turn: g.turn, guests: [...new Set(guests)].slice(0, SALA_INFO[kind].max), parts: [], stage: 0, gus, ...(kind === 'visita' ? { est: est && VISITA_EST[est] ? est : 'trono' } : {}), ...(kind === 'duelo' ? { hp: { rey: DUEL_HP, rival: DUEL_HP } } : {}) };
   b.escenas = [...b.escenas.filter((x) => x.done || x.parts.length), e].slice(-20);
   save();
   return e;
@@ -397,6 +424,11 @@ const SALA_PIDE: Record<SalaKind, () => string> = {
     L(
       'Narra UN ASALTO del duelo, en la sala de duelos del palacio (si la Dama está, hace de jueza de campo), entre el Rey y su oponente. Suele ser amistoso (a primera sangre, por honor, por una apuesta o por diversión), salvo que el alma del rival diga otra cosa. El Rey describe su movimiento; cuentas cómo sale, y el rival responde con SU movimiento, a su estilo (armas, trucos, fanfarronadas, diálogo con guiones). Sé justo: un movimiento ingenioso, bien descrito y coherente funciona; uno absurdo, perezoso o tramposo sale mal o se castiga. El rival también acierta y falla. Nada de golpes «imposibles de parar» del Rey sin coste.',
       'Narrate ONE ROUND of the duel in the palace dueling hall (if the Lady is there, she is field judge), between the King and his opponent. Usually friendly (to first blood, for honour, for a wager or for fun), unless the rival’s soul says otherwise. The King describes his move; you tell how it goes, and the rival answers with THEIR move, in their style (weapons, tricks, boasts, lively dialogue). Be fair: a clever, well-described, coherent move works; an absurd, lazy or cheating one fails or is punished. The rival also hits and misses. No "unstoppable" blows from the King without cost.',
+    ),
+  visita: () =>
+    L(
+      'Narra este tramo de la VISITA: el Rey enseña a sus invitados una estancia de su palacio (ver "estancia_visitada"). Descríbela con detalle vivo, lo que allí ocurre ahora mismo, y cómo reacciona cada invitado (curiosidad, desdén, envidia, asombro, recuerdos), con diálogo vivo con guiones. Quien habita la estancia ("quien_la_habita") puede recibirlos y hablar, aunque no esté en la lista de invitados. Cada invitado actúa según su alma.',
+      'Narrate this stretch of the VISIT: the King shows his guests a room of his palace (see "estancia_visitada"). Describe it in vivid detail, what is happening there right now, and how each guest reacts (curiosity, disdain, envy, wonder, memories), with lively dialogue. Whoever inhabits the room ("quien_la_habita") may receive them and speak, even if not on the guest list. Each guest acts according to their soul.',
     ),
   aposentos: () =>
     L(
@@ -450,7 +482,11 @@ export async function narrarTramo(id: string, rey: string, onChunk: (s: string) 
   );
   const gus = e0.gus ?? PRESENCIA_DEF[e0.kind];
   const rival = duelo ? L(`\nEL RIVAL del Rey en este duelo es ${nombreDe(g0, e0.guests[0])}: ${quienEs(g0, e0.guests[0])} Es ÉL o ELLA quien lucha, con sus armas y su estilo; no inventes otro rival.`, `\nThe King's RIVAL in this duel is ${nombreDe(g0, e0.guests[0])}: ${quienEs(g0, e0.guests[0])} THEY are the one fighting, with their own weapons and style; do not invent another opponent.`) : '';
-  const sys = `${persona()}\n${SALA_PIDE[e0.kind]()}\n${NARRADOR[gus]()}${rival}${soloEllos}\n${NOVELA()}\n${L(
+  const visitaExc =
+    e0.kind === 'visita' && e0.est && VISITA_EST[e0.est]?.vive
+      ? L(`\nEXCEPCIÓN DE LA VISITA: además de los presentes, en la estancia está quien la habita (${VISITA_EST[e0.est].vive!()}), que puede recibiros y hablar.`, `\nVISIT EXCEPTION: besides those present, whoever inhabits the room is there (${VISITA_EST[e0.est].vive!()}), and may receive you and speak.`)
+      : '';
+  const sys = `${persona()}\n${SALA_PIDE[e0.kind]()}\n${NARRADOR[gus]()}${rival}${soloEllos}${visitaExc}\n${NOVELA()}\n${L(
     `Este tramo: «${stages[stage]}» (${stage + 1} de ${stages.length})${last ? '; es el ÚLTIMO: cierra la escena con una imagen que se quede' : ''}. ${duelo ? 'Entre 120 y 250 palabras.' : 'Entre 250 y 450 palabras.'}${duelTxt} ${conCirce ? `Circe y la Dama del Recuerdo están juntas en la escena. De fondo: ${amorTxt(g0)} Puede asomar si encaja, con un matiz que no haya salido antes; no es el tema obligado de la escena ni se repiten gestos o frases de escenas anteriores.` : ''}
 INVITADOS (con su alma hacia el Rey; los secretos son suyos, pueden insinuarlos o soltarlos si encaja):
 ${almas || L('(ninguno: el Rey y la Dama, a solas)', '(none)')}`,
@@ -462,6 +498,7 @@ ${almas || '(none: the King and the Lady, alone)'}`,
     sys,
     {
       sala: SALA_INFO[e0.kind].name(),
+      ...(e0.kind === 'visita' && e0.est ? { estancia_visitada: { nombre: VISITA_EST[e0.est]?.name(), como_es: VISITA_EST[e0.est]?.como(), quien_la_habita: VISITA_EST[e0.est]?.vive?.() ?? null, ...(e0.est === 'coliseo' ? coliseoHoy(g0) : {}) } } : {}),
       // lo que ya se contó en escenas anteriores: para seguir el hilo y no repetirlo
       escenas_anteriores: b0escenas(g0, id),
       ...(e0.stage === 0 ? yaDicho(g0, ['narra', 'circe', 'dama', ...e0.guests], 14) : { preguntas_ya_hechas_al_rey: yaDicho(g0, ['narra', 'circe', 'dama', ...e0.guests], 14).preguntas_ya_hechas_al_rey }),
