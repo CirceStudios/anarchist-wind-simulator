@@ -13,7 +13,7 @@ const CARAS: Record<string, string> = {
   circe: 'Circe, his daughter, Chaos siege commander',
   cogitadora: 'the Cursed Cogitator, a female commissar-machine',
   llama: 'Vhorska, Lady of the Pyre, fire-cult warlord',
-  'dama-recuerdo': 'the Lady of Remembrance, the chronicler',
+  dama: 'the Lady, the King’s beloved, mother of Circe and chronicler of the Realm',
   ysolda: 'Ysolda, the old archivist of the Assembly',
   imperio: 'Lord Governor Augustus Bombast of the Imperium',
   tau: 'the T’au Commander',
@@ -24,6 +24,13 @@ const caidas = new Map<string, number>(); // id → cuándo falló el servicio (
 const ESPERA_CAIDA = 60_000;
 const enCurso = new WeakMap<GState, Map<string, Promise<string | null>>>();
 type Direccion = { estancia: string; caras: string[] };
+/** 💀 Cómo se pinta a la Dama (Reino del Olvido): su cara, la del retrato; su ropa, según dónde esté. */
+export const damaAspecto = (intimo: boolean) =>
+  `The Lady (match her reference portrait's face, not its clothes): an ageless woman with deathly pale, almost white porcelain skin, eyes COMPLETELY BLACK from lid to lid (no white, no iris), thin dark tear-lines on her cheeks, dark lips, long flowing black hair. She is always dark: only black, deep crimson and dark bronze, never bright colours. ${
+    intimo
+      ? 'In the private chambers she is very sensual and seductive: a sheer black silk and lace gown with a plunging neckline and a high slit, bare pale shoulders, hair loose, a languid confident pose; alluring and elegant, suggestive but tasteful, no nudity.'
+      : 'In public she is a noble dark lady: a high-collared black gown with dark bronze filigree, or her ornate black-and-bronze armour, the halo of black iron spikes behind her head; regal, serene, dignified.'
+  }`;
 
 export async function pintarIlustracion(id: string, texto: string, direccion?: Direccion): Promise<string | null> {
   const g = gstate();
@@ -32,16 +39,19 @@ export async function pintarIlustracion(id: string, texto: string, direccion?: D
   if (ya) return ya;
   if (Date.now() - (caidas.get(id) ?? -Infinity) < ESPERA_CAIDA) return null; // cayó hace nada: no insistir todavía
   const d = direccion ? null : await askJson(
-    'You turn a passage of a dark sci-fi tale (Spanish) into ONE painting. Choose its single most striking, visual moment and describe it for a painter in English, 60-110 words: place, light, who is there and what they do, mood. Characters who have a reference portrait are listed in "con_retrato": if any of them appear in that moment, return their keys (max 3, most important first) and describe them by role, not by looks. Never mention text, letters or real people. Reply ONLY JSON: {"escena": "…", "caras": ["key", …]}',
+    'You turn a passage of a dark sci-fi tale (Spanish) into ONE painting. Choose its single most striking, visual moment and describe it for a painter in English, 60-110 words: place, light, who is there and what they do, mood. Characters who have a reference portrait are listed in "con_retrato": if any of them appear in that moment, return their keys (max 3, most important first) and describe them by role, not by looks (and do not describe the Lady’s clothes). "intimo": true only if the moment happens in private chambers or a bedroom, at night, intimate; false if it is in public, at court, a banquet, a ceremony, the assembly, a battle or any shared space. Never mention text, letters or real people. Reply ONLY JSON: {"escena": "…", "caras": ["key", …], "intimo": false}',
     { pasaje: texto.slice(0, 3500), con_retrato: CARAS },
     400,
   );
   const escena = direccion ? texto : typeof d?.escena === 'string' ? d.escena.trim() : '';
   if (escena.length < 20) return null;
   const caras = direccion?.caras ?? (Array.isArray(d?.caras) ? d.caras : []).filter((c): c is string => typeof c === 'string' && c in CARAS).slice(0, 3);
+  // 💀 Reino del Olvido: la Dama siempre oscura, pálida y con los ojos del todo negros; muy sensual en los aposentos, una dama en público
+  const intimo = direccion ? direccion.estancia === 'aposentos' : d?.intimo === true;
+  const dama = caras.includes('dama') ? `${damaAspecto(intimo)} ` : '';
   const prompt = caras.includes('rey')
-    ? `${CARAS.rey}. Match his portrait, not its clothes. For chambers or breakfast he wears a loose cream linen shirt, charcoal trousers and slippers, without a cape or arms. For formal affairs he may wear a cape; his energy bow and chainsword are reserved for campaigns, duels or explicitly martial ceremony. ${escena}`
-    : escena;
+    ? `${dama}${CARAS.rey}. Match his portrait, not its clothes. For chambers or breakfast he wears a loose cream linen shirt, charcoal trousers and slippers, without a cape or arms. For formal affairs he may wear a cape; his energy bow and chainsword are reserved for campaigns, duels or explicitly martial ceremony. ${escena}`
+    : `${dama}${escena}`;
   try {
     const r = await fetch('/api/imagen', {
       method: 'POST',

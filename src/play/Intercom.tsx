@@ -49,8 +49,8 @@ export default function Intercom({ day, meetings, onMeet, onLater, initialOpen =
 const art: Record<Meeting['room'], { estancia: string; caras: string[]; framing: string }> = {
   cuartel: { estancia: 'cuartel', caras: ['circe', 'rey'], framing: 'Meeting in the Legion Quarters: Circe and the Anarchist King, with no other people.' },
   asamblea: { estancia: 'asamblea-viva', caras: ['ysolda', 'rey'], framing: 'Meeting in the Assembly Hall: Ysolda addressing the Anarchist King; only anonymous delegates may be visible in the background.' },
-  'aposentos-dama': { estancia: 'aposentos', caras: ['dama-recuerdo', 'rey'], framing: 'A private meeting at dawn in the Lady of Remembrance’s own chambers. Only the Lady, a woman and palace chronicler, and the Anarchist King are present. He wears a loose cream linen shirt with rolled sleeves, roomy charcoal trousers and slippers, no cape, armor or weapons. On the table are two handwritten accounts and one cup of cold tea.' },
-  biblioteca: { estancia: 'biblioteca', caras: ['dama-recuerdo', 'rey'], framing: 'A private meeting in the palace Library. The Lady of Remembrance, a woman and palace chronicler, shows the Anarchist King one folded page kept between two books. No one else is present.' },
+  'aposentos-dama': { estancia: 'aposentos', caras: ['dama', 'rey'], framing: 'A private meeting at dawn in the Lady’s own chambers. Only the Lady, the King’s beloved, and the Anarchist King are present. He wears a loose cream linen shirt with rolled sleeves, roomy charcoal trousers and slippers, no cape, armor or weapons. On the table are two handwritten accounts and one cup of cold tea.' },
+  biblioteca: { estancia: 'biblioteca', caras: ['dama', 'rey'], framing: 'A meeting in the palace Library. The Lady, the King’s beloved and chronicler of the Realm, shows the Anarchist King one folded page kept between two books. No one else is present.' },
 };
 
 export function MeetingScene({ meeting: m, onMap, showText = true }: { meeting: Meeting; onMap?: () => void; showText?: boolean }) {

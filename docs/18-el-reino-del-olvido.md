@@ -28,7 +28,8 @@ los archivos de la tabla siguiente, así que la fusión es limpia.
 | `src/play/galaxia/becquer.ts` | La cronista es ella (`personaDama`): escribe rimas, leyendas y Crónicas, narra las salas; `amorTxt` fijo (Circe es su hija) |
 | `src/play/ConDama.tsx` | Nuevo. Separa la frase de la Dama del mensaje y la pinta aparte, con su retrato (`DamaDice`); usado en los chats de Circe, la Cogitadora, Vhorska, Morvax, los líderes rivales, Gustavo y el Templo |
 | `src/play/Inicio.tsx` | Portada propia: «El Reino del Olvido», fondo `public/portada/reino-del-olvido.jpg` (el Rey, la Dama y Circe; pintado con Gemini), la frase de la apuesta y ceniza que cae |
-| `public/retratos/dama.jpg` | Su retrato: recorte de la imagen del usuario en `assets/` |
+| `public/retratos/dama.jpg` | Su retrato: pálida, ojos totalmente negros, siempre de oscuro (repintado con Gemini sobre el original, que queda en `dama-original.jpg`) |
+| `src/play/Ilustracion.tsx`, `src/play/Intercom.tsx` | Los cuadros la pintan con su cara (`dama`) y `damaAspecto`: pálida, ojos negros y ropa oscura; muy sensual en los aposentos y una dama en público |
 
 ## 18.3 Dónde está
 
