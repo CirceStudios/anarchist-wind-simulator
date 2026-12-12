@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { L, useLang } from '../i18n';
 import { useFoto } from './Foto';
 import { Lienzo, useDirector, type Toma } from './Director';
-import { biblia, capitulo, encargo, guion } from './tarantino';
+import { biblia, capitulo, encargo, guion, puestaFinal } from './tarantino';
 import { hush, speakScene, speaking } from './voice';
 import * as sfx from './sfx';
 import { nombreDe, PRESENCIA_DEF, SALA_INFO, type Escena } from './galaxia/becquer';
@@ -212,7 +212,7 @@ export function Pelicula({
     if (!ns[i]) return null;
     const b = await biblia(id, ns.slice(0, 2).map((x) => x.text).join('\n\n'), quienes.map((q) => ({ key: q.key, nombre: q.nombres[0] ?? q.key })), estancia ?? fondoKey, titulo);
     if (!b) return null;
-    const gu = await guion(id, i, tomas(planos(ns[i].text)), b);
+    const gu = await guion(id, i, tomas(planos(ns[i].text)), b, i > 0 ? puestaFinal(id, i - 1) : undefined);
     return gu?.[j] ? encargo(b, gu[j]) : null;
   };
   const cuadro = useDirector(id, todas, pos, { presentes: quienes.map((q) => q.key), estancia }, rodar);

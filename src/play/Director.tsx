@@ -1,7 +1,8 @@
 // 🎥 EL DIRECTOR DE FOTOGRAFÍA de las películas: decide qué cuadro se pinta y cuándo, y cómo se ve en pantalla.
 //  · Cola con prioridad: como mucho DOS cuadros pintándose a la vez (Gemini corta si se le piden quince de golpe), siempre
 //    el más cercano a lo que se está viendo; lo que ya pasó no se pinta (no se gasta en lo que nadie va a ver).
-//  · El primero es el ancla: todos los demás lo llevan de referencia (mismas caras, ropa y lugar).
+//  · Planos maestros: el primero de cada tramo es un plano general con todos en su sitio; los demás planos del tramo se pintan
+//    con él delante (mismos asientos, misma mesa), y los maestros de cada tramo con el primero de la película.
 //  · Si uno falla, se reintenta con espera creciente (y con otro id, para no chocar con el freno de caídas); al tercer
 //    fallo se da por perdido y se sigue con el último cuadro bueno.
 //  · En pantalla: la imagen nueva se descarga ANTES de mostrarse y entra con un fundido sobre la anterior (dos capas);
@@ -25,40 +26,51 @@ export function useDirector(id: string, tomas: Toma[], pos: number, reparto: Omi
   const [urls, setUrls] = useState<Record<string, string>>({});
   const estado = useRef<Record<string, { st: 'cola' | 'pintando' | 'hecho' | 'perdido'; intentos: number; desde: number }>>({});
   const vuelo = useRef(0);
-  const ancla = useRef<string | null>(null);
-  const anclaKey = useRef<string | null>(null);
+  // 🎞 planos maestros: el primero de cada tramo (plano general con todos en su sitio). El del tramo 0 es el ancla de la
+  // película; los planos de un tramo se pintan con su maestro delante (mismos asientos, misma mesa, mismo encuadre de base)
+  const maestros = useRef<Record<string, string>>({});
   const vivo = useRef(true);
   const posRef = useRef(pos);
   posRef.current = pos;
   const tomasRef = useRef(tomas);
   tomasRef.current = tomas;
   useEffect(() => () => void (vivo.current = false), []);
+  const parte = (t: Toma) => t.key.split('_');
+  const esMaestro = (t: Toma) => parte(t)[1] === '0';
+  const listo = (k: string) => !!maestros.current[k] || estado.current[`${k}_0`]?.st === 'perdido';
+  const puede = (t: Toma) => {
+    const [tr] = parte(t);
+    if (tr === '0' && esMaestro(t)) return true;
+    if (!listo('0')) return false; // sin el ancla de la película, nada
+    return esMaestro(t) || listo(tr);
+  };
+  const referencia = (t: Toma) => {
+    const [tr] = parte(t);
+    if (esMaestro(t)) return tr === '0' ? undefined : maestros.current['0'];
+    return maestros.current[tr] ?? maestros.current['0'];
+  };
 
   const siguiente = (): Toma | undefined => {
     const now = Date.now();
     const libres = tomasRef.current.filter((t) => {
       const e = estado.current[t.key];
-      return !e || (e.st === 'cola' && now >= e.desde);
+      return (!e || (e.st === 'cola' && now >= e.desde)) && puede(t);
     });
-    // sin ancla aún: la primera que toque ver (o la más cercana por delante)
+    // lo más cercano por delante de lo que se ve; lo que ya pasó, solo si es un maestro que hace falta de referencia
     const porDelante = libres.filter((t) => t.orden >= posRef.current).sort((a, b) => a.orden - b.orden);
-    // lo que ya pasó solo se pinta si no hay NINGÚN cuadro todavía (para tener algo que enseñar)
-    if (porDelante.length) return porDelante[0];
-    return !ancla.current ? libres.sort((a, b) => b.orden - a.orden)[0] : undefined;
+    const maestrosAtras = libres.filter((t) => esMaestro(t) && t.orden < posRef.current).sort((a, b) => b.orden - a.orden);
+    return maestrosAtras[0] ?? porDelante[0];
   };
   const bomba = () => {
     if (!vivo.current) return;
-    // el ancla va sola: hasta que esté, nadie más (los demás la necesitan de referencia)
-    if (!ancla.current && anclaKey.current && estado.current[anclaKey.current]?.st === 'pintando') return;
-    while (vuelo.current < (ancla.current ? EN_VUELO : 1)) {
+    while (vuelo.current < (listo('0') ? EN_VUELO : 1)) {
       const t = siguiente();
       if (!t) return;
       const e = (estado.current[t.key] ??= { st: 'cola', intentos: 0, desde: 0 });
       e.st = 'pintando';
       vuelo.current++;
-      if (!ancla.current) anclaKey.current = t.key;
       const idx = `peli_${id}_${t.key}${e.intentos ? `_r${e.intentos}` : ''}`;
-      const previa = ancla.current ?? undefined;
+      const previa = referencia(t);
       void (rodar ? rodar(t).catch(() => null) : Promise.resolve(null))
         .then((enc) =>
           enc
@@ -71,7 +83,7 @@ export function useDirector(id: string, tomas: Toma[], pos: number, reparto: Omi
           if (!vivo.current) return;
           if (url) {
             e.st = 'hecho';
-            if (!ancla.current) ancla.current = url;
+            if (esMaestro(t)) maestros.current[parte(t)[0]] = url;
             setUrls((u) => ({ ...u, [t.key]: url }));
           } else if (++e.intentos < INTENTOS) {
             e.st = 'cola';

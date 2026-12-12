@@ -6,7 +6,7 @@
 import { L } from '../i18n';
 import { askJson } from './galaxia/becquer';
 import { gstate, save, type GState } from './galaxia/estado';
-import { fichaCara } from './Ilustracion';
+import { carasDisponibles, fichaCara } from './Ilustracion';
 
 export interface Biblia {
   titulo: string; // título de la película (rótulo inicial)
@@ -15,11 +15,14 @@ export interface Biblia {
   luz: string; // luz y paleta
   reparto: { key: string; nombre: string; aspecto: string; vestuario: string }[];
   extras: string; // gente sin nombre (criados, delegados…), siempre igual
+  puesta: string; // 📐 plano de planta: dónde está cada uno (asientos, mesa, orientación) al empezar
 }
 export interface Plano {
   plano: string; // tipo de plano (en inglés)
   salen: string[]; // claves del reparto en cuadro
   accion: string; // qué se ve (en inglés)
+  puesta: string; // dónde está cada uno en este momento (solo cambia si la narración mueve a alguien)
+  camara: string; // desde dónde mira la cámara y a qué sitio de la planta apunta
 }
 interface Rodaje {
   biblia?: Biblia | null;
@@ -48,15 +51,16 @@ export function biblia(id: string, escena: string, quienes: { key: string; nombr
       `You are a film director in the style of Quentin Tarantino (bold framing, strong colours, chapter structure, grimdark gothic Warhammer 40,000 world). Before shooting, write the PRODUCTION BIBLE for this scene so that every shot is consistent. In English. Rules:
 - "reparto": one entry per character given in "cast" (same keys). "aspecto": keep EXACTLY the given fixed looks (do not invent other hair, skin or faces). "vestuario": ONE precise outfit for the whole scene (colours, fabric, pieces, jewellery), fitting the place and moment; for the key "dama" leave vestuario empty (set elsewhere). ${REY_ROPA}
 - "lugar": the location in concrete visual detail (architecture, furniture, props), the same in every shot. "luz": light sources and colour palette. "estilo": the common art direction (one sentence). "extras": nameless people present, if any, with a fixed look.
+- "puesta": the FIXED FLOOR PLAN for the whole film, like a director's staging diagram: the layout of the place (e.g. where the table is and which way it runs, where the hearth and the door are) and exactly where each cast member is (which seat, left/right of whom, standing or seated), as the text implies (at a banquet everyone is seated at the table). Everyone stays there unless the story moves them.
 - "titulo": a short punchy film title in Spanish.
-Reply ONLY JSON: {"titulo": "…", "estilo": "…", "lugar": "…", "luz": "…", "extras": "…", "reparto": [{"key": "…", "nombre": "…", "aspecto": "…", "vestuario": "…"}]}`,
+Reply ONLY JSON: {"titulo": "…", "estilo": "…", "lugar": "…", "luz": "…", "extras": "…", "puesta": "…", "reparto": [{"key": "…", "nombre": "…", "aspecto": "…", "vestuario": "…"}]}`,
       { scene_text_spanish: escena.slice(0, 3000), place_key: lugar, scene_title: titulo, cast: quienes.map((q) => ({ key: q.key, name: q.nombre, who: fichaCara(q.key).quien, fixed_looks: fichaCara(q.key).aspecto })) },
       1100,
     );
     const rep = Array.isArray(j?.reparto) ? (j!.reparto as Biblia['reparto']).filter((x) => x && typeof x.key === 'string' && quienes.some((q) => q.key === x.key)) : [];
     const b: Biblia | null =
       j && typeof j.lugar === 'string' && rep.length
-        ? { titulo: String(j.titulo ?? titulo), estilo: String(j.estilo ?? ''), lugar: String(j.lugar), luz: String(j.luz ?? ''), extras: String(j.extras ?? ''), reparto: rep.map((x) => ({ key: x.key, nombre: String(x.nombre ?? x.key), aspecto: fichaCara(x.key).aspecto || String(x.aspecto ?? ''), vestuario: String(x.vestuario ?? '') })) }
+        ? { titulo: String(j.titulo ?? titulo), estilo: String(j.estilo ?? ''), lugar: String(j.lugar), luz: String(j.luz ?? ''), extras: String(j.extras ?? ''), puesta: String(j.puesta ?? ''), reparto: rep.map((x) => ({ key: x.key, nombre: String(x.nombre ?? x.key), aspecto: fichaCara(x.key).aspecto || String(x.aspecto ?? ''), vestuario: String(x.vestuario ?? '') })) }
         : null;
     const g2 = gstate();
     if (g2 && b) (rodaje(g2, id).biblia = b), save();
@@ -65,22 +69,28 @@ Reply ONLY JSON: {"titulo": "…", "estilo": "…", "lugar": "…", "luz": "…"
 }
 
 /** El guion de planos de un tramo: un plano por toma, variado (no dos iguales seguidos), con quién sale y qué hace. */
-export function guion(id: string, tramo: number, tomas: string[], b: Biblia): Promise<Plano[] | null> {
+export function guion(id: string, tramo: number, tomas: string[], b: Biblia, cambio?: string): Promise<Plano[] | null> {
   const g = gstate();
   if (!g) return Promise.resolve(null);
   const r = rodaje(g, id);
   if (r.guion[tramo]?.length === tomas.length) return Promise.resolve(r.guion[tramo]!);
   return una(`g_${id}_${tramo}`, async () => {
     const j = await askJson(
-      `You are a film director in the style of Quentin Tarantino storyboarding a grimdark gothic scene. For EACH passage in "shots" (in order) give one shot: "plano" (choose from: ${PLANOS}; vary them, never the same type twice in a row, start a chapter with an establishing or striking shot), "salen" (keys from the cast who are visible in frame; only those the passage is about, max 3), "accion" (40-70 words in English: exactly what we see, poses, gestures, expressions and objects, following the passage literally; describe people by name, NEVER describe their faces or clothes, that is fixed in the bible). Reply ONLY JSON: {"planos": [{"plano": "…", "salen": ["key"], "accion": "…"}]}`,
-      { cast: b.reparto.map((x) => ({ key: x.key, name: x.nombre })), place: b.lugar, shots: tomas.map((t, i) => ({ n: i + 1, passage_spanish: t })) },
+      `You are a film director in the style of Quentin Tarantino storyboarding a grimdark gothic scene, with strict CONTINUITY like a real film set. For EACH passage in "shots" (in order) give one shot:
+- "plano": shot type, from: ${PLANOS}. The FIRST shot MUST be an "establishing wide shot" showing the whole staging (everyone at their places): it is the master shot of this chapter. After it vary the types, never the same twice in a row.
+- "puesta": where everyone is at this moment. The SEATS in "fixed_seats" NEVER change during the whole film: everyone is always at their own seat; if the passage has someone stand up, lean over or walk, they do it right beside their own seat and go back to it. Only describe the momentary posture (seated, leaning toward X, standing by their chair).
+- "camara": where the camera stands and what it aims at, referring to the staging (e.g. "from the foot of the table, aimed at the King's seat at the head, Vhorska at frame left"); respect the 180-degree rule between shots; close shots aim at the seat of whoever acts or speaks.
+- "salen": keys from the cast visible in frame (max 3).
+- "accion": 40-70 words in English: exactly what we see, poses, gestures, expressions, objects, following the passage literally and consistent with "puesta"; describe people by name, NEVER their faces or clothes (fixed in the bible).
+Reply ONLY JSON: {"planos": [{"plano": "…", "puesta": "…", "camara": "…", "salen": ["key"], "accion": "…"}]}`,
+      { cast: b.reparto.map((x) => ({ key: x.key, name: x.nombre })), place: b.lugar, fixed_seats: b.puesta, ...(cambio ? { last_postures: cambio } : {}), shots: tomas.map((t, i) => ({ n: i + 1, passage_spanish: t })) },
       1400,
     );
     const ps = Array.isArray(j?.planos) ? (j!.planos as Plano[]) : [];
     const keys = new Set(b.reparto.map((x) => x.key));
     const out =
       ps.length >= tomas.length
-        ? ps.slice(0, tomas.length).map((p) => ({ plano: String(p.plano ?? 'medium shot'), salen: (Array.isArray(p.salen) ? p.salen : []).filter((k): k is string => typeof k === 'string' && keys.has(k)).slice(0, 3), accion: String(p.accion ?? '') }))
+        ? ps.slice(0, tomas.length).map((p) => ({ plano: String(p.plano ?? 'medium shot'), puesta: String(p.puesta ?? ''), camara: String(p.camara ?? ''), salen: (Array.isArray(p.salen) ? p.salen : []).filter((k): k is string => typeof k === 'string' && keys.has(k)).slice(0, 3), accion: String(p.accion ?? '') }))
         : null;
     const g2 = gstate();
     if (g2 && out) (rodaje(g2, id).guion[tramo] = out), save();
@@ -93,15 +103,58 @@ export function encargo(b: Biblia, p: Plano): { texto: string; caras: string[] }
   const salen = b.reparto.filter((x) => p.salen.includes(x.key));
   const texto = [
     `${p.plano.toUpperCase()}. ${p.accion}`,
+    p.camara ? `Camera: ${p.camara}` : '',
+    `Fixed seats for the whole film (never change them): ${b.puesta}`,
+    p.puesta ? `Postures right now: ${p.puesta}` : '',
     `Location (identical in every shot of this film): ${b.lugar}`,
     `Light and palette: ${b.luz}. ${b.estilo}`,
     salen.length ? `In frame, each EXACTLY as in every other shot: ${salen.map((x) => `${x.nombre} — looks: ${x.aspecto}${x.vestuario ? `; wearing: ${x.vestuario}` : ''}`).join(' | ')}` : '',
     b.extras ? `Background extras: ${b.extras}` : '',
+    'Each named character appears exactly ONCE in the image (never duplicated); nobody else with a name is present.',
   ]
     .filter(Boolean)
     .join('\n');
   return { texto, caras: salen.map((x) => x.key) };
 }
 
+/** 📐 Dónde quedó cada uno al acabar un tramo (para que el siguiente empiece desde ahí). */
+export const puestaFinal = (id: string, tramo: number): string | undefined => {
+  const g = gstate();
+  return g ? rodaje(g, id).guion[tramo]?.at(-1)?.puesta || undefined : undefined;
+};
+/** 🎬 El algoritmo Tarantino para un cuadro suelto (el final de una velada, una noche, una fiesta, el Coliseo…): si es de una
+ *  película ya rodada, su biblia y su plano maestro; si no, una mini biblia (lugar, asientos, vestuario, luz) y un plano. */
+export async function fotoFija(texto: string, opts: { rodaje?: string; estancia?: string } = {}): Promise<{ texto: string; caras: string[]; previa?: string } | null> {
+  const g = gstate();
+  if (!g) return null;
+  const b0 = opts.rodaje ? rodaje(g, opts.rodaje).biblia : undefined;
+  if (b0) {
+    const p = (await guion(opts.rodaje!, 99, [texto.slice(-1500)], b0))?.[0];
+    const ilus = (g as GState & { ilus?: Record<string, string | 0> }).ilus ?? {};
+    const maestro = Object.entries(ilus).find(([k, v]) => v && k.startsWith(`peli_${opts.rodaje}_0_0`))?.[1];
+    return p ? { ...encargo(b0, p), previa: maestro || undefined } : null;
+  }
+  const j = await askJson(
+    `You are a film director in the style of Quentin Tarantino framing ONE still of a grimdark gothic Warhammer 40,000 tale (Spanish passage). Choose its single most striking visual moment and stage it with care. In English. Characters with a reference portrait are in "con_retrato" (key → who and fixed looks): use their keys if they appear. Reply ONLY JSON:
+{"lugar": "the place in concrete detail", "luz": "light and palette", "estilo": "one line of art direction", "puesta": "exact staging: where each person is (seat, side, standing/seated) and the layout", "extras": "nameless people, if any", "reparto": [{"key": "…", "nombre": "…", "vestuario": "one precise outfit fitting the moment (leave empty for key dama)"}], "plano": "shot type (wide, medium, two-shot, over-the-shoulder, close-up, low angle…)", "camara": "where the camera stands and what it aims at", "salen": ["keys in frame, max 3"], "accion": "40-70 words: exactly what we see, by name, never describing faces"}
+${REY_ROPA}`,
+    { pasaje: texto.slice(0, 3000), con_retrato: carasDisponibles(), ...(opts.estancia ? { lugar_del_palacio: opts.estancia } : {}) },
+    900,
+  );
+  if (!j || typeof j.accion !== 'string') return null;
+  const disp = carasDisponibles();
+  const rep = (Array.isArray(j.reparto) ? (j.reparto as { key?: string; nombre?: string; vestuario?: string }[]) : []).filter((x) => x?.key && x.key in disp);
+  const b: Biblia = {
+    titulo: '',
+    estilo: String(j.estilo ?? ''),
+    lugar: String(j.lugar ?? ''),
+    luz: String(j.luz ?? ''),
+    extras: String(j.extras ?? ''),
+    puesta: String(j.puesta ?? ''),
+    reparto: rep.map((x) => ({ key: x.key!, nombre: String(x.nombre ?? x.key), aspecto: fichaCara(x.key!).aspecto, vestuario: String(x.vestuario ?? '') })),
+  };
+  const salen = (Array.isArray(j.salen) ? j.salen : []).filter((k): k is string => typeof k === 'string' && rep.some((x) => x.key === k)).slice(0, 3);
+  return encargo(b, { plano: String(j.plano ?? 'medium shot'), camara: String(j.camara ?? ''), puesta: '', salen, accion: j.accion });
+}
 /** Los rótulos de capítulo, a lo Tarantino. */
 export const capitulo = (n: number, nombre: string) => L(`CAPÍTULO ${['UNO', 'DOS', 'TRES', 'CUATRO', 'CINCO', 'SEIS', 'SIETE', 'OCHO'][n] ?? n + 1}: ${nombre.toUpperCase()}`, `CHAPTER ${['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT'][n] ?? n + 1}: ${nombre.toUpperCase()}`);
