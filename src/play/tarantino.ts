@@ -61,10 +61,10 @@ const INDECENTE = /\b(semi-?)?(nude|naked|undress\w*|unclothed|topless|bare[- ]?
 export const sanea = (t: string, intimo?: boolean) => (intimo ? t : t.replace(INDECENTE, 'fully dressed'));
 
 /** Quién puede salir en este plano: solo el reparto de la biblia, sin la Dama salvo que el pasaje la nombre, y con el tope del plano. */
-export const dentro = (b: Biblia, plano: string, salen: unknown, pasaje: string): string[] => {
+export const dentro = (b: Biblia, plano: string, salen: unknown, pasaje: string, accion = ''): string[] => {
   const keys = new Set(b.reparto.map((x) => x.key));
   return (Array.isArray(salen) ? salen : [])
-    .filter((k): k is string => typeof k === 'string' && keys.has(k) && (!ES_DAMA(k) || NOMBRA_DAMA.test(pasaje)))
+    .filter((k): k is string => typeof k === 'string' && keys.has(k) && (!ES_DAMA(k) || NOMBRA_DAMA.test(`${pasaje} ${accion}`)))
     .slice(0, tope(plano));
 };
 
@@ -118,7 +118,7 @@ Reply ONLY JSON: {"planos": [{"plano": "…", "puesta": "…", "camara": "…", 
     const ps = Array.isArray(j?.planos) ? (j!.planos as Plano[]) : [];
     const out =
       ps.length >= tomas.length
-        ? ps.slice(0, tomas.length).map((p, i) => ({ plano: String(p.plano ?? 'medium shot'), puesta: String(p.puesta ?? ''), camara: String(p.camara ?? ''), salen: dentro(b, String(p.plano ?? ''), p.salen, tomas[i] ?? ''), fuera: String(p.fuera ?? ''), accion: sanea(String(p.accion ?? ''), b.intimo) }))
+        ? ps.slice(0, tomas.length).map((p, i) => ({ plano: String(p.plano ?? 'medium shot'), puesta: String(p.puesta ?? ''), camara: String(p.camara ?? ''), salen: dentro(b, String(p.plano ?? ''), p.salen, tomas[i] ?? '', String(p.accion ?? '')), fuera: String(p.fuera ?? ''), accion: sanea(String(p.accion ?? ''), b.intimo) }))
         : null;
     const fin = out ? await segundaPasada(b, tomas, out, tramo === 0) : null;
     const g2 = gstate();
@@ -161,7 +161,7 @@ async function segundaPasada(b: Biblia, tomas: string[], out: Plano[], primero: 
   console.warn(`[tarantino] 🔁 segunda pasada: ${malos.size} plano(s) no cuadran`, [...malos.values()].flat().slice(0, 4));
   const idx = [...malos.keys()];
   const j = await askJson(
-    `You are a film director rewriting ONLY the shots that failed the continuity audit. For each shot in "rewrite" give a corrected shot. STRICT EXTRA FILTER: at most 2 people in frame, only cast keys from "cast"; everyone fully dressed in the outfit of the bible (no nudity, no half-dressed people); no extras; no one outside the cast; stay in the fixed seats; follow the passage literally; "accion" 40-70 words in English, describe people by name, never faces or clothes. Reply ONLY JSON: {"planos": [{"plano": "…", "puesta": "…", "camara": "…", "salen": ["key"], "fuera": "…", "accion": "…"}]} in the same order.`,
+    `You are a film director rewriting ONLY the shots that failed the continuity audit. For each shot in "rewrite" give a corrected shot. STRICT EXTRA FILTER: at most 2 people in frame, only cast keys from "cast"; everyone fully dressed in the outfit of the bible (no nudity, no half-dressed people); no extras; no one outside the cast; stay in the fixed seats; follow the passage literally; "plano" must be a shot type in English from: ${PLANOS}; "accion" 40-70 words IN ENGLISH (never Spanish), describe people by name, never faces or clothes; if the passage has two people talking, put both in "salen". Reply ONLY JSON: {"planos": [{"plano": "…", "puesta": "…", "camara": "…", "salen": ["key"], "fuera": "…", "accion": "…"}]} in the same order.`,
     { cast: b.reparto.map((x) => ({ key: x.key, name: x.nombre, outfit: x.vestuario })), place: b.lugar, fixed_seats: b.puesta, rewrite: idx.map((i) => ({ passage_spanish: (tomas[i] ?? '').slice(0, 600), previous_shot: out[i].plano, problems: malos.get(i) })) },
     900,
   );
@@ -170,8 +170,8 @@ async function segundaPasada(b: Biblia, tomas: string[], out: Plano[], primero: 
   idx.forEach((i, k) => {
     const p = nuevos[k];
     if (p && typeof p.accion === 'string') {
-      const plano = String(p.plano ?? out[i].plano);
-      const c: Plano = { plano, puesta: String(p.puesta ?? out[i].puesta), camara: String(p.camara ?? out[i].camara), salen: dentro(b, plano, p.salen, tomas[i] ?? '').slice(0, 2), fuera: String(p.fuera ?? ''), accion: sanea(p.accion, b.intimo) };
+      const plano = /[a-z]/i.test(String(p.plano)) && /shot|close|wide|insert|angle/i.test(String(p.plano)) ? String(p.plano) : out[i].plano;
+      const c: Plano = { plano, puesta: String(p.puesta ?? out[i].puesta), camara: String(p.camara ?? out[i].camara), salen: dentro(b, plano, p.salen, tomas[i] ?? '', p.accion).slice(0, 2), fuera: String(p.fuera ?? ''), accion: sanea(p.accion, b.intimo) };
       if (!fallosDePlano(b, c, tomas[i] ?? '', primero && i === 0).length) return void (res[i] = c);
     }
     // plano seguro: el primero que sale del plano original, en primer plano (si es el maestro, se conserva el plano general sin acciones dudosas)
