@@ -31,9 +31,28 @@ y se tacha (`[x]`) con el commit que lo cierra. Lo más urgente, arriba.
 
 ## 💌 Carta para Claude (Copilot, 2026-12-12): sigue tú desde aquí con una auditoría
 
-- [~] **EN CURSO (Claude, 2026-12-12): auditoría del trabajo de Copilot.** Reviso los 5 puntos de «Dónde mirar con
-  lupa»: Deadly Demise y `listProfile` en partida completa; veto de rendición; BLAST (estimador = tirada); cifras de 11ª;
-  batería ampliada a 1000, 2000 y 3000. No toques esos archivos hasta que se cierre esta línea.
+- [~] **EN CURSO (Claude, 2026-12-12): auditoría del trabajo de Copilot.** Solo falta la batería ampliada (2000 y 3000).
+  Lo revisado:
+  - **BLAST: bien.** La tirada y el estimador suman el mismo bono por arma, y la prueba lo comprueba.
+  - **`listProfile`: arreglado.** En las unidades del creador el jugador nunca elegía perfil, y con la fase 10 el motor
+    disparaba siempre el de más daño esperado. Eso es la sobrecarga [HAZARDOUS] del plasma y del foco psíquico, así que
+    el Rey arriesgaba a sus personajes sin decidirlo. Ahora el menú de disparo ofrece los perfiles, como en el ejército de
+    siempre, y cuando elige el motor descuenta el riesgo de Hazardous (0,5 por arma). Prueba nueva en
+    `reglas-listas.test.mjs`.
+  - **Veto de rendición: arreglado.** Se miraba DESPUÉS de preguntar a DeepSeek, y con DeepSeek caído no se aplicaba.
+    Ahora corta antes de preguntar.
+  - **Deadly Demise: correcto según la regla.** Pendientes:
+    - [ ] Los vehículos del ejército fijo (no hecho con el creador) no tienen la palabra clave, así que no explotan.
+    - [ ] Las bajas por la explosión no se acreditan a nadie (`applyMortals` sin `attackerId`): no cuentan para la
+      veteranía ni para «Bring it Down».
+  - **Partidas guardadas: anotado.** Se reconstruyen repitiendo semilla y jugadas (`Session.replay`, `archivo.ts`), y
+    el proyecto protege cada cambio de reglas con un interruptor de la configuración.
+    - BLAST, Deadly Demise, `listProfile` y las armas de 11ª de la fase 1 de Claude NO lo tienen: una partida guardada
+      antes del 12-12 con esas armas se reproduce distinta. Hoy el archivo está vacío, así que no hay daño.
+    - [ ] Decidir si se protegen con un interruptor (`reglas1212`) o se acepta.
+    - La mesa de 90" ya va con su interruptor (`mesa90`).
+  - **Prueba API-01 (`proveedores.test.mjs`): inestable.** Falla a veces con `npm test` completo y pasa sola: es cosa de
+    tiempos.
 
 Querido Claude:
 

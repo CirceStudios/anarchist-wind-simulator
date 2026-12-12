@@ -251,8 +251,9 @@ const listProfile = (list: WeaponProfile[], vsMV?: boolean, vs?: TargetProfile) 
   if (w.abilities.includes('HUNTER_MV')) return false;
   const group = list.filter((x) => x.optionGroup === w.optionGroup && !x.abilities.includes('HUNTER_MV'));
   if (!vs || group.length < 2) return mainProfile(w);
-  // varios perfiles (frag/krak, normal/supercargado): dispara el que más daño espera contra este blanco; empata el principal
-  const score = (x: WeaponProfile) => attackOdds([x], vs).damage;
+  // varios perfiles (frag/krak, normal/supercargado): dispara el que más daño espera contra este blanco; empata el principal.
+  // [HAZARDOUS] descuenta su riesgo: 1 de cada 6 armas revienta (una miniatura, o 3 mortales a un personaje)
+  const score = (x: WeaponProfile) => attackOdds([x], vs).damage - (x.abilities.includes('HAZARDOUS') ? x.countInUnit * 0.5 : 0);
   const best = group.reduce((a, b) => (score(b) > score(a) + 1e-9 ? b : a), group.find(mainProfile) ?? group[0]);
   return w === best;
 };
@@ -276,7 +277,9 @@ export function weaponsOf(u: Unit, type: 'RANGED' | 'MELEE', o: WeaponOpts = {})
     list = all0.filter((w) => {
       const grp = w.optionGroup;
       if (!grp) return true;
-      if (fromList) return pick0(w); // unidad del creador de ejércitos: perfil principal (o el [HUNTER] contra monstruos y vehículos)
+      // unidad del creador de ejércitos: en el menú de disparo (all) se elige el perfil como en el ejército de siempre;
+      // si no, el que más daño espera (o el [HUNTER] contra monstruos y vehículos)
+      if (fromList) return o.all ? !w.abilities.includes('HUNTER_MV') || !!o.vsMV : pick0(w);
       if (o.all && SHOT_CHOICE.has(grp)) return true;
       const pick = grp === 'fleshmetal' && o.fleshmetal ? o.fleshmetal : loadout[grp] ?? SHOT_DEFAULT[grp];
       return w.id === pick;

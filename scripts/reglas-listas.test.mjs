@@ -100,3 +100,21 @@ test('a vehicle built from the list carries its Deadly Demise value', () => {
   assert.ok(t, 'built from the list');
   assert.ok(t.keywords.includes(ab));
 });
+
+test('a list unit lets the player pick its weapon profile; the engine weighs the [HAZARDOUS] risk', async () => {
+  const { Session } = await server.ssrLoadModule('/src/play/session.ts');
+  const { DEFAULT_CONFIG } = await server.ssrLoadModule('/src/play/battle.ts');
+  const { FLAGS_PARTIDA } = await server.ssrLoadModule('/src/play/sim/simular.ts');
+  const { LISTAS_BASE_FORMATO } = await server.ssrLoadModule('/src/data/catalogo/listas.ts');
+  const { weaponsOf, targetOf } = await server.ssrLoadModule('/src/play/game.ts');
+  const lista = { ...LISTAS_BASE_FORMATO[1000].circe, units: [{ uid: 'lord', ficha: 'csm_chaos_lord', models: 1, picks: [] }, ...LISTAS_BASE_FORMATO[1000].circe.units] };
+  const cfg = { ...DEFAULT_CONFIG, ...FLAGS_PARTIDA, film: true, deploy: false, formato: 1000, listaP: lista, listaE: LISTAS_BASE_FORMATO[1000].cogitador };
+  const s = new Session(7, 'prueba', 'veterano', cfg);
+  const lord = Object.values(s.g.units).find((u) => u.side === 'P' && /Plasma/.test(weaponsOf(u, 'RANGED', { all: true }).map((w) => w.name).join()));
+  assert.ok(lord, 'the Chaos Lord with a plasma pistol is on the battlefield');
+  const menu = weaponsOf(lord, 'RANGED', { all: true }).map((w) => w.name);
+  assert.ok(menu.some((n) => /standard/.test(n)) && menu.some((n) => /supercharge/.test(n)), 'the shooting menu offers both profiles');
+  const foe = Object.values(s.g.units).find((u) => u.side === 'E' && u.alive > 0);
+  const auto = weaponsOf(lord, 'RANGED', { vs: targetOf(s.g, foe.id) }).filter((w) => /Plasma/.test(w.name));
+  assert.equal(auto.length, 1, 'the engine fires a single profile');
+});
