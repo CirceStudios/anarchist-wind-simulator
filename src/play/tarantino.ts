@@ -120,10 +120,66 @@ Reply ONLY JSON: {"planos": [{"plano": "…", "puesta": "…", "camara": "…", 
       ps.length >= tomas.length
         ? ps.slice(0, tomas.length).map((p, i) => ({ plano: String(p.plano ?? 'medium shot'), puesta: String(p.puesta ?? ''), camara: String(p.camara ?? ''), salen: dentro(b, String(p.plano ?? ''), p.salen, tomas[i] ?? ''), fuera: String(p.fuera ?? ''), accion: sanea(String(p.accion ?? ''), b.intimo) }))
         : null;
+    const fin = out ? await segundaPasada(b, tomas, out, tramo === 0) : null;
     const g2 = gstate();
-    if (g2 && out) (rodaje(g2, id).guion[tramo] = out), save();
-    return out;
+    if (g2 && fin) (rodaje(g2, id).guion[tramo] = fin), save();
+    return fin;
   });
+}
+
+/** 🔎 Auditoría determinista de un plano contra la biblia: devuelve lo que no cuadra (vacío = bien). */
+export const fallosDePlano = (b: Biblia, p: Plano, pasaje: string, maestro: boolean): string[] => {
+  const f: string[] = [];
+  if (maestro && !/establishing|wide/i.test(p.plano)) f.push('the first shot must be an establishing wide shot');
+  if (!p.salen.length && !/detail|insert/i.test(p.plano)) f.push('nobody in frame');
+  if (p.salen.some(ES_DAMA) && !NOMBRA_DAMA.test(pasaje)) f.push('the Lady is in frame but the passage does not name her');
+  if (!b.intimo && INDECENTE.test(`${p.accion} ${p.camara} ${p.puesta}`)) f.push('indecent wording');
+  INDECENTE.lastIndex = 0;
+  if (p.accion.trim().length < 30) f.push('action too short');
+  return f;
+};
+
+/** 🔁 SEGUNDA PASADA: antes de pintar, se audita el guion entero (reglas + un auditor aparte que mira cada plano contra la biblia).
+ *  Los planos que no cuadran se reescriben UNA vez con sus fallos delante y un filtro extra (menos gente, ropa fija, nada dudoso);
+ *  si aun así no cuadran, se sustituyen por un plano seguro (un solo personaje, primer plano) en vez de pintar un cuadro dudoso. */
+async function segundaPasada(b: Biblia, tomas: string[], out: Plano[], primero: boolean): Promise<Plano[]> {
+  const malos = new Map<number, string[]>();
+  out.forEach((p, i) => {
+    const f = fallosDePlano(b, p, tomas[i] ?? '', primero && i === 0);
+    if (f.length) malos.set(i, f);
+  });
+  const aud = await askJson(
+    `You are the continuity auditor of a film. Check EACH shot against the production bible and the passage it illustrates. Flag a shot ONLY for a clear mismatch: someone appears who is not in the cast or is not in the passage; someone the passage puts in the scene is missing from "salen"; the action contradicts the fixed seats or the place; a person is described half-dressed, undressed or in a different outfit than the bible; a crowd or extras that the bible does not have; the action does not follow the passage. Reply ONLY JSON: {"malos": [{"n": 1, "problema": "short, concrete, in English"}]} (empty list when all is fine)`,
+    { cast: b.reparto.map((x) => ({ key: x.key, name: x.nombre, outfit: x.vestuario })), place: b.lugar, fixed_seats: b.puesta, extras: b.extras || 'none', private_scene: !b.intimo, shots: out.map((p, i) => ({ n: i + 1, passage_spanish: (tomas[i] ?? '').slice(0, 600), plano: p.plano, salen: p.salen, accion: p.accion })) },
+    500,
+  );
+  for (const m of Array.isArray(aud?.malos) ? (aud!.malos as { n?: number; problema?: string }[]) : []) {
+    const i = Number(m?.n) - 1;
+    if (i >= 0 && i < out.length) malos.set(i, [...(malos.get(i) ?? []), String(m.problema ?? 'mismatch').slice(0, 200)]);
+  }
+  if (!malos.size) return out;
+  console.warn(`[tarantino] 🔁 segunda pasada: ${malos.size} plano(s) no cuadran`, [...malos.values()].flat().slice(0, 4));
+  const idx = [...malos.keys()];
+  const j = await askJson(
+    `You are a film director rewriting ONLY the shots that failed the continuity audit. For each shot in "rewrite" give a corrected shot. STRICT EXTRA FILTER: at most 2 people in frame, only cast keys from "cast"; everyone fully dressed in the outfit of the bible (no nudity, no half-dressed people); no extras; no one outside the cast; stay in the fixed seats; follow the passage literally; "accion" 40-70 words in English, describe people by name, never faces or clothes. Reply ONLY JSON: {"planos": [{"plano": "…", "puesta": "…", "camara": "…", "salen": ["key"], "fuera": "…", "accion": "…"}]} in the same order.`,
+    { cast: b.reparto.map((x) => ({ key: x.key, name: x.nombre, outfit: x.vestuario })), place: b.lugar, fixed_seats: b.puesta, rewrite: idx.map((i) => ({ passage_spanish: (tomas[i] ?? '').slice(0, 600), previous_shot: out[i].plano, problems: malos.get(i) })) },
+    900,
+  );
+  const nuevos = Array.isArray(j?.planos) ? (j!.planos as Plano[]) : [];
+  const res = out.slice();
+  idx.forEach((i, k) => {
+    const p = nuevos[k];
+    if (p && typeof p.accion === 'string') {
+      const plano = String(p.plano ?? out[i].plano);
+      const c: Plano = { plano, puesta: String(p.puesta ?? out[i].puesta), camara: String(p.camara ?? out[i].camara), salen: dentro(b, plano, p.salen, tomas[i] ?? '').slice(0, 2), fuera: String(p.fuera ?? ''), accion: sanea(p.accion, b.intimo) };
+      if (!fallosDePlano(b, c, tomas[i] ?? '', primero && i === 0).length) return void (res[i] = c);
+    }
+    // plano seguro: el primero que sale del plano original, en primer plano (si es el maestro, se conserva el plano general sin acciones dudosas)
+    const quien = out[i].salen[0] ?? b.reparto.find((x) => !ES_DAMA(x.key))?.key;
+    const x = b.reparto.find((r) => r.key === quien);
+    res[i] = primero && i === 0 ? { ...out[i], salen: out[i].salen.slice(0, 3), accion: sanea(out[i].accion, b.intimo) } : { plano: 'close-up', puesta: out[i].puesta, camara: out[i].camara, salen: quien ? [quien] : [], fuera: '', accion: `${x?.nombre ?? 'The character'} listens and reacts in silence, a still, tense close-up, in the same place as the rest of the scene.` };
+  });
+  return res;
 }
 
 /** 🚫 Lista de exclusión fija de todo encargo: decoro, época y fallos típicos del pintor. */

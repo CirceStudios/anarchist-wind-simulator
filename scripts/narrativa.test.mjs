@@ -59,3 +59,13 @@ test('Tarantino: en los aposentos no se filtra la desnudez', async () => {
   assert.ok(sanea('naked by candlelight', true).includes('naked'));
   assert.ok(!sanea('naked by candlelight').includes('naked'));
 });
+
+test('Tarantino: la auditoría de planos detecta lo que no cuadra', async () => {
+  const { fallosDePlano } = await server.ssrLoadModule('/src/play/tarantino.ts');
+  const b = { reparto: [{ key: 'rey', nombre: 'El Rey' }, { key: 'dama-recuerdo', nombre: 'La Dama' }] };
+  const bien = { plano: 'establishing wide shot', salen: ['rey'], accion: 'The King raises his goblet at the head of the long table while the candles gutter.', puesta: '', camara: '' };
+  assert.deepEqual(fallosDePlano(b, bien, 'El Rey brinda', true), []);
+  assert.ok(fallosDePlano(b, { ...bien, plano: 'close-up' }, 'El Rey brinda', true).length);
+  assert.ok(fallosDePlano(b, { ...bien, salen: ['dama-recuerdo'] }, 'El Rey brinda', false).length);
+  assert.ok(fallosDePlano(b, { ...bien, accion: 'The King sits, a half-naked woman beside him at the banquet table.' }, 'El Rey', false).length);
+});
