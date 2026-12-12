@@ -73,6 +73,15 @@ un sello nuevo.
   mano y con autorización. `scripts/pintar_fotos.py` no tiene prueba.
 - Matriz de cobertura de órdenes: ver `docs/18-cobertura-pruebas.md`.
 
+### Recursos públicos (`public/`, inventario de 2026-12-12)
+
+117 MB en total (música 42 MB, `assets` 25 MB (el PDF, ya movido), intro 9 MB, unidades 9 MB, estancias 7 MB, mapas 4,5 MB, sfx 4 MB).
+Un recurso se considera usado si su ruta o nombre aparece en `src/`, `index.html` o `vite.config.ts`; los mapas
+(`mapas/<slug>.jpg`) y los efectos (`sfx/<nombre>-<n>.mp3`, vía `index.json`) se citan por nombre construido, así que
+no se pueden podar con una búsqueda de texto. El único archivo claramente huérfano era el PDF de 25 MB de
+*Renegade Raiders*, que se publicaba con cada compilación: ahora vive en `Diseño/origen/` (sigue en git, ya no se
+sirve). Pendiente: medios de introducciones reemplazadas y mapas sin escenario, que requieren revisar el catálogo.
+
 ## 14.5 Posibles actualizaciones
 
 - **Simulación de 60 turnos** con varias semillas y comprobaciones de invariantes (nadie con tesoro negativo,

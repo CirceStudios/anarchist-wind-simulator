@@ -305,7 +305,6 @@ en un modo automático ni cambiar sus reglas por arrastre sin comprobar la coher
 
 
 
-**EN CURSO (Copilot): Fase 8c** (MANT-01 inventario de recursos, QA-03). No tocar estos ítems `[~]`.
 
 ### P3 · Próximas verificaciones
 
@@ -313,7 +312,7 @@ en un modo automático ni cambiar sus reglas por arrastre sin comprobar la coher
   orden de Circe, sala, costes, bloqueos, expiración, resultado comprobable y contrato de guardado. Priorizar
   las acciones con cola, coste o efectos irreversibles. Separar las que no deben automatizarse, en particular
   las decisiones de una batalla táctica.
-- [~] **QA-03 · Ampliar la validación con datos desechables.** Cubrir Firefox y Chromium, escritorio y móvil,
+- [ ] **QA-03 · Ampliar la validación con datos desechables.** Cubrir Firefox y Chromium, escritorio y móvil,
   ambas lenguas, teclado, audio desactivado o fallido y rutas completas al recuperar partidas antiguas.
   Crear fixtures controlados para muchos turnos, cambios de dueño y recursos escasos; no usar la partida real.
   La calidad de texto/voz/imagen con proveedores reales requiere una comprobación separada y autorizada.
@@ -328,7 +327,7 @@ en un modo automático ni cambiar sus reglas por arrastre sin comprobar la coher
   alimentos antes de que los convoyes descarguen, aunque los recursos recién llegados ya se usan en la
   construcción de ese mismo turno. Documentar el contrato antes de alterar el orden; probar escasez,
   emigración y construcción con llegada al límite. Referencia: `src/play/galaxia/estado.ts:378-380`.
-- [~] **MANT-01 · Refactorizar por fronteras de estado después de añadir pruebas.** Continuar sección 4:
+- [ ] **MANT-01 · Refactorizar por fronteras de estado después de añadir pruebas.** Continuar sección 4:
   separar la navegación, el turno y las pantallas en `src/play/Galaxia.tsx` y `src/play/PlayMode.tsx`,
   y las fases tácticas en `src/play/flow.ts`; medir también `src/App.tsx`. Hacerlo en cortes que conserven
   los contratos estratégicos y el resultado de las grabaciones. Inventariar tamaño, uso y procedencia
@@ -376,6 +375,8 @@ suite de Firefox existente.
 **Fase 8 (completada en parte):** QA-01 (`.nvmrc`, CI lista en `scripts/ci/github-actions-ci.yml` (falta copiarla a `.github/workflows/ci.yml`: el token no tiene el permiso `workflow`; `gh auth refresh -s workflow` o copiarla a mano) con lint, pruebas, build, presupuesto y Firefox), QA-02 (`docs/18-cobertura-pruebas.md`) y DOC-01 (README y docs 01/14 al día: arranque local/LAN, batería, CI) cerrados. **Pendiente, parcial:** CARGA-01 — Cruzada, Modo avanzado y Tutorial son ya trozos aparte y el arranque pasó de 3.093 kB a 2.232 kB (presupuesto de 2.400 kB vigilado por `scripts/presupuesto-carga.mjs`), pero sigue siendo grande y no se ha medido el tiempo en móvil. QA-03 — sin Chromium, móvil ni recorrido en inglés. MANT-01 — primer corte hecho (`SectorPolicies`, `FleetMega` y `MegaPanel` salen de `Galaxia.tsx` a `PanelesMega.tsx`); falta navegación/turno/pantallas, `PlayMode.tsx`, `flow.ts`, `App.tsx` y el inventario de recursos públicos (el mayor: un PDF de 25 MB en `public/assets/aistudio`, 117 MB en total). Pruebas: lint, 59 de Node y Firefox.
 
 **Fase 8b (parcial):** CARGA-01 — también perezosos `PeleaNaval`, `Expediente` y `ArmyBuilder`; arranque 2.143 kB (era 3.093), presupuesto bajado a 2.200 kB. Lo que resta (≈1,1 MB de fuentes del motor estratégico `src/play/galaxia/*`) entra por `batallas.ts`/`consejo.ts`/`templo.ts` desde `PlayMode`; separarlo exige desacoplar la resolución de batallas del estado de la galaxia. Sin medir en móvil. MANT-01 — segundo corte: `FleetPirate`, `BotinNaval`, `FleetBattles`, `FleetMods` y `BattlePrep` a `PanelesFlota.tsx` (`Galaxia.tsx` 4.869 → 4.203 líneas). Pruebas: lint, 59 de Node y Firefox.
+
+**Fase 8c (parcial):** MANT-01 — inventario de `public/` en `docs/14` (117 MB); el PDF huérfano de 25 MB se movió a `Diseño/origen/` y `dist` baja de 122 MB a 97 MB. Mapas y efectos se citan por nombre construido y no se han podado. QA-03 — sin cambios: Chromium está instalado (Playwright) pero el recorrido usa geckodriver; portarlo es una tarea aparte.
 
 **Validación de esta auditoría:** `npm run lint`, compilación de producción, 20 pruebas de órdenes/seguimiento
 y recorrido de producción en Firefox con campaña desechable y servicios simulados. Las reproducciones
