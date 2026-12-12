@@ -384,6 +384,8 @@ suite de Firefox existente.
 
 **Fase 9b (parcial):** CARGA-01 — analizada la cadena de arranque: 48 módulos del motor estratégico entran porque `PlayMode` necesita `pendingCfg`/`briefing`/`resolveBattle` (`batallas.ts`) de forma síncrona en la pantalla de inicio (reanudar campaña). Cargarlos aparte no reduce lo que descarga el usuario; la salida real es una lectura ligera de la campaña pendiente que no arrastre `estado.ts`, y queda como rediseño pendiente. MANT-01 — tercer corte: `SupplyBox` y `SysEconomy` a `PanelesSistema.tsx` (`Galaxia.tsx` 4.869 → 4.057 líneas). Pruebas: lint, 61 de Node y Firefox.
 
+**Fase 10 (parcial):** BLAST aplicado (+1 ataque por cada 5 miniaturas del objetivo, `blastBonus`); Deadly Demise de las fichas del catálogo (D6, con un 6 hace 1/D3/D6 mortales a las unidades a 6"; `deadlyDemise` en `game.ts`); veto de rendición de DeepSeek con más miniaturas y menos de 20 puntos de desventaja. Pendiente: perfiles de Accursed Cultists y Dark Apostle (peanas mixtas), armas con varios perfiles, Battle-shock real (reglas de 11ª sin confirmar), Scouts/Infiltrators/Fights First.
+
 **Validación de esta auditoría:** `npm run lint`, compilación de producción, 20 pruebas de órdenes/seguimiento
 y recorrido de producción en Firefox con campaña desechable y servicios simulados. Las reproducciones
 aisladas añadieron escenarios de persistencia, respuestas a destiempo y corrupción de una ranura, así como
@@ -472,7 +474,7 @@ Pendientes que salieron en la fase B:
 Pendientes que salieron en la fase C:
 - [ ] SUPPORT del Cogitador (Teniente, Apotecario): de momento van como unidad suelta, no se funden con la escuadra.
 - [ ] Armas con varios perfiles: elegir perfil al disparar (frag/krak, normal/supercargado) en las unidades nuevas.
-- [ ] Habilidades de ficha sin efecto aún: Stealth, Lone Operative, Scouts, Infiltrators, Fights First, auras…
+- [ ] Habilidades de ficha sin efecto aún: Stealth, Lone Operative, Scouts, Infiltrators, Fights First, auras… (Deadly Demise ya funciona: fase 10)
       (las reglas de cada ficha se ven como texto).
 - [ ] Mejoras de destacamento del bando P y de Renegade Raiders sin efecto en el motor (solo puntos).
 - [ ] Ficha genérica: el tablero ya oculta la foto que falta; revisar la Sala de Resolución y el panel de unidad.
@@ -587,7 +589,7 @@ gana experiencia y el botón «Veteranos» ya no está en la pantalla de Escaram
 - [ ] Equilibrio del Cogitador: aun con el equipo pesado pierde 6 de 6 contra Circe en las pruebas (daño 192 contra 419).
       Con el creador de ejércitos (sección 1) DeepSeek podrá formar listas mejores; si no basta, darle +2 PM o +150 pts.
 - [ ] El jugador no puede elegir la forma de sus unidades al mover (abierta, compacta, a cubierto): siempre «abierta».
-- [ ] Rendición: el respaldo sin DeepSeek llegó a rendir a Circe con 8 miniaturas contra 4 (11 puntos por detrás). Revisar `surrenderOdds`.
+- [x] Rendición: no se reproduce la regla de siempre (`surrenderOdds` exige 15-30 puntos de desventaja y poca fuerza), así que el caso de 8 contra 4 venía de la respuesta de DeepSeek. Ahora se veta: con más miniaturas que el rival y menos de 20 puntos de desventaja no se rinde.
 - [ ] Battle-shock: hoy solo es un recordatorio.
 - [ ] Twist y Challenger: programados pero desactivados.
 

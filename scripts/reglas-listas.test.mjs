@@ -90,3 +90,13 @@ test('[BLAST] adds 1 attack per 5 target models, in the roll and in the odds', (
   assert.equal(resolveRoll({ kind: 'attack', weapons: [gun], target: big, mods: {} }).perWeapon[0].attacks, 1);
   assert.ok(Math.abs(attackOdds([blast], big).weapons[0].attacks - 3) < 1e-9);
 });
+
+test('a vehicle built from the list carries its Deadly Demise value', () => {
+  const f = CATALOGO.csm_helbrute;
+  const ab = f.abilities.find((a) => a.startsWith('DEADLY_DEMISE'));
+  assert.ok(ab, 'the sheet has Deadly Demise');
+  const army = ejercitoP({ units: [{ uid: 'h1', ficha: f.id, models: 1, picks: [] }] });
+  const t = army.templates[0];
+  assert.ok(t, 'built from the list');
+  assert.ok(t.keywords.includes(ab));
+});

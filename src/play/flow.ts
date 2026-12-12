@@ -3473,6 +3473,8 @@ function* aiSurrender(g: Game, side: Side): Generator<Step, { give: boolean; why
     ),
   });
   if (!plan) return { give: o.give, why: '' }; // DeepSeek caído: la regla de siempre
+  // veto: nadie se rinde con más miniaturas que el rival y menos de 20 puntos de desventaja
+  if (mine >= theirs && o.deficit < 20) return { give: false, why: '' };
   return { give: plan.o.__rendicion === 'rendirse', why: say1(plan.why.__rendicion ?? '') };
 }
 

@@ -1810,6 +1810,22 @@ export function hazard(g: Game, id: string, failures: number): Outcome {
   return finishDamage(g, id, before, !!u.leaderAlive, 0);
 }
 
+/** Deadly Demise: al destruirse, con un 6 en D6 hace X heridas mortales a las unidades a 6". */
+function deadlyDemise(g: Game, id: string) {
+  const kw = keywordsOf(id);
+  const x = kw.includes('DEADLY_DEMISE_D6') ? 'D6' : kw.includes('DEADLY_DEMISE_D3') ? 'D3' : kw.includes('DEADLY_DEMISE_1') ? 1 : 0;
+  if (!x) return;
+  const roll = resolveDiceExpr('D6').total;
+  const name = unitName(id);
+  if (roll < 6) {
+    g.log.push(L(`${name}: Deadly Demise (${roll}), no explota`, `${name}: Deadly Demise (${roll}), no blast`));
+    return;
+  }
+  const hit = Object.values(g.units).filter((o) => o.alive > 0 && !o.attachedTo && !o.reserve && o.id !== id && squadOf(g, o.id) === o.id && edge(squadModels(g, id), squadModels(g, o.id)) <= 6);
+  g.log.push(L(`${name}: ¡Deadly Demise (6)! Explota y daña a ${hit.length} unidad(es) a 6"`, `${name}: Deadly Demise (6)! It explodes, hitting ${hit.length} unit(s) within 6"`));
+  for (const o of hit) applyMortals(g, o.id, x === 1 ? 1 : resolveDiceExpr(x).total);
+}
+
 function finishDamage(g: Game, id: string, before: number, leaderBefore: boolean, damage: number, attackerId?: string): Outcome {
   const u = g.units[id];
   const killed = before - u.alive;
@@ -1830,6 +1846,7 @@ function finishDamage(g: Game, id: string, before: number, leaderBefore: boolean
       }
     }
     g.log.push(`${u.name} ${L('destruida', 'destroyed')}`);
+    deadlyDemise(g, id);
   }
   updateControl(g);
   return { destroyed, leaderKilled, warlordKilled, freedLeaders };

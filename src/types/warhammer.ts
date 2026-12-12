@@ -43,7 +43,7 @@ export type WeaponAbility =
   | 'DEVASTATING_WOUNDS_NMV'
   | 'SUSTAINED_HITS_2_NMV';
 
-export type UnitKeyword = 'HERETIC_ASTARTES' | 'INFANTRY' | 'CHARACTER' | 'MOUNTED' | 'VEHICLE' | 'MONSTER' | 'PSYKER' | 'TERMINATOR' | 'DEEP_STRIKE' | 'GRENADES' | 'FLY';
+export type UnitKeyword = 'HERETIC_ASTARTES' | 'INFANTRY' | 'CHARACTER' | 'MOUNTED' | 'VEHICLE' | 'MONSTER' | 'PSYKER' | 'TERMINATOR' | 'DEEP_STRIKE' | 'GRENADES' | 'FLY' | 'DEADLY_DEMISE_1' | 'DEADLY_DEMISE_D3' | 'DEADLY_DEMISE_D6';
 
 export interface WeaponProfile {
   id: string;
