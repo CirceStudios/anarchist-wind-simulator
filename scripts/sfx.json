@@ -1,45 +1,237 @@
 {
-  "_": "Catálogo de efectos de ElevenLabs (scripts/sfx-elevenlabs.mjs). n = variantes, d = segundos, loop = bucle sin cortes. Los archivos van a public/sfx/<clave>-<i>.mp3 y public/sfx/index.json.",
-  "bolter": { "n": 4, "d": 1.6, "p": "sci-fi bolter rifle firing a short burst of three heavy explosive bolt rounds, loud mechanical cracks with small detonations, gritty, close perspective, no music" },
-  "bolter_pesado": { "n": 3, "d": 2.2, "p": "heavy bolter machine gun sustained burst of large explosive rounds, thunderous, sci-fi warfare, no music" },
-  "combi_bolter": { "n": 3, "d": 1.8, "p": "twin-linked combi-bolter firing a fast double-barrel burst of explosive rounds, heavy armored warrior, sci-fi, no music" },
-  "pistola": { "n": 3, "d": 0.9, "p": "single powerful sci-fi bolt pistol shot, sharp crack and small explosion, no music" },
-  "espada_sierra": { "n": 4, "d": 2.2, "p": "chainsword motor revving then teeth grinding and ripping through metal armor, brutal melee, sci-fi, no music" },
-  "puno": { "n": 3, "d": 1.4, "p": "power fist crackling with electric energy field smashing into armor, heavy crunch and electric discharge, no music" },
-  "arma_maldita": { "n": 3, "d": 1.6, "p": "cursed daemon blade slashing through air and armor with an eerie whispering hiss and metal clang, dark fantasy, no music" },
-  "plasma": { "n": 3, "d": 1.6, "p": "plasma gun charging with a rising electric whine then releasing a searing blast of superheated plasma, sci-fi, no music" },
-  "melta": { "n": 2, "d": 1.6, "p": "meltagun firing a roaring intense heat beam that melts metal with a hiss, sci-fi, no music" },
-  "lanzallamas": { "n": 3, "d": 2.0, "p": "flamethrower whoosh, burst of roaring liquid fire, crackling flames, no music" },
-  "lanzagranadas": { "n": 3, "d": 2.2, "p": "grenade launcher hollow thump launch followed by a grenade explosion a moment later, no music" },
-  "misil": { "n": 3, "d": 2.6, "p": "shoulder missile launcher firing, rocket whoosh flying away then a big explosion impact, no music" },
-  "autocanon": { "n": 3, "d": 1.8, "p": "autocannon firing several heavy thumping rounds, deep mechanical booms, sci-fi warfare, no music" },
-  "lascannon": { "n": 2, "d": 1.6, "p": "lascannon charging hum and firing a powerful high energy laser beam, sharp zap and sizzle, sci-fi, no music" },
-  "chaincannon": { "n": 2, "d": 2.2, "p": "rotary chaincannon spinning up and firing a devastating rapid burst, heavy minigun, sci-fi, no music" },
-  "rebote": { "n": 3, "d": 1.0, "p": "bullets ricocheting off thick power armor plates, metallic pings and clangs, no music" },
-  "explosion": { "n": 4, "d": 2.5, "p": "large battlefield explosion with debris and rumble, sci-fi war, no music" },
-  "grito_carga": { "n": 5, "d": 3.0, "p": "a squad of huge armored warriors roaring a ferocious wordless war cry as they charge, heavy armored footsteps, intimidating, no music" },
-  "grito_carga_humano": { "n": 3, "d": 3.0, "p": "a platoon of soldiers yelling a wordless battle cry as they charge forward, gunfire in the distance, no music" },
-  "grito_orko": { "n": 3, "d": 3.0, "p": "a horde of brutish green orcs bellowing a guttural wordless war roar while charging, crude and savage, no music" },
-  "grito_xenos": { "n": 2, "d": 2.5, "p": "alien warriors shouting sharp commands and a disciplined battle call, sci-fi drones humming, no music" },
-  "grito_muerte": { "n": 4, "d": 1.4, "p": "an armored warrior's agonized death scream, short, muffled by a helmet, no music" },
-  "pasos_blindados": { "n": 2, "d": 2.5, "p": "heavy power armored boots marching on metal deck, servo whirs, no music" },
-  "motor_capital": { "n": 1, "d": 8, "loop": true, "p": "huge starship engine deep rumbling hum from inside the bridge, constant low drone, sci-fi" },
-  "motor_enemigo": { "n": 1, "d": 8, "loop": true, "p": "distant starship engines thrumming in space, low pulsing drone, sci-fi" },
-  "puente": { "n": 1, "d": 10, "loop": true, "p": "starship bridge ambience during battle, distant alarms, consoles beeping, crew murmurs, low hum, sci-fi" },
-  "macrocanon": { "n": 4, "d": 2.2, "p": "massive starship macrocannon broadside firing, enormous deep booms rolling, sci-fi space battle, no music" },
-  "lanza_naval": { "n": 3, "d": 2.2, "p": "starship energy lance battery firing a colossal beam, deep electric surge and crackling roar, sci-fi, no music" },
-  "riel_naval": { "n": 2, "d": 1.2, "p": "giant railgun firing, sharp electromagnetic crack and whoosh, sci-fi, no music" },
-  "torpedo": { "n": 3, "d": 2.4, "p": "starship torpedo launch, heavy clunk then rocket roar fading away, sci-fi, no music" },
-  "torpedo_derribado": { "n": 2, "d": 1.4, "p": "point defense turret rattling then a missile exploding mid flight, sci-fi, no music" },
-  "impacto_casco": { "n": 4, "d": 1.8, "p": "heavy shell slamming into a starship hull, metal tearing, muffled explosion and groaning metal, no music" },
-  "impacto_escudo": { "n": 4, "d": 1.2, "p": "energy shield absorbing an impact, resonant electric thrum and crackle, sci-fi force field, no music" },
-  "escudo_arriba": { "n": 2, "d": 1.8, "p": "starship void shields powering up, rising electric hum swelling and stabilizing, sci-fi, no music" },
-  "escudo_abajo": { "n": 2, "d": 1.8, "p": "energy shield collapsing and shattering, electric sputter and powering down whine, sci-fi, no music" },
-  "alarma": { "n": 2, "d": 2.5, "p": "starship red alert klaxon alarm blaring, sci-fi, no music" },
-  "lancha": { "n": 2, "d": 2.0, "p": "boarding torpedo craft launching from a starship hangar, thrusters igniting and roaring away, sci-fi, no music" },
-  "abordaje": { "n": 2, "d": 2.4, "p": "boarding craft ramming into a starship hull, massive metal crash, drills and clamps biting into armor, no music" },
-  "choque": { "n": 2, "d": 3.0, "p": "two huge starships colliding, prolonged screeching metal crunch and hull breaches, no music" },
-  "explosion_nave": { "n": 3, "d": 4.0, "p": "a starship reactor exploding in space, deep massive blast with long rumbling tail and debris, no music" },
-  "cazas": { "n": 2, "d": 2.2, "p": "a swarm of small fighter spacecraft screaming past with laser cannons firing, sci-fi dogfight, no music" },
-  "radar": { "n": 1, "d": 1.0, "p": "sci-fi radar sweep ping, single clean sonar beep with soft echo" }
+ "_": "Catálogo de efectos de ElevenLabs (scripts/sfx-elevenlabs.mjs). n = variantes, d = segundos, loop = bucle sin cortes. Los archivos van a public/sfx/<clave>-<i>.mp3 y public/sfx/index.json.",
+ "bolter": {
+  "n": 4,
+  "d": 1.6,
+  "p": "sci-fi bolter rifle firing a short burst of three heavy explosive bolt rounds, loud mechanical cracks with small detonations, gritty, close perspective, no music"
+ },
+ "bolter_pesado": {
+  "n": 3,
+  "d": 2.2,
+  "p": "heavy bolter machine gun sustained burst of large explosive rounds, thunderous, sci-fi warfare, no music"
+ },
+ "combi_bolter": {
+  "n": 3,
+  "d": 1.8,
+  "p": "twin-linked combi-bolter firing a fast double-barrel burst of explosive rounds, heavy armored warrior, sci-fi, no music"
+ },
+ "pistola": {
+  "n": 3,
+  "d": 0.9,
+  "p": "single powerful sci-fi bolt pistol shot, sharp crack and small explosion, no music"
+ },
+ "espada_sierra": {
+  "n": 4,
+  "d": 2.2,
+  "p": "chainsword motor revving then teeth grinding and ripping through metal armor, brutal melee, sci-fi, no music"
+ },
+ "puno": {
+  "n": 3,
+  "d": 1.4,
+  "p": "power fist crackling with electric energy field smashing into armor, heavy crunch and electric discharge, no music"
+ },
+ "arma_maldita": {
+  "n": 3,
+  "d": 1.6,
+  "p": "cursed daemon blade slashing through air and armor with an eerie whispering hiss and metal clang, dark fantasy, no music"
+ },
+ "plasma": {
+  "n": 3,
+  "d": 1.6,
+  "p": "plasma gun charging with a rising electric whine then releasing a searing blast of superheated plasma, sci-fi, no music"
+ },
+ "melta": {
+  "n": 2,
+  "d": 1.6,
+  "p": "meltagun firing a roaring intense heat beam that melts metal with a hiss, sci-fi, no music"
+ },
+ "lanzallamas": {
+  "n": 3,
+  "d": 2.0,
+  "p": "flamethrower whoosh, burst of roaring liquid fire, crackling flames, no music"
+ },
+ "lanzagranadas": {
+  "n": 3,
+  "d": 2.2,
+  "p": "grenade launcher hollow thump launch followed by a grenade explosion a moment later, no music"
+ },
+ "misil": {
+  "n": 3,
+  "d": 2.6,
+  "p": "shoulder missile launcher firing, rocket whoosh flying away then a big explosion impact, no music"
+ },
+ "autocanon": {
+  "n": 3,
+  "d": 1.8,
+  "p": "autocannon firing several heavy thumping rounds, deep mechanical booms, sci-fi warfare, no music"
+ },
+ "lascannon": {
+  "n": 2,
+  "d": 1.6,
+  "p": "lascannon charging hum and firing a powerful high energy laser beam, sharp zap and sizzle, sci-fi, no music"
+ },
+ "chaincannon": {
+  "n": 2,
+  "d": 2.2,
+  "p": "rotary chaincannon spinning up and firing a devastating rapid burst, heavy minigun, sci-fi, no music"
+ },
+ "rebote": {
+  "n": 3,
+  "d": 1.0,
+  "p": "bullets ricocheting off thick power armor plates, metallic pings and clangs, no music"
+ },
+ "explosion": {
+  "n": 4,
+  "d": 2.5,
+  "p": "large battlefield explosion with debris and rumble, sci-fi war, no music"
+ },
+ "grito_carga": {
+  "n": 5,
+  "d": 3.0,
+  "p": "a squad of huge armored warriors roaring a ferocious wordless war cry as they charge, heavy armored footsteps, intimidating, no music"
+ },
+ "grito_carga_humano": {
+  "n": 3,
+  "d": 3.0,
+  "p": "a platoon of soldiers yelling a wordless battle cry as they charge forward, gunfire in the distance, no music"
+ },
+ "grito_orko": {
+  "n": 3,
+  "d": 3.0,
+  "p": "a horde of brutish green orcs bellowing a guttural wordless war roar while charging, crude and savage, no music"
+ },
+ "grito_xenos": {
+  "n": 2,
+  "d": 2.5,
+  "p": "alien warriors shouting sharp commands and a disciplined battle call, sci-fi drones humming, no music"
+ },
+ "grito_muerte": {
+  "n": 4,
+  "d": 1.4,
+  "p": "an armored warrior's agonized death scream, short, muffled by a helmet, no music"
+ },
+ "pasos_blindados": {
+  "n": 2,
+  "d": 2.5,
+  "p": "heavy power armored boots marching on metal deck, servo whirs, no music"
+ },
+ "motor_capital": {
+  "n": 1,
+  "d": 8,
+  "loop": true,
+  "p": "huge starship engine deep rumbling hum from inside the bridge, constant low drone, sci-fi"
+ },
+ "motor_enemigo": {
+  "n": 1,
+  "d": 8,
+  "loop": true,
+  "p": "distant starship engines thrumming in space, low pulsing drone, sci-fi"
+ },
+ "puente": {
+  "n": 1,
+  "d": 10,
+  "loop": true,
+  "p": "starship bridge ambience during battle, distant alarms, consoles beeping, crew murmurs, low hum, sci-fi"
+ },
+ "macrocanon": {
+  "n": 4,
+  "d": 2.2,
+  "p": "massive starship macrocannon broadside firing, enormous deep booms rolling, sci-fi space battle, no music"
+ },
+ "lanza_naval": {
+  "n": 3,
+  "d": 2.2,
+  "p": "starship energy lance battery firing a colossal beam, deep electric surge and crackling roar, sci-fi, no music"
+ },
+ "riel_naval": {
+  "n": 2,
+  "d": 1.2,
+  "p": "giant railgun firing, sharp electromagnetic crack and whoosh, sci-fi, no music"
+ },
+ "torpedo": {
+  "n": 3,
+  "d": 2.4,
+  "p": "starship torpedo launch, heavy clunk then rocket roar fading away, sci-fi, no music"
+ },
+ "torpedo_derribado": {
+  "n": 2,
+  "d": 1.4,
+  "p": "point defense turret rattling then a missile exploding mid flight, sci-fi, no music"
+ },
+ "impacto_casco": {
+  "n": 4,
+  "d": 1.8,
+  "p": "heavy shell slamming into a starship hull, metal tearing, muffled explosion and groaning metal, no music"
+ },
+ "impacto_escudo": {
+  "n": 4,
+  "d": 1.2,
+  "p": "energy shield absorbing an impact, resonant electric thrum and crackle, sci-fi force field, no music"
+ },
+ "escudo_arriba": {
+  "n": 2,
+  "d": 1.8,
+  "p": "starship void shields powering up, rising electric hum swelling and stabilizing, sci-fi, no music"
+ },
+ "escudo_abajo": {
+  "n": 2,
+  "d": 1.8,
+  "p": "energy shield collapsing and shattering, electric sputter and powering down whine, sci-fi, no music"
+ },
+ "alarma": {
+  "n": 2,
+  "d": 2.5,
+  "p": "starship red alert klaxon alarm blaring, sci-fi, no music"
+ },
+ "lancha": {
+  "n": 2,
+  "d": 2.0,
+  "p": "boarding torpedo craft launching from a starship hangar, thrusters igniting and roaring away, sci-fi, no music"
+ },
+ "abordaje": {
+  "n": 2,
+  "d": 2.4,
+  "p": "boarding craft ramming into a starship hull, massive metal crash, drills and clamps biting into armor, no music"
+ },
+ "choque": {
+  "n": 2,
+  "d": 3.0,
+  "p": "two huge starships colliding, prolonged screeching metal crunch and hull breaches, no music"
+ },
+ "explosion_nave": {
+  "n": 3,
+  "d": 4.0,
+  "p": "a starship reactor exploding in space, deep massive blast with long rumbling tail and debris, no music"
+ },
+ "cazas": {
+  "n": 2,
+  "d": 2.2,
+  "p": "a swarm of small fighter spacecraft screaming past with laser cannons firing, sci-fi dogfight, no music"
+ },
+ "radar": {
+  "n": 1,
+  "d": 1.0,
+  "p": "sci-fi radar sweep ping, single clean sonar beep with soft echo"
+ },
+ "asamblea_murmullo": {
+  "n": 1,
+  "d": 12,
+  "loop": true,
+  "p": "large crowd murmuring inside a vast stone cathedral hall, hundreds of people talking quietly at once, indistinct voices, restless shuffling, echoing reverb, no music, no clear words"
+ },
+ "asamblea_aplauso": {
+  "n": 3,
+  "d": 4,
+  "p": "crowd of hundreds applauding inside a huge stone hall, warm clapping with a few approving shouts, echoing reverb, no music"
+ },
+ "asamblea_ovacion": {
+  "n": 2,
+  "d": 5,
+  "p": "roaring ovation of a large rebel crowd in a stone cathedral, thunderous applause, cheering, stomping feet and chanting, echoing, no music, no clear words"
+ },
+ "asamblea_abucheo": {
+  "n": 3,
+  "d": 4,
+  "p": "angry crowd booing and jeering inside a large stone hall, hundreds of people whistling and shouting disapproval, echoing reverb, no music, no clear words"
+ }
 }

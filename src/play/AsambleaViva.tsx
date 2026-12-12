@@ -12,6 +12,7 @@ import { apunta, bi, cuento, hablarAsamblea, salaHoy, ysolda } from './galaxia/c
 import { escuelaSt, arengaPct } from './galaxia/escuela';
 import { AYUDA, hablarCiudadano, pintaRetrato } from './galaxia/ciudadanos';
 import { hush, speak } from './voice';
+import * as sfx from './sfx';
 
 const pintando = new Set<string>();
 /** El retrato de un ciudadano ilustre (o 🏫 mientras Gemini lo pinta). */
@@ -35,6 +36,15 @@ export default function AsambleaViva({ g, onClose, onRegistro, meeting, answer }
   const end = useRef<HTMLDivElement>(null);
   const vivo = useRef(true);
   useEffect(() => () => void (vivo.current = false), []);
+  // 🔊 el gentío: murmullo de fondo mientras estás en la sala; al entrar te recibe según el Respeto
+  useEffect(() => {
+    sfx.preload('asamblea_aplauso', 'asamblea_ovacion', 'asamblea_abucheo');
+    const stop = sfx.loop('asamblea_murmullo', 0.16);
+    const r = pol(g).respect;
+    if (r >= 70) void sfx.sample('asamblea_aplauso', { vol: 0.5, delay: 0.6 });
+    else if (r < 20) void sfx.sample('asamblea_abucheo', { vol: 0.45, delay: 0.6 });
+    return stop;
+  }, []);
   const p = pol(g);
   const hoy = (cuento(g).asambleas ?? []).filter((x) => x.turn === g.turn);
   const entrada = useRef(meeting ? '' : ysolda(g)).current;
@@ -77,7 +87,10 @@ export default function AsambleaViva({ g, onClose, onRegistro, meeting, answer }
     setTxt('');
     if (!vivo.current) return;
     hush();
-    speak(x.texto, 'becquer');
+    // la sala reacciona antes de que se narre: ovación, aplausos, murmullo o abucheos
+    const tras = x.reaccion === 'murmullo' || !x.reaccion ? 0 : 2600;
+    if (x.reaccion && x.reaccion !== 'murmullo') void sfx.sample(`asamblea_${x.reaccion}`, { vol: x.reaccion === 'ovacion' ? 0.75 : 0.65 });
+    setTimeout(() => vivo.current && speak(x.texto, 'becquer'), tras);
     bump((v) => v + 1);
   };
   const voz = p.respect < 15 ? L('la sala podría quitártela', 'the hall could take it back') : p.respect < 30 ? L('vacila', 'wavers') : p.respect >= 70 ? L('te aclama', 'acclaims you') : L('te escucha', 'listens to you');
