@@ -231,7 +231,7 @@ en un modo automático ni cambiar sus reglas por arrastre sin comprobar la coher
   pruebas rápidas y navegador, usar Node/Firefox fijados y datos ficticios, y añadir pruebas de persistencia,
   proveedor lento y contrato de migración. Referencias: `package.json:6-13`, `scripts/circe-browser.mjs`,
   `scripts/ordenes-mapa.test.mjs`, `scripts/ordenes-imperio.test.mjs`, `scripts/seguimiento-circe.test.mjs`.
-- [~] **CARGA-01 · Dividir la carga por pantalla y medirla, no solo apagar el aviso. Medido.**
+- [ ] **CARGA-01 · Dividir la carga por pantalla y medirla, no solo apagar el aviso. Medido.**
   La compilación de referencia genera un único JS de 3.093,65 kB (1.009,33 kB gzip); cinco avisos indican que
   importaciones dinámicas no separan módulos también importados estáticamente. **Cierre:** arranque con un
   límite medible, carga diferida de simulador/Cruzada y de catálogos pesados; comparar tiempo de arranque y
@@ -307,7 +307,6 @@ en un modo automático ni cambiar sus reglas por arrastre sin comprobar la coher
 
 
 
-**EN CURSO (Copilot): Fase 9b** (CARGA-01). No tocar este ítem `[~]`.
 
 ### P3 · Próximas verificaciones
 
@@ -382,6 +381,8 @@ suite de Firefox existente.
 **Fase 8c (parcial):** MANT-01 — inventario de `public/` en `docs/14` (117 MB); el PDF huérfano de 25 MB se movió a `Diseño/origen/` y `dist` baja de 122 MB a 97 MB. Mapas y efectos se citan por nombre construido y no se han podado. QA-03 — sin cambios: Chromium está instalado (Playwright) pero el recorrido usa geckodriver; portarlo es una tarea aparte.
 
 **Fase 9 (NARR-01 resuelto con las decisiones del Rey):** (1) una descarga el mismo día del asalto, posterior a él, cuenta para Ysolda; (2) cerrar la sala de Gobierno mientras Circe prepara las órdenes no las cancela ni las publica por detrás: quedan congeladas y al volver la sala recuerda que hay que terminar la conversación, con un botón para continuar (solo vale el mismo turno y la misma partida); (3) las notas del cuaderno del Rey se guardan siempre en español e inglés y se leen en el idioma activo (las antiguas conservan su idioma; los nombres y títulos de reuniones interpolados siguen en el idioma en que se escribió la nota, porque las tablas se leen al cargar). Pruebas nuevas en `scripts/narrativa.test.mjs` (la del cuaderno y la de Ysolda; el congelado de la sala es de interfaz y no tiene prueba automática). Pendientes de la Fase 9: CARGA-01, MANT-01, QA-03.
+
+**Fase 9b (parcial):** CARGA-01 — analizada la cadena de arranque: 48 módulos del motor estratégico entran porque `PlayMode` necesita `pendingCfg`/`briefing`/`resolveBattle` (`batallas.ts`) de forma síncrona en la pantalla de inicio (reanudar campaña). Cargarlos aparte no reduce lo que descarga el usuario; la salida real es una lectura ligera de la campaña pendiente que no arrastre `estado.ts`, y queda como rediseño pendiente. MANT-01 — tercer corte: `SupplyBox` y `SysEconomy` a `PanelesSistema.tsx` (`Galaxia.tsx` 4.869 → 4.057 líneas). Pruebas: lint, 61 de Node y Firefox.
 
 **Validación de esta auditoría:** `npm run lint`, compilación de producción, 20 pruebas de órdenes/seguimiento
 y recorrido de producción en Firefox con campaña desechable y servicios simulados. Las reproducciones
