@@ -6,7 +6,7 @@
 import { requiredWoundRoll } from '../engine/combatEngine';
 import { L } from '../i18n';
 import { DiceExpr, WeaponProfile } from '../types/warhammer';
-import { AttackMods, TargetProfile, hitModOf } from './dice';
+import { AttackMods, TargetProfile, blastBonus, hitModOf } from './dice';
 
 /** Distribución discreta: índice = valor, contenido = probabilidad. */
 type Dist = number[];
@@ -169,7 +169,8 @@ function weaponModel(w: WeaponProfile, t: TargetProfile, m: AttackMods): WeaponM
 
   // Número de ataques: suma de countInUnit tiradas de la expresión
   let attacksDist: Dist = [1];
-  const one = diceDist(w.attacks);
+  const bonus = blastBonus(w, t);
+  const one = bonus ? [...new Array(bonus).fill(0), ...diceDist(w.attacks)] : diceDist(w.attacks);
   for (let i = 0; i < w.countInUnit; i++) attacksDist = conv(attacksDist, one);
 
   // Conjunta (u, d) sumando A ataques, ponderada por P(A)

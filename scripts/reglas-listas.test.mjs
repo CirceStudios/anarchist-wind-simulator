@@ -80,3 +80,13 @@ test('the odds estimator accounts for Feel No Pain', () => {
   const fnp = attackOdds([gun], target(5)).damage ?? attackOdds([gun], target(5)).weapons?.[0]?.damage;
   assert.ok(plain > 0 && fnp < plain);
 });
+
+test('[BLAST] adds 1 attack per 5 target models, in the roll and in the odds', () => {
+  const blast = { ...gun, abilities: ['BLAST'] };
+  const big = { ...target(undefined), models: 12 };
+  const small = { ...target(undefined), models: 4 };
+  assert.equal(resolveRoll({ kind: 'attack', weapons: [blast], target: big, mods: {} }).perWeapon[0].attacks, 3);
+  assert.equal(resolveRoll({ kind: 'attack', weapons: [blast], target: small, mods: {} }).perWeapon[0].attacks, 1);
+  assert.equal(resolveRoll({ kind: 'attack', weapons: [gun], target: big, mods: {} }).perWeapon[0].attacks, 1);
+  assert.ok(Math.abs(attackOdds([blast], big).weapons[0].attacks - 3) < 1e-9);
+});

@@ -22,7 +22,7 @@ y se tacha (`[x]`) con el commit que lo cierra. Lo más urgente, arriba.
   - **Fase 4 · Veteranía (sección 2):** textos fuera de la Cruzada, `legionIds`, héroes con personalidad, consejo de
     guerra, veteranía en pantalla, informe de la batalla al instante y docs 8.4.
   - **Fase 5 · Partida libre (sección 3):** forma de las unidades al mover, `surrenderOdds`, Twist/Challenger,
-    equilibrio del Cogitador, y [BLAST] (decidir antes: cambia las tiradas de siempre).
+    equilibrio del Cogitador, y [BLAST] (hecho: fase 10).
   - **Fase 6 · Resto:** lo que queda abierto en la sección 1 (puntos de la 3ª copia, Cultists y Dark Disciples,
     personajes épicos, destacamentos, SUPPORT, perfiles a elegir, habilidades de ficha, IA por rol), la fase F de
     equilibrio y la sección 4.
@@ -428,8 +428,8 @@ Pendientes que salieron en la fase A:
       Hunter (Chainfist), y las condicionales «solo contra no MONSTER/VEHICLE» (Redemptor, Relic Blade). Hecho el
       2026-12-12 (fase 1 del TODO): el Chainfist usa su perfil Hunter contra monstruos y vehículos y el estándar contra
       el resto; el misil Hunter-killer se gasta al dispararlo.
-- [ ] **[BLAST] no suma ataques en la partida libre ni en la Cruzada** (+1 A por cada 5 miniaturas del objetivo): solo
-      impide disparar a quien está trabado. Aplicarlo cambia las tiradas de los ejércitos de siempre: decidir antes.
+- [x] **[BLAST]** suma +1 ataque por cada 5 miniaturas del objetivo (por arma de la unidad) en la partida libre, la Cruzada y el
+      estimador de probabilidades (`blastBonus` en `src/tutorial/dice.ts`). Decidido por el usuario: cambia las tiradas de siempre.
 - [ ] Accursed Cultists: Torments y Mutants tienen perfiles y peanas distintos; el catálogo usa uno común.
 - [ ] Dark Apostle: los 2 Dark Disciples tienen su propio perfil (W1, Sv 6+, peana 25 mm).
 - [x] Equipo sin perfil de arma: el escudo reliquia da +1 W y el escudo tormenta +1 W o InSv 4+, según la ficha
