@@ -1,6 +1,6 @@
 import { L } from '../../i18n';
 import { bagText, galaxy, GRES, GRES_INFO, gstate, launchProbe, ownerOf, probeBlock, probeCost, type GState } from './estado';
-import { cargoCap, fl, moveFleet, moveLeft, moveNow, orderShip, pathFor, setConvoy, SHIPS, SHIP_ORDER, shipBlock, shipCost, speedOf, stopFleet, undoBlock, undoMove, type Fleet, type ShipCls } from './flotas';
+import { cargoCap, embark, fl, moveFleet, recruit, recruitBlock, TROOP_LABOR, troopCost, moveLeft, moveNow, orderShip, pathFor, setConvoy, SHIPS, SHIP_ORDER, shipBlock, shipCost, speedOf, stopFleet, undoBlock, undoMove, type Fleet, type ShipCls } from './flotas';
 import { BUDGET_NAME, PACTS, pol, setBudget, type BudgetKey, type PactId } from './politica';
 import { detenerPlan, planGobierno } from './gobierno';
 import { emp, enqueue, queueBlock, queueOf as researchQueue, research, researchBlock, techCost, unqueue } from './empireo';
@@ -34,6 +34,8 @@ type Orden =
   | { kind: 'nave'; sys: string; name: string; cls: ShipCls; cost: string }
   | { kind: 'presupuesto'; budget: BudgetKey; amount: number; old: number }
   | { kind: 'detener'; previous: string }
+  | { kind: 'reclutar'; n: number; previous: number }
+  | { kind: 'embarcar'; fleet: string; fleetName: string; on: boolean; previous: string }
   | { kind: 'investigar' | 'encolar' | 'desencolar'; id: string; name: string; previous: string }
   | { kind: 'cancelar_obra' | 'subir_obra' | 'bajar_obra'; id: string; sys: string; previous: string }
   | { kind: 'parar_flota' | 'avanzar_flota' | 'deshacer_flota'; fleet: string; name: string; previous: string }
@@ -327,6 +329,23 @@ function leerOrden(g: GState, text: string): LecturaOrden {
       : L(`${kind === 'subir_obra' ? 'Subir' : 'Bajar'} la prioridad de ${subject} un puesto en su sistema.`, `${kind === 'subir_obra' ? 'Raise' : 'Lower'} the priority of ${subject} by one place in its system.`);
     return { handled: true, proposal: { turn: g.turn, order: { kind, id: j.id, sys: j.sys, previous: jobState(g, j) }, description } };
   }
+  // 🪖 «recluta tropas» / «recluta 2 escuadras»
+  const rec = input.match(/^(?:recluta|reclutar|alista|alistar|recruit)\s+(?:(\d{1,2}|una|un|dos|tres)\s+)?(?:escuadras?|tropas?|squads?|troops?)?(?:\s+(?:en|at)\s+.+)?$/);
+  if (rec) {
+    const n = Math.max(1, Math.min(10, ({ un: 1, una: 1, dos: 2, tres: 3 } as Record<string, number>)[rec[1] ?? ''] ?? (Number(rec[1]) || 1)));
+    const why = recruitBlock(g);
+    if (why) return { handled: true, message: why };
+    return { handled: true, proposal: { turn: g.turn, order: { kind: 'reclutar', n, previous: fl(g).troops }, description: L(`Reclutar ${n} escuadra${n > 1 ? 's' : ''} (cada una: ${fmt(TROOP_LABOR)} de mano de obra y ${bagText(troopCost())}).`, `Recruit ${n} squad${n > 1 ? 's' : ''} (each: ${fmt(TROOP_LABOR)} labor and ${bagText(troopCost())}).`) } };
+  }
+  // ⛵ «embarca escuadras en <flota>» / «desembarca escuadras de <flota>» (en Roca Negra)
+  const emb = input.match(/^(embarca|embarcar|embark|desembarca|desembarcar|disembark)\s+(?:las\s+)?(?:escuadras?|tropas?|squads?|troops?)?\s*(?:en|de|on|from|a)\s+(?:la\s+)?(?:flota\s+)?(.+)$/);
+  if (emb) {
+    const on = !/^des|^dis/.test(emb[1]);
+    const f = one(byName(fl(g).fleets, (x) => x.name, emb[2]));
+    if (!f) return { handled: true, message: L(`No encuentro la flota «${emb[2]}».`, `I can't find the fleet "${emb[2]}".`) };
+    if (f.at !== galaxy(g).home || f.prog) return { handled: true, message: L(`${f.name} tiene que estar en Roca Negra para ${on ? 'embarcar' : 'desembarcar'}.`, `${f.name} must be at Black Rock to ${on ? 'embark' : 'disembark'}.`) };
+    return { handled: true, proposal: { turn: g.turn, order: { kind: 'embarcar', fleet: f.id, fleetName: f.name, on, previous: JSON.stringify([f.troops, fl(g).troops]) }, description: on ? L(`Embarcar en ${f.name} las escuadras que quepan (hay ${fl(g).troops} en Roca Negra).`, `Embark on ${f.name} the squads that fit (${fl(g).troops} at Black Rock).`) : L(`Desembarcar las escuadras de ${f.name} en Roca Negra.`, `Disembark ${f.name}'s squads at Black Rock.`) } };
+  }
   if (/^(deten|detener|para|stop)\s+(?:el\s+)?(?:plan|plan de circe)$/.test(input)) {
     const plan = planGobierno(g);
     if (!plan || !['activo', 'bloqueado'].includes(plan.status)) return { handled: true, message: L('No hay ningún plan activo.', 'There is no active plan.') };
@@ -490,6 +509,18 @@ function ejecutarPermitida(g: GState, proposal: PropuestaOrden): string {
     }
     moveJob(o.id, o.kind === 'subir_obra' ? -1 : 1);
     return L('Prioridad actualizada.', 'Priority updated.');
+  }
+  if (o.kind === 'embarcar') {
+    const f = fl(g).fleets.find((x) => x.id === o.fleet);
+    if (!f || f.name !== o.fleetName || JSON.stringify([f.troops, fl(g).troops]) !== o.previous) return L('La flota o las tropas han cambiado. Solicita de nuevo la orden.', 'The fleet or troops have changed. Request the order again.');
+    return embark(f.id, o.on) ?? (o.on ? L(`⛵ ${f.name} lleva ahora ${f.troops} escuadras.`, `⛵ ${f.name} now carries ${f.troops} squads.`) : L('⛵ Escuadras desembarcadas.', '⛵ Squads disembarked.'));
+  }
+  if (o.kind === 'reclutar') {
+    if (fl(g).troops !== o.previous) return L('Las tropas han cambiado. Solicita de nuevo la orden.', 'Troops have changed. Request the order again.');
+    let hechas = 0;
+    let err: string | null = null;
+    for (let i = 0; i < o.n && !(err = recruit()); i++) hechas++;
+    return hechas ? L(`🪖 ${hechas} escuadra${hechas > 1 ? 's' : ''} reclutada${hechas > 1 ? 's' : ''}.${err ? ` ${err}` : ''}`, `🪖 ${hechas} squad${hechas > 1 ? 's' : ''} recruited.${err ? ` ${err}` : ''}`) : err ?? '';
   }
   if (o.kind === 'detener') {
     if (JSON.stringify(planGobierno(g)) !== o.previous) return L('El plan ha cambiado. Solicita de nuevo la orden.', 'The plan has changed. Request the order again.');
@@ -667,6 +698,9 @@ export async function traducirLote(g: GState, source: string | readonly { who: '
     'mueve flota <flota> a <sistema>',
     'pon presupuesto de <presupuesto> al <0-150>',
     'deten el plan',
+    'recluta <numero> escuadras',
+    'embarca escuadras en <flota>',
+    'desembarca escuadras de <flota>',
     'investiga <tecnologia>',
     'encola <tecnologia>',
     'desencola <tecnologia>',

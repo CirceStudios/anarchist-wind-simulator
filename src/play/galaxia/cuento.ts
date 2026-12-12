@@ -311,7 +311,7 @@ export async function anochecer(j: ReturnType<typeof jornadaQueAcaba>): Promise<
 }
 
 // ───────── 🎉 las celebraciones: el pueblo festeja los éxitos de la jornada ─────────
-const EXITO = /^(⚒ (Terminad|Finished|Forjad|Forged|.* (terminad|finished))|⚓ (Botad|Launched|Astillero|Shipyard|Victoria naval|Naval victory)|🌱 (Botada|Colony ship launched|.*(completad|completed))|⚑ |🪝 |🔮 (Investigad|Researched)|⛓ .*(cumple su palabra|keeps its word)|📜 (Misión cumplida|Contract completed)|🔥 (La flota de construcción de la Llama llega|Atraca en Roca Negra|The Flame's construction fleet reaches|Vhorska's gift convoy docks))/;
+const EXITO = /^(⚒ (Terminad|Finished|Forjad|Forged|.* (terminad|finished))|⚓ (Botad|Launched|Astillero|Shipyard|Victoria naval|Naval victory)|🌱 (Botada|Colony ship launched|.*(completad|completed))|⚑ |🪝 |🔮 (Investigad|Investigación completada|Research(ed| complete))|⛓ .*(cumple su palabra|keeps its word)|📜 (Misión cumplida|Contract completed)|🔥 (La flota de construcción de la Llama llega|Atraca en Roca Negra|The Flame's construction fleet reaches|Vhorska's gift convoy docks))/;
 /** 🏆 Los logros del reinado de las últimas jornadas (diario + registro), sin repetir: lo que el pueblo recuerda y celebra. */
 export function logrosRecientes(g: GState, jornadas = 8, max = 24): string[] {
   const desde = g.turn - jornadas;

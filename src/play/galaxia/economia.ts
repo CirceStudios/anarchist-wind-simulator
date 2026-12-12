@@ -1019,6 +1019,8 @@ export function isolatedEats(g: GState, sys: string): Bag {
   return sysOutput(g, galaxy(g).byId[sys]).eats;
 }
 /** Resumen de la economía para la interfaz y para Circe: la barra muestra Roca Negra (y el oro, que es tesoro común). */
+/** 🪙 Tesoro de las comunas: diezmos voluntarios y contrabando, oro de base cada jornada (crece con cada sistema del Rey). */
+export const tesoroComunas = (g: GState) => Math.round((3 + 0.5 * Math.max(0, galaxy(g).systems.filter((s) => ownerOf(g, s.id) === 'anarquia').length - 1)) * ECO);
 export function economy(g: GState) {
   const net = network(g);
   const gal = galaxy(g);
@@ -1039,6 +1041,7 @@ export function economy(g: GState) {
     if (!cap) for (const [k, v] of Object.entries(eco(g).stock[s.id] ?? {})) if (!GLOBAL_RES.includes(k as GRes)) stranded[k as GRes] = (stranded[k as GRes] ?? 0) + (v ?? 0);
     workers += o.workers;
   }
+  income.oro = (income.oro ?? 0) + tesoroComunas(g);
   const net_: Bag = {};
   for (const k of GRES) {
     const v = (income[k] ?? 0) - (eats[k] ?? 0);
@@ -1078,6 +1081,10 @@ export function economyTurn(g: GState): string[] {
     if (hasColony(g, s.id)) civilTurn(g, s.id, miss, notes);
     else lgSt.short[s.id] = miss;
   }
+  // 🪙 el tesoro de las comunas llega a Roca Negra
+  const tes = tesoroComunas(g);
+  putAt(g, gal.home, 'oro', tes);
+  add(got, { oro: tes });
   // red de relés: los sectores con relé envían lo que sobra a Roca Negra y reciben de allí lo que les falta
   const moved = relaySync(g);
   if (moved) notes.push(L(`🛰 La red de relés mueve ${fmt(moved)} de carga entre tus sectores y Roca Negra.`, `🛰 Relay network moved ${fmt(moved)} cargo between your sectors and Black Rock.`));
