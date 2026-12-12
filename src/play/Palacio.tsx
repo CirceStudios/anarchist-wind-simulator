@@ -14,7 +14,7 @@ import { meetingDoor, type Meeting } from './galaxia/intercom';
 import { QUIENES, type Quien } from './alma/red';
 import { nombreDe } from './galaxia/becquer';
 import { alcanzable, amanecer, caraDe, cuento, despedir, enCamino, enPalacio, ganas, invitadoHoy, invitar, notaTexto, parlamentado, presentes, type Invitacion } from './galaxia/cuento';
-import { hush, speak, type VoiceRole } from './voice';
+import { hush, speak, speakScene, type VoiceRole } from './voice';
 import { circeDossier, operationRoom, reviewableOperation } from './galaxia/operacionesCirce';
 
 export type Estancia = 'asamblea' | 'trono' | 'cuartel' | 'gabinete' | 'biblioteca' | 'comedor' | 'jardin' | 'aposentos' | 'duelos' | 'embajadas' | 'templo' | 'inteligencia';
@@ -125,7 +125,7 @@ function Invitar({ g, onDone }: { g: GState; onDone: () => void }) {
     setBusy(true);
     const r = await invitar(g, q, nota).finally(() => setBusy(false));
     setResp(r);
-    speak(r.texto, VOZ[r.q] ?? 'becquer');
+    speakScene(r.texto, VOZ[r.q] ?? 'becquer');
   };
   return (
     <div className="rounded-xl border border-red-900/60 bg-black/80 p-4">
@@ -243,8 +243,8 @@ export default function Palacio({
     if (!alba || leida.current) return;
     leida.current = true;
     const n0 = nocheDe();
-    if (n0) (n0.visto = true), speak(n0.text, 'becquer');
-    speak(alba.join(' '), 'becquer');
+    if (n0) (n0.visto = true), speakScene(n0.text, 'becquer');
+    speakScene(alba.join(' '), 'becquer');
   }, [alba, g]);
   useEffect(() => {
     if (!alba || nocheTxt) return;
@@ -252,7 +252,7 @@ export default function Palacio({
     let k = 0;
     const iv = setInterval(() => {
       const n = nocheDe();
-      if (n) (n.visto = true), setNocheTxt(n.text), speak(n.text, 'becquer'), clearInterval(iv);
+      if (n) (n.visto = true), setNocheTxt(n.text), speakScene(n.text, 'becquer'), clearInterval(iv);
       else if (++k > 45) clearInterval(iv);
     }, 2000);
     return () => clearInterval(iv);

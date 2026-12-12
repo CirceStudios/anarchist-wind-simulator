@@ -4,7 +4,7 @@ import Ilustracion from './Ilustracion';
 import { audienceOpening, audiencePages, audienceReply, audienceSeen, type Page } from './galaxia/audiencia';
 import { gstate } from './galaxia/estado';
 import { DAWN_MEETING, type Meeting } from './galaxia/intercom';
-import { hush, speak, speakLong, type Reading } from './voice';
+import { hush, speak, speakScene, type Reading } from './voice';
 
 const places: Record<Meeting['room'], () => string> = {
   cuartel: () => L('Cuartel de la Legión', 'Legion Quarters'),
@@ -96,7 +96,7 @@ export function AudienceStory({ meeting, target, onPromise, onReply, onReaction,
   const last = index === pages.length - 1;
   const narrate = () => {
     hush();
-    const h = speakLong(`${page.body}\n${page.question}`, 'becquer');
+    const h = speakScene(`${page.body}\n${page.question}`, 'becquer');
     reading.current = h;
     setReady(h.state !== 'playing');
   };
