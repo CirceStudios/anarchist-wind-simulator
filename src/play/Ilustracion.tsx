@@ -68,6 +68,8 @@ export async function pintarIlustracion(id: string, texto: string, direccion?: D
 
 /** El cuadro de un texto narrado: se pinta al verse por primera vez. `id` estable (p. ej. «noche_12»). */
 export default function Ilustracion({ id, texto, direccion, className = '' }: { id: string; texto: string; direccion?: Direccion; className?: string }) {
+  // un ancho propio (w-[46%]…) manda sobre el w-full por defecto: si no, el w-full gana y la imagen se come el texto
+  const ancho = /(^|\s)w-/.test(className) ? '' : 'w-full';
   const g = gstate();
   const [url, setUrl] = useState<string | null | undefined>(() => (g ? ilus(g)[id] || undefined : undefined));
   useEffect(() => {
@@ -89,9 +91,9 @@ export default function Ilustracion({ id, texto, direccion, className = '' }: { 
   if (url === null || !texto || texto.length < 60) return null;
   if (url === undefined)
     return (
-      <div className={`flex aspect-video w-full animate-pulse items-center justify-center rounded-lg border border-red-900/40 bg-black/40 text-[12px] italic text-slate-500 ${className}`}>
+      <div className={`flex aspect-video ${ancho} animate-pulse items-center justify-center rounded-lg border border-red-900/40 bg-black/40 text-[12px] italic text-slate-500 ${className}`}>
         🎨 {L('Pintando el recuerdo…', 'Painting the memory…')}
       </div>
     );
-  return <img src={url} alt="" className={`w-full rounded-lg border border-red-900/60 object-cover shadow-xl ${className}`} />;
+  return <img src={url} alt="" className={`${ancho} rounded-lg border border-red-900/60 object-cover shadow-xl ${className}`} />;
 }
