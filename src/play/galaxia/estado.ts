@@ -24,9 +24,11 @@ import { rivalsTurn } from './rivales';
 import { allyEyes, dipSnapshot, dipTurn } from './diplomacia';
 import { economy, economyTurn, fundJobs, seedEconomy } from './economia';
 import { gobiernoTurn } from './gobierno';
-import { fleetEyes, fleetsSnapshot, fleetsTurn, seedFleets } from './flotas';
+import { fl, fleetEyes, fleetsSnapshot, fleetsTurn, seedFleets } from './flotas';
+import { pendingBattle } from './batallas';
 import { empireoTurn, empSnapshot, probeCostMult, probeTurns } from './empireo';
 import { generateGalaxy, other, type Fac, type Galaxy, type Lane, type LaneKind, type Sys } from './gen';
+import { reportPromisedProbe } from './intercom';
 import type { Body as GBody } from './gen';
 
 export type GRes = 'ceramita' | 'alimentos' | 'armas' | 'explosivos' | 'oro' | 'diamantes' | 'adamantium' | 'materia' | 'agua' | 'bienes';
@@ -134,6 +136,7 @@ export const probeLife = () => probeTurns();
 /** Una sonda: sale de un sistema tuyo o de una nave científica, viaja (arrive) y al llegar sondea el sistema. */
 export interface Probe {
   sys: string;
+  operation?: string;
   until: number; // se apaga al empezar este turno
   from?: string; // desde dónde se lanzó
   arrive?: number; // turno en que llega (sin dato: ya estaba allí)
@@ -347,6 +350,7 @@ export function launchProbe(id: string): string | null {
   const o = probeOrigin(g, id)!;
   const arrive = g.turn + probeTravel(o.jumps);
   g.probes = [...g.probes.filter((p) => p.until > g.turn), { sys: id, from: o.from, arrive, until: arrive + probeLife() }];
+  reportPromisedProbe(g, id);
   refreshFog(g);
   log(
     g,
@@ -366,12 +370,22 @@ export function launchProbe(id: string): string | null {
 }
 
 /** Fin de turno: producción y consumo, voluntarios, astilleros, flotas y convoyes, patrullas, sondas. */
+export function endTurnBlock(g: GState): string | null {
+  if (pendingBattle(g)) return L('Reanuda o abandona la batalla pendiente antes de acabar el turno.', 'Resume or abandon the pending battle before ending the turn.');
+  if (fl(g).naval?.some((rec) => rec.pausa)) return L('Decide el asalto al puente antes de acabar el turno.', 'Decide what to do about the bridge assault before ending the turn.');
+  return null;
+}
+
 export function endTurn(): string[] {
   const g = gstate();
   if (!g) return [];
+  const block = endTurnBlock(g);
+  if (block) return [block];
   const notes: string[] = [];
   notes.push(...cazaPreTurn(g));
   notes.push(...megaPreTurn(g));
+  // Contrato del día: primero se produce y se consume (economyTurn); después los convoyes descargan (fleetsTurn) y
+  // lo recién llegado solo paga obras en espera (fundJobs). Lo que llega hoy no evita el consumo de hoy.
   notes.push(...economyTurn(g));
   notes.push(...fleetsTurn(g));
   fundJobs(g, notes); // 📦 lo que acaban de descargar los convoyes paga las obras que lo esperaban

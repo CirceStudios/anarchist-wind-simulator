@@ -434,7 +434,7 @@ function finishPlan(g: GState, f: Rival, plan: Plan, notes: string[], vis: Set<s
       g.owner[t] = f;
       g.garrison[t] = 2;
       if (seen) notes.push(`⚔ ${facName(f)[0].toUpperCase() + facName(f).slice(1)} ${f === 'imperio' ? 'arrebata' : 'arrebatan'} ${name} ${aFac(plan.foe)}.`);
-      log(g, 'imperio', `${LEADER[f].name} conquista ${name}.`);
+      if (seen) log(g, 'imperio', `${LEADER[f].name} conquista ${name}.`);
     } else if (seen) notes.push(L(`⚔ ${facName(plan.foe)[0].toUpperCase() + facName(plan.foe).slice(1)} ${plan.foe === 'imperio' ? 'rechaza' : 'rechazan'} un asalto ${deFac(f)} en ${name}.`, `⚔ ${facName(plan.foe)[0].toUpperCase() + facName(plan.foe).slice(1)} ${plan.foe === 'imperio' ? 'repels' : 'repel'} an assault ${deFac(f)} at ${name}.`));
   }
   plan.done = true;

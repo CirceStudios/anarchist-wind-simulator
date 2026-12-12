@@ -24,9 +24,9 @@ import { backfill, ingest, learnAbout, loadArchive, setLiveSession } from './arc
 import Expediente from './Expediente';
 import Cruzada from './Cruzada';
 import Inicio from './Inicio';
-import { briefing, resolveBattle } from './galaxia/batallas';
-import { boonLabel, consumeBoons, GOD_INFO, GODS, judge, loadTemple, Verdict } from './templo';
-import { recordVeterans, vetsForBattle } from './veteranos';
+import { briefing, pendingCfg, resolveBattle } from './galaxia/batallas';
+import { boonLabel, consumeBoons, flushTemple, GOD_INFO, GODS, judge, loadTemple, onTemple, temple, Verdict } from './templo';
+import { vetsForBattle } from './veteranos';
 import type { BattleMemory } from './cogitatorAI';
 import { hush, setVoiceEnabled, speak, speaking, useVoice } from './voice';
 import { decide, forgetBrain, getPersona, learn, loadBrain, pickDeploy, pickDetachments, pickReserves, STYLES, AiStyle } from './enemyBrain';
@@ -160,6 +160,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
     localStorage.setItem(CONFIG_KEY, JSON.stringify(c));
   };
   const [saved, setSaved] = useState<SavedGame | null>(() => loadCurrent());
+  const [checkpointError, setCheckpointError] = useState(false);
   const [replays, setReplays] = useState<SavedGame[]>(() => loadReplays());
   const [replay, setReplay] = useState<Replay | null>(null);
   const replayRef = useRef<Replay | null>(null);
@@ -273,6 +274,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
     sfx.preload('bolter', 'combi_bolter', 'pistola', 'espada_sierra', 'puno', 'arma_maldita', 'rebote', 'explosion', 'grito_muerte', 'grito_carga');
     void loadArchive();
     void loadTemple();
+    return onTemple(() => { if (screenRef.current === 'setup') bump(); });
   }, []);
   useEffect(() => {
     if (screen !== 'setup') return;
@@ -305,17 +307,17 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const refresh = useCallback(() => {
+  const refresh = useCallback((persist = true) => {
     const s = sessionRef.current;
     setStep(s?.step ?? null);
-    if (s && !replayRef.current) saveCurrent(s); // guardado automático tras cada paso
+    if (s && persist && !replayRef.current) setCheckpointError(!saveCurrent(s));
     bump();
   }, []);
 
   const advance = useCallback(
     (answer?: Answer) => {
       const s = sessionRef.current;
-      if (!s || revealing || replayRef.current) return;
+      if (screenRef.current !== 'play' || !s || revealing || replayRef.current) return;
       const st = s.step;
       const decision = !!st && (!!st.choice || !!st.pickPoint || !!st.pickUnit || !!st.free);
       const wasMain = !s.busy;
@@ -368,7 +370,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
   const start = (over: Partial<BattleConfig> = {}, targetScreen: 'play' | 'army_briefing' = 'play') => {
     const cfg = { ...urlConfig(config), ...over };
     // Templo de la Herejía: las bendiciones pactadas y las maldiciones pendientes caen sobre tu batalla (no en la película)
-    if (!cfg.film) {
+    if (!cfg.film && targetScreen === 'play') {
       const boons = [...new Set([...(cfg.boons ?? []), ...consumeBoons()])]; // las de la Cruzada (estructuras) y las del Templo
       if (boons.length) cfg.boons = boons;
     }
@@ -407,7 +409,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
     replayRef.current = null;
     resetView(targetScreen);
     // ?pasos=N: avance rápido para pruebas (elige siempre la primera opción)
-    const n = Number(new URLSearchParams(window.location.search).get('pasos')) || 0;
+    const n = targetScreen === 'play' ? Number(new URLSearchParams(window.location.search).get('pasos')) || 0 : 0;
     for (let i = 0; i < n && !s.done; i++) {
       const st = s.step!;
       s.next(st.choice ? st.choice[0].id : st.pickUnit ? st.pickUnit.candidates[0] : st.pickPoint ? null : undefined, true);
@@ -416,7 +418,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
     const sel = new URLSearchParams(window.location.search).get('sel');
     if (sel) setSelected(sel);
     setAutoRaw(targetScreen === 'army_briefing' ? false : cfg.film ? true : autoPref()); // la película avanza sola; en tutorial de despliegue, sin saltar pasos
-    refresh();
+    refresh(targetScreen === 'play');
   };
 
   const openTutorialSetup = () => {
@@ -442,10 +444,16 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
   };
 
   const enterDeploymentFromBriefing = () => {
+    const preview = sessionRef.current;
+    if (!preview) return;
+    if (loadCurrent() && !window.confirm(L('¿Reemplazar la escaramuza guardada por el tutorial?', 'Replace the saved skirmish with the tutorial?'))) return;
+    const boons = [...new Set([...(preview.cfg.boons ?? []), ...consumeBoons()])];
+    if (boons.length) sessionRef.current = new Session(preview.seed, preview.mission, preview.difficulty, { ...preview.cfg, boons });
     setAutoRaw(false);
     setScreen('play');
     sfx.startMusic();
     setTourOpen(true);
+    refresh();
   };
 
   const syncFromTour = useCallback(
@@ -475,16 +483,41 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
     }
   };
 
-  const resume = () => {
-    if (!saved) return;
-    const s = Session.replay(saved);
-    sessionRef.current = s;
+  const resume = (checkpoint = loadCurrent()): boolean => {
+    if (!checkpoint) return false;
+    try {
+      sessionRef.current = Session.replay(checkpoint);
+    } catch (error) {
+      console.warn('[battle] checkpoint replay:', error);
+      window.alert(L('No se pudo reanudar la batalla. Se conservó su guardado.', 'Could not resume the battle. Its checkpoint was kept.'));
+      return false;
+    }
+    const s = sessionRef.current;
+    setVerdict(null);
+    setVetNotes([]);
+    setCrusadeNotes([]);
     setReplay(null);
     replayRef.current = null;
     resetView();
     quiet.current = true;
     setLastRoll(s.step?.roll ?? null);
     refresh();
+    return true;
+  };
+  const launchCrusade = (cfg: Partial<BattleConfig>) => {
+    const current = pendingCfg();
+    if (!current || current.crusade !== cfg.crusade || current.crusadeSlot !== cfg.crusadeSlot) return;
+    const checkpoint = loadCurrent(current);
+    if (checkpoint) {
+      if (!resume({ ...checkpoint, cfg: { ...checkpoint.cfg, crusadeSlot: current.crusadeSlot } })) return;
+    } else start(current);
+    setCruzada(false);
+  };
+  const resumeHome = async () => {
+    if (loadCurrent()) { resume(); return; }
+    await loadTemple(true);
+    const cfg = pendingCfg();
+    if (cfg && loadCurrent(cfg)) launchCrusade(cfg);
   };
 
   const watch = (sv: SavedGame) => {
@@ -552,10 +585,10 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
   const asked = useRef<Step | null>(null);
   useEffect(() => {
     const s = sessionRef.current;
-    if (!step?.aiAsk || replay || !s || asked.current === step) return;
+    if (screen !== 'play' || !step?.aiAsk || replay || !s || asked.current === step) return;
     asked.current = step;
     const answer = (a: string) => {
-      if (sessionRef.current !== s || s.step !== step) return; // ya se ha deshecho o cambiado
+      if (screenRef.current !== 'play' || sessionRef.current !== s || s.step !== step) return;
       s.next(a, false);
       refresh();
     };
@@ -577,7 +610,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
         console.warn('La IA no contestó; decide el motor clásico.', e); // sin conexión o respuesta rota
         answer('');
       });
-  }, [step, replay, refresh]);
+  }, [screen, step, replay, refresh]);
 
   /** Memoria del Cogitador: lo narrado y cada tirada frente a lo esperado. No toca la partida. */
   const rememberStep = (st: Step) => {
@@ -695,7 +728,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
 
   // Efectos de cada paso: dados, momentos cinematográficos, explosiones, radio, música.
   useEffect(() => {
-    if (!step) return;
+    if (screen !== 'play' || !step) return;
     rememberStep(step);
     if (quiet.current) {
       quiet.current = false;
@@ -740,11 +773,27 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
     }
     if (step.sound === 'scream' && !step.boom) sfx.scream();
     explode();
-  }, [step]);
+  }, [screen, step]);
 
   // Fin de la batalla: a la crónica.
   useEffect(() => {
-    if (!g?.over || report || running || replay || !session) return;
+    if (screen !== 'play' || !g?.over || report || running || replay || !session) return;
+    const owner = temple().crusade;
+    const settle = (mvp?: string) => {
+      if (!g.cfg.crusade) {
+        clearCurrent();
+        return true;
+      }
+      const result = resolveBattle(g, mvp);
+      if (!result) {
+        setCrusadeNotes([L('Este resultado ya no corresponde a una batalla pendiente. No cambia la Cruzada.', 'This result no longer matches a pending battle. It does not change the Crusade.')]);
+        return false;
+      }
+      setVetNotes(result.veterans);
+      setCrusadeNotes(result.notes);
+      void flushTemple().then((ok) => { if (ok) clearCurrent(g.cfg); });
+      return true;
+    };
     if (g.cfg.film) {
       // la película no cuenta para tu crónica: va al registro de batallas de Circe y el Cogitador
       if (filmEnd) return;
@@ -752,15 +801,9 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
       const sc = battle().scenario;
       const sv = session.save();
       storeReplay(session, `🎬 Circe ${g.vp.P}-${g.vp.E} ${L('Cogitador', 'Cogitator')} · ${sc.faction} · ${g.cfg.map}`);
-      clearCurrent();
+      const accepted = settle();
       setSaved(null);
       setReplays(loadReplays());
-      // Cruzada dirigida por Circe: bajas, experiencia y botín cuentan de verdad
-      if (g.cfg.crusade)
-        void loadTemple().then(() => {
-          setVetNotes(recordVeterans(g));
-          setCrusadeNotes(resolveBattle(g));
-        });
       void learnFilm(g, memRef.current, voxRef.current, sv).then((r) => {
         setFilmEnd(r);
         setFilms(loadFilms());
@@ -769,7 +812,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
       void loadArchive().then(() => {
         const sum = ingest(sv);
         if (!sum) return;
-        void loadTemple().then(() => judge(sum)); // los dioses también juzgan lo que hace Circe en tu nombre
+        if (accepted) void loadTemple().then(() => { if (!g.cfg.crusade || temple().crusade === owner) judge(sum); });
         void learnAbout('cogitador', 'circe', sum, getCircePersona()).catch(() => {});
         void learnAbout('circe', 'cogitador', sum, getCogitadorFilmPersona()).catch(() => {});
       });
@@ -778,24 +821,19 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
     const ch = loadChronicle();
     const sc = battle().scenario;
     const rec = recordBattle(ch, g, sc.faction, battle().commander.name);
+    const accepted = settle(rec.mvp);
     if (g.cfg.brain === 'deepseek') void learn(g, memRef.current, g.cfg.aiStyle ?? 'beligerante'); // el Cogitador aprende de esta partida
     // al Archivo Táctico: la comisaria estudia al cadete (dirija o no al rival)
     const sv = session.save();
     void loadArchive().then(() => {
       const sum = ingest(sv);
       if (!sum) return;
-      void loadTemple().then(() => setVerdict(judge(sum))); // el juicio de los dioses
+      if (accepted) void loadTemple().then(() => { if (!g.cfg.crusade || temple().crusade === owner) setVerdict(judge(sum)); });
       void learnAbout('cadete', 'cogitador', sum, getPersona()).catch(() => {});
-    });
-    void loadTemple().then(() => {
-      if (!g.cfg.crusade) return; // la veteranía solo se gana y se pierde en la Cruzada
-      setVetNotes(recordVeterans(g, rec.mvp)); // primero los caídos…
-      setCrusadeNotes(resolveBattle(g)); // …y luego la campaña (botín, conquistas, turno del sector)
     });
     setChronicle(ch);
     setReport(rec);
     storeReplay(session, `${rec.result.toUpperCase()} ${g.vp.P}-${g.vp.E} ${L('contra', 'vs')} ${sc.faction} · ${g.cfg.map}`);
-    clearCurrent();
     setSaved(null);
     setReplays(loadReplays());
   });
@@ -806,7 +844,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
   // en la película, mientras no esté en pausa).
   useEffect(() => {
     const film = !!sessionRef.current?.g.cfg.film;
-    if ((film && !auto) || !step || interactive || revealing || roomBusy || holdBoard || stratShow || !running) return;
+    if (screen !== 'play' || (film && !auto) || !step || interactive || revealing || roomBusy || holdBoard || stratShow || !running) return;
     if (!film) {
       // las tiradas ya se leyeron en la Sala de Resolución; los momentos clave, un instante más
       const important = /^(Hemos perdido|We lost|¡Tirada decisiva!|Decisive roll!|VICTORIA|VICTORY|DERROTA|DEFEAT|EMPATE|DRAW)/.test(step.title ?? step.say ?? '');
@@ -837,9 +875,10 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
       advance();
     }, 200);
     return () => clearInterval(id);
-  }, [auto, step, interactive, revealing, roomBusy, holdBoard, stratShow, advance]);
+  }, [screen, auto, step, interactive, revealing, roomBusy, holdBoard, stratShow, advance]);
 
   useEffect(() => {
+    if (screen !== 'play') return;
     const onKey = (e: KeyboardEvent) => {
       if (tourOpen || isTyping(e)) return; // el Tour del Cogitador gestiona su propio teclado; y en un chat, se escribe
       if (inRoom && !((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z')) return; // la Sala tiene su teclado
@@ -866,7 +905,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [step, inRoom, tourOpen, advance, undo, replayForward]);
+  }, [screen, step, inRoom, tourOpen, advance, undo, replayForward]);
 
   // ───────── datos para el tablero ─────────
   const placements: Record<string, Placement> = {};
@@ -971,26 +1010,25 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
       <TutorialArmyBriefing
         g={g}
         profile={tutorialProfile}
-        onBack={() => setScreen('tutorial_setup')}
+        onBack={() => { sessionRef.current = null; setScreen('tutorial_setup'); }}
         onDeploy={enterDeploymentFromBriefing}
       />
     );
   }
 
   if (screen === 'setup') {
+    const cfg = pendingCfg();
+    const campaignCheckpoint = cfg && loadCurrent(cfg);
     return (
       <>
         {cruzada && (
           <Cruzada
             onClose={() => setCruzada(false)}
-            onLaunch={(o) => {
-              setCruzada(false);
-              start(o);
-            }}
+            onLaunch={launchCrusade}
           />
         )}
         {home ? (
-          <Inicio onSkirmish={() => setHome(false)} onCrusade={() => setCruzada(true)} onTutorial={openTutorialSetup} canResume={!!saved} onResume={resume} />
+          <Inicio onSkirmish={() => setHome(false)} onCrusade={() => setCruzada(true)} onTutorial={openTutorialSetup} canResume={!!(saved || campaignCheckpoint)} onResume={() => void resumeHome()} />
         ) : (
           <Setup
             onHome={() => setHome(true)}
@@ -1002,7 +1040,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
             config={config}
             setConfig={setConfig}
             saved={saved}
-            onResume={resume}
+            onResume={() => { resume(); }}
             onDiscard={() => {
               clearCurrent();
               setSaved(null);
@@ -1044,6 +1082,7 @@ export default function PlayMode({ onExit, onAdvanced }: Props) {
 
   return (
     <div className="flex min-h-screen flex-col bg-[#140A0B] text-slate-100 lg:h-screen lg:overflow-hidden">
+      {checkpointError && <p role="alert" className="bg-amber-950 px-3 py-1 text-sm text-amber-100">{L('No se pudo guardar el punto de reanudación. No cierres el tablero.', 'Could not save your checkpoint. Do not close the board.')}</p>}
       <header className="flex flex-wrap items-center gap-2 border-b border-white/10 bg-black/30 px-3 py-1">
         <div className="font-display text-lg font-bold uppercase tracking-wider text-red-400">
           The Anarchist Wind{' '}

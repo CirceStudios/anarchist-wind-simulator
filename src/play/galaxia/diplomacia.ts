@@ -321,7 +321,11 @@ export function dipTurn(g: GState): string[] {
       log(g, 'imperio', L('El Imperio rompe la tregua.', 'The Imperium breaks the truce.'));
     }
     // llamadas sin contestar
-    for (const c of d.calls) if (c.fac === f && c.state === 'pendiente' && !c.mine && g.turn - c.turn >= 5) ((c.state = 'expirada'), (r.att = clamp(r.att - 6)));
+    for (const c of d.calls) {
+      if (c.fac !== f || c.state !== 'pendiente' || g.turn - c.turn < 5) continue;
+      c.state = 'expirada';
+      if (!c.mine) r.att = clamp(r.att - 6);
+    }
     // ¿llama este turno?
     const pend = d.calls.some((c) => c.fac === f && c.state === 'pendiente');
     if (!pend && g.turn - r.lastCall >= 14 && hash(g.seed, g.turn, f) % 100 < 30) {
@@ -645,6 +649,15 @@ export function answer(id: string, yes: boolean): string[] {
   const rel = dip(g).rel[c.fac];
   const Ld = LEADER[c.fac];
   const notes: string[] = [];
+  if (yes && (c.p.kind === 'tregua' || c.p.kind === 'comercio' || c.p.kind === 'alianza')) {
+    // una oferta antigua no puede igualar ni empeorar el tratado que ya rige: caduca sin cobrar nada
+    const rank: Record<Treaty, number> = { guerra: 0, tregua: 1, comercio: 2, alianza: 3 };
+    if (rank[c.p.kind as Treaty] <= rank[rel.treaty]) {
+      c.state = 'expirada';
+      save();
+      return [L(`${Ld.sign} La oferta de ${Ld.name} ha caducado: ya rige ${TREATY_INFO[rel.treaty].name}. No se cobra nada.`, `${Ld.sign} ${Ld.name}'s offer has lapsed: ${TREATY_INFO[rel.treaty].name} already applies. Nothing was charged.`)];
+    }
+  }
   if (yes) {
     if (!canPay(g, c.p.take)) return [L(`No tienes ${bagText(c.p.take)}.`, `You don't have ${bagText(c.p.take)}.`)];
     pay(g, c.p.take);
@@ -720,11 +733,25 @@ export function inclination(g: GState, f: Rival, p: Proposal): number {
   const skip = (TREATIES as string[]).includes(p.kind) ? Math.max(0, lvl(p.kind as Treaty) - lvl(r.treaty) - 1) * 20 : 0;
   return Math.round(r.att - need[p.kind] - skip + offer / 2 + (f === 'orkos' ? 10 : 0) - (f === 'imperio' ? g.threat : 0) + personaBias(g, f, p.kind));
 }
-/** Tú llamas: propones algo, DeepSeek decide (dentro de límites) y contesta. */
+const inflight = new Set<string>(); // llamadas esperando ahora mismo a su interlocutor (no sobreviven a una recarga)
+const sameTerms = (c: Call, kind: PKind, give: Bag, take: Bag) =>
+  c.p.kind === kind && JSON.stringify(c.p.give) === JSON.stringify(give) && JSON.stringify(c.p.take) === JSON.stringify(take);
+/** Tú llamas: propones algo, DeepSeek decide (dentro de límites) y contesta. Si una recarga cortó la espera de esta
+ *  misma propuesta, se reanuda la llamada existente; si cambian los términos, la interrumpida se cancela expresamente. */
 export async function propose(f: Rival, kind: PKind, give: Bag, take: Bag, text: string): Promise<{ ok: boolean; text: string; notes: string[] }> {
   const g0 = gstate();
   if (!g0) return { ok: false, text: '', notes: [] };
   if (!myOptions(g0, f).includes(kind)) return { ok: false, text: L('Eso no se puede proponer ahora.', 'Cannot propose that right now.'), notes: [] };
+  let resumed: Call | undefined;
+  const open = kind === 'romper' ? undefined : dip(g0).calls.find((c) => c.fac === f && c.mine && c.turn === g0.turn && c.state === 'pendiente');
+  if (open) {
+    if (inflight.has(open.id)) return { ok: false, text: L('Ya hay una propuesta tuya esperando respuesta.', 'One of your proposals is already awaiting a reply.'), notes: [] };
+    if (sameTerms(open, kind, give, take) && !open.msgs.some((m) => m.who === 'ellos')) resumed = open;
+    else {
+      open.state = 'expirada';
+      open.msgs.push({ who: 'tu', text: L('Propuesta interrumpida y sustituida por otra.', 'Interrupted proposal replaced by another.'), turn: g0.turn });
+    }
+  }
   if (!canPay(g0, give)) return { ok: false, text: L(`No tienes ${bagText(give)}.`, `You don't have ${bagText(give)}.`), notes: [] };
   const Ld = LEADER[f];
   if (kind === 'romper') {
@@ -753,7 +780,8 @@ export async function propose(f: Rival, kind: PKind, give: Bag, take: Bag, text:
   }
   const p: Proposal = { kind, give, take };
   const inc = inclination(g0, f, p);
-  const c: Call = {
+  const { treaty, since } = dip(g0).rel[f];
+  const c: Call = resumed ?? {
     id: `m${g0.turn}-${f}-${dip(g0).calls.length}`,
     fac: f,
     turn: g0.turn,
@@ -763,27 +791,43 @@ export async function propose(f: Rival, kind: PKind, give: Bag, take: Bag, text:
     state: 'pendiente',
     replies: 0,
   };
-  dip(g0).calls.push(c);
+  if (!resumed) dip(g0).calls.push(c);
   dip(g0).rel[f].lastCall = g0.turn;
   save();
+  inflight.add(c.id);
   const r = await ask(
     L(
       `${core()}\nTú eres ${Ld.name}. El Rey Anarquista te llama y te propone: ${PKIND[kind]}${bagValue(give) ? `; te ofrece ${bagText(give)}` : ''}${bagValue(take) ? `; te pide ${bagText(take)}` : ''}. Tu inclinación a aceptar es ${inc} (por encima de 0, tiendes a aceptar; por debajo, a rechazar). Decide y contesta en tu estilo, reaccionando a sus palabras.\nResponde SOLO con JSON: {"acepta":true|false,"mensaje":"..."}`,
       `${core()}\nYou are ${Ld.name}. The Anarchist King hails you and proposes: ${PKIND[kind]}${bagValue(give) ? `; offers ${bagText(give)}` : ''}${bagValue(take) ? `; asks ${bagText(take)}` : ''}. Your inclination to accept is ${inc} (above 0, lean toward accepting; below, rejecting). Decide and reply in character, reacting to his words.\nRespond ONLY with JSON (keep JSON keys in Spanish, write "mensaje" in English): {"acepta":true|false,"mensaje":"..."}`,
     ),
     { ...context(g0, f), mensaje_del_rey: text },
-  );
+  ).finally(() => inflight.delete(c.id));
   const g = gstate();
-  const cc = g && dip(g).calls.find((x) => x.id === c.id);
-  if (!g || !cc) return { ok: false, text: '', notes: [] };
+  if (g !== g0 || !dip(g).calls.includes(c) || c.state !== 'pendiente')
+    return { ok: false, text: L('La negociación ya no está activa.', 'The negotiation is no longer active.'), notes: [] };
+  const cc = c;
+  const rel = dip(g).rel[f];
+  if (rel.treaty !== treaty || rel.since !== since) {
+    cc.state = 'expirada';
+    save();
+    return { ok: false, text: L('El tratado cambió mientras se esperaba la respuesta.', 'The treaty changed while awaiting a reply.'), notes: [] };
+  }
   // límites duros: DeepSeek decide en la zona gris
-  let ok = typeof r?.acepta === 'boolean' ? (r.acepta as boolean) : inc > 0;
+  const modelAccepts = typeof r?.acepta === 'boolean' ? r.acepta : undefined;
+  let ok = modelAccepts ?? inc > 0;
   if (inc <= -25) ok = false;
   if (inc >= 30) ok = true;
-  const t = clip(r?.mensaje, 700) || (ok ? L('Acepto. No me hagáis arrepentirme.', 'Agreed. Do not make me regret it.') : L('No.', 'No.'));
+  const t = (ok === modelAccepts ? clip(r?.mensaje, 700) : '') || (ok ? L('Acepto. No me hagáis arrepentirme.', 'Agreed. Do not make me regret it.') : L('No.', 'No.'));
   cc.msgs.push({ who: 'ellos', text: t, turn: g.turn });
   const notes: string[] = [];
-  if (ok && canPay(g, give)) {
+  if (ok && !canPay(g, give)) {
+    cc.state = 'expirada';
+    const note = L(`No se cerró el acuerdo: ya no tienes ${bagText(give)}.`, `The agreement was not closed: you no longer have ${bagText(give)}.`);
+    log(g, 'sistema', note);
+    save();
+    return { ok: false, text: '', notes: [note] };
+  }
+  if (ok) {
     pay(g, give);
     pay(g, take, 1);
     cc.state = 'aceptada';

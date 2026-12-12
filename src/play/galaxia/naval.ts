@@ -315,7 +315,7 @@ const RET_E: Record<EnemyFac, number> = { imperio: 0.25, tau: 0.35, orkos: 0, pi
 /** Un asalto ya resuelto (en el tablero, por Circe o al instante): quién se quedó la nave, o si saltó al hiperespacio. */
 export interface Asalto {
   e: number;
-  r: 'P' | 'E' | 'salto';
+  r: 'P' | 'E' | 'salto' | 'retirada';
 }
 /** La batalla se detiene: tus escuadras han reunido la masa crítica para tomar una nave. */
 export interface Pausa {
@@ -1186,6 +1186,11 @@ export function simulate(rec: NavalRecord, record = false, opts: { pause?: boole
           e.press = p;
           if (p >= 1) {
             const done = rec.asaltos?.find((a) => a.e === e.id);
+            if (b.side === 'P' && done?.r === 'retirada') {
+              e.boarders = undefined;
+              e.press = undefined;
+              continue;
+            }
             if (b.side === 'P' && !done && opts.pause) {
               pausa = { e: e.id, t: Math.round(t * 10) / 10, name: e.name, str: e.hull.str, hp: Math.round((e.hp / e.maxHp) * 100) / 100, troops: Math.round(b.troops * 10) / 10, need: Math.round(need(e, 'P') * 10) / 10, elite: b.elite };
               ev('asalto', e);

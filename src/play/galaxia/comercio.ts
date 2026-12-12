@@ -9,6 +9,7 @@ import { bagText, galaxy, GLOBAL_RES, gstate, log, ownerOf, save, stockOf, type 
 import { capOf, putAt, spareOf, takeAt, wantOf } from './economia';
 import { cargoCap, fleetById, pathFor, type Fleet } from './flotas';
 import { dip, LEADER, RIVALS, type Rival } from './diplomacia';
+import { completeMilestone } from './hitosCirce';
 import { llamaLeader, llamaName, persona as vhorskaPersona, st as llamaSt } from './llama';
 
 type Bag = Partial<Record<GRes, number>>;
@@ -102,16 +103,21 @@ export function preview(g: GState, f: Fleet): { give: Bag; take: Bag } | null {
 }
 
 /** Fija una ruta de convoy entre un sector tuyo y un sistema aliado: queda parado hasta que el aliado apruebe el trato. */
+export function allyConvoyBlock(g: GState, f: Fleet, a: string, b: string): string | null {
+  if (!cargoCap(f)) return L('Hace falta al menos un carguero.', 'At least one freighter is required.');
+  if (ownerOf(g, a) !== 'anarquia') return L('El convoy sale de un sector tuyo.', 'The convoy must leave from one of your sectors.');
+  if (!allyOf(g, b)) return L('Ese sistema no es de un aliado: la Llama Negra o un rival con tratado de comercio o alianza.', 'That system does not belong to an ally: the Black Flame or a rival with a trade or alliance treaty.');
+  if (!pathFor(g, f, a) && f.at !== a) return L('No hay ruta hasta tu sector.', 'No route to your sector.');
+  return null;
+}
 export function setAllyConvoy(id: string, a: string, b: string): string | null {
   const g = gstate();
   if (!g) return L('No hay cruzada.', 'No active crusade.');
   const f = fleetById(g, id);
   if (!f) return L('Esa flota ya no existe.', 'That fleet no longer exists.');
-  if (!cargoCap(f)) return L('Hace falta al menos un carguero.', 'At least one freighter is required.');
-  if (ownerOf(g, a) !== 'anarquia') return L('El convoy sale de un sector tuyo.', 'The convoy must leave from one of your sectors.');
-  const ally = allyOf(g, b);
-  if (!ally) return L('Ese sistema no es de un aliado: la Llama Negra o un rival con tratado de comercio o alianza.', 'That system does not belong to an ally: the Black Flame or a rival with a trade or alliance treaty.');
-  if (!pathFor(g, f, a) && f.at !== a) return L('No hay ruta hasta tu sector.', 'No route to your sector.');
+  const why = allyConvoyBlock(g, f, a, b);
+  if (why) return why;
+  const ally = allyOf(g, b)!;
   // 🤝 Tratado comercial permanente (Carta de Autonomía, Gobierno II): aprobado al momento, sin negociar
   if (unlocked(g, 'nuevo:tratado_permanente')) {
     const r = fairRatio(g, ally);
@@ -215,6 +221,7 @@ export function allyConvoyStep(g: GState, f: Fleet, notes: string[]): void {
   c.deal.trips = (c.deal.trips ?? 0) + 1;
   if (c.deal.perm) c.deal.ratio = Math.round(Math.min(c.deal.perm + PERM_MAX, c.deal.ratio + PERM_STEP) * 100) / 100;
   if (value > 0) {
+    completeMilestone(g, c.operation, here);
     nudge(g, c.ally, 1); // el comercio acerca
     notes.push(
       value > 0

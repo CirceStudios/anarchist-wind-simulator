@@ -3,7 +3,7 @@
 import { L } from '../../i18n';
 import { bagText, galaxy, gstate, log, ownerOf, save, type GRes, type GState } from './estado';
 import { x100 } from './escala';
-import { buildersAt, eco, habitable, inhospito, isSurveyed } from './economia';
+import { buildersAt, eco, foundInstall, habitable, inhospito, isSurveyed } from './economia';
 import { armada, findPath, fl, fleetById, type Fleet } from './flotas';
 import { atPeace } from './diplomacia';
 import { ex, expOf } from './expediciones';
@@ -13,6 +13,7 @@ import { DEF_MAX, gu } from './guerra';
 import { EFFECT_SOURCES } from './efectos';
 import { unlocked, type Efecto, type Stat } from './tecnologia';
 import type { Body } from './gen';
+import { completeMilestone } from './hitosCirce';
 
 type Bag = Partial<Record<GRes, number>>;
 const techs = (g: GState) => (g as GState & { emp?: { techs: string[] } }).emp?.techs ?? [];
@@ -20,10 +21,10 @@ const hasTech = (g: GState, id: string) => has(id, g);
 
 // ───────── estado ─────────
 export interface MegaState {
-  dyson?: { sys: string; stage: number; prog: number; stalled?: string };
-  relays: Record<string, { left: number }>; // left 0 = construido
+  dyson?: { sys: string; stage: number; prog: number; stalled?: string; operation?: string };
+  relays: Record<string, { left: number; operation?: string }>; // left 0 = construido
   jumps: Record<string, string>; // flota → relé de destino (se resuelve al final del turno)
-  terra: Record<string, { kind: TerraKind; prog: number; stalled?: string }>; // «sys:cuerpo» en curso
+  terra: Record<string, { kind: TerraKind; prog: number; stalled?: string; operation?: string }>; // «sys:cuerpo» en curso
   done: Record<string, TerraKind[]>; // procesos terminados por cuerpo
   body: Record<string, { habit?: number; minerals?: number; water?: number }>; // cambios acumulados en cada cuerpo
   auto: string[]; // flotas científicas con sondeo automático
@@ -35,14 +36,20 @@ export function mega(g: GState): MegaState {
   return e.mega;
 }
 const key = (sys: string, body: string) => `${sys}:${body}`;
-const share = (b: Bag, n: number): Bag => Object.fromEntries(Object.entries(b).map(([k, v]) => [k, Math.ceil((v ?? 0) / n)]));
+export const projectShare = (b: Bag, n: number): Bag => Object.fromEntries(Object.entries(b).map(([k, v]) => [k, Math.ceil((v ?? 0) / n)]));
+const projectStock = (g: GState, sys: string, k: GRes) => k === 'oro' || sys === galaxy(g).home ? g.res : eco(g).stock[sys] ?? {};
+export function projectShortage(g: GState, sys: string, b: Bag): Bag {
+  return Object.fromEntries(Object.entries(b).flatMap(([k, v]) => {
+    const missing = (v ?? 0) - (projectStock(g, sys, k as GRes)[k as GRes] ?? 0);
+    return missing > 0 ? [[k, missing]] : [];
+  }));
+}
 /** Consumo de un turno de obra desde el almacén del sector (el oro, del tesoro). Devuelve lo que falta o null. */
 function drawTurn(g: GState, sys: string, b: Bag): string | null {
-  const st = sys === galaxy(g).home ? g.res : (eco(g).stock[sys] ??= {});
-  const miss = Object.entries(b).filter(([k, v]) => ((k === 'oro' ? g.res : st)[k as GRes] ?? 0) < (v ?? 0));
-  if (miss.length) return bagText(Object.fromEntries(miss.map(([k, v]) => [k, (v ?? 0) - ((k === 'oro' ? g.res : st)[k as GRes] ?? 0)])));
+  const miss = projectShortage(g, sys, b);
+  if (Object.keys(miss).length) return bagText(miss);
   for (const [k, v] of Object.entries(b)) {
-    const bag = k === 'oro' ? g.res : st;
+    const bag = projectStock(g, sys, k as GRes);
     bag[k as GRes] = (bag[k as GRes] ?? 0) - (v ?? 0);
   }
   return null;
@@ -111,6 +118,7 @@ export function relayJump(fleetId: string, to: string): string | null {
   const g = gstate();
   const f = g && fleetById(g, fleetId);
   if (!g || !f) return L('Esa flota ya no existe.', 'That fleet no longer exists.');
+  if (mega(g).jumps[f.id]) return L('Esa flota ya tiene un salto programado: no se cobra otro.', 'That fleet already has a jump scheduled: it will not be charged twice.');
   const why = jumpBlock(g, f, to);
   if (why) return why;
   drawTurn(g, f.at, JUMP_COST);
@@ -332,6 +340,13 @@ export function megaTurn(g: GState): string[] {
       );
       f.at = to;
       f.path = [];
+    } else if (f) {
+      // el salto estaba pagado pero ya no es posible: se devuelve lo reservado y se avisa
+      for (const [k, v] of Object.entries(JUMP_COST)) {
+        const bag = projectStock(g, f.at, k as GRes);
+        bag[k as GRes] = (bag[k as GRes] ?? 0) + (v ?? 0);
+      }
+      notes.push(L(`⚡ El salto de ${f.name} se cancela (la flota o los relés ya no lo permiten): se devuelve ${bagText(JUMP_COST)}.`, `⚡ ${f.name}'s jump is cancelled (the fleet or the relays no longer allow it): ${bagText(JUMP_COST)} refunded.`));
     }
   }
   m.jumps = {};
@@ -343,7 +358,7 @@ export function megaTurn(g: GState): string[] {
       continue;
     }
     if (!buildersAt(g, sys)) continue;
-    const miss = drawTurn(g, sys, share(RELAY_COST, RELAY_TURNS));
+    const miss = drawTurn(g, sys, projectShare(RELAY_COST, RELAY_TURNS));
     if (miss) {
       notes.push(
         L(
@@ -353,7 +368,10 @@ export function megaTurn(g: GState): string[] {
       );
       continue;
     }
-    if (--r.left === 0) notes.push(L(`⚡ Relé de transporte terminado en ${gal.byId[sys].name}.`, `⚡ Transport relay completed at ${gal.byId[sys].name}.`));
+    if (--r.left === 0) {
+      completeMilestone(g, r.operation);
+      notes.push(L(`⚡ Relé de transporte terminado en ${gal.byId[sys].name}.`, `⚡ Transport relay completed at ${gal.byId[sys].name}.`));
+    }
   }
   // esfera de Dyson
   const d = m.dyson;
@@ -361,7 +379,7 @@ export function megaTurn(g: GState): string[] {
     const st = DYSON_STAGES[d.stage];
     if (!buildersAt(g, d.sys)) d.stalled = L('sin nave de construcción en órbita', 'no construction ship in orbit');
     else {
-      const miss = drawTurn(g, d.sys, share(st.cost, st.turns));
+      const miss = drawTurn(g, d.sys, projectShare(st.cost, st.turns));
       if (miss) {
         if (!d.stalled || d.stalled.startsWith('sin nave') || d.stalled.startsWith('no construction'))
           notes.push(
@@ -375,6 +393,7 @@ export function megaTurn(g: GState): string[] {
         d.stalled = undefined;
         if (++d.prog >= st.turns) {
           d.stage += 1;
+          if (d.stage === DYSON_STAGES.length) completeMilestone(g, d.operation);
           d.prog = 0;
           notes.push(
             L(
@@ -395,7 +414,7 @@ export function megaTurn(g: GState): string[] {
       delete m.terra[k];
       continue;
     }
-    const miss = drawTurn(g, sys, share(def.cost, def.turns));
+    const miss = drawTurn(g, sys, projectShare(def.cost, def.turns));
     const b = gal.byId[sys].bodies.find((x) => x.id === bid);
     if (miss) {
       if (!t.stalled)
@@ -413,6 +432,9 @@ export function megaTurn(g: GState): string[] {
     const bd = (m.body[k] ??= {});
     for (const [f, v] of Object.entries(def.gain) as ['habit' | 'minerals' | 'water', number][]) bd[f] = (bd[f] ?? 0) + v / def.turns;
     if (t.prog >= def.turns) {
+      // el último incremento ya está en m.body: se vuelve a leer el mundo con él aplicado
+      const b = galaxy(g).byId[sys].bodies.find((x) => x.id === bid);
+      completeMilestone(g, t.operation);
       delete m.terra[k];
       (m.done[k] ??= []).push(t.kind);
       if (t.kind === 'bastion') {
@@ -429,7 +451,7 @@ export function megaTurn(g: GState): string[] {
       // 🌍 Respirabilidad Básica (Industria II): el mundo recién habitable recibe una colonia de colonos voluntarios
       const inst = eco(g).inst;
       if (t.kind === 'respirabilidad' && b && habitable(b) && unlocked(g, 'nuevo:colonia_terraformada') && !(inst[k] ?? []).some((i) => i.k === 'colonia')) {
-        (inst[k] ??= []).unshift({ k: 'colonia', lvl: 1 });
+        foundInstall(g, sys, b.id, { k: 'colonia', lvl: 1 });
         notes.push(L(`🌍 Los primeros colonos llegan solos a ${b.name}: ya tiene colonia.`, `🌍 The first settlers arrive on ${b.name} unbidden: it now has a colony.`));
       }
     }

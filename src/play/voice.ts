@@ -140,9 +140,15 @@ export const speakMsg = (m: { text: string; tono?: string; voz?: string }, role:
 export function speakLong(raw: string, role: VoiceRole, max = 1300) {
   const out: string[] = [];
   let cur = '';
-  for (const part of raw.split(/(?<=[.!?…»])\s+|\n+/)) {
-    if (cur && (cur + ' ' + part).length > max) (out.push(cur), (cur = ''));
-    cur = cur ? `${cur} ${part}` : part.slice(0, max);
+  for (let part of raw.trim().split(/(?<=[.!?…»])\s+|\n+/)) {
+    if (cur && cur.length + 1 + part.length > max) (out.push(cur), (cur = ''));
+    while (part.length > max) {
+      const end = part.lastIndexOf(' ', max);
+      const cut = end > 0 ? end : max;
+      out.push(part.slice(0, cut));
+      part = part.slice(cut).trimStart();
+    }
+    cur = cur ? `${cur} ${part}` : part;
   }
   if (cur) out.push(cur);
   out.slice(0, 10).forEach((t) => speak(t, role));

@@ -7,6 +7,7 @@ import { arengaPct, moralCiudadanos, prodCiudadanos } from './escuela';
 import { nearInfluence } from './influencia';
 import { completarObrasGobierno } from './gobierno';
 import { L } from '../../i18n';
+import { completeMilestone } from './hitosCirce';
 import { budgetMult, govMult, isRebel, upkeepOf } from './politica';
 import { civilTurn, lg, WATCH_SUPPLY } from './logistica';
 import { lockReason, statMult, unlocked } from './tecnologia';
@@ -440,6 +441,7 @@ interface Eco {
 }
 export interface Job {
   id: string;
+  operation?: string;
   sys: string;
   body: string;
   k: InstKind;
@@ -789,18 +791,41 @@ export function moveJob(id: string, dir: -1 | 1): void {
   [q[i], q[k]] = [q[k], q[i]];
   save();
 }
-export function cancelJob(id: string) {
-  const g = gstate();
-  if (!g) return;
-  const j = queueOf(g).find((x) => x.id === id);
-  if (!j) return;
-  // sin pagar aún (esperaba materiales): no hay nada que devolver; se anula el pedido
+/** Anula una obra: sin pagar no hay nada que devolver; pagada, se devuelve la mitad del coste. */
+export function dropJob(g: GState, j: Job) {
   if (j.wait) {
     if (j.sys !== galaxy(g).home) addOrder(g, j.sys, j.wait, -1);
   } else payAt(g, j.sys, Object.fromEntries(Object.entries(levelCost(INST[j.k], j.lvl)).map(([k, v]) => [k, -Math.floor((v ?? 0) / 2)])));
   eco(g).labor += INST[j.k].labor;
   eco(g).queue = queueOf(g).filter((x) => x !== j);
+}
+export function cancelJob(id: string) {
+  const g = gstate();
+  if (!g) return;
+  const j = queueOf(g).find((x) => x.id === id);
+  if (!j) return;
+  dropJob(g, j);
   save();
+}
+/** Coloca un edificio al frente del cuerpo y desplaza los huecos que las mejoras en cola tienen apuntados. */
+export function foundInstall(g: GState, sys: string, bodyId: string, inst: Inst) {
+  (eco(g).inst[key(sys, bodyId)] ??= []).unshift(inst);
+  for (const j of queueOf(g)) if (j.sys === sys && j.body === bodyId && j.slot !== undefined) j.slot += 1;
+}
+/** Quita un edificio: las mejoras que lo apuntaban se cancelan (con reembolso parcial) y las demás se recolocan. */
+export function removeInstall(g: GState, sys: string, bodyId: string, inst: Inst, notes: string[] = []) {
+  const e = eco(g);
+  const list = e.inst[key(sys, bodyId)] ?? [];
+  const at = list.indexOf(inst);
+  if (at < 0) return;
+  e.inst[key(sys, bodyId)] = list.filter((i) => i !== inst);
+  for (const j of [...queueOf(g)]) {
+    if (j.sys !== sys || j.body !== bodyId || j.slot === undefined) continue;
+    if (j.slot === at) {
+      dropJob(g, j);
+      notes.push(L(`⚒ Cancelada la mejora de ${INST[j.k].name}: el edificio ya no existe (se devuelve la mitad de lo pagado).`, `⚒ ${INST[j.k].name} upgrade cancelled: the building is gone (half of what was paid is refunded).`));
+    } else if (j.slot > at) j.slot -= 1;
+  }
 }
 /** Avanza las obras: cada nave de construcción del sistema trabaja en una. */
 /** Avance extra por cada nave de construcción que ayuda en una obra (2 ayudantes = el doble de rápido). */
@@ -813,40 +838,61 @@ export function helpersFor(jobs: number, spare: number): number[] {
   return h;
 }
 /** Naves que ayudan a cada obra activa del sistema ahora mismo (para la interfaz). */
-export function jobHelpers(g: GState, sys: string): Map<Job, number> {
-  const active = queueOf(g).filter((x) => x.sys === sys && !jobWaiting(g, x));
+function assignJobHelpers(g: GState, sys: string, jobs: Job[]): Map<Job, number> {
+  const first = new Map<string, Job>();
+  for (const x of jobs) if (!x.wait && !first.has(x.body)) first.set(x.body, x);
+  const active = [...first.values()];
   const n = buildersAt(g, sys);
   const ship = active.filter((x) => needsShip(g, x)).slice(0, n);
   const work = [...active.filter((x) => !needsShip(g, x)), ...ship];
   const help = helpersFor(work.length, n - ship.length);
   return new Map(work.map((j, i) => [j, help[i]]));
 }
+export const jobHelpers = (g: GState, sys: string) => assignJobHelpers(g, sys, jobsAt(g, sys));
+
+function stepJob(j: Job, extra: number, help: number) {
+  j.acc = (j.acc ?? 0) + Math.max(-0.5, extra) + HELP_SPEED * help;
+  let d = 1;
+  if (j.acc >= 1) ((j.acc -= 1), (d = 2));
+  else if (j.acc <= -1) ((j.acc += 1), (d = 0));
+  j.left -= d;
+}
+
+/** Solo obras financiadas, con los constructores y bonificaciones actuales. */
+export function jobTiming(g: GState, target: Job, newJob = false) {
+  if (target.wait || !worksHere(g, target.sys)) return null;
+  let jobs = jobsAt(g, target.sys).filter((j) => !j.wait).map((j) => ({ ...j }));
+  const wanted = newJob ? { ...target } : jobs.find((j) => j.id === target.id);
+  if (!wanted) return null;
+  if (newJob) jobs.push(wanted);
+  const extra = statMult(g, 'construccion', { sys: target.sys }) - 1;
+  let wait: number | undefined;
+  for (let turn = 0; turn < 120; turn++) {
+    const active = assignJobHelpers(g, target.sys, jobs);
+    if (!active.size) return null;
+    for (const [j, help] of active) {
+      if (j === wanted) wait ??= turn;
+      stepJob(j, extra, help);
+    }
+    if (wanted.left <= 0) return { wait: wait ?? 0, finish: turn + 1 };
+    jobs = jobs.filter((j) => j.left > 0);
+  }
+  return null;
+}
+
 function advanceJobs(g: GState, notes: string[]) {
   fundJobs(g, notes);
-  const gal = galaxy(g);
   const bySys: Record<string, Job[]> = {};
   for (const j of queueOf(g)) (bySys[j.sys] ??= []).push(j);
   const done: Job[] = [];
   for (const [sys, jobs] of Object.entries(bySys)) {
     if (!worksHere(g, sys)) continue;
     // un solo edificio a la vez por planeta; los mundos con colonia construyen solos y el resto, una obra por nave de construcción
-    const active = jobs.filter((x) => !jobWaiting(g, x));
-    // la tecnología de construcción (y las políticas del sector) acumulan avance extra: cada punto entero es un turno ganado
     const extra = statMult(g, 'construccion', { sys }) - 1;
-    const step = (j: Job, help = 0) => {
-      j.acc = (j.acc ?? 0) + Math.max(-0.5, extra) + HELP_SPEED * help;
-      let d = 1;
-      if (j.acc >= 1) ((j.acc -= 1), (d = 2));
-      else if (j.acc <= -1) ((j.acc += 1), (d = 0));
-      j.left -= d;
+    for (const [j, help] of assignJobHelpers(g, sys, jobs)) {
+      stepJob(j, extra, help);
       if (j.left <= 0) done.push(j);
-    };
-    // cada obra sin colonia necesita una nave de construcción; las que sobren ayudan (cada una acelera +50 %, hasta 2 por obra)
-    const n = buildersAt(g, sys);
-    const ship = active.filter((x) => needsShip(g, x)).slice(0, n);
-    const work = [...active.filter((x) => !needsShip(g, x)), ...ship];
-    const help = helpersFor(work.length, n - ship.length);
-    work.forEach((j, i) => step(j, help[i]));
+    }
   }
   finishJobs(g, done, notes);
 }
@@ -858,6 +904,7 @@ export function finishJobs(g: GState, done: Job[], notes: string[]) {
     const cur = j.slot !== undefined ? list[j.slot] : undefined;
     if (cur && cur.k === j.k) cur.lvl = j.lvl;
     else list.push({ k: j.k, lvl: 1 });
+    completeMilestone(g, j.operation);
     const b = gal.byId[j.sys].bodies.find((x) => x.id === j.body);
     notes.push(L(`⚒ Terminada: ${INST[j.k].sign} ${INST[j.k].name}${j.lvl > 1 ? ` nivel ${j.lvl}` : ''} en ${b?.name ?? gal.byId[j.sys].name}.`, `⚒ Finished: ${INST[j.k].sign} ${INST[j.k].name}${j.lvl > 1 ? ` level ${j.lvl}` : ''} at ${b?.name ?? gal.byId[j.sys].name}.`));
     log(g, 'sistema', L(`⚒ ${INST[j.k].name}${j.lvl > 1 ? ` (nivel ${j.lvl})` : ''} terminada en ${b?.name}.`, `⚒ ${INST[j.k].name}${j.lvl > 1 ? ` (level ${j.lvl})` : ''} finished on ${b?.name}.`));
@@ -1054,13 +1101,13 @@ export function economyTurn(g: GState): string[] {
 
 // ───────── expansión ─────────
 /** Una flota parada en el sistema con al menos una nave colonia. */
-export const colonyShipAt = (g: GState, sys: string) =>
-  (g as GState & { fl?: { fleets: { at: string; prog: number; ships: Record<string, number | undefined> }[] } }).fl?.fleets.find((f) => f.at === sys && !f.prog && (f.ships.colonia ?? 0) > 0);
+export const colonyShipAt = (g: GState, sys: string, fleet?: string) =>
+  (g as GState & { fl?: { fleets: { id: string; at: string; prog: number; ships: Record<string, number | undefined> }[] } }).fl?.fleets.find((f) => (!fleet || f.id === fleet) && f.at === sys && !f.prog && (f.ships.colonia ?? 0) > 0);
 /** ¿Admite una colonia por su dueño? Sin dueño, o tuyo sin colonia (puesto de avanzada o enclave minero: la colonia lo asciende). */
 export const colonyOpen = (g: GState, sys: string) => ownerOf(g, sys) === 'libre' || (ownerOf(g, sys) === 'anarquia' && !hasColony(g, sys));
 /** ¿Es un sistema tuyo sin colonia (puesto de avanzada) que se puede ascender a colonia? */
 export const outpostUpgrade = (g: GState, sys: string) => ownerOf(g, sys) === 'anarquia' && !hasColony(g, sys);
-export function colonizeBlock(g: GState, sys: string): string | null {
+export function colonizeBlock(g: GState, sys: string, fleet?: string): string | null {
   const gal = galaxy(g);
   if (!colonyOpen(g, sys)) return L('Solo sistemas sin dueño o puestos de avanzada tuyos sin colonia.', 'Only unclaimed systems or your outposts without a colony.');
   const own = outpostUpgrade(g, sys);
@@ -1068,20 +1115,20 @@ export function colonizeBlock(g: GState, sys: string): string | null {
   if (!isSurveyed(g, sys)) return L('Sin prospectar: manda antes una sonda o una nave científica para saber si hay un mundo habitable.', 'Unsurveyed: send a probe or science ship first to check for a habitable world.');
   if (!gal.byId[sys].bodies.some(habitable)) return L('No hay ningún mundo habitable: para explotarlo, levanta un puesto de avanzada con una nave de construcción.', 'No habitable world: raise an outpost with a construction ship to exploit it.');
   if (!own && garrisonOf(g, sys) > 0) return L('Hay piratas en el sistema: habrá que limpiarlo por las armas (fase E).', 'Pirates are in the system: clear them by force first.');
-  if (!colonyShipAt(g, sys)) return L('Necesitas una nave colonia parada en este sistema (se construye en el astillero).', 'Requires a colony ship stationed here (built at a shipyard).');
+  if (!colonyShipAt(g, sys, fleet)) return L('Necesitas una nave colonia parada en este sistema (se construye en el astillero).', 'Requires a colony ship stationed here (built at a shipyard).');
   if (eco(g).labor < colonizeLabor(g)) return L(`Necesitas ${fmt(colonizeLabor(g))} de mano de obra libre.`, `Need ${fmt(colonizeLabor(g))} free labor.`);
   if (!canPay(g, colonizeCost(g))) return L(`Necesitas ${bagText(colonizeCost(g))}.`, `Need ${bagText(colonizeCost(g))}.`);
   return null;
 }
-export function colonize(sys: string, bodyId?: string): string | null {
+export function colonize(sys: string, bodyId?: string, fleet?: string): string | null {
   const g = gstate();
   if (!g) return L('No hay cruzada.', 'No active crusade.');
-  const why = colonizeBlock(g, sys);
+  const why = colonizeBlock(g, sys, fleet);
   if (why) return why;
   const lab = colonizeLabor(g);
   const supplies = colonizeCost(g);
   pay(g, supplies);
-  const ship = colonyShipAt(g, sys)!;
+  const ship = colonyShipAt(g, sys, fleet)!;
   ship.ships.colonia = (ship.ships.colonia ?? 0) - 1;
   if (!ship.ships.colonia) delete ship.ships.colonia;
   eco(g).labor -= lab;
@@ -1094,7 +1141,7 @@ export function colonize(sys: string, bodyId?: string): string | null {
     galaxy(g)
       .byId[sys].bodies.filter(habitable)
       .sort((a, b) => b.habit - a.habit)[0];
-  if (best) (eco(g).inst[key(sys, best.id)] ??= []).unshift({ k: 'colonia', lvl: 1 });
+  if (best) foundInstall(g, sys, best.id, { k: 'colonia', lvl: 1 });
   // la expedición llega con sus provisiones: unos pocos turnos de autonomía; después, convoyes hasta que se autoabastezca
   for (const [k, v] of Object.entries(supplies)) putAt(g, sys, k as GRes, v ?? 0);
   for (const [k, v] of Object.entries(eatsOf(g, sys))) putAt(g, sys, k as GRes, Math.max(0, (v ?? 0) * COLONY_AUTONOMY - (stockOf(g, sys)[k as GRes] ?? 0)));

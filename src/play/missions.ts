@@ -628,6 +628,11 @@ export function addVP(g: Game, side: Side, kind: 'prim' | 'sec', vp: number, tex
 
 /** Momento de la puntuación en curso: lo fija cada función que puntúa. */
 let scoreAt: ScoreAt = 'finTurno';
+export function withMissionContext<T>(run: () => T): T {
+  const previous = scoreAt;
+  try { return run(); }
+  finally { scoreAt = previous; }
+}
 
 /** Primaria al final de la Fase de Mando (o al final del turno en la ronda 5 de quien va segundo). */
 export function scorePrimaryCommand(g: Game, side: Side): string[] {

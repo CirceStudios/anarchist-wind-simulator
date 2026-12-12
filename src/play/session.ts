@@ -188,28 +188,46 @@ export class Session {
 const CURRENT = 'aw-partida-v3';
 const REPLAYS = 'aw-repeticiones-v3';
 const MAX_REPLAYS = 8;
+type Checkpoint = Pick<BattleConfig, 'crusade' | 'crusadeSlot'>;
+const checkpointKey = (cfg?: Checkpoint) => cfg?.crusade ? `${CURRENT}:${cfg.crusadeSlot ?? 'principal'}:${cfg.crusade}` : CURRENT;
+const matchesCheckpoint = (s: SavedGame, cfg?: Checkpoint) => s.cfg.crusade === cfg?.crusade &&
+  (!s.cfg.crusadeSlot || s.cfg.crusadeSlot === cfg?.crusadeSlot);
 
 export function saveCurrent(s: Session) {
   try {
-    if (s.g.over) localStorage.removeItem(CURRENT);
-    else localStorage.setItem(CURRENT, JSON.stringify(s.save()));
-  } catch {
-    /* sin espacio o modo privado: no pasa nada */
+    if (s.g.over && !s.cfg.crusade) clearCurrent(s.cfg);
+    else localStorage.setItem(checkpointKey(s.cfg), JSON.stringify(s.save()));
+    return true;
+  } catch (error) {
+    console.warn('[battle] checkpoint:', error);
+    return false;
   }
 }
 
-export function loadCurrent(): SavedGame | null {
+function readCheckpoint(key: string): SavedGame | null {
   try {
-    const raw = localStorage.getItem(CURRENT);
+    const raw = localStorage.getItem(key);
     const s = raw ? (JSON.parse(raw) as SavedGame) : null;
-    return s?.v === 3 ? s : null;
-  } catch {
+    return s?.v === 3 && s.cfg && Array.isArray(s.log) ? s : null;
+  } catch (error) {
+    console.warn('[battle] checkpoint read:', error);
     return null;
   }
 }
 
-export function clearCurrent() {
-  localStorage.removeItem(CURRENT);
+export function loadCurrent(cfg?: Checkpoint): SavedGame | null {
+  const current = readCheckpoint(checkpointKey(cfg)) ?? (cfg?.crusade ? readCheckpoint(CURRENT) : null);
+  return current && matchesCheckpoint(current, cfg) ? current : null;
+}
+
+export function clearCurrent(cfg?: Checkpoint) {
+  try {
+    const legacy = readCheckpoint(CURRENT);
+    if (legacy && matchesCheckpoint(legacy, cfg)) localStorage.removeItem(CURRENT);
+    if (cfg?.crusade) localStorage.removeItem(checkpointKey(cfg));
+  } catch (error) {
+    console.warn('[battle] checkpoint removal:', error);
+  }
 }
 
 export function loadReplays(): SavedGame[] {

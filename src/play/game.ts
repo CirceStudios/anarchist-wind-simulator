@@ -299,6 +299,17 @@ export function weaponsOf(u: Unit, type: 'RANGED' | 'MELEE', o: WeaponOpts = {})
 }
 
 let lordsActive = false;
+export function withGameContext<T>(run: () => T): T {
+  const previous = lordsActive;
+  const layouts = new Map(LAYOUT_CACHE);
+  LAYOUT_CACHE.clear();
+  try { return run(); }
+  finally {
+    lordsActive = previous;
+    LAYOUT_CACHE.clear();
+    for (const [key, layout] of layouts) LAYOUT_CACHE.set(key, layout);
+  }
+}
 /** Lords of War: +3 ataques a las armas del señor de la guerra (no vehículos). */
 export function setLordsOfWar(on: boolean) {
   lordsActive = on;
@@ -321,6 +332,7 @@ export function targetOf(g: Game, id: string, precision = false): TargetProfile 
     toughness: s.toughness,
     save: s.save,
     invuln: s.invuln,
+    fnp: s.fnp,
     woundsPerModel: s.woundsPerModel,
     models: toLeader ? 1 : hasLeader(u) ? bodyguards(u) : u.alive,
     currentWounds: toLeader ? u.leaderWounds : u.wounds,
@@ -687,7 +699,9 @@ export function updateControl(g: Game) {
     const oc: Record<Side, number> = { P: 0, E: 0 };
     for (const u of Object.values(g.units)) {
       if (!onTable(u)) continue;
-      const n = unitModels(u).filter((m) => Math.hypot(m.x - o.x, m.y - o.y) - m.r <= o.radiusInches).length;
+      const touching = unitModels(u).filter((m) => Math.hypot(m.x - o.x, m.y - o.y) - m.r <= o.radiusInches).length;
+      // una peana oval se dibuja con varios círculos pero es una sola miniatura: cuenta una vez
+      const n = battle().infos[u.id]?.ovalMm ? Math.min(1, touching) : touching;
       oc[u.side] += n * (enemyOrFriendStats(u).oc + ocBonus(g, u.id));
     }
     if (!g.cfg.stickyCultists) {

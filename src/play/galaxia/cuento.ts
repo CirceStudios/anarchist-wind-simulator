@@ -240,6 +240,8 @@ export async function sacarAcuerdos(g: GState): Promise<Acuerdos | null> {
     { charlas: lineas.slice(-60).join('\n').slice(-7000) },
     700,
   );
+  if (gstateOf() !== g || g.turn !== t) return null;
+  if (c.acuerdos?.turn === t && c.acuerdos.n >= lineas.length) return c.acuerdos;
   const raw = Array.isArray(j?.acuerdos) ? (j!.acuerdos as { t?: unknown; con?: unknown }[]) : null;
   if (!raw) return c.acuerdos?.turn === t ? c.acuerdos : null;
   const viejos = c.acuerdos?.turn === t ? c.acuerdos.items : [];
@@ -312,20 +314,23 @@ export function salaHoy(g: GState) {
 }
 /** El Rey habla a la Asamblea: la sala (narrador omnisciente) reacciona. La primera intervención de cada jornada
  *  mueve el Respeto (de −3 a +4); las siguientes solo se narran. */
-export async function hablarAsamblea(g: GState, dice: string): Promise<Intervencion> {
-  const primera = !(cuento(g).asambleas ?? []).some((x) => x.turn === g.turn);
+export async function hablarAsamblea(g: GState, dice: string, audiencia?: { event: string; answer?: string }): Promise<Intervencion> {
+  const turn = g.turn;
   const r = await askJson(
     `${L('Narras «El Cuento del Rey» (Warhammer 40.000): la Sala de Asambleas de Roca Negra, una antigua catedral imperial tomada por las comunas anarquistas del Caos. Allí se sientan los delegados de las comunas, los sindicatos (con sus exigencias), los de las forjas, los cultistas del puerto y la vieja archivera Ysolda, que recordó Roma: el pueblo le dio al Rey la voz para defenderlo, y puede quitársela. Circe y la cronista suelen estar en la sala.', 'You narrate “The King’s Tale” (Warhammer 40,000): the Assembly Hall of Black Rock, an old Imperial cathedral taken by the Chaos anarchist communes. There sit the commune delegates, the unions (with their demands), the forge crews, the harbour cultists and old Ysolda the archivist, who recalled Rome: the people gave the King their voice to defend them, and can take it back. Circe and the chronicler are often in the hall.')} ${OMNISCIENTE()}
 ${L('El Rey se dirige a la Asamblea con lo que se indica. Narra en 120 a 240 palabras cómo reacciona la sala, con voces concretas (un sindicato, Ysolda, un delegado, alguno de los ciudadanos ilustres si los hay, alguien que grita desde el fondo) que le contestan, le exigen o le aplauden según lo que tienen sobre la mesa. Si promete algo, la sala lo toma como compromiso; si esquiva sus exigencias, se nota. Sé justo: con un respeto bajo la sala es dura; con uno alto, generosa. Los diálogos, con raya (—Así —dice alguien—.), nunca con comillas ni mezclando ambas. No inventes lo que el Rey dice o piensa. Responde SOLO JSON: {"texto": "…", "respeto": n (de -3 a 4: cómo cambia el respeto de la sala tras oírle)}', 'The King addresses the Assembly with what is given. Narrate in 120 to 240 words how the hall reacts, with concrete voices (a union, Ysolda, a delegate, one of the illustrious citizens if any, someone shouting from the back) answering, demanding or applauding according to what is on the table. If he promises something, the hall takes it as a commitment; if he dodges their demands, it shows. Be fair: with low respect the hall is harsh; with high, generous. Dialogue in plain quotation marks. Do not invent what the King says or thinks. Reply ONLY JSON: {"texto": "…", "respeto": n (-3 to 4: how the hall’s respect changes after hearing him)}')}`,
-    { sala: salaHoy(g), el_rey_dice: dice.slice(0, 1200) },
+    { sala: salaHoy(g), audiencia_de_ysolda: audiencia, el_rey_dice: dice.slice(0, 1200) },
     900,
   );
   const texto =
     typeof r?.texto === 'string' && r.texto.trim()
       ? r.texto.trim()
       : L('La sala escucha en silencio. Luego, poco a poco, vuelve el murmullo: nadie sabe aún si lo que ha dicho el Rey es una promesa o una excusa.', 'The hall listens in silence. Then, little by little, the murmur returns: no one yet knows whether the King made a promise or an excuse.');
+  // la respuesta llega tarde: si la partida o la jornada ya no son las del discurso, sólo se lee; no cambia nada
+  if (gstateOf() !== g || g.turn !== turn) return { turn, dice: dice.slice(0, 1200), texto: L(`${texto}\n\n(La sala ya había pasado a otra jornada o partida: este discurso no cambia el Respeto ni la producción.)`, `${texto}\n\n(The hall had already moved to another day or campaign: this speech changes neither Respect nor production.)`), delta: 0 };
+  const primera = !(cuento(g).asambleas ?? []).some((x) => x.turn === g.turn);
   const delta = primera ? Math.max(-3, Math.min(4, Math.round(Number(r?.respeto) || 0))) : 0;
-  const gg = gstateOf() ?? g;
+  const gg = g;
   if (delta) {
     const p = pol(gg);
     p.respect = Math.max(0, Math.min(100, p.respect + delta));

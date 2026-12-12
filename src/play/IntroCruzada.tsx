@@ -1,5 +1,5 @@
 // 🎬 Intro de la Gran Cruzada: «No Throne Owns the Living» (discurso del Rey Anarquista, Suno · circe_studios) con
-// el vídeo del trono y cinco escenas en orden con el discurso. Fundidos, zoom lento (Ken Burns) y el discurso
+// seis escenas en orden con el discurso. Fundidos, zoom lento (Ken Burns) y el discurso
 // entero subtitulado con su traducción. El reloj es el del audio: si se corta o se salta, todo va con él.
 import { isTyping } from '../utils/typing';
 import { useEffect, useRef, useState } from 'react';
@@ -8,8 +8,8 @@ import * as sfx from './sfx';
 
 const BASE = `${import.meta.env.BASE_URL}intro/`;
 /** Escenas, en segundos del audio. Ajusta aquí si algún corte cae a destiempo. */
-const SCENES: { src: string; from: number; to: number; video?: boolean; zoom: [number, number]; pan: [number, number, number, number] }[] = [
-  { src: 'rey.mp4', from: 0, to: 10.4, video: true, zoom: [1, 1], pan: [0, 0, 0, 0] }, // «Listen, peoples torn from the empire…»
+const SCENES: { src: string; from: number; to: number; zoom: [number, number]; pan: [number, number, number, number] }[] = [
+  { src: 'rey.jpg', from: 0, to: 10.4, zoom: [1.01, 1.10], pan: [0, 0, 0, -1] }, // «Listen, peoples torn from the empire…»
   { src: 'trono.jpg', from: 10.4, to: 29.1, zoom: [1.02, 1.14], pan: [0, 1, 0, -2] }, // «They call you subjects…»
   { src: 'cadenas.jpg', from: 29.1, to: 56.6, zoom: [1.12, 1.02], pan: [-2, 0, 2, 0] }, // «To every world stripped of its harvest… rise»
   { src: 'barricadas.jpg', from: 56.6, to: 73.8, zoom: [1.03, 1.15], pan: [2, 1, -1, -1] }, // «Warriors of Chaos… let the people choose»
@@ -71,7 +71,6 @@ const FADE = 1.4;
 export default function IntroCruzada({ onDone }: { onDone: () => void }) {
   useLang();
   const audio = useRef<HTMLAudioElement>(null);
-  const video = useRef<HTMLVideoElement>(null);
   const [t, setT] = useState(0);
   const [blocked, setBlocked] = useState(false);
   const done = useRef(false);
@@ -85,10 +84,7 @@ export default function IntroCruzada({ onDone }: { onDone: () => void }) {
     sfx.stopMusic();
     const a = audio.current!;
     a.volume = 1;
-    void a.play().then(
-      () => void video.current?.play().catch(() => {}),
-      () => setBlocked(true),
-    );
+    void a.play().catch(() => setBlocked(true));
     let raf = 0;
     const tick = () => {
       setT(a.currentTime);
@@ -106,7 +102,7 @@ export default function IntroCruzada({ onDone }: { onDone: () => void }) {
   }, []);
   const start = () => {
     setBlocked(false);
-    void audio.current?.play().then(() => void video.current?.play().catch(() => {}));
+    void audio.current?.play().catch(() => setBlocked(true));
   };
   // opacidad de cada escena: entra y sale con fundido
   const alpha = (s: (typeof SCENES)[number]) => {
@@ -126,15 +122,13 @@ export default function IntroCruzada({ onDone }: { onDone: () => void }) {
       <audio ref={audio} src={`${BASE}no-throne.mp3`} preload="auto" />
       {SCENES.map((s) => {
         const a = alpha(s);
-        if (!a && !(s.video && t < 1)) return null;
+        if (!a) return null;
         const k = Math.max(0, Math.min(1, (t - s.from) / (s.to - s.from)));
         const z = s.zoom[0] + (s.zoom[1] - s.zoom[0]) * k;
         const x = s.pan[0] + (s.pan[2] - s.pan[0]) * k;
         const y = s.pan[1] + (s.pan[3] - s.pan[1]) * k;
         const style = { opacity: a, transform: `scale(${z}) translate(${x}%, ${y}%)` };
-        return s.video ? (
-          <video key={s.src} ref={video} src={BASE + s.src} muted playsInline preload="auto" className="absolute inset-0 h-full w-full object-cover" style={style} />
-        ) : (
+        return (
           <img key={s.src} src={BASE + s.src} alt="" className="absolute inset-0 h-full w-full object-cover" style={style} />
         );
       })}

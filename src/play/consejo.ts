@@ -13,6 +13,7 @@ export interface ConsejoMsg {
   text: string;
   turn: number;
   audiencia?: boolean; // te la pidió ella
+  intercom?: string; // audiencia del Intercom a la que pertenece el mensaje
   tono?: Tono; // Turbopepino
   secreto?: string;
   voz?: string; // con marcas de voz
@@ -20,6 +21,31 @@ export interface ConsejoMsg {
 
 const ext = (c: object) => c as { consejo?: ConsejoMsg[]; circe?: CirceMood };
 export const consejo = (c: object) => (ext(c).consejo ??= []);
+
+export function recordCirceAudience(g: GState, id: string, messages: Pick<ConsejoMsg, 'who' | 'text'>[]) {
+  const chat = consejo(g);
+  const recent = chat.slice(-messages.length);
+  if (messages.every((m, i) => recent[i]?.intercom === id && recent[i].who === m.who && recent[i].text === m.text)) return;
+  chat.push(...messages.map((m) => ({ ...m, turn: g.turn, intercom: id })));
+  ext(g).consejo = chat.slice(-30);
+  save();
+}
+
+/** Cada visita a una audiencia es un intento nuevo: el relato empieza de cero, así que lo que se contestó antes no cuenta. */
+export function resetCirceAudience(g: GState, id: string) {
+  const chat = consejo(g);
+  if (!chat.some((m) => m.intercom === id)) return;
+  ext(g).consejo = chat.filter((m) => m.intercom !== id);
+  save();
+}
+
+export function circeOrderDialogue(g: GState, id?: string): Pick<ConsejoMsg, 'who' | 'text'>[] {
+  const chat = consejo(g);
+  const last = chat.filter((m) => m.who === 'rey' && (!id || m.intercom === id)).at(-1);
+  if (!last) return [];
+  return chat.filter((m) => last.intercom ? m.intercom === last.intercom : !m.intercom && m.turn === last.turn)
+    .map(({ who, text }) => ({ who, text }));
+}
 
 /** La moral y el vínculo de Circe: suben si hablas con ella en serio del turno, de sus planes y de lo que siente; bajan con desprecio o trivialidades. Sin trato, la moral se enfría hacia 50. */
 export interface CirceMood {
@@ -86,15 +112,16 @@ export const pidePlan = (t: string) =>
   t.length > 220 ||
   /\b(plan|planes|planifica|estrategia|medidas|prop[oó]n|propone|detall|anali[zs]|corto[^.]{0,40}medio|largo plazo|paso a paso|explica|soluciones|hoja de ruta|prioridades|informe|strategy|in detail|analy[sz]e|step by step|roadmap)/i.test(t);
 
-export async function circeTalk(text: string): Promise<string> {
+export async function circeTalk(text: string, audiencia?: { id: string; event: string; answer?: string }): Promise<string> {
   const g = gstate();
   if (!g) return '';
   const chat = consejo(g);
-  chat.push({ who: 'rey', text: text.slice(0, 1500), turn: g.turn });
+  chat.push({ who: 'rey', text: text.slice(0, 1500), turn: g.turn, intercom: audiencia?.id });
   const largo = pidePlan(text);
   save();
   const mood0 = circeMood(g);
   const user = JSON.stringify({
+    audiencia_en_el_cuartel: audiencia,
     tu_moral_0_100: mood0.moral,
     vinculo_0_100: mood0.bond.depth,
     lo_que_sabes_del_rey: mood0.mem ?? [],
@@ -133,7 +160,8 @@ export async function circeTalk(text: string): Promise<string> {
     reply = '';
   }
   if (!reply) reply = L('El vox de la legión crepita… DeepSeek no me contesta, mi Rey. Inténtalo en un momento.', 'The legion vox crackles… DeepSeek is not answering me, my King. Try again in a moment.');
-  const fresh = gstate() ?? g;
+  const fresh = gstate();
+  if (fresh !== g) return '';
   if (reply) {
     const m = circeMood(fresh);
     const pen = trivialPenalty(m.bond, text, fresh.turn);
@@ -145,7 +173,7 @@ export async function circeTalk(text: string): Promise<string> {
   if (lect?.texto) void import('./alma/red').then((red) => (red.trasCharla(fresh, 'circe', lect), save()));
   ext(fresh).consejo = [
     ...consejo(fresh),
-    { who: 'circe' as const, text: reply.slice(0, largo ? 6000 : 900), turn: fresh.turn, ...extraMsg(lect) },
+    { who: 'circe' as const, text: reply.slice(0, largo ? 6000 : 900), turn: fresh.turn, intercom: audiencia?.id, ...extraMsg(lect) },
   ].slice(-30);
   save();
   return reply;

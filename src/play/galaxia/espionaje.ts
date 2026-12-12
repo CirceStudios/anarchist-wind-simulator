@@ -12,6 +12,7 @@ import { lockReason, statPct } from './tecnologia';
 import { addClue, traceBlock } from './enclave';
 import { hasTec } from './rivtec';
 import { L as Lx } from '../../i18n';
+import { completeMilestone } from './hitosCirce';
 
 type Bag = Partial<Record<GRes, number>>;
 const hasTech = (g: GState, id: string) => has(id, g);
@@ -52,7 +53,8 @@ export interface Spy {
   xp: number;
   at: string;
   path: string[];
-  mission?: { kind: MisKind; left: number };
+  travelOperation?: string;
+  mission?: { kind: MisKind; left: number; target?: Rival; operation?: string };
 }
 export interface EspState {
   center: number; // nivel del Centro de Inteligencia (0 = sin construir)
@@ -124,6 +126,7 @@ export function sendSpy(id: string, to: string): string | null {
   const path = findPath(g, s.at, to, 'discreto');
   if (!path) return Lx('No hay ruta.', 'There is no route.');
   s.path = path;
+  s.travelOperation = undefined;
   save();
   return null;
 }
@@ -158,7 +161,8 @@ export function startMission(id: string, k: MisKind): string | null {
   if (!g || !s) return Lx('Esa nave espía ya no existe.', 'That spy ship no longer exists.');
   const why = missionBlock(g, s, k);
   if (why) return why;
-  s.mission = { kind: k, left: MISSION[k].turns };
+  const target = k === 'rastro' ? undefined : targetFac(g, s.at) ?? undefined;
+  s.mission = { kind: k, left: MISSION[k].turns, target };
   save();
   return null;
 }
@@ -177,30 +181,43 @@ export function espTurn(g: GState): string[] {
     if (s.path.length) {
       const step = s.path.splice(0, SPY_HOPS);
       s.at = step[step.length - 1];
-      if (!s.path.length) note(`🕵 «${s.name}» ha llegado a ${gal.byId[s.at].name}.`);
+      if (!s.path.length) {
+        completeMilestone(g, s.travelOperation, s.at);
+        s.travelOperation = undefined;
+        note(`🕵 «${s.name}» ha llegado a ${gal.byId[s.at].name}.`);
+      }
       continue;
     }
     if (!s.mission) continue;
     if (--s.mission.left > 0) continue;
-    const k = s.mission.kind;
+    const { kind: k, operation, target } = s.mission;
     const fac = targetFac(g, s.at);
     s.mission = undefined;
     if (k === 'rastro') {
+      if (ownerOf(g, s.at) === 'anarquia' || traceBlock(g, s.at)) {
+        completeMilestone(g, operation, s.at, 'aborted');
+        note(Lx(`🕵 «${s.name}» abandona el rastro: ya no hay una pista abierta en ${gal.byId[s.at].name}.`, `🕵 «${s.name}» abandons the trail: there is no longer an open lead at ${gal.byId[s.at].name}.`));
+        continue;
+      }
       const r0 = rng((g.seed ^ Math.imul(g.turn, 6151) ^ hash(s.id + k)) >>> 0);
       if (r0() < chance(g, s, k)) {
+        completeMilestone(g, operation, s.at, 'success');
         s.xp += MISSION[k].xp;
         for (const n of addClue(g, 'espia', s.at, s.name)) note(n, true);
       } else if (r0() < 0.25) {
+        completeMilestone(g, operation, s.at, 'captured');
         e.spies = e.spies.filter((x) => x.id !== s.id);
         note(Lx(`⛓ Los piratas descubren a «${s.name}» en ${gal.byId[s.at].name} y desguazan su nave.`, `⛓ The pirates discover «${s.name}» at ${gal.byId[s.at].name} and scrap its ship.`), false);
       } else {
+        completeMilestone(g, operation, s.at, 'failed');
         s.xp += 1;
         note(Lx(`🕵 «${s.name}» no saca nada en claro de los contrabandistas de ${gal.byId[s.at].name}. Puede volver a intentarlo.`, `🕵 «${s.name}» gets nothing useful out of the smugglers at ${gal.byId[s.at].name}. It can try again.`), false);
       }
       continue;
     }
-    if (!fac) {
-      note(Lx(`🕵 «${s.name}» aborta la misión: ${gal.byId[s.at].name} ya no es de ningún rival.`, `🕵 «${s.name}» aborts the mission: ${gal.byId[s.at].name} no longer belongs to any rival.`));
+    if (!fac || (target && fac !== target) || (k === 'planes' && (!ag(g).plan[fac] || ag(g).plan[fac]?.done || ag(g).plan[fac]?.read))) {
+      completeMilestone(g, operation, s.at, 'aborted');
+      note(Lx(`🕵 «${s.name}» aborta la misión en ${gal.byId[s.at].name}: el objetivo ya no está disponible.`, `🕵 «${s.name}» aborts the mission at ${gal.byId[s.at].name}: the objective is no longer available.`));
       continue;
     }
     const r = rng((g.seed ^ Math.imul(g.turn, 6151) ^ hash(s.id + k)) >>> 0);
@@ -208,6 +225,7 @@ export function espTurn(g: GState): string[] {
     const before = rankOf(s.xp);
     const L = LEADER[fac];
     if (r() < p) {
+      completeMilestone(g, operation, s.at, 'success');
       s.xp += MISSION[k].xp;
       const lv = rankOf(s.xp);
       if (k === 'fondos') {
@@ -251,11 +269,13 @@ export function espTurn(g: GState): string[] {
     const caught = r() < 0.55 - 0.1 * before + (hasTec(g, fac, 'contraespionaje') ? 0.15 : 0);
     const rel = dip(g).rel[fac];
     if (caught) {
+      completeMilestone(g, operation, s.at, 'captured');
       e.spies = e.spies.filter((x) => x.id !== s.id);
       rel.att = Math.max(-100, rel.att - (k === 'golpe' ? 18 : k === 'sublevar' ? 12 : 7));
       note(Lx(`⛓ «${s.name}» cae en ${gal.byId[s.at].name}. ${L.name} sabe que eras tú: su actitud empeora.`, `⛓ «${s.name}» is caught at ${gal.byId[s.at].name}. ${L.name} knows it was you: their attitude worsens.`), false);
       log(g, 'sistema', Lx(`⛓ Una nave espía cae en manos de ${L.name}.`, `⛓ A spy ship falls into ${L.name}'s hands.`));
     } else {
+      completeMilestone(g, operation, s.at, 'failed');
       s.xp += 1;
       note(Lx(`🕵 «${s.name}» falla (${MISSION[k].name.toLowerCase()}) en ${gal.byId[s.at].name}, pero escapa sin que la vean.`, `🕵 «${s.name}» fails (${MISSION[k].name.toLowerCase()}) at ${gal.byId[s.at].name}, but escapes unseen.`), false);
     }

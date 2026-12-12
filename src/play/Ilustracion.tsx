@@ -9,45 +9,48 @@ import { gstate, save, type GState } from './galaxia/estado';
 
 /** Los personajes con retrato (public/retratos/<clave>.jpg) que pueden salir en una escena. */
 const CARAS: Record<string, string> = {
-  rey: 'the Anarchist King (the player)',
+  rey: 'the Anarchist King (the player), a tall wiry man in his late fifties with a weathered face, deep-set blue eyes, long tangled salt-and-pepper curls and gray stubble',
   circe: 'Circe, his daughter, Chaos siege commander',
   cogitadora: 'the Cursed Cogitator, a female commissar-machine',
   llama: 'Vhorska, Lady of the Pyre, fire-cult warlord',
-  becquer: 'the Lady of Remembrance, the chronicler',
+  'dama-recuerdo': 'the Lady of Remembrance, the chronicler',
   ysolda: 'Ysolda, the old archivist of the Assembly',
   imperio: 'Lord Governor Augustus Bombast of the Imperium',
   tau: 'the T’au Commander',
   orkos: 'the Ork Warboss',
 };
 const ilus = (g: GState) => ((g as GState & { ilus?: Record<string, string | 0> }).ilus ??= {});
-const enCurso = new Map<string, Promise<string | null>>();
+const enCurso = new WeakMap<GState, Map<string, Promise<string | null>>>();
+type Direccion = { estancia: string; caras: string[] };
 
-export async function pintarIlustracion(id: string, texto: string): Promise<string | null> {
+export async function pintarIlustracion(id: string, texto: string, direccion?: Direccion): Promise<string | null> {
   const g = gstate();
   if (!g) return null;
   const ya = ilus(g)[id];
   if (ya) return ya;
   if (ya === 0) return null; // ya falló una vez en esta partida: no insistir
-  const d = await askJson(
+  const d = direccion ? null : await askJson(
     'You turn a passage of a dark sci-fi tale (Spanish) into ONE painting. Choose its single most striking, visual moment and describe it for a painter in English, 60-110 words: place, light, who is there and what they do, mood. Characters who have a reference portrait are listed in "con_retrato": if any of them appear in that moment, return their keys (max 3, most important first) and describe them by role, not by looks. Never mention text, letters or real people. Reply ONLY JSON: {"escena": "…", "caras": ["key", …]}',
     { pasaje: texto.slice(0, 3500), con_retrato: CARAS },
     400,
   );
-  const escena = typeof d?.escena === 'string' ? d.escena.trim() : '';
+  const escena = direccion ? texto : typeof d?.escena === 'string' ? d.escena.trim() : '';
   if (escena.length < 20) return null;
-  const caras = (Array.isArray(d?.caras) ? d.caras : []).filter((c): c is string => typeof c === 'string' && c in CARAS).slice(0, 3);
+  const caras = direccion?.caras ?? (Array.isArray(d?.caras) ? d.caras : []).filter((c): c is string => typeof c === 'string' && c in CARAS).slice(0, 3);
+  const prompt = caras.includes('rey')
+    ? `${CARAS.rey}. Match his portrait, not its clothes. For chambers or breakfast he wears a loose cream linen shirt, charcoal trousers and slippers, without a cape or arms. For formal affairs he may wear a cape; his energy bow and chainsword are reserved for campaigns, duels or explicitly martial ceremony. ${escena}`
+    : escena;
   try {
     const r = await fetch('/api/imagen', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: `${id}_${Date.now().toString(36)}`.slice(0, 60), prompt: escena, tipo: 'escena', caras }),
+      body: JSON.stringify({ id: `${id}_${Date.now().toString(36)}`.slice(0, 60), prompt, tipo: 'escena', caras, estancia: direccion?.estancia }),
       signal: AbortSignal.timeout(150_000),
     });
     const j = (await r.json().catch(() => null)) as { url?: string } | null;
-    const g2 = gstate();
-    if (!g2) return null;
+    if (gstate() !== g) return null;
     if (r.status === 503) return null; // sin clave: nada que recordar
-    ilus(g2)[id] = j?.url ?? 0;
+    ilus(g)[id] = j?.url ?? 0;
     save();
     return j?.url ?? null;
   } catch {
@@ -56,18 +59,20 @@ export async function pintarIlustracion(id: string, texto: string): Promise<stri
 }
 
 /** El cuadro de un texto narrado: se pinta al verse por primera vez. `id` estable (p. ej. «noche_12»). */
-export default function Ilustracion({ id, texto, className = '' }: { id: string; texto: string; className?: string }) {
+export default function Ilustracion({ id, texto, direccion, className = '' }: { id: string; texto: string; direccion?: Direccion; className?: string }) {
   const g = gstate();
   const [url, setUrl] = useState<string | null | undefined>(() => (g ? ilus(g)[id] || undefined : undefined));
   useEffect(() => {
-    if (!texto || texto.length < 60) return;
+    if (!g || !texto || texto.length < 60) return;
     let vivo = true;
     const ya = g ? ilus(g)[id] : undefined;
     if (ya) return setUrl(ya);
     if (ya === 0) return setUrl(null);
     setUrl(undefined);
-    let p = enCurso.get(id);
-    if (!p) ((p = pintarIlustracion(id, texto).finally(() => enCurso.delete(id))), enCurso.set(id, p));
+    const cola = enCurso.get(g) ?? new Map<string, Promise<string | null>>();
+    enCurso.set(g, cola);
+    let p = cola.get(id);
+    if (!p) ((p = pintarIlustracion(id, texto, direccion).finally(() => cola.delete(id))), cola.set(id, p));
     p.then((u) => vivo && setUrl(u));
     return () => {
       vivo = false;

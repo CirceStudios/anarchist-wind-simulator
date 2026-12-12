@@ -40,6 +40,7 @@ export interface TargetProfile {
   toughness: number;
   save: number;
   invuln?: number;
+  fnp?: number; // No Hay Dolor: cada punto de daño se ignora con ese resultado o más
   woundsPerModel: number;
   models: number;
   isVehicle?: boolean;
@@ -152,6 +153,14 @@ export type RollCtx =
     }
   | { kind: 'charge'; attacker: string; defender: string; needed: number; bonus: number; why: string[]; dice: number; p: number; distance: number }
   | { kind: 'other'; label: string; unit?: string; target?: string };
+
+/** No Hay Dolor: una tirada por punto de daño; sin la regla no se tira nada. */
+function afterFnp(d: number, t: TargetProfile): number {
+  if (!t.fnp) return d;
+  let left = d;
+  for (let i = 0; i < d; i++) if (rollD6() >= t.fnp) left--;
+  return left;
+}
 
 function allocate(damagePackets: number[], t: TargetProfile, owners?: number[], tally?: WeaponTally[]): { damage: number; killed: number; current: number } {
   let killed = 0;
@@ -331,7 +340,7 @@ function resolveAttack(spec: AttackSpec): RollResult {
     tally[h.i].wounds++;
     if (crit) tally[h.i].critWounds++;
     if (devastating) {
-      const d = Math.max(1, resolveDiceExpr(h.w.damage).total - (m.damageMinus ?? 0));
+      const d = afterFnp(Math.max(1, resolveDiceExpr(h.w.damage).total - (m.damageMinus ?? 0)), t);
       devastatingPackets.push(d);
       devastatingOwners.push(h.i);
       tally[h.i].mortalPackets++;
@@ -363,7 +372,7 @@ function resolveAttack(spec: AttackSpec): RollResult {
     saveRow.dice.push({ value: r, ok: !saved, weapon: nw.i, rerolled: cmdS || undefined, first: cmdS ? r0 : undefined, note: cmdS ? 'Command Re-roll' : undefined }); // ok = bueno para nosotros
     if (saved) tally[nw.i].saved++;
     else {
-      const d = Math.max(1, resolveDiceExpr(nw.w.damage).total - (m.damageMinus ?? 0));
+      const d = afterFnp(Math.max(1, resolveDiceExpr(nw.w.damage).total - (m.damageMinus ?? 0)), t);
       packets.push(d);
       packetOwners.push(nw.i);
       tally[nw.i].unsaved++;

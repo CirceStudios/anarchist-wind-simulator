@@ -3,7 +3,8 @@
 // y lo que han pensado las IAs durante las partidas. Se pueden borrar las entradas injustas.
 import { useEffect, useState } from 'react';
 import { L } from '../i18n';
-import { archive, Axes, dominantGod, Entry, GOD_TITLE, hideEntry, Kind, loadArchive, onArchive, Player, PLAYER_NAME, Stats, wipeArchive } from './archivo';
+import { archive, archiveSync, Axes, discardLocalArchive, dominantGod, Entry, entryHidden, GOD_TITLE, hideEntry, Kind, loadArchive, onArchive, Player, PLAYER_NAME, retryArchive, setVisibility, Stats, wipeArchive } from './archivo';
+import { visibilityKey } from './archivePrefs';
 
 const GODS: { k: 'khorne' | 'tzeentch' | 'nurgle' | 'slaanesh'; name: string; color: string; sign: string }[] = [
   { k: 'khorne', name: 'Khorne', color: '#dc2626', sign: '🩸' },
@@ -111,7 +112,9 @@ export default function Expediente({ onClose }: { onClose: () => void }) {
   const db = archive();
   const pr = db.profiles[who];
   const st = db.stats[who];
-  const entries = db.entries.filter((e) => e.about === who && !e.hidden).sort((a, b) => b.conf - a.conf);
+  const entries = db.entries.filter((e) => e.about === who && !entryHidden(e)).sort((a, b) => b.conf - a.conf);
+  const hidden = db.hiddenKeys.filter((key) => key.startsWith(`${who}:`) || db.entries.some((e) => e.about === who && visibilityKey(e) === key));
+  const sync = archiveSync();
   const groups: Kind[] = ['debilidad', 'fortaleza', 'patron', 'leccion', 'contramedida'];
   const thoughts = db.thoughts.filter((t) => t.about === who).slice(-10).reverse();
   const god = pr ? dominantGod(pr) : null;
@@ -231,9 +234,34 @@ export default function Expediente({ onClose }: { onClose: () => void }) {
           </div>
         )}
 
+        {hidden.length > 0 && (
+          <details className="mt-4 text-sm">
+            <summary>{L('Entradas ocultas', 'Hidden entries')} ({hidden.length})</summary>
+            {hidden.map((key) => (
+              <div key={key} className="flex items-center justify-between gap-3 py-1">
+                <span>{db.entries.find((e) => visibilityKey(e) === key)?.text ?? key.split(':').slice(1).join(':')}</span>
+                <button className="text-amber-300 underline" onClick={() => setVisibility(key, false)}>{L('Restaurar', 'Restore')}</button>
+              </div>
+            ))}
+          </details>
+        )}
+        {sync && (
+          <div role="status" className="mt-4 text-sm text-amber-200">
+            {sync === 'conflict' ? L('Otra pestaña reinició el archivo. No se sobrescribió; esta copia sigue aquí.', 'Another tab reset the archive. It was not overwritten; this copy is still here.')
+              : sync === 'pending' ? L('Cambios pendientes de confirmar.', 'Changes awaiting confirmation.')
+                : sync === 'storage' ? L('No se pudo actualizar la copia del navegador.', 'Could not update the browser copy.')
+                  : L('El servidor no ha confirmado la sincronización.', 'The server has not confirmed synchronization.')}
+            {' '}
+            {sync === 'conflict' ? (
+              <button className="underline" onClick={() => window.confirm(L('¿Descartar los cambios locales no sincronizados?', 'Discard unsynced local changes?')) && discardLocalArchive()}>{L('Usar el archivo del servidor', 'Use server archive')}</button>
+            ) : (
+              <button className="underline" onClick={() => void retryArchive()}>{L('Reintentar', 'Retry')}</button>
+            )}
+          </div>
+        )}
         <div className="mt-5 flex items-center justify-between border-t border-white/10 pt-3 text-xs text-slate-500">
           <span>
-            {db.games.length} {L('partidas', 'matches')} · {db.decs.length} {L('jugadas', 'plays')} · {db.entries.length} {L('entradas', 'entries')} · {L('guardado en', 'saved in')} data/archivo.json
+            {db.games.length} {L('partidas', 'matches')} · {db.decs.length} {L('jugadas', 'plays')} · {db.entries.length} {L('entradas', 'entries')}
           </span>
           {confirm ? (
             <span className="flex items-center gap-2">

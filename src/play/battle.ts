@@ -77,6 +77,7 @@ export interface BattleConfig {
   stickyCultists?: boolean; // un objetivo vacío solo sigue siendo tuyo si lo «pegaron» tus Cultists (partidas antiguas: cualquiera lo conservaba)
   heavyInRuins?: boolean; // 11ª: todas las unidades pueden atravesar ruinas y quedarse dentro (partidas guardadas antiguas: no)
   crusade?: string; // Cruzada: la batalla preparada en la campaña a la que pertenece
+  crusadeSlot?: string;
   army?: string[]; // Cruzada: solo estas unidades tuyas (las demás están caídas o en otra parte)
   listaP?: Lista; // creador de ejércitos: tu ejército (o el de Circe) sale de esta lista
   listaE?: Lista; // creador de ejércitos: el del Cogitador (solo contra Space Marines)
@@ -190,6 +191,16 @@ function shortName(n: string): string {
 }
 
 let current: Battle | null = null;
+export function withBattleContext<T>(run: () => T): T {
+  const previous = current;
+  const templates = { ...FRIENDLY_TEMPLATES };
+  try { return run(); }
+  finally {
+    current = previous;
+    for (const id of Object.keys(FRIENDLY_TEMPLATES)) if (!(id in templates)) delete FRIENDLY_TEMPLATES[id];
+    Object.assign(FRIENDLY_TEMPLATES, templates);
+  }
+}
 
 export function setBattle(raw: BattleConfig): Battle {
   // configuraciones guardadas por versiones anteriores no traen todo

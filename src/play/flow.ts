@@ -1306,13 +1306,15 @@ function* fightPhase(g: Game, side: Side): Flow {
     yield* fight(id);
     if (checkWipe(g)) return;
   }
-  for (const id of engaged(other(side))) {
+  // después de las cargas se alterna, empezando por quien no tiene el turno; si uno se queda sin unidades, el otro sigue
+  const ready = (s: Side) => engaged(s).find((i) => !g.units[i].fought && g.units[i].alive > 0);
+  for (let s: Side = other(side); ; s = other(s)) {
+    const id = ready(s) ?? ready(other(s));
+    if (!id) break;
     yield* fight(id);
     if (checkWipe(g)) return;
-  }
-  for (const id of engaged(side)) {
-    yield* fight(id);
-    if (checkWipe(g)) return;
+    if (ready(s) === undefined && ready(other(s)) === undefined) break;
+    if (g.units[id].side !== s) s = other(s); // el que ha peleado en lugar de s ya ha usado su turno
   }
   // Gunship Extraction (Terminator Storm Force): al final del Combate de Circe, una cañonera recoge a sus Terminators
   if (side === 'P') {
@@ -2385,6 +2387,20 @@ const voice = () => (film() ? L('El Cogitador', 'The Cogitator') : boss());
 let intent: { unit: string; dest?: Pos; target?: string } | null = null;
 let curShot: { unit: string; group: string } | null = null; // arma de Circe que está eligiendo blanco (reparto de fuego)
 let autoGuard = 0;
+export function withFlowContext<T>(run: () => T): T {
+  const previous = { circeActing, intent, curShot, autoGuard, roles: new Map(ROLE_CACHE) };
+  circeActing = false;
+  intent = null;
+  curShot = null;
+  autoGuard = 0;
+  ROLE_CACHE.clear();
+  try { return run(); }
+  finally {
+    ({ circeActing, intent, curShot, autoGuard } = previous);
+    ROLE_CACHE.clear();
+    for (const [key, role] of previous.roles) ROLE_CACHE.set(key, role);
+  }
+}
 
 /** El punto legal (según el modo) más cercano a `want`. */
 function spotNear(g: Game, id: string, max: number, mode: MoveMode, want: Pos): Pos | null {
@@ -3026,6 +3042,8 @@ function* enemyCharges(g: Game, brain: boolean): Generator<Step, void, Answer> {
 
 // ───────────── misiones: mando, final de turno y de ronda ─────────────
 
+/** Quien juega segundo cada ronda (el defensor); el que ataca va primero. */
+const secondSide = (g: Game): Side => ((g.attacker ?? 'E') === 'P' ? 'E' : 'P');
 const sideName = (s: Side) => (s === 'P' ? L('Tú', 'You') : L('El rival', 'Enemy'));
 
 function* commandMissions(g: Game, side: Side): Flow {
@@ -3043,7 +3061,7 @@ function* commandMissions(g: Game, side: Side): Flow {
     };
   }
   // quien va segundo puntúa la primaria de la ronda 5 al final de su turno
-  if (side === 'E' && g.round === ROUNDS) return;
+  if (side === secondSide(g) && g.round === ROUNDS) return;
   const prim = Mi.scorePrimaryCommand(g, side);
   if (prim.length) {
     yield {
@@ -3079,9 +3097,9 @@ function* endOfTurn(g: Game, side: Side): Flow {
   const lines: string[] = [];
   lines.push(...Mi.completeActions(g, side));
   lines.push(...Mi.scorePrimaryEndTurn(g, side));
-  if (side === 'E' && g.round === ROUNDS) {
-    const p = Mi.scorePrimaryCommand(g, 'E');
-    if (p.length) lines.push(L(`Primaria final del rival: ${p.join(' · ')}`, `Enemy final Primary: ${p.join(' · ')}`));
+  if (side === secondSide(g) && g.round === ROUNDS) {
+    const p = Mi.scorePrimaryCommand(g, side);
+    if (p.length) lines.push(side === 'E' ? L(`Primaria final del rival: ${p.join(' · ')}`, `Enemy final Primary: ${p.join(' · ')}`) : L(`Tu primaria final: ${p.join(' · ')}`, `Your final Primary: ${p.join(' · ')}`));
   }
   for (const r of Mi.scoreSecondaries(g, side)) lines.push(`${sideName(r.side)}: ${r.name} +${r.vp} (${r.why})`);
   const ch = Mi.scoreChallenger(g, side);

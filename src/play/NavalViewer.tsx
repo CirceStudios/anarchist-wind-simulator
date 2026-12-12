@@ -25,10 +25,18 @@ const PLANET_STAND_IN: Record<string, string> = { helado: 'oceanico', agricola: 
 
 /** Cómo se libra un asalto en plena batalla: en el tablero (tú eliges unidades y modo) o lo libra Circe al instante. */
 export type AsaltoHow = 'tablero' | 'circe';
-export default function NavalViewer({ rec, onClose, from, onAsalto }: { rec: NavalRecord; onClose: () => void; from?: number; onAsalto?: (how: AsaltoHow, salto: boolean) => void }) {
+interface NavalViewerProps {
+  rec: NavalRecord;
+  onClose: () => void;
+  from?: number;
+  onAsalto?: (how: AsaltoHow, salto: boolean) => void;
+  onDecline?: () => void;
+}
+
+export default function NavalViewer({ rec, onClose, from, onAsalto, onDecline }: NavalViewerProps) {
   useLang();
   if (rec.v !== 3) return <OldBattle rec={rec} onClose={onClose} />;
-  return <Radar rec={rec} onClose={onClose} from={from} onAsalto={onAsalto} />;
+  return <Radar rec={rec} onClose={onClose} from={from} onAsalto={onAsalto} onDecline={onDecline} />;
 }
 
 /** Las batallas libradas con el motor anterior no se pueden volver a ver: queda su parte. */
@@ -51,7 +59,7 @@ function OldBattle({ rec, onClose }: { rec: NavalRecord; onClose: () => void }) 
   );
 }
 
-function Radar({ rec, onClose, from, onAsalto }: { rec: NavalRecord; onClose: () => void; from?: number; onAsalto?: (how: AsaltoHow, salto: boolean) => void }) {
+function Radar({ rec, onClose, from, onAsalto, onDecline }: NavalViewerProps) {
   // con un asalto pendiente, la batalla se reproduce hasta la masa crítica y espera la orden
   const sim = useMemo(() => simulate(rec, true, { pause: !!rec.pausa }), [rec]);
   const end = sim.frames[sim.frames.length - 1].t;
@@ -495,7 +503,7 @@ function Radar({ rec, onClose, from, onAsalto }: { rec: NavalRecord; onClose: ()
                     🌀 {L('Si se gana, saltar al hiperespacio con ella (no vuelve)', 'If won, jump to warp with her (she won’t return)')}
                   </label>
                 )}
-                {onAsalto ? (
+                {onAsalto && (
                   <div className="mt-2 flex flex-wrap justify-center gap-2">
                     <button onClick={() => onAsalto('tablero', salto)} className="rounded border border-red-500/70 bg-red-900/60 px-3 py-1 font-bold text-red-50 hover:bg-red-800/70">
                       ⚔ {L('Librar el asalto en el tablero', 'Fight the assault on the board')}
@@ -504,9 +512,9 @@ function Radar({ rec, onClose, from, onAsalto }: { rec: NavalRecord; onClose: ()
                       🜏 {L('Que lo resuelva Circe', 'Let Circe resolve it')}
                     </button>
                   </div>
-                ) : (
-                  <div className="mt-1 text-[11px] text-slate-400">{L('Exhibición: aquí no hay tablero.', 'Exhibition: no board here.')}</div>
                 )}
+                {onDecline && <button className="mt-2 text-xs text-amber-200 underline" onClick={onDecline}>{L('Continuar el combate naval sin asaltar el puente', 'Continue the naval battle without storming the bridge')}</button>}
+                {!onAsalto && !onDecline && <div className="mt-1 text-[11px] text-slate-400">{L('Aquí no se puede decidir el asalto.', 'The assault cannot be decided here.')}</div>}
               </div>
             )}
             {done && !sim.pausa && (

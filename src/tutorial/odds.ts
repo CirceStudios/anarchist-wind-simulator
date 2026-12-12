@@ -188,12 +188,24 @@ function weaponModel(w: WeaponProfile, t: TargetProfile, m: AttackMods): WeaponM
 
   const dmg0 = diceDist(w.damage);
   // Tactical Dreadnought Fortitude: −1 al daño (mínimo 1)
-  const dmg: Dist = m.damageMinus ? dmg0.reduce<Dist>((acc, p, d) => {
+  const dmgBase: Dist = m.damageMinus ? dmg0.reduce<Dist>((acc, p, d) => {
     if (!p) return acc;
     const nd = Math.max(1, d - m.damageMinus!);
     acc[nd] = (acc[nd] ?? 0) + p;
     return acc;
   }, new Array(dmg0.length).fill(0)) : dmg0;
+  // No Hay Dolor: cada punto de daño se pasa con probabilidad (fnp-1)/6; con 0 puntos ya no hay nada que aplicar
+  const pass = t.fnp ? (t.fnp - 1) / 6 : 1;
+  const dmg: Dist = t.fnp
+    ? dmgBase.reduce<Dist>((acc, p, d) => {
+        let c = 1;
+        for (let x = 0; x <= d; x++) {
+          acc[x] += p * c * pass ** x * (1 - pass) ** (d - x);
+          c = (c * (d - x)) / (x + 1);
+        }
+        return acc;
+      }, new Array(dmgBase.length).fill(0))
+    : dmgBase;
   const attacks = mean(attacksDist);
   const hitsPerAttack = nonCrit + pCritHit * (sustained ? 2 : 1);
   const expU = [...joint].reduce((s, [k, p]) => s + Math.floor(k / K) * p, 0);
@@ -272,12 +284,12 @@ export function attackOdds(weapons: WeaponProfile[], t: TargetProfile, mods: Att
           put(next, s, p);
           continue;
         }
-        for (let d = 1; d < wm.dmg.length; d++) {
+        for (let d = 0; d < wm.dmg.length; d++) {
           const pd = wm.dmg[d];
           if (pd < EPS) continue;
           let c = s.c - Math.min(s.c, d);
           let k = s.k;
-          if (c <= 0) {
+          if (c <= 0 && d > 0) {
             k++;
             c = W;
           }

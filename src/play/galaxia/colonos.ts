@@ -5,10 +5,20 @@ import { nearInfluence } from './influencia';
 import { L } from '../../i18n';
 import { galaxy, gstate, ownerOf, save, type GState } from './estado';
 import { colonize, colonizeBlock, colonyOpen, habitable, isSurveyed, outpostUpgrade } from './economia';
-import { etaTurns, fl, pathFor, shipBlock, shipTurns, orderShip, type Fleet } from './flotas';
+import { etaTurns, fl, pathFor, shipBlock, shipTurns, orderShip, yardWait, type Fleet } from './flotas';
+import { completeMilestone } from './hitosCirce';
 import type { Body } from './gen';
 
-const other = (l: { a: string; b: string }, id: string) => (l.a === id ? l.b : l.a);
+export function colonyTravel(g: GState, from: string, to: string): number | null {
+  if (from === to) return 0;
+  const ship: Fleet = { id: '_', name: '', ships: { colonia: 1 }, at: from, path: [], prog: 0, mode: 'discreto', cargo: {}, troops: 0 };
+  const path = pathFor(g, ship, to);
+  const eta = path && etaTurns(g, ship, path);
+  return eta !== null && Number.isFinite(eta) ? eta : null;
+}
+
+// La nave recién botada puede moverse en el mismo cierre de jornada.
+export const colonyArrival = (build: number, travel: number) => build + Math.max(0, travel - 1);
 
 /** Ya hay colonos pedidos o en camino hacia ese sistema. */
 export function colonyPending(g: GState, sys: string): boolean {
@@ -16,39 +26,21 @@ export function colonyPending(g: GState, sys: string): boolean {
   return Object.values(s.yards).some((y) => y.queue.some((b) => b.dest?.sys === sys)) || s.fleets.some((f) => f.colon?.sys === sys);
 }
 
-/** Turnos que esperará un encargo nuevo en la cola de ese astillero antes de entrar en grada (estimación). */
-function queueWait(g: GState, yard: string): number {
-  const y = fl(g).yards[yard];
-  if (!y || y.queue.length < y.lvl) return 0;
-  const lefts = y.queue.map((b) => Math.max(0, b.left)).sort((a, b) => a - b);
-  // cada grada se libera al terminar su nave; el encargo nuevo coge la primera que quede libre tras los que van antes
-  const slots = Array.from({ length: y.lvl }, () => 0);
-  for (const l of lefts) {
-    slots.sort((a, b) => a - b);
-    slots[0] += l;
-  }
-  return Math.min(...slots);
-}
-
 /** Planes posibles: cada astillero tuyo con su tiempo total (grada + viaje) hasta el planeta. */
 export function colonyPlans(g: GState, sys: string): { yard: string; build: number; travel: number; total: number; why: string | null }[] {
   const out = [];
   for (const yard of Object.keys(fl(g).yards)) {
     if (ownerOf(g, yard) !== 'anarquia') continue;
-    const probe = { id: '_', name: '', ships: { colonia: 1 }, at: yard, path: [], prog: 0, mode: 'discreto', cargo: {}, troops: 0 } as unknown as Fleet;
-    const path = yard === sys ? [] : pathFor(g, probe, sys);
-    if (!path) continue;
-    const travel = etaTurns(g, probe, path);
-    if (!isFinite(travel)) continue;
-    const build = queueWait(g, yard) + shipTurns('colonia', g, yard);
-    out.push({ yard, build, travel, total: build + travel, why: shipBlock(g, yard, 'colonia') });
+    const travel = colonyTravel(g, yard, sys);
+    if (travel === null) continue;
+    const build = yardWait(g, yard) + shipTurns('colonia', g, yard);
+    out.push({ yard, build, travel, total: colonyArrival(build, travel), why: shipBlock(g, yard, 'colonia') });
   }
   return out.sort((a, b) => a.total - b.total);
 }
 
 /** Por qué no se puede pedir una colonia a este planeta (null: se puede). */
 export function requestBlock(g: GState, sys: string, b: Body): string | null {
-  const gal = galaxy(g);
   if (b.kind !== 'planeta' || !habitable(b)) return L('Solo en mundos habitables.', 'Only on habitable worlds.');
   if (!colonyOpen(g, sys)) return L('Solo en sistemas sin dueño o en puestos de avanzada tuyos sin colonia.', 'Only in unclaimed systems or your outposts without a colony.');
   if (!isSurveyed(g, sys)) return L('Sondéalo antes con una sonda o una nave científica.', 'Survey it first with a probe or science ship.');
@@ -58,6 +50,12 @@ export function requestBlock(g: GState, sys: string, b: Body): string | null {
   if (!plans.length) return L('Ningún astillero tuyo tiene ruta hasta aquí.', 'None of your shipyards has a route here.');
   if (plans.every((p) => p.why)) return plans[0].why;
   return null;
+}
+
+export function settlementBlock(g: GState, f: Fleet, c: NonNullable<Fleet['colon']>): string | null {
+  const body = galaxy(g).byId[c.sys]?.bodies.find((x) => x.id === c.body);
+  if (!body || !habitable(body)) return L('El mundo de destino ya no es habitable.', 'The destination world is no longer habitable.');
+  return colonizeBlock(g, c.sys, f.id);
 }
 
 /** Encarga la nave colonia en el astillero que antes llegue. Devuelve el aviso (con los turnos) o el motivo del rechazo. */
@@ -78,8 +76,8 @@ export function requestColony(sys: string, bodyId: string): { ok: boolean; text:
   return {
     ok: true,
     text: L(
-      `🌱 Nave colonia encargada en ${gal.byId[best.yard].name} para ${b.name}: ${best.build} turno${best.build > 1 ? 's' : ''} en grada + ${best.travel} de viaje. Colonia en unos ${best.total} turnos (si hay mano de obra y suministros al llegar).`,
-      `🌱 Colony ship ordered at ${gal.byId[best.yard].name} for ${b.name}: ${best.build} turn${best.build > 1 ? 's' : ''} building + ${best.travel} travelling. Colony in about ${best.total} turns.`,
+      `🌱 Nave colonia encargada en ${gal.byId[best.yard].name} para ${b.name}. Cola y construcción: ${best.build} t; trayecto: ${best.travel} t. Llegada estimada en ${best.total} t; la fundación se comprueba al llegar.`,
+      `🌱 Colony ship ordered at ${gal.byId[best.yard].name} for ${b.name}. Queue and construction: ${best.build} turns; travel: ${best.travel} turns. Estimated arrival in ${best.total} turns; founding is checked on arrival.`,
     ),
   };
 }
@@ -97,6 +95,7 @@ export function colonosTurn(g: GState): string[] {
     }
     const body = gal.byId[c.sys]?.bodies.find((x) => x.id === c.body);
     if (!colonyOpen(g, c.sys)) {
+      completeMilestone(g, c.operation, c.sys, 'aborted');
       f.colon = undefined;
       f.wait = undefined;
       notes.push(L(`🌱 ${gal.byId[c.sys].name} ya tiene dueño: los colonos de ${f.name} esperan tus órdenes.`, `🌱 ${gal.byId[c.sys].name} is already claimed: ${f.name}'s settlers await orders.`));
@@ -107,7 +106,7 @@ export function colonosTurn(g: GState): string[] {
       if (!f.path.length) f.path = pathFor(g, f, c.sys) ?? [];
       continue;
     }
-    const why = colonizeBlock(g, c.sys);
+    const why = settlementBlock(g, f, c) ?? colonize(c.sys, c.body, f.id);
     if (why) {
       if (f.wait !== why) notes.push(L(`🌱 Los colonos de ${f.name} esperan en ${body?.name ?? c.sys}: ${why}`, `🌱 ${f.name}'s settlers wait at ${body?.name ?? c.sys}: ${why}`));
       f.wait = why;
@@ -115,7 +114,7 @@ export function colonosTurn(g: GState): string[] {
     }
     f.colon = undefined;
     f.wait = undefined;
-    colonize(c.sys, c.body);
+    completeMilestone(g, c.operation, c.sys);
     notes.push(L(`⚑ Los colonos desembarcan en ${body?.name ?? c.sys}: ${gal.byId[c.sys].name} es ahora un sistema libre.`, `⚑ The settlers land on ${body?.name ?? c.sys}: ${gal.byId[c.sys].name} is now a free system.`));
   }
   return notes;

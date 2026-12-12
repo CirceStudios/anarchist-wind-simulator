@@ -9,6 +9,8 @@ import { getLang, L } from '../../i18n';
 import { afterNaval, fleetTpl, podsOf, sumBags, tplById, tplCost, xenoEdge } from './taller';
 import { civilMult } from './politica';
 import { isSite, lg, pirateToll, supplyWant } from './logistica';
+import { reportConvoyDelivery, reportConvoyRaid } from './intercom';
+import { completeMilestone } from './hitosCirce';
 import { gu, legionReserve } from './guerra';
 import { ECO, fmt, x100 } from './escala';
 import { other, rng, type Fac, type Lane } from './gen';
@@ -305,6 +307,12 @@ export const TROOP_LABOR = 2 * ECO;
 /** Naves en cola que admite un astillero (en grada trabaja una por nivel). */
 export const yardQueueMax = (lvl: number) => lvl * 3;
 
+interface ColonyDestination {
+  sys: string;
+  body: string;
+  operation?: string;
+}
+
 export interface Fleet {
   id: string;
   name: string;
@@ -313,7 +321,7 @@ export interface Fleet {
   path: string[]; // sistemas que faltan por recorrer
   prog: number; // distancia recorrida en la ruta hacia path[0]
   mode: 'rapido' | 'discreto';
-  convoy?: { a: string; b: string; c?: string; ally?: import('./comercio').Ally; deal?: import('./comercio').Deal }; // con ally: convoy de comercio con un aliado (comercio.ts)
+  convoy?: { a: string; b: string; c?: string; ally?: import('./comercio').Ally; deal?: import('./comercio').Deal; operation?: string }; // con ally: convoy de comercio con un aliado (comercio.ts)
   cargo: Bag;
   sup?: Bag; // suministros que lleva al mundo aislado (vuelta del convoy)
   legion?: string; // legión embarcada (ocupa parte de las escuadras)
@@ -322,7 +330,7 @@ export interface Fleet {
   troops: number;
   wait?: string; // por qué está parada
   mv?: { t: number; b: number }; // movimiento que le queda en el turno t (si ya se desplazó al momento)
-  colon?: { sys: string; body: string }; // 🌱 colonos en camino: fundan la colonia al llegar (colonos.ts)
+  colon?: ColonyDestination; // 🌱 colonos en camino: fundan la colonia al llegar (colonos.ts)
   xp?: number; // experiencia de las tripulaciones: rango y legendariedad
   mods?: Partial<Record<ModKind, number>>; // módulos instalados (para toda la flota)
   pir?: PirMod[]; // mejoras compradas en el enclave pirata (enclave.ts)
@@ -374,7 +382,8 @@ const isPirate = (p: Patrol) => p.fac === 'piratas' || p.fac === 'libre';
 interface Build {
   cls: ShipCls;
   left: number;
-  dest?: { sys: string; body: string }; // 🌱 nave colonia pedida desde un planeta (colonos.ts): zarpa sola hacia él
+  operation?: string;
+  dest?: ColonyDestination; // 🌱 nave colonia pedida desde un planeta (colonos.ts): zarpa sola hacia él
   tpl?: string; // plantilla del taller naval
 }
 /** Una nave enemiga tomada al abordaje en una batalla naval. «abordada»: tus escuadras luchan dentro (se puede
@@ -547,6 +556,7 @@ export function findPath(g: GState, from: string, to: string, mode: Fleet['mode'
 
 /** La ruta de una flota: las civiles buscan primero caminos que su escolta cubra. */
 export const pathFor = (g: GState, f: Fleet, to: string) => (cargoCap(f) ? findPath(g, f.at, to, f.mode, armada(f)) : null) ?? findPath(g, f.at, to, f.mode);
+export const convoyLaneBlocked = (f: Fleet, l: Lane) => cargoCap(f) > 0 && l.danger > Math.max(SAFE_DANGER, armada(f));
 
 // ───────── astilleros y construcción ─────────
 export function yardSite(g: GState, sys: string): string | null {
@@ -616,6 +626,19 @@ export const shipCost = (cls: ShipCls, g: GState | null = null, sys?: string): B
 };
 /** Turnos en grada (más en un astillero pequeño). */
 export const shipTurns = (cls: ShipCls, g: GState | null = null, sys?: string) => Math.ceil(SHIPS[cls].turns * yardFactor(g, sys, cls).turns);
+export function yardSchedule(g: GState, sys: string) {
+  const y = fl(g).yards[sys];
+  if (!y?.lvl) return { jobs: [], next: 0 };
+  const slots = Array<number>(y.lvl).fill(0);
+  const jobs = y.queue.map((b) => {
+    slots.sort((a, b) => a - b);
+    const wait = slots[0];
+    slots[0] = wait + Math.max(1, b.left);
+    return { wait, finish: slots[0] };
+  });
+  return { jobs, next: Math.min(...slots) };
+}
+export const yardWait = (g: GState, sys: string) => yardSchedule(g, sys).next;
 /** Cambia el orden de la cola del astillero (las primeras ocupan las gradas). */
 export function moveYard(sys: string, i: number, dir: -1 | 1): void {
   const g = gstate();
@@ -773,6 +796,8 @@ export function laneCost(g: GState, f: Fleet, l: Lane): number {
   return friendlyLane(g, l) ? base / friendlyHops(g) : base;
 }
 const EPS = 1e-6;
+/** Pronóstico de llegada de una flota ya existente: descuenta el movimiento gastado hoy, igual que el mapa y endTurn. */
+export const etaFrom = (g: GState, f: Fleet, path: string[] = f.path) => etaTurns(g, f, path, moveLeft(g, f));
 /** Turnos que tardará la flota en recorrer su ruta (o `path`), con el mismo avance que endTurn. */
 export function etaTurns(g: GState, f: Fleet, path: string[] = f.path, first = 1): number {
   if (!path.length) return 0;
@@ -831,14 +856,20 @@ export function toggleVelo(id: string): string | null {
   return null;
 }
 /** 🚚 Convoy doble (Bodegas Reforzadas, Flota I): una tercera parada; la ruta pasa a ser circular a → b → c → a. */
+export function convoyStopBlock(g: GState, f: Fleet, c: string): string | null {
+  if (!f.convoy || f.convoy.ally) return L('Primero dale una ruta de convoy entre dos sectores tuyos.', 'First give it a convoy route between two of your sectors.');
+  if (!unlocked(g, 'nuevo:convoy_doble')) return lockReason(g, 'nuevo:convoy_doble');
+  if (ownerOf(g, c) !== 'anarquia' && !isSite(g, c)) return L('La tercera parada tiene que ser un sector tuyo, una atalaya o un puesto.', 'The third stop must be one of your sectors, a watchtower, or an outpost.');
+  if (c === f.convoy.a || c === f.convoy.b) return L('Elige un sector distinto de los dos de la ruta.', 'Pick a sector other than the two on the route.');
+  return null;
+}
 export function addConvoyStop(id: string, c: string): string | null {
   const g = gstate();
   if (!g) return L('No hay cruzada.', 'No active crusade.');
   const f = fleetById(g, id);
-  if (!f?.convoy || f.convoy.ally) return L('Primero dale una ruta de convoy entre dos sectores tuyos.', 'First give it a convoy route between two of your sectors.');
-  if (!unlocked(g, 'nuevo:convoy_doble')) return lockReason(g, 'nuevo:convoy_doble');
-  if (ownerOf(g, c) !== 'anarquia' && !isSite(g, c)) return L('La tercera parada tiene que ser un sector tuyo, una atalaya o un puesto.', 'The third stop must be one of your sectors, a watchtower, or an outpost.');
-  if (c === f.convoy.a || c === f.convoy.b) return L('Elige un sector distinto de los dos de la ruta.', 'Pick a sector other than the two on the route.');
+  if (!f?.convoy) return L('Primero dale una ruta de convoy entre dos sectores tuyos.', 'First give it a convoy route between two of your sectors.');
+  const why = convoyStopBlock(g, f, c);
+  if (why) return why;
   f.convoy.c = c;
   save();
   return null;
@@ -861,12 +892,8 @@ export function stopFleet(id: string) {
   f.colon = undefined;
   save();
 }
-export function mergeFleets(into: string, from: string): string | null {
-  const g = gstate();
-  if (!g) return L('No hay cruzada.', 'No active crusade.');
-  const a = fleetById(g, into);
-  const b = fleetById(g, from);
-  if (!a || !b || a.at !== b.at || a.prog || b.prog) return L('Tienen que estar en el mismo sistema.', 'They must be stationed in the same system.');
+export function mergeBlock(a: Fleet, b: Fleet): string | null {
+  if (a.at !== b.at || a.prog || b.prog) return L('Tienen que estar en el mismo sistema.', 'They must be stationed in the same system.');
   if (a === b) return L('Es la misma flota.', 'That is the same fleet.');
   if (a.legion && b.legion) return L('Las dos llevan una legión: desembarca una antes de unirlas.', 'Both carry a legion: disembark one before merging.');
   if ((a.merc ?? 0) !== (b.merc ?? 0)) return L('Los mercenarios piratas navegan aparte: no se mezclan con tus tripulaciones.', 'Pirate mercenaries sail apart: they do not mix with your crews.');
@@ -876,6 +903,16 @@ export function mergeFleets(into: string, from: string): string | null {
         `Sus ${SHIPS[c].name.toLowerCase()} llevan plantillas distintas: reacondiciónalas igual en un astillero antes.`,
         `Their ${SHIPS[c].name.toLowerCase()} use different templates: refit them identically at a shipyard first.`,
       );
+  return null;
+}
+export function mergeFleets(into: string, from: string): string | null {
+  const g = gstate();
+  if (!g) return L('No hay cruzada.', 'No active crusade.');
+  const a = fleetById(g, into);
+  const b = fleetById(g, from);
+  if (!a || !b) return L('Tienen que estar en el mismo sistema.', 'They must be stationed in the same system.');
+  const why = mergeBlock(a, b);
+  if (why) return why;
   const [na, nb] = [shipCount(a), shipCount(b)];
   // cascos: media ponderada; plantillas y legión pasan a la flota que queda
   if ((a.hull ?? 100) < 100 || (b.hull ?? 100) < 100) a.hull = Math.round(((a.hull ?? 100) * na + (b.hull ?? 100) * nb) / Math.max(1, na + nb));
@@ -1147,6 +1184,7 @@ export function launchReady(g: GState, sys: string, notes: string[]) {
   for (const b of y.queue.filter((x) => x.left <= 0)) {
     // cada nave botada sale sola, como flota propia: tú decides después a qué flota se une (Formar flota / unir)
     const nf = newFleet(g, sys, { [b.cls]: 1 });
+    completeMilestone(g, b.operation);
     if (b.tpl) nf.tpl = { [b.cls]: b.tpl };
     if (b.dest) {
       // 🌱 la nave colonia pedida desde un planeta zarpa sola hacia él
@@ -1175,7 +1213,7 @@ export function launchReady(g: GState, sys: string, notes: string[]) {
   y.queue = y.queue.filter((x) => x.left > 0);
 }
 /** Avanza la flota por su ruta gastando hasta `budget` turnos de movimiento (rutas, peajes piratas, peligros, alarma). */
-function advance(g: GState, f: Fleet, budget: number, _r: () => number, notes: string[], arrived?: () => void): { left: number; alarm: number } {
+function advance(g: GState, f: Fleet, budget: number, _r: () => number, notes: string[], arrived?: () => void, onRaid?: (site: string, percent: number) => void): { left: number; alarm: number } {
   const gal = galaxy(g);
   let alarm = 0;
   while (budget > EPS && f.path.length) {
@@ -1185,7 +1223,7 @@ function advance(g: GState, f: Fleet, budget: number, _r: () => number, notes: s
       break;
     }
     // los convoyes zarpan solos por rutas tranquilas (Amenaza 3 o menos, con algo de riesgo); por las peligrosas, solo con escolta
-    if (!f.prog && f.convoy && cargoCap(f) > 0 && l.danger > Math.max(SAFE_DANGER, armada(f))) {
+    if (!f.prog && f.convoy && convoyLaneBlocked(f, l)) {
       f.wait = L(
         `Amenaza ${l.danger} en la ruta a ${gal.byId[f.path[0]].name} y solo ${armada(f)} de Armada: los cargueros no zarpan sin escolta. Únele naves de combate.`,
         `Threat ${l.danger} on the lane to ${gal.byId[f.path[0]].name} with only ${armada(f)} Fleet Power: freighters won't sail unescorted. Merge combat ships in.`,
@@ -1203,7 +1241,10 @@ function advance(g: GState, f: Fleet, budget: number, _r: () => number, notes: s
     f.prog = 0;
     f.at = f.path.shift()!;
     const toll = pirateToll(g, f, f.at);
-    if (toll) notes.push(toll);
+    if (toll) {
+      notes.push(toll.note);
+      onRaid?.(f.at, toll.percent);
+    }
     // 🤫 convoyes sin alarma (Hipervías Mayores) y 👻 la flota invisible (El Velo del Rey) no suben la Amenaza
     const silent = (f.convoy && unlocked(g, 'nuevo:convoy_sin_alarma')) || (f.velo && unlocked(g, 'nuevo:flota_invisible'));
     if (!silent) alarm += Math.max(0, l.alarm - alarmCut() - laneEase(l.kind, g)) * Math.ceil(shipCount(f) / 3);
@@ -1217,8 +1258,6 @@ export function fleetsTurn(g: GState): string[] {
   const s = fl(g);
   const gal = galaxy(g);
   const net = network(g);
-  // asaltos navales que se quedaron sin librar: se deciden al instante antes de nada
-  for (const r_ of (s.naval ?? []).filter((x) => x.pausa)) notes.push(...resumeNaval(g, r_.id));
   // botín sin decidir: si la flota ya no existe o pasan 3 turnos, la tripulación de presa lo desguaza
   for (const c of [...(s.botin ?? [])])
     if (!s.fleets.some((x) => x.id === c.fid) || g.turn - c.turn >= 3) {
@@ -1236,6 +1275,8 @@ export function fleetsTurn(g: GState): string[] {
   for (const f of s.fleets) {
     const r = turnRng(g, f.id);
     // convoy: carga, descarga y nuevo destino
+    let held = false;
+    const stopOk = (sys: string) => ownerOf(g, sys) === 'anarquia' || isSite(g, sys);
     const convoyStep = () => {
       if (!f.convoy || f.path.length) return;
       if (f.convoy.ally) return allyConvoyStep(g, f, notes);
@@ -1248,7 +1289,15 @@ export function fleetsTurn(g: GState): string[] {
         return;
       }
       const here = stops[i];
-      const there = stops[(i + 1) % stops.length];
+      // una parada que ya no es tuya no recibe ni entrega nada: la carga se conserva y se pasa a la siguiente válida
+      const there = stops.map((_, n) => stops[(i + 1 + n) % stops.length]).find((s) => s !== here && stopOk(s));
+      if (!stopOk(here) || !there) {
+        held = true;
+        const why = L(`Parada perdida: ${gal.byId[!stopOk(here) ? here : stops.find((s) => !stopOk(s)) ?? here].name}.`, `Stop lost: ${gal.byId[!stopOk(here) ? here : stops.find((s) => !stopOk(s)) ?? here].name}.`);
+        if (f.wait !== why) notes.push(L(`📦 El convoy ${f.name} se detiene: ${why} Conserva su carga hasta que se reasigne la ruta.`, `📦 Convoy ${f.name} halts: ${why} It keeps its cargo until the route is reassigned.`));
+        f.wait = why;
+        return;
+      }
       // descarga en el almacén de este extremo (lo que no cabe, se pierde)
       const got: Bag = {};
       let lost = 0;
@@ -1260,6 +1309,10 @@ export function fleetsTurn(g: GState): string[] {
         }
       f.cargo = {};
       f.sup = {};
+      if (Object.values(got).reduce((sum, amount) => sum + amount, 0) > lost) {
+        reportConvoyDelivery(g, f.id, here);
+        completeMilestone(g, f.convoy.operation, here);
+      }
       if (Object.values(got).some((v) => v))
         notes.push(
           L(
@@ -1298,9 +1351,11 @@ export function fleetsTurn(g: GState): string[] {
       f.path = pathFor(g, f, there) ?? [];
     };
     convoyStep();
-    if (!(f.convoy?.ally && !f.convoy.deal?.ok)) f.wait = undefined; // el convoy aliado sin trato sigue esperando
+    if (!held && !(f.convoy?.ally && !f.convoy.deal?.ok)) f.wait = undefined; // el convoy aliado sin trato sigue esperando
     // lo que le quede del turno (si ya se desplazó al momento, solo el resto)
-    alarm += advance(g, f, moveLeft(g, f), r, notes, convoyStep).alarm;
+    alarm += advance(g, f, moveLeft(g, f), r, notes, convoyStep, (site, percent) => {
+      if (f.convoy && !f.convoy.ally) reportConvoyRaid(g, f.id, f.name, site, f.path.at(-1) ?? site, percent);
+    }).alarm;
     f.mv = undefined;
   }
   // sistemas aislados sin convoy que los atienda (aviso cada 10 turnos)
@@ -1460,18 +1515,17 @@ const pauseNote = (rec: NavalRecord) =>
   );
 /** Reanuda una batalla naval pausada con el resultado del asalto (sin resultado: se decide al instante). Si llega otra
  *  masa crítica, se vuelve a pausar; si no, se cierra y se aplica. */
-export function resumeNaval(g: GState, id: string, r?: 'P' | 'E' | 'salto'): string[] {
+export function resumeNaval(g: GState, id: string, r: NonNullable<NavalRecord['asaltos']>[number]['r']): string[] {
   const s = fl(g);
   const rec = s.naval?.find((x) => x.id === id);
   if (!rec?.pausa) return [];
-  if (r) rec.asaltos = [...(rec.asaltos ?? []), { e: rec.pausa.e, r }];
+  rec.asaltos = [...(rec.asaltos ?? []), { e: rec.pausa.e, r }];
   rec.resumeAt = rec.pausa.t;
   delete rec.pausa;
   const f = rec.ours.fid ? fleetById(g, rec.ours.fid) : undefined;
-  const sim = simulate(rec, false, { pause: !!r && !!f });
+  const sim = simulate(rec, false, { pause: true });
   if (sim.pausa) {
     rec.pausa = sim.pausa;
-    save();
     return [pauseNote(rec)];
   }
   if (!f) {
@@ -1552,12 +1606,18 @@ function navalBattle(g: GState, f: Fleet, name: string, fac: EnemyFac, str: numb
   if (sim.pausa) {
     // tus escuadras han reunido la masa crítica dentro de una nave: la batalla espera a que se libre el asalto
     rec.pausa = sim.pausa;
-    s.naval = [...(s.naval ?? []), rec].slice(-30);
+    rememberNaval(s, rec);
     log(g, 'flota', pauseNote(rec));
     return [pauseNote(rec)];
   }
   return finishNaval(g, f, rec, sim);
 }
+function rememberNaval(s: FlState, rec: NavalRecord) {
+  const all = [...(s.naval ?? []), rec];
+  const recent = new Set(all.filter((r) => !r.pausa).slice(-30));
+  s.naval = all.filter((r) => r.pausa || recent.has(r));
+}
+
 function finishNaval(g: GState, f: Fleet, rec: NavalRecord, sim: ReturnType<typeof simulate>): string[] {
   const s = fl(g);
   const fac = rec.theirs.fac;
@@ -1573,7 +1633,7 @@ function finishNaval(g: GState, f: Fleet, rec: NavalRecord, sim: ReturnType<type
       )
     : 1;
   afterNaval(g, f, (f.hull ?? 100) * integ, result.winner === 'P', fac, result.killedE);
-  if (!s.naval?.includes(rec)) s.naval = [...(s.naval ?? []), rec].slice(-30);
+  if (!s.naval?.includes(rec)) rememberNaval(s, rec);
   // bajas
   const lostText: string[] = [];
   for (const [c, n] of Object.entries(result.lostP)) {

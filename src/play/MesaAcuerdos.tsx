@@ -26,12 +26,12 @@ export default function MesaAcuerdos({ g }: { g: GState }) {
   const pliega = (v: boolean) => (setPlegado(v), localStorage.setItem(KEY, v ? '1' : '0'));
   if (plegado)
     return (
-      <button onClick={() => pliega(false)} className="fixed left-[56px] top-[76px] z-[121] rounded-lg border border-red-800/70 bg-black/85 px-3 py-1.5 text-[12px] font-bold text-red-200 shadow-lg hover:bg-red-950">
+      <button onClick={() => pliega(false)} className="absolute left-14 top-2 z-10 rounded-lg border border-red-800/70 bg-black/85 px-3 py-1.5 text-[12px] font-bold text-red-200 shadow-lg hover:bg-red-950">
         📜 {L('Acuerdos', 'Agreements')} {items.filter((x) => !x.hecho).length}/{items.length}
       </button>
     );
   return (
-    <div className="fixed left-[56px] top-[76px] z-[121] w-[320px] rounded-xl border border-red-800/70 bg-black/90 p-3 text-slate-200 shadow-[0_0_30px_rgba(0,0,0,0.8)]">
+    <div className="absolute left-14 top-2 z-10 max-h-[calc(100%-16px)] w-[min(320px,calc(100%-64px))] overflow-y-auto rounded-xl border border-red-800/70 bg-black/90 p-3 text-slate-200 shadow-[0_0_30px_rgba(0,0,0,0.8)]">
       <div className="mb-1.5 flex items-center justify-between">
         <span className="font-display text-[13px] font-bold uppercase tracking-widest text-red-300">
           📜 {L(`Acuerdos de la jornada ${g.turn}`, `Day ${g.turn} agreements`)}
@@ -44,7 +44,7 @@ export default function MesaAcuerdos({ g }: { g: GState }) {
       <ul className="space-y-1">
         {items.map((x, i) => (
           <li key={i}>
-            <button onClick={() => (marcaAcuerdo(g, i), bump((v) => v + 1))} className="flex w-full items-start gap-2 rounded px-1 py-0.5 text-left text-[13px] hover:bg-white/5">
+            <button aria-pressed={!!x.hecho} onClick={() => (marcaAcuerdo(g, i), bump((v) => v + 1))} className="flex w-full items-start gap-2 rounded px-1 py-0.5 text-left text-[13px] hover:bg-white/5">
               <span className={`mt-0.5 ${x.hecho ? 'text-emerald-400' : 'text-red-400'}`}>{x.hecho ? '☑' : '☐'}</span>
               <span className={x.hecho ? 'text-slate-500 line-through' : ''}>
                 {x.t}

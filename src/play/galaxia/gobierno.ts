@@ -1,10 +1,12 @@
 import { L } from '../../i18n';
 import { build, buildBlock, buildersAt, INST, instOf, jobWaiting, needsShip, queueOf, worksHere, type InstKind, type Job } from './economia';
 import { galaxy, gstate, log, mineSys, save, type GState } from './estado';
+import { completeMilestone } from './hitosCirce';
 
 export type RecursoGobierno = 'oro' | 'diamantes' | 'agua' | 'alimentos' | 'ceramita' | 'adamantium';
 export type OpcionGobierno = { sys: string; body: string; kind: InstKind; slot?: number; level: number };
 type Plan = {
+  operation?: string;
   resource: RecursoGobierno;
   kind: InstKind;
   total: number;
@@ -69,7 +71,10 @@ export function completarObrasGobierno(g: GState, done: Job[]) {
   plan.completed++;
   plan.job = undefined;
   plan.detail = undefined;
-  if (plan.status === 'activo' && plan.completed >= plan.total) plan.status = 'terminado';
+  if (plan.status === 'activo' && plan.completed >= plan.total) {
+    plan.status = 'terminado';
+    completeMilestone(g, plan.operation);
+  }
 }
 
 export function gobiernoTurn(g: GState): string[] {

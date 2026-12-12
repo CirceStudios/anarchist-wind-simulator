@@ -4,7 +4,7 @@
 
 | Dato | Ubicación |
 |------|-----------|
-| Campaña activa (Cruzada, Templo, legión, favor) | `data/cruzada.json` (con `rev`) |
+| Campaña activa (Cruzada, Templo, legión, favor) | `data/cruzada.json` (con revisión de servidor) |
 | Ranuras de Cruzada | `data/cruzadas/` |
 | Archivo Táctico | `data/archivo.json` |
 | Sello de borrón | `data/reset.json` |
@@ -14,6 +14,23 @@
 
 **`data/` es la partida real del jugador**: no son datos de prueba. Una pestaña abierta vuelve a subir su documento,
 así que borrar el archivo no limpia nada.
+
+### Conflictos y recuperación
+
+- Los guardados y cambios de ranura presentan la revisión exacta y la generación activa (`ETag` / `If-Match`).
+  Activar otra Cruzada o borrar la activa invalida las escrituras antiguas. Si hay un conflicto, no se fusiona
+  la galaxia: se puede descargar el estado local antes de elegir el guardado del servidor.
+- Un fallo de conexión permite abrir una copia local conocida. Una respuesta del servidor que confirma que
+  no hay Cruzada activa elimina la copia limpia; los cambios no confirmados quedan separados para recuperación.
+- Un `.bak` conserva la última versión válida de la ranura cuando está disponible. Si el activo es ilegible y
+  no se puede recuperar, se puede activar otra ranura sana: el original dañado se conserva aparte con el
+  prefijo `cruzada-danada-`. Las copias recuperadas pueden no contener el último turno.
+- El Archivo fusiona decisiones sin borrar las de una instantánea más reciente. Se puede restaurar una entrada
+  oculta desde Expediente. Su borrón no se da por hecho hasta que el servidor lo confirma.
+- La escaramuza y una batalla de Cruzada no comparten punto de reanudación. Desde la galaxia, «volver a
+  la batalla» restaura semilla y decisiones de esa ranura y esa batalla; abandonarla elimina sólo ese punto.
+  La presentación del tutorial no reemplaza el guardado. Un asalto a un puente no se resuelve al avanzar
+  de turno: abre el radar y decide si asaltas el puente o continúas el combate naval sin hacerlo.
 
 ## 14.2 Borrón total (`reset.ts`)
 
@@ -34,6 +51,9 @@ un sello nuevo.
 
 ## 14.4 Cómo probar sin tocar la partida real
 
+- `npm test` reúne las pruebas offline. `npm run test:browser` compila y ejecuta el recorrido de Circe en Firefox
+  con servicios simulados; admite `FIREFOX` y `GECKODRIVER` explícitos. Las pruebas de persistencia generan su
+  propio directorio temporal con ranuras ficticias.
 - Simulaciones de N turnos con `endTurn` real y la API interceptada (Playwright o scripts con `jiti`).
 - Pruebas en navegador con Vite en un puerto aparte (3123) y **toda `/api` interceptada**.
 - Si una prueba toca el Archivo, limpiar después.

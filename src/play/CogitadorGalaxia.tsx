@@ -26,12 +26,14 @@ export default function CogitadorGalaxia({
   open,
   setOpen,
   onTutorial,
+  hideLauncher,
 }: {
   onGo: (go: Go) => void;
   line: string | null;
   open: boolean;
   setOpen: (v: boolean) => void;
   onTutorial: () => void;
+  hideLauncher?: boolean;
 }) {
   useLang();
   const g = gstate()!;
@@ -78,7 +80,7 @@ export default function CogitadorGalaxia({
   return (
     <>
       {/* ella, abajo a la izquierda */}
-      <div className="fixed bottom-3 left-3 z-[126] flex items-end gap-2" data-tour="cogitadora">
+      <div className={`fixed bottom-3 left-3 z-[126] items-end gap-2 ${hideLauncher ? 'hidden' : 'flex'}`} data-tour="cogitadora">
         <button
           onClick={() => setOpen(!open)}
           className="relative rounded-full border border-red-700/60 bg-black/80 p-1 shadow-xl hover:border-red-500"

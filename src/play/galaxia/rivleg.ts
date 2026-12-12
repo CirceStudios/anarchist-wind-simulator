@@ -292,6 +292,18 @@ export function legTurn(g: GState, f: Rival, vis: Set<string>, notes: string[]):
         }
         if (esc.at !== l.target) continue;
       }
+      // otra legión de su propia facción ya tomó el sector: refuerza la guarnición, sin combate ni parte de conquista
+      if (ownerOf(g, l.target) === f) {
+        const own = l.target;
+        g.garrison[own] = Math.min(4, garrisonOf(g, own) + 1);
+        l.at = own;
+        esc.leg = undefined;
+        l.esc = undefined;
+        l.target = undefined;
+        l.boarded = undefined;
+        l.orbit = undefined;
+        continue;
+      }
       // en órbita: un turno de preparativos antes de desembarcar (te da tiempo a mandar una flota)
       if (l.orbit === undefined) {
         l.orbit = g.turn;
@@ -326,7 +338,7 @@ export function legTurn(g: GState, f: Rival, vis: Set<string>, notes: string[]):
             ? Lx(`💀 La legión ${l.name} ${deFac(f)} desembarca en ${nm}, arrolla tu guarnición y toma el sistema. Tendrás que reconquistarlo.`, `💀 Legion ${l.name} ${deFac(f)} lands at ${nm}, overruns your garrison and takes the system. You will have to retake it.`)
             : Lx(`🪖 La legión ${l.name} ${deFac(f)} conquista ${nm}${prev === 'libre' ? '' : `, arrebatándoselo ${prev === 'imperio' ? 'al Imperio' : `a ${facName(prev)}`}`}.`, `🪖 Legion ${l.name} ${deFac(f)} conquers ${nm}${prev === 'libre' ? '' : `, seizing it from ${prev === 'imperio' ? 'the Imperium' : `${facName(prev)}`}`}.`);
         say(text, seen);
-        log(g, 'imperio', text);
+        if (seen) log(g, 'imperio', text);
         // la escolta vuelve a casa
         const home = gal.systems.filter((x) => ownerOf(g, x.id) === f && x.id !== t).sort((a, b) => (hops(g, t, 12).get(a.id) ?? 99) - (hops(g, t, 12).get(b.id) ?? 99))[0];
         if (home && ownerOf(g, esc.at) !== f) esc.dest = home.id;
