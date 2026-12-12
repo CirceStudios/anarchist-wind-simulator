@@ -319,6 +319,7 @@ export function salaHoy(g: GState) {
     lo_que_dijo_al_ser_aclamado: cuento(g).palabras,
     exigencias_de_los_sindicatos: p.synd.map((d) => ({ id: d.id, sindicato: d.synd, exige: d.text, plazo_hasta_jornada: d.until, ya_prorrogada: !!d.prorrogada, ya_cambiada_por_oro: !!d.negociada, prometida_al_pueblo_por_el_rey: d.promesa !== undefined, vencida: d.vencida !== undefined, revueltas: d.revuelta !== undefined })),
     ultima_gran_asamblea: a ? { jornada: a.turn, resumen: a.summary, gobernadores: a.lines.map((l) => `${l.who} (${l.stance}): ${l.text}`).slice(0, 8) } : null,
+    creditos_del_pueblo_al_rey: (p.creditos ?? []).map((c) => `${c.synd} le prestó ${c.prestado} de ${c.k}; aún debe ${c.debe}, a ${c.cuota} por jornada (IPC ${c.ipc} %)${c.impagos ? `, ${c.impagos} cuotas sin pagar` : ''}`),
     promesas_del_rey_que_el_pueblo_recuerda: (p.memoria ?? []).map((m) => `${m.como === 'cumplida' ? 'cumplida a tiempo' : m.como === 'tarde' ? 'cumplida tarde (perdonada)' : 'ROTA'} (jornada ${m.turn}): ${m.t}`),
     encargos_de_los_gremios: p.missions.filter((m) => m.state === 'activa').map((m) => `${m.guild}: ${m.title}`).slice(0, 6),
     acuerdos_de_hoy: cuento(g).acuerdos?.turn === g.turn ? cuento(g).acuerdos!.items.map((x) => x.t) : [],

@@ -13,6 +13,7 @@ import { escuelaSt, arengaPct } from './galaxia/escuela';
 import { AYUDA, hablarCiudadano, pintaRetrato } from './galaxia/ciudadanos';
 import { hush, speak } from './voice';
 import * as sfx from './sfx';
+import CreditosPueblo from './CreditosPueblo';
 
 const pintando = new Set<string>();
 /** El retrato de un ciudadano ilustre (o 🏫 mientras Gemini lo pinta). */
@@ -178,6 +179,7 @@ export default function AsambleaViva({ g, onClose, onRegistro, meeting, answer }
               </button>
             )}
           </div>
+          <CreditosPueblo g={g} onChange={() => bump((v) => v + 1)} />
           <div className="rounded-xl border border-red-900/60 bg-black/75 p-3">
             <div className="mb-1 font-display text-[13px] font-bold uppercase tracking-widest text-red-300">🏫 {L('Ciudadanos ilustres', 'Illustrious citizens')}</div>
             {ilustres.length === 0 && (
