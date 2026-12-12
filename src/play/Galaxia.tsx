@@ -51,7 +51,7 @@ import { FleetWar, GuarnicionBox, SquadCards, TroopTray, YardTemplates } from '.
 import { ROLE_SIGN, UnitCard, UnitTray } from './UnitCards';
 import { fleetSupp, isSite, knownSite, lg, piracy, sciScan, SUPP } from './galaxia/logistica';
 import Templo from './Templo';
-import { onTemple, restartCrusade, revisaRetos, temple } from './templo';
+import { avisoReto, onTemple, restartCrusade, revisaRetos, temple } from './templo';
 import { audience, hitos, hitosCheckNow, markGreeted } from './galaxia/hitos';
 import { GH, GW, other, PHENOMENA, PLANET_TYPES, starLook, type Body, type Lane, type Sys } from './galaxia/gen';
 import {
@@ -3692,7 +3692,7 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                 }
                 setNotes(n);
                 void celebrar(exitosDe(g, n)); // 🎉 el pueblo celebra los éxitos de la jornada; el palacio lo lee al amanecer
-                void revisaRetos(); // ⚖ los dioses miran lo que ha pasado y juzgan sus retos sin esperar a que entres al Templo
+                void revisaRetos().then((ch) => ch.length && setNotes((x) => [...x, ...ch.map(avisoReto)])); // ⚖ los dioses juzgan sus retos sin esperar a que entres al Templo, y te lo dicen
                 const won = pol(g).missions.filter((m) => m.state === 'cumplida' && activeBefore.has(m.id));
                 if (won.length) setWon(won);
                 const pend = pendingAgents(g);

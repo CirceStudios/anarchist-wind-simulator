@@ -11,6 +11,8 @@ import Legion from './Legion';
 import { Ink, useInkQueue } from './Ink';
 import {
   askGods,
+  avisoReto,
+  type Reto,
   almaDios,
   bless,
   BLESS_COST,
@@ -132,6 +134,8 @@ export default function Templo({ onClose, hito, onGreeted }: { onClose: () => vo
     void Promise.all([loadArchive(), loadTemple(true)]).then(async () => {
       setBacklog(judgeBacklog());
       setFirst(temple().chat.length);
+      // ⚖ los retos se juzgan DESPUÉS de recargar el Templo (si no, la recarga pisaba el veredicto)
+      void juzgar(false);
       // audiencia de un hito: los dioses hablan primero (una sola vez por gesta)
       if (hito && !hito.greeted) {
         onGreeted?.();
@@ -167,10 +171,21 @@ export default function Templo({ onClose, hito, onGreeted }: { onClose: () => vo
     spoken.current.add(i);
     speakMsg(m, m.who);
   }, [ink.cursor, chat, first]);
-  // ⚔ al entrar, los retos pendientes se juzgan con lo que ha pasado en la Cruzada (una vez por turno)
-  useEffect(() => void revisaRetos(), []);
   useEffect(() => void bottom.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }), [ink.cursor, chat.length]);
 
+  // ⚖ juzgar los retos: cada dios dice en la mesa lo que ha decidido
+  const [juzgando, setJuzgando] = useState(false);
+  async function juzgar(force: boolean) {
+    setJuzgando(true);
+    let ch: Reto[] = [];
+    try {
+      ch = await revisaRetos(force);
+    } finally {
+      setJuzgando(false);
+    }
+    if (ch.length) pushChat(ch.map((r) => ({ who: r.dios, text: avisoReto(r).replace(/^⚖ /, ''), at: Date.now() })));
+    else if (force) say(L('Los dioses no ven nada nuevo que juzgar.', 'The gods see nothing new to judge.'));
+  }
   const pending = first !== null && ink.cursor < chat.length;
   const ask = async () => {
     const text = q.trim();
@@ -354,21 +369,55 @@ export default function Templo({ onClose, hito, onGreeted }: { onClose: () => vo
             <aside className="space-y-3">
               {(temple().retos ?? []).length > 0 && (
                 <div className="rounded-xl border border-red-500/30 bg-black/40 p-3">
-                  <div className="mb-1 font-display text-xs font-bold uppercase tracking-wider text-red-300">{L('Retos de los dioses', 'Challenges of the gods')}</div>
-                  <ul className="space-y-1 text-[12px]">
-                    {[...(temple().retos ?? [])]
-                      .filter((r) => r.estado !== 'anulado')
-                      .reverse()
-                      .slice(0, 6)
-                      .map((r, i) => (
-                        <li key={i}>
-                          <span style={{ color: GOD_INFO[r.dios].color }}>{GOD_INFO[r.dios].sign}</span> <span className={r.estado === 'cumplido' ? 'text-emerald-300' : r.estado === 'fallido' ? 'text-red-400 line-through' : ''}>{r.reto}</span>
-                          {r.turno ? <span className="text-[10px] text-slate-500"> · {L('turno', 'turn')} {r.turno}</span> : null}
-                          {r.estado === 'cumplido' && <div className="text-[11px] font-bold text-emerald-300">✔ {r.tarde ? L('Cumplido tarde, con honor', 'Done late, with honour') : L('Cumplido', 'Done')}{r.por ? ` · ${r.por}` : ''}</div>}
-                          {r.estado === 'fallido' && <div className="text-[11px] font-bold text-red-400">✘ {L('Fallido', 'Failed')}{r.por ? ` · ${r.por}` : ''}</div>}
-                        </li>
-                      ))}
-                  </ul>
+                  <div className="mb-1 flex items-center gap-2">
+                    <span className="font-display text-xs font-bold uppercase tracking-wider text-red-300">{L('Retos de los dioses', 'Challenges of the gods')}</span>
+                    <button
+                      disabled={juzgando}
+                      onClick={() => void juzgar(true)}
+                      className="ml-auto rounded border border-red-500/40 px-1.5 py-0.5 text-[10px] text-red-200 hover:bg-red-900/40 disabled:opacity-40"
+                      title={L('Los dioses miran todo lo que ha pasado en la Cruzada y juzgan otra vez sus retos', 'The gods look at everything that happened in the Crusade and judge their challenges again')}
+                    >
+                      {juzgando ? L('⚖ juzgando…', '⚖ judging…') : L('⚖ Revisar ahora', '⚖ Check now')}
+                    </button>
+                  </div>
+                  {(() => {
+                    const all = [...(temple().retos ?? [])].filter((r) => r.estado !== 'anulado');
+                    const vivos = all.filter((r) => !r.estado);
+                    const hechos = all.filter((r) => r.estado).reverse().slice(0, 6);
+                    const row = (r: Reto, i: number) => (
+                      <li key={i}>
+                        <span style={{ color: GOD_INFO[r.dios].color }}>{GOD_INFO[r.dios].sign}</span> <span className={r.estado === 'cumplido' ? 'text-emerald-300' : r.estado === 'fallido' ? 'text-red-400 line-through' : ''}>{r.reto}</span>
+                        {r.turno ? <span className="text-[10px] text-slate-500"> · {L('lanzado en el turno', 'issued on turn')} {r.turno}</span> : null}
+                        {!r.estado && <div className="text-[11px] text-amber-300">⏳ {L('En juego', 'In play')}</div>}
+                        {r.estado === 'cumplido' && (
+                          <div className="text-[11px] font-bold text-emerald-300">
+                            ✔ {r.tarde ? L('Cumplido tarde, con honor', 'Done late, with honour') : L('Cumplido', 'Done')}
+                            {r.delta ? ` (+${r.delta} ${L('favor', 'favor')})` : ''}
+                            {r.por ? <span className="font-normal text-emerald-200/70"> · {r.por}</span> : null}
+                          </div>
+                        )}
+                        {r.estado === 'fallido' && (
+                          <div className="text-[11px] font-bold text-red-400">
+                            ✘ {L('Fallido', 'Failed')}
+                            {r.delta ? ` (${r.delta} ${L('favor', 'favor')})` : ''} · <span className="font-normal text-red-300/80">{L('aún puedes cumplirlo tarde', 'you can still fulfil it late')}</span>
+                            {r.por ? <span className="font-normal text-red-300/70"> · {r.por}</span> : null}
+                          </div>
+                        )}
+                      </li>
+                    );
+                    return (
+                      <>
+                        {vivos.length > 0 && <ul className="mb-2 space-y-1 text-[12px]">{vivos.map(row)}</ul>}
+                        {!vivos.length && <div className="mb-2 text-[11px] text-slate-500">{L('Ningún reto en juego: háblales y te pondrán a prueba.', 'No challenge in play: speak to them and they will test you.')}</div>}
+                        {hechos.length > 0 && (
+                          <>
+                            <div className="mb-1 text-[10px] uppercase tracking-widest text-slate-500">{L('Resueltos', 'Resolved')}</div>
+                            <ul className="space-y-1 text-[12px]">{hechos.map(row)}</ul>
+                          </>
+                        )}
+                      </>
+                    );
+                  })()}
                 </div>
               )}
               <div className="rounded-xl border border-white/10 bg-black/40 p-3">

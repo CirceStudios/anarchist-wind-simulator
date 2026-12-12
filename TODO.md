@@ -38,7 +38,9 @@ y se tacha (`[x]`) con el commit que lo cierra. Lo más urgente, arriba.
 - [x] **Celebrar los éxitos (Claude, 2026-12-12).** «El pueblo celebra» al amanecer (DeepSeek, cronista): botaduras, obras,
   colonias, victorias, refugiados en cola y naves colonia llenándose. Diario de la jornada (`g.diario`) con todos los avisos:
   lo leen los dioses y la Asamblea (que recuerda y celebra los logros). Juez de retos corregido; cumplir tarde honra.
-- [~] **EN CURSO (Claude, 2026-12-12): auditoría del Templo.**
+- [x] **Auditoría del Templo (Claude, 2026-12-12).** El juicio de retos ya no se pisa con la recarga del Templo; cada dios
+  anuncia en la mesa (y en los avisos de fin de jornada) lo que juzga, con el favor; retos en juego / resueltos, botón
+  «Revisar ahora»; los dioses reciben los sucesos recientes del diario; el juez exige un hecho terminado.
 - [x] **La Llama Negra decide como los rivales (Claude, 2026-12-12).** Consejo de la Pira (DeepSeek, 3 acciones por jornada)
   con menú rico: botar flotas (una por jornada), misiones que viajan (reclamar con la flota de construcción, arrasar nidos,
   guardar mundos del Rey, patrullar frontera amenazada, explorar y compartir visión) y convoy de regalo al Rey (favor ≥ 45,

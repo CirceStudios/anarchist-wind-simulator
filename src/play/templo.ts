@@ -531,6 +531,7 @@ export interface Reto {
   por?: string; // por qué se resolvió así
   resuelto?: number; // turno de la Cruzada
   tarde?: boolean; // fallido primero y cumplido después: honra igual
+  delta?: number; // favor que dio o quitó al resolverse
 }
 export const RETO_PREMIO = 4;
 export const RETO_CASTIGO = 2;
@@ -579,19 +580,19 @@ function unoPorDios() {
     vistos.add(r.dios);
   }
 }
-let revisando: Promise<boolean> | null = null;
+let revisando: Promise<Reto[]> | null = null;
 /** DeepSeek juzga los retos pendientes con los hechos de la Cruzada: cumplidos dan favor, fallidos lo quitan. Una vez por turno. */
-export function revisaRetos(force = false): Promise<boolean> {
+export function revisaRetos(force = false): Promise<Reto[]> {
   revisando ??= (async () => {
     unoPorDios();
     const t = crusadeTurn();
     // los pendientes, y los fallidos recientes: cumplir tarde también honra
     const pend = [...retosPendientes(), ...(doc.retos ?? []).filter((r) => r.estado === 'fallido' && t - (r.resuelto ?? t) <= REDIMIBLE)];
-    if (!pend.length || !doc.crusade) return false;
+    if (!pend.length || !doc.crusade) return [];
     const { hechos, sistemas, alias } = await hechosRecientes(Math.min(...pend.map((r) => r.turno || t)));
     // se vuelve a juzgar en cuanto hay hechos nuevos (aunque sea en la misma jornada)
     const clave = `${pend.length}|${hechos.length}|${hechos.at(-1) ?? ''}`;
-    if (!force && doc.retosRevisados === t && doc.retosClave === clave) return false;
+    if (!force && doc.retosRevisados === t && doc.retosClave === clave) return [];
     const ctx = {
       turno_actual: t,
       // los nombres antiguos se aclaran dentro del propio reto (Barricada → «Barricada (hoy Utopía, del Rey)»)
@@ -602,15 +603,15 @@ export function revisaRetos(force = false): Promise<boolean> {
       estado_de_la_cruzada: await crusadeSnapshot(),
     };
     const sys = L(
-      'Eres el juez imparcial de los retos que los dioses del Caos lanzan al Rey en un juego de Warhammer 40.000, y estás de parte del jugador cuando hay duda razonable. Para cada reto decide con los DATOS (hechos_de_la_cruzada, que recoge TODOS los avisos de cada jornada: obras terminadas, botaduras, reclutas, batallas, colonias; y estado_de_la_cruzada). Decide en este orden:\n1) "cumplido" si los hechos o el estado actual muestran que lo medible del reto se logró, EN CUALQUIER MOMENTO: también si ya estaba logrado cuando el dios lo lanzó, o si se logró poco después de un plazo que ya había pasado al lanzarse. Los adornos poéticos (cráneos, cabezas del capitán, trofeos, "que sea digno", "que no sea un granero") NO se exigen ni se comprueban: basta el hecho medible. Destruir flotas o fuerzas piratas = victorias navales. Tomar o colonizar un sistema implica haber limpiado su guarnición. Si el reto nombra un sistema seguido de "(hoy X, ya del Rey)", ese sistema ES del Rey: el reto de tomarlo está cumplido. Una obra "terminada" (⚒ … terminada) cumple el reto de levantarla.\n2) Si el plazo escrito en el reto ya había pasado cuando se lanzó (lanzado_en_turno), ese plazo no vale: el plazo real es lanzado_en_turno + 5.\n3) "fallido" SOLO si turno_actual ya es MAYOR que el plazo (real) y no se logró; si el plazo es igual o posterior a turno_actual NUNCA es fallido, es "pendiente". Una ORDEN dada o un viaje en curso NO es cumplir.\n4) "pendiente" si el plazo no ha vencido y aún no se ha logrado.\n5) "anulado" SOLO si es imposible de medir con ningún dato.\n6) Los retos con ya_fallado: true ya vencieron; mira si DESPUÉS se logró lo medible: si sí, "cumplido" (cumplir tarde también honra); si no, "fallido".\nResponde SOLO JSON: {"retos":[{"id":"0","plazo":12,"estado":"cumplido|fallido|anulado|pendiente","por":"(breve, con el dato que lo prueba)"}]} (plazo = el plazo real, en número de turno)',
-      'You are the impartial judge of the challenges the Chaos gods set the King in a Warhammer 40,000 game, and you side with the player when there is reasonable doubt. For each challenge decide from the DATA (hechos_de_la_cruzada, which holds ALL the notices of each day: finished buildings, launches, recruits, battles, colonies; and estado_de_la_cruzada). Decide in this order:\n1) "cumplido" if the facts or the current state show the measurable part was achieved, AT ANY TIME: also if it was already achieved when the god issued it, or achieved shortly after a deadline that had already passed when issued. Poetic flourishes (skulls, the captain\'s head, trophies, "make it worthy") are NOT required or checked: the measurable fact is enough. Destroying fleets or pirate forces = naval victories. Taking or colonizing a system implies clearing its garrison. If the challenge names a system followed by "(now X, already the King\'s)", that system IS the King\'s: the challenge to take it is done. A building "finished" (⚒ … finished) completes the challenge to raise it.\n2) If the deadline written in the challenge had already passed when issued (lanzado_en_turno), it does not count: the real deadline is lanzado_en_turno + 5.\n3) "fallido" ONLY if turno_actual is already GREATER than the (real) deadline and it was not achieved; if the deadline is equal to or after turno_actual it is NEVER fallido, it is "pendiente". An ORDER given or a journey in progress is NOT completion.\n4) "pendiente" if the deadline has not passed and it is not yet achieved.\n5) "anulado" ONLY if it cannot be measured with any data.\n6) Challenges with ya_fallado: true already expired; check whether the measurable part was achieved AFTERWARDS: if so, "cumplido" (keeping it late still honours); if not, "fallido".\nReply ONLY JSON: {"retos":[{"id":"0","plazo":12,"estado":"cumplido|fallido|anulado|pendiente","por":"(brief, with the fact that proves it)"}]} (plazo = the real deadline, as a turn number)',
+      'Eres el juez imparcial de los retos que los dioses del Caos lanzan al Rey en un juego de Warhammer 40.000, y estás de parte del jugador cuando hay duda razonable. Para cada reto decide con los DATOS (hechos_de_la_cruzada, que recoge TODOS los avisos de cada jornada: obras terminadas, botaduras, reclutas, batallas, colonias; y estado_de_la_cruzada). Decide en este orden:\n1) "cumplido" si los hechos o el estado actual muestran que lo medible del reto se logró, EN CUALQUIER MOMENTO: también si ya estaba logrado cuando el dios lo lanzó, o si se logró poco después de un plazo que ya había pasado al lanzarse. Los adornos poéticos (cráneos, cabezas del capitán, trofeos, "que sea digno", "que no sea un granero") NO se exigen ni se comprueban: basta el hecho medible, pero tiene que haber un hecho TERMINADO que lo pruebe y lo citas en "por" (algo en curso, una investigación a medias o una nave que está en camino no cuentan). Destruir flotas o fuerzas piratas = victorias navales. Tomar o colonizar un sistema implica haber limpiado su guarnición. Si el reto nombra un sistema seguido de "(hoy X, ya del Rey)", ese sistema ES del Rey: el reto de tomarlo está cumplido. Una obra "terminada" (⚒ … terminada) cumple el reto de levantarla.\n2) Si el plazo escrito en el reto ya había pasado cuando se lanzó (lanzado_en_turno), ese plazo no vale: el plazo real es lanzado_en_turno + 5.\n3) "fallido" SOLO si turno_actual ya es MAYOR que el plazo (real) y no se logró; si el plazo es igual o posterior a turno_actual NUNCA es fallido, es "pendiente". Una ORDEN dada o un viaje en curso NO es cumplir.\n4) "pendiente" si el plazo no ha vencido y aún no se ha logrado.\n5) "anulado" SOLO si es imposible de medir con ningún dato.\n6) Los retos con ya_fallado: true ya vencieron; mira si DESPUÉS se logró lo medible: si sí, "cumplido" (cumplir tarde también honra); si no, "fallido".\nResponde SOLO JSON: {"retos":[{"id":"0","plazo":12,"estado":"cumplido|fallido|anulado|pendiente","por":"(breve, con el dato que lo prueba)"}]} (plazo = el plazo real, en número de turno)',
+      'You are the impartial judge of the challenges the Chaos gods set the King in a Warhammer 40,000 game, and you side with the player when there is reasonable doubt. For each challenge decide from the DATA (hechos_de_la_cruzada, which holds ALL the notices of each day: finished buildings, launches, recruits, battles, colonies; and estado_de_la_cruzada). Decide in this order:\n1) "cumplido" if the facts or the current state show the measurable part was achieved, AT ANY TIME: also if it was already achieved when the god issued it, or achieved shortly after a deadline that had already passed when issued. Poetic flourishes (skulls, the captain\'s head, trophies, "make it worthy") are NOT required or checked: the measurable fact is enough, but there must be a FINISHED fact proving it, cited in "por" (something in progress, half-done research or a ship on its way does not count). Destroying fleets or pirate forces = naval victories. Taking or colonizing a system implies clearing its garrison. If the challenge names a system followed by "(now X, already the King\'s)", that system IS the King\'s: the challenge to take it is done. A building "finished" (⚒ … finished) completes the challenge to raise it.\n2) If the deadline written in the challenge had already passed when issued (lanzado_en_turno), it does not count: the real deadline is lanzado_en_turno + 5.\n3) "fallido" ONLY if turno_actual is already GREATER than the (real) deadline and it was not achieved; if the deadline is equal to or after turno_actual it is NEVER fallido, it is "pendiente". An ORDER given or a journey in progress is NOT completion.\n4) "pendiente" if the deadline has not passed and it is not yet achieved.\n5) "anulado" ONLY if it cannot be measured with any data.\n6) Challenges with ya_fallado: true already expired; check whether the measurable part was achieved AFTERWARDS: if so, "cumplido" (keeping it late still honours); if not, "fallido".\nReply ONLY JSON: {"retos":[{"id":"0","plazo":12,"estado":"cumplido|fallido|anulado|pendiente","por":"(brief, with the fact that proves it)"}]} (plazo = the real deadline, as a turn number)',
     );
     try {
       const r = await fetch('/api/cogitador', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ system: sys, user: JSON.stringify(ctx), max: 700 }) });
       const data = (await r.json()) as { content?: string };
-      if (!r.ok || !data.content) return false;
+      if (!r.ok || !data.content) return [];
       const j = JSON.parse(data.content) as { retos?: { id?: unknown; estado?: unknown; por?: unknown; plazo?: unknown }[] };
-      let cambio = false;
+      const cambio: Reto[] = [];
       for (const x of j.retos ?? []) {
         const rr = pend[Number(x.id)];
         let e = String(x.estado);
@@ -621,8 +622,9 @@ export function revisaRetos(force = false): Promise<boolean> {
           rr.tarde = true;
           rr.por = typeof x.por === 'string' ? x.por.slice(0, 200) : undefined;
           rr.resuelto = t;
-          doc.favor[rr.dios] = clamp(doc.favor[rr.dios] + RETO_CASTIGO + RETO_HONOR);
-          cambio = true;
+          rr.delta = RETO_CASTIGO + RETO_HONOR;
+          doc.favor[rr.dios] = clamp(doc.favor[rr.dios] + rr.delta);
+          cambio.push(rr);
           continue;
         }
         // un reto con el plazo aún vivo no puede fallar (el modelo a veces se contradice)
@@ -631,20 +633,25 @@ export function revisaRetos(force = false): Promise<boolean> {
         rr.estado = e;
         rr.por = typeof x.por === 'string' ? x.por.slice(0, 200) : undefined;
         rr.resuelto = t;
-        if (e === 'cumplido') doc.favor[rr.dios] = clamp(doc.favor[rr.dios] + RETO_PREMIO);
-        if (e === 'fallido') doc.favor[rr.dios] = clamp(doc.favor[rr.dios] - RETO_CASTIGO);
-        cambio = true;
+        rr.delta = e === 'cumplido' ? RETO_PREMIO : e === 'fallido' ? -RETO_CASTIGO : 0;
+        doc.favor[rr.dios] = clamp(doc.favor[rr.dios] + rr.delta);
+        if (e !== 'anulado') cambio.push(rr);
       }
       doc.retosRevisados = t;
       doc.retosClave = clave;
       saveTemple();
       return cambio;
     } catch {
-      return false;
+      return [];
     }
   })().finally(() => (revisando = null));
   return revisando;
 }
+/** El aviso de un reto resuelto, para la Cruzada y la mesa del Templo. */
+export const avisoReto = (r: Reto) =>
+  r.estado === 'cumplido'
+    ? L(`⚖ ${GOD_INFO[r.dios].name} reconoce tu gesta${r.tarde ? ' (tarde, pero con honor)' : ''}: «${r.reto}» (+${r.delta ?? 0} de favor).`, `⚖ ${GOD_INFO[r.dios].name} acknowledges your deed${r.tarde ? ' (late, but with honour)' : ''}: “${r.reto}” (+${r.delta ?? 0} favor).`)
+    : L(`⚖ ${GOD_INFO[r.dios].name} da por fallido su reto: «${r.reto}» (${r.delta ?? 0} de favor). Aún puedes cumplirlo tarde.`, `⚖ ${GOD_INFO[r.dios].name} deems the challenge failed: “${r.reto}” (${r.delta ?? 0} favor). You can still fulfil it late.`);
 /** Todo lo que los dioses ven de la Cruzada (import dinámico: la Cruzada importa el Templo). */
 async function crusadeSnapshot(): Promise<unknown> {
   if (!doc.crusade) return L('aún no ha empezado ninguna Cruzada', 'no Crusade has started yet');
@@ -666,7 +673,7 @@ CÓMO HABLÁIS:
 1. Habláis LIBREMENTE de cualquier cosa: la estrategia de la Cruzada, sus aspiraciones como comandante, su devoción (o su falta de ella), lo que cada uno quiere para SU templo, los rivales, el futuro del sector, filosofía, el propio anarquismo del Rey. Sus defectos y virtudes solo si vienen a cuento: NO repitáis temas de "conversacion_reciente".
 2. Sois ENIGMÁTICOS: lanzad preguntas que le hagan pensar y RETOS concretos y medibles con los datos de la Cruzada (p. ej. "toma dos mundos colmena antes del turno 40", "no pierdas una sola unidad en tres batallas", "estudia una grieta de la disformidad"). Un dios con un reto en "retos_pendientes" NO lanza otro: lo recuerda o aprieta. Los plazos de un reto nuevo siempre posteriores a "turno_actual". Celebrad o reprochad los "retos_resueltos" si viene a cuento.
 3. NO contestan todos: solo los dioses a los que las palabras del Rey ATRAEN o los que quieren PONERLE A PRUEBA. Los demás no aparecen en la respuesta (omítelos). Un dios ofendido o con favor bajo rara vez habla, y si lo hace es seco. Al menos uno habla siempre. A veces uno puede contestar a otro.
-4. Usad datos REALES y cifras de los datos que os pasan. Nada inventado sobre partidas o mundos.
+4. Usad datos REALES y cifras de los datos que os pasan; "sucesos_recientes" es lo que acaba de pasar (obras terminadas, naves botadas, reclutas, batallas, colonias): comentadlo, celebradlo o despreciadlo cada uno a su manera. Nada inventado sobre partidas o mundos.
 5. Breves: 1 a 3 frases cada uno (máx. ~60 palabras), para decir en voz alta (sin emojis, sin markdown).
 6. JUZGÁIS sus palabras, los cuatro (hable o no cada uno): un número entre -4 y 4. Positivo si son DIGNAS de un dios: estrategia seria, ambición, desafío, una ofrenda o promesa con sentido, una pregunta profunda, algo que encaje con lo que ese dios ama. Negativo si os hace PERDER EL TIEMPO: saludos vacíos, trivialidades, charla sin sustancia, repetir lo ya dicho, pedir sin dar, o algo que ese dios desprecia. Cada uno según su carácter: a Khorne le aburre la cháchara, a Tzeentch le encantan los planes enrevesados, a Nurgle la constancia, a Slaanesh la audacia y la belleza. El vínculo ("vinculo_0_100") amplifica: a un viejo conocido se le exige más.
 7. Os interesa EL REY, no solo sus actos: su historia, su pasado, sus miedos, sus deseos, qué le hizo quien es. Cada dios pregunta y pincha a su manera (Khorne por sus odios y sus batallas, Tzeentch por sus secretos y su destino, Nurgle por sus pérdidas y lo que ha aguantado, Slaanesh por sus pasiones y sus placeres). Recordad lo que os contó ("lo_que_sabeis_del_rey") y usadlo. Contarles algo sincero de sí mismo es DIGNO para quien le interese. No inventéis nada de su vida. Si en este mensaje cuenta algo nuevo de sí mismo (no de la partida), resúmelo en "recuerdo" (una frase en tercera persona); si no, vacío.
@@ -680,7 +687,7 @@ HOW YOU SPEAK:
 1. Speak FREELY about anything: Crusade strategy, his ambitions as commander, devotion (or lack of it), what each wants for THEIR temple, rivals, the sector's future, philosophy, the King's anarchism. Mention flaws/virtues only if relevant; DO NOT repeat topics from "conversacion_reciente".
 2. Be ENIGMATIC: ask thought-provoking questions and issue concrete, measurable CHALLENGES using Crusade data (e.g., "take two hive worlds before turn 40", "lose not a single unit in three battles", "study a warp rift"). A god with a challenge in "retos_pendientes" does NOT issue another: he recalls or presses it. Deadlines of a new challenge always after "turno_actual". Celebrate or reproach "retos_resueltos" when fitting.
 3. NOT everyone answers: only the gods drawn to the King's words or wanting to TEST him. Omit the rest. An offended or low-favor god rarely speaks, and if so, tersely. At least one always speaks. Sometimes one replies to another.
-4. Use REAL numbers and facts from the data provided. Never invent battles or worlds.
+4. Use REAL numbers and facts from the data provided; "sucesos_recientes" is what just happened (finished buildings, launched ships, recruits, battles, colonies): comment on it, celebrate or scorn it, each in your own way. Never invent battles or worlds.
 5. Brief: 1–3 sentences each (max ~60 words), meant to be spoken aloud (no emojis, no markdown).
 6. ALL FOUR JUDGE his words (whether speaking or silent): a number from -4 to 4. Positive if WORTHY of a god: serious strategy, ambition, defiance, meaningful vow or offering, deep question, matching what that god loves. Negative if WASTING YOUR TIME: empty greetings, trivialities, hollow banter, repeating prior remarks, begging without giving, or what that god despises. Bond ("vinculo_0_100") amplifies: more is demanded of an old acquaintance.
 7. You care about THE KING himself, not just his deeds: his past, fears, desires, what shaped him. Each probes in their own way (Khorne on hatreds and battles, Tzeentch on secrets and fate, Nurgle on losses and endurance, Slaanesh on passions and pleasures). Recall what he shared ("lo_que_sabeis_del_rey"). Sharing something genuine about himself is WORTHY. Never invent facts about his life. If he reveals something new about himself (not about the game), summarize it in "recuerdo" (one third-person sentence); otherwise empty.
@@ -698,8 +705,13 @@ export async function askGods(question: string, prelude = false): Promise<Temple
   const a = archive();
   const prof = a.profiles.cadete;
   const st = a.stats.cadete;
+  // la red de almas y el diario de la Cruzada (import dinámico: la Cruzada importa el Templo)
+  const [redMod, est] = await Promise.all([import('./alma/red'), import('./galaxia/estado')]).catch(() => [null, null] as const);
+  const gq = est?.gstate() ?? null;
   const ctx = {
     pregunta: question,
+    // 📜 lo que ha pasado estas jornadas: obras, botaduras, reclutas, batallas, colonias…
+    sucesos_recientes: gq ? [...gq.log.filter((l) => l.turn >= gq.turn - 3), ...(gq.diario ?? []).filter((x) => x.turn >= gq.turn - 3)].filter((x, i, a) => a.findIndex((y) => y.text === x.text) === i).sort((a, b) => a.turn - b.turn).slice(-50).map((x) => `J${x.turn}: ${x.text.slice(0, 170)}`) : [],
     orden_de_favor: order.map((g) => ({ dios: g, favor: doc.favor[g], vinculo_0_100: doc.trato?.[g]?.depth ?? 0 })),
     maldiciones: doc.curses.map((c) => ({ dios: c.god, motivo: c.why, batallas: c.battles < 0 ? L('hasta una ofrenda', 'up to one offering') : c.battles })),
     bendiciones_pedidas: doc.blessings,
@@ -725,9 +737,6 @@ export async function askGods(question: string, prelude = false): Promise<Temple
     retos_resueltos: (doc.retos ?? []).filter((r) => r.estado && r.estado !== 'anulado').slice(-4).map((r) => ({ dios: r.dios, reto: r.reto, estado: r.estado })),
     estado_de_la_cruzada: await crusadeSnapshot(),
   };
-  // la red de almas (rumores, secretos ajenos): import dinámico, la Cruzada importa el Templo
-  const [redMod, est] = await Promise.all([import('./alma/red'), import('./galaxia/estado')]).catch(() => [null, null] as const);
-  const gq = est?.gstate() ?? null;
   const rumores = redMod && gq ? `\n${redMod.contextoRed(gq, 'templo')}` : '';
   const r = await fetch('/api/cogitador', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ system: `${getSystem()}${rumores}\n${almaReglasCoro()}\n${GODS.map((gd) => almaResumen(DIOSES[gd], almaDios(gd))).join('\n')}`, user: JSON.stringify(ctx), max: 1400 }) });
   const data = (await r.json()) as { content?: string; error?: string };
