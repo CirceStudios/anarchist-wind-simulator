@@ -225,13 +225,13 @@ en un modo automático ni cambiar sus reglas por arrastre sin comprobar la coher
   hereda el dato. **Cierre:** mantener lanzamientos y llegadas ocultos en historial privado hasta
   observación, información de Inteligencia o anuncio explícito. Referencias:
   `src/play/galaxia/rivales.ts:550-555,601-608`, `src/play/galaxia/estado.ts:466`.
-- [ ] **QA-01 · Hacer permanente la batería de regresión. Trazado.** En esta copia hay 20 pruebas estratégicas y
+- [~] **QA-01 · Hacer permanente la batería de regresión. Trazado.** En esta copia hay 20 pruebas estratégicas y
   un recorrido Firefox, pero no un comando de pruebas en `package.json` ni una acción CI versionada; las pruebas
   de órdenes/Circe son archivos aún sin seguimiento en Git. **Cierre:** incluirlas en cambios revisados, separar
   pruebas rápidas y navegador, usar Node/Firefox fijados y datos ficticios, y añadir pruebas de persistencia,
   proveedor lento y contrato de migración. Referencias: `package.json:6-13`, `scripts/circe-browser.mjs`,
   `scripts/ordenes-mapa.test.mjs`, `scripts/ordenes-imperio.test.mjs`, `scripts/seguimiento-circe.test.mjs`.
-- [ ] **CARGA-01 · Dividir la carga por pantalla y medirla, no solo apagar el aviso. Medido.**
+- [~] **CARGA-01 · Dividir la carga por pantalla y medirla, no solo apagar el aviso. Medido.**
   La compilación de referencia genera un único JS de 3.093,65 kB (1.009,33 kB gzip); cinco avisos indican que
   importaciones dinámicas no separan módulos también importados estáticamente. **Cierre:** arranque con un
   límite medible, carga diferida de simulador/Cruzada y de catálogos pesados; comparar tiempo de arranque y
@@ -303,17 +303,19 @@ en un modo automático ni cambiar sus reglas por arrastre sin comprobar la coher
   y omitir expresamente no vuelve a abrirlo. Referencias: `src/play/Galaxia.tsx:3765`, `src/play/Prologo.tsx:174,190`.
 
 
+**EN CURSO (Copilot): Fase 8** (QA-01, QA-02, QA-03, CARGA-01, DOC-01, MANT-01). No tocar estos ítems `[~]`.
+
 ### P3 · Próximas verificaciones
 
-- [ ] **QA-02 · Inventariar la cobertura sin darla por universal.** Construir una matriz con acción nativa,
+- [~] **QA-02 · Inventariar la cobertura sin darla por universal.** Construir una matriz con acción nativa,
   orden de Circe, sala, costes, bloqueos, expiración, resultado comprobable y contrato de guardado. Priorizar
   las acciones con cola, coste o efectos irreversibles. Separar las que no deben automatizarse, en particular
   las decisiones de una batalla táctica.
-- [ ] **QA-03 · Ampliar la validación con datos desechables.** Cubrir Firefox y Chromium, escritorio y móvil,
+- [~] **QA-03 · Ampliar la validación con datos desechables.** Cubrir Firefox y Chromium, escritorio y móvil,
   ambas lenguas, teclado, audio desactivado o fallido y rutas completas al recuperar partidas antiguas.
   Crear fixtures controlados para muchos turnos, cambios de dueño y recursos escasos; no usar la partida real.
   La calidad de texto/voz/imagen con proveedores reales requiere una comprobación separada y autorizada.
-- [ ] **DOC-01 · Actualizar el manual de persistencia y pruebas cuando se corrija el guardado.** Sustituir recetas
+- [~] **DOC-01 · Actualizar el manual de persistencia y pruebas cuando se corrija el guardado.** Sustituir recetas
   que operan sobre `data/` por fixtures en directorios temporales; documentar restauración de copias, conflictos,
   arranque local/LAN y la batería real. `docs/14-datos-persistencia-pruebas.md:3-51`, `README.md:195-208`.
 - [ ] **NARR-01 · Cerrar decisiones de contrato antes de cambiarlas. Por verificar.** Decidir si una entrega
@@ -324,7 +326,7 @@ en un modo automático ni cambiar sus reglas por arrastre sin comprobar la coher
   alimentos antes de que los convoyes descarguen, aunque los recursos recién llegados ya se usan en la
   construcción de ese mismo turno. Documentar el contrato antes de alterar el orden; probar escasez,
   emigración y construcción con llegada al límite. Referencia: `src/play/galaxia/estado.ts:378-380`.
-- [ ] **MANT-01 · Refactorizar por fronteras de estado después de añadir pruebas.** Continuar sección 4:
+- [~] **MANT-01 · Refactorizar por fronteras de estado después de añadir pruebas.** Continuar sección 4:
   separar la navegación, el turno y las pantallas en `src/play/Galaxia.tsx` y `src/play/PlayMode.tsx`,
   y las fases tácticas en `src/play/flow.ts`; medir también `src/App.tsx`. Hacerlo en cortes que conserven
   los contratos estratégicos y el resultado de las grabaciones. Inventariar tamaño, uso y procedencia
