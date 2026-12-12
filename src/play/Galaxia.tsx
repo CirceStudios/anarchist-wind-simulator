@@ -3379,6 +3379,12 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
       )}
       <CogitadorGalaxia
         hideLauncher={operations}
+        ordenes={(() => {
+          if (!dossier) return undefined;
+          const live = dossier.items.filter((item) => reviewableOperation(g, dossier, item));
+          const aqui = live.filter((item) => operationRoom(item) === 'gabinete').length;
+          return { aqui, resto: live.length - aqui, onAqui: () => (setCogOpen(true), setRoomBrief('gabinete')), onTodas: openOperations };
+        })()}
         onTutorial={() => (setCogOpen(false), setTurbo(true))}
         line={cogLine}
         open={cogOpen}
