@@ -6,6 +6,7 @@ import { generateCoherentClusterOffsets, resolveDiceExpr } from '../engine/comba
 import { getEnemyUnitWeapons, isPositionInDeploymentZone } from '../engine/opponentAi';
 import { DiceExpr, ObjectiveMarker, TerrainZone, UnitKeyword, UnitStats, WeaponProfile } from '../types/warhammer';
 import { AttackMods, RollResult, TargetProfile, resolveRoll } from '../tutorial/dice';
+import { attackOdds } from '../tutorial/odds';
 import { Pos, initialPlacements } from '../tutorial/scenes';
 import { applyStats, applyWeapon, chargeFx } from './vetFx';
 import { Battle, BattleConfig, battle, boon, FRIENDLY_TEMPLATES as FRIENDLY, MESA_W, setBattle } from './battle';
@@ -228,6 +229,7 @@ export const fleshmetalChoices = () => (codex11() ? FLESHMETAL_11 : FLESHMETAL);
 export interface WeaponOpts {
   fleshmetal?: string;
   all?: boolean; // incluye las alternativas (plasma estándar / sobrecarga, ritos)
+  vs?: TargetProfile; // el blanco: entre los perfiles de un arma del creador se usa el que más daño espera
   vsMV?: boolean; // el blanco es MONSTER o VEHICLE: las armas del creador usan su perfil [HUNTER] si lo tienen
 }
 
@@ -242,10 +244,17 @@ function termBolterKit(ws: WeaponProfile[]): WeaponProfile[] {
 /** Armas con varios perfiles (frag/krak, normal/supercargado) del creador de ejércitos: el principal es el que da nombre al grupo. */
 const mainProfile = (w: WeaponProfile) => !w.optionGroup || w.id.endsWith(w.optionGroup);
 /** Perfil de un arma del creador: el principal, o el [HUNTER] contra MONSTER/VEHICLE si el arma lo tiene. */
-const listProfile = (list: WeaponProfile[], vsMV?: boolean) => (w: WeaponProfile) => {
+const listProfile = (list: WeaponProfile[], vsMV?: boolean, vs?: TargetProfile) => (w: WeaponProfile) => {
   if (!w.optionGroup) return true;
   const hunter = vsMV && list.find((x) => x.optionGroup === w.optionGroup && x.abilities.includes('HUNTER_MV'));
-  return hunter ? w === hunter : mainProfile(w) && !w.abilities.includes('HUNTER_MV');
+  if (hunter) return w === hunter;
+  if (w.abilities.includes('HUNTER_MV')) return false;
+  const group = list.filter((x) => x.optionGroup === w.optionGroup && !x.abilities.includes('HUNTER_MV'));
+  if (!vs || group.length < 2) return mainProfile(w);
+  // varios perfiles (frag/krak, normal/supercargado): dispara el que más daño espera contra este blanco; empata el principal
+  const score = (x: WeaponProfile) => attackOdds([x], vs).damage;
+  const best = group.reduce((a, b) => (score(b) > score(a) + 1e-9 ? b : a), group.find(mainProfile) ?? group[0]);
+  return w === best;
 };
 
 function withCount(w: WeaponProfile, n: number): WeaponProfile {
@@ -263,7 +272,7 @@ export function weaponsOf(u: Unit, type: 'RANGED' | 'MELEE', o: WeaponOpts = {})
     const base = u.id === 'chaos_terminators' && battle().cfg.termBolters ? termBolterKit(FRIENDLY[u.id].weapons) : FRIENDLY[u.id].weapons;
     const fromList = !!FRIENDLY[u.id].fromList;
     const all0 = base.map((w) => applyWeapon(c11 && CSM11_WEAPONS[w.id] ? { ...w, ...CSM11_WEAPONS[w.id] } : w, vk));
-    const pick0 = listProfile(all0, o.vsMV);
+    const pick0 = listProfile(all0, o.vsMV, o.vs);
     list = all0.filter((w) => {
       const grp = w.optionGroup;
       if (!grp) return true;
@@ -276,7 +285,7 @@ export function weaponsOf(u: Unit, type: 'RANGED' | 'MELEE', o: WeaponOpts = {})
     const e = enemyOf(u.id);
     const ws = (smArmy() && !e.fromList && sm11Weapons(e.id, e.modelsCount, !!battle().cfg.smKit)) || getEnemyUnitWeapons(e);
     list = [...ws.ranged, ...ws.melee].filter((w) => !w.id.includes('leader') || u.leaderAlive);
-    if (e.fromList) list = list.filter(listProfile(list, o.vsMV)); // armas con varios perfiles: el principal (o el [HUNTER] contra monstruos y vehículos)
+    if (e.fromList) list = list.filter(listProfile(list, o.vsMV, o.vs)); // armas con varios perfiles: el principal (o el [HUNTER] contra monstruos y vehículos)
     if (e.leaderProfile) {
       body = bodyguards(u);
       maxBody = u.max - 1;
@@ -1532,7 +1541,7 @@ export function weaponsInRange(g: Game, id: string, target: string, type: 'RANGE
   const pointBlank = type === 'RANGED' && g.ms?.twist === 'blank' && isEngaged(g, id); // Point Blank: disparo trabado, sin [BLAST]
   const vsMV = isVehicle(squadOf(g, target));
   for (const m of members(g, id)) {
-    for (const w of weaponsOf(m, type, { ...o, vsMV })) {
+    for (const w of weaponsOf(m, type, { ...o, vsMV, vs: type === 'RANGED' ? targetOf(g, target) : undefined })) {
       if (w.abilities.includes('HUNTER_MV') && !vsMV) continue; // [HUNTER]: solo contra monstruos y vehículos
       if (w.abilities.includes('ONE_SHOT') && m.oneShot?.includes(w.id)) continue; // [ONE SHOT] ya disparado
       if (type === 'MELEE') {

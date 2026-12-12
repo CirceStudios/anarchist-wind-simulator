@@ -384,7 +384,7 @@ suite de Firefox existente.
 
 **Fase 9b (parcial):** CARGA-01 — analizada la cadena de arranque: 48 módulos del motor estratégico entran porque `PlayMode` necesita `pendingCfg`/`briefing`/`resolveBattle` (`batallas.ts`) de forma síncrona en la pantalla de inicio (reanudar campaña). Cargarlos aparte no reduce lo que descarga el usuario; la salida real es una lectura ligera de la campaña pendiente que no arrastre `estado.ts`, y queda como rediseño pendiente. MANT-01 — tercer corte: `SupplyBox` y `SysEconomy` a `PanelesSistema.tsx` (`Galaxia.tsx` 4.869 → 4.057 líneas). Pruebas: lint, 61 de Node y Firefox.
 
-**Fase 10 (parcial):** BLAST aplicado (+1 ataque por cada 5 miniaturas del objetivo, `blastBonus`); Deadly Demise de las fichas del catálogo (D6, con un 6 hace 1/D3/D6 mortales a las unidades a 6"; `deadlyDemise` en `game.ts`); veto de rendición de DeepSeek con más miniaturas y menos de 20 puntos de desventaja. Pendiente: perfiles de Accursed Cultists y Dark Apostle (peanas mixtas), armas con varios perfiles, Battle-shock real (reglas de 11ª sin confirmar), Scouts/Infiltrators/Fights First.
+**Fase 10 (parcial):** BLAST aplicado (+1 ataque por cada 5 miniaturas del objetivo, `blastBonus`); Deadly Demise de las fichas del catálogo (D6, con un 6 hace 1/D3/D6 mortales a las unidades a 6"; `deadlyDemise` en `game.ts`); veto de rendición de DeepSeek con más miniaturas y menos de 20 puntos de desventaja. Armas con varios perfiles: se elige el de más daño esperado contra el blanco. Pendiente: perfiles de Accursed Cultists y Dark Apostle (peanas mixtas), Battle-shock real (reglas de 11ª sin confirmar), Scouts/Infiltrators/Fights First.
 
 **Validación de esta auditoría:** `npm run lint`, compilación de producción, 20 pruebas de órdenes/seguimiento
 y recorrido de producción en Firefox con campaña desechable y servicios simulados. Las reproducciones
@@ -473,7 +473,7 @@ Pendientes que salieron en la fase B:
 
 Pendientes que salieron en la fase C:
 - [ ] SUPPORT del Cogitador (Teniente, Apotecario): de momento van como unidad suelta, no se funden con la escuadra.
-- [ ] Armas con varios perfiles: elegir perfil al disparar (frag/krak, normal/supercargado) en las unidades nuevas.
+- [x] Armas con varios perfiles (frag/krak, normal/supercargado) en las unidades nuevas: al disparar se usa el perfil que más daño espera contra el blanco (`listProfile` en `game.ts`, vía `attackOdds`); el [HUNTER] sigue mandando contra MONSTER/VEHICLE. Elegirlo a mano queda sin hacer.
 - [ ] Habilidades de ficha sin efecto aún: Stealth, Lone Operative, Scouts, Infiltrators, Fights First, auras… (Deadly Demise ya funciona: fase 10)
       (las reglas de cada ficha se ven como texto).
 - [ ] Mejoras de destacamento del bando P y de Renegade Raiders sin efecto en el motor (solo puntos).
