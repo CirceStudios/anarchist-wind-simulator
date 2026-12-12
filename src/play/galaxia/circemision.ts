@@ -55,7 +55,7 @@ function means(g: GState) {
   const probe = canPay(g, probeCost());
   const cost = colonizeCost(g);
   // ¿podemos pagar una colonia (nave + suministros) o casi (70 %)?
-  const afford = Object.entries(cost).every(([k, v]) => (g.res[k as GRes] ?? 0) >= (v ?? 0) * 0.7) && eco(g).labor >= colonizeLabor(g) * 0.7;
+  const afford = colonyShip || (Object.entries(cost).every(([k, v]) => (g.res[k as GRes] ?? 0) >= (v ?? 0) * 0.7) && eco(g).labor >= colonizeLabor(g) * 0.7);
   return { troops, power, colonyShip, builder, afford, sci, probe };
 }
 const hostile = (fac: string, g: GState) => fac === 'piratas' || fac === 'libre' || !atPeace(fac, g);

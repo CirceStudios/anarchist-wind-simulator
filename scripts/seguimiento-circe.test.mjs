@@ -150,11 +150,11 @@ test('a colony order follows its own ship from the queue to actual settlement on
   assert.match(operationProgress(g, item.tracking), /Settlers in transit/);
   fleet.at = neighbour.id;
   fleet.path = [];
-  eco.eco(g).labor = 0;
+  g.garrison[neighbour.id] = 1; // piratas en el sistema: la nave espera (fundar ya no cuesta recursos ni mano de obra)
   colonos.colonosTurn(g);
   assert.match(operationProgress(g, item.tracking), /arrived.*No founding date/);
   assert.equal(eco.hasColony(g, neighbour.id), false);
-  eco.eco(g).labor = 100000;
+  g.garrison[neighbour.id] = 0;
   g.turn++;
   colonos.colonosTurn(g);
   assert.equal(eco.instOf(g, neighbour.id, body.id)[0].k, 'colonia');

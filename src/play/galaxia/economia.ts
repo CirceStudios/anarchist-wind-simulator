@@ -1116,8 +1116,6 @@ export function colonizeBlock(g: GState, sys: string, fleet?: string): string | 
   if (!gal.byId[sys].bodies.some(habitable)) return L('No hay ningún mundo habitable: para explotarlo, levanta un puesto de avanzada con una nave de construcción.', 'No habitable world: raise an outpost with a construction ship to exploit it.');
   if (!own && garrisonOf(g, sys) > 0) return L('Hay piratas en el sistema: habrá que limpiarlo por las armas (fase E).', 'Pirates are in the system: clear them by force first.');
   if (!colonyShipAt(g, sys, fleet)) return L('Necesitas una nave colonia parada en este sistema (se construye en el astillero).', 'Requires a colony ship stationed here (built at a shipyard).');
-  if (eco(g).labor < colonizeLabor(g)) return L(`Necesitas ${fmt(colonizeLabor(g))} de mano de obra libre.`, `Need ${fmt(colonizeLabor(g))} free labor.`);
-  if (!canPay(g, colonizeCost(g))) return L(`Necesitas ${bagText(colonizeCost(g))}.`, `Need ${bagText(colonizeCost(g))}.`);
   return null;
 }
 export function colonize(sys: string, bodyId?: string, fleet?: string): string | null {
@@ -1125,13 +1123,11 @@ export function colonize(sys: string, bodyId?: string, fleet?: string): string |
   if (!g) return L('No hay cruzada.', 'No active crusade.');
   const why = colonizeBlock(g, sys, fleet);
   if (why) return why;
-  const lab = colonizeLabor(g);
+  // la nave colonia ya trae a los colonos y sus provisiones (se pagaron al construirla o comprarla): fundar no cuesta nada más
   const supplies = colonizeCost(g);
-  pay(g, supplies);
   const ship = colonyShipAt(g, sys, fleet)!;
   ship.ships.colonia = (ship.ships.colonia ?? 0) - 1;
   if (!ship.ships.colonia) delete ship.ships.colonia;
-  eco(g).labor -= lab;
   const upgrade = outpostUpgrade(g, sys); // un puesto de avanzada tuyo: la colonia lo asciende y conserva sus estaciones
   g.owner[sys] = 'anarquia';
   refreshFog(g);
