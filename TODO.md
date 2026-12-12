@@ -34,6 +34,11 @@ y se tacha (`[x]`) con el commit que lo cierra. Lo más urgente, arriba.
 - [~] **EN CURSO (Claude, 2026-12-12): narrativa que fluya como una novela.** Audiencias del intercom con páginas fijas
   y las mismas preguntas; escenas, anochecer y charlas sin memoria de lo ya dicho; el tema «madre» forzado en cada escena.
   Toco `galaxia/audiencia.ts`, `Intercom.tsx`, `galaxia/becquer.ts`, `galaxia/cuento.ts`, `consejo.ts`, `alma/alma.ts` y un módulo nuevo `galaxia/hilo.ts`.
+- [x] **La Llama Negra sin mundos (Claude, 2026-12-12).** En la cruzada de semilla 55947802 la galaxia nació con sus 7
+  sistemas, pero la partida guardada tenía `owner` vacío desde el turno 1 (Vhorska: «0 mundos míos»). Al abrir una partida
+  así se le devuelven una vez, solo en sistemas libres (`llamaOk`).
+- [ ] Averiguar qué dejó `g.owner` vacío en esa cruzada (¿guardado o prólogo nuevos del 12-12?): borraría también conquistas
+  del Rey.
 - [x] **Las órdenes de Circe salen en el panel de la Cogitadora (Claude, 2026-12-12).** El Gabinete marcaba «Órdenes por
   revisar: 3» y el panel solo enseñaba sus asuntos. Ahora las cuenta en su número y abre el parte con un botón.
 - [ ] El parte cuenta como «por revisar» órdenes que ya no se pueden cumplir (p. ej. «ya hay una sonda en ruta a ese
