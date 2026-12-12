@@ -133,7 +133,7 @@ export function imagenProxy(root: string, initialKey?: string, initialModel?: st
       const estancia = escena && typeof body.estancia === 'string' && /^[a-z-]{2,30}$/.test(body.estancia) ? body.estancia : undefined;
       const previa = typeof body.previa === 'string' ? body.previa.split('/').pop()?.match(/^[a-z0-9_-]{1,70}\.(png|jpg|webp)$/i)?.[0] : undefined;
       const id = String(body.id ?? '');
-      const prompt = String(body.prompt ?? '').slice(0, 1500);
+      const prompt = String(body.prompt ?? '').slice(0, 3000);
       if (!/^[a-z0-9_-]{1,60}$/i.test(id) || prompt.length < 10) return send(res, 400, { error: 'invalid request' });
       const ya = file(id);
       if (ya) return send(res, 200, { url: `/api/imagen/${ya.split('/').pop()}` });

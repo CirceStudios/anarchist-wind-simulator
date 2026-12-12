@@ -56,7 +56,7 @@ export async function pintarIlustracion(id: string, texto: string, direccion?: D
     const r = await fetch('/api/imagen', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: `${id}_${Date.now().toString(36)}`.slice(0, 60), prompt, tipo: 'escena', caras, estancia: direccion?.estancia ?? reparto?.estancia, previa: reparto?.previa }),
+      body: JSON.stringify({ id: `${id}_${Date.now().toString(36)}`.slice(0, 60), prompt: `${prompt}${aspectos(caras)}`, tipo: 'escena', caras, estancia: direccion?.estancia ?? reparto?.estancia, previa: reparto?.previa }),
       signal: AbortSignal.timeout(150_000),
     });
     const j = (await r.json().catch(() => null)) as { url?: string } | null;
@@ -110,3 +110,20 @@ export default function Ilustracion({ id, texto, direccion, className = '' }: { 
 
 /** La cara de la cronista en los cuadros (la Dama del Recuerdo; en el Reino del Olvido, la Dama). */
 export const caraCronista = () => ('dama' in CARAS ? 'dama' : 'dama-recuerdo');
+
+/** 🎭 Cómo es cada personaje con retrato, siempre (que el pintor no se fíe de metáforas como «el fuego de su pelo»). */
+const ASPECTO: Record<string, string> = {
+  llama: 'Vhorska: a hard-faced woman around forty, dark-brown hair in long braids with small skull beads, pale skin with fine cracks, grey eyes, spiked black Chaos armour with molten-orange seams; her hair is never on fire',
+  circe: 'Circe: a slender woman of dark metallic skin with glowing violet eyes, long black braids, an ornate bronze circlet on her brow, violet runes glowing on her skin and armour',
+  cogitadora: 'the Cogitator: a spiked rusty cogitator machine with a green screen showing a grinning skull face and fleshy tentacles and cables, not a human woman',
+  'dama-recuerdo': 'the Lady of Remembrance: a young woman with long wavy brown hair, warm brown eyes and a grey shawl over a dark dress',
+  ysolda: 'Ysolda: a very old woman with long white braids and a fur-trimmed dark coat, leaning on a cane',
+  morvax: 'Morvax: an old grinning pirate with a crown of rusted iron spikes, a hook for a hand and a long coat covered in stolen medals',
+  imperio: 'the Lord Governor: a fat, jowly old man in gilded ornate armour and a crimson fur-trimmed cape',
+  tau: 'the T’au Commander: a bald blue-skinned alien with a scar over one eye, in ochre battlesuit armour',
+  orkos: 'the Ork Warboss: a huge green ork with a red bionic eye, tusks and red-and-yellow scrap armour',
+};
+const aspectos = (caras: string[]) => {
+  const t = caras.filter((c) => ASPECTO[c]).map((c) => ASPECTO[c]);
+  return t.length ? `\nFixed looks (they always look like this and like their portraits, whatever the text says): ${t.join('; ')}.` : '';
+};
