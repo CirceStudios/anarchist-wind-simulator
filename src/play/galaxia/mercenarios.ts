@@ -139,3 +139,25 @@ export function mercTurn(g: GState): string[] {
   fl(g).fleets = fl(g).fleets.filter((x) => x.mercDe !== 'compania' || x.merc === undefined || x.merc > g.turn);
   return notes;
 }
+
+// ───────── 🌱 nave colonia de contrabando (los piratas de la Bahía la venden) ─────────
+export const COLONIA_PIRATA = 50 * ECO; // 5.000 de oro
+export function colonyShipBlock(g: GState): string | null {
+  return canPay(g, { oro: COLONIA_PIRATA }) ? null : L(`Te faltan ${Math.ceil(COLONIA_PIRATA - (g.res.oro ?? 0))} de oro.`, `You are ${Math.ceil(COLONIA_PIRATA - (g.res.oro ?? 0))} gold short.`);
+}
+/** Compra a los piratas una nave colonia: llega a tu mundo natal como flota propia. Mejora un poco el trato con la Bahía. */
+export function buyColonyShip(): string | null {
+  const g = gstate();
+  if (!g) return L('No hay cruzada.', 'No active crusade.');
+  const why = colonyShipBlock(g);
+  if (why) return why;
+  pay(g, { oro: COLONIA_PIRATA });
+  const n = fl(g).fleets.filter((f) => f.name.startsWith(L('Colonos de contrabando', 'Smuggled settlers'))).length + 1;
+  newFleet(g, galaxy(g).home, { colonia: 1 }, L(`Colonos de contrabando ${n}`, `Smuggled settlers ${n}`));
+  const e = (g as GState & { enclave?: { rel: number; trades: number } }).enclave;
+  if (e) (e.trades += 1), (e.rel = Math.min(100, e.rel + 2));
+  refreshFog(g);
+  log(g, 'flota', L(`🌱 Los piratas te venden una nave colonia por ${COLONIA_PIRATA.toLocaleString('es-ES')} de oro: espera en ${galaxy(g).byId[galaxy(g).home].name}, lista para zarpar.`, `🌱 The pirates sell you a colony ship for ${COLONIA_PIRATA.toLocaleString('en-US')} gold: it waits at ${galaxy(g).byId[galaxy(g).home].name}, ready to sail.`));
+  save();
+  return null;
+}

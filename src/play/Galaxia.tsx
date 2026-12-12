@@ -1,6 +1,6 @@
 // 🌌 La Gran Cruzada: el mapa galáctico (zoom y desplazamiento, niebla de guerra, rutas con su nivel de alarma) y,
 // al pulsar un sistema, su mapa táctico orbital con la estrella, planetas, cinturones, estaciones y anomalías.
-import { buyOutCompania, buyOutCost, COMPANIA, companiaBlock, companiaCost, hireCompania, MAX_RENTED, renewCompania, rentedNow, type CompaniaKind } from './galaxia/mercenarios';
+import { buyColonyShip, COLONIA_PIRATA, colonyShipBlock, buyOutCompania, buyOutCost, COMPANIA, companiaBlock, companiaCost, hireCompania, MAX_RENTED, renewCompania, rentedNow, type CompaniaKind } from './galaxia/mercenarios';
 import { ALLY_KIND, allyFleets, allyFleetsAt, allyNext, llamaCouncil, llamaName } from './galaxia/llama';
 import { L, useLang } from '../i18n';
 import { mega, toggleAuto } from './galaxia/megaproyectos';
@@ -3906,6 +3906,22 @@ export default function Galaxia({ onClose, onLaunch }: { onClose: () => void; on
                           </div>
                         );
                       })}
+                      {(() => {
+                        const why = colonyShipBlock(g);
+                        return (
+                          <div className="mt-1 rounded border border-white/10 bg-white/[0.03] px-1.5 py-1 text-[11px]">
+                            <div>
+                              <b className="text-amber-200">🌱 {L('Nave colonia de contrabando', 'Smuggled colony ship')}</b> <span className="text-slate-400">· {L('Los piratas de la Bahía te venden una nave colonia, sin preguntas. Llega a tu mundo natal.', 'The Bay pirates sell you a colony ship, no questions asked. It arrives at your home world.')}</span>
+                            </div>
+                            <div className="mt-0.5 flex flex-wrap gap-1">
+                              <button disabled={!!why} title={why ?? ''} onClick={() => { const e = buyColonyShip(); setNotes([e ?? L('🌱 Nave colonia comprada: la tienes en tus flotas, en tu mundo natal.', '🌱 Colony ship bought: it is in your fleets, at your home world.')]); }} className="rounded border border-red-700/60 px-1.5 py-0.5 hover:bg-red-900/40 disabled:opacity-40">
+                                {L(`Comprar · ${COLONIA_PIRATA} oro`, `Buy · ${COLONIA_PIRATA} gold`)}
+                              </button>
+                              {why && <span className="self-center text-slate-500">{why}</span>}
+                            </div>
+                          </div>
+                        );
+                      })()}
                     </div>
                     {!fl(g).fleets.length && <div className="text-slate-400">{L('No te queda ninguna flota. Construye naves en un astillero.', 'You have no fleets left. Build ships at a shipyard.')}</div>}
                     {(fl(g).naval ?? []).length > 0 && (

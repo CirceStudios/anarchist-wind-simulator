@@ -35,6 +35,8 @@ y se tacha (`[x]`) con el commit que lo cierra. Lo más urgente, arriba.
   las compone DeepSeek cada vez con lo que pasó, un lugar y un momento nuevos y las preguntas ya hechas prohibidas; si repite
   alguna, el código la cambia por otra que el Rey no haya oído. Escenas de las salas, anochecer, charlas con la Dama y con Circe
   y peticiones de audiencia ven lo ya dicho (`galaxia/hilo.ts`); el tema «madre» ya no se fuerza en cada escena.
+- [x] **Nave colonia de contrabando (Claude, 2026-12-12).** 5.000 de oro a los piratas, en el menú Flotas (Compañías libres) y
+  en la pestaña de mercenarios de la Bahía; no hace falta haber encontrado la Bahía. Llega al mundo natal (`buyColonyShip`).
 - [x] **Gentío en la Asamblea (Claude, 2026-12-12).** Efectos de ElevenLabs (`asamblea_*` en `scripts/sfx.json`): murmullo
   de fondo en bucle, y tras cada discurso DeepSeek elige `reaccion` (ovación, aplauso, murmullo o abucheo) que suena antes
   de la narración. Al entrar, aplauden con Respeto ≥ 70 y abuchean con < 20.
