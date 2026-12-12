@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react';
 import { getLang, L } from '../i18n';
 import { setVoicing } from './sfx';
-import { reparto } from './reparto';
 
 export type VoiceRole = 'cogitador' | 'circe' | 'khorne' | 'tzeentch' | 'nurgle' | 'slaanesh' | 'brandt' | 'bombast' | 'austral' | 'grakkuz' | 'vhorska' | 'morvax' | 'capitan' | 'becquer' | 'ysolda' | 'hombre' | 'hombre2' | 'mujer' | 'mujer2';
 
@@ -178,25 +177,8 @@ export function speakLong(raw: string, role: VoiceRole, max = 1300): Reading {
   return h;
 }
 
-/** 🎭 Una narración con su reparto: el narrador lee lo que se cuenta y cada personaje dice sus diálogos con su propia voz. */
-export function speakScene(raw: string, narrador: VoiceRole = 'becquer', max = 1300): Reading {
-  const parts: { t: string; voz: VoiceRole }[] = [];
-  for (const tr of reparto(raw.replace(/\*\*|\*|_/g, ''), narrador)) {
-    // los trozos largos del narrador, por frases (como speakLong)
-    let cur = '';
-    for (const f of tr.texto.split(/(?<=[.!?…])\s+/)) {
-      if (cur && cur.length + 1 + f.length > max) (parts.push({ t: cur, voz: tr.voz }), (cur = ''));
-      cur = cur ? `${cur} ${f}` : f;
-    }
-    if (cur) parts.push({ t: cur, voz: tr.voz });
-  }
-  const ps = parts.slice(0, 30);
-  const h: Reading = { state: 'playing', left: ps.length, failed: false };
-  if (!enabled || !ps.length) return { ...h, state: 'done', left: 0 };
-  readings.add(h);
-  ps.forEach((p) => speak(p.t, p.voz, undefined, h));
-  return h;
-}
+/** Una narración entera con la voz de la cronista (o del narrador que se pida). */
+export const speakScene = (raw: string, narrador: VoiceRole = 'becquer', max = 1300): Reading => speakLong(raw.replace(/\*\*|\*|_/g, ''), narrador, max);
 
 /** Encola una frase. Si hay mucha cola, las más viejas se saltan para no ir por detrás de la partida. */
 export function speak(raw: string, role: VoiceRole, viva?: Viva, h?: Reading) {
