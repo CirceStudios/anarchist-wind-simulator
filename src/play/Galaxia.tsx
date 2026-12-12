@@ -1,5 +1,6 @@
 // 🌌 La Gran Cruzada: el mapa galáctico (zoom y desplazamiento, niebla de guerra, rutas con su nivel de alarma) y,
 // al pulsar un sistema, su mapa táctico orbital con la estrella, planetas, cinturones, estaciones y anomalías.
+import { creditos } from './galaxia/creditos';
 import ColiseoPanel from './ColiseoPanel';
 import { buyColonyShip, COLONIA_PIRATA, colonyShipBlock, buyOutCompania, buyOutCost, COMPANIA, companiaBlock, companiaCost, hireCompania, MAX_RENTED, renewCompania, rentedNow, type CompaniaKind } from './galaxia/mercenarios';
 import { ALLY_KIND, allyFleets, allyFleetsAt, allyNext, banquetePendiente, llamaCouncil, llamaName } from './galaxia/llama';
@@ -51,7 +52,7 @@ import { FleetWar, GuarnicionBox, SquadCards, TroopTray, YardTemplates } from '.
 import { ROLE_SIGN, UnitCard, UnitTray } from './UnitCards';
 import { fleetSupp, isSite, knownSite, lg, piracy, sciScan, SUPP } from './galaxia/logistica';
 import Templo from './Templo';
-import { avisoReto, onTemple, restartCrusade, revisaRetos, temple } from './templo';
+import { avisoReto, GOD_INFO, onTemple, REDIMIBLE, restartCrusade, revisaRetos, temple } from './templo';
 import { audience, hitos, hitosCheckNow, markGreeted } from './galaxia/hitos';
 import { GH, GW, other, PHENOMENA, PLANET_TYPES, starLook, type Body, type Lane, type Sys } from './galaxia/gen';
 import {
@@ -1349,7 +1350,14 @@ function ResourceBar({ g, onSys }: { g: GState; onSys: (id: string) => void }) {
   const dem = [...pol(g).synd].sort((a, b) => a.until - b.until);
   const govs = Object.entries(pol(g).gov).sort((a, b) => Number(a[1].ok) - Number(b[1].ok) || a[1].loyalty - b[1].loyalty);
   const govPend = govs.filter(([, v]) => !v.ok).length; // las agendas pendientes cuentan como misiones abiertas
-  const urgent = [...mis, ...dem].some((m) => m.until - g.turn <= 3);
+  // 🏰 lo que piden los demás del palacio: retos de los dioses, la misión de Circe, el banquete de Vhorska, los créditos del pueblo
+  const retos = (temple().retos ?? []).filter((r) => !r.estado || (r.estado === 'fallido' && g.turn - (r.resuelto ?? g.turn) <= REDIMIBLE));
+  const cm = circeMood(g).mision;
+  const circeM = cm && (cm.state === 'propuesta' || cm.state === 'aceptada') ? cm : null;
+  const banq = banquetePendiente(g);
+  const creds = creditos(g);
+  const extra = retos.length + (circeM ? 1 : 0) + (banq ? 1 : 0) + creds.length;
+  const urgent = [...mis, ...dem].some((m) => m.until - g.turn <= 3) || retos.some((r) => !r.estado && r.turno - g.turn <= 3) || (circeM?.until !== undefined && circeM.until - g.turn <= 3);
   const left = (until: number) => {
     const n = until - g.turn;
     return (
@@ -1414,10 +1422,10 @@ function ResourceBar({ g, onSys }: { g: GState; onSys: (id: string) => void }) {
       <button
         onClick={() => (setOpenM(!openM), setOpen(false))}
         data-tour="misiones-bar"
-        title={L('Misiones del gremio, agendas de los gobernadores (lealtad de cada sector) y exigencias de los sindicatos', 'Guild missions, governor agendas (each sector’s loyalty), and syndicate demands')}
-        className={`ml-auto shrink-0 whitespace-nowrap rounded px-2 py-0.5 font-bold ${urgent ? 'text-red-300 hover:bg-red-950/50' : mis.length + dem.length ? 'text-amber-200 hover:bg-amber-950/50' : 'text-slate-500 hover:bg-white/5'}`}
+        title={L('Lo que te piden en el palacio: retos de los dioses, la misión de Circe, banquetes, exigencias y créditos de la Asamblea, encargos de los gremios y agendas de los gobernadores', 'What the palace asks of you: the gods’ challenges, Circe’s mission, banquets, Assembly demands and credits, guild contracts and governor agendas')}
+        className={`ml-auto shrink-0 whitespace-nowrap rounded px-2 py-0.5 font-bold ${urgent ? 'text-red-300 hover:bg-red-950/50' : mis.length + dem.length + extra ? 'text-amber-200 hover:bg-amber-950/50' : 'text-slate-500 hover:bg-white/5'}`}
       >
-        📜 {L('Misiones', 'Missions')} {mis.length + dem.length + govPend} ▾
+        📜 {L('Misiones', 'Missions')} {mis.length + dem.length + govPend + extra} ▾
       </button>
       {openM &&
         createPortal(
@@ -1428,6 +1436,41 @@ function ResourceBar({ g, onSys }: { g: GState; onSys: (id: string) => void }) {
                 ✕
               </button>
             </div>
+            {retos.length > 0 && <div className="mb-1 mt-1 font-display text-[12px] font-bold uppercase tracking-wider text-fuchsia-300">🕯 {L('Templo · retos de los dioses', 'Temple · the gods’ challenges')}</div>}
+            {retos.map((r, i) => (
+              <div key={`r${i}`} className={`mb-1 rounded border px-2 py-1 text-[12px] ${r.estado ? 'border-red-900/50 bg-red-950/20' : 'border-fuchsia-900/50 bg-fuchsia-950/20'}`}>
+                <div className="flex items-center gap-2">
+                  <b className="flex-1" style={{ color: GOD_INFO[r.dios].color }}>
+                    {GOD_INFO[r.dios].sign} {GOD_INFO[r.dios].name}
+                  </b>
+                  {r.estado ? <span className="whitespace-nowrap text-[11px] text-red-300">{L('✗ fallido · aún puedes cumplirlo tarde', '✗ failed · you can still fulfil it late')}</span> : left(r.turno)}
+                </div>
+                <div className="text-[11px] text-slate-300">{r.reto}</div>
+              </div>
+            ))}
+            {circeM && (
+              <>
+                <div className="mb-1 mt-2 font-display text-[12px] font-bold uppercase tracking-wider text-violet-300">🜏 {L('Cuartel · la misión de Circe', 'Quarters · Circe’s mission')}</div>
+                <div className="mb-1 rounded border border-violet-900/50 bg-violet-950/20 px-2 py-1 text-[12px]">
+                  <div className="flex items-center gap-2">
+                    <span className="flex-1 text-violet-100">{circeM.text}</span>
+                    {circeM.state === 'propuesta' ? <span className="whitespace-nowrap text-[11px] text-amber-300">{L('propuesta: contéstale', 'proposed: answer her')}</span> : circeM.until !== undefined && left(circeM.until)}
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    {L('recompensa', 'reward')}: <span className="text-emerald-300">{bagText({ oro: CIRCE_REWARD_GOLD })}</span> {L('y su moral', 'and her morale')}
+                  </div>
+                </div>
+              </>
+            )}
+            {banq && (
+              <>
+                <div className="mb-1 mt-2 font-display text-[12px] font-bold uppercase tracking-wider text-orange-300">🍷 {L('Comedor', 'Banquet Hall')}</div>
+                <div className="mb-1 rounded border border-orange-900/50 bg-orange-950/20 px-2 py-1 text-[12px] text-orange-100">
+                  {L(`${llamaName()} aceptó tu invitación: el banquete te espera en el Comedor del palacio.`, `${llamaName()} accepted your invitation: the banquet awaits in the palace Banquet Hall.`)}
+                </div>
+              </>
+            )}
+            <div className="mb-1 mt-2 font-display text-[12px] font-bold uppercase tracking-wider text-amber-300">♛ {L('Gremios · encargos', 'Guilds · contracts')}</div>
             {!mis.length && <div className="text-[12px] text-slate-400">{L('Ninguna misión del gremio en marcha.', 'No guild missions active.')}</div>}
             {mis.map((m) => (
               <div key={m.id} className="mb-1 rounded border border-white/10 bg-white/[0.03] px-2 py-1 text-[12px]">
@@ -1471,13 +1514,23 @@ function ResourceBar({ g, onSys }: { g: GState; onSys: (id: string) => void }) {
                 </div>
               </div>
             ))}
-            {dem.length > 0 && <div className="mb-1 mt-2 font-display text-[12px] font-bold uppercase tracking-wider text-red-300">⛓ {L('Exigencias de los sindicatos', 'Syndicate demands')}</div>}
+            {dem.length + creds.length > 0 && <div className="mb-1 mt-2 font-display text-[12px] font-bold uppercase tracking-wider text-red-300">🏛 {L('Asamblea · exigencias de los sindicatos', 'Assembly · syndicate demands')}</div>}
             {dem.map((d) => (
               <div key={d.id} className="mb-1 flex items-center gap-2 rounded border border-red-900/40 bg-red-950/20 px-2 py-1 text-[12px]">
                 <span className="flex-1">
                   <b className="text-red-200">{d.synd}</b> <span className="text-slate-300">{d.text}</span>
+                  {d.promesa !== undefined && <span className="ml-1 text-[11px] text-amber-300">🤝 {L('se lo prometiste', 'you promised it')}</span>}
                 </span>
                 {left(d.until)}
+              </div>
+            ))}
+            {creds.map((c) => (
+              <div key={c.id} className="mb-1 rounded border border-red-900/40 bg-red-950/10 px-2 py-1 text-[12px]">
+                <b className="text-red-200">{c.synd}</b>{' '}
+                <span className="text-slate-300">
+                  {L(`te prestó: devuelves ${bagText({ [c.k]: c.debe })} (${bagText({ [c.k]: c.cuota })} por jornada)`, `lent to you: you repay ${bagText({ [c.k]: c.debe })} (${bagText({ [c.k]: c.cuota })} per day)`)}
+                </span>
+                {c.impagos > 0 && <span className="ml-1 text-[11px] text-red-400">⚠ {L(`${c.impagos} cuota${c.impagos > 1 ? 's' : ''} sin pagar`, `${c.impagos} missed`)}</span>}
               </div>
             ))}
             <div className="mt-1 text-[10px] text-slate-500">{L('Más detalles en ⚖ Gobierno → Misiones y Sindicatos.', 'More details in ⚖ Government → Missions & Syndicates.')}</div>

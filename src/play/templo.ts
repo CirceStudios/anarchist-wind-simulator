@@ -535,7 +535,7 @@ export interface Reto {
 export const RETO_PREMIO = 4;
 export const RETO_CASTIGO = 2;
 export const RETO_HONOR = 2; // cumplir un reto ya fallido: se devuelve el castigo y se suma esto
-const REDIMIBLE = 15; // jornadas en que un reto fallido aún puede cumplirse tarde
+export const REDIMIBLE = 15; // jornadas en que un reto fallido aún puede cumplirse tarde
 export const retosPendientes = () => (doc.retos ?? []).filter((r) => !r.estado);
 /** Lo que ha pasado en la Cruzada desde el reto más antiguo pendiente (el registro, sin la paja). */
 async function hechosRecientes(desde: number): Promise<{ hechos: string[]; sistemas: string[]; alias: Record<string, string> }> {
