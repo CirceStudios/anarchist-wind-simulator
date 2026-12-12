@@ -363,6 +363,8 @@ en un modo automático ni cambiar sus reglas por arrastre sin comprobar la coher
 
 
 
+**EN CURSO (Copilot): Fase 12b** (veteranía visible en la batalla de la Cruzada)
+
 ### P3 · Próximas verificaciones
 
 - [x] **QA-02 · Inventariar la cobertura sin darla por universal.** Construir una matriz con acción nativa,
@@ -635,7 +637,7 @@ gana experiencia y el botón «Veteranos» ya no está en la pantalla de Escaram
 - [~] Veteranía para las unidades que se unen a la legión durante la Cruzada (`legionIds`): comprobar rangos, Marcas y Caídos.
 - [ ] Héroes de la legión con personalidad: frase y manía de cada veterano de rango alto, generadas por DeepSeek.
 - [ ] Consejo de guerra con los veteranos de rango alto opinando (con voz).
-- [ ] Ver la veteranía de cada unidad en la pantalla de batalla de la Cruzada (rango, Marca, mejoras activas).
+- [~] Ver la veteranía de cada unidad en la pantalla de batalla de la Cruzada (rango, Marca, mejoras activas).
 - [x] Batalla al instante: el informe lista la experiencia de cada superviviente (y su ascenso) y, de cada caído, su rango y lo que costará resucitarlo.
 - [x] Actualizar `docs/08-guerra-terrestre-legiones.md` (8.4) con la regla «solo Cruzada».
 
