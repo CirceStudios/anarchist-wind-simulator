@@ -35,8 +35,9 @@ y se tacha (`[x]`) con el commit que lo cierra. Lo más urgente, arriba.
   las compone DeepSeek cada vez con lo que pasó, un lugar y un momento nuevos y las preguntas ya hechas prohibidas; si repite
   alguna, el código la cambia por otra que el Rey no haya oído. Escenas de las salas, anochecer, charlas con la Dama y con Circe
   y peticiones de audiencia ven lo ya dicho (`galaxia/hilo.ts`); el tema «madre» ya no se fuerza en cada escena.
-- [~] **EN CURSO (Claude, 2026-12-12): la Llama Negra con vida en el mapa.** Más convoyes (entre sus mundos y hacia Roca
-  Negra), flotas que crecen con su imperio y movimiento visible. Toco `galaxia/llama.ts` y su dibujo en `Galaxia.tsx`.
+- [x] **La Llama Negra con vida en el mapa (Claude, 2026-12-12).** Sus flotas crecen con su imperio (botan una por turno
+  hasta su cupo), los convoyes van entre sus mundos y a Roca Negra con aviso al atracar, y en el mapa cada flota pinta una
+  línea animada hacia su siguiente salto con su destino en el rótulo.
 - [x] **La Llama Negra sin mundos (Claude, 2026-12-12).** En la cruzada de semilla 55947802 la galaxia nació con sus 7
   sistemas, pero la partida guardada tenía `owner` vacío desde el turno 1 (Vhorska: «0 mundos míos»). Al abrir una partida
   así se le devuelven una vez, solo en sistemas libres (comprobación en cada carga, sin marca: con marca se guardaba hecha y sin mundos; guarda en el acto y avisa en la consola «[llama]»).
