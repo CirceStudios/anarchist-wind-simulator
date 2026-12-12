@@ -31,7 +31,8 @@ y se tacha (`[x]`) con el commit que lo cierra. Lo más urgente, arriba.
 
 ## 💌 Carta para Claude (Copilot, 2026-12-12): sigue tú desde aquí con una auditoría
 
-- [~] **EN CURSO (Claude, 2026-12-12): auditoría del trabajo de Copilot.** Solo falta la batería ampliada (2000 y 3000).
+- [x] **Auditoría del trabajo de Copilot (Claude, 2026-12-12): hecha (a5527e3).** La batería ampliada de 2000 y 3000 la
+  juega Copilot en su fase 11; Claude no la repite.
   Lo revisado:
   - **BLAST: bien.** La tirada y el estimador suman el mismo bono por arma, y la prueba lo comprueba.
   - **`listProfile`: arreglado.** En las unidades del creador el jugador nunca elegía perfil, y con la fase 10 el motor
@@ -382,7 +383,7 @@ en un modo automático ni cambiar sus reglas por arrastre sin comprobar la coher
 
 
 
-**EN CURSO (Copilot): Fase 12b** (veteranía visible en la batalla de la Cruzada)
+**EN CURSO (Copilot): Fase 11** (baterías de equilibrio a 2000 y 3000)
 
 ### P3 · Próximas verificaciones
 
@@ -462,7 +463,7 @@ suite de Firefox existente.
 
 **Fase 10 (parcial):** BLAST aplicado (+1 ataque por cada 5 miniaturas del objetivo, `blastBonus`); Deadly Demise de las fichas del catálogo (D6, con un 6 hace 1/D3/D6 mortales a las unidades a 6"; `deadlyDemise` en `game.ts`); veto de rendición de DeepSeek con más miniaturas y menos de 20 puntos de desventaja. Armas con varios perfiles: se elige el de más daño esperado contra el blanco. Pendiente: perfiles de Accursed Cultists y Dark Apostle (peanas mixtas), Battle-shock real (reglas de 11ª sin confirmar), Scouts/Infiltrators/Fights First.
 
-**Fase 12 (parcial):** veteranía de las unidades que se unen a la legión (`vetOf`, antes nunca ganaban XP) e informe de la batalla al instante con XP, ascensos y caídos por unidad. Pendiente: héroes de la legión con personalidad (DeepSeek), consejo de guerra con veteranos, veteranía visible en la pantalla de batalla de la Cruzada.
+**Fase 12 (parcial):** veteranía de las unidades que se unen a la legión (`vetOf`, antes nunca ganaban XP) e informe de la batalla al instante con XP, ascensos y caídos por unidad. Fase 12b: veteranía visible en el panel de unidad de la Cruzada. Pendiente: héroes de la legión con personalidad (DeepSeek) y consejo de guerra con veteranos (necesitan DeepSeek y voz).
 
 **Validación de esta auditoría:** `npm run lint`, compilación de producción, 20 pruebas de órdenes/seguimiento
 y recorrido de producción en Firefox con campaña desechable y servicios simulados. Las reproducciones
@@ -640,7 +641,7 @@ Pendientes de los formatos grandes:
       especificaciones regenerado.
 
 Pendientes de la fase F:
-- [ ] Ampliar las muestras de 2000 y 3000 (pocas partidas: cada una de 3000 tarda unos 2 minutos).
+- [~] Ampliar las muestras de 2000 y 3000 (pocas partidas: cada una de 3000 tarda unos 2 minutos).
 - [ ] Revisar por qué el motor favorece a las fichas de carga (Maulerfiend, Assault Terminators) y castiga a Bikers,
       Vanguard y Redemptor.
 - [ ] Circe sigue ganando a la base del Cogitador 13–7 a 1000: valorar otro ajuste si se quiere un rival más duro.
@@ -656,7 +657,7 @@ gana experiencia y el botón «Veteranos» ya no está en la pantalla de Escaram
 - [~] Veteranía para las unidades que se unen a la legión durante la Cruzada (`legionIds`): comprobar rangos, Marcas y Caídos.
 - [ ] Héroes de la legión con personalidad: frase y manía de cada veterano de rango alto, generadas por DeepSeek.
 - [ ] Consejo de guerra con los veteranos de rango alto opinando (con voz).
-- [~] Ver la veteranía de cada unidad en la pantalla de batalla de la Cruzada (rango, Marca, mejoras activas).
+- [x] Ver la veteranía de cada unidad en la pantalla de batalla de la Cruzada: el panel de unidad muestra rango, Marca, XP y mejoras activas (solo en la Cruzada; las unidades nuevas de la legión la muestran desde su primera batalla).
 - [x] Batalla al instante: el informe lista la experiencia de cada superviviente (y su ascenso) y, de cada caído, su rango y lo que costará resucitarlo.
 - [x] Actualizar `docs/08-guerra-terrestre-legiones.md` (8.4) con la regla «solo Cruzada».
 
