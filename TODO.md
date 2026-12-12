@@ -172,6 +172,8 @@ Con todo el cariño,
 
 ---
 
+- [~] **EN CURSO (Claude, 2026-12-12): modo película en los aposentos** (la escena avanza sola con cuadros y voz; si el Rey no contesta, es silencio).
+
 ## 🔮 Para el futuro (idea del usuario, 2026-12-12)
 
 - [ ] **El palacio como point and click.** Las salas se recorren pinchando en la escena: puertas, pasillos y objetos. En cada sala están sus personajes (Circe en el cuartel, la Cogitadora en su gabinete, la Dama en la biblioteca, los huéspedes donde estén…), y se habla con ellos pinchándoles. Las estancias, el Coliseo, las visitas y las salas de la Dama se integran ahí.
